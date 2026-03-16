@@ -2,6 +2,10 @@
   "env": {
     "ENABLE_LSP_TOOL": "1"
   },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
   "permissions": {
     "allow": [
       "mcp__plugin_context7_context7__resolve-library-id",
@@ -83,7 +87,12 @@
       "Bash(gh issue list *)",
       "Bash(gh run view *)",
       "Bash(gh run list)",
-      "Bash(gh run list *)"
+      "Bash(gh run list *)",
+      "Bash(npx vitest*)",
+      "Bash(npx vitest *)",
+      "Bash(pnpm *)",
+      "Bash(nvm use*)",
+      "Bash(cd *)"
     ],
     "deny": []
   },
@@ -202,7 +211,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if echo \"$CLAUDE_FILE_PATH\" | grep -qiE '(\\.aws/(credentials|config)|credentials\\.json|service.account\\.json|\\.kube/config|\\.docker/config\\.json|\\.boto|\\.s3cfg|\\.netrc|\\.git-credentials|\\.npmrc|token\\.json)'; then echo 'BLOCKED: Reading cloud/service credential files is not allowed' >&2; exit 2; fi"
+            "command": "~/.claude/scripts/block-credential-read.sh"
           }
         ]
       }
@@ -231,7 +240,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "FILE=\"$CLAUDE_FILE_PATH\"; if [ -n \"$FILE\" ] && echo \"$FILE\" | grep -qiE 'CLAUDE\\.md$'; then LINES=$(wc -l < \"$FILE\" 2>/dev/null || echo 0); if [ \"$LINES\" -gt 150 ]; then echo \"CLAUDE.md is $LINES lines (target: <150). Consider moving reference data to skills or MEMORY.md.\" >&2; fi; fi"
+            "command": "~/.claude/scripts/claudemd-linecount.sh"
           }
         ]
       }
@@ -275,10 +284,7 @@
     "security-guidance@claude-plugins-official": true,
     "lua-lsp@claude-plugins-official": true,
     "typescript-lsp@claude-plugins-official": true,
-    "pyright-lsp@claude-plugins-official": true
-  },
-  "attribution": {
-    "commit": "",
-    "pr": ""
+    "pyright-lsp@claude-plugins-official": true,
+    "skill-creator@claude-plugins-official": true
   }
 }
