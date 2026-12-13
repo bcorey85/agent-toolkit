@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.venv/
+.DS_Store
+.claude/settings.local.json
+.pi/settings.json
+.env
+.env.*
