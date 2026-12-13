@@ -1,4 +1,5 @@
 """Checks for lib/review_credit.py: merge-base code-path review credit across merges and doc commits."""
+
 import json
 import os
 import pathlib
@@ -90,12 +91,23 @@ class ReviewCreditCli(unittest.TestCase):
         self.run_git(self.repo, "fetch", "-q", "origin")
 
     def test_direct_record_cannot_grant_review_credit(self):
-        attempt = subprocess.run([sys.executable, str(SCRIPT), "record", str(self.repo)],
-                                 env=self.env, capture_output=True, text=True)
+        attempt = subprocess.run(
+            [sys.executable, str(SCRIPT), "record", str(self.repo)], env=self.env, capture_output=True, text=True
+        )
 
         self.assertEqual(attempt.returncode, 2)
         _, checked = self.run_cli("check", str(self.repo), "--worktree")
         self.assertEqual(checked["status"], "no-record")
+
+    def test_committing_reviewed_new_file_keeps_credit_with_mnemonic_prefixes(self):
+        self.run_git(self.repo, "config", "diff.mnemonicPrefix", "true")
+        self.write_file("new.py", "reviewed\n")
+        self.seed_credit(target=None)
+        self.run_git(self.repo, "add", "new.py")
+        self.run_git(self.repo, "commit", "-q", "-m", "add reviewed file")
+
+        _, checked = self.run_cli("check", str(self.repo))
+        self.assertEqual(checked["status"], "matched")
 
     def test_clean_merge_of_base_keeps_credit(self):
         self.seed_credit(by="agy")
@@ -184,8 +196,9 @@ class ReviewCreditCli(unittest.TestCase):
 
         self.run_git(self.repo, "reflog", "expire", "--expire=now", "--all")
         self.run_git(self.repo, "gc", "-q", "--prune=now")
-        pruned = subprocess.run(["git", "cat-file", "-e", folded], cwd=self.repo, env=self.env, check=False,
-                                capture_output=True)
+        pruned = subprocess.run(
+            ["git", "cat-file", "-e", folded], cwd=self.repo, env=self.env, check=False, capture_output=True
+        )
         self.assertNotEqual(pruned.returncode, 0)
 
         code, chk = self.run_cli("check", str(self.repo))
@@ -249,8 +262,13 @@ class WholeBranchBaseRefTest(unittest.TestCase):
         self.git("commit", "-q", "-am", "second")
 
     def git(self, *args):
-        finished = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
-                                  cwd=self.repo, check=True, capture_output=True, text=True)
+        finished = subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+            cwd=self.repo,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
         return finished.stdout.strip()
 
     def write(self, name, content):

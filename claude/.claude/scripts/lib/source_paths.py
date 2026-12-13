@@ -5,12 +5,23 @@ stylesheet), which simplify slicing leaves out of its counts. It also owns the c
 `is_package_path` (JS/TS/CSS/HTML/JSON), `is_shared_path` (HTML and JSON, which both kinds of code read) and
 `is_python_path` (.py and Python project config), which check discovery narrows the full check by, and
 `is_code_path` (code, not prose or data/config), which the concentration gate, fix churn and the collapse check read."""
+
 import pathlib
 
 import notes_paths
 
-LOCKFILE_NAMES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "uv.lock", "Cargo.lock",
-                  "Gemfile.lock", "composer.lock", "go.sum", "bun.lockb"}
+LOCKFILE_NAMES = {
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    "poetry.lock",
+    "uv.lock",
+    "Cargo.lock",
+    "Gemfile.lock",
+    "composer.lock",
+    "go.sum",
+    "bun.lockb",
+}
 SCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs")
 INDEX_NAMES = {"index.js", "index.jsx", "index.ts", "index.tsx", "index.mjs", "index.cjs", "__init__.py"}
 STYLE_SUFFIXES = (".css", ".scss", ".sass", ".less", ".styl", ".pcss")
@@ -58,8 +69,11 @@ def is_shared_path(path):
 def is_python_path(path):
     """Whether a changed path belongs to a Python part: a .py file or a Python project config file."""
     name = path.rsplit("/", 1)[-1]
-    return name.endswith(".py") or name in PYTHON_CONFIG_NAMES or (name.startswith("requirements")
-                                                                   and name.endswith(".txt"))
+    return (
+        name.endswith(".py")
+        or name in PYTHON_CONFIG_NAMES
+        or (name.startswith("requirements") and name.endswith(".txt"))
+    )
 
 
 def is_test_path(path):
@@ -73,8 +87,13 @@ def is_test_path(path):
 
 
 def is_test_name(name):
-    return (name.startswith("test_") or ".test." in name or is_spec_name(name) or "_test." in name
-            or name in ("test.py", "tests.py"))
+    return (
+        name.startswith("test_")
+        or ".test." in name
+        or is_spec_name(name)
+        or "_test." in name
+        or name in ("test.py", "tests.py")
+    )
 
 
 def test_subject_stem(name):
@@ -85,7 +104,7 @@ def test_subject_stem(name):
         return base
     for prefix in ("test_", "test-"):
         if base.startswith(prefix):
-            return base[len(prefix):]
+            return base[len(prefix) :]
     for suffix in ("_test", "-test"):
         if base.endswith(suffix):
             return base[: -len(suffix)]
@@ -138,9 +157,18 @@ def is_migration_metadata(lowered_path):
 def is_uncounted_path(path):
     lowered = path.lower()
     name = lowered.rsplit("/", 1)[-1]
-    return (path.rsplit("/", 1)[-1] in LOCKFILE_NAMES or name.endswith(".lock") or "__snapshots__" in lowered
-            or name.endswith(".snap") or "generated" in lowered or ".generated." in name or ".gen." in name
-            or name.endswith(".min.js") or "dist" in lowered.split("/")[:-1] or is_migration_metadata(lowered))
+    return (
+        path.rsplit("/", 1)[-1] in LOCKFILE_NAMES
+        or name.endswith(".lock")
+        or "__snapshots__" in lowered
+        or name.endswith(".snap")
+        or "generated" in lowered
+        or ".generated." in name
+        or ".gen." in name
+        or name.endswith(".min.js")
+        or "dist" in lowered.split("/")[:-1]
+        or is_migration_metadata(lowered)
+    )
 
 
 def is_counted_source(path):
@@ -177,19 +205,28 @@ def module_of(path):
     return str(pathlib.PurePosixPath(path).parent)
 
 
+def changed_test_paths(repo, base):
+    """The sorted test paths the work tree of `repo` changes against `base`, untracked files included; None when git
+    fails."""
+    import script_core
+
+    changed = script_core.diff_paths(repo, "--end-of-options", base, "--")
+    untracked = script_core.untracked_paths(repo)
+    if changed is None or untracked is None:
+        return None
+    changed.update(untracked)
+    return sorted(path for path in changed if is_test_path(path))
+
+
 if __name__ == "__main__":
     import argparse
     import json
-
-    import script_core
 
     parser = argparse.ArgumentParser(description="List changed test paths, including untracked files, as JSON.")
     parser.add_argument("repo")
     parser.add_argument("--base", required=True)
     args = parser.parse_args()
-    changed = script_core.diff_paths(args.repo, "--end-of-options", args.base, "--")
-    untracked = script_core.untracked_paths(args.repo)
-    if changed is None or untracked is None:
+    tests = changed_test_paths(args.repo, args.base)
+    if tests is None:
         parser.error(f"cannot list changed tests in {args.repo} against {args.base}; check the repo and base")
-    changed.update(untracked)
-    print(json.dumps(sorted(path for path in changed if is_test_path(path))))
+    print(json.dumps(tests))

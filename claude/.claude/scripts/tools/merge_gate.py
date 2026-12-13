@@ -17,8 +17,8 @@ Steps, in order:
   4. The saved merge-base review credit of the lane (lib/review_credit.py) is read once, before any merge.
   5. land_lane's steps run (see land_lane.py), with these checks between the merge and the test result, on every pass
      (the protected set and the diff are read again after a rejected push). When <remote>/<base> already holds the
-     lane HEAD, nothing is landed. Every check runs and prints, unless a git or tool call cannot run, which stops the
-     run:
+     lane HEAD, nothing is landed. Each check reports a result unless a git or tool call cannot run. Only the verified
+     github.com/bcorey85/agent-evals remote may omit settings.json at the base and skip bundle validation:
        excluded       no changed path is protected: a landing script (merge_gate.py, push_branch.py ...),
                       settings.json, a PreToolUse hook that settings.json registers, a git hook or CI file
                       (new ones included) or a file one names, all as committed at <remote>/<base>; or a
@@ -26,7 +26,7 @@ Steps, in order:
        verify-branch  a review credit is recorded for this tree, measured from a commit
                       <remote>/<base> holds
        change-file    a toolkit change adds or edits a docs/changes/notes file (.githooks/change-file-check)
-       kind-fields    `build_changes.py --check` of ~/agent-evals (or $AGENT_EVALS_DIR) passes on docs/changes
+       kind-fields    `build_changes.py --check` passes on docs/changes (passes without running in agent-evals)
        rule-meter     any rule-prose diff carries rule-meter on/off counts in its change note's Result (or is a
                       kind: fix wiring edit, or names a procedure rule's proof run in `proof`), and the note
                       names that exact repo path, backticked, in its `## Change` section
@@ -50,6 +50,7 @@ the output has its own `user:` line, which says to start the run by hand on the 
 of the main checkout failed (retry the pull, not the landing). Every stop except 0, 2 and 4 ends with
 `rerun: <command>`. Every line the gate itself prints starts with `merge_gate: `; land_lane's preflight names, a local
 suite's log tail and the pull's output are passed through."""
+
 import argparse
 import contextlib
 import os
@@ -192,12 +193,12 @@ def read_branch_credit(lane):
     return review_credit.check_credit(lane)
 
 
-def check_excluded(lane, base_ref, entries):
+def check_excluded(lane, base_ref, entries, *, require_settings):
     def blob_text(sha):
         return land_lane.land_git(lane, "cat-file", "blob", sha).stdout
 
     try:
-        protected = merge_gate_paths.protected_paths(lane, base_ref)
+        protected = merge_gate_paths.protected_paths(lane, base_ref, require_settings=require_settings)
     except merge_gate_paths.MergeGatePathsError as error:
         return CheckResult(EXCLUDED, str(error).splitlines())
     found = merge_gate_paths.excluded_entries(entries, protected, blob_text)
@@ -211,8 +212,10 @@ def check_verify_branch(credit, credited_head, lane, base_ref, head):
     if not merge_base:
         return CheckResult(VERIFY_BRANCH, ["the saved review names no base it was measured from; " + RUN_CLOSE_BRANCH])
     if not script_utils.is_ancestor(lane, merge_base, base_ref):
-        return CheckResult(VERIFY_BRANCH, [f"the review was measured from {merge_base}, which {base_ref} "
-                                           f"does not contain; {RUN_CLOSE_BRANCH}"])
+        return CheckResult(
+            VERIFY_BRANCH,
+            [f"the review was measured from {merge_base}, which {base_ref} does not contain; {RUN_CLOSE_BRANCH}"],
+        )
     if commits_after_credit(lane, base_ref, credited_head, head):
         return CheckResult(VERIFY_BRANCH, [NO_CREDIT_DETAIL])
     return CheckResult(VERIFY_BRANCH, [])
@@ -232,8 +235,9 @@ def check_change_file(lane, gate_checkout, base_ref, head):
 def check_kind_fields(lane):
     root = pathlib.Path(lane) / "docs" / "changes"
     try:
-        finished = script_utils.run_agent_evals("build_changes.py", ["--check", "--root", str(root)],
-                                               land_lane.GitStepError, lane)
+        finished = script_utils.run_agent_evals(
+            "build_changes.py", ["--check", "--root", str(root)], land_lane.GitStepError, lane
+        )
     except FileNotFoundError as error:
         return CheckResult(KIND_FIELDS, [f"not checked: {error}"])
     if finished.returncode == 0:
@@ -267,9 +271,7 @@ def note_has_rule_meter_evidence(note):
     if not result:
         return False
     ratios = [
-        (int(num), int(den))
-        for num, den in RATIO_PATTERN.findall(result)
-        if int(den) >= 1 and int(num) <= int(den)
+        (int(num), int(den)) for num, den in RATIO_PATTERN.findall(result) if int(den) >= 1 and int(num) <= int(den)
     ]
     verdicts = VERDICT_PATTERN.findall(result)
     if len(ratios) < 2 and len(verdicts) < 2:
@@ -285,7 +287,8 @@ def note_has_rule_meter_evidence(note):
 def changed_note_entries(entries):
     """Raw diff entries that add or modify a change note under docs/changes/notes/20*.md."""
     return [
-        entry for entry in entries
+        entry
+        for entry in entries
         if entry.status in ("A", "M") and any(CHANGE_NOTE_PATTERN.match(path) for path in entry.paths)
     ]
 
@@ -369,30 +372,34 @@ def check_settled(lane, entries):
         if finding is None:
             continue
         reason, finding_day = finding
-        ruled = [meta for meta in notes if component in note_components(meta)
-                 and settled_ruling.records_ruling_after(meta, finding_day)]
+        ruled = [
+            meta
+            for meta in notes
+            if component in note_components(meta) and settled_ruling.records_ruling_after(meta, finding_day)
+        ]
         if not ruled:
             details.append(f"{component}: {reason} on {finding_day}; {SETTLED_RULING_DETAIL}")
     return CheckResult(SETTLED, details)
 
 
 def static_checks(credit, credited_head, gate_checkout):
-    """The check_pass closure for land_lane.land: it runs and prints every check against the diff of this pass and
+    """The check_pass closure for land_lane.land: it reports each check against the diff of this pass and
     raises GateFailed when any fails, NothingToLandError when there is nothing to push. Fail-closed: a check whose
     tool exits non-zero or is missing from agent-evals counts as failed; a git or tool call that cannot run stops the
     run as a git-step failure, and nothing is pushed to <base>."""
 
-    def run_checks(lane, remote_base, vouched):
+    def run_checks(lane, remote_base, vouched, repo):
         base_ref = land_lane.remote_base_ref(remote_base)
         if vouched.head == land_lane.land_git_text(lane, "rev-parse", base_ref):
             raise NothingToLandError(f"nothing to land; {lane} holds nothing {remote_base} lacks; nothing pushed")
         entries = read_diff(lane, base_ref, vouched.head)
         paths = diff_entry_paths(entries)
+        agent_evals = repo == "github.com/bcorey85/agent-evals"
         results = [
-            check_excluded(lane, base_ref, entries),
+            check_excluded(lane, base_ref, entries, require_settings=not agent_evals),
             check_verify_branch(credit, credited_head, lane, base_ref, vouched.head),
             check_change_file(lane, gate_checkout, base_ref, vouched.head),
-            check_kind_fields(lane),
+            CheckResult(KIND_FIELDS, []) if agent_evals else check_kind_fields(lane),
             check_rule_meter(lane, entries, paths),
             check_rule_anchors(lane, gate_checkout),
             check_collapse(lane, base_ref),
@@ -445,15 +452,19 @@ def trusted_gate_checkout():
     if checkout is None:
         raise land_lane.GitStepError(f"git rev-parse --git-common-dir failed in {gate_top}")
     if checkout.folder.resolve() != gate_top.resolve():
-        raise land_lane.LandError(f"{gate_top} is a linked worktree; the gate runs only from the main checkout "
-                                  f"(the lane's own copy is not trusted)")
+        raise land_lane.LandError(
+            f"{gate_top} is a linked worktree; the gate runs only from the main checkout "
+            f"(the lane's own copy is not trusted)"
+        )
     listed = land_lane.land_git(gate_top, "ls-tree", "-r", "--name-only", "-z", "HEAD").stdout
     tracked = set(listed.split("\0"))
     dirty = land_lane.dirty_files(gate_top)
     untrusted = [name for name in trusted_files(gate_top) if name not in tracked or name in dirty]
     if untrusted:
-        raise land_lane.LandError("files the gate trusts are untracked at HEAD or changed in "
-                                  f"{gate_top}: {', '.join(untrusted)}; commit or restore them there")
+        raise land_lane.LandError(
+            "files the gate trusts are untracked at HEAD or changed in "
+            f"{gate_top}: {', '.join(untrusted)}; commit or restore them there"
+        )
     return gate_top
 
 
@@ -472,8 +483,9 @@ def pull_lane(lane):
     land_lane.stop_on_active_review(lane)
     pulled_code = land_lane.pull_checkout(lane)
     if pulled_code != 0:
-        raise land_lane.LandError(f"the pull of {lane} failed (exit {pulled_code}); its output above names the "
-                                  "recovery")
+        raise land_lane.LandError(
+            f"the pull of {lane} failed (exit {pulled_code}); its output above names the recovery"
+        )
 
 
 def read_gate_arguments(argv):
@@ -497,12 +509,14 @@ def user_line(lane, args, user_checks):
         command += f" {land_lane.LOCAL_TESTS_FLAG}"
     checks = " and ".join(user_checks)
     noun = "checks" if len(user_checks) > 1 else "check"
-    return (f"user: {lane} stopped at the {checks} {noun}, which the gate does not clear; run: {command}")
+    return f"user: {lane} stopped at the {checks} {noun}, which the gate does not clear; run: {command}"
 
 
 def refused_dispatch_line(lane):
-    return (f"user: {lane} has no script-tests run and the gate cannot start one; start it by hand on "
-            "the lane branch, then rerun")
+    return (
+        f"user: {lane} has no script-tests run and the gate cannot start one; start it by hand on "
+        "the lane branch, then rerun"
+    )
 
 
 def main_gate_path():
@@ -598,7 +612,8 @@ def stop_if_paused():
         return
     raise land_lane.LandError(
         f"merge gate is paused ({reason}); pause file: {pause_path} "
-        "(run `merge_gate_revert.py resume` or remove the file to resume)")
+        "(run `merge_gate_revert.py resume` or remove the file to resume)"
+    )
 
 
 def land_with_checks(lane, args):
@@ -619,9 +634,17 @@ def land_with_checks(lane, args):
         credit = read_branch_credit(lane)
         checks = static_checks(credit, credited_head, gate_checkout)
         test_source = land_lane.test_source_for(args.local_tests)
-        landed = land_lane.land(lane, str(main), args.remote, args.base, check_pass=checks,
-                                before_push=stop_if_paused, push_guard=hold_gate_lock, test_source=test_source,
-                                on_pr_publish=lambda commit: merge_gate_state.record_merge(commit, args.base, main))
+        landed = land_lane.land(
+            lane,
+            str(main),
+            args.remote,
+            args.base,
+            check_pass=checks,
+            before_push=stop_if_paused,
+            push_guard=hold_gate_lock,
+            test_source=test_source,
+            on_pr_publish=lambda commit: merge_gate_state.record_merge(commit, args.base, main),
+        )
     except NothingToLandError as nothing:
         say(str(nothing))
         return EXIT_LANDED

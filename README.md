@@ -6,7 +6,7 @@ Claude Code tools, agents, skills and gates, with Pi and Antigravity adapters.
 
 ## Baseline
 
-- Source: `bcorey85/dotfiles` at `5ecb13871b6db0000e9f93c8adf4c330828b543f`.
+- Source: `bcorey85/dotfiles` synced through `8a659997eae5daeb5048419e952fc6d7b211702c` (initial path-filtered history tip `e7b6db8c` from `5ecb13871b6db0000e9f93c8adf4c330828b543f`, plus the `5ecb13871..8a659997e` delta including `#136`, `#584`, and `#519`).
 - `e7b6db8c` is the path-filtered history tip. `b42a8251` adds the matching lane-status launcher, its tests and local ignore rules. The 789 imported paths match the source tree by file mode and object ID. Commit IDs differ from dotfiles.
 - `claude/`, `pi/`, `gemini/` and `scripts/` retain their Stow layout. Machine trust, provider models, keybindings, themes and the local security-level marker stay outside this import. The host still owns installation and personal settings. No runtime sessions or installed extensions are copied from home.
 - The test suite also checks three OpenCode agent ports, the Zsh entry point for the agent memory cap, the systemd test slice and formatter exclusions. Those six files are snapshots from the same pin, not instructions to install a second shell or desktop configuration. Host integration stays in dotfiles.

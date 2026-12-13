@@ -27,6 +27,12 @@ NOTIFIED_OUTPUT = re.compile(r"<tool-use-id>\s*([\w-]+)\s*</tool-use-id>\s*<outp
 # A task notification's task id. For an agent it is the agent id, and a notification for an agent that died (killed,
 # rate-limited or errored) can carry it with no tool_use_id.
 NOTIFIED_TASK = re.compile(r"<task-notification>\s*<task-id>\s*([\w-]+)\s*</task-id>")
+# The same task id with the result its own notification carries; a notification with no result does not match.
+NOTIFIED_TASK_RESULT = re.compile(
+    r"<task-notification>\s*<task-id>\s*([\w-]+)\s*</task-id>(?:(?!</task-notification>).)*?"
+    r"<result>((?:(?!</task-notification>).)*?)</result>",
+    re.S,
+)
 
 
 def text_of(content):
@@ -269,9 +275,7 @@ class LoopTranscript:
         delivered SubagentHandback (the caller already holds the packet)."""
         open_launches = self.open_launches()
         open_resumes = [
-            resume
-            for resume in self.resumes
-            if self.resume_is_open(resume[0], resume[1], resume[2], open_launches)
+            resume for resume in self.resumes if self.resume_is_open(resume[0], resume[1], resume[2], open_launches)
         ]
         last_handback = max(self.handback_lines, default=-1)
         open_shells = [

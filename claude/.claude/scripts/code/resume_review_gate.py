@@ -5,11 +5,14 @@ of stop.md asks resume_deny_reason first (gates/fork_write_scope.py): a resume w
 started in the run is blocked once.
 
 A missing resume.json means the run is not a resume, so the check passes (fail-open). So does a run folder that holds
-a loop-dir file, whatever resume.json holds. An unreadable resume.json or a failed fingerprint raises; the gate that
-calls this blocks the Write, naming the review to run (fail-closed), on every try until the review loop starts. A
+a loop-dir file, whatever resume.json holds, or a review state file newer than the record (its `at`, or for a record
+that cannot be read, the file's own time). An unreadable resume.json or a failed fingerprint raises; the gate that
+calls this blocks the Write, naming the review to run (fail-closed), on every try until the review loop writes its
+state. A
 failed git call in the path list gives a wrong list (changed paths missing, or declared notes paths left in), not a
 raise.
 """
+
 import json
 import pathlib
 import sys
@@ -32,10 +35,12 @@ RESUME_FILE = "resume.json"
 RESUME_KEYS = ("repo", "head", "tree", "at", "denied")
 SHOWN_PATHS = 5
 REVIEW_STATE_FILES = ("review-core-state.json", "review-loop.md")
-DENY_TEXT = ("[fork-write-scope] this /code resume changed source since phase_start.py --resume ({count} path(s): "
-             "{shown}), and no review loop ran on it. Run step 4's review loop (_shared/review-loop.md, "
-             "--base <phase base>, the sha phase_start.py printed) before the stop; write the stop again only "
-             "when the run ends before review.")
+DENY_TEXT = (
+    "[fork-write-scope] this /code resume changed source since phase_start.py --resume ({count} path(s): "
+    "{shown}), and no review loop ran on it. Run step 4's review loop (_shared/review-loop.md, "
+    "--base <phase base>, the sha phase_start.py printed) before the stop; write the stop again only "
+    "when the run ends before review."
+)
 
 
 def write_resume(run_folder, record):
@@ -51,8 +56,7 @@ def record_resume(run_folder, repo):
 
     fingerprint = reviewed_tree.reviewed_fingerprint(repo, base=head)
     if fingerprint is None:
-        raise script_utils.GitCallError(
-            f"resume_review_gate: could not fingerprint the tree of {repo} against {head}")
+        raise script_utils.GitCallError(f"resume_review_gate: could not fingerprint the tree of {repo} against {head}")
 
     top, tree_hash = fingerprint
     write_resume(run_folder, {"repo": top, "head": head, "tree": tree_hash, "at": time.time(), "denied": False})
@@ -85,6 +89,15 @@ def changed_source_paths(repo, head):
     return [path for path in changed if not notes_paths.is_notes_path(path, entries)]
 
 
+def review_state_since(run_folder, since):
+    """Whether a review loop wrote its state file in the run folder at or after `since` (epoch seconds)."""
+    for name in REVIEW_STATE_FILES:
+        state_file = run_folder / name
+        if state_file.is_file() and state_file.stat().st_mtime >= since:
+            return True
+    return False
+
+
 def resume_deny_reason(stop_path):
     """The block text for a stop.md Write in a resume run whose source moved with no review loop, else None. The block
     is given once: the record then holds `denied`."""
@@ -97,18 +110,22 @@ def resume_deny_reason(stop_path):
     if (run_folder / stop_file_names.LOOP_DIR_FILE).exists():
         return None
 
-    record = read_resume(resume_file)
-    for name in REVIEW_STATE_FILES:
-        state_file = run_folder / name
-        if state_file.is_file() and state_file.stat().st_mtime >= record["at"]:
+    try:
+        record = read_resume(resume_file)
+    except ResumeRecordError:
+        if review_state_since(run_folder, resume_file.stat().st_mtime):
             return None
+        raise
+    if review_state_since(run_folder, record["at"]):
+        return None
     if record["denied"]:
         return None
 
     fingerprint = reviewed_tree.reviewed_fingerprint(record["repo"], base=record["head"])
     if fingerprint is None:
-        raise script_utils.GitCallError(f"resume_review_gate: could not fingerprint the tree of {record['repo']} "
-                                        f"against {record['head']}")
+        raise script_utils.GitCallError(
+            f"resume_review_gate: could not fingerprint the tree of {record['repo']} against {record['head']}"
+        )
     if fingerprint[1] == record["tree"]:
         return None
 
