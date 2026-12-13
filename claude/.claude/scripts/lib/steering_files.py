@@ -19,7 +19,7 @@ AGY_STEERING_NAMES = frozenset(
     ("AGENTS.md", "TAO.md", "METHOD.md", "INTAKE.md", "HOUSEKEEPING.md", "toolkit-script-rules.md")
 )
 AGENT_NAME = re.compile(r"[\w.-]+")
-WORKTREE_ROOTS = ("dotfiles", "agent-evals")
+WORKTREE_ROOTS = ("dotfiles", "agent-toolkit", "agent-evals")
 CLAUDE_MD_NAME = re.compile(r"CLAUDE[^/]*\.md")
 MISSING = "missing"
 UNTRACKED_CLAUDE_FOLDERS = (

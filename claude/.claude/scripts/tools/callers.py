@@ -14,7 +14,7 @@ docs/research/, docs/changes/notes/, docs/plans/.
 Each hit is `live`, or `removable-with-it` when the file is itself one of the named scripts, or is a test named for
 one (test_<stem>, <stem>_test, <stem>.test, <stem>.spec) that imports no other script from that script's folder.
 
-Roots: ~/agent-evals and ~/dotfiles, or the CALLERS_ROOTS list (colon-separated), or each
+Roots: ~/agent-evals, ~/agent-toolkit and ~/dotfiles, or the CALLERS_ROOTS list (colon-separated), or each
 --root. --repo DIR searches DIR in place of the root that shares its first commit, or adds it when none does.
 
 --staged checks the commit staged in the current repo: every deleted script (.py or .sh under
@@ -46,7 +46,7 @@ EXIT_LIVE_CALLER = 1
 EXIT_ERROR = 2
 LIVE = "live"
 REMOVABLE = "removable-with-it"
-DEFAULT_ROOTS = ("~/agent-evals", "~/dotfiles")
+DEFAULT_ROOTS = ("~/agent-evals", "~/agent-toolkit", "~/dotfiles")
 EXCLUDE_GLOBS = (
     "!.git",
     "!*.jsonl",
