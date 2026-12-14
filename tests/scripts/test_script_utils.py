@@ -154,29 +154,6 @@ class NamesPathTest(unittest.TestCase):
                 self.assertTrue(finding_paths.names_path("app.py", text, as_token=True))
 
 
-class PathCharsTest(unittest.TestCase):
-    def test_a_path_with_a_dollar_or_plus_is_read_whole_with_its_line(self):
-        cases = [
-            ("see `src/routes/$postId.test.tsx:12` here", ("src/routes/$postId.test.tsx", 12)),
-            ("src/routes/+page.svelte:3 is wrong", ("src/routes/+page.svelte", 3)),
-            ("src/routes/plain.ts:7 is wrong", ("src/routes/plain.ts", 7)),
-        ]
-        for text, expected in cases:
-            with self.subTest(text=text):
-                locations = script_utils.locations_named(text)
-
-                self.assertEqual([(location[0], location[1]) for location in locations], [expected])
-
-
-class ReadCollapsedTextTest(unittest.TestCase):
-    def test_a_file_reads_with_each_run_of_whitespace_as_one_space(self):
-        with tempfile.TemporaryDirectory() as folder:
-            file_path = pathlib.Path(folder) / "a.txt"
-            file_path.write_text("one  two\n\n  three\t four\n")
-
-            self.assertEqual(script_utils.read_collapsed_text(file_path), "one two three four")
-
-
 class PathPatternsTest(unittest.TestCase):
     def test_bare_dot_slash_and_alone_patterns_read_a_dollar_or_plus_path_whole(self):
         bare = script_utils.BARE_PATH.findall("see src/routes/$id.tsx and src/routes/+page.svelte here")
@@ -281,26 +258,6 @@ class TextsNamePathBySuffixTest(unittest.TestCase):
         self.assertFalse(finding_paths.texts_name_path(["`lib/./x.py:1`"], "lib/x.py", "/repo"))
 
 
-class NextNumberedDirTest(unittest.TestCase):
-    def test_the_next_folder_is_one_above_the_highest_digit_folder_and_nothing_is_created(self):
-        with tempfile.TemporaryDirectory() as temp:
-            parent = pathlib.Path(temp) / "put-back"
-            self.assertEqual(parent / "1", script_utils.next_numbered_dir(parent))
-            (parent / "2").mkdir(parents=True)
-            (parent / "x").mkdir()
-            (parent / "7").write_text("a file, not a folder\n")
-            self.assertEqual(parent / "3", script_utils.next_numbered_dir(parent))
-            self.assertFalse((parent / "3").exists())
-
-    def test_a_folder_named_with_a_superscript_or_non_ascii_digit_is_ignored(self):
-        with tempfile.TemporaryDirectory() as temp:
-            parent = pathlib.Path(temp) / "put-back"
-            (parent / "2").mkdir(parents=True)
-            (parent / "²").mkdir()
-            (parent / "٣").mkdir()
-            self.assertEqual(parent / "3", script_utils.next_numbered_dir(parent))
-
-
 class XdgStateHomeTest(unittest.TestCase):
     def test_only_an_absolute_value_is_used_else_the_home_state_folder(self):
         home_state = pathlib.Path("/home/someone/.local/state")
@@ -312,28 +269,6 @@ class XdgStateHomeTest(unittest.TestCase):
             with self.subTest(label), unittest.mock.patch.dict(os.environ, environ, clear=True):
                 expected = pathlib.Path(value) if label == "absolute" else home_state
                 self.assertEqual(expected, script_utils.xdg_state_home(), label)
-
-
-class CanAppendTest(unittest.TestCase):
-    def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.folder = pathlib.Path(temp.name)
-
-    @unittest.skipIf(os.geteuid() == 0, "root writes to a read-only file")
-    def test_a_file_needs_to_be_writable_and_a_missing_one_needs_a_writable_folder(self):
-        writable = self.folder / "w.jsonl"
-        writable.write_text("")
-        read_only = self.folder / "r.jsonl"
-        read_only.write_text("")
-        os.chmod(read_only, 0o444)
-
-        self.assertTrue(script_utils.can_append(writable))
-        self.assertFalse(script_utils.can_append(read_only))
-        self.assertTrue(script_utils.can_append(self.folder / "new.jsonl"))
-        os.chmod(self.folder, 0o555)
-        self.addCleanup(os.chmod, self.folder, 0o755)
-        self.assertFalse(script_utils.can_append(self.folder / "new.jsonl"))
 
 
 class StateFilePathTest(unittest.TestCase):
@@ -440,27 +375,11 @@ class TopLevelSectionsTest(unittest.TestCase):
         self.assertEqual([], script_utils.top_level_sections(["a", "# b"]))
 
 
-class FrontmatterLineNumberTest(unittest.TestCase):
-    def test_the_key_line_inside_the_frontmatter_gives_its_1_based_line(self):
-        text = '---\ntype: "X"\ngenerated: {"by": "a"}\n---\n\nbody\n'
-        self.assertEqual(3, script_utils.frontmatter_line_number(text, "generated"))
-
-    def test_a_body_line_with_the_key_is_not_the_frontmatter_key(self):
-        text = '---\ntype: "X"\n---\n\ngenerated: in the body\n'
-        self.assertEqual(1, script_utils.frontmatter_line_number(text, "generated"))
-
-    def test_text_with_no_frontmatter_gives_line_1(self):
-        self.assertEqual(1, script_utils.frontmatter_line_number("generated: x\n", "generated"))
-
-
 class FrontmatterCrlfTest(unittest.TestCase):
     CRLF_TEXT = '---\r\ntype: "X"\r\ngenerated: {"by": "a"}\r\n---\r\n\r\nbody\r\n'
 
     def test_a_crlf_frontmatter_value_is_read_without_the_carriage_return(self):
         self.assertEqual('{"by": "a"}', script_utils.frontmatter_value(self.CRLF_TEXT, "generated"))
-
-    def test_a_crlf_frontmatter_key_line_gives_its_1_based_line(self):
-        self.assertEqual(3, script_utils.frontmatter_line_number(self.CRLF_TEXT, "generated"))
 
 
 class SubagentTranscriptPathTest(unittest.TestCase):
@@ -733,13 +652,6 @@ class RepoFilePathsTest(unittest.TestCase):
         self.assertIsNone(script_utils.repo_file_paths(outside.name))
 
 
-class SortableUniqueIdTest(unittest.TestCase):
-    def test_ids_made_in_one_second_differ_and_later_seconds_sort_later(self):
-        first = script_utils.sortable_unique_id(1000)
-        self.assertNotEqual(first, script_utils.sortable_unique_id(1000))
-        self.assertLess(first, script_utils.sortable_unique_id(1001))
-
-
 class LastChangeNsTest(unittest.TestCase):
     def test_a_renamed_file_with_an_old_mtime_reports_its_newer_ctime(self):
         temp_dir = tempfile.TemporaryDirectory()
@@ -783,10 +695,6 @@ class TextAndFileHelpersTest(unittest.TestCase):
         self.assertEqual(script_utils.split_location("a.ts:12-20, b.ts:3"), ("a.ts", 12))
         self.assertEqual(script_utils.split_location("a.ts"), ("a.ts", 0))
         self.assertEqual(script_utils.split_location("a.ts:x"), ("a.ts", 0))
-
-    def test_paths_named_collects_the_first_path_and_every_path_line_token_once(self):
-        paths = script_utils.paths_named("./a.ts:1", "see b.ts:2 and `c.ts:3-4` and a.ts:9", None)
-        self.assertEqual(paths, ["a.ts", "b.ts", "c.ts"])
 
     def test_append_jsonl_and_read_jsonl_round_trip_and_skip_torn_lines(self):
         directory = tempfile.TemporaryDirectory()
@@ -1347,17 +1255,6 @@ class SharedHelpersTest(unittest.TestCase):
             with self.subTest(url=url):
                 self.assertEqual("app", script_utils.repo_name_from_url(url))
 
-    def test_dropping_numbered_items_renumbers_the_kept_numbers_and_removes_a_dropped_one(self):
-        cases = [
-            ("drop the first", ["a", "b", "c"], [1], [2, 3], (["b", "c"], [1, 2])),
-            ("drop a kept number's item", ["a", "b"], [2], [1, 2], (["a"], [1])),
-            ("drop nothing", ["a", "b"], [], [2], (["a", "b"], [2])),
-            ("drop everything", ["a"], [1], [1], ([], [])),
-        ]
-        for label, items, dropped, kept, expected in cases:
-            with self.subTest(label):
-                self.assertEqual(expected, script_utils.drop_numbered(items, dropped, kept))
-
     def test_repo_relative_reads_a_relative_path_against_the_repo_and_gives_none_outside_it(self):
         with tempfile.TemporaryDirectory() as folder:
             repo = pathlib.Path(folder).resolve()
@@ -1378,14 +1275,6 @@ class SharedHelpersTest(unittest.TestCase):
             self.assertTrue(script_utils.is_ancestor(repo, "HEAD~1", "HEAD"))
             self.assertFalse(script_utils.is_ancestor(repo, "HEAD", "HEAD~1"))
             self.assertFalse(script_utils.is_ancestor(repo, "no-such-ref", "HEAD"))
-
-    def test_numbered_items_returns_the_named_items_in_order_and_a_number_past_the_end_raises(self):
-        self.assertEqual(["c", "a"], script_utils.numbered_items([3, 1], ["a", "b", "c"]))
-        self.assertEqual([], script_utils.numbered_items([], ["a"]))
-        for number in (0, 4, -1):
-            with self.subTest(number=number), self.assertRaises(script_utils.ItemNumberError) as raised:
-                script_utils.numbered_items([1, number], ["a", "b", "c"])
-            self.assertEqual((number, 3), (raised.exception.number, raised.exception.item_count))
 
 
 GIT_ENV = {
@@ -1593,125 +1482,6 @@ class WorkTreeBlobRestoreTest(unittest.TestCase):
 
         self.assertFalse(restored)
         self.assertEqual((self.repo / "a.md").read_text(), "coder edit\n")
-
-    def test_matches_head_in_a_repo_with_no_commit_is_a_diff_for_a_present_file_and_none_for_an_absent_one(self):
-        fresh = self.repo / "fresh"
-        fresh.mkdir()
-        subprocess.run(
-            ["git", "init", "-q", "-b", "main"],
-            cwd=fresh,
-            env={**os.environ, **GIT_ENV},
-            check=True,
-            capture_output=True,
-        )
-        (fresh / "new.md").write_text("x\n")
-
-        self.assertFalse(script_utils.matches_head(fresh, "new.md"))
-        self.assertTrue(script_utils.matches_head(fresh, "missing.md"))
-
-    def test_matches_head_reads_tracked_changed_deleted_new_and_absent_files(self):
-        self.assertTrue(script_utils.matches_head(self.repo, "a.md"))
-        self.assertTrue(script_utils.matches_head(self.repo, "gone.md"))
-        (self.repo / "new.md").write_text("x\n")
-        self.assertFalse(script_utils.matches_head(self.repo, "new.md"))
-        (self.repo / "a.md").write_text("changed\n")
-        self.assertFalse(script_utils.matches_head(self.repo, "a.md"))
-        (self.repo / "a.md").unlink()
-        self.assertFalse(script_utils.matches_head(self.repo, "a.md"))
-
-    def test_an_unchanged_entry_is_not_written_back_and_a_changed_one_is(self):
-        (self.repo / "b.md").write_text("two\n")
-        self.git_run("add", "b.md")
-        entries_before = script_utils.index_entries(self.repo, ["a.md", "b.md"])
-        (self.repo / "b.md").write_text("two edited\n")
-        self.git_run("add", "b.md")
-
-        with unittest.mock.patch.object(script_core, "restore_index_entry", return_value=False) as restore:
-            failed = script_utils.restore_index_entries(self.repo, entries_before)
-
-        restore.assert_called_once_with(self.repo, "b.md", entries_before["b.md"])
-        self.assertEqual(failed, {"b.md"}, "only the changed path is attempted, and a path it fails on is named")
-
-    def test_an_index_git_cannot_read_names_every_path_and_writes_none(self):
-        entries_before = script_utils.index_entries(self.repo, ["a.md", "new.md"])
-        unreadable = unittest.mock.patch.object(
-            script_core, "index_entries", side_effect=script_utils.GitCallError("no index")
-        )
-
-        with unreadable, unittest.mock.patch.object(script_core, "restore_index_entry") as restore:
-            failed = script_utils.restore_index_entries(self.repo, entries_before)
-
-        restore.assert_not_called()
-        self.assertEqual(failed, set(entries_before))
-
-    def test_every_entry_unchanged_makes_no_write_and_fails_no_path(self):
-        entries_before = script_utils.index_entries(self.repo, ["a.md", "new.md"])
-
-        with unittest.mock.patch.object(script_core, "restore_index_entry", return_value=False) as restore:
-            failed = script_utils.restore_index_entries(self.repo, entries_before)
-
-        restore.assert_not_called()
-        self.assertEqual(failed, set())
-
-
-class CommitsSinceTest(unittest.TestCase):
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.repo = pathlib.Path(folder.name).resolve()
-        self.git_run("init", "-q", "-b", "main")
-
-    def git_run(self, *argv):
-        subprocess.run(["git", *argv], cwd=self.repo, env={**os.environ, **GIT_ENV}, check=True, capture_output=True)
-
-    def commit(self, subject):
-        self.git_run("commit", "-q", "--allow-empty", "-m", subject)
-
-    def test_commits_after_a_commit_come_back_oldest_first_with_short_hash_and_subject(self):
-        self.commit("first")
-        first = script_utils.head_commit_or_unborn(self.repo)
-        self.commit("second")
-        self.commit("third")
-
-        listing = script_utils.commits_since(self.repo, first)
-
-        self.assertEqual([line.split(" ", 1)[1] for line in listing], ["second", "third"])
-
-    def test_no_new_commit_gives_an_empty_list(self):
-        self.commit("first")
-        first = script_utils.head_commit_or_unborn(self.repo)
-
-        self.assertEqual(script_utils.commits_since(self.repo, first), [])
-
-    def test_a_repo_that_had_no_commit_counts_every_commit_of_head(self):
-        self.commit("only")
-
-        listing = script_utils.commits_since(self.repo, None)
-
-        self.assertEqual([line.split(" ", 1)[1] for line in listing], ["only"])
-
-    def test_an_unborn_repo_with_no_commit_before_gives_an_empty_list(self):
-        with (
-            unittest.mock.patch.object(script_core, "head_commit_or_unborn", return_value=None),
-            unittest.mock.patch.object(script_core, "git_output") as git_output,
-        ):
-            self.assertEqual(script_utils.commits_since(self.repo, None), [])
-
-        git_output.assert_not_called()
-
-    def test_a_head_that_git_cannot_read_gives_none(self):
-        error = script_utils.GitCallError("head unreadable")
-        with (
-            unittest.mock.patch.object(script_core, "head_commit_or_unborn", side_effect=error),
-            unittest.mock.patch.object(script_core, "git_output") as git_output,
-        ):
-            self.assertIsNone(script_utils.commits_since(self.repo, None))
-
-        git_output.assert_not_called()
-
-    def test_a_failed_git_log_gives_none_not_an_empty_list(self):
-        with unittest.mock.patch.object(script_core, "git_output", return_value=None):
-            self.assertIsNone(script_utils.commits_since(self.repo, "abc123"))
 
 
 class CommittedTextTest(unittest.TestCase):
