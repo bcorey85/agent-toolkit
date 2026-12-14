@@ -276,7 +276,10 @@ def ts_functions(path, source_element, lines):
 
 
 def read_typescript(root_dir, paths, suffix, grammar, language):
-    """(shapes, notes) for the repo files with `suffix`, parsed with one tree-sitter run."""
+    """(shapes, notes) for the repo files with `suffix`.
+
+    Parsed with one tree-sitter run per `TREE_SITTER_BATCH_FILES` files.
+    """
     command = tree_sitter_xml.tree_sitter_command()
     if not command:
         return [], ["TypeScript functions not read: tree-sitter CLI not found"]

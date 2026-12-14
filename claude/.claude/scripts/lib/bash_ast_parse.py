@@ -12,7 +12,6 @@ import tree_sitter_xml
 from bash_ast_walk import has_error
 
 BASH_GRAMMAR_NAMES = ("bash.so", "bash.dylib", "bash.dll")
-SOURCES_CLOSE = "</sources>"
 KEYWORD_ONLY_KINDS = ("declaration_command", "unset_command", "string")
 _PY_PARSER = None
 _PY_PARSER_CHECKED = False
@@ -160,10 +159,10 @@ def _parse_via_cli(source_bytes):
     xml_start = proc.stdout.find("<?xml")
     if xml_start < 0:
         return None
-    xml_end = proc.stdout.find(SOURCES_CLOSE, xml_start)
+    xml_end = proc.stdout.find(tree_sitter_xml.SOURCES_END_TAG, xml_start)
     if xml_end < 0:
         return None
-    xml_end += len(SOURCES_CLOSE)
+    xml_end += len(tree_sitter_xml.SOURCES_END_TAG)
     trailer = proc.stdout[xml_end:]
     try:
         source_elem = ElementTree.fromstring(proc.stdout[xml_start:xml_end]).find("source")
