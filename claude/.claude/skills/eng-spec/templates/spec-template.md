@@ -66,7 +66,7 @@ Self-sufficient: probe-verified facts an implementation step needs go here with 
 
 ## Dependencies
 
-- External packages to install
+- Each approved dependency change and the source of the user's ruling. Cite `## Dependencies` in each affected phase.
 - Internal modules to build on
 
 ## Implementation Plan

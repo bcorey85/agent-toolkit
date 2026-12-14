@@ -125,8 +125,9 @@ MainCheckout = namedtuple("MainCheckout", ["folder", "is_bare"])
 
 def main_checkout_dir(repo):
     """The MainCheckout of the repo that holds `repo` (that of a linked worktree too): the parent of the git common
-    dir when it is named `.git`, else the common dir itself with is_bare set (a bare repo; a submodule's common dir
-    under `.git/modules/` reads the same way, so its folder is not a checkout). None when git cannot answer."""
+    dir when it is named `.git`; else, when the common dir has a work tree (a submodule's common dir under
+    `.git/modules/` points at its checkout through core.worktree), that checkout; else the common dir itself with
+    is_bare set (a bare repo). None when git cannot answer."""
     common_dir = git_output(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
     if not common_dir:
         return None
@@ -134,6 +135,10 @@ def main_checkout_dir(repo):
     common_path = pathlib.Path(common_dir)
     if common_path.name == ".git":
         return MainCheckout(common_path.parent, False)
+
+    submodule_checkout = git_output(common_path, "rev-parse", "--show-toplevel")
+    if submodule_checkout:
+        return MainCheckout(pathlib.Path(submodule_checkout), False)
     return MainCheckout(common_path, True)
 
 

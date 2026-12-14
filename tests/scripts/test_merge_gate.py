@@ -390,6 +390,24 @@ class MergeGateTest(MergeGateFixture):
         self.assertIn(str((self.main / GATE_RELATIVE).resolve()), rerun)
         self.assertNotIn(str((self.lane / GATE_RELATIVE).resolve()), rerun)
 
+    def test_a_submodule_main_checkout_runs_the_gate_and_lands_a_lane(self):
+        superproject = self.tmp / "super"
+        superproject.mkdir()
+        git(superproject, "init", "-q", "-b", "master")
+        git(superproject, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(self.remote), "toolkit")
+        self.main = superproject / "toolkit"
+        git(self.main, "checkout", "-q", "master")
+        self.lane = self.tmp / "submodule-lane"
+        git(self.main, "worktree", "add", "-q", "-b", "lane", str(self.lane))
+        write(self.agent_evals, "expected-lane", os.path.realpath(self.lane))
+        self.ready_lane()
+
+        finished = self.run_gate(gate=self.main / GATE_RELATIVE)
+
+        self.assertEqual(finished.returncode, 0, finished.stdout + finished.stderr)
+        self.assertNotIn("linked worktree", finished.stdout)
+        self.assertEqual(self.origin_master(), self.lane_head())
+
     def advance_lane_upstream(self):
         git(self.lane, "push", "-q", "-u", "origin", "lane")
         other = self.tmp / "other"

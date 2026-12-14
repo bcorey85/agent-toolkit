@@ -32,6 +32,13 @@
 
 ## Then resolve
 
+### Dependency approval
+
+Apply **Dependency approval** in `~/.claude/CLAUDE.md` even for ticketed or sole options.
+For missing approval, open or reuse a ⚠ decision (steps 11–14).
+Block dependent work and handoff until ruled. Before ticking, record the user's
+specific ruling and source under **Reasoning**.
+
 ### Scope warning
 
 Before presenting the queue, compare the simplest complete design with the

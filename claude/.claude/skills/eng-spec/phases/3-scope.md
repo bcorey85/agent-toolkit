@@ -8,8 +8,8 @@
    the user when not obvious.
 
    - GO-LEAN: skip Phases 4–5 and step 15 only if ALL of these hold:
-     - Pure configuration with zero implementation choices (install a package, add
-       an env var, flip a flag)
+     - Pure configuration with zero implementation choices (install an approved
+       package, add an env var, flip a flag)
      - No new files, no changed service/module signatures
      - No data-model, API-contract, or state-management decisions
      - The whole change is under 5 lines of diff; err downward when the diff is near it
@@ -26,7 +26,7 @@
 
    Go-lean handling: confirm the depth with the user, draft the plan from existing
    patterns, then enter Phase 6 at step 16 for persistence, checks, and review.
-   Use STANDARD's check depth and round budget. `## Decisions` reads
+   Use STANDARD's checks and rounds. With no rulings, `## Decisions` reads
    `None — pure configuration; see Constraints.` and
    `## Approaches Considered and Not Taken` reads `N/A — go-lean path (no architect ran)`.
 
