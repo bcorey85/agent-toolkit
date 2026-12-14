@@ -5,6 +5,8 @@ or the kept record's head under --resume).
     python3 ~/.claude/scripts/code/phase_start.py [--new-run | --resume] [--phase PLAN N]
 
 With --phase, bind phase.json to the plan, phase and base for plan_edit.py tick.
+Start once after resolving the task, before a phase can stop. The printed base is saved in phase-base.
+A fresh run rotates notes before its first Write; a resume keeps them for the coder and review loop.
 
 Run from the repo root before the phase's coder dispatch. Refuses when another live session holds the checkout
 (session_registry.checkout_holder_refusal; linked worktrees are their own checkouts). Writes
@@ -344,6 +346,8 @@ def prepare_run_folder(repo, is_new_run, is_resume):
         sys.exit(f"phase_start: {error}")
 
     script_utils.move_aside(run_folder, stop_file_names.STOP_FILE, stop_file_names.PREVIOUS_STOP_FILE, CALLER)
+    if (is_new_run or is_resume) and (run_folder / stop_file_names.STOP_FILE).exists():
+        sys.exit(f"phase_start: earlier stop still in {run_folder}. Resolve the move failure before starting.")
     script_utils.move_aside(run_folder, code_run_names.HANDOFF_FILE, code_run_names.PREVIOUS_HANDOFF_FILE, CALLER)
     script_utils.move_aside(run_folder, stop_file_names.LOOP_DIR_FILE, stop_file_names.PREVIOUS_LOOP_DIR_FILE, CALLER)
     script_utils.move_aside(run_folder, code_run_names.SCOPE_FILE, code_run_names.PREVIOUS_SCOPE_FILE, CALLER)
@@ -351,6 +355,8 @@ def prepare_run_folder(repo, is_new_run, is_resume):
         script_utils.move_aside(
             run_folder, stop_file_names.RUN_NOTES_FILE, stop_file_names.PREVIOUS_RUN_NOTES_FILE, CALLER
         )
+        if (run_folder / stop_file_names.RUN_NOTES_FILE).exists():
+            sys.exit(f"phase_start: previous notes still in {run_folder}. Resolve the move failure before starting.")
     if not is_resume:
         resume_review_gate.clear_resume(run_folder)
     return run_folder, record
@@ -396,6 +402,7 @@ def main():
         script_utils.write_json_atomically(
             phase_file, {"plan": str(pathlib.Path(plan).resolve()), "phase": phase, "base": base}
         )
+    script_utils.write_text_atomically(run_folder / "phase-base", base + "\n")
     print(base)
     return 0
 

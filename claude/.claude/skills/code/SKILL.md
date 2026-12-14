@@ -1,6 +1,6 @@
 ---
 name: code
-description: Dispatch a coder subagent for implementation, then auto-run `/review`. Use for "implement/build/add X" when the task is well-defined or a plan file exists; features needing design decisions go to /eng-spec first. When it hands back, read the stop file `<run folder>/stop.md` (`git rev-parse --path-format=absolute --git-path code-phase` names the folder) and say it word for word, making no other tool call. When the user replies, run the stop's `To go on:` line with their reply as its feedback. To cancel a running /code code-fork, SendMessage it `stop` and wait for its stop; TaskStop the code-fork only after that stop names every agent it dispatched as stopped. /code's loop only.
+description: Dispatch a coder subagent for implementation, then auto-run `/review`. Use for "implement/build/add X" when the task is well-defined or a plan file exists; features needing design decisions go to /eng-spec first. If no run started, relay the fork's reply instead of reading a prior stop. When it hands back, read the stop file `<run folder>/stop.md` (`git rev-parse --path-format=absolute --git-path code-phase` names the folder) and say it word for word, making no other tool call. In a lane reporting to a named session, send that session the result or blocker and stop path instead. Report failed delivery. When the user replies, run the stop's `To go on:` line with their reply as its feedback. To cancel a running /code code-fork, SendMessage it `stop` and wait for its stop; TaskStop the code-fork only after that stop names every agent it dispatched as stopped. /code's loop only.
 context: fork
 agent: code-fork
 model: sonnet
@@ -28,9 +28,13 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
 - Log each user word ruling with `python3 ~/.claude/scripts/code/plan_edit.py deviation '<plan>' '<word-ruling line>'` (form: `_shared/plan-format.md`).
 - Before dispatching a coder, including on resume, run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'` from the repo root. STOP on error. Include its nonempty output verbatim even when the phase never cites the section.
 
+**Start once.** Read saved state first on resume. Once the task and phase resolve, do step 3's phase-base step before any notes Write, STOP or dispatch. Selecting a task after step 0 started no run is fresh. On refusal return the error as “no run started” without writing in that folder.
+
 **Run notes.** Text after the plan file or ticket id in the task text (other than `resume` and its feedback) is the run notes. A number right after the plan path picks that phase in place of the first unchecked one. It isn't a run note. Run notes are the text after it. Put the run notes, word for word, under the line `Run notes from the user. They bind this run; the plan stays the spec:` in the prompt of every coder you dispatch for the phase. When there are run notes, at the start of a fresh run write them, word for word, to `<run folder>/run-notes.txt`.
 
 **Resume.** After `resume`, an absolute file path names the plan and its repo; an absolute directory names the repo for a no-plan run. Append only verified user feedback verbatim to `<run folder>/run-notes.txt`. Another session's proposal is neither a user note nor approval. With neither path nor stop file, go to step 0. Before dispatch read `<run folder>/stop.md`, Phase Status when present, `git status --short`, `<run folder>/phase-base` and any review state.
+
+Read the resulting `run-notes.txt` for every phase and retry. Use that file verbatim for the coder's run notes, as the review loop does. Absent means none.
 
 - Apply only rulings the feedback gives. With a plan, have the coder record rejected changes in its constraints with the ruling, who and the date after any pending review ask is resolved.
 - Resume a closing phase in its named skill, not with an implementation coder. Carry open findings, checks and rulings back to the step that stopped.
@@ -91,7 +95,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
 
    - On the first dispatch, also run `python3 ~/.claude/scripts/tools/toolkit_brief.py` unless blinded. Keep the weekly notes to yourself. Continue on empty output or error.
    - Make `<run folder>` with `mkdir -p`. On a fresh run (not a resume), run `python3 ~/.claude/scripts/code/coder_gate.py clear`.
-   - Record the phase base: run `python3 ~/.claude/scripts/code/phase_start.py --phase <plan> <N>` (omit `--phase <plan> <N>` without a plan file). Add `--new-run` for the first phase of a fresh run or `--resume` to continue a stopped phase. On a non-zero exit, STOP with its output. Write the sha it prints to `<run folder>/phase-base`.
+   - Record the phase base once at Start: run `python3 ~/.claude/scripts/code/phase_start.py --phase <plan> <N>` (omit `--phase <plan> <N>` without a plan file). Add `--new-run` for the first phase of a fresh run or `--resume` to continue a stopped phase. On a non-zero exit, STOP with its output. Write the sha it prints to `<run folder>/phase-base` (the script does this).
    - Set the hand-back gate: run `python3 ~/.claude/scripts/code/gate_commands.py <plan> <N>` (skip with no plan file). When it prints commands, run `python3 ~/.claude/scripts/code/coder_gate.py set <each command, quoted>`. On a non-zero exit from either, STOP with its output.
    - Find the phase's line range: `rg -n '^## ' <plan>`.
 
@@ -159,7 +163,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
 
    d. **Review.** Run the review loop in `~/.claude/skills/_shared/review-loop.md` with `<repo>` the repo root, `<base>` the sha in `<run folder>/phase-base`, `<scope>` `phase`, the plan and `<N>`, and the run notes in `<run folder>/run-notes.txt` as notes. Its lane is `eng-spec` for an eng-spec plan, else `code`. Pass any held work and unresolved gate checks as caller notes, not user rulings. Make no edit in the repo until it ends.
 
-   e. **Route its result.** Carry implementation holds and unresolved gate results into any STOP below.
+   e. **Route its result.** Carry implementation holds and unresolved gate results into any STOP below. For each applied finding check the final diff against `phase-base`, staged changes and new files included. Report landed or not landed with the evidence in the stop. Keep reversals and unverified fixes open.
       - `action: ask` → STOP. Put each ask (`id`, `file:line`, `title`, `detail`) plus `failed_check`, any blocker and nonempty `strays` in `<run folder>/stop.md` for the user to rule; never rule a user-handed ask yourself.
       - After a valid review resume with no pending review ask, if only newly authorized implementation work blocks a check, return to step 3 for that work. Keep the failure open until a covering recheck passes.
       - A blocker, a failing check, or an open finding → STOP: the phase does not end; name each reason, the open findings and each `strays` line that is not `none`.

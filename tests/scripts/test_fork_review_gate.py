@@ -503,6 +503,26 @@ class ForkReviewGateTests(unittest.TestCase):
             ft.result_record("toolu_tick", "ticked"),
         ]
 
+    def test_resumed_phase_cannot_hand_back_a_tick_in_place_of_its_new_stop(self):
+        self.make_repo(phase_done=True)
+        folder = self.repo / ".git/code-phase"
+        folder.mkdir()
+        (folder / "stop.prev.md").write_text(ft.INCOMPLETE_STOP_TEXT)
+        _, *after_start = self.planned_phase_records()
+        command = f"python3 ~/.claude/scripts/code/phase_start.py --resume --phase {self.plan} 1"
+        self.write_records(
+            ft.skill_record(),
+            ft.tool_record("Bash", {"command": command}, "resume", str(self.repo)),
+            ft.result_record("resume", "base"),
+            *after_start,
+            ft.text_record(),
+        )
+
+        done = self.run_gate()
+
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertEqual("block", json.loads(done.stdout or "{}").get("decision"))
+
     def test_a_planned_phase_counts_as_reviewed_only_once_its_plan_marks_it_done(self):
         for phase_done, tick_phase, passes in ((True, "1", True), (False, "1", False), (True, "2", False)):
             with self.subTest(phase_done=phase_done, tick_phase=tick_phase):

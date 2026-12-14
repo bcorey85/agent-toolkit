@@ -15,6 +15,7 @@ import re
 import sys
 from typing import NamedTuple
 
+import code_run_folder
 import full_check_receipt
 import loop_transcript
 import plan_format
@@ -77,6 +78,11 @@ class TargetedCheck(NamedTuple):
     base: str | None
 
 
+class Stop(NamedTuple):
+    path: str
+    text: str
+
+
 @dataclasses.dataclass
 class Segment:
     """One phase of the run. coder_line is the line of the first coder dispatch, None when the phase dispatched none.
@@ -86,7 +92,8 @@ class Segment:
     coder_line: int | None = None
     review_start_lines: list = dataclasses.field(default_factory=list)
     review_wait_lines: list = dataclasses.field(default_factory=list)
-    stop_lines: list = dataclasses.field(default_factory=list)
+    started: bool = False
+    stop: Stop | None = None
     phase: str | None = None
     repo: str | None = None
     ticks: list = dataclasses.field(default_factory=list)
@@ -101,6 +108,7 @@ class Pending(NamedTuple):
 
     segment: Segment
     kind: str
+    stop: Stop | None = None
 
 
 class ForkReview(NamedTuple):
@@ -138,11 +146,14 @@ def starts_review(command):
     return any(call[:1] == [WAIT_REVIEW_VERB] and review_start_flags(call[1:]) is not None for call in wait_calls)
 
 
-def is_run_folder_stop(file_path):
-    """Whether a path is the stop file of a /code run folder: `stop.md` in a `code-phase` folder inside a git dir."""
-    path = pathlib.PurePath(file_path)
+def is_run_folder_stop(file_path, segment):
+    """Use git's own path for a started phase, including worktrees of a bare repo."""
+    path = pathlib.Path(file_path)
     if path.name != STOP_FILE or path.parent.name != RUN_FOLDER_NAME:
         return False
+    if segment.started and segment.repo:
+        folder = code_run_folder.phase_dir_or_none(segment.repo)
+        return folder is not None and path.parent.resolve() == folder.resolve()
     return ".git" in path.parts[:-2]
 
 
@@ -154,12 +165,6 @@ def is_incomplete_stop_text(text):
         return False
     reason_lines = [line for line in text.splitlines() if line.strip() and not RESUME_LINE.match(line)]
     return bool(reason_lines)
-
-
-def is_incomplete_stop_write(tool_input):
-    """Whether a Write call's input writes an incomplete stop to a run folder's stop file."""
-    file_path = str(tool_input.get("file_path") or "")
-    return is_run_folder_stop(file_path) and is_incomplete_stop_text(tool_input.get("content"))
 
 
 def option_value(words, option):
@@ -260,8 +265,13 @@ class ForkReader:
             self.read_bash_call(line_number, record.get("cwd"), call_id, tool_input.get("command"))
         elif name == "Agent":
             self.read_agent_call(line_number, call_id, tool_input)
-        elif name == "Write" and is_incomplete_stop_write(tool_input):
-            self.pending[call_id] = Pending(self.segments[-1], "stop")
+        elif name == "Write":
+            path = tool_input.get("file_path")
+            text = tool_input.get("content")
+            segment = self.segments[-1]
+            if isinstance(path, str) and is_run_folder_stop(path, segment) and isinstance(text, str):
+                segment.stop = None
+                self.pending[call_id] = Pending(segment, "stop", Stop(path, text))
 
     def read_bash_call(self, line_number, cwd, call_id, command):
         if not isinstance(command, str):
@@ -281,6 +291,7 @@ class ForkReader:
         for words, folder in placed_script_calls(command, cwd, PHASE_START_SCRIPT):
             segment.phase = phase_start_number(words) or segment.phase
             segment.repo = folder or segment.repo
+            self.pending[call_id] = Pending(segment, "start")
         if starts_review(command):
             segment.review_start_lines.append(line_number)
             segment.review_wait_lines.append(line_number)
@@ -321,8 +332,10 @@ class ForkReader:
             return
         if subagent_type == TEST_REVIEWER_AGENT_TYPE:
             self.pending[call_id] = Pending(segment, "test_reviewer")
-        if segment.coder_line is None and script_utils.CODERS.match(subagent_type):
-            segment.coder_line = line_number
+        if script_utils.CODERS.match(subagent_type):
+            segment.stop = None
+            if segment.coder_line is None:
+                segment.coder_line = line_number
 
     def read_result(self, line_number, record, block):
         call_id = block.get("tool_use_id")
@@ -339,8 +352,11 @@ class ForkReader:
             self.take_after_coder_output(segment, line_number, full_output(record, preview))
         elif pending.kind == "change_file" and not is_error:
             segment.change_file_lines.append(line_number)
+        elif pending.kind == "start" and not is_error:
+            segment.started = True
+            segment.stop = None
         elif pending.kind == "stop" and not is_error:
-            segment.stop_lines.append(line_number)
+            segment.stop = pending.stop
         elif pending.kind == "test_reviewer" and not is_error:
             self.take_test_reviewer_result(segment, line_number, loop_transcript.text_of(block.get("content")))
 
@@ -352,6 +368,7 @@ class ForkReader:
         segment, ends = ended
         for end in ends:
             if isinstance(end, Tick):
+                segment.stop = None
                 segment.ticks.append(end)
             else:
                 segment.checks.append(end)
@@ -475,7 +492,7 @@ def segment_reviewed(segment):
         return True
     if after(segment.unread_call_lines, segment.coder_line):
         return False
-    if after(segment.stop_lines, segment.coder_line) or driver_reviewed(segment):
+    if (segment.stop and is_incomplete_stop_text(segment.stop.text)) or driver_reviewed(segment):
         return True
     return loop_finished(segment)
 
@@ -531,7 +548,7 @@ def last_segment_gaps(segment):
             "a call of phase_start.py, plan_edit.py or full_check.py after the coder cannot be read as bash, so "
             "the phase's end is unknown"
         ]
-    if after(segment.stop_lines, segment.coder_line) or driver_reviewed(segment):
+    if (segment.stop and is_incomplete_stop_text(segment.stop.text)) or driver_reviewed(segment):
         return []
     repo = script_utils.repo_root(segment.repo) if segment.repo else None
     gaps = transcript_gaps(segment, repo)
@@ -602,9 +619,27 @@ def read_hook_fork(hook):
     return HookFork(transcript_path, result)
 
 
+def missing_stop_reason(segment):
+    """A review can finish without saving the report that /code resume will need."""
+    if not segment.started:
+        return None
+    saved = segment.stop
+    if saved and saved.text.strip():
+        stop = pathlib.Path(saved.path)
+        try:
+            if stop.read_text().strip() == saved.text.strip():
+                return None
+        except (OSError, UnicodeError) as error:
+            return f"Cannot read this run's {stop}: {error}. Restore the current report before handing back."
+    return (
+        "Save this run's report with Write to <run folder>/stop.md before handing back. "
+        "Keep pending decisions and the resume line. Do not repeat the work or reuse the previous stop."
+    )
+
+
 def missing_review_reason(hook):
-    """REASON and what is missing when the hook's agent is a code-fork that dispatched a coder for a phase and shows
-    neither a finished review of it nor an incomplete stop, else None. It does not check the event name."""
+    """What this /code fork still owes: review or an explicit incomplete stop, then a recoverable report.
+    Both handback hooks call this; neither can attest to delivery outside the fork."""
     try:
         fork = read_hook_fork(hook)
     except OSError as error:
@@ -613,6 +648,6 @@ def missing_review_reason(hook):
     if fork is None or not fork.review.is_code_run:
         return None
     gaps = review_gaps(fork.review)
-    if not gaps:
-        return None
-    return f"{REASON} Missing: {'; '.join(gaps)}."
+    if gaps:
+        return f"{REASON} Missing: {'; '.join(gaps)}."
+    return missing_stop_reason(fork.review.segments[-1])

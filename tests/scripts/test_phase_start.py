@@ -204,6 +204,18 @@ class PhaseStartTest(unittest.TestCase):
         self.assertIn("usage: phase_start.py [--new-run | --resume]", done.stderr)
         self.assertFalse((self.repo / ".git/code-phase/start.json").exists())
 
+    def test_fresh_run_refuses_to_dispatch_with_the_previous_runs_instructions(self):
+        folder = self.repo / ".git/code-phase"
+        folder.mkdir()
+        notes = folder / "run-notes.txt"
+        notes.write_text("Only change the invoice totals.\n")
+        (folder / "run-notes.prev.txt").mkdir()
+
+        result = self.phase_start_with("--new-run")
+
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual("Only change the invoice totals.\n", notes.read_text())
+
     def test_a_stale_stop_file_is_renamed_to_stop_prev_replacing_an_older_one(self):
         run_folder = self.repo / ".git/code-phase"
         run_folder.mkdir()
