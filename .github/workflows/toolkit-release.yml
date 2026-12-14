@@ -143,6 +143,8 @@ jobs:
 
           GROUPS = ["added", "changed", "deprecated", "removed", "fixed", "security"]
           MINOR_TYPES = {"added", "changed", "deprecated", "removed"}
+          KINDS = {"fix", "user-rule", "procedure-rule", "structured", "open", "step-removal"}
+          PATCH_KINDS = {"fix", "procedure-rule"}
           RANK = {"patch": 0, "minor": 1, "major": 2}
           MISSING = object()
 
@@ -150,6 +152,7 @@ jobs:
           class Note(NamedTuple):
               file: str
               change_type: str
+              kind: str
               title: str
               breaking: bool
 
@@ -187,10 +190,14 @@ jobs:
               if fields is None:
                   return None
               change_type = json_field(path, fields, "change_type", problems)
+              kind = json_field(path, fields, "kind", problems)
               title = json_field(path, fields, "title", problems)
               if change_type is not MISSING and change_type not in GROUPS:
                   problems.append(f"{path.name}:{fields['change_type'][0]}: unknown change_type {change_type!r}")
                   change_type = MISSING
+              if kind is not MISSING and kind not in KINDS:
+                  problems.append(f"{path.name}:{fields['kind'][0]}: unknown kind {kind!r}")
+                  kind = MISSING
               if title is not MISSING and (not isinstance(title, str) or not title.strip()):
                   problems.append(f"{path.name}:{fields['title'][0]}: title must be a non-empty string")
                   title = MISSING
@@ -202,15 +209,15 @@ jobs:
                   elif value is not MISSING:
                       problems.append(f"{path.name}:{fields['breaking'][0]}: breaking must be true when set")
                       return None
-              if change_type is MISSING or title is MISSING:
+              if change_type is MISSING or kind is MISSING or title is MISSING:
                   return None
-              return Note(path.name, change_type, title.strip(), breaking)
+              return Note(path.name, change_type, kind, title.strip(), breaking)
 
 
           def computed_level(notes):
               if any(note.breaking for note in notes):
                   return "major"
-              if any(note.change_type in MINOR_TYPES for note in notes):
+              if any(note.change_type in MINOR_TYPES or note.kind not in PATCH_KINDS for note in notes):
                   return "minor"
               return "patch"
 
@@ -244,10 +251,13 @@ jobs:
           level = computed if requested == "auto" else requested
           if mode == "new" and RANK[requested if requested != "auto" else computed] < RANK[computed]:
               counts = ", ".join(f"{group}: {sum(n.change_type == group for n in notes)}" for group in GROUPS)
+              non_patch_kinds = ", ".join(
+                  f"{note.file} ({note.kind})" for note in notes if note.kind not in PATCH_KINDS
+              ) or "none"
               breaking_files = ", ".join(note.file for note in notes if note.breaking) or "none"
               print(
                   f"Requested bump {requested} is lower than the computed level {computed} "
-                  f"(change files by type: {counts}; breaking files: {breaking_files}). "
+                  f"(change files by type: {counts}; non-patch kinds: {non_patch_kinds}; breaking files: {breaking_files}). "
                   f"Use auto or {computed} or higher.",
                   file=sys.stderr,
               )

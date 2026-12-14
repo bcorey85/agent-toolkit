@@ -35,10 +35,12 @@ class ToolkitReleaseWorkflowTest(unittest.TestCase):
         self.git("commit", "-q", "-m", message)
         return self.git("rev-parse", "HEAD")
 
-    def write_note(self, name, change_type, title, breaking=False):
+    def write_note(self, name, change_type, title, breaking=False, kind="fix"):
         notes = self.repo / "docs" / "changes" / "notes"
         notes.mkdir(parents=True, exist_ok=True)
         lines = ["---", f"change_type: {json.dumps(change_type)}", f"title: {json.dumps(title)}"]
+        if kind is not None:
+            lines.append(f"kind: {json.dumps(kind)}")
         if breaking:
             lines.append("breaking: true")
         lines.extend(["---", "", 'title: "decoy"'])
@@ -132,6 +134,36 @@ class ToolkitReleaseWorkflowTest(unittest.TestCase):
         self.assertEqual(self.posts(result), [{"kind": "post_ref", "ref": "refs/tags/v2.0.0", "sha": tip}])
         [create] = self.creates(result)
         self.assertTrue(create["body"].startswith("Level: major\n"))
+
+    def test_non_patch_kind_forces_minor_and_refuses_patch(self):
+        self.write_note("2026-02-01-structured.md", "fixed", "Structured fix", kind="structured")
+        tip, auto_result = self.release("auto")
+        self.assertEqual(auto_result.returncode, 0, auto_result.output)
+        self.assertEqual(self.posts(auto_result), [{"kind": "post_ref", "ref": "refs/tags/v1.3.0", "sha": tip}])
+        [create] = self.creates(auto_result)
+        self.assertTrue(create["body"].startswith("Level: minor\n"))
+
+        stub = ReleaseGhStub(self.folder / "stub-patch", self.repo, tip, self.tags)
+        patch_result = stub.run("patch")
+        self.assertEqual(patch_result.returncode, 1)
+        self.assertIn("minor", patch_result.output)
+        self.assertIn("2026-02-01-structured.md", patch_result.output)
+        self.assertEqual(patch_result.writes, [])
+
+    def test_procedure_rule_fixed_allows_patch(self):
+        self.write_note("2026-02-01-proc.md", "fixed", "Clarify procedure", kind="procedure-rule")
+        tip, result = self.release("auto")
+        self.assertEqual(result.returncode, 0, result.output)
+        self.assertEqual(self.posts(result), [{"kind": "post_ref", "ref": "refs/tags/v1.2.4", "sha": tip}])
+        [create] = self.creates(result)
+        self.assertTrue(create["body"].startswith("Level: patch\n"))
+
+    def test_missing_kind_stops_before_the_tag(self):
+        self.write_note("2026-02-01-nokind.md", "fixed", "Missing kind", kind=None)
+        _, result = self.release("auto")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("2026-02-01-nokind.md", result.output)
+        self.assertEqual(result.writes, [])
 
 
 if __name__ == "__main__":
