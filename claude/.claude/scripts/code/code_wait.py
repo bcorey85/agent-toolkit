@@ -39,6 +39,7 @@ import plan_impact
 import process_group
 import script_utils
 import session_registry
+from code_run_folder import phase_dir, phase_dir_or_none
 from code_run_names import NO_REPORT, STILL_WORKING
 from harness_limits import BACKGROUND_AFTER_SECONDS
 
@@ -73,13 +74,13 @@ REVIEW_DRIVER = SCRIPTS_DIR / "review" / code_run_names.REVIEW_DRIVER_SCRIPT
 # The driver flags this script sets itself: the run folder it reads follows from them.
 OWN_DRIVER_FLAGS = ("--repo", "--state")
 LOG_TAIL_LINES = 20
-HANDOFF_FILE = "handoff.txt"
-PREVIOUS_HANDOFF_FILE = "handoff.prev.txt"
+HANDOFF_FILE = code_run_names.HANDOFF_FILE
+PREVIOUS_HANDOFF_FILE = code_run_names.PREVIOUS_HANDOFF_FILE
 REVIEW_RESULT_FILE = "review-result.json"
 REVIEW_STATE_FILE = "review-core-state.json"
-SCOPE_FILE = "review-scope.json"
+SCOPE_FILE = code_run_names.SCOPE_FILE
 RESULT_FOLDER_FILE = "review-result-folder"
-PREVIOUS_SCOPE_FILE = "review-scope.prev.json"
+PREVIOUS_SCOPE_FILE = code_run_names.PREVIOUS_SCOPE_FILE
 
 
 class UsageError(Exception):
@@ -203,18 +204,6 @@ def checked_agent_id(word):
     if not AGENT_ID.fullmatch(word):
         raise UsageError(f"{word!r} is not an agent id; expected {AGENT_ID_FORM}, as its own argument")
     return word
-
-
-def phase_dir_or_none(repo):
-    """<git dir>/code-phase, which stays right in a linked worktree, where .git is a file; None when git cannot say."""
-    return script_utils.git_path(repo, code_run_names.RUN_FOLDER_NAME)
-
-
-def phase_dir(repo):
-    folder = phase_dir_or_none(repo)
-    if folder is None:
-        sys.exit(f"code_wait: {repo} is not inside a git checkout")
-    return folder
 
 
 def running_review_pid(repo):

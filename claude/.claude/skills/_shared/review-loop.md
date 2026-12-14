@@ -47,13 +47,11 @@ phase notes from disk before dispatch. Include each nonempty block once, with or
 
 ## Step 1: the diff of this round
 
-With the first diff, run `python3 ~/.claude/scripts/tools/toolkit_brief.py '<repo>'` once per task. Skip if already read or
-blinded. Weekly notes are for the orchestrating session alone, never `<notes>` or agent prompts. Continue on empty output or error.
-
 Run `git -C <repo> diff --stat <base>`, `git -C <repo> diff --numstat <base>` and `git -C <repo> status --short -uall`.
 The round's files are every changed tracked file plus every untracked file. Added lines are the sum of the numstat
 first column over every file. A file is new when it is untracked or added. An empty diff ends the loop: reason
-`empty_diff`, except in round 1 with seeded findings.
+`empty_diff`, except in round 1 with seeded findings. Choose reviewers and lenses from these counts and the file names
+only; do not read the diff body or a changed file to make that choice, since every reviewer reads them.
 
 Each round run `python3 ~/.claude/scripts/lib/source_paths.py '<repo>' --base '<base>'`. Its JSON array lists
 the changed test files for Step 2 in every scope. Only `[]` means no tests changed. On failure, stop without
@@ -113,8 +111,8 @@ python3 ~/.claude/skills/refactor/scripts/refactor_flow.py helpers --base <base>
 Follow NEXT:. On failure report HELPER TRIAL: incomplete with the reason and continue.
 ```
 
-Then, for the code-reviewer only: the churn of the round's files (`git -C <repo> log --since=30.days --oneline --
-<files>`, the lines whose subject says fix), as `Churn:` lines.
+Then, for the code-reviewer only: `Churn: run git log --since=30.days --oneline -- <the round's files> and weigh the
+files whose recent fix commits show they break often.`
 
 Then, in round 2: `Review scope (this round):`, `owned files:` with each file of the round, and `prior findings:` with
 each round-1 fix and its status (`fixed` or `skipped` with the coder's reason), and the line `Round-one fix diff (what
@@ -158,16 +156,21 @@ End every reviewer prompt with:
 
 ```
 You are read-only: do NOT edit any files and do NOT dispatch subagents.
-Every finding carries file:line, class, level and rule_id. Grade by ~/.claude/skills/_shared/severity-core.md and your pack (form core:M3, code:S1). The classes are listed by `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --help`.
+Every finding carries file:line, class and rule_id under a Fix, Ask or Nit heading. Grade by ~/.claude/skills/_shared/severity-core.md and your pack (form core:M3, code:S1). Give no level: the rule sets it (M must-fix, S should-fix, N nit).
+rule_id: an ID that starts a `- ` line of severity-core.md or of your pack in ~/.claude/skills/_shared/severity-packs/; never invent one. A Fix takes an M or S rule, a Nit an N rule.
+class: one of bug, smell, duplication, complexity, plan-drift, test-gap, weak-assertion, security, perf, correctness, docs, other. test-gap and weak-assertion take a test: rule or core:M2.
+Before you hand back, check every finding in one call, with fix, ask or advisory for Fix, Ask or Nit, and correct your report until it exits 0:
+python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <fix|ask|advisory> <rule_id> <class> [--finding ...]
 ```
 
 ## Step 4: sort the findings
 
-Before sorting, check each reviewer report with findings separately (one call per dispatch). Run
-`python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <severity> <level> <rule_id> <class>`
-with `--finding` repeated for every finding. Map Fix, Ask and Nit (or the reviewer's equivalent headings) to
-`fix`, `ask` and `advisory`. Copy only label tokens (letters, digits, colon and hyphen); use `missing` for any
-other or absent field. Seeded findings skip this check.
+Before sorting, check each reviewer report with findings separately (one call per dispatch). Run exactly
+`python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <severity> <rule_id> <class>`
+with `--finding` repeated for every finding; never run its `--help`. Map Fix, Ask and Nit (or the reviewer's
+equivalent headings) to `fix`, `ask` and `advisory`. Copy only label tokens (letters, digits, colon and hyphen); use
+`missing` for any other or absent field. On success it prints one `<severity> <level> <rule_id> <class>` line per
+finding, in order: that level is the finding's level. Seeded findings skip this check and keep their own level.
 
 On failure, send the error to that reviewer once for a corrected full report. Only excess nits may be omitted.
 Recheck it. If absent, still invalid or missing any other finding, STOP with the report and error, without credit.

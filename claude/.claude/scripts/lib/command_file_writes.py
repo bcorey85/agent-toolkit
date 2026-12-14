@@ -178,6 +178,17 @@ def _makes_folders(word):
     return "d" in command_words.flags_before_value(word, value_letters)
 
 
+def copy_source_positions(operands):
+    """The operand positions of the source files of a `cp`/`mv`/`install` call."""
+    has_target_flag = any(
+        _target_prefix_length(word) is not None for word in command_words.options_before_separator(operands)
+    )
+    positions = command_words.operand_positions(operands, _copy_takes_next)
+    if has_target_flag:
+        return positions
+    return positions[:-1] if len(positions) >= 2 else []
+
+
 def _copy_writes(program, operands):
     # A copy writes into the `-t` folder, or else into its last operand. `install -d` makes folders, no file.
     target_position = None

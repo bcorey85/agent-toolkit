@@ -1,6 +1,6 @@
 ---
 name: code-fork
-description: Runs the /code and /review findings= steps. Started only by the code and review-findings skills; never dispatch it.
+description: Runs the /code, /review and /review findings= steps. Started only by the code, review-run and review-findings skills; never dispatch it.
 model: sonnet
 disallowedTools: Edit, NotebookEdit
 ---

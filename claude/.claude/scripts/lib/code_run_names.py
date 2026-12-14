@@ -4,6 +4,10 @@ Imports nothing. Owner of these names. Import them; never write a second copy.""
 
 # The /code run folder under the git dir: `git rev-parse --git-path code-phase`.
 RUN_FOLDER_NAME = "code-phase"
+HANDOFF_FILE = "handoff.txt"
+PREVIOUS_HANDOFF_FILE = "handoff.prev.txt"
+SCOPE_FILE = "review-scope.json"
+PREVIOUS_SCOPE_FILE = "review-scope.prev.json"
 PHASE_START_SCRIPT = "phase_start.py"
 # The prose loop's end of a phase: its targeted check, the change-file check and the plan tick.
 FULL_CHECK_SCRIPT = "full_check.py"

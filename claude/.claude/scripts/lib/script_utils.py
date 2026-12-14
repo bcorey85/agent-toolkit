@@ -41,7 +41,6 @@ from script_core import (
     run_process,
     subagent_transcript_name,
     subagent_transcript_path,
-    tracks_path,
     transcript_tail_lines,
     untracked_paths,
     work_tree_blob,
@@ -310,14 +309,6 @@ def current_branch(cwd, timeout=None):
     return git_output(cwd, "branch", "--show-current", timeout=timeout)
 
 
-NO_BRANCH = "-"
-
-
-def branch_or_placeholder(cwd):
-    """The checked-out branch name as stored in ask rows: NO_BRANCH on a detached HEAD or when git fails."""
-    return current_branch(cwd) or NO_BRANCH
-
-
 def branch_merge_ref(repo, branch):
     """The upstream ref set for the branch in git config, or None when none is set or git fails."""
     return git_output(repo, "config", "--get", f"branch.{branch}.merge")
@@ -341,29 +332,6 @@ def last_change_ns(path):
     mtime but gets a new ctime. path is a pathlib.Path."""
     file_stat = path.stat()
     return max(file_stat.st_mtime_ns, file_stat.st_ctime_ns)
-
-
-def joined_distinct(values, separator=" - "):
-    """The non-empty values joined by separator, each distinct value once, in order."""
-    kept = []
-    for value in values:
-        if value and value not in kept:
-            kept.append(value)
-    return separator.join(kept)
-
-
-def ask_text(item):
-    # The shared reader copies a finding into the question (and the reverse) when only one is given: show it once.
-    return joined_distinct([str(item.get("finding") or ""), str(item.get("question") or "")])
-
-
-def hanging_indent_lines(lead, text, indent="   "):
-    """The lines of text (any value, printed as text), the first behind lead and each later one behind indent. No
-    lines for empty text."""
-    text_lines = str(text).splitlines()
-    if not text_lines:
-        return []
-    return [lead + text_lines[0], *(indent + line for line in text_lines[1:])]
 
 
 def visible_text(line, in_comment):
@@ -391,11 +359,6 @@ def visible_text(line, in_comment):
     return text, in_comment
 
 
-def is_blocker(item):
-    """True for a mapping whose `blocker` field reads true or yes."""
-    return isinstance(item, dict) and str(item.get("blocker", "")).strip().lower() in ("true", "yes")
-
-
 CAP_MARK = "..."
 
 
@@ -404,28 +367,6 @@ def capped_text(text, cap):
     if len(text) <= cap:
         return text
     return text[:cap] + CAP_MARK
-
-
-def first_lines_holding(text, needles):
-    """`{needle: first 1-based line of text that holds it}`; a needle the text does not hold is left out."""
-    first_lines = {}
-    for needle in needles:
-        position = text.find(needle)
-        if position < 0:
-            continue
-        first_lines[needle] = text.count("\n", 0, position) + 1
-    return first_lines
-
-
-def pop_option(arguments, flag):
-    """(the arguments without the first `flag` and its value, that value). The value is None when `flag` is not
-    given and "" when `flag` is the last word."""
-    arguments = list(arguments)
-    if flag not in arguments:
-        return arguments, None
-    position = arguments.index(flag)
-    value = arguments[position + 1] if position + 1 < len(arguments) else ""
-    return arguments[:position] + arguments[position + 2 :], value
 
 
 def leading_env_assignments(command_lines):
