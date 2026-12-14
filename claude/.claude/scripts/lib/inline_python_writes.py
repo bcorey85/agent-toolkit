@@ -14,24 +14,65 @@ PATH_WRITE_METHODS = ("write_text", "write_bytes")
 PATH_CONSTRUCTORS = ("Path", "PurePath", "PosixPath")
 
 
-def inline_code(operands, stdin_text):
-    """The program text a `python` run with the words `operands` after its name executes inline: the `-c` code, or
-    `stdin_text` when no script file or module is named. None when it runs a script file, a module or no code."""
+def _is_module_option(word, rules):
+    # True for `-m`, `-mmod`, or a short flag cluster like `-Bm` where `m` comes before any value option.
+    if word.startswith("--") or not word.startswith("-") or len(word) < 2:
+        return False
+    for letter in word[1:]:
+        if letter == "m":
+            return True
+        if letter in rules["inline_code_letters"] or "-" + letter in rules["value_options"]:
+            return False
+    return False
+
+
+def _python_mode(operands):
+    # ("inline", code) for `-c`, ("stdin", None) for `-` or bare stdin, ("script", index) for a script file,
+    # ("none", None) for `-m`, version/help flags, or an incomplete `-c`.
     rules = launched_command.INTERPRETER_FAMILIES["python"]
     position = 0
     while position < len(operands):
         word = operands[position]
         if word in launched_command.STDIN_PROGRAM_FILES:
-            return stdin_text
-        if not word.startswith("-") or word in rules["no_stdin_code_flags"] or word.startswith("-m"):
-            return None
+            return "stdin", None
+        if not word.startswith("-"):
+            return "script", position
+        if word in rules["no_stdin_code_flags"] or _is_module_option(word, rules) or word.startswith("--help"):
+            return "none", None
         if launched_command.is_inline_code_option(word, rules):
             attached = launched_command.attached_inline_code(word, rules)
             if attached:
-                return attached
-            return operands[position + 1] if position + 1 < len(operands) else None
-        position += 2 if word in rules["value_options"] else 1
-    return stdin_text
+                return "inline", attached
+            if position + 1 < len(operands):
+                return "inline", operands[position + 1]
+            return "none", None
+        takes_next = word in rules["value_options"] or word == "--check-hash-based-pycs"
+        position += 2 if takes_next else 1
+    return "stdin", None
+
+
+def inline_code(operands, stdin_text):
+    """The program text a `python` run with the words `operands` after its name executes inline: the `-c` code, or
+    `stdin_text` when no script file or module is named. None when it runs a script file, a module or no code."""
+    mode, value = _python_mode(operands)
+    if mode == "inline":
+        return value
+    if mode == "stdin":
+        return stdin_text
+    return None
+
+
+def script_file_position(operands):
+    """The index in `operands` of the script file a `python` run executes; None for `-c`, `-m`, stdin, or flags
+    only."""
+    mode, value = _python_mode(operands)
+    return value if mode == "script" else None
+
+
+def reads_stdin_program(operands):
+    """True when `operands` run Python from stdin (no `-c`, `-m`, version/help flag, or script file)."""
+    mode, _value = _python_mode(operands)
+    return mode == "stdin"
 
 
 def written_paths(code):
