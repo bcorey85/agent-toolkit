@@ -19,7 +19,7 @@ The dispatcher names a module, feature directory, or file set. Read all of it. P
 ## Your scope — the five deletable shapes of a Collapse pass (`~/dotfiles/docs/glossary.md` § Collapse pass)
 
 1. **Branching a data model collapses.** A chain of `if`/`switch` arms that differ only in values → a table, map, or record keyed by the discriminator. Parallel boolean flags encoding one mutually-exclusive state → one enum/union. Stored state derived from other state → compute it. State machines whose transitions are written as scattered conditionals → one transition table.
-2. **Indirection with no variance to absorb.** A wrapper, adapter, factory, builder, base class, interface, or hook with exactly one implementation and no second caller. A layer that only forwards arguments. A type alias chain. Generics parameterized over one type.
+2. **Indirection without a job.** Trace the caller through a forwarding layer, alias chain or single-type generic. Show what the caller could do directly. A single caller alone proves nothing.
 3. **Configurability nothing configures.** Options objects, feature flags, injected strategies, or parameters where every call site passes the same value (or omits it). Name the call sites and the single value.
 4. **Guards a stronger invariant kills.** Validation, normalization, or null-handling repeated downstream of the place that could establish it once — push the check to the boundary, narrow the type, or make the illegal state unrepresentable, and the downstream handling becomes unreachable and deletable. Handling that is genuinely reachable is not your finding.
 5. **Values with more than one owner.** The same fact stored, cached, or recomputed in several places, plus the code that keeps them reconciled. Give it one canonical owner and the reconciliation code deletes.
@@ -45,7 +45,7 @@ For every finding, state in one clause what it makes harder: an extension point 
 ## Not findings
 
 - "Hard to read", "confusing", "I'd structure this differently", formatting, style, ordering.
-- Abstraction that absorbs real variance — two implementations, two callers, a documented extension point, a framework-required seam. One-implementation-today plus a second one named in the code or a spec is variance, not waste.
+- A named decision, an independently maintained domain entry point, a required framework seam or a documented extension point. Keep abstractions that handle distinct behavior in use or required by the spec.
 - Complexity the domain actually has. Tax rules, protocol edge cases, and browser quirks are irreducibly branchy.
 - Speculative-but-shipped platform code (public SDK surface, plugin APIs).
 
