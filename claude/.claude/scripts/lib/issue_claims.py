@@ -90,19 +90,23 @@ def _claims(comments):
         if PULL_REQUEST_LABEL not in body:
             released = True
             continue
-        record_key = _claim_key(comment, claims)
-        if record_key is None or record_key in claims:
+        match = _claim_match(comment, claims)
+        if match is None:
             continue
-        claims[record_key] = _claim_record(comment, released)
+        record_key = repo_key(match.group(1))
+        if record_key in claims:
+            continue
+        claims[record_key] = _claim_record(comment, match, released)
     return claims
 
 
-def _claim_key(comment, claims):
-    """The repo key of a PR claim comment, or None for a malformed one a newer valid claim of its repo outranks."""
+def _claim_match(comment, claims):
+    """The `Pull request:` match of a PR claim comment, or None for a malformed one a newer valid claim of its repo
+    outranks."""
     body = comment["body"]
     match = PULL_REQUEST_LINE.fullmatch(_pull_request_line(body))
     if match:
-        return _key_in_text(match.group(1))
+        return match
     comment_id = comment.get("id")
     key = _key_in_text(body)
     if key is None:
@@ -119,9 +123,9 @@ def _pull_request_line(body):
     return ""
 
 
-def _claim_record(comment, released):
+def _claim_record(comment, pull_request_match, released):
     body = comment["body"]
-    url = PULL_REQUEST_LINE.fullmatch(_pull_request_line(body)).group(1)
+    url = pull_request_match.group(1)
     branch_match = BRANCH_IN_LINE.search(body)
     branch = branch_match.group(1) if branch_match else None
     return ClaimRecord(url=url, branch=branch, id=comment.get("id"), released=released)

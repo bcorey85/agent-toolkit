@@ -185,11 +185,28 @@ def active_pr_claim(lane, pr):
             github(lane, f"github.com/{repo}", "issue", "view", number, "--json", "state,labels,comments")
         )
         labels = {label["name"] for label in issue["labels"]}
-        records = issue_claims.issue_claims(issue)
-        claim_id = issue_claims.active_claim_id(records, pr["url"])
+        claim_id = issue_claim_id(f"{repo}#{number}", issue, pr["url"])
         if issue["state"] == "OPEN" and "in-progress" in labels and claim_id:
             return f"{repo}#{number}", "hotfix" in labels, claim_id
     return None
+
+
+def issue_claim_id(issue_ref, issue, url):
+    try:
+        records = issue_claims.issue_claims(issue)
+        return issue_claims.active_claim_id(records, url)
+    except issue_claims.ClaimFormatError as error:
+        raise LanePRError(f"{issue_ref} has a claim comment that cannot be read: {error}") from error
+
+
+def claims_main():
+    """Print the claim records of one issue JSON read from stdin."""
+    try:
+        issue = parse_pr_json(sys.stdin.read())
+        records = issue_claims.issue_claims(issue)
+    except (LanePRError, issue_claims.ClaimFormatError) as error:
+        sys.exit(f"lane_pr: {error}")
+    print(json.dumps(issue_claims.to_json(records)))
 
 
 def github_api(lane, *args):
@@ -258,6 +275,9 @@ def read_merged_sha(lane, endpoint, url, head, base):
 
 
 def main():
+    if sys.argv[1:2] == ["claims"]:
+        claims_main()
+        return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lane")
     parser.add_argument("branch")
