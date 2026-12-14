@@ -12,7 +12,7 @@ evidence: ["bench run"]
 watches: []
 asked: "2026-12-13: user asked to bring the custom review closer to native's cost shape without losing our rubric, with blocking findings never capped and structure reviewed once per round."
 proof: ["2026-12-13-one-native-shaped-code-reviewer-matched-the-two"]
-unmeasured: "Three parts the bench could not test: structure findings lost when the code-reviewer skips Step 3 beside a smell-reviewer (the bench scored key bugs only); the 6-per-angle candidate cap, which leaves no trace in a report; and the unasked-files rule (code:S3), which sits in the skipped Step 3 and needs a plan, and no bench prompt named one."
+unmeasured: "Parts the bench could not test: structure findings lost when the code-reviewer skips Step 3 beside a smell-reviewer (the bench scored key bugs only); the 6-per-angle candidate cap, which leaves no trace in a report; and the unasked-files rule (code:S3), which still runs (moved to Step 2) but needs a plan, and no bench prompt named one, so it is untested. The report cap also binds round 2, /peer-review and the scripted path, which the bench did not run. The clauses restored after the bench (the moved checks, the Rubric clauses and the one-finding-per-defect sentence) were not benched."
 queue: "585"
 ---
 
@@ -22,7 +22,9 @@ queue: "585"
 
 `claude/.claude/agents/code-reviewer.md`: the pointer reads of reviewer-calibration's Verify the Premise section and of severity-core with the code and smell packs become inline Verify the Premise and Rubric sections. They use the same rule IDs, which check-labels still validates against the core and packs, and they keep #603's no-level rule. A new Angles, caps and ranking section says blocking findings are never capped, and non-blocking findings are capped at 6 per angle and 10 per report, with nits cut first. Step 3 is skipped when the prompt says so. The `Repo root:` line stays.
 
-`claude/.claude/skills/_shared/severity-core.md` and `claude/.claude/skills/_shared/reviewer-calibration.md` now say that code-reviewer carries its own copies, and that the Rubric changes with the core and packs.
+`claude/.claude/skills/_shared/severity-core.md` now says that code-reviewer's Rubric section condenses it and the code and smell packs, and changes with them; `claude/.claude/skills/_shared/reviewer-calibration.md` now says that code-reviewer carries its own copy of Verify the Premise Before Flagging, and that the two copies change together.
+
+Step 2 now carries the Comments and Unasked-files checks so a smell-reviewer round keeps them, and the Rubric restores the bare-key, deferral and zero-sample clauses from the core and code pack.
 
 Deleted: the second lens code-reviewer dispatch in round one, and code-reviewer's runtime reads of severity-core.md, the code and smell packs, and reviewer-calibration.md.
 
@@ -42,4 +44,4 @@ Structure findings per standalone round 1 in work logs, before and after: code-r
 
 ## Back-out
 
-Revert the code-reviewer.md and review-loop.md hunks together. The two-lens dispatch and the pointer reads come back as one unit.
+Revert the hunks in code-reviewer.md, review-loop.md, severity-core.md and reviewer-calibration.md together. The two-lens dispatch and the pointer reads come back as one unit.

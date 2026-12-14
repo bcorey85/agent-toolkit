@@ -1,7 +1,7 @@
 # Severity core
 
 Every reviewer and every bench grader reads this file and its own pack in `severity-packs/`, except
-`code-reviewer`, whose Rubric section condenses this file and the code and smell packs: change it with them.
+the Claude code-reviewer (`claude/.claude/agents/code-reviewer.md`), whose Rubric section condenses this file and the code and smell packs: change it with them.
 Grade what the code or test does, not how loudly the finding says it.
 
 ## Gate: is it real?
