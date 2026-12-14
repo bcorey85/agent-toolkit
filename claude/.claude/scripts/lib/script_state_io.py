@@ -5,8 +5,6 @@ import os
 import pathlib
 import re
 import sys
-import time
-import uuid
 from collections import namedtuple
 
 from script_core import (
@@ -14,14 +12,12 @@ from script_core import (
     git_output,
     last_nonblank_line,
     nearest_existing_folder,
-    one_line,
     subagent_transcript_path,
     transcript_tail_lines,
     write_text_atomically,
 )
 from script_text import (
     CONVERSATION_RECORD_TYPES,
-    FILE_NAME,
     FINDING_QUOTED_SPAN,
     FRONTMATTER,
     FRONTMATTER_LIST_ITEM,
@@ -151,14 +147,6 @@ def transcript_record(line):
     return record
 
 
-def tool_use_calls(line):
-    """The (tool name, input dict) of each tool call one transcript line makes, in order; empty when the line is
-    not JSON or makes none."""
-    if '"tool_use"' not in line:
-        return []
-    return record_tool_calls(transcript_record(line))
-
-
 def makes_own_calls(record):
     """Whether a parsed transcript record's tool calls are its own. Only user and assistant records are: an
     api-request-blob record repeats earlier calls, so counting it counts each call twice."""
@@ -231,15 +219,6 @@ def frontmatter_value(text, key):
     return found[1]
 
 
-def frontmatter_line_number(text, key):
-    """1-based file line of the first `key:` line in the file's frontmatter; 1 when there is no frontmatter or no such
-    key."""
-    found = _frontmatter_key_line(text, key)
-    if found is None:
-        return 1
-    return found[0]
-
-
 def frontmatter_skills(agent_text):
     """The skill names in an agent file's `skills:` frontmatter key: a block list of `- name` lines. An inline
     value after `skills:` raises ValueError."""
@@ -310,15 +289,6 @@ def telemetry_switch_on():
     return telemetry_enabled()
 
 
-def sortable_unique_id(now=None):
-    """An id that sorts by creation time and does not repeat: local time to the second, a dash, six random hex
-    digits. `now` is epoch seconds (default: the current time)."""
-    epoch_seconds = now if now is not None else time.time()
-    local_time = time.localtime(epoch_seconds)
-    stamp = time.strftime("%Y%m%dT%H%M%S", local_time)
-    return stamp + "-" + uuid.uuid4().hex[:6]
-
-
 def first_number(text):
     """The first run of digits in the text as an int, or None."""
     found = re.search(r"\d+", text or "")
@@ -343,17 +313,6 @@ def split_location(text):
     _, separator, rest = first.partition(":")
     found = re.match(r"\d+", rest) if separator else None
     return path, int(found.group()) if found else 0
-
-
-def locations_named(text):
-    """Every (path, line) of the `path:line` tokens inside the text, in order."""
-    return [split_location(hit) for hit in PATH_LINE.findall(text)]
-
-
-def read_collapsed_text(file_path):
-    """The text of the file with every run of whitespace collapsed to one space."""
-    text = pathlib.Path(file_path).read_text()
-    return one_line(text, None)
 
 
 # A backtick span that holds only a path or a location is a pointer, not a quotation.
@@ -444,62 +403,6 @@ def first_location(text):
     return TextLocation(bare_path, 0, bare.end(), True)
 
 
-def paths_named(*texts):
-    """Every normalized path that the texts name, each once, in order: a text that starts with a file name, then
-    every `path:line` token inside it."""
-    candidates = []
-    for text in texts:
-        text_as_string = str(text or "")
-        candidates.extend(_path_candidates(text_as_string))
-    paths = []
-    for path in candidates:
-        if path and path not in paths:
-            paths.append(path)
-    return paths
-
-
-def names_a_file(text):
-    """True when the text holds a `path:line`, a path with a folder part and an extension, or a path written with a
-    leading `./` (`./name.ext`, or `./Makefile` for a root or extensionless file), quoted or not. A bare `~/`
-    path with no line number is no match."""
-    # Raw text, not first_location: a path in quotes still names the file to edit.
-    raw = str(text or "")
-    patterns = (PATH_LINE, BARE_PATH, DOT_SLASH_PATH)
-    return any(pattern.search(raw) is not None for pattern in patterns)
-
-
-def _path_candidates(text):
-    """The normalized paths one text names, a leading file name first, repeats kept."""
-    candidates = [normalize_path(hit) for hit in PATH_LINE.findall(text)]
-    first_token = re.split(r"[\s,;|]", text.strip().strip("`'\""), maxsplit=1)[0]
-    if FILE_NAME.match(first_token):
-        candidates.insert(0, normalize_path(first_token))
-    return candidates
-
-
-URL_TOKEN = re.compile(r"[A-Za-z][\w+.-]*://\S*")
-FIRST_ABSOLUTE_PATH = re.compile(r"(?<![\w.~:/-])/[^\s`'\"<>|;:,()]+")
-PATH_GOES_ON_AFTER_SPACE = re.compile(r" [\w.-]+/")
-
-
-def first_absolute_path(text):
-    """The first absolute path the text names, or None when it names none.
-
-    A path that does not exist and goes on after a space as another path segment was cut at the space, so it names
-    none: its head could lie in a different repo.
-    """
-    url_free_text = URL_TOKEN.sub(" ", text)
-    found = FIRST_ABSOLUTE_PATH.search(url_free_text)
-    if not found:
-        return None
-
-    path = found.group(0)
-    cut_at_space = PATH_GOES_ON_AFTER_SPACE.match(url_free_text, found.end())
-    if cut_at_space and not os.path.exists(path):
-        return None
-    return path
-
-
 def is_git_ignored(path, timeout_seconds=2):
     """True only when git reports path (a file that may not exist yet) as ignored. A tracked file is never ignored,
     whatever a .gitignore pattern says. A path outside a repo, a git that cannot run, times out or errors all give
@@ -545,14 +448,6 @@ def append_jsonl(path, row):
 def largest_entries(totals, limit, size):
     """The `limit` (key, total) pairs of the dict `totals` whose `size(total)` is largest; ties sort by key."""
     return sorted(totals.items(), key=lambda pair: (-size(pair[1]), pair[0]))[:limit]
-
-
-def can_append(path):
-    """True when a row can be appended to the file `path` (a file not made yet needs a writable folder)."""
-    path = pathlib.Path(path)
-    if path.exists():
-        return os.access(path, os.W_OK)
-    return os.access(path.parent, os.W_OK)
 
 
 def xdg_state_home():
@@ -659,17 +554,6 @@ def directory_relative_to(root_directory, directory):
     """The directory's path under root_directory as text, or "" when it is root_directory itself. Both are
     pathlib.Path."""
     return str(directory.relative_to(root_directory)) if directory != root_directory else ""
-
-
-def next_numbered_dir(parent):
-    """The path of the next free numbered subfolder of parent (a pathlib.Path): one above the highest folder
-    name there made only of ASCII decimal digits, or 1 when there is none. Creates nothing."""
-    taken = [
-        int(folder.name)
-        for folder in parent.glob("*")
-        if folder.is_dir() and folder.name.isascii() and folder.name.isdecimal()
-    ]
-    return parent / str(max(taken, default=0) + 1)
 
 
 def is_executable_file_inside(root_directory, relative_path):
