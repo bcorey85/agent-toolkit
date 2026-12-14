@@ -101,6 +101,15 @@ class AgentModelGuardTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIsNone(reply, "the pinned project file wins over the unpinned home file")
 
+    def test_unpinned_project_agent_file_does_not_shadow_pinned_home_agent(self):
+        code, reply = run_guard(
+            {"subagent_type": "code-reviewer", "prompt": "x"},
+            home_agents={"code-reviewer": "---\nmodel: sonnet\n---\n"},
+            project_agents={"code-reviewer": "---\nname: code-reviewer\n---\n"},
+        )
+        self.assertEqual(code, 0)
+        self.assertIsNone(reply, "a model-less project agent file must not block the pinned user agent")
+
     def test_invalid_subagent_type_is_denied(self):
         code, reply = run_guard({"subagent_type": "../../etc/x", "prompt": "x"})
         self.assertEqual(code, 0)

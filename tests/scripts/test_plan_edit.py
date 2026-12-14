@@ -45,8 +45,9 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = pathlib.Path(tmp.name)
-        self.home = self.root / "home"
+        self.root = pathlib.Path(tmp.name) / "repo"
+        self.root.mkdir()
+        self.home = pathlib.Path(tmp.name) / "home"
         self.home.mkdir()
         self.env = {**os.environ, **GIT_ENV, "HOME": str(self.home), "REVIEW_GATE_DIR": str(self.home / "gate")}
 
@@ -80,6 +81,10 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
         self.assertNotEqual(tick.returncode, 0)
         self.assertEqual(plan.read_text(), SAMPLE_PLAN)
+        source.write_text("value = 1\n")
+        accepted = self._run(PLAN_EDIT, "tick", str(plan), "1")
+        self.assertEqual(accepted.returncode, 0, accepted.stdout + accepted.stderr)
+        self.assertIn("- [x] Phase 1: Core setup", plan.read_text())
 
     def test_tick_of_close_pass_needs_branch_exit_credit(self):
         plan = self.root / "spec.md"
@@ -87,7 +92,6 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         close_plan = close_plan.replace("## Phase 1: Core setup", "## Phase 1: Close pass")
         plan.write_text(close_plan)
         base = self._start_phase(plan)
-        (self.root / ".git/info/exclude").write_text("home/\n")
         unchanged = self._run(PLAN_EDIT, "tick", str(plan), "1")
         self.assertEqual(unchanged.returncode, 2)
         self.assertEqual(plan.read_text(), close_plan)

@@ -184,6 +184,32 @@ class LandLaneTest(LandLaneFixture):
         self.assertEqual(self.origin_master(), tested)
         self.assertEqual(self.git(self.remote, "branch", "--list", "lane"), "")
 
+    def test_polls_pr_state_until_github_marks_indirect_publish_merged(self):
+        tested, url, stub = self.prepare_linked_pr("bcorey85/agent-evals")
+        pr = {
+            "url": url,
+            "state": "OPEN",
+            "isDraft": False,
+            "isCrossRepository": False,
+            "baseRefName": "master",
+            "body": "Tracks example/queue#1.",
+            "headRefOid": tested,
+        }
+        issue = {
+            "state": "OPEN",
+            "labels": [{"name": "in-progress"}, {"name": "hotfix"}],
+            "comments": [{"id": "claim-1", "body": f"**Claimed (today)**.\nPull request: {url}"}],
+        }
+        answers = [[pr], [pr], [pr], [{**pr, "state": "MERGED"}]]
+        stub.set_state(default_branch="master", visibility="PRIVATE", viewed_issue=issue, pull_requests=answers)
+        finished = self.land(
+            extra_env={**stub.environment(), "GIT_ALLOW_PROTOCOL": "file", "LAND_LANE_MERGE_POLL_SECONDS": "0"}
+        )
+
+        self.assertEqual(finished.returncode, 0, finished.stdout + finished.stderr)
+        self.assertIn(url, finished.stdout)
+        self.assertEqual(self.origin_master(), tested)
+
     def strict_pr_api(self, repo):
         rules = [
             {"type": "pull_request", "ruleset_id": 4, "parameters": {"allowed_merge_methods": ["merge"]}},
