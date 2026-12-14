@@ -10,6 +10,7 @@ checkout (TOOLKIT_CLAUDE_DIR overrides the claude/.claude root).
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -418,6 +419,36 @@ class AppendJsonlRowTest(unittest.TestCase):
                 self.assertEqual((done.returncode, done.stderr), (0, ""))
                 self.assertIn("usage: append-jsonl-row [--strict]", done.stdout)
                 self.assertFalse((self.home / ".claude").exists())
+
+    def test_toolkit_version_names_the_newest_semver_release_and_ignores_weekly_tags(self):
+        toolkit = self.temp_root / "toolkit"
+        writer = toolkit / "claude/.claude/scripts/telemetry/append-jsonl-row"
+        writer.parent.mkdir(parents=True)
+        shutil.copy2(APPEND_JSONL_ROW, writer)
+        kv_lib = toolkit / "claude/.claude/scripts/lib/_kv.sh"
+        kv_lib.parent.mkdir(parents=True)
+        shutil.copy2(toolkit_paths.LIB_DIR / "_kv.sh", kv_lib)
+
+        def toolkit_git(*args):
+            subprocess.run(["git", *args], cwd=toolkit, env={**os.environ, **GIT_ENV}, check=True, capture_output=True)
+
+        def stamp():
+            done = self.run_script(writer, ["--toolkit-version"])
+            self.assertEqual(done.returncode, 0, done.stderr)
+            return json.loads(done.stdout)
+
+        toolkit_git("init", "-q", "-b", "master")
+        toolkit_git("add", ".")
+        toolkit_git("commit", "-q", "-m", "release")
+        toolkit_git("tag", "v1.9.0")
+        toolkit_git("tag", "v1.10.0")
+        released = stamp()
+        self.assertEqual((released["toolkit_release"], released["toolkit_release_exact"]), ("v1.10.0", True))
+
+        toolkit_git("commit", "-q", "--allow-empty", "-m", "after the release")
+        toolkit_git("tag", "toolkit-2026-W51")
+        after = stamp()
+        self.assertEqual((after["toolkit_release"], after["toolkit_release_exact"]), ("v1.10.0", False))
 
 
 if __name__ == "__main__":

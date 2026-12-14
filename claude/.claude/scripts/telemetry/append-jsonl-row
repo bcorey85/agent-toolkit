@@ -148,14 +148,8 @@ if ! jsonl_row=$(printf '%s\n' "$input_row" | jq -c --argjson sv "$schema_versio
     elif type == "string" and . == "NEEDS_CHANGES" then "NEEDS CHANGES"
     elif type == "string" and . == "NOT_DISPATCHED" then "NOT DISPATCHED"
     else . end;
-  # December 28 always falls in the last ISO week of its year.
-  def weekly_release:
-    if $release == "" or $release[8:12] == "0000" then null
-    else (try ($release[8:12] + "-12-28T00:00:00Z" | fromdateiso8601 | strftime("%V")) catch "00") as $last
-      | if $release[-2:] >= "01" and $release[-2:] <= $last then $release else null end
-    end;
   def installed:
-    weekly_release as $tag |
+    (if $release != "" then $release else null end) as $tag |
     {toolkit_version: (if $version != "" then $version else null end),
      toolkit_release: $tag, toolkit_release_exact: (if $tag then $exact else null end)};
   if $version_only then installed else
