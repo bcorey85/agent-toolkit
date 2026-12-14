@@ -17,6 +17,8 @@ test: "tests/scripts/test_phase_start.py::PhaseStartTest.test_fresh_run_refuses_
 
 `claude/.claude/scripts/code/phase_start.py` saves the selected base in the existing phase-base file. It refuses a fresh run if old instructions remain after rotation, and a fresh start or resume if an old stop remains. In `claude/.claude/skills/code/SKILL.md` the phase starts once before notes, early stops and dispatch. Read resume state before starting and use the same current notes file for phase coders and retries as for review.
 
+When notes cannot move, restore the displaced stop before refusing the fresh start. `claude/.claude/scripts/lib/code_run_names.py` names the existing phase-base file for the writer and reader.
+
 ## Evidence
 
 The old command exited successfully with the previous run's instructions still active when the rotation destination was a directory. A fresh note written before initialization also became a previous note. A fresh stop without initialization left older instructions in place on resume.
@@ -24,6 +26,8 @@ The old command exited successfully with the previous run's instructions still a
 ## Result
 
 The failed move now returns nonzero without losing the notes. In a linked worktree a fresh start before an early hold left no older notes on resume; new notes plus appended feedback survived the next phase. This exercises the script order, not whether a native fork follows it or delivers the notes to each recipient. The standing comparison is pending.
+
+Replayed the failed move with an active report. It disappeared from stop.md on the first prototype and was restored unchanged after the correction, in both ordinary and linked checkouts.
 
 ## Watch
 

@@ -328,6 +328,23 @@ def parse_phase_start_args(argv):
     return parser.parse_args(argv)
 
 
+def retire_previous_run(folder, new_run, resume):
+    stop, previous = stop_file_names.STOP_FILE, stop_file_names.PREVIOUS_STOP_FILE
+    had_stop = (folder / stop).is_file()
+    script_utils.move_aside(folder, stop, previous, CALLER)
+    if (new_run or resume) and (folder / stop).exists():
+        sys.exit(f"phase_start: earlier stop still in {folder}. Resolve the move failure before starting.")
+    if not new_run:
+        return
+
+    notes = stop_file_names.RUN_NOTES_FILE
+    script_utils.move_aside(folder, notes, stop_file_names.PREVIOUS_RUN_NOTES_FILE, CALLER)
+    if (folder / notes).exists():
+        if had_stop:
+            script_utils.move_aside(folder, previous, stop, CALLER)
+        sys.exit(f"phase_start: previous notes still in {folder}. Resolve the move failure before starting.")
+
+
 def prepare_run_folder(repo, is_new_run, is_resume):
     if is_new_run:
         refusal = report_to_refusal(repo)
@@ -345,18 +362,10 @@ def prepare_run_folder(repo, is_new_run, is_resume):
     except StartRecordError as error:
         sys.exit(f"phase_start: {error}")
 
-    script_utils.move_aside(run_folder, stop_file_names.STOP_FILE, stop_file_names.PREVIOUS_STOP_FILE, CALLER)
-    if (is_new_run or is_resume) and (run_folder / stop_file_names.STOP_FILE).exists():
-        sys.exit(f"phase_start: earlier stop still in {run_folder}. Resolve the move failure before starting.")
+    retire_previous_run(run_folder, is_new_run, is_resume)
     script_utils.move_aside(run_folder, code_run_names.HANDOFF_FILE, code_run_names.PREVIOUS_HANDOFF_FILE, CALLER)
     script_utils.move_aside(run_folder, stop_file_names.LOOP_DIR_FILE, stop_file_names.PREVIOUS_LOOP_DIR_FILE, CALLER)
     script_utils.move_aside(run_folder, code_run_names.SCOPE_FILE, code_run_names.PREVIOUS_SCOPE_FILE, CALLER)
-    if is_new_run:
-        script_utils.move_aside(
-            run_folder, stop_file_names.RUN_NOTES_FILE, stop_file_names.PREVIOUS_RUN_NOTES_FILE, CALLER
-        )
-        if (run_folder / stop_file_names.RUN_NOTES_FILE).exists():
-            sys.exit(f"phase_start: previous notes still in {run_folder}. Resolve the move failure before starting.")
     if not is_resume:
         resume_review_gate.clear_resume(run_folder)
     return run_folder, record
@@ -402,7 +411,7 @@ def main():
         script_utils.write_json_atomically(
             phase_file, {"plan": str(pathlib.Path(plan).resolve()), "phase": phase, "base": base}
         )
-    script_utils.write_text_atomically(run_folder / "phase-base", base + "\n")
+    script_utils.write_text_atomically(run_folder / code_run_names.PHASE_BASE_FILE, base + "\n")
     print(base)
     return 0
 

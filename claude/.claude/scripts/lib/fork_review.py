@@ -29,6 +29,7 @@ from code_run_names import (
     AFTER_CODER_VERB,
     FULL_CHECK_SCRIPT,
     NO_REPORT,
+    PHASE_BASE_FILE,
     PHASE_CHANGE_FILE_SCRIPT,
     PHASE_SCRIPT,
     PHASE_START_SCRIPT,
@@ -151,8 +152,8 @@ def is_run_folder_stop(file_path, segment):
     path = pathlib.Path(file_path)
     if path.name != STOP_FILE or path.parent.name != RUN_FOLDER_NAME:
         return False
-    if segment.started and segment.repo:
-        folder = code_run_folder.phase_dir_or_none(segment.repo)
+    if segment.started:
+        folder = code_run_folder.phase_dir_or_none(segment.repo) if segment.repo else None
         return folder is not None and path.parent.resolve() == folder.resolve()
     return ".git" in path.parts[:-2]
 
@@ -228,6 +229,22 @@ def full_output(record, preview):
     except OSError as error:
         print(f"fork-review: cannot read the stored result {stored_path}: {error}", file=sys.stderr)
         return preview
+
+
+def printed_phase_base(repo, record, block):
+    """A later command in the same Bash call can fail after phase_start saved and printed the base."""
+    folder = code_run_folder.phase_dir_or_none(repo) if repo else None
+    if not folder:
+        return False
+    try:
+        base = (folder / PHASE_BASE_FILE).read_text().strip()
+    except FileNotFoundError:
+        return False
+    except (OSError, UnicodeError) as error:
+        print(f"fork-review: cannot check the phase base in {folder}: {error}", file=sys.stderr)
+        return False
+    preview = loop_transcript.text_of(block.get("content"))
+    return bool(base) and base in full_output(record, preview).splitlines()
 
 
 class ForkReader:
@@ -352,7 +369,7 @@ class ForkReader:
             self.take_after_coder_output(segment, line_number, full_output(record, preview))
         elif pending.kind == "change_file" and not is_error:
             segment.change_file_lines.append(line_number)
-        elif pending.kind == "start" and not is_error:
+        elif pending.kind == "start" and (not is_error or printed_phase_base(segment.repo, record, block)):
             segment.started = True
             segment.stop = None
         elif pending.kind == "stop" and not is_error:
