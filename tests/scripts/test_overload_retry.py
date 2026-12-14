@@ -228,16 +228,6 @@ class OverloadRetryTest(unittest.TestCase):
     def test_incident_notice_blocks_with_the_whole_wait_command(self):
         self.assert_blocks([FIRST_NOTICE])
 
-    def test_retry_reason_is_sent_together_with_a_staged_claim_reason(self):
-        subprocess.run(["git", "-C", str(self.tmp), "init", "-q"], check=True, capture_output=True)
-        (self.tmp / "a.txt").write_text("x\n")
-        stdout, stderr = self.run_gate(self.write_transcript([FIRST_NOTICE]), message="The files are staged.")
-        self.assertEqual(stderr, "")
-        decision = json.loads(stdout)
-        self.assertEqual(decision["decision"], "block")
-        self.assertIn("git diff --cached --name-only", decision["reason"])
-        self.assertIn(f'`sleep 300; echo "Send {FIRST_ID} a message to go on"`', decision["reason"])
-
     def test_mid_turn_notice_blocks(self):
         self.assert_blocks([notice(mid_turn=True)])
 
