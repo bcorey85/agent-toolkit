@@ -105,7 +105,6 @@ from script_text import (
     TRANSCRIPT_UNREADABLE,
     agent_evals_dir,
     canonical_json,
-    closed_fence_indexes,
     environment_from_assignments,
     fenced_line_indexes,
     heading_section_indexes,

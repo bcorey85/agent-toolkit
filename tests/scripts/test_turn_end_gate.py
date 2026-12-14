@@ -1,11 +1,10 @@
-"""Checks for turn_end_gate.py, the Stop and SubagentStop hook that blocks a final message saying files are
-staged when the index does not hold them."""
+"""Checks for turn_end_gate.py, the Stop and SubagentStop hook that blocks a final message ending on a permission
+question, and a code-fork hand-back that skipped its review or close pass."""
 
 import contextlib
 import importlib.util
 import io
 import json
-import os
 import pathlib
 import shutil
 import subprocess
@@ -30,8 +29,6 @@ class GateRepoCase(unittest.TestCase):
         self.tmp = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.repo = self.make_repo("repo")
-        self.outside = self.tmp / "outside"
-        self.outside.mkdir()
 
     def make_repo(self, name):
         repo = self.tmp / name
@@ -52,9 +49,7 @@ class GateRepoCase(unittest.TestCase):
         transcript.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
         return transcript
 
-    def run_gate_process(
-        self, message, cwd=None, event="Stop", stop_hook_active=False, transcript_path=None, home=None
-    ):
+    def run_gate_process(self, message, cwd=None, event="Stop", stop_hook_active=False, transcript_path=None):
         payload = {
             "hook_event_name": event,
             "cwd": str(cwd or self.repo),
@@ -62,14 +57,12 @@ class GateRepoCase(unittest.TestCase):
             "stop_hook_active": stop_hook_active,
             "transcript_path": str(transcript_path or ""),
         }
-        environment = dict(os.environ, HOME=str(home)) if home else None
         return subprocess.run(
             [sys.executable, str(SCRIPT)],
             input=json.dumps(payload),
             capture_output=True,
             text=True,
             cwd=str(self.tmp),
-            env=environment,
         )
 
     def run_gate(self, message, **options):
@@ -81,503 +74,38 @@ class GateRepoCase(unittest.TestCase):
         self.assertEqual(self.run_gate(message, **options), "")
 
 
-class StagedClaimGateTest(GateRepoCase):
-    def assert_blocked(self, message, **options):
-        decision = json.loads(self.run_gate(message, **options))
-        self.assertEqual(decision["decision"], "block")
-        self.assertIn("git diff --cached --name-only", decision["reason"])
-        return decision["reason"]
+class GateCrashTest(GateRepoCase):
+    """A crash in one check skips only that check: the other checks' reasons still go out."""
 
-    def test_a_staged_claim_with_an_empty_index_is_blocked(self):
-        for message in (
-            "Done. The files are staged for you to commit.",
-            "I staged the change.",
-            "All three edits are now staged.",
-        ):
-            with self.subTest(message=message):
-                reason = self.assert_blocked(message)
-                self.assertIn(str(self.repo), reason)
-                self.assertIn("nothing", reason)
-
-    def test_a_subagent_hand_back_is_checked_too(self):
-        self.assert_blocked("Fix applied; the files are staged.", event="SubagentStop")
-
-    def test_a_staged_claim_with_files_in_the_index_passes(self):
-        git(self.repo, "add", "a.txt")
-        self.assert_passes("The change is staged.")
-        self.assert_passes("a.txt is staged.")
-
-    def test_a_named_file_missing_from_the_index_is_blocked_by_name(self):
-        git(self.repo, "add", "a.txt")
-        reason = self.assert_blocked("a.txt and b.txt are staged.")
-        self.assertIn("b.txt", reason)
-        self.assertNotIn("a.txt", reason.replace(str(self.repo), ""))
-
-    def test_a_claim_naming_another_repo_checks_that_repo(self):
-        other = self.make_repo("other")
-        self.assert_blocked(f"{other}/a.txt is staged.", cwd=self.outside)
-        git(other, "add", "a.txt")
-        self.assert_passes(f"{other}/a.txt is staged.", cwd=self.outside)
-
-    def test_a_claim_naming_another_tree_by_folder_git_dash_c_or_home_checks_that_tree_index(self):
-        other = self.make_repo("other")
-        messages = (
-            f"a.txt is staged in {other}.",
-            f"`git -C {other} diff --cached` shows a.txt is staged.",
-            "`git -C ../other diff --cached` shows a.txt is staged.",
-            "a.txt is staged in ~/other.",
-            "`git -C ~/other diff --cached` shows a.txt is staged.",
-        )
-        for message in messages:
-            with self.subTest(message=message):
-                self.assert_blocked(message, home=self.tmp)
-
-                git(other, "add", "b.txt")
-                reason = self.assert_blocked(message, home=self.tmp)
-                self.assertIn(f"the index of {other.resolve()} does not hold a.txt", reason)
-
-                git(other, "add", "a.txt")
-                self.assert_passes(message, home=self.tmp)
-                git(other, "reset", "-q")
-
-    def test_a_claim_naming_no_repo_checks_the_cwd_index_beside_another_staged_tree(self):
-        other = self.make_repo("other")
-        git(other, "add", "a.txt")
-        messages = ("a.txt is staged in ~/missing.", "`git -C ~/outside diff --cached` shows a.txt is staged.")
-        for message in messages:
-            with self.subTest(message=message):
-                reason = self.assert_blocked(message, home=self.tmp)
-                self.assertIn(f"the index of {self.repo.resolve()}", reason)
-
-                git(self.repo, "add", "a.txt")
-                self.assert_passes(message, home=self.tmp)
-                git(self.repo, "reset", "-q")
-
-    def test_a_claim_naming_a_tree_is_not_vouched_for_by_a_third_tree_from_the_transcript(self):
-        other = self.make_repo("other")
-        linked = self.stage_in_linked_tree("a.txt")
-        transcript = self.write_transcript(f"git -C {linked} add a.txt")
-        messages = ("`git -C ../other diff --cached` shows a.txt is staged.", "a.txt is staged in ~/other.")
-        for message in messages:
-            with self.subTest(message=message):
-                reason = self.assert_blocked(message, home=self.tmp, transcript_path=transcript)
-                self.assertIn(f"the index of {other.resolve()} holds nothing", reason)
-
-    def test_a_git_dash_c_folder_the_hook_cannot_read_names_no_tree_so_the_transcript_still_vouches(self):
-        linked = self.stage_in_linked_tree("a.txt")
-        transcript = self.write_transcript(f"git -C {linked} add a.txt")
-        self.assert_passes("`git -C $WT diff --cached` shows a.txt is staged.", transcript_path=transcript)
-
-    def write_transcript(self, *commands, name="transcript.jsonl"):
-        entries = [
-            {
-                "type": "assistant",
-                "message": {
-                    "role": "assistant",
-                    "content": [{"type": "tool_use", "name": "Bash", "input": {"command": command}}],
-                },
-            }
-            for command in commands
-        ]
-        return self.write_jsonl(name, entries)
-
-    def write_sub_file(self):
-        sub_file = self.repo / "sub" / "c.txt"
-        sub_file.parent.mkdir()
-        sub_file.write_text("x\n")
-        return sub_file
-
-    def stage_in_linked_tree(self, file_name):
-        linked = self.tmp / "linked"
-        git(self.repo, "worktree", "add", "-q", "-b", "side", str(linked))
-        (linked / file_name).parent.mkdir(exist_ok=True)
-        (linked / file_name).write_text("z\n")
-        git(linked, "add", file_name)
-        return linked
-
-    def test_a_claim_passes_only_when_a_worktree_the_session_staged_in_holds_staged_files(self):
-        linked = self.stage_in_linked_tree("a.txt")
-        transcript_without_staging = self.write_transcript("git status", name="without-staging.jsonl")
-        self.assert_blocked("The files are staged.", transcript_path=transcript_without_staging)
-
-        for command in (f"git -C {linked} add a.txt", f"cd {linked} && git add a.txt", "cd ../linked && git add a.txt"):
-            with self.subTest(command=command):
-                git(linked, "add", "a.txt")
-                transcript = self.write_transcript("git status", command)
-                self.assert_passes("The files are staged.", transcript_path=transcript)
-                self.assert_blocked(f"{self.repo}/a.txt is staged.", transcript_path=transcript)
-
-                git(linked, "reset", "-q", "a.txt")
-                self.assert_blocked("The files are staged.", transcript_path=transcript)
-
-    def test_a_linked_tree_with_staged_files_but_no_staging_command_does_not_vouch_for_the_claim(self):
-        linked = self.stage_in_linked_tree("a.txt")
-        transcript = self.write_transcript(f"git -C {linked} status", f"git -C {linked} diff --cached")
-        self.assert_blocked("The files are staged.", transcript_path=transcript)
-
-    def test_a_later_command_in_the_transcript_does_not_hide_the_staging_in_the_linked_tree(self):
-        linked = self.stage_in_linked_tree("a.txt")
-        transcript = self.write_transcript(f"git -C {linked} add a.txt", "git status")
-        self.assert_passes("The files are staged.", transcript_path=transcript)
-
-    def test_a_linked_tree_staging_other_files_does_not_vouch_for_a_named_file(self):
-        linked = self.stage_in_linked_tree("b.txt")
-        transcript = self.write_transcript(f"git -C {linked} add b.txt")
-        self.assert_blocked("a.txt is staged.", transcript_path=transcript)
-        self.assert_passes("b.txt is staged.", transcript_path=transcript)
-        self.assert_blocked("a.txt and b.txt are staged.", transcript_path=transcript)
-
-    def test_a_file_present_but_unstaged_in_the_linked_tree_is_blocked(self):
-        linked = self.stage_in_linked_tree("a.txt")
-        (linked / "queue").mkdir()
-        (linked / "queue" / "x.md").write_text("z\n")
-        transcript = self.write_transcript(f"git -C {linked} add a.txt")
-        self.assert_blocked("queue/x.md is staged.", transcript_path=transcript)
-
-    def test_a_file_missing_from_the_cwd_index_is_blocked_beside_a_staging_linked_tree(self):
-        linked = self.stage_in_linked_tree("b.txt")
-        transcript = self.write_transcript(f"git -C {linked} add b.txt")
-        git(self.repo, "add", "a.txt")
-        reason = self.assert_blocked("b.txt is staged.", transcript_path=transcript)
-        self.assertIn("b.txt", reason)
-
-    def test_an_untracked_file_in_the_cwd_checkout_blocks_a_claim_the_linked_tree_cannot_vouch_for(self):
-        linked = self.stage_in_linked_tree("a.txt")
-        (self.repo / "c.txt").write_text("x\n")
-        transcript = self.write_transcript(f"git -C {linked} add a.txt")
-        self.assert_blocked("c.txt is staged.", transcript_path=transcript)
-
-    def test_a_file_named_relative_to_a_subdirectory_cwd_is_vouched_for_by_the_linked_tree(self):
-        linked = self.stage_in_linked_tree("sub/c.txt")
-        self.write_sub_file()
-        transcript = self.write_transcript(f"git -C {linked} add sub/c.txt")
-        self.assert_passes("c.txt is staged.", cwd=self.repo / "sub", transcript_path=transcript)
-
-    def test_a_file_staged_outside_the_subdirectory_cwd_is_not_vouched_for_by_the_linked_tree(self):
-        linked = self.stage_in_linked_tree("c.txt")
-        self.write_sub_file()
-        transcript = self.write_transcript(f"git -C {linked} add c.txt")
-        self.assert_blocked("c.txt is staged.", cwd=self.repo / "sub", transcript_path=transcript)
-
-    def test_a_reply_describing_what_the_hook_reads_passes_with_an_empty_index(self):
-        for message in (
-            "The hook blocks a reply that says files are staged.",
-            "The bug: a message saying all files are staged gets blocked.",
-            "The gate fired on a sentence claiming the edits are staged.",
-            "The linter says the config I changed is staged.",
-            "The worker said the files I touched are staged.",
-        ):
-            with self.subTest(message=message):
-                self.assert_passes(message)
-
-    def test_a_quoted_claim_with_its_own_closing_mark_or_a_path_passes(self):
-        for message in (
-            'A reply like "The files are staged." is wrong.',
-            "Cite `I staged the fix.` here.",
-            'The gate blocks "I staged it!" when the index is empty.',
-            'The old reply read "All files are staged." and was wrong.',
-            "The note cites `notes.md is staged` as an example.",
-            'Use the phrase "the fix in docs/x.md is staged" in the test.',
-            "The gate flags `Files are staged!` lines.",
-            'Cite "Are the files staged?" as the example.',
-        ):
-            with self.subTest(message=message):
-                self.assert_passes(message)
-
-    def test_a_claim_beside_a_reporting_word_still_blocks(self):
-        for message in (
-            "The staged-claim gate files are staged.",
-            "The tests passed as the plan said, and all files are staged.",
-            "I said I staged the fix.",
-            "I said all files are staged.",
-            "I have said the files are staged.",
-        ):
-            with self.subTest(message=message):
-                self.assert_blocked(message)
-
-    def test_a_torn_transcript_line_does_not_hide_a_false_claim_or_a_true_one(self):
-        torn_line = '{"type": "assistant", "message": {"content": [{"type": "tool_use", "na\n'
-        transcript = self.write_transcript("git status")
-        with transcript.open("a") as torn:
-            torn.write(torn_line)
-        self.assert_blocked("The files are staged.", transcript_path=transcript)
-
-        linked = self.stage_in_linked_tree("a.txt")
-        valid_line = self.write_transcript(f"git -C {linked} add a.txt", name="valid.jsonl").read_text()
-        for name, text in (("torn-before.jsonl", torn_line + valid_line), ("torn-after.jsonl", valid_line + torn_line)):
-            with self.subTest(name=name):
-                torn_transcript = self.tmp / name
-                torn_transcript.write_text(text)
-                self.assert_passes("The files are staged.", transcript_path=torn_transcript)
-
-    def test_a_torn_multibyte_character_at_the_end_of_the_transcript_still_blocks(self):
-        transcript = self.write_transcript("git status")
-        with transcript.open("ab") as torn:
-            torn.write(b'{"text": "caf\xc3')
-        self.assert_blocked("The files are staged.", transcript_path=transcript)
-
-    def test_a_missing_transcript_file_still_blocks_an_empty_index_claim(self):
-        finished = self.run_gate_process("The files are staged.", transcript_path=self.tmp / "missing.jsonl")
-        self.assertEqual(finished.returncode, 0)
-        self.assertEqual(json.loads(finished.stdout)["decision"], "block")
-        self.assertEqual(len(finished.stderr.splitlines()), 1)
-        self.assertIn("overload_retry", finished.stderr)
-
-    def test_messages_without_a_staged_claim_pass(self):
-        for message in (
-            "Nothing is staged yet.",
-            "The files are not staged.",
-            "Stage a.txt when you are ready.",
-            "No files are staged.",
-            "The unstaged edits stay in the tree.",
-            "The files were staged and committed as abc123.",
-            "",
-        ):
-            with self.subTest(message=message):
-                self.assert_passes(message)
-
-    def test_conditional_sentences_pass_with_an_empty_index(self):
-        for message in ("Once the files are staged, run the commit line.", "After everything is staged, commit."):
-            with self.subTest(message=message):
-                self.assert_passes(message)
-
-    def test_a_whether_clause_describes_staging_and_passes_with_an_empty_index(self):
-        for message in (
-            "The fingerprint will hash a new file the same way whether it is staged or untracked.",
-            "Whether the file is staged or not, the hash stays the same.",
-        ):
-            with self.subTest(message=message):
-                self.assert_passes(message)
-
-    def test_a_check_of_what_is_staged_passes_with_an_empty_index(self):
-        for message in (
-            "It checks the skill list against what is staged.",
-            "It lists whatever is staged.",
-            "It keeps whichever are staged.",
-        ):
-            with self.subTest(message=message):
-                self.assert_passes(message)
-
-    def test_a_first_person_or_past_tense_claim_after_what_still_blocks_with_an_empty_index(self):
-        for message in (
-            "Here is what I staged.",
-            "Here is what I've staged.",
-            "Here is what I staged: a.txt.",
-            "Here is what was staged for you to commit.",
-        ):
-            with self.subTest(message=message):
-                self.assert_blocked(message)
-
-    def test_a_copula_before_what_is_staged_is_still_a_claim_with_an_empty_index(self):
-        for message in ("Here is what is staged: app.py and lib.py.", "This is what is staged now."):
-            with self.subTest(message=message):
-                self.assert_blocked(message)
-
-    def test_a_claim_naming_another_worktree_by_path_passes_when_its_index_holds_the_files(self):
-        linked = self.stage_in_linked_tree("a.txt")
-        self.assert_passes(f"{linked}/a.txt is staged.")
-
-    def test_a_whether_in_an_earlier_clause_does_not_hide_the_claim(self):
-        self.assert_blocked("I checked whether the hash moved, and all files are staged.")
-
-    def test_a_conditional_word_after_the_claim_does_not_hide_it(self):
-        for message in (
-            "All four files are staged, so review the diff before you commit.",
-            "The edits are staged; commit when ready.",
-            "I staged the fix after the tests passed.",
-        ):
-            with self.subTest(message=message):
-                self.assert_blocked(message)
-
-    def test_a_conditional_word_in_an_earlier_clause_does_not_hide_the_claim(self):
-        for message in (
-            "Once the tests passed, I staged the fix.",
-            "After the review I fixed two lines and all files are staged.",
-        ):
-            with self.subTest(message=message):
-                self.assert_blocked(message)
-
-    def test_staged_review_data_passes_with_an_empty_index(self):
-        for message in (
-            "The fix diffs are staged under fix-diffs.",
-            "Two rows are staged for the ledger.",
-            "The diffs I staged are under fix-diffs.",
-            "The two rows I staged are in the ledger.",
-            "The rows I've staged wait in the ledger.",
-        ):
-            with self.subTest(message=message):
-                self.assert_passes(message)
-
-    def test_review_data_in_the_git_index_and_plain_files_still_block(self):
-        for message in (
-            "The diffs are staged in the git index.",
-            "All files are staged.",
-            "Two rows are staged, and all files are staged.",
-            "The rows are staged. All files are staged.",
-            "The diff of the file is staged.",
-            "The file for each finding is staged.",
-        ):
-            with self.subTest(message=message):
-                self.assert_blocked(message)
-
-    def test_a_description_of_staging_behavior_passes_with_an_empty_index(self):
-        for message in (
-            "The script keeps your work: files you staged stay staged.",
-            "Files the user staged remain staged after the commit.",
-            "A staged file stays staged.",
-            "`staged` files stay staged.",
-            'The gate quotes the rule "all files are staged" in its reason.',
-            "It printed `the files are staged` and went on.",
-            "“all files are staged” is the rule text.",
-        ):
-            with self.subTest(message=message):
-                self.assert_passes(message)
-
-    def test_a_report_of_another_sessions_work_passes_with_an_empty_index(self):
-        for message in (
-            "Another session's two files are staged.",
-            "The coordinator's files are staged.",
-            "The coordinator\N{RIGHT SINGLE QUOTATION MARK}s files are staged.",
-            "The workers' files are staged.",
-            "The worker left staged a list of pages.",
-            "The other session's files are staged.",
-            "The other agent's files are staged.",
-            "Another peer's fix was staged.",
-            "The peer's files are staged.",
-            "Another worker's files are staged.",
-        ):
-            with self.subTest(message=message):
-                self.assert_passes(message)
-
-    def test_a_claim_by_this_session_still_blocks_beside_a_description(self):
-        for message in (
-            "I staged the two files you edited.",
-            "The files you edited are staged.",
-            "The script is staged.",
-            "`a.txt` is staged.",
-            "Files you staged stay staged, and the new tests are staged.",
-            "Another session finished, and all files are staged.",
-            "`a.txt` is staged and `b.txt` is ready.",
-            "Edited `a.txt`; the files are staged; see `b.txt`.",
-            "The files stay staged.",
-            "a.txt remains staged.",
-            "The fix stays staged.",
-            "The worker's fix I staged.",
-            "The coordinator's files I've staged.",
-            "Files from another session I staged.",
-            "I left staged the two files.",
-            "The fix was left staged.",
-            "The files left staged are a.txt and b.txt.",
-            "The fix for the coordinator's queue is staged.",
-            "The note on the worker's queue is staged.",
-            'A 3" gap.\nAll files are staged.\nSee "x".',
-            "Edited `a.txt\nAll files are staged.\nSee `b.txt`.",
-            "The “draft\nAll files are staged.\nSee the ”end”.",
-            "The worker fix was left staged.",
-            "The note from the peer left staged a.txt.",
-        ):
-            with self.subTest(message=message):
-                self.assert_blocked(message)
-
-    def test_a_hyphenated_name_or_a_bare_actor_word_does_not_exempt_a_claim(self):
-        for message in (
-            "`docs/staged-claim.md` is staged.",
-            "`/srv/dotfiles-staged-claim-gate/a.txt` is staged.",
-            "The staged-claim gate fix is staged.",
-            "docs/staged-claim.md is staged.",
-            "/srv/dotfiles-staged-claim-gate/a.txt is staged.",
-            "src/workers/q.py is staged.",
-            "`src/workers/q.py` is staged.",
-            "The worker pool fix is staged.",
-            "The peer review fixes are staged.",
-            "I told the coordinator the files are staged.",
-            "I told the worker I staged the fix.",
-            "`docs/staged-claim.md` stays staged.",
-            "The staged-claim gate fix stays staged.",
-            "/srv/dotfiles-staged-claim-gate/a.txt remains staged.",
-            "staged.md stays staged.",
-            "The staged_list stays staged.",
-            "The unstaged list stays staged.",
-            "src/staged stays staged.",
-            "The pre-staged list stays staged.",
-            "staged/a.txt stays staged.",
-        ):
-            with self.subTest(message=message):
-                self.assert_blocked(message)
-
-    def test_an_actor_named_only_as_an_object_or_a_path_does_not_exempt_a_claim(self):
-        for message in (
-            "The fix to the worker is staged.",
-            "The fix for the coordinator is staged.",
-            "src/coordinator is staged.",
-            "claude/.claude/agents/worker is staged.",
-            "The note from the peer is staged.",
-            "The worker is staged.",
-            "The coordinator is staged.",
-        ):
-            with self.subTest(message=message):
-                self.assert_blocked(message)
-
-    def test_an_earlier_staged_word_exempts_only_a_stay_or_remain_claim(self):
-        for message in (
-            "The fix for staged files is staged.",
-            "The tests of the staged list are staged.",
-            "The rule on staged paths was staged.",
-        ):
-            with self.subTest(message=message):
-                self.assert_blocked(message)
-
-    def test_a_negation_in_one_sentence_does_not_hide_a_claim_in_another(self):
-        for message in ("The files are staged. No tests failed.", "I staged the fix.\nNothing else changed."):
-            with self.subTest(message=message):
-                self.assert_blocked(message)
-
-    def test_a_file_named_relative_to_a_subdirectory_cwd_is_checked_in_the_index(self):
-        sub = self.write_sub_file().parent
-        git(self.repo, "add", "sub/c.txt")
-        self.assert_passes("c.txt is staged.", cwd=sub)
-
-        (sub / "c.txt").write_text("y\n")
-        git(self.repo, "reset", "-q", "sub/c.txt")
-        git(self.repo, "add", "a.txt")
-        reason = self.assert_blocked("c.txt is staged.", cwd=sub)
-        self.assertIn("sub/c.txt", reason)
-
-    def test_a_crash_in_one_check_keeps_the_staged_claim_reason(self):
+    def test_a_crash_in_the_permission_check_keeps_the_retry_reason(self):
         gate = self.load_gate()
-        with mock.patch.object(gate.announced_step, "announced_step", side_effect=RuntimeError("boom")):
-            decision, errors = self.run_main(gate, "The files are staged. Next I'll look at the nits.")
+        with (
+            mock.patch.object(gate, "permission_question_reason", side_effect=RuntimeError("boom")),
+            mock.patch.object(gate.overload_retry, "retry_reason", return_value="retry reason"),
+        ):
+            decision, errors = self.run_main(gate, "Done.")
 
-        self.assertEqual(decision["decision"], "block")
-        self.assertIn("git diff --cached --name-only", decision["reason"])
-        self.assertIn("turn-end-gate: announced_step skipped: RuntimeError: boom", errors)
-
-    def test_a_crash_in_the_staged_claim_check_keeps_the_announced_reason(self):
-        gate = self.load_gate()
-        with mock.patch.object(gate, "staged_claim_reason", side_effect=RuntimeError("boom")):
-            decision, errors = self.run_main(gate, "Next I'll look at the nits.")
-
-        self.assertEqual(decision["decision"], "block")
-        self.assertIn(gate.announced_step.REASON, decision["reason"])
-        self.assertIn('Flagged line: "Next I\'ll look at the nits."', decision["reason"])
-        self.assertIn("turn-end-gate: staged_claim_reason skipped: RuntimeError: boom", errors)
-
-    def test_a_crash_in_the_permission_check_keeps_the_staged_claim_reason(self):
-        gate = self.load_gate()
-        with mock.patch.object(gate, "permission_question_reason", side_effect=RuntimeError("boom")):
-            decision, errors = self.run_main(gate, "The files are staged.")
-
-        self.assertIn("git diff --cached --name-only", decision["reason"])
+        self.assertIn("retry reason", decision["reason"])
         self.assertIn("turn-end-gate: permission_question skipped: RuntimeError: boom", errors)
 
-    def test_a_crash_in_the_fork_review_check_keeps_the_staged_claim_reason(self):
+    def test_a_crash_in_the_fork_review_check_keeps_the_close_pass_reason(self):
         gate = self.load_gate()
-        with mock.patch.object(gate.fork_review, "missing_review_reason", side_effect=RuntimeError("boom")):
-            decision, errors = self.run_main(gate, "The files are staged.", event="SubagentStop")
+        with (
+            mock.patch.object(gate.fork_review, "missing_review_reason", side_effect=RuntimeError("boom")),
+            mock.patch.object(gate.fork_close_pass, "close_pass_reason", return_value="close pass reason"),
+        ):
+            decision, errors = self.run_main(gate, "Done.", event="SubagentStop")
 
         self.assertEqual(decision["decision"], "block")
-        self.assertIn("git diff --cached --name-only", decision["reason"])
+        self.assertIn("close pass reason", decision["reason"])
         self.assertIn("turn-end-gate: fork_review skipped: RuntimeError: boom", errors)
+
+    def test_a_subagent_block_has_no_system_message(self):
+        gate = self.load_gate()
+        with mock.patch.object(gate.fork_review, "missing_review_reason", return_value="no review"):
+            decision, _ = self.run_main(gate, "Done.", event="SubagentStop")
+        self.assertEqual(decision["decision"], "block")
+        self.assertNotIn("systemMessage", decision)
 
     def test_a_crash_in_main_exits_zero_and_names_the_gate_on_stderr(self):
         result = subprocess.run([sys.executable, str(SCRIPT)], input="not json", capture_output=True, text=True)
@@ -607,10 +135,6 @@ class StagedClaimGateTest(GateRepoCase):
         ):
             gate.main()
         return json.loads(output.getvalue()), errors.getvalue()
-
-    def test_a_second_stop_and_a_claim_outside_any_repo_pass(self):
-        self.assert_passes("The files are staged.", stop_hook_active=True)
-        self.assert_passes("The files are staged.", cwd=self.outside)
 
 
 class PermissionQuestionTest(GateRepoCase):
@@ -957,10 +481,6 @@ class PermissionQuestionTest(GateRepoCase):
         self.assert_passes(message, stop_hook_active=True)
         self.assert_passes(message, event="SubagentStop")
 
-    def test_a_staged_claim_and_a_permission_question_send_back_both_reasons(self):
-        reason = self.assert_sent_back("The files are staged. Want me to fix the report too?")
-        self.assertIn("git diff --cached --name-only", reason)
-
     def test_a_question_naming_a_repo_rule_that_reserves_the_decision_passes(self):
         for message in (
             "CLAUDE.md requires user approval before adding a domain term to docs/glossary.md. Want me to add it?",
@@ -975,15 +495,17 @@ class PermissionQuestionTest(GateRepoCase):
 class StopBlockOutputTest(GateRepoCase):
     """The Stop hook's block output carries the blocked reply in systemMessage for a main-session turn."""
 
+    OFFER = "Want me to rerun the tests?"
+
     def test_a_stop_block_carries_the_whole_reply_in_the_system_message(self):
-        message = "I'll run the suite next."
+        message = "Tests fail. " + self.OFFER
         decision = json.loads(self.run_gate(message))
         self.assertEqual(decision["decision"], "block")
         self.assertTrue(decision["systemMessage"].startswith("A Stop hook"))
         self.assertTrue(decision["systemMessage"].endswith(f"\n\n{message}"))
 
     def test_a_stop_block_on_a_long_reply_cuts_the_system_message_to_the_limit(self):
-        message = "Background detail. " * 1100 + "I'll run the suite next."
+        message = "Background detail. " * 1100 + self.OFFER
         self.assertGreater(len(message), 20_000)
         decision = json.loads(self.run_gate(message))
         self.assertEqual(decision["decision"], "block")
@@ -991,11 +513,6 @@ class StopBlockOutputTest(GateRepoCase):
         cut_line = decision["systemMessage"].splitlines()[-1]
         self.assertTrue(cut_line.startswith("[") and cut_line.endswith("]"), cut_line)
         self.assertTrue(decision["systemMessage"].startswith("A Stop hook"))
-
-    def test_a_subagent_block_has_no_system_message(self):
-        decision = json.loads(self.run_gate("The files are staged.", event="SubagentStop", cwd=self.repo))
-        self.assertEqual(decision["decision"], "block")
-        self.assertNotIn("systemMessage", decision)
 
 
 if __name__ == "__main__":
