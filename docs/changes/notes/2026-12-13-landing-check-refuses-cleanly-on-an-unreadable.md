@@ -2,7 +2,7 @@
 type: "Change"
 change_type: "fixed"
 title: "Landing check refuses cleanly on an unreadable claim; lane_pr claims mode"
-description: "lane_pr.py claims prints an issue's per-repo claim records, and an unreadable claim stops landing with a clear error."
+description: "lane_pr.py claims prints an issue's per-repo claim records, and an unreadable claim that is the newest for its repo stops landing with a clear error."
 generated: {"by": "claude-code/claude-sonnet-5-5", "at": "2026-12-13T22:52:14-06:00"}
 seq: 21
 origin: "session-report"
@@ -10,13 +10,13 @@ kind: "fix"
 components: ["script/lane-pr", "script/issue-claims"]
 evidence: ["focused tests"]
 watches: []
-test: "tests/scripts/test_land_lane_pr_and_suite.py::LanePrAndSuiteTest.test_lands_when_another_repo_holds_a_newer_claim"
+test: "tests/scripts/test_land_lane_pr_and_suite.py::LandLanePrAndSuiteTest.test_refuses_cleanly_when_the_newest_claim_has_an_unreadable_pull_request_link"
 queue: "627"
 ---
 
 ## Change
 
-`lane_pr.py claims` reads one issue JSON on stdin and prints the reservations and per-repo claims. A claim comment with an unreadable pull request link now makes the landing check refuse with an error naming the issue, with no traceback.
+`lane_pr.py claims` reads one issue JSON on stdin and prints the reservations and per-repo claims. A claim comment with an unreadable pull request link that is the newest claim for its repo now makes the landing check refuse, with an error naming the issue, and no traceback.
 
 ## Evidence
 

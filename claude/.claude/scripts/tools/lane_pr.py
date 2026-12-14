@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Open or reuse a regular PR for a checked-out issue lane."""
+"""Open or reuse a regular PR for a checked-out issue lane. The `claims` mode prints the claim records of one
+issue JSON read from stdin."""
 
 import argparse
 import json
@@ -199,14 +200,28 @@ def issue_claim_id(issue_ref, issue, url):
         raise LanePRError(f"{issue_ref} has a claim comment that cannot be read: {error}") from error
 
 
-def claims_main():
-    """Print the claim records of one issue JSON read from stdin."""
+def claims_main(argv):
+    """Print the claim records of one issue JSON read from stdin, with the lane's repo key when given."""
+    parser = argparse.ArgumentParser(prog="lane_pr.py claims")
+    parser.add_argument("--identity", help="lane identity JSON, as --identify prints it")
+    args = parser.parse_args(argv)
     try:
         issue = parse_pr_json(sys.stdin.read())
-        records = issue_claims.issue_claims(issue)
-    except (LanePRError, issue_claims.ClaimFormatError) as error:
+        records = issue_claims.to_json(issue_claims.issue_claims(issue))
+        if args.identity:
+            records["key"] = issue_claims.repo_key(json.loads(args.identity)[0])
+    except (LanePRError, issue_claims.ClaimFormatError, ValueError, IndexError) as error:
         sys.exit(f"lane_pr: {error}")
-    print(json.dumps(issue_claims.to_json(records)))
+    print(json.dumps(records))
+
+
+def require_pr_in_repo(url, repo):
+    try:
+        url_key = issue_claims.repo_key(url)
+    except issue_claims.ClaimFormatError as error:
+        raise LanePRError(f"GitHub returned {url}, which is not a pull request URL") from error
+    if url_key != issue_claims.repo_key(repo):
+        raise LanePRError(f"GitHub returned {url}, which is not in this lane's repo {repo}")
 
 
 def github_api(lane, *args):
@@ -276,7 +291,7 @@ def read_merged_sha(lane, endpoint, url, head, base):
 
 def main():
     if sys.argv[1:2] == ["claims"]:
-        claims_main()
+        claims_main(sys.argv[2:])
         return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lane")
@@ -301,7 +316,9 @@ def main():
             return
         if args.expect_lane and args.expect_lane != identity:
             raise LanePRError(f"issue is already reserved for {args.expect_lane}; use that lane checkout")
-        print(open_pr(args.lane, args.remote, repo, base, args.branch, args.issue, args.title, args.expect))
+        url = open_pr(args.lane, args.remote, repo, base, args.branch, args.issue, args.title, args.expect)
+        require_pr_in_repo(url, repo)
+        print(url)
     except (LanePRError, github_run.GithubRunError) as error:
         parser.exit(1, f"lane_pr: {error}\n")
 
