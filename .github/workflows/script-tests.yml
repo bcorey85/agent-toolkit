@@ -71,9 +71,11 @@ jobs:
           chmod 755 "$RUNNER_TEMP/bin/tree-sitter"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
-      # The ubuntu path builds the pinned grammar into the throwaway HOME; the arch path would use the desktop's pacman one.
+      # TREE_SITTER_PARSER_DIR makes bash_ast read the pinned build, not the desktop's pacman one.
       - name: Build the bash grammar
-        run: bash install/tree-sitter-bash ubuntu
+        run: |
+          bash install/tree-sitter-bash ubuntu
+          echo "TREE_SITTER_PARSER_DIR=$HOME/.local/share/tree-sitter/lib" >> "$GITHUB_ENV"
 
       - name: Link ~/.claude to the repo config, as install does
         run: ln -s "$GITHUB_WORKSPACE/claude/.claude" "$HOME/.claude"
