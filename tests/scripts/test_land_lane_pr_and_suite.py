@@ -81,6 +81,21 @@ class LanePrClaimsTest(unittest.TestCase):
         records = json.loads(finished.stdout)
         self.assertTrue(records["claims"]["bcorey85/agent-evals"]["url"].endswith("/pull/2"))
 
+    def test_claims_mode_fails_when_the_newest_claim_of_a_repo_has_an_unreadable_pull_request_link(self):
+        issue = {
+            "comments": [claim_comment("claim-bad", "Pull request: https://github.com/bcorey85/agent-evals/pull/1.")]
+        }
+
+        finished = subprocess.run(
+            [sys.executable, str(LANE_PR_SCRIPT), "claims"],
+            input=json.dumps(issue),
+            capture_output=True,
+            text=True,
+        )
+
+        self.assertEqual(finished.returncode, 1)
+        self.assertIn("lane_pr:", finished.stderr)
+
 
 class LandLanePrAndSuiteTestBase(LandLaneFixture):
     def land(self, suite=None, extra_env=None, extra_arguments=()):
