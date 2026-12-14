@@ -16,7 +16,7 @@ queue: "656"
 
 ## Change
 
-`agents/smell-reviewer.md` gains one paragraph after **Bounded by the dispatch**: **Reuse search, before you write the
+`claude/.claude/agents/smell-reviewer.md` gains one paragraph after **Bounded by the dispatch**: **Reuse search, before you write the
 report.** For each block the diff adds inline (a regex, a check, a constant table, a parse or format step, a closure),
 the reviewer greps the block's own file and its sibling modules by literal, field names and verb. A block that
 re-implements existing code is a smell:S2 finding naming that code's `file:line`. The text is the benched arm's, word
@@ -39,4 +39,4 @@ None: the bench is the proof, and the predicted gain is below a field metric's s
 
 ## Back-out
 
-Delete the **Reuse search, before you write the report.** paragraph from `agents/smell-reviewer.md`.
+Delete the **Reuse search, before you write the report.** paragraph from `claude/.claude/agents/smell-reviewer.md`.
