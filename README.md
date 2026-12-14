@@ -1,16 +1,180 @@
 # Agent toolkit
 
-Claude Code tools, agents, skills and gates, with Pi and Antigravity adapters.
+Agents, skills, hooks and gates that turn a ticket into verified, review-clean code with Claude Code, plus thin
+adapters for Pi and Antigravity (`agy`). The deterministic parts are plain Python and shell CLIs, so the same gates
+run under every harness.
 
-Pinned in `bcorey85/dotfiles` as the `agent-toolkit/` git submodule so one `git pull` updates both. `agent-evals` remains a separate repository; no queue, work logs, benchmarks or evaluation tooling were imported from it.
+It is built and measured as one system: a change to an agent, skill or rule ships with evidence that it changes
+behavior, and parts that stop earning their cost get cut. [How the toolkit evolves](#how-the-toolkit-evolves)
+covers that loop.
 
-## Baseline
+## What is in it
 
-- Extracted from `bcorey85/dotfiles` through `bbdbe1d13` (initial path-filtered history tip `e7b6db8c` from `5ecb13871`, synced through `8a659997e`, and cut over at `bbdbe1d13` including `#128`, `#131`, `#133`–`#138`, plus `docs/changes/`).
-- `claude/`, `pi/`, `gemini/` and `scripts/` retain their Stow layout. Machine trust, provider models, keybindings, themes and the local security-level marker stay outside git. No runtime sessions or installed extensions are tracked.
-- `tests/` contains the toolkit checks, not the host desktop and shell suites. `bash tests/run.sh` runs lint and tests. CI splits the same suite into six parts plus macOS CLI checks and verifies every test file ran once.
-- `.github/workflows/toolkit-release.yml` tags the first tested `master` tip of each UTC week (`toolkit-YYYY-Www`) after a `workflow_dispatch` run of `script-tests` succeeds on `master`.
+| Folder     | Stowed to                        | Holds                                                                     |
+| ---------- | -------------------------------- | ------------------------------------------------------------------------- |
+| `claude/`  | `~/.claude/`                     | Agents, skills, hooks, rules, `settings.json` and the gate scripts        |
+| `pi/`      | `~/.pi/`                         | Pi extensions, settings and system prompt addendum                        |
+| `gemini/`  | `~/.gemini/`                     | Antigravity config, its security hook adapter and statusline              |
+| `scripts/` | `~/.local/bin/`                  | Lane and cost helpers (`lane-status`, `agent-cost`, `agy-settings-fold`)  |
+| `tests/`   | not stowed                       | The toolkit suite and lint: `bash tests/run.sh`                           |
+| `docs/`    | not stowed                       | Change notes, script rules, and the evaluation and improvement-loop pages |
 
-## Submodule workflow
+Only authored config is tracked. Sessions, credentials, logs, installed binaries and other runtime files stay
+untracked in place, so a stowed folder is safe to use as the live `~/.claude` or `~/.pi`.
 
-`dotfiles/install/stow` sets `submodule.recurse=true`, `pull.rebase=false`, and `pull.ff=only` locally in `~/dotfiles` and configures the `pi-settings` git filter on the `agent-toolkit` submodule so plain `git pull` updates both forward and back cleanly even when global `pull.rebase=true` is enabled.
+## Install
+
+**With dotfiles (the usual way).** `bcorey85/dotfiles` pins this repo as its `agent-toolkit/` submodule, and its
+`install/stow` links the four packages:
+
+```sh
+git clone --recurse-submodules https://github.com/bcorey85/dotfiles.git ~/dotfiles && ~/dotfiles/install/stow
+```
+
+`install/stow` also sets `submodule.recurse=true`, `pull.rebase=false` and `pull.ff=only` in `~/dotfiles`, so a plain
+`git pull` there updates both repos, even with a global `pull.rebase=true`.
+
+**On its own.** Clone it and stow the packages you use. Move an existing `~/.claude` aside first: stow will not
+replace a real directory.
+
+```sh
+git clone https://github.com/bcorey85/agent-toolkit.git ~/agent-toolkit
+stow -d ~/agent-toolkit -t ~ claude scripts   # add pi and gemini if you use them
+```
+
+The gates need Python 3.12, `ripgrep`, `jq`, `git` and the `gh` CLI. The bash safety gate parses commands with
+`tree-sitter` and `tree-sitter-bash`.
+
+## Updating
+
+`master` moves often. Releases are weekly tags, `toolkit-YYYY-Www`: the first `master` commit of each UTC week that
+passed the full suite. dotfiles pins a release, so `git pull` in `~/dotfiles` moves you to the pinned tag, not to the
+newest `master` commit. Standalone, `git pull` follows `master`; check out a tag to stay on a release.
+
+## Telemetry: off by default
+
+Nothing in this toolkit records anything until you opt in:
+
+- **Toolkit logs:** agent use, skill use, escapes, scans, gate blocks, `spec_run`, `review_metrics` and `review_scope` rows in `~/.claude/*.jsonl`. They are written only when `CLAUDE_TOOLKIT_TELEMETRY=1` is set and never leave your machine.
+
+Off, the toolkit works the same: gates, reviews and their output still run.
+The deferred-findings queue (`review_finding` and `review_run` rows in `~/.claude/review-findings.jsonl`) is workflow state, not telemetry, so it is always written. The three generated security gates have their own logging opt-in and ignore this switch.
+
+To opt in on your own machine: add `export CLAUDE_TOOLKIT_TELEMETRY=1` to `~/.zshrc.local`, which stays out of git. Remove it to opt out.
+
+## Ticket lifecycle, end to end
+
+```
+/triage → /eng-spec → /clear → /code (per phase: read queue → stage → /commit)
+        → /close-branch → /commit → PR → /adr <plan folder> → adr_flow.py status <plan folder>
+```
+
+Small work skips the spec: `/triage` routes XS–M tickets directly to `/code`.
+A bug with an unknown cause goes to `/debug` first, then back to `/triage`.
+
+### 1. `/triage <TICKET>` — size and route
+
+Read-only. It pulls the ticket (`/pull-ticket`), bounds the surface in 8 tool
+calls or fewer, and prints an LoE bucket (XS–XL or `?`) plus the route:
+`/eng-spec` with a depth (STANDARD or DEEP), `/code`, or `/debug`. It never
+designs. If no ticket exists for L/XL work, it offers `/create-ticket`.
+
+### 2. `/eng-spec <TICKET>` — plan, never implement
+
+Create the branch first (`TICKET-NUM-desc`). `/commit` refuses to run on
+master. All artifacts persist in `docs/plans/<slug>/`.
+
+| Phase       | What happens                                                                                               | Agents                                                                           | Artifact                            |
+| ----------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------- |
+| 1 Ticket    | Resolve the input                                                                                          | —                                                                                | `00-ticket.md`                      |
+| 2 Research  | Goal-blind research. The research agent never sees the ticket                                              | `goal_blind_research.py` → `spec-questions` → `spec-leak-check` → `spec-research` | `01-questions.md`, `02-research.md` |
+| 3 Scope     | Pick the depth: GO-LEAN, STANDARD, or DEEP                                                                 | —                                                                                | —                                   |
+| 4 Explore   | Architect explores. No design yet                                                                          | `architect`                                                                      | —                                   |
+| 5 Decisions | One recommendation list for the design decisions; drill into any on request                               | —                                                                                | `03-decisions.md`                   |
+| 6 Finalize  | The architect finalizes the plan. Planning checks. Acceptance criteria                                     | `architect`, `spec-criteria`                                                     | `spec.md`, `acceptance-criteria.md` |
+| 6.5 Review  | Fresh-eyes plan review. STANDARD 1 round, DEEP 2 rounds                                                    | `plan-reviewer`                                                                  | repairs to `spec.md`                |
+| 7 Handoff   | Stop. Print the `/code` command                                                                            | —                                                                                | —                                   |
+
+GO-LEAN skips phases 4 and 5. Research always runs before design.
+
+### 3. `/clear`, then `/code docs/plans/<slug>/spec.md` — one phase at a time
+
+Each phase runs this sequence:
+
+1. `coder` implements the phase and writes its tests.
+2. the review loop (`skills/_shared/review-loop.md`) runs review → fix until it converges, with `test-reviewer` alone, when
+   tests changed. `code-reviewer` and `docs-reviewer` (each round) and `smell-reviewer` (round one, on a large diff
+   or a new file) run in `/close-branch`'s whole-branch review loop, after its Step 2 smell finder.
+3. Phase gates: drift gate, then `test-intent-reviewer` (when tests changed).
+4. The phase line in `## Phase Status` is checked off.
+5. `/stage` stages the mechanical SAFE tier and orders the rest as a read queue.
+
+Then the run stops after every phase, whatever its risk: read the queue, run the
+human-only checks, `git add` what you read, then `/commit`. Start the next phase
+yourself.
+
+`/commit` drafts the message from the staged diff, scans for secrets, commits,
+and pushes. It never stages. Missing or stale review credit never blocks a
+`git push` or `gh pr create`: `git-discipline-gate` lets it run and adds a
+reminder, and `merge_gate.py` checks the credit before a lane lands. The gate's
+other rules still block. It blocks a `git push` that the gate can place and that sends the checked-out branch while that
+branch holds an unruled phase ask, unless the open batch holds a user-only ask (a note instead); `gh pr create` and
+a push after a `switch` or HEAD-moving `checkout` earlier in the same command and folder are not checked for asks. A lone plain
+`git push` of one branch whose commits, none a merge, each change only notes paths passes.
+With the suites-on-GitHub setting on, a lone plain `git push` to `origin` of a linked worktree's own lane branch passes the review check too, unless the branch is main, master, origin's default or a never-exempt branch; the ask check still applies.
+
+### 4. Closing phase — after the last `/code` phase
+
+`/close-branch` runs the whole closing pass once: scripts, two report-only reviewers on the branch diff, one coder
+that fixes their blocking findings, then the review loop in `skills/_shared/review-loop.md` over the whole branch
+(review rounds, full check, credit and plan-verifier verdicts), then the recap sheet.
+
+Read the residue queue, stage it, then `/commit`.
+
+### 5. The PR, then `/adr`
+
+Open the PR yourself. Then `/adr <plan folder>` collapses the task directory
+into a decision record; `/commit` lands it on the open PR's branch. Run
+`adr_flow.py status <plan folder>`: `adr: done` ends the branch.
+
+### After merge
+
+If a defect got past the gates, log it with `/escape`. `/audit review`
+aggregates the escapes.
+
+## How the toolkit evolves
+
+The toolkit is the product of a second loop, run from a private companion repo, `agent-evals`:
+
+```
+signals ──→ triage ──→ queue ──→ proof ──→ lane ──→ land ──→ measure
+   ↑                                                          │
+   └───────────── keep, revert, or cut ───────────────────────┘
+```
+
+- **Signals** come from telemetry of real ticket work, escapes (defects that got past a gate), session reads and
+  outside research. Real work logs are the primary evidence; sessions that work on the toolkit itself never count.
+- **Proof** depends on the kind of change. A script fix needs a test that fails before and passes after. A new or
+  reworded rule goes through the rule meter: the same task with the rule on and off, and it stays only if it changes
+  behavior. A change to agent judgment needs a bench: a sealed, pre-registered A/B on purpose-built repos.
+- **Lanes** build each change with this toolkit's own workflow, `/eng-spec`, `/code` and `/close-branch`, in a
+  worktree, and `merge_gate.py` lands them once the checks and CI pass.
+- **Measure:** a change that names a number to check at work gets a watch that reads `BETTER`, `WORSE` or
+  `NO CHANGE` against the weeks before. `WORSE` or `NO CHANGE` means a revert or a written reason to keep it.
+
+Deletion counts as progress. On each model generation, any non-safety rule or skill that no longer beats the raw
+model is cut.
+
+The evidence stays in `agent-evals`. This repo gets the rule, without bench names or rates in the prompt text, and one
+change note per behavior change in [docs/changes/notes/](docs/changes/notes/). More detail:
+
+- [docs/improvement-loop.md](docs/improvement-loop.md): the loop step by step, and who decides what
+- [docs/agent-evals.md](docs/agent-evals.md): the evaluation method and what it found about each agent
+
+## Working on the toolkit
+
+- `bash tests/run.sh` runs lint and the full suite. CI runs the same suite in six parts plus macOS CLI checks.
+- Every behavior change carries a change note in `docs/changes/notes/`; the change-file check
+  (`.githooks/change-file-check`, also run by `merge_gate.py`) refuses a toolkit change without one.
+- Script rules: [docs/toolkit-script-rules.md](docs/toolkit-script-rules.md). Anchored prompt files:
+  [docs/rule-anchors.md](docs/rule-anchors.md).
