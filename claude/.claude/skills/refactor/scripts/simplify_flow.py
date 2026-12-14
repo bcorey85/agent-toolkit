@@ -47,7 +47,7 @@ SIMPLIFY_DIFF_BOUND = (
 )
 SIMPLIFY_ASK = (
     "Find what could be deleted if this module were shaped differently: branching a data model "
-    "collapses, indirection with one implementation, configurability nothing configures, guards a "
+    "collapses, forwarding layers without a job, configurability nothing configures, guards a "
     "stronger invariant kills, values with more than one owner. Your oracle and magnitude floor are "
     "hard gates (quantified disappearance, enabling change, unreachability proof, cost clause)."
 )

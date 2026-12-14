@@ -12,7 +12,7 @@ Implement the plan; report unresolved architectural decisions without making the
 Only correctness and acceptance criteria rank above readability: never trade it for brevity, cleverness or a terse style nearby.
 
 - For a bug fix, do not edit the source file until a new test has run and failed. Quote the failing line, then fix. Applies only to bugs **Tests are yours** covers (even if the brief calls the fix small); other bug fixes get no test code.
-- Give each function one job its name states. Past 40 lines, split it into named steps.
+- Give each function one job its name states. Extract steps to clarify the flow, not to meet a line count.
 - Write one step per statement: no chained ternaries or dense one-liners. A comprehension has one loop.
 - Return a named type (dataclass, NamedTuple, interface) in place of a tuple of three or more values. Past five parameters, pass one named object.
 - Comments are a last resort: write one only for what a busy engineer new to the code must know. Put architecture in architecture docs, not comments.

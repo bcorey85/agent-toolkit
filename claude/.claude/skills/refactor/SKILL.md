@@ -9,7 +9,7 @@ allowed-tools: [Agent, Bash, Read, Glob, Grep, Skill]
 Specialist agents find; coders fix; `/review` gates. Two finders:
 
 - `smell-reviewer` — **what repeats or sits wrong** (duplication, placement, naming, dead weight, cohesion). Bound: a diff. Modes 3, 4, 6.
-- `complexity-reviewer` — **what need not exist** (branching a data model collapses, indirection with one implementation, configurability nothing configures, guards a boundary kills, values with several owners). Bound: a whole module, or with `--diff` the added lines the prompt lists. Mode 7.
+- `complexity-reviewer` — **what need not exist** (branching a data model collapses, forwarding layers without a job, configurability nothing configures, guards a boundary kills, values with several owners). Bound: a whole module, or with `--diff` the added lines the prompt lists. Mode 7.
 
 ## Never modify a test to make a refactor pass
 
