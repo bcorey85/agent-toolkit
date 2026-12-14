@@ -7,7 +7,7 @@ generated: {"by": "pi/gpt-6.3-astra", "at": "2026-12-13T23:29:17-06:00"}
 seq: 20
 origin: "session-report"
 kind: "fix"
-components: ["script/phase-start", "skill/code"]
+components: ["script/phase-start", "script/coder-packet", "skill/code"]
 evidence: ["reproduction"]
 watches: []
 test: "tests/scripts/test_phase_start.py::PhaseStartTest.test_fresh_run_refuses_to_dispatch_with_the_previous_runs_instructions"
@@ -15,7 +15,7 @@ test: "tests/scripts/test_phase_start.py::PhaseStartTest.test_fresh_run_refuses_
 
 ## Change
 
-`claude/.claude/scripts/code/phase_start.py` saves the selected base in the existing phase-base file. It refuses a fresh run if old instructions remain after rotation, and a fresh start or resume if an old stop remains. In `claude/.claude/skills/code/SKILL.md` the phase starts once before notes, early stops and dispatch. Read resume state before starting and use the same current notes file for phase coders and retries as for review.
+`claude/.claude/scripts/code/phase_start.py` saves the selected base in the existing phase-base file and accepts `--note` or `--note-stdin` to write verified run notes verbatim on `--new-run` or append them verbatim on `--resume` (preserving exact whitespace and Unicode). It refuses a fresh run if old instructions remain after rotation, and a fresh start or resume if an old stop remains. `claude/.claude/scripts/code/coder_packet.py` automatically includes `<run folder>/run-notes.txt` verbatim at the top of the packet when present. In `claude/.claude/skills/code/SKILL.md` the phase starts once before notes, early stops and dispatch, using `phase_start.py` and `coder_packet.py` instead of manual notes copying.
 
 When notes cannot move, restore the displaced stop before refusing the fresh start. `claude/.claude/scripts/lib/code_run_names.py` names the existing phase-base file for the writer and reader.
 

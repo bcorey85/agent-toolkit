@@ -405,6 +405,18 @@ class CoderPacketTest(unittest.TestCase):
         self.assertIn(f"{wt_plan.resolve()} lines 12-14 (Phase 6)", wt_result.stdout)
         self.assertIn(f"{(wt_plan_dir / 'acceptance-criteria.md').resolve()} (the requirements list)", wt_result.stdout)
 
+    def test_includes_run_notes_verbatim_when_present_in_run_folder(self):
+        run_folder = self.repo / ".git/code-phase"
+        run_folder.mkdir(parents=True, exist_ok=True)
+        note_text = "Preserve the label.\n  Keep  two spaces; “unset”\n"
+        (run_folder / "run-notes.txt").write_text(note_text, encoding="utf-8")
+
+        result = self.packet(PLAN_WITH_A_DOTTED_PHASE_FIRST, WHOLE_ID)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        expected = f"Run notes from the user. They bind this run; the plan stays the spec:\n{note_text}\n"
+        self.assertIn(expected, result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

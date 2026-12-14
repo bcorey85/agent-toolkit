@@ -2,11 +2,12 @@
 """Record the tree a /code run starts from (kept across the run's phases at one HEAD), and print the phase base (HEAD,
 or the kept record's head under --resume).
 
-    python3 ~/.claude/scripts/code/phase_start.py [--new-run | --resume] [--phase PLAN N]
+    python3 ~/.claude/scripts/code/phase_start.py [--new-run | --resume] [--phase PLAN N] [--note TEXT | --note-stdin]
 
 With --phase, bind phase.json to the plan, phase and base for plan_edit.py tick.
 Start once after resolving the task, before a phase can stop. The printed base is saved in phase-base.
 A fresh run rotates notes before its first Write; a resume keeps them for the coder and review loop.
+With --note or --note-stdin, write the note verbatim on --new-run or append it verbatim on --resume.
 
 Run from the repo root before the phase's coder dispatch. Refuses when another live session holds the checkout
 (session_registry.checkout_holder_refusal; linked worktrees are their own checkouts). Writes
@@ -320,12 +321,33 @@ def report_to_refusal(repo):
 
 
 def parse_phase_start_args(argv):
-    parser = argparse.ArgumentParser(allow_abbrev=False, usage="%(prog)s [--new-run | --resume] [--phase PLAN N]")
+    parser = argparse.ArgumentParser(
+        allow_abbrev=False,
+        usage="%(prog)s [--new-run | --resume] [--phase PLAN N] [--note TEXT | --note-stdin]",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--new-run", action="store_true")
     mode.add_argument("--resume", action="store_true")
     parser.add_argument("--phase", nargs=2, metavar=("PLAN", "N"))
+    note_group = parser.add_mutually_exclusive_group()
+    note_group.add_argument("--note")
+    note_group.add_argument("--note-stdin", action="store_true")
     return parser.parse_args(argv)
+
+
+def save_run_note(run_folder, raw_note, is_new_run):
+    if raw_note is None:
+        return
+    cleaned = raw_note.rstrip("\r\n")
+    if not cleaned:
+        return
+    notes_path = run_folder / stop_file_names.RUN_NOTES_FILE
+    if is_new_run or not notes_path.is_file():
+        script_utils.write_text_atomically(notes_path, cleaned + "\n")
+        return
+    existing = notes_path.read_text(encoding="utf-8").rstrip("\r\n")
+    merged = f"{existing}\n{cleaned}\n" if existing else f"{cleaned}\n"
+    script_utils.write_text_atomically(notes_path, merged)
 
 
 def retire_previous_run(folder, new_run, resume):
@@ -412,6 +434,8 @@ def main():
             phase_file, {"plan": str(pathlib.Path(plan).resolve()), "phase": phase, "base": base}
         )
     script_utils.write_text_atomically(run_folder / code_run_names.PHASE_BASE_FILE, base + "\n")
+    raw_note = sys.stdin.read() if args.note_stdin else args.note
+    save_run_note(run_folder, raw_note, is_new_run)
     print(base)
     return 0
 

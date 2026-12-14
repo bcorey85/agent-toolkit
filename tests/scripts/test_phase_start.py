@@ -216,6 +216,24 @@ class PhaseStartTest(unittest.TestCase):
         self.assertNotEqual(0, result.returncode)
         self.assertEqual("Only change the invoice totals.\n", notes.read_text())
 
+    def test_note_flags_write_on_new_run_and_append_verbatim_on_resume(self):
+        first_note = "Preserve the label.\n  Keep  two spaces; “unset”"
+        second_note = "Keep archived rows unchanged."
+        first = subprocess.run(
+            [sys.executable, str(PHASE_START), "--new-run", "--note-stdin"],
+            cwd=self.repo,
+            input=first_note,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(0, first.returncode, first.stderr)
+
+        resumed = self.phase_start_with("--resume", "--note", second_note)
+        self.assertEqual(0, resumed.returncode, resumed.stderr)
+
+        notes = self.repo / ".git/code-phase/run-notes.txt"
+        self.assertEqual(f"{first_note}\n{second_note}\n", notes.read_text(encoding="utf-8"))
+
     def test_a_stale_stop_file_is_renamed_to_stop_prev_replacing_an_older_one(self):
         run_folder = self.repo / ".git/code-phase"
         run_folder.mkdir()
