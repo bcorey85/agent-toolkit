@@ -12,6 +12,7 @@ evidence: ["bench"]
 watches: []
 test: ""
 queue: "656"
+asked: "2026-12-14T17:15:00-06:00: The user approved shipping the reuse step over finding 2026-12-14-smell-reviewer-yield-changes-the-fitted-reuse-step's HOLD (52 vs 51 should-fix+, within noise at k = 1)."
 ---
 
 ## Change
