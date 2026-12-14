@@ -141,29 +141,6 @@ def read_start_record(repo):
         ) from error
 
 
-def base_relates_to_head(repo, base_commit, head):
-    """Whether `base_commit` is the recorded head, an ancestor of it (a merge-base), or the current HEAD when the
-    recorded head is an ancestor of it (a resume base)."""
-    if script_utils.is_ancestor(repo, base_commit, head):
-        return True
-    if not script_utils.is_ancestor(repo, head, base_commit):
-        return False
-    return base_commit == script_utils.head_commit(repo)
-
-
-def check_record_base(repo, base_commit, record):
-    """Raises StartRecordError when the record's head is neither an ancestor nor a descendant of the base."""
-    head = record["head"]
-    record_file = code_run_folder.phase_dir(repo, CALLER) / START_FILE
-    if not base_relates_to_head(repo, base_commit, head):
-        raise StartRecordError(
-            f"{record_file} records phase base {head}, and {base_commit} is neither an ancestor of "
-            f"it nor the current HEAD it is an ancestor of. Pass --base {head} (a base may be an "
-            "ancestor of the recorded head, or HEAD when the recorded head is an ancestor of it). "
-            f"When phase_start.py did not run before this phase's coder, run `{COMMAND}` first."
-        )
-
-
 def changed_dirty_files(repo, record):
     """The paths of `record["dirty"]` whose bytes now differ from the recorded hash. A deleted file counts as changed
     unless it was recorded as gone."""
