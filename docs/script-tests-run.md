@@ -4,7 +4,8 @@ The workflow `.github/workflows/script-tests.yml` runs the suite as parts.
 
 ## How it is split
 
-- Job `part` is a matrix with one leg per entry, one runner each. Leg I of N runs
+- Job `part` is a matrix with one leg per entry. Every job runs on the self-hosted runner labelled `agent-toolkit`,
+  which takes one leg at a time. Leg I of N runs
   `bash tests/run.sh --part I/N --report FILE`.
 - `tests/suite_parts.py run` takes every Nth job of the job list, starting at the Ith. The list is `build_jobs()` in
   `tests/parallel_tests.py`: heaviest file first, then largest, then by name, so every runner computes the same list.
@@ -17,6 +18,11 @@ Job `script-tests` runs after every leg, even a failed or cancelled one. It fail
 Then `python3 tests/suite_parts.py check` reads the reports and fails unless every part of 1..N reported once, no
 part was empty, the jobs together are exactly the job list, and each file's processes ran every test it holds.
 Its last line is the total test count, which equals a single run's count.
+
+## The macOS check
+
+`.github/workflows/macos-tests.yml` runs the parser and gate tests on macOS weekly and on `workflow_dispatch`. It is
+outside the `script-tests` gate, so a push never waits on a macOS runner.
 
 ## Change the part count
 

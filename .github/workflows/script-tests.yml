@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   part:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, agent-toolkit]
     strategy:
       fail-fast: false
       matrix:
@@ -30,13 +30,21 @@ jobs:
       part-5: ${{ steps.report.outputs.part-5 }}
       part-6: ${{ steps.report.outputs.part-6 }}
     steps:
+      # The runner is the user's desktop: every step below writes under HOME, so give the job a throwaway one.
+      - name: Use a throwaway HOME
+        run: |
+          rm -rf "${RUNNER_TEMP:?}/home" && mkdir -p "${RUNNER_TEMP:?}/home"
+          echo "HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.12"
+      # setup-python has no builds for Arch, so the job makes a venv from the runner's own python3.12.
+      - name: Set up Python 3.12
+        run: |
+          python3.12 -m venv "${RUNNER_TEMP:?}/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Install ruff, which tests/lint.sh requires
         run: pip install ruff==0.17.6
@@ -44,9 +52,13 @@ jobs:
       - name: Install tree-sitter-bash, which lib/bash_ast.py uses
         run: pip install tree-sitter==0.27.0 tree-sitter-bash==0.25.1
 
-      - name: Install rg, zsh and stow, which the script tests call
-        run: sudo apt-get update && sudo apt-get install -y ripgrep zsh stow build-essential
+      - name: Check for rg, zsh, stow and cc, which the script tests call
+        run: |
+          for tool in rg zsh stow cc; do
+            command -v "$tool" > /dev/null || { echo "the runner has no $tool" >&2; exit 1; }
+          done
 
+      # Installed under RUNNER_TEMP, not /usr/local/bin: the runner has no sudo.
       - name: Install the pinned tree-sitter CLI, which can build and parse with --lang-name
         run: |
           cli_version="v0.26.9"
@@ -54,9 +66,12 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/ts.gz" \
             "https://github.com/tree-sitter/tree-sitter/releases/download/${cli_version}/tree-sitter-linux-x64.gz"
           echo "${cli_sha256}  $RUNNER_TEMP/ts.gz" | sha256sum -c -
-          gunzip -c "$RUNNER_TEMP/ts.gz" > "$RUNNER_TEMP/tree-sitter"
-          sudo install -m 755 "$RUNNER_TEMP/tree-sitter" /usr/local/bin/tree-sitter
+          mkdir -p "$RUNNER_TEMP/bin"
+          gunzip -c "$RUNNER_TEMP/ts.gz" > "$RUNNER_TEMP/bin/tree-sitter"
+          chmod 755 "$RUNNER_TEMP/bin/tree-sitter"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
+      # The ubuntu path builds the pinned grammar into the throwaway HOME; the arch path would use the desktop's pacman one.
       - name: Build the bash grammar
         run: bash install/tree-sitter-bash ubuntu
 
@@ -70,71 +85,33 @@ jobs:
         id: report
         run: echo "part-${{ matrix.part }}=$(cat "$RUNNER_TEMP/part-report.json")" >> "$GITHUB_OUTPUT"
 
-  macos:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.12"
-
-      - name: Install tree-sitter CLI and ripgrep
-        run: brew install tree-sitter-cli ripgrep
-
-      - name: Build the bash grammar
-        run: bash install/tree-sitter-bash mac
-
-      - name: Check that bash_ast parses through the CLI
-        run: |
-          python3 - <<'EOF'
-          import sys
-          sys.path.insert(0, "claude/.claude/scripts/lib")
-          import bash_ast
-          assert bash_ast.bash_grammar_path() is not None, "no bash grammar"
-          assert bash_ast.parse_bash("true") is not None, "parse_bash returned None"
-          EOF
-
-      - name: Run the parser and gate tests on the CLI path
-        run: |
-          python3 tests/parallel_tests.py \
-            test_bash_ast.py \
-            test_git_discipline_gate.py \
-            test_git_discipline_mutations.py \
-            test_quality_check_cap.py \
-            test_inline_interpreter_hint.py \
-            test_wait_loop_gate.py \
-            test_rg_path_gate.py \
-            test_pipe_shell_check.py \
-            test_memory_cap_scope.py \
-            test_deferred_push_check.py \
-            test_comment_bloat_gate.py \
-            test_coder_gate.py
-
   script-tests:
-    needs: [part, macos]
+    needs: [part]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, agent-toolkit]
     steps:
-      - name: Fail unless every part and the macOS job succeeded
+      - name: Fail unless every part succeeded
         env:
           PART_RESULT: ${{ needs.part.result }}
-          MACOS_RESULT: ${{ needs.macos.result }}
         run: |
-          if [ "$PART_RESULT" != "success" ] || [ "$MACOS_RESULT" != "success" ]; then
-            echo "the jobs ended as: part=$PART_RESULT macos=$MACOS_RESULT" >&2
+          if [ "$PART_RESULT" != "success" ]; then
+            echo "the part jobs ended as: $PART_RESULT" >&2
             exit 1
           fi
 
+      - name: Use a throwaway HOME
+        run: |
+          rm -rf "${RUNNER_TEMP:?}/home" && mkdir -p "${RUNNER_TEMP:?}/home"
+          echo "HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.12"
+      - name: Set up Python 3.12
+        run: |
+          python3.12 -m venv "${RUNNER_TEMP:?}/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Check that the parts ran every test once
         env:
