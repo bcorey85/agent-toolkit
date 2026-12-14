@@ -16,7 +16,7 @@ queue: "632"
 
 ## Change
 
-Delete turn-end rule 2 (`announced_step.py`) and the staged-claim check from `turn_end_gate.py`. Rule 1, `overload_retry`, `fork_review` and `fork_close_pass` are unchanged, and rule 1 keeps its ID.
+Delete turn-end rule 2 (`announced_step.py`) and the staged-claim check from `turn_end_gate.py`. Rule 1, `overload_retry`, `fork_review` and `fork_close_pass` are unchanged, and rule 1 keeps its ID. The helpers only the deleted checks used go too: `message_text.without_draft_blocks` and `script_text.closed_fence_indexes`.
 
 ## Evidence
 

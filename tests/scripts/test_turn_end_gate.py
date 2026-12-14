@@ -5,7 +5,6 @@ import contextlib
 import importlib.util
 import io
 import json
-import os
 import pathlib
 import shutil
 import subprocess
@@ -30,8 +29,6 @@ class GateRepoCase(unittest.TestCase):
         self.tmp = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.repo = self.make_repo("repo")
-        self.outside = self.tmp / "outside"
-        self.outside.mkdir()
 
     def make_repo(self, name):
         repo = self.tmp / name
@@ -52,9 +49,7 @@ class GateRepoCase(unittest.TestCase):
         transcript.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
         return transcript
 
-    def run_gate_process(
-        self, message, cwd=None, event="Stop", stop_hook_active=False, transcript_path=None, home=None
-    ):
+    def run_gate_process(self, message, cwd=None, event="Stop", stop_hook_active=False, transcript_path=None):
         payload = {
             "hook_event_name": event,
             "cwd": str(cwd or self.repo),
@@ -62,14 +57,12 @@ class GateRepoCase(unittest.TestCase):
             "stop_hook_active": stop_hook_active,
             "transcript_path": str(transcript_path or ""),
         }
-        environment = dict(os.environ, HOME=str(home)) if home else None
         return subprocess.run(
             [sys.executable, str(SCRIPT)],
             input=json.dumps(payload),
             capture_output=True,
             text=True,
             cwd=str(self.tmp),
-            env=environment,
         )
 
     def run_gate(self, message, **options):

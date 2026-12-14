@@ -228,6 +228,15 @@ class OverloadRetryTest(unittest.TestCase):
     def test_incident_notice_blocks_with_the_whole_wait_command(self):
         self.assert_blocks([FIRST_NOTICE])
 
+    def test_retry_reason_is_sent_together_with_a_rule_1_reason(self):
+        transcript = self.write_transcript([FIRST_NOTICE])
+        stdout, stderr = self.run_gate(transcript, message="Tests pass. Want me to rerun the linter?")
+        self.assertEqual(stderr, "")
+        decision = json.loads(stdout)
+        self.assertEqual(decision["decision"], "block")
+        self.assertIn("[turn-end rule 1]", decision["reason"])
+        self.assertIn(f'`sleep 300; echo "Send {FIRST_ID} a message to go on"`', decision["reason"])
+
     def test_mid_turn_notice_blocks(self):
         self.assert_blocks([notice(mid_turn=True)])
 
