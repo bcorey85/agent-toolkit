@@ -31,7 +31,7 @@
 #     (close and eligible pushes append rows; the latest row per repo and branch supersedes earlier rows)
 # review_escape and escape_text rows carry schema_version 3.
 # review_run rows carry kind=run and review_finding rows kind=finding.
-# Branch recaps and review runs record the installed dotfiles commit and its first-parent weekly tag.
+# Branch recaps and review runs record the installed dotfiles commit and its first-parent newest semver release tag (v*).
 # A clean descendant has toolkit_release_exact=false. Missing tags or unknown revisions stay null.
 #
 # The caller owns the telemetry switch.
@@ -109,13 +109,13 @@ toolkit_revision() (
   local status
   status=$(git --no-optional-locks status --porcelain --untracked-files=no -- .) || return 1
   [[ -z "$status" ]] || return 1
-  git describe --tags --first-parent --long --always --abbrev=40 --match 'toolkit-[0-9][0-9][0-9][0-9]-W[0-9][0-9]'
+  git describe --tags --first-parent --long --always --abbrev=40 --match 'v[0-9]*.[0-9]*.[0-9]*'
 )
 
 version="" release="" exact=null warning=""
 if [[ $row_type == branch_recap || $row_type == review_run || $version_only == true ]]; then
   revision=$(toolkit_revision 2>/dev/null) || revision=""
-  if [[ $revision =~ ^(toolkit-[0-9]{4}-W[0-9]{2})-([0-9]+)-g([0-9a-f]{40})$ ]]; then
+  if [[ $revision =~ ^(v[0-9]+\.[0-9]+\.[0-9]+)-([0-9]+)-g([0-9a-f]{40})$ ]]; then
     release=${BASH_REMATCH[1]} version=${BASH_REMATCH[3]} exact=false
     if [[ ${BASH_REMATCH[2]} == 0 ]]; then exact=true; fi
   elif [[ $revision =~ ^[0-9a-f]{40}$ ]]; then

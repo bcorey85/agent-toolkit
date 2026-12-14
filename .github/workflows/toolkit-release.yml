@@ -1,43 +1,59 @@
 name: toolkit-release
 
 on:
-  workflow_run:
-    workflows: [script-tests]
-    types: [completed]
-    branches: [master]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the newest vMAJOR.MINOR.PATCH release to raise
+        type: choice
+        options: [patch, minor, major]
+        required: true
+        default: patch
 
-# No checkout, artifacts or branch code in this job. Only create a new ref, never move one.
+# No checkout, artifacts or branch code in this job. Only create a new ref, never move or delete one.
 permissions:
   contents: write
+  actions: read
 
 concurrency: toolkit-release
 
 jobs:
-  tag:
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'workflow_dispatch' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.head_branch == github.event.repository.default_branch
+  release:
     runs-on: ubuntu-latest
     steps:
-      - name: Tag the first tested master tip of the UTC week
+      - name: Release the master tip as the next semver tag
         env:
           GH_TOKEN: ${{ github.token }}
-          TESTED: ${{ github.event.workflow_run.head_sha }}
+          BUMP: ${{ inputs.bump }}
         shell: bash
         run: |
           set -euo pipefail
-          repo="repos/$GITHUB_REPOSITORY/git"
-          tip=$(gh api "$repo/ref/heads/master" --jq .object.sha)
-          if [[ $tip != "$TESTED" ]]; then
-            echo 'Master moved; wait for the new tip to pass.'
-            exit 0
+
+          next_version() {
+            local bump=$1 latest major minor patch
+            latest=$( { grep -E '^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sed 's|^refs/tags/v||' | sort -V | tail -n 1)
+            if [[ -z $latest ]]; then
+              echo v1.0.0
+              return
+            fi
+            IFS=. read -r major minor patch <<< "$latest"
+            case $bump in
+              major) echo "v$((major + 1)).0.0" ;;
+              minor) echo "v${major}.$((minor + 1)).0" ;;
+              patch) echo "v${major}.${minor}.$((patch + 1))" ;;
+              *) echo "Unknown bump: $bump" >&2; return 1 ;;
+            esac
+          }
+
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)
+          passing=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/script-tests.yml/runs?head_sha=$tip&status=success&per_page=1" --jq .total_count)
+          if [[ $passing == 0 ]]; then
+            echo "Master tip $tip has no passing script-tests run. Dispatch script-tests on master and retry."
+            exit 1
           fi
-          tag=$(date -u +toolkit-%G-W%V)
-          refs=$(gh api "$repo/matching-refs/tags/$tag" --jq '.[].ref')
-          if grep -Fxq "refs/tags/$tag" <<< "$refs"; then
-            echo "$tag already exists."
-            exit 0
-          fi
-          gh api --method POST "$repo/refs" -f ref="refs/tags/$tag" -f sha="$TESTED" --jq .ref
+
+          refs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref')
+          tag=$(next_version "$BUMP" <<< "$refs")
+
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$tip" --jq .ref
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$tag" --generate-notes

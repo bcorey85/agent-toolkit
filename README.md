@@ -47,9 +47,12 @@ The gates need Python 3.12, `ripgrep`, `jq`, `git` and the `gh` CLI. The bash sa
 
 ## Updating
 
-`master` moves often. Releases are weekly tags, `toolkit-YYYY-Www`: the first `master` commit of each UTC week that
-passed the full suite. dotfiles pins a release, so `git pull` in `~/dotfiles` moves you to the pinned tag, not to the
-newest `master` commit. Standalone, `git pull` follows `master`; check out a tag to stay on a release.
+`master` moves often. Releases are semver tags, `vMAJOR.MINOR.PATCH`, cut on demand from a `master` commit whose full
+suite passed, each with a GitHub Release and generated notes. A major release is a removed or renamed skill, command or
+agent, or a new required install or config step; a minor release is a new skill, agent or behavior; a patch release is
+fixes. dotfiles pins a release, so `git pull` in `~/dotfiles` moves you to the pinned tag, not to the newest `master`
+commit. Standalone, `git pull` follows `master`; check out a tag to stay on a release. Old `toolkit-YYYY-Www` tags stay
+but are no longer releases.
 
 ## Telemetry: off by default
 
