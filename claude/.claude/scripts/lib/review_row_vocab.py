@@ -3,7 +3,7 @@ review loop takes, and the result words of its rows. Imports only review_scope_n
 Owner of the review-row vocabulary. Import it; never list these values again.
 
   review_row_vocab.py check KEY=VALUE ...   exit 0 when every value is valid, else 1 with one stderr line per bad field
-  review_row_vocab.py check-labels --finding SEVERITY LEVEL RULE_ID CLASS ...   one --finding per row of one report
+  review_row_vocab.py check-labels --finding SEVERITY RULE_ID CLASS ...   one --finding per row of one report
 """
 
 import argparse
@@ -153,16 +153,19 @@ def check_labels(words):
     parser = argparse.ArgumentParser(prog="review_row_vocab.py check-labels")
     parser.add_argument(
         "--finding",
-        nargs=4,
+        nargs=3,
         action="append",
         required=True,
-        metavar=("SEVERITY", "LEVEL", "RULE_ID", "CLASS"),
+        metavar=("SEVERITY", "RULE_ID", "CLASS"),
         help="one per finding; CLASS: " + ", ".join(FINDING_CLASSES),
     )
     args = parser.parse_args(words)
     findings = []
     try:
-        for index, (severity, level, rule_id, category) in enumerate(args.finding):
+        for index, (severity, rule_id, category) in enumerate(args.finding):
+            level = defined_rule_level(rule_id)
+            if level is None:
+                raise ValueError(f"findings[{index}].rule_id {rule_id!r} is not a defined rule ID")
             raw = {"severity": severity, "level": level, "rule_id": rule_id, "class": category}
             graded_fields(index, raw)
             findings.append({"reviewer": "reviewer", **raw})
@@ -170,6 +173,8 @@ def check_labels(words):
     except ValueError as error:
         print(error, file=sys.stderr)
         return CHECK_FAILED
+    for finding in findings:
+        print(finding["severity"], finding[LEVEL_KEY], finding[RULE_ID_KEY], finding[CLASS_KEY])
     return 0
 
 
