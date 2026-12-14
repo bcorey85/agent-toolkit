@@ -10,3 +10,6 @@
 \.claude/shell-snapshots
 \.claude/todos
 \.claude/plans
+
+# macOS Finder metadata
+\.DS_Store
