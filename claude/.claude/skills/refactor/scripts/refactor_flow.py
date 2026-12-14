@@ -17,6 +17,7 @@ Exit codes: 0 ok or a clean stop, 1 a RefactorFlowError (stderr `refactor-flow: 
 
 import argparse
 import re
+import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
@@ -55,6 +56,8 @@ from flow_common import (
 from review_scope_names import SCOPE_BRANCH_EXIT, SCOPE_STANDALONE
 
 PLAN_STRUCTURE_TAG = "[plan-structure]"
+RESOLVE_TASK_DIR = Path(__file__).resolve().parents[3] / "scripts" / "tools" / "resolve-task-dir.sh"
+IGNORED_PLAN_FILENAMES = ("plan.md", "spec.md")
 
 SMELL_BOUND = "Your review bound for this run is the whole branch diff (`git diff {base}...{head}`), not a phase diff."
 SMELL_BOUND_WORK_TREE = (
@@ -225,6 +228,30 @@ def _smell_bound(base, opts_head, diff_ref):
     return SMELL_BOUND_WORK_TREE.format(merge_base=diff_ref)
 
 
+def ignored_branch_plans(root):
+    """Resolve the current branch's plan under a git-ignored docs/plans via resolve-task-dir.sh."""
+    resolved = subprocess.run(["bash", str(RESOLVE_TASK_DIR)], cwd=root, capture_output=True, text=True, check=False)
+    lines = [line.strip() for line in resolved.stdout.splitlines() if line.strip()]
+    if not lines:
+        return []
+    candidate = Path(lines[0])
+    full = candidate if candidate.is_absolute() else Path(root) / candidate
+    if resolved.returncode == 5 and full.is_file():
+        return [lines[0]]
+    if resolved.returncode == 0 and full.is_dir():
+        root_path = Path(root)
+        for filename in IGNORED_PLAN_FILENAMES:
+            plan_file = full / filename
+            if plan_file.is_file():
+                rel = (
+                    plan_file.relative_to(root_path).as_posix()
+                    if plan_file.is_relative_to(root_path)
+                    else str(plan_file)
+                )
+                return [rel]
+    return []
+
+
 def _print_smell_prompt(files, bound, plan_head, root):
     print("## smell-reviewer dispatch prompt (pinned; omit `model` unless +fast)")
     print("Changed files:")
@@ -233,9 +260,12 @@ def _print_smell_prompt(files, bound, plan_head, root):
     print(bound)
     print(SMELL_PRIORITY)
     plan_paths = span_plans(files)
+    plans_ignored = script_utils.is_git_ignored(Path(root) / "docs/plans/probe")
+    if not plan_paths and plan_head is None and plans_ignored:
+        plan_paths = ignored_branch_plans(root)
     if plan_paths:
         print_plan_structure(plan_paths, plan_head, root)
-    elif script_utils.is_git_ignored(Path(root) / "docs/plans/probe"):
+    elif plans_ignored:
         print("## Plan-required structure")
         print(
             "Plan structure was not read: `docs/plans` is git-ignored so branch-prep cannot tell which plan "

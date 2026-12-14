@@ -50,6 +50,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 from typing import NamedTuple
 
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
@@ -65,6 +66,8 @@ import suite_receipts
 import worktree_snapshot
 
 MAX_ATTEMPTS = 3
+PR_MERGE_CONFIRM_ATTEMPTS = 10
+PR_MERGE_CONFIRM_POLL_SECONDS = 2.0
 LAND_LOCK_FILE = "land-lane.lock"
 LAND_LOCK_TIMEOUT_SECONDS = github_run.RUN_TIMEOUT_SECONDS
 SUITE_COMMAND = "bash tests/run.sh"
@@ -455,6 +458,34 @@ def complete_pr_landing(lane, remote, state, pr, outcome):
     return LandedPass(f"{outcome}; {cleanup}", commit, pr["url"])
 
 
+def merge_confirm_poll_seconds():
+    raw = os.environ.get("LAND_LANE_MERGE_POLL_SECONDS")
+    if raw is None:
+        return PR_MERGE_CONFIRM_POLL_SECONDS
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        return PR_MERGE_CONFIRM_POLL_SECONDS
+
+
+def confirm_pr_merged(lane, remote, base, state, url, outcome):
+    poll_seconds = merge_confirm_poll_seconds()
+    for attempt in range(PR_MERGE_CONFIRM_ATTEMPTS):
+        try:
+            _, pr = lookup_landing_pr(lane, remote, base, state)
+        except LandError as error:
+            raise LandError(
+                f"published tested {state.head[:12]} to {remote}/{base}; cannot confirm {url}: {error}"
+            ) from error
+        same_pr = pr if pr and pr["url"] == url and pr["headRefOid"] == state.head else None
+        landed = complete_pr_landing(lane, remote, state, same_pr, outcome)
+        if landed:
+            return landed
+        if attempt + 1 < PR_MERGE_CONFIRM_ATTEMPTS and poll_seconds > 0:
+            time.sleep(poll_seconds)
+    raise LandError(f"published tested {state.head[:12]} to {remote}/{base}; {url} not yet confirmed merged")
+
+
 def publish_pr(lane, remote, base, checked_base, state, expected, outcome, test_source, on_pr_publish):
     url = expected["url"]
     if test_source == LOCAL_SUITE:
@@ -476,16 +507,7 @@ def publish_pr(lane, remote, base, checked_base, state, expected, outcome, test_
     commit = publish_checked_pr(lane, remote, base, checked_base, state, pr)
     if on_pr_publish is not None:
         on_pr_publish(commit)
-    try:
-        _, pr = lookup_landing_pr(lane, remote, base, state)
-    except LandError as error:
-        raise LandError(
-            f"published tested {state.head[:12]} to {remote}/{base}; cannot confirm {url}: {error}"
-        ) from error
-    same_pr = pr if pr and pr["url"] == url and pr["headRefOid"] == state.head else None
-    landed = complete_pr_landing(lane, remote, state, same_pr, outcome)
-    if not landed:
-        raise LandError(f"published tested {state.head[:12]} to {remote}/{base}; {url} not yet confirmed merged")
+    landed = confirm_pr_merged(lane, remote, base, state, url, outcome)
     return landed._replace(commit=commit)
 
 

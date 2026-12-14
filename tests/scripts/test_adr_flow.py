@@ -1202,6 +1202,7 @@ class AdrFlowTest(unittest.TestCase):
             "acceptance-criteria.md",
             "06-backend-plan.md",
             "07-frontend-plan.md",
+            "plan.md",
             "review-round1-shard-a.md",
             "review-round12-shard-seam.md",
         )
@@ -1214,9 +1215,21 @@ class AdrFlowTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertFalse((self.repo / task_dir).exists())
 
+    def test_finish_deletes_git_ignored_plan_folder(self):
+        self.write(".gitignore", "/docs/plans/\n")
+        self.git("add", ".gitignore")
+        self.git("commit", "-q", "-m", "ignore plans")
+        task_dir = f"{PLANS}/LED-5-ignored"
+        self.write(f"{task_dir}/plan.md", "# Plan\n")
+        adr = self.write(f"{DECISIONS}/LED-5-ignored.md", GOOD_ADR)
+
+        result = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir))
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((self.repo / task_dir).exists())
+
     def test_refuses_hand_written_names_that_only_look_like_plan_files(self):
         for name in (
-            "plan.md",
             "slices.md",
             "04-acceptance-criteria.md",
             "plan-review-shard-.md",
