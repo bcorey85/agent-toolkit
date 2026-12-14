@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       bump:
-        description: Which part of the newest vMAJOR.MINOR.PATCH release to raise
+        description: auto takes the level computed from the change files added since the newest release; any other level can only raise it
         type: choice
-        options: [patch, minor, major]
-        required: true
-        default: patch
+        options: [auto, patch, minor, major]
+        required: false
+        default: auto
 
 # No checkout, artifacts or branch code in this job. Only create a new ref, never move or delete one.
 permissions:
@@ -29,20 +29,30 @@ jobs:
         run: |
           set -euo pipefail
 
+          strict_tag='^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
+
           next_version() {
-            local bump=$1 latest major minor patch
-            latest=$( { grep -E '^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sed 's|^refs/tags/v||' | sort -V | tail -n 1)
-            if [[ -z $latest ]]; then
-              echo v1.0.0
-              return
-            fi
-            IFS=. read -r major minor patch <<< "$latest"
-            case $bump in
+            local base=$1 level=$2 major minor patch
+            IFS=. read -r major minor patch <<< "${base#v}"
+            case $level in
               major) echo "v$((major + 1)).0.0" ;;
               minor) echo "v${major}.$((minor + 1)).0" ;;
               patch) echo "v${major}.${minor}.$((patch + 1))" ;;
-              *) echo "Unknown bump: $bump" >&2; return 1 ;;
+              *) echo "Unknown level: $level" >&2; return 1 ;;
             esac
+          }
+
+          level_of_tag() {
+            local base_major base_minor base_patch tag_major tag_minor tag_patch
+            IFS=. read -r base_major base_minor base_patch <<< "${1#v}"
+            IFS=. read -r tag_major tag_minor tag_patch <<< "${2#v}"
+            if [[ $tag_major != "$base_major" ]]; then
+              echo major
+            elif [[ $tag_minor != "$base_minor" ]]; then
+              echo minor
+            else
+              echo patch
+            fi
           }
 
           tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)
@@ -53,21 +63,206 @@ jobs:
           fi
 
           tag_lines=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[] | "\(.ref) \(.object.sha)"')
+          tip_tag=""
           while read -r tag_ref tag_sha; do
-            if [[ $tag_sha == "$tip" ]]; then
-              released_tag=${tag_ref#refs/tags/}
-              if gh release view "$released_tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-                echo "Master tip $tip is already released as $released_tag."
-                exit 1
-              fi
-              echo "Master tip $tip is tagged $released_tag but has no Release. Creating it."
-              gh release create "$released_tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$released_tag" --generate-notes
-              exit 0
+            if [[ $tag_sha == "$tip" && $tag_ref =~ $strict_tag ]]; then
+              tip_tag=${tag_ref#refs/tags/}
             fi
           done <<< "$tag_lines"
 
-          refs=$(awk '{print $1}' <<< "$tag_lines")
-          tag=$(next_version "$BUMP" <<< "$refs")
+          if [[ -n $tip_tag ]]; then
+            if gh release view "$tip_tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              echo "Master tip $tip is already released as $tip_tag."
+              exit 1
+            fi
+            echo "Master tip $tip is tagged $tip_tag but has no Release. Creating it."
+          fi
 
-          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$tip" --jq .ref
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$tag" --generate-notes
+          strict_tags=$(awk '{print $1}' <<< "$tag_lines" | { grep -E "$strict_tag" || true; } | sed 's|^refs/tags/||')
+          base=$(printf '%s\n' "$strict_tags" | { grep -vxF -e "$tip_tag" || true; } | { grep -E '^v' || true; } | sort -V | tail -n 1)
+          if [[ -z $base ]]; then
+            echo "No earlier v* release tag exists. Tag v1.0.0 by hand on the first release."
+            exit 1
+          fi
+
+          if ! base_tree=$(gh api "repos/$GITHUB_REPOSITORY/git/trees/$base:docs/changes/notes"); then
+            echo "Could not read docs/changes/notes at $base."
+            exit 1
+          fi
+          if ! tip_tree=$(gh api "repos/$GITHUB_REPOSITORY/git/trees/$tip:docs/changes/notes"); then
+            echo "Could not read docs/changes/notes at the master tip $tip."
+            exit 1
+          fi
+          if [[ $(jq -r .truncated <<< "$base_tree") == true ]]; then
+            echo "The notes tree at $base is truncated; the release cannot list its notes."
+            exit 1
+          fi
+          if [[ $(jq -r .truncated <<< "$tip_tree") == true ]]; then
+            echo "The notes tree at the master tip $tip is truncated; the release cannot list its notes."
+            exit 1
+          fi
+
+          base_paths=$(jq -c '[.tree[].path]' <<< "$base_tree")
+          added=$(jq -r --argjson base "$base_paths" '
+            .tree[]
+            | select(.type == "blob")
+            | select(.path | test("^20[^/]*\\.md$"))
+            | select(.path as $p | any($base[]; . == $p) | not)
+            | "\(.path) \(.sha)"
+          ' <<< "$tip_tree" | sort)
+          if [[ -z $added ]]; then
+            echo "No change files were added between $base and the master tip $tip. Add a change file and retry."
+            exit 1
+          fi
+
+          notes_dir=$(mktemp -d)
+          body_file=$(mktemp)
+          while read -r note_path note_sha; do
+            gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/git/blobs/$note_sha" < /dev/null > "$notes_dir/$note_path"
+          done <<< "$added"
+
+          if [[ -n $tip_tag ]]; then
+            mode=retry
+            requested=$(level_of_tag "$base" "$tip_tag")
+          else
+            mode=new
+            requested=${BUMP:-auto}
+          fi
+
+          level=$(python3 - "$notes_dir" "$body_file" "$requested" "$mode" <<'PY'
+          import json
+          import pathlib
+          import sys
+          from typing import NamedTuple
+
+          notes_dir, body_file, requested, mode = sys.argv[1:5]
+
+          GROUPS = ["added", "changed", "deprecated", "removed", "fixed", "security"]
+          MINOR_TYPES = {"added", "changed", "deprecated", "removed"}
+          RANK = {"patch": 0, "minor": 1, "major": 2}
+          MISSING = object()
+
+
+          class Note(NamedTuple):
+              file: str
+              change_type: str
+              title: str
+              breaking: bool
+
+
+          def read_fields(path, problems):
+              lines = path.read_text().splitlines()
+              if not lines or lines[0].strip() != "---":
+                  problems.append(f"{path.name}:1: the note does not start with a --- block")
+                  return None
+              fields = {}
+              for number, line in enumerate(lines[1:], start=2):
+                  if line.strip() == "---":
+                      return fields
+                  key, separator, raw = line.partition(":")
+                  if separator:
+                      fields.setdefault(key.strip(), (number, raw.strip()))
+              problems.append(f"{path.name}:{len(lines)}: the --- block is never closed")
+              return None
+
+
+          def json_field(path, fields, key, problems):
+              if key not in fields:
+                  problems.append(f"{path.name}: missing {key}")
+                  return MISSING
+              number, raw = fields[key]
+              try:
+                  return json.loads(raw)
+              except json.JSONDecodeError as error:
+                  problems.append(f"{path.name}:{number}: {key} is not JSON ({error})")
+                  return MISSING
+
+
+          def parse_note(path, problems):
+              fields = read_fields(path, problems)
+              if fields is None:
+                  return None
+              change_type = json_field(path, fields, "change_type", problems)
+              title = json_field(path, fields, "title", problems)
+              if change_type is not MISSING and change_type not in GROUPS:
+                  problems.append(f"{path.name}:{fields['change_type'][0]}: unknown change_type {change_type!r}")
+                  change_type = MISSING
+              if title is not MISSING and (not isinstance(title, str) or not title.strip()):
+                  problems.append(f"{path.name}:{fields['title'][0]}: title must be a non-empty string")
+                  title = MISSING
+              breaking = False
+              if "breaking" in fields:
+                  value = json_field(path, fields, "breaking", problems)
+                  if value is True:
+                      breaking = True
+                  elif value is not MISSING:
+                      problems.append(f"{path.name}:{fields['breaking'][0]}: breaking must be true when set")
+                      return None
+              if change_type is MISSING or title is MISSING:
+                  return None
+              return Note(path.name, change_type, title.strip(), breaking)
+
+
+          def computed_level(notes):
+              if any(note.breaking for note in notes):
+                  return "major"
+              if any(note.change_type in MINOR_TYPES for note in notes):
+                  return "minor"
+              return "patch"
+
+
+          def write_body(notes, level):
+              lines = [f"Level: {level}"]
+              for group in GROUPS:
+                  group_notes = [note for note in notes if note.change_type == group]
+                  if not group_notes:
+                      continue
+                  lines.extend(["", f"### {group.capitalize()}", ""])
+                  for note in group_notes:
+                      suffix = " (breaking)" if note.breaking else ""
+                      lines.append(f"- {note.title}{suffix}")
+              pathlib.Path(body_file).write_text("\n".join(lines) + "\n")
+
+
+          problems = []
+          notes = []
+          for path in sorted(pathlib.Path(notes_dir).iterdir()):
+              note = parse_note(path, problems)
+              if note is not None:
+                  notes.append(note)
+          if requested != "auto" and requested not in RANK:
+              problems.append(f"unknown bump {requested!r}")
+          if problems:
+              print("\n".join(problems), file=sys.stderr)
+              sys.exit(1)
+
+          computed = computed_level(notes)
+          level = computed if requested == "auto" else requested
+          if mode == "new" and RANK[requested if requested != "auto" else computed] < RANK[computed]:
+              counts = ", ".join(f"{group}: {sum(n.change_type == group for n in notes)}" for group in GROUPS)
+              breaking_files = ", ".join(note.file for note in notes if note.breaking) or "none"
+              print(
+                  f"Requested bump {requested} is lower than the computed level {computed} "
+                  f"(change files by type: {counts}; breaking files: {breaking_files}). "
+                  f"Use auto or {computed} or higher.",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+
+          write_body(notes, level)
+          print(level)
+          PY
+          )
+
+          if [[ $mode == retry ]]; then
+            tag=$tip_tag
+          else
+            tag=$(next_version "$base" "$level")
+          fi
+          echo "Base $base, mode $mode, requested $requested, level $level, tag $tag. Release body:"
+          cat "$body_file"
+
+          if [[ $mode == new ]]; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$tip" --jq .ref
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$tag" -F "$body_file"

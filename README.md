@@ -48,11 +48,15 @@ The gates need Python 3.12, `ripgrep`, `jq`, `git` and the `gh` CLI. The bash sa
 ## Updating
 
 `master` moves often. Releases are semver tags, `vMAJOR.MINOR.PATCH`, cut on demand from a `master` commit whose full
-suite passed, each with a GitHub Release and generated notes. A major release is a removed or renamed skill, command or
-agent, or a new required install or config step; a minor release is a new skill, agent or behavior; a patch release is
-fixes. dotfiles pins a release, so `git pull` in `~/dotfiles` moves you to the pinned tag, not to the newest `master`
-commit. Standalone, `git pull` follows `master`; check out a tag to stay on a release. Old `toolkit-YYYY-Www` tags stay
-but are no longer releases.
+suite passed, each with a GitHub Release. The release reads the change files added under `docs/changes/notes` since the
+newest `v*` tag and picks the level from them: any added note with `breaking: true` is a major release; otherwise any
+added, changed, deprecated or removed note is a minor release; only fixed or security notes make a patch release. The
+`bump` input defaults to `auto`; a level you give can only raise the computed one, and a lower one is refused. A tip
+with no new change file is not released. The Release notes list the note titles under Added, Changed, Deprecated,
+Removed, Fixed and Security, in that order. Set `breaking: true` for a removed or renamed skill, command or agent, or a
+new required install or config step. dotfiles pins a release, so `git pull` in `~/dotfiles` moves you to the pinned
+tag, not to the newest `master` commit. Standalone, `git pull` follows `master`; check out a tag to stay on a release.
+Old `toolkit-YYYY-Www` tags stay but are no longer releases.
 
 ## Telemetry: off by default
 

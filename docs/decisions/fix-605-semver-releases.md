@@ -18,7 +18,7 @@ The weekly tag allowed one release per UTC week, cut automatically from the firs
 
 ## Decision
 
-`.github/workflows/toolkit-release.yml` runs on `workflow_dispatch` with a `bump` choice (patch, minor, major). It reads the master tip, requires a successful script-tests run on that exact SHA, computes the next version from the newest `vN.N.N` tag (`v1.0.0` when there is none), creates the tag with a POST that fails on an existing ref, and runs `gh release create --generate-notes`. A tip that already has a released v tag is refused. A tip with a v tag but no Release gets the Release only, so a failed create can be retried.
+`.github/workflows/toolkit-release.yml` runs on `workflow_dispatch` with a `bump` choice (auto, patch, minor, major; default auto). It reads the master tip, requires a successful script-tests run on that exact SHA, and reads the change files added under `docs/changes/notes` since the newest `vN.N.N` tag through the API. Their types give the level (`breaking: true` major; added, changed, deprecated or removed minor; otherwise patch); `auto` takes it and a given level can only raise it. It creates the next tag with a POST that fails on an existing ref, and runs `gh release create` with a body of the note titles grouped by type. No earlier v tag, or no added change file, is refused. A tip that already has a released v tag is refused. A tip with a v tag but no Release gets the Release only, with notes built from the previous tag and `bump` ignored, so a failed create can be retried.
 
 `append-jsonl-row` describes with `--match 'v[0-9]*.[0-9]*.[0-9]*'` and keeps whatever the bash regex accepts. The README states the contract: major for a removed or renamed skill, command or agent, or a new required install or config step; minor for a new skill, agent or behavior; patch for fixes.
 
@@ -35,6 +35,6 @@ The weekly tag allowed one release per UTC week, cut automatically from the firs
 
 ## Watch out for
 
-- The version logic is inline bash in the workflow, untested by CI, because the job must not check out code. It was dry-run by hand.
+- The version logic is inline bash in the workflow because the job must not check out code. `tests/scripts/test_toolkit_release_workflow.py` extracts that script and runs it against a stub `gh` serving a temp git repo.
 - The dotfiles pin bump must pick `v*` tags by version sort; that half lives in dotfiles.
 - Old `toolkit-YYYY-Www` tags stay; commits after them and before the first `v*` tag stamp a null release.
