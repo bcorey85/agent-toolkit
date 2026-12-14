@@ -35,7 +35,7 @@ reviewer caught neither.
 
 ## Watch
 
-None: the bench is the proof, and the predicted gain is below a field metric's smallest detectable change.
+None opened. The bench ran k = 1 per tree, and the two should-fix-or-higher totals are within noise. The verdict rests on the named targets (#12, #14) and the controls.
 
 ## Back-out
 
