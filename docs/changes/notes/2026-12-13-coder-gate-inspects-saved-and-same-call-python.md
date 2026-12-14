@@ -10,7 +10,8 @@ kind: "fix"
 components: ["script/coder-gate"]
 evidence: ["census"]
 watches: []
-test: "tests/scripts/test_coder_gate_scope.py::CommandCheckScopeTests.test_the_bash_hook_inspects_saved_and_same_call_python_scratch_scripts"
+test: "tests/scripts/test_coder_gate_script_writes.py::CoderGateScriptWriteTests.test_the_bash_hook_inspects_saved_and_same_call_python_scratch_scripts"
+asked: "2026-12-13: user selected queue item 239 to block scratch Python edit-script writes in coder-gate"
 queue: "239"
 ---
 
