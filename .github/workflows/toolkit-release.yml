@@ -79,9 +79,13 @@ jobs:
           fi
 
           strict_tags=$(awk '{print $1}' <<< "$tag_lines" | { grep -E "$strict_tag" || true; } | sed 's|^refs/tags/||')
-          base=$(printf '%s\n' "$strict_tags" | { grep -vxF -e "$tip_tag" || true; } | { grep -E '^v' || true; } | sort -V | tail -n 1)
+          base=$(printf '%s\n' "$strict_tags" | { grep -vxF -e "$tip_tag" || true; } | sort -V | tail -n 1)
           if [[ -z $base ]]; then
-            echo "No earlier v* release tag exists. Tag v1.0.0 by hand on the first release."
+            echo "No v* release tag exists before the master tip, so there is nothing to compare against. Tag the first release v1.0.0 by hand."
+            exit 1
+          fi
+          if [[ -z $tip_tag ]] && ! gh release view "$base" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Base tag $base has no Release, so its notes would be lost. Create the Release for $base first."
             exit 1
           fi
 

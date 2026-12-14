@@ -24,7 +24,7 @@ The workflow script runs end to end against a stub gh serving a temp git repo, i
 
 ## Result
 
-A dry run over the real notes since v1.0.0 computes level minor and tag v1.1.0, with three Changed titles and one Removed title; a patch request is refused naming minor.
+A dry run at master `5e2802a6` over the real notes since v1.0.0 (v1.0.0..5e2802a6) computes level minor and tag v1.1.0, with three Changed titles and one Removed title; a patch request is refused naming minor.
 
 ## Watch
 

@@ -29,15 +29,15 @@ class WorkflowScriptError(Exception):
     """The release step cannot be extracted as the script the runner executes."""
 
 
-def workflow_script(path=WORKFLOW):
+def workflow_script():
     """The dedented `run:` text of the release step."""
-    lines = pathlib.Path(path).read_text().splitlines()
+    lines = WORKFLOW.read_text().splitlines()
     step_index = next((i for i, line in enumerate(lines) if line.strip() == f"- name: {STEP_NAME}"), None)
     if step_index is None:
-        raise WorkflowScriptError(f"step {STEP_NAME!r} not found in {path}")
+        raise WorkflowScriptError(f"step {STEP_NAME!r} not found in {WORKFLOW}")
     run_index = next((i for i in range(step_index + 1, len(lines)) if lines[i].strip() == "run: |"), None)
     if run_index is None:
-        raise WorkflowScriptError(f"step {STEP_NAME!r} has no run block in {path}")
+        raise WorkflowScriptError(f"step {STEP_NAME!r} has no run block in {WORKFLOW}")
     run_indent = len(lines[run_index]) - len(lines[run_index].lstrip())
     block = []
     for line in lines[run_index + 1 :]:
@@ -69,19 +69,19 @@ def git_output(repo, *arguments):
 
 
 def tags_from_repo(repo):
-    """Every `v*` tag of the repo as a stub tag entry, with no Release."""
+    """Every `v*` tag of the repo as a stub tag entry, each with a Release."""
     names = git_output(repo, "tag", "--list", "v*").decode().split()
     tags = {}
     for name in names:
         rev = git_output(repo, "rev-parse", f"{name}^{{commit}}").decode().strip()
-        tags[name] = {"rev": rev, "release": False}
+        tags[name] = {"rev": rev, "release": True}
     return tags
 
 
 class ReleaseGhStub:
     """A folder holding the stub `gh`, its state and its write log."""
 
-    def __init__(self, folder, repo, master, passing=1, tags=None):
+    def __init__(self, folder, repo, master, tags):
         self.folder = pathlib.Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
         self.bin = self.folder / "bin"
@@ -90,8 +90,8 @@ class ReleaseGhStub:
         state = {
             "repo": str(repo),
             "master": master_rev,
-            "passing": passing,
-            "tags": tags if tags is not None else {},
+            "passing": 1,
+            "tags": tags,
         }
         (self.folder / "state.json").write_text(json.dumps(state))
         self.write_wrapper()
@@ -161,7 +161,7 @@ def notes_tree(state, route):
     entries = []
     for line in result.stdout.splitlines():
         description, _, entry_path = line.partition("\t")
-        _mode, kind, sha = description.split()
+        _, kind, sha = description.split()
         entries.append({"path": entry_path, "type": kind, "sha": sha})
     return {"truncated": False, "tree": entries}
 
@@ -242,8 +242,6 @@ def release_create(folder, arguments):
 
 def stub_main(arguments, folder):
     state = json.loads((folder / "state.json").read_text())
-    with (folder / "calls.log").open("a") as calls:
-        calls.write(" ".join(arguments) + "\n")
     try:
         if arguments[:1] == ["api"]:
             return api_call(folder, state, arguments)

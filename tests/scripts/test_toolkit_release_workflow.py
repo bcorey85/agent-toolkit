@@ -46,7 +46,7 @@ class ToolkitReleaseWorkflowTest(unittest.TestCase):
 
     def release(self, bump):
         tip = self.commit("tip")
-        stub = ReleaseGhStub(self.folder / "stub", self.repo, tip, tags=self.tags)
+        stub = ReleaseGhStub(self.folder / "stub", self.repo, tip, self.tags)
         return tip, stub.run(bump)
 
     def posts(self, result):
@@ -57,7 +57,6 @@ class ToolkitReleaseWorkflowTest(unittest.TestCase):
 
     def test_auto_level_and_grouped_notes(self):
         self.write_note("2026-02-01-fixed.md", "fixed", "Fix a thing")
-        self.write_note("2026-02-02-changed.md", "changed", "Change a thing")
         self.write_note("2026-02-03-removed.md", "removed", "Remove a thing")
         tip, result = self.release("auto")
         self.assertEqual(result.returncode, 0, result.output)
@@ -66,14 +65,8 @@ class ToolkitReleaseWorkflowTest(unittest.TestCase):
         self.assertEqual(create["tag"], "v1.3.0")
         self.assertIn("-F", create["args"])
         self.assertNotIn("--generate-notes", create["args"])
-        body = create["body"]
-        self.assertTrue(body.startswith("Level: minor\n"))
-        positions = [body.index(heading) for heading in ("### Changed", "### Removed", "### Fixed")]
-        self.assertEqual(positions, sorted(positions))
-        for title in ("Change a thing", "Remove a thing", "Fix a thing"):
-            self.assertIn(title, body)
-        self.assertNotIn("Base title", body)
-        self.assertNotIn("decoy", body)
+        expected_body = "Level: minor\n\n### Removed\n\n- Remove a thing\n\n### Fixed\n\n- Fix a thing\n"
+        self.assertEqual(create["body"], expected_body)
 
     def test_breaking_change_file_gives_major(self):
         self.write_note("2026-02-01-removed.md", "removed", "Remove a skill", breaking=True)
@@ -105,7 +98,7 @@ class ToolkitReleaseWorkflowTest(unittest.TestCase):
         self.write_note("2026-02-01-changed.md", "changed", "Change a thing")
         tip = self.commit("tip")
         self.tags["v1.3.0"] = {"rev": tip, "release": False}
-        stub = ReleaseGhStub(self.folder / "stub", self.repo, tip, tags=self.tags)
+        stub = ReleaseGhStub(self.folder / "stub", self.repo, tip, self.tags)
         result = stub.run("patch")
         self.assertEqual(result.returncode, 0, result.output)
         self.assertEqual(self.posts(result), [])
@@ -115,8 +108,8 @@ class ToolkitReleaseWorkflowTest(unittest.TestCase):
         self.assertIn("Change a thing", create["body"])
 
     def test_fixed_and_security_only_give_patch(self):
-        self.write_note("2026-02-01-fixed.md", "fixed", "Fix a thing")
-        self.write_note("2026-02-02-security.md", "security", "Close a hole")
+        self.write_note("2026-02-02-fixed.md", "fixed", "Fix a thing")
+        self.write_note("2026-02-01-security.md", "security", "Close a hole")
         tip, result = self.release("auto")
         self.assertEqual(result.returncode, 0, result.output)
         self.assertEqual(self.posts(result), [{"kind": "post_ref", "ref": "refs/tags/v1.2.4", "sha": tip}])
