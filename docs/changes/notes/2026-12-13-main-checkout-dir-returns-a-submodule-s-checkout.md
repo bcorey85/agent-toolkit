@@ -24,7 +24,7 @@ queue: "598"
 
 ## Result
 
-`merge_gate.py` run from `~/.claude` as the agent-toolkit submodule passes its trusted-checkout check instead of failing as a bare repo.
+`merge_gate.py` run from `~/.claude` as the agent-toolkit submodule gets past its trusted-checkout check instead of stopping with "is a linked worktree".
 
 ## Watch
 
