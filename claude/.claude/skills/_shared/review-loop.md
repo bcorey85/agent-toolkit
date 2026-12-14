@@ -83,8 +83,8 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
 - Other scopes, round 1: `code-reviewer` and `docs-reviewer`; plus `test-reviewer` when any test file changed; plus
   `domain-language-reviewer` when the repo tracks a glossary (`git ls-files ':(icase,glob)**/glossary.md'`); plus,
   in `standalone` scope only, `smell-reviewer` when added lines are 40 or more or any file is new. When the round has
-  more than one file and 10 or more added lines, send two `code-reviewer`s in place of one, the state lens and the
-  inputs lens (below).
+  more than one file and 10 or more added lines, send one `code-reviewer` that runs the state lens, then the inputs
+  lens (below), in sequence as two angles.
 - Other scopes, round 2: choose again on the round-2 diff: `code-reviewer` (one, no lens), `docs-reviewer`, and
   `test-reviewer` when a test file changed, and `domain-language-reviewer` when the repo tracks a glossary. No
   smell-reviewer in round 2.
@@ -102,7 +102,7 @@ Inspect git diff <base> and read any untracked new files in: <the round's files,
 ```
 
 In the first round that sends code reviewers, give **one** reviewer the helper lookup below: the smell-reviewer if
-present, otherwise the code-reviewer (inputs lens on a split). Skip it in `/close-branch` (the finder already has
+present, otherwise the code-reviewer. Skip it in `/close-branch` (the finder already has
 `branch-prep` results) and when no Python, TypeScript/TSX, Rust or SQL source files were added or edited.
 
 ```
@@ -131,7 +131,18 @@ Then `<notes>`.
 Then, for the test-reviewer with a plan: `The plan's test strategy binds every phase. File a fix for each changed
 source the diff leaves without the tests it asks for:` followed by the plan's Testing Strategy section.
 
-Then, for each lens code-reviewer, its lens. Backend files:
+Then, for the code-reviewer when the round also sends a smell-reviewer: `A smell-reviewer runs this round: skip Step 3.`
+
+Then, for the lens code-reviewer, both lenses as two angles, in this form:
+
+```
+Run two angles over the whole diff, in order, in this context. Finish angle 1 before you start angle 2, and do not
+cut angle 2 short because angle 1 found problems. Then follow your Angles, caps and ranking section.
+Angle 1, state lens: <state lens text>
+Angle 2, inputs lens: <inputs lens text>
+```
+
+Backend files:
 
 - state lens: `Own callers, state and failure paths: state transitions across retries, partial writes, or
   cancellation; stale async or cached results; error handling and resource cleanup. Trace each changed handler or
@@ -149,14 +160,14 @@ UI files (markup, components, stylesheets, scripts under a UI folder):
   accessibility of every changed element; contracts with unchanged code the change reuses or sits next to. Read the
   whole enclosing function and every unchanged helper the change calls.`
 
-A round with both kinds: each lens names the files of the smaller kind with that kind's text, and every other file
+A round with both kinds: each angle names the files of the smaller kind with that kind's text, and every other file
 with the other kind's text.
 
 End every reviewer prompt with:
 
 ```
 You are read-only: do NOT edit any files and do NOT dispatch subagents.
-Every finding carries file:line, class and rule_id under a Fix, Ask or Nit heading. Grade by ~/.claude/skills/_shared/severity-core.md and your pack (form core:M3, code:S1). Give no level: the rule sets it (M must-fix, S should-fix, N nit).
+Every finding carries file:line, class and rule_id under a Fix, Ask or Nit heading. Grade by ~/.claude/skills/_shared/severity-core.md and your pack (form core:M3, code:S1); the code-reviewer grades by the Rubric in its own instructions instead. Give no level: the rule sets it (M must-fix, S should-fix, N nit).
 rule_id: an ID that starts a `- ` line of severity-core.md or of your pack in ~/.claude/skills/_shared/severity-packs/; never invent one. A Fix takes an M or S rule, a Nit an N rule.
 class: one of bug, smell, duplication, complexity, plan-drift, test-gap, weak-assertion, security, perf, correctness, docs, other. test-gap and weak-assertion take a test: rule or core:M2.
 Before you hand back, check every finding in one call, with fix, ask or advisory for Fix, Ask or Nit, and correct your report until it exits 0:
@@ -356,7 +367,7 @@ details and the human-only checklist.
 Write the rows from `<state>` even for `lane=none` at the loop's end, one plain Bash call per row, each path and free-text value single-quoted. A seeded
 finding gets no row:
 
-- Each reviewer dispatch of each round (one row per lens): `~/.claude/skills/review/log-review-finding kind=run 'root=<repo>' lane=<lane>
+- Each reviewer dispatch of each round: `~/.claude/skills/review/log-review-finding kind=run 'root=<repo>' lane=<lane>
   scope=<scope> iter=<round> gate=<reviewer> source=round diff_base=<base> n_findings=<n> result=<PASS|PASS WITH
   WARNINGS|NEEDS CHANGES>`.
 - Each finding: `~/.claude/skills/review/log-review-finding kind=finding 'root=<repo>' lane=<lane> scope=<scope>
@@ -380,7 +391,7 @@ output.
 
 After a successful close check, if the loop ends `action: done` with no blocker and no open finding, run `python3
 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --reason <reason> --scope <scope> --reviewers <names>`.
-Use the space-separated reviewer names sent across all rounds from `<state>` (one name per role, no lens suffix),
+Use the space-separated reviewer names sent across all rounds from `<state>` (one name per role),
 or `none` if no reviewer ran. Add `--criteria-run` in `branch-exit` scope with criteria. It checks the full-check receipt and CI for the final tree and records the credit.
 `credit` is the value of the `credit` key it prints. On a clean ending outside close, report `credit: reserved for
 /close-branch`; on a blocked ending, give the reason the loop stopped.

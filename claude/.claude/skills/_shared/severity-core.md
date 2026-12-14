@@ -1,7 +1,8 @@
 # Severity core
 
-Every reviewer and every bench grader reads this file and its own pack in `severity-packs/`. Grade what the code
-or test does, not how loudly the finding says it.
+Every reviewer and every bench grader reads this file and its own pack in `severity-packs/`, except
+`code-reviewer`, whose Rubric section condenses this file and the code and smell packs: change it with them.
+Grade what the code or test does, not how loudly the finding says it.
 
 ## Gate: is it real?
 Confirm the premise against ground truth before you grade: the cited lines, a trace from a caller, a scoped run, or
