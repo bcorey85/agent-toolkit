@@ -10,6 +10,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
 import github_run
+import issue_claims
 import script_utils
 from collapse_queue import DEFAULT_QUEUE_REPO
 
@@ -184,19 +185,10 @@ def active_pr_claim(lane, pr):
             github(lane, f"github.com/{repo}", "issue", "view", number, "--json", "state,labels,comments")
         )
         labels = {label["name"] for label in issue["labels"]}
-        claim_id = active_claim_id(issue, pr["url"])
+        records = issue_claims.issue_claims(issue)
+        claim_id = issue_claims.active_claim_id(records, pr["url"])
         if issue["state"] == "OPEN" and "in-progress" in labels and claim_id:
             return f"{repo}#{number}", "hotfix" in labels, claim_id
-    return None
-
-
-def active_claim_id(issue, url):
-    for comment in reversed(issue["comments"]):
-        body = comment["body"]
-        if body.startswith("Unclaimed on `"):
-            return None
-        if body.startswith("**Claimed ("):
-            return comment.get("id") if f"Pull request: {url}" in body.splitlines() else None
     return None
 
 
