@@ -11,6 +11,7 @@ components: ["agent/complexity-reviewer", "skill/refactor", "script/refactor-flo
 evidence: ["user preference", "code inspection"]
 watches: []
 asked: "2026-12-13: The user wants unnecessary indirection challenged without losing meaningful domain boundaries or named decisions."
+proof: ["At 143131fd, ran refactor_flow.py simplify-prep claude/.claude/skills/refactor/scripts/simplify_flow.py. The dispatch asks for forwarding layers without a job and retains the deletion and magnitude checks. This verifies the handoff, not reviewer judgment."]
 unmeasured: "Counting callers or matching a reported location cannot tell whether removing a layer obscures an independent domain operation."
 queue: "596"
 ---
