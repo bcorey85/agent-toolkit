@@ -10,7 +10,7 @@ kind: "fix"
 components: ["script/merge-gate", "script/land-lane"]
 evidence: ["session-report"]
 watches: []
-test: "tests/scripts/test_land_lane.py::LandLaneTest.test_polls_pr_head_after_merging_master_when_github_returns_pre_merge_oid_first"
+test: "tests/scripts/test_land_lane_pr_and_suite.py::LandLanePrAndSuiteTest.test_polls_pr_head_after_merging_master_when_github_returns_pre_merge_oid_first"
 queue: ["617", "618", "619", "622"]
 ---
 
