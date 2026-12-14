@@ -157,7 +157,7 @@ End every reviewer prompt with:
 ```
 You are read-only: do NOT edit any files and do NOT dispatch subagents.
 Every finding carries file:line, class and rule_id under a Fix, Ask or Nit heading. Grade by ~/.claude/skills/_shared/severity-core.md and your pack (form core:M3, code:S1). Give no level: the rule sets it (M must-fix, S should-fix, N nit).
-rule_id: an ID that starts a `- ` line of severity-core.md or of your pack in ~/.claude/skills/_shared/severity-packs/; never invent one. A Fix takes an M or S rule, a Nit an N rule. Return at most two nits, and none beside a fix.
+rule_id: an ID that starts a `- ` line of severity-core.md or of your pack in ~/.claude/skills/_shared/severity-packs/; never invent one. A Fix takes an M or S rule, a Nit an N rule.
 class: one of bug, smell, duplication, complexity, plan-drift, test-gap, weak-assertion, security, perf, correctness, docs, other. test-gap and weak-assertion take a test: rule or core:M2.
 Before you hand back, check every finding in one call, with fix, ask or advisory for Fix, Ask or Nit, and correct your report until it exits 0:
 python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <fix|ask|advisory> <rule_id> <class> [--finding ...]

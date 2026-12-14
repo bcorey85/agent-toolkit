@@ -16,7 +16,7 @@ queue: "603"
 
 ## Change
 
-`claude/.claude/scripts/lib/review_row_vocab.py` `check-labels --finding SEVERITY RULE_ID CLASS` takes no level. It derives the level from the rule (`defined_rule_level`) and, on success, prints one `<severity> <level> <rule_id> <class>` line per finding. `claude/.claude/skills/_shared/review-loop.md` Step 3's prompt tail lists the classes, says where valid rule IDs come from (the `- ` lines of severity-core.md and the reviewer's pack), states the fix/nit routing, and has each reviewer run check-labels on its own findings before handing back. Step 4 gives the exact call, forbids `--help`, and takes each finding's level from the printed line.
+`claude/.claude/scripts/lib/review_row_vocab.py` `check-labels --finding SEVERITY RULE_ID CLASS` takes no level. It derives the level from the rule (`defined_rule_level`) and, on success, prints one `<severity> <level> <rule_id> <class>` line per finding. `claude/.claude/skills/_shared/review-loop.md` Step 3's prompt tail lists the classes, says where valid rule IDs come from (the `- ` lines of severity-core.md and the reviewer's pack), states which rule levels a Fix and a Nit take, and has each reviewer run check-labels on its own findings before handing back. Step 4 gives the exact call, forbids `--help`, and takes each finding's level from the printed line.
 
 ## Evidence
 
