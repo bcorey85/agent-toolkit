@@ -178,6 +178,16 @@ class RefactorFlowTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("Plan structure was not read", done.stdout)
 
+    def test_branch_prep_reads_git_ignored_branch_plan_when_resolvable(self):
+        self.branch_with({".gitignore": "/docs/plans/\n", "a.py": "x = 1\n"})
+        plan = self.repo / "docs" / "plans" / "feature" / "plan.md"
+        plan.parent.mkdir(parents=True)
+        plan.write_text("# Plan\n\n## Phase 1\n- `a.py`\n")
+        done = self.flow("branch-prep")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("## Plan-required structure (`docs/plans/feature/plan.md`)", done.stdout)
+        self.assertIn("- a.py", done.stdout)
+
     def test_branch_prep_next_names_test_audit_and_the_nothing_found_case(self):
         self.branch_with({"a.py": "x = 1\n"})
         done = self.flow("branch-prep")

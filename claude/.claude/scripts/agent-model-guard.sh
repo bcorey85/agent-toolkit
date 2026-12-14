@@ -23,10 +23,10 @@
 #   5a. Empty model on subagent_type "web-fetch": the call runs, rewritten to model
 #      "haiku". The harness's page fetcher has no agent file to pin it, and a
 #      block here only cost a retry that always came back with haiku.
-#   6. Empty model on any other non-fork agent: resolve the agent file from CLAUDE_PROJECT_DIR (preferred)
-#      or HOME, then check for a `model:` frontmatter line. If found, exit 0
-#      (frontmatter handles selection, including a deliberate `model: opus`
-#      pin). If not found, block — the subagent would silently inherit the
+#   6. Empty model on any other non-fork agent: check CLAUDE_PROJECT_DIR and HOME
+#      agent files for a `model:` frontmatter line. If either pins a model, exit 0
+#      (a model-less project agent file does not shadow a pinned user agent file).
+#      If neither pins a model, block — the subagent would silently inherit the
 #      dispatching session's model, fanning out Opus when dispatched from an Opus
 #      session.
 #
@@ -98,24 +98,13 @@ if [[ "$subagent" == "web-fetch" ]]; then
   exit 0
 fi
 
-agent_file=""
-if [[ -n "${CLAUDE_PROJECT_DIR:-}" ]]; then
-  project_file="${CLAUDE_PROJECT_DIR}/.claude/agents/${subagent}.md"
-  if [[ -f "$project_file" ]]; then
-    agent_file="$project_file"
+for candidate in \
+  "${CLAUDE_PROJECT_DIR:+${CLAUDE_PROJECT_DIR}/.claude/agents/${subagent}.md}" \
+  "${HOME}/.claude/agents/${subagent}.md"; do
+  if [[ -n "$candidate" ]] && [[ -f "$candidate" ]] && grep -q '^model:' "$candidate"; then
+    exit 0
   fi
-fi
-
-if [[ -z "$agent_file" ]]; then
-  home_file="${HOME}/.claude/agents/${subagent}.md"
-  if [[ -f "$home_file" ]]; then
-    agent_file="$home_file"
-  fi
-fi
-
-if [[ -n "$agent_file" ]] && grep -q '^model:' "$agent_file"; then
-  exit 0
-fi
+done
 
 {
   echo "[agent-model-guard] BLOCKED: Agent call to subagent_type='${subagent}' has no model pin."
