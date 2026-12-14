@@ -51,7 +51,7 @@ Run `git -C <repo> diff --stat <base>`, `git -C <repo> diff --numstat <base>` an
 The round's files are every changed tracked file plus every untracked file. Added lines are the sum of the numstat
 first column over every file. A file is new when it is untracked or added. An empty diff ends the loop: reason
 `empty_diff`, except in round 1 with seeded findings. Choose reviewers and lenses from these counts and the file names
-only: never read the diff body or a changed file yourself, since every reviewer reads them.
+only; do not read the diff body or a changed file to make that choice, since every reviewer reads them.
 
 Each round run `python3 ~/.claude/scripts/lib/source_paths.py '<repo>' --base '<base>'`. Its JSON array lists
 the changed test files for Step 2 in every scope. Only `[]` means no tests changed. On failure, stop without

@@ -16,7 +16,7 @@ queue: "603"
 
 ## Change
 
-`claude/.claude/skills/_shared/review-loop.md` Step 1 drops the `toolkit_brief.py` call and says to choose reviewers and lenses from the `--stat`/`--numstat` counts and file names only, never reading the diff body or a changed file. Step 3 tells the code-reviewer to run the 30-day churn log itself in place of the loop pasting `Churn:` lines. `claude/.claude/skills/review/SKILL.md` runs `toolkit_brief.py` in the main session, its audience, before the fork.
+`claude/.claude/skills/_shared/review-loop.md` Step 1 drops the `toolkit_brief.py` call and says to choose reviewers and lenses from the `--stat`/`--numstat` counts and file names only, never reading the diff body or a changed file to make that choice (later steps still read code to check criteria and rule asks). Step 3 tells the code-reviewer to run the 30-day churn log itself in place of the loop pasting `Churn:` lines. `claude/.claude/skills/review/SKILL.md` runs `toolkit_brief.py` in the main session, its audience, before the fork.
 
 ## Evidence
 

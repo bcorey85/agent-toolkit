@@ -16,7 +16,7 @@ queue: "603"
 
 ## Change
 
-New `claude/.claude/skills/review-run/SKILL.md` (`context: fork`, `agent: code-fork`, `model: sonnet`, not user-invocable) runs `_shared/review-loop.md` from the inputs /review passes, writes `review-stop.md`, and resumes asks at Step 6. `claude/.claude/skills/review/SKILL.md` maps its arguments, calls review-run, relays with `code_relay.py`, and sends `/review resume <ruling>` back to review-run. `claude/.claude/agents/code-fork.md` names the new caller.
+New `claude/.claude/skills/review-run/SKILL.md` (`context: fork`, `agent: code-fork`, `model: sonnet`, not user-invocable) runs `_shared/review-loop.md` from the inputs /review passes, writes `review-stop.md`, and resumes asks at Step 6. `claude/.claude/skills/review/SKILL.md` maps its arguments, calls review-run, relays with `code_relay.py`, and sends `/review resume <ruling>` back to review-run. `claude/.claude/agents/code-fork.md`, `skills/_shared/fork-runner.md` and the code-fork caller notes in `scripts/code/code_relay.py`, `scripts/gates/fork_write_scope.py`, `scripts/gates/wait_loop_gate.py` and `scripts/lib/agent_names.py` name the new caller.
 
 ## Evidence
 
