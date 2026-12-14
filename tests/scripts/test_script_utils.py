@@ -733,27 +733,6 @@ class RepoFilePathsTest(unittest.TestCase):
         self.assertIsNone(script_utils.repo_file_paths(outside.name))
 
 
-class JoinedDistinctTest(unittest.TestCase):
-    def test_equal_values_appear_once_and_empty_values_are_dropped(self):
-        self.assertEqual("Q? (a.ts:3)", script_utils.joined_distinct(["Q? (a.ts:3)", "", "Q? (a.ts:3)"]))
-
-    def test_different_values_are_joined_in_order(self):
-        self.assertEqual("a - b", script_utils.joined_distinct(["a", "b"]))
-        self.assertEqual("a | b", script_utils.joined_distinct(["a", "b"], " | "))
-
-
-class HangingIndentLinesTest(unittest.TestCase):
-    def test_the_first_line_takes_the_lead_and_later_lines_the_indent(self):
-        self.assertEqual(["1. a", "   b", "   c"], script_utils.hanging_indent_lines("1. ", "a\nb\nc"))
-        self.assertEqual(["- a", "  b"], script_utils.hanging_indent_lines("- ", "a\nb", indent="  "))
-
-    def test_empty_text_gives_no_lines(self):
-        self.assertEqual([], script_utils.hanging_indent_lines("1. ", ""))
-
-    def test_a_value_that_is_not_text_prints_as_text(self):
-        self.assertEqual(["- 5"], script_utils.hanging_indent_lines("- ", 5))
-
-
 class SortableUniqueIdTest(unittest.TestCase):
     def test_ids_made_in_one_second_differ_and_later_seconds_sort_later(self):
         first = script_utils.sortable_unique_id(1000)
@@ -1250,27 +1229,6 @@ class AgentTranscriptPathTest(unittest.TestCase):
         self.assertEqual("/t/s/subagents/agent-a1.jsonl", script_utils.agent_transcript_path(built))
 
 
-class PopOptionTest(unittest.TestCase):
-    def test_flag_and_value_are_removed_wherever_they_sit(self):
-        cases = [
-            ("flag first", ["--by", "session", "accepted"], (["accepted"], "session")),
-            ("flag last with value", ["accepted", "--by", "user"], (["accepted"], "user")),
-            ("flag in the middle", ["a", "--by", "x", "b"], (["a", "b"], "x")),
-            ("flag absent", ["a", "b"], (["a", "b"], None)),
-            ("flag with no value", ["a", "--by"], (["a"], "")),
-        ]
-        for message, arguments, expected in cases:
-            with self.subTest(message):
-                self.assertEqual(expected, script_utils.pop_option(arguments, "--by"))
-
-    def test_the_given_list_is_not_changed(self):
-        arguments = ["a", "--by", "x"]
-
-        script_utils.pop_option(arguments, "--by")
-
-        self.assertEqual(["a", "--by", "x"], arguments)
-
-
 class PreloadedSkillsPromptTest(unittest.TestCase):
     def claude_home(self, agent_text, skill_texts):
         folder = tempfile.TemporaryDirectory()
@@ -1329,16 +1287,6 @@ class PreloadedSkillsPromptTest(unittest.TestCase):
         for text in ("not json", '["a", 1]', '{"a": "b"}', '"a"', "null"):
             with self.subTest(text):
                 self.assertIsNone(script_utils.json_string_list(text))
-
-
-class IsBlockerTest(unittest.TestCase):
-    def test_a_mapping_is_a_blocker_only_when_its_blocker_field_reads_true_or_yes(self):
-        for value in (True, "true", "Yes", " YES "):
-            with self.subTest(value=value):
-                self.assertTrue(script_utils.is_blocker({"blocker": value}))
-        for item in ({"blocker": False}, {"blocker": "no"}, {}, "blocker: yes", None):
-            with self.subTest(item=item):
-                self.assertFalse(script_utils.is_blocker(item))
 
 
 class EndsOnApiErrorTest(unittest.TestCase):

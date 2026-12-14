@@ -18,7 +18,7 @@ Design every layer the task touches: backend (data models, schemas/migrations, A
 
 1. **Specify existing units to reuse** (helpers, services, components, patterns, styling) instead of designing new ones. A new unit passes architect-core's Accretion gate.
 2. **Modify in one place** — if extending an existing unit or component for a new use case, the modification must work in ALL existing usages; say so in the plan.
-3. **Same function ⇒ same component, everywhere** — controls appearing in multiple places use the exact same component; components serving the same function look identical on every page.
+3. **Reuse the same component and styling for the same interaction.** When behavior differs, share the mechanics (such as menu dismissal) and leave selection rules with each feature.
 4. **Reference the app's existing styles** — name which existing dropdown/tooltip/menu patterns to follow; never browser defaults where styled alternatives exist.
 
 ## What a Complete Plan Specifies

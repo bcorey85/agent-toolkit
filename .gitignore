@@ -57,6 +57,9 @@ pi/.pi/agent/missions/
 pi/.pi/agent/bin/
 pi/.pi/agent/install/
 pi/.pi/agent/models-store.json
+pi/.pi/agent/keybindings.json
+pi/.pi/agent/models.json
+pi/.pi/agent/trust.json
 pi/.pi/agent/pi-subagents/
 pi/.pi/agent/extensions/pi-permission-system/logs/
 pi/.pi/agent/powerline-footer/inbox.jsonl

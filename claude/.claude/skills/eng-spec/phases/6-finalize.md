@@ -10,9 +10,9 @@
 16. **Synthesize and save `<task dir>/spec.md`.** Read and follow both
     `~/.claude/skills/eng-spec/templates/spec-template.md` and `~/.claude/skills/_shared/plan-format.md`.
 
-    - Apply **Scope warning** in `5-decisions.md` before saving the full design,
-      even after skipping Phase 5. Reapply on new costs from revisions, criteria
-      or coverage repairs before the next owner call or review dispatch.
+    - Apply **Dependency approval** and **Scope warning** in `5-decisions.md` before saving,
+      even after skipping Phase 5. Recheck new costs or dependency changes from revisions,
+      criteria or repairs before the next owner call or review dispatch.
     - **`DESIGN GAPS`**: resolve each with the user in prose per step 14, append
       its decision block to `03-decisions.md`, then return the ruling to that
       architect. Get revised sections in full and write them yourself.

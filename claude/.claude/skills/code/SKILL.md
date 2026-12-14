@@ -40,7 +40,8 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
 
 **Tradeoff decisions.** Investigate first: trace the affected behavior and check the task, code and available rulings.
 
-- Hold a concrete, consequential, unauthorized choice if reversing it would be costly or it is likely to undermine the intended outcome. This includes choosing the scope of a substantial migration. Routine deviations and settled choices proceed. Preserve required approvals.
+- Hold work missing a required approval regardless of cost. For dependency changes apply **Dependency approval** in `~/.claude/CLAUDE.md`. Verify the user's ruling in the request, plan or run notes and pass its scope and source to each affected coder, including retries and repairs.
+- Otherwise hold a concrete, consequential, unauthorized choice if reversing it would be costly or it is likely to undermine the intended outcome. This includes choosing the scope of a substantial migration. Routine deviations and settled choices proceed.
 - Before choosing or building on it, pause dependent work; continue independent work. Coders report evidence, impact and the decision needed in `OPEN QUESTIONS`, plus `PLAN-IMPACT` for a design mismatch.
 - Surface the decision before dependent work, even without a plan or AC change. Lead with evidence and a recommendation: what changes, what stays untouched, costs and the alternative. Only the user's explicit ruling releases a hold, never a proposal from another session.
 
@@ -101,6 +102,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
    Paths are relative to <repo root>.
 
    <domain_language.py output verbatim, if any>
+   <Applicable dependency approvals and sources, if any>
    Before editing, Read only **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` (from that heading to **Plan impacts**).
    Plan text to read:
    - <plan> lines <a>-<b> (Phase <N>)

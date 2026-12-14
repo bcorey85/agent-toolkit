@@ -215,6 +215,7 @@ Plan: <plan>                                    (with a plan, then:)
 <domain_language.py output verbatim, if any>
 <phase scope only:> Phase <N> is the <heading> section of the plan, lines <a>-<b>. Read only that section of it.
 Acceptance criteria: <plan folder>/acceptance-criteria.md      (when it exists)
+<Applicable dependency approvals and sources not already in the notes, if any>
 Before editing, Read only **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` (from that heading to **Plan impacts**).
 
 Fix only the findings listed below. Do not refactor surrounding code. Do not "improve" things you notice along the way. Do not rename, restructure, or add abstractions that aren't required by the fix itself. A focused 5-line fix is the right output, not a 50-line cleanup PR.

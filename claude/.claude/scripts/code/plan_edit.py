@@ -13,7 +13,7 @@ import re
 import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
-import code_wait
+import code_run_folder
 import full_check_receipt
 import iso_time
 import plan_format
@@ -54,7 +54,7 @@ def _find_phase_status_line(lines, phase_id):
 
 
 def _require_phase_run(repo, plan, phase_id):
-    folder = code_wait.phase_dir_or_none(repo) if repo else None
+    folder = code_run_folder.phase_dir_or_none(repo) if repo else None
     if folder is None:
         raise ValueError(f"{plan}: no /code run; start the phase in the plan's checkout")
     phase_file = folder / "phase.json"

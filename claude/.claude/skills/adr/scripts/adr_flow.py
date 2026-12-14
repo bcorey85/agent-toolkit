@@ -64,13 +64,13 @@ TASK_SLUG_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 # LED-5, LED-5-yield-view, RES-2-queue-tui.
 TICKET_KEY_PATTERN = re.compile(rf"^({plan_format.TICKET_KEY})(?:-(.+))?$")
 # Files /eng-spec writes into a task dir: 00-ticket, 01-questions, 01-leak-check, 02-research,
-# 03-decisions, 04-exploration, 05-plan-review-r1, plan-review-round1, spec, acceptance-criteria,
+# 03-decisions, 04-exploration, 05-plan-review-r1, plan-review-round1, plan, spec, acceptance-criteria,
 # the review shards (review-shard-A, review-shard-seam, spec-review-shard-a, plan-review-shard-b,
 # review-round2-shard-a), and the architect plans seen in real task dirs (04-backend-plan, 05-frontend-plan).
-# Other names seen in plan dirs (plan.md, slices.md, 04-acceptance-criteria.md) are user notes: finish refuses them.
+# Other names seen in plan dirs (slices.md, 04-acceptance-criteria.md) are user notes: finish refuses them.
 PLAN_FILE_PATTERN = re.compile(
     r"^(?:00-ticket|01-questions|01-leak-check|02-research|03-decisions|04-exploration|05-plan-review-r[0-9]+"
-    r"|plan-review-round[0-9]+|spec|acceptance-criteria|(?:(?:spec|plan)-)?review-shard-[A-Za-z]+"
+    r"|plan-review-round[0-9]+|plan|spec|acceptance-criteria|(?:(?:spec|plan)-)?review-shard-[A-Za-z]+"
     r"|[0-9]+-(?:backend|frontend)-plan|review-round[0-9]+-shard-[A-Za-z]+)\.md$"
 )
 SOURCE_FILES = ("spec.md", "03-decisions.md", "02-research.md")
@@ -503,7 +503,8 @@ def command_check(adr_path):
 def git_status_entries(root, relative):
     """Return [(two-letter status, path)] for the task dir, renames and copies as the new path."""
     status_listing = run(
-        ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored", "--", relative], cwd=root
+        ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=matching", "--", relative],
+        cwd=root,
     )
     if status_listing.returncode != 0:
         raise RefusedError(f"git status failed: {status_listing.stderr.strip()}")
@@ -555,7 +556,9 @@ def non_plan_entries(root, task_dir, status_entries):
     for path in sorted(task_dir.rglob("*")):
         if path.parent != task_dir or path.is_dir() or not is_plan_file(path.name):
             offenders.append(path.relative_to(root).as_posix())
-    for _, path in status_entries:
+    for status, path in status_entries:
+        if status == "!!" and (relative + "/").startswith(path):
+            continue
         inside = path[len(relative) + 1 :] if path.startswith(relative + "/") else path
         if "/" in inside or not is_plan_file(inside):
             offenders.append(path)
@@ -597,6 +600,20 @@ def refuse_task_files_newer_than(task_files, cutoff_ns):
         )
 
 
+def ignored_task_files(root, task_dir, status_entries):
+    """Ignored paths inside task_dir, expanding an ignored ancestor directory entry to its files."""
+    relative = task_dir.relative_to(root).as_posix()
+    ignored = []
+    for status, path in status_entries:
+        if status != "!!":
+            continue
+        if (relative + "/").startswith(path):
+            ignored.extend(task_dir.rglob("*"))
+        else:
+            ignored.append(root / path)
+    return ignored
+
+
 def refuse_unproven_draft(root, adr_file, task_dir, status_entries, draft_is_current):
     """Refuse a delete when the draft may not hold the task dir's latest work.
 
@@ -630,7 +647,7 @@ def refuse_unproven_draft(root, adr_file, task_dir, status_entries, draft_is_cur
 
     if draft_is_current:
         return
-    ignored = [root / path for status, path in status_entries if status == "!!"]
+    ignored = ignored_task_files(root, task_dir, status_entries)
     draft_commit = last_commit_of(root, adr_path)
     if draft_commit is None:
         raise committed_draft_refusal(adr_file)
