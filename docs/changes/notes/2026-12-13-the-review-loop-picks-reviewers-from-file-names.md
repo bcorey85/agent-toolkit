@@ -10,7 +10,8 @@ kind: "procedure-rule"
 components: ["agent/review-loop", "skill/review"]
 evidence: ["bench", "procedure run"]
 watches: []
-proof: ["2026-12-13: read review-loop.md Step 1 to Step 3 at the branch head: no step reads the diff body or runs the churn log or toolkit_brief in the loop session; /review step 1 runs toolkit_brief once before the fork."]
+asked: "2026-12-13: user ruled a hotfix to cut review-loop main-session cost (label relabel loop, Opus setup reads, standalone /review in the fork) before the next work release."
+proof: ["2026-12-13: read review-loop.md Step 1 to Step 3 at the branch head: no step reads the diff body or runs the churn log or toolkit_brief in the loop session; /review step 1 runs toolkit_brief once before the fork.", "2026-12-13: nativerev smoke, 5 defect trees at c71edcb7 plus 4 re-smoke cells at 290bf86d (cells in ~/dev/evals/nativerev-603smoke/cells): 0 relabel SendMessages, 0 --help calls, and every reviewer report passed check-labels on the first call; main-session cost per run 0.61-0.72 down to 0.16-0.19 plus 0.23-0.28 for the code-fork."]
 queue: "603"
 ---
 
