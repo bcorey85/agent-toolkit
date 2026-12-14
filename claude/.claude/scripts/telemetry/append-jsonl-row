@@ -31,7 +31,7 @@
 #     (close and eligible pushes append rows; the latest row per repo and branch supersedes earlier rows)
 # review_escape and escape_text rows carry schema_version 3.
 # review_run rows carry kind=run and review_finding rows kind=finding.
-# Branch recaps and review runs record the installed dotfiles commit and its first-parent newest semver release tag (v*).
+# Branch recaps and review runs record the installed dotfiles commit and its nearest first-parent semver release tag (v*).
 # A clean descendant has toolkit_release_exact=false. Missing tags or unknown revisions stay null.
 #
 # The caller owns the telemetry switch.

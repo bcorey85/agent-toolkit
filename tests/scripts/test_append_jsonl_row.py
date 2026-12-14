@@ -420,7 +420,7 @@ class AppendJsonlRowTest(unittest.TestCase):
                 self.assertIn("usage: append-jsonl-row [--strict]", done.stdout)
                 self.assertFalse((self.home / ".claude").exists())
 
-    def test_toolkit_version_names_the_newest_semver_release_and_ignores_weekly_tags(self):
+    def test_toolkit_version_names_the_nearest_semver_release_and_ignores_weekly_tags(self):
         toolkit = self.temp_root / "toolkit"
         writer = toolkit / "claude/.claude/scripts/telemetry/append-jsonl-row"
         writer.parent.mkdir(parents=True)
@@ -440,7 +440,6 @@ class AppendJsonlRowTest(unittest.TestCase):
         toolkit_git("init", "-q", "-b", "master")
         toolkit_git("add", ".")
         toolkit_git("commit", "-q", "-m", "release")
-        toolkit_git("tag", "v1.9.0")
         toolkit_git("tag", "v1.10.0")
         released = stamp()
         self.assertEqual((released["toolkit_release"], released["toolkit_release_exact"]), ("v1.10.0", True))

@@ -52,7 +52,21 @@ jobs:
             exit 1
           fi
 
-          refs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref')
+          tag_lines=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[] | "\(.ref) \(.object.sha)"')
+          while read -r tag_ref tag_sha; do
+            if [[ $tag_sha == "$tip" ]]; then
+              released_tag=${tag_ref#refs/tags/}
+              if gh release view "$released_tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+                echo "Master tip $tip is already released as $released_tag."
+                exit 1
+              fi
+              echo "Master tip $tip is tagged $released_tag but has no Release. Creating it."
+              gh release create "$released_tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$released_tag" --generate-notes
+              exit 0
+            fi
+          done <<< "$tag_lines"
+
+          refs=$(awk '{print $1}' <<< "$tag_lines")
           tag=$(next_version "$BUMP" <<< "$refs")
 
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$tip" --jq .ref

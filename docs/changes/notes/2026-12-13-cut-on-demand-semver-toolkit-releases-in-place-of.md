@@ -10,15 +10,15 @@ kind: "fix"
 components: ["script/append-jsonl-row", "script/toolkit-release"]
 evidence: ["user ruling", "procedure run"]
 watches: []
-test: "tests/scripts/test_append_jsonl_row.py::AppendJsonlRowTest.test_toolkit_version_names_the_newest_semver_release_and_ignores_weekly_tags"
+test: "tests/scripts/test_append_jsonl_row.py::AppendJsonlRowTest.test_toolkit_version_names_the_nearest_semver_release_and_ignores_weekly_tags"
 queue: "605"
 ---
 
 ## Change
 
-`.github/workflows/toolkit-release.yml` runs on `workflow_dispatch` with a `bump` choice (patch, minor, major). It releases the master tip only when a script-tests run on that exact SHA succeeded, computes the next version from the newest `vN.N.N` tag (none: `v1.0.0`), creates the tag ref (a POST that fails on an existing ref, so no tag moves) and a GitHub Release with generated notes. Any number of releases a week. The dispatch checks the SHA itself because a `workflow_run` event carries no inputs, so the bump could not reach it; this adds `actions: read` beside `contents: write`.
+`.github/workflows/toolkit-release.yml` runs on `workflow_dispatch` with a `bump` choice (patch, minor, major). It releases the master tip only when a script-tests run on that exact SHA succeeded, computes the next version from the newest `vN.N.N` tag (none: `v1.0.0`), creates the tag ref (a POST that fails on an existing ref, so no tag moves) and a GitHub Release with generated notes. The workflow refuses a tip whose v tag already has a GitHub Release; a tagged tip with no Release gets the Release only, so one commit never holds two release tags. Any number of releases a week. The dispatch checks the SHA itself because a `workflow_run` event carries no inputs, so the bump could not reach it; this adds `actions: read` beside `contents: write`.
 
-`append-jsonl-row` stamps `toolkit_release` from the newest first-parent `v*` tag. Its jq filter no longer drops every tag that is not a weekly one. Old `toolkit-YYYY-Www` tags stay and are ignored; old rows keep their values. README § Updating states the semver contract.
+`append-jsonl-row` stamps `toolkit_release` from the nearest first-parent `v*` tag. Its jq filter no longer drops every tag that is not a weekly one. Old `toolkit-YYYY-Www` tags stay and are ignored; old rows keep their values. README § Updating states the semver contract.
 
 ## Evidence
 
