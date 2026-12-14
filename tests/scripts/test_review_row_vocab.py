@@ -17,14 +17,13 @@ class ReviewRowVocabTest(unittest.TestCase):
             "check-labels",
             "--finding",
             "fix",
-            "should-fix",
             "test:S3",
             "other",
             "--finding",
             "fix",
-            "should-fix",
         ]
         bad = subprocess.run([*report, "core:S2", "test-gap"], capture_output=True, text=True)
         self.assertEqual(bad.returncode, 1)
         corrected = subprocess.run([*report, "test:S1", "test-gap"], capture_output=True, text=True)
         self.assertEqual(corrected.returncode, 0, corrected.stderr)
+        self.assertIn("fix should-fix test:S1 test-gap", corrected.stdout.splitlines())
