@@ -41,6 +41,8 @@ NGRAM_SIZE = 2
 SHAPE_WIDTH = 12
 # (suffix, grammar file, tree-sitter language name)
 TYPESCRIPT_GRAMMARS = ((".tsx", "tsx", "tsx"), (".ts", "typescript", "typescript"))
+# One tree-sitter run per this many files: the XML of a whole large tree passes the 6G script memory cap.
+TREE_SITTER_BATCH_FILES = 200
 
 ID_TOKEN = "ID"
 ATTRIBUTE_TOKEN = "ATTR"
@@ -283,17 +285,20 @@ def read_typescript(root_dir, paths, suffix, grammar, language):
         return [], [f"{suffix} functions not read: grammar {grammar_file} not found"]
 
     absolute = {str(Path(root_dir) / path): path for path in paths}
-    xml_root, note = tree_sitter_xml.run_tree_sitter(command, grammar_file, language, list(absolute))
-    if note:
-        return [], [note]
+    absolute_paths = list(absolute)
     shapes = []
-    for source in xml_root:
-        path = absolute.get(source.get("name"))
-        if path is None:
-            unexpected = tree_sitter_xml.tree_sitter_not_parsed_note(f"unexpected source name {source.get('name')!r}")
-            return [], [unexpected]
-        lines = (Path(root_dir) / path).read_bytes().split(b"\n")
-        shapes.extend(ts_functions(path, source, lines))
+    for start in range(0, len(absolute_paths), TREE_SITTER_BATCH_FILES):
+        batch = absolute_paths[start : start + TREE_SITTER_BATCH_FILES]
+        xml_root, note = tree_sitter_xml.run_tree_sitter(command, grammar_file, language, batch)
+        if note:
+            return [], [note]
+        for source in xml_root:
+            path = absolute.get(source.get("name"))
+            if path is None:
+                name = source.get("name")
+                return [], [tree_sitter_xml.tree_sitter_not_parsed_note(f"unexpected source name {name!r}")]
+            lines = (Path(root_dir) / path).read_bytes().split(b"\n")
+            shapes.extend(ts_functions(path, source, lines))
     return shapes, []
 
 
