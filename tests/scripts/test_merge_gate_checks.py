@@ -466,6 +466,54 @@ class MergeGateChecksTest(MergeGateFixture):
         finished = self.run_gate_ok()
         self.assertIn("merge_gate: check settled: pass", finished.stdout)
 
+    def test_same_day_asked_with_later_timestamp_clears_hold_while_earlier_timestamp_blocks(self):
+        stem = "2026-12-06-hold-finding"
+        write(
+            self.agent_evals,
+            f"findings/{stem}.md",
+            '---\ngenerated: {"by": "claude-code/opus", "at": "2026-12-06T12:31:09-06:00"}\n---\n',
+        )
+        write(
+            self.agent_evals,
+            "components/skill/code.md",
+            f"# Findings\n\n- 2026-12-06 · [Hold](../../findings/{stem}.md) · HOLD\n",
+        )
+        hold_settled = (
+            "Settled for skill/code:\n\n# Settled\n\nNothing settled yet.\n\nLatest finding: 2026-12-06 HOLD\n"
+        )
+
+        self.lane_with_component_note('asked: "2026-12-06T11:00:00-06:00: earlier ruling"\n')
+        write(self.agent_evals, "settled/skill-code", hold_settled)
+        self.assert_blocked_by_settled()
+
+        self.reset_lane()
+        self.lane_with_component_note('asked: "2026-12-06T18:00:00-06:00: later ruling"\n')
+        write(self.agent_evals, "settled/skill-code", hold_settled)
+        finished = self.run_gate_ok()
+        self.assertIn("merge_gate: check settled: pass", finished.stdout)
+
+    def test_dotfiles_repo_without_toolkit_files_passes_excluded_and_kind_fields(self):
+        import merge_gate
+
+        non_toolkit_lane = self.tmp / "dotfiles-lane"
+        non_toolkit_lane.mkdir()
+        git(non_toolkit_lane, "init", "-q", "-b", "master")
+        write(non_toolkit_lane, "zsh/.zshrc", "export A=1\n")
+        git(non_toolkit_lane, "add", "-A")
+        git(non_toolkit_lane, "commit", "-qm", "base")
+        base_sha = git(non_toolkit_lane, "rev-parse", "HEAD")
+        git(non_toolkit_lane, "update-ref", "refs/remotes/origin/master", base_sha)
+        write(non_toolkit_lane, "zsh/.zshrc", "export A=2\n")
+        git(non_toolkit_lane, "add", "-A")
+        git(non_toolkit_lane, "commit", "-qm", "edit zshrc")
+        head_sha = git(non_toolkit_lane, "rev-parse", "HEAD")
+        entries = merge_gate.read_diff(str(non_toolkit_lane), "refs/remotes/origin/master", head_sha)
+
+        result = merge_gate.check_excluded(
+            str(non_toolkit_lane), "refs/remotes/origin/master", entries, require_settings=False
+        )
+        self.assertTrue(result.passed, result.details)
+
     def test_a_cited_newer_finding_lands(self):
         write(self.agent_evals, "findings/2026-12-07-the-bench-reran.md", "# Finding\n")
         self.lane_with_component_note('proof: ["2026-12-07-the-bench-reran"]\n')

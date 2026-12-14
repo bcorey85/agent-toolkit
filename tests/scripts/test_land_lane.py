@@ -210,6 +210,53 @@ class LandLaneTest(LandLaneFixture):
         self.assertIn(url, finished.stdout)
         self.assertEqual(self.origin_master(), tested)
 
+    def test_polls_pr_head_after_merging_master_when_github_returns_pre_merge_oid_first(self):
+        pre_merge, url, stub = self.prepare_linked_pr("bcorey85/agent-evals")
+        self.push_from_elsewhere("elsewhere.txt", "e\n")
+        base_pr = {
+            "url": url,
+            "state": "OPEN",
+            "isDraft": False,
+            "isCrossRepository": False,
+            "baseRefName": "master",
+            "body": "Tracks example/queue#1.",
+            "headRefOid": pre_merge,
+        }
+        updated_pr = {**base_pr, "headRefOid": "@HEAD"}
+        merged_pr = {**updated_pr, "state": "MERGED"}
+        issue = {
+            "state": "OPEN",
+            "labels": [{"name": "in-progress"}, {"name": "hotfix"}],
+            "comments": [{"id": "claim-1", "body": f"**Claimed (today)**.\nPull request: {url}"}],
+        }
+        answers = [[base_pr], [base_pr], [updated_pr], [merged_pr]]
+        stub.set_state(default_branch="master", visibility="PRIVATE", viewed_issue=issue, pull_requests=answers)
+        finished = self.land(
+            extra_env={**stub.environment(), "GIT_ALLOW_PROTOCOL": "file", "LAND_LANE_MERGE_POLL_SECONDS": "0"}
+        )
+
+        self.assertEqual(finished.returncode, 0, finished.stdout + finished.stderr)
+        self.assertIn(url, finished.stdout)
+        self.assertEqual(self.origin_master(), self.git(self.lane, "rev-parse", "HEAD"))
+
+    def test_local_tests_uses_bin_test_all_when_tests_run_sh_is_absent_and_respects_suite_flag(self):
+        (self.lane / "tests" / "run.sh").unlink()
+        (self.lane / "bin").mkdir(exist_ok=True)
+        alt_marker = self.tmp / "bin-suite-ran"
+        self.write(self.lane / "bin", "test_all.sh", f"touch {alt_marker}\n")
+        self.git(self.lane, "add", "-A")
+        self.git(self.lane, "commit", "-qm", "use bin/test_all.sh")
+
+        finished = self.land()
+        self.assertEqual(finished.returncode, 0, finished.stdout + finished.stderr)
+        self.assertTrue(alt_marker.exists())
+
+        custom_marker = self.tmp / "custom-suite-ran"
+        self.lane_commit("second.txt", "2\n")
+        finished = self.land(extra_arguments=("--suite", f"touch {custom_marker}"))
+        self.assertEqual(finished.returncode, 0, finished.stdout + finished.stderr)
+        self.assertTrue(custom_marker.exists())
+
     def strict_pr_api(self, repo):
         rules = [
             {"type": "pull_request", "ruleset_id": 4, "parameters": {"allowed_merge_methods": ["merge"]}},

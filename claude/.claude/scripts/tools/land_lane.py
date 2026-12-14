@@ -71,6 +71,10 @@ PR_MERGE_CONFIRM_POLL_SECONDS = 2.0
 LAND_LOCK_FILE = "land-lane.lock"
 LAND_LOCK_TIMEOUT_SECONDS = github_run.RUN_TIMEOUT_SECONDS
 SUITE_COMMAND = "bash tests/run.sh"
+REPO_SUITE_CANDIDATES = (
+    ("tests/run.sh", "bash tests/run.sh"),
+    ("bin/test_all.sh", "sh bin/test_all.sh"),
+)
 DEFAULT_BASE = "master"
 DEFAULT_REMOTE = "origin"
 TRACKED_PLANS_DIR = "docs/plans"
@@ -82,6 +86,7 @@ LOCAL_SUITE = "local-suite"
 LANE_PULL = ("pull", "--rebase=merges", "--no-autostash")
 MAIN_PULL = ("pull", "--no-rebase", "--ff-only")
 LOCAL_TESTS_FLAG = "--local-tests"
+SUITE_FLAG = "--suite"
 
 
 class LandError(Exception):
@@ -214,10 +219,21 @@ def receipt_covers_tree(lane, remote_base):
     return code == suite_receipt.EXIT_SKIP
 
 
-def run_suite(lane):
+def resolve_suite_command(lane, suite_command=None):
+    """The local suite command for `lane`: explicit `--suite`, else `bash tests/run.sh` or `sh bin/test_all.sh`."""
+    if suite_command:
+        return suite_command
+    lane_root = pathlib.Path(lane)
+    for relative, command in REPO_SUITE_CANDIDATES:
+        if (lane_root / relative).is_file():
+            return command
+    return SUITE_COMMAND
+
+
+def run_suite(lane, suite_command=None):
     """Run the suite in the lane; a failure raises LandError naming the log tail."""
     log_handle, log_name = tempfile.mkstemp(prefix="land-lane-suite-", suffix=".log")
-    command, use_shell = memory_cap_scope.shell_popen_args(SUITE_COMMAND)
+    command, use_shell = memory_cap_scope.shell_popen_args(resolve_suite_command(lane, suite_command))
     with os.fdopen(log_handle, "w") as log_file:
         finished = subprocess.run(
             command,
@@ -238,20 +254,20 @@ def run_suite(lane):
     )
 
 
-def test_or_skip(lane, remote_base):
+def test_or_skip(lane, remote_base, suite_command=None):
     """Run the suite unless a green suite receipt covers the tree; the summary phrase."""
     if receipt_covers_tree(lane, remote_base):
         return "suite skipped on receipt"
-    run_suite(lane)
+    run_suite(lane, suite_command)
     return "suite ran"
 
 
-def tests_pass(lane, remote, remote_base, vouched, test_source=GITHUB_RUN):
+def tests_pass(lane, remote, remote_base, vouched, test_source=GITHUB_RUN, suite_command=None):
     """The one test result for a lane commit, for land_lane and the merge gate alike: the summary phrase, or a
     LandError. `test_source` picks a green GitHub run on the exact commit (GITHUB_RUN) or the local suite
     (LOCAL_SUITE)."""
     if test_source == LOCAL_SUITE:
-        return test_or_skip(lane, remote_base)
+        return test_or_skip(lane, remote_base, suite_command)
     base = remote_base.removeprefix(f"{remote}/")
     try:
         return github_run.require_green_run(lane, remote, vouched.branch, vouched.head, base)
@@ -363,6 +379,7 @@ def land_once(
     test_source=GITHUB_RUN,
     on_pr_publish=None,
     required_claim=None,
+    suite_command=None,
 ):
     """One pass of steps 0 to 6; the LandedPass. `check_pass(lane, remote_base, vouched, repo)` runs between the merge
     and the test result and stops the run by raising; an exception other than PushRejectedError goes to the caller.
@@ -402,7 +419,7 @@ def land_once(
         raise
     if pr and test_source == LOCAL_SUITE and not pr["claim"][1]:
         raise LandError(f"{pr['url']} needs exact-commit GitHub CI; local tests are only for claimed hotfixes")
-    test_phrase = tests_pass(lane, remote, remote_base, vouched, test_source)
+    test_phrase = tests_pass(lane, remote, remote_base, vouched, test_source, suite_command=suite_command)
     outcome = f"{merge_phrase}, {test_phrase}"
     guard = push_guard() if push_guard is not None else contextlib.nullcontext()
     with guard:
@@ -486,6 +503,30 @@ def confirm_pr_merged(lane, remote, base, state, url, outcome):
     raise LandError(f"published tested {state.head[:12]} to {remote}/{base}; {url} not yet confirmed merged")
 
 
+def wait_for_pr_head(lane, remote, base, state, expected):
+    """Confirm the PR still matches `expected` and reflects `state.head`, polling briefly while GitHub still reports
+    the pre-push head from `expected` after land_lane's own merge and push."""
+    url = expected["url"]
+    poll_seconds = merge_confirm_poll_seconds()
+    for attempt in range(PR_MERGE_CONFIRM_ATTEMPTS):
+        _, pr = lookup_landing_pr(lane, remote, base, state)
+        same_open_pr = (
+            pr
+            and pr["url"] == url
+            and pr["state"] == "OPEN"
+            and pr["claim"] == expected["claim"]
+            and pr["target"] == expected["target"]
+        )
+        if same_open_pr and pr["headRefOid"] == state.head:
+            return pr
+        stale_pre_push_head = same_open_pr and pr["headRefOid"] == expected["headRefOid"]
+        if not stale_pre_push_head or attempt + 1 >= PR_MERGE_CONFIRM_ATTEMPTS:
+            raise LandError(f"{url} changed since testing started; no base update attempted")
+        if poll_seconds > 0:
+            time.sleep(poll_seconds)
+    raise LandError(f"{url} changed since testing started; no base update attempted")
+
+
 def publish_pr(lane, remote, base, checked_base, state, expected, outcome, test_source, on_pr_publish):
     url = expected["url"]
     if test_source == LOCAL_SUITE:
@@ -493,16 +534,7 @@ def publish_pr(lane, remote, base, checked_base, state, expected, outcome, test_
             github_run.push_lane_branch(lane, remote, state.branch, state.head)
         except github_run.GithubRunError as error:
             raise LandError(str(error)) from error
-    _, pr = lookup_landing_pr(lane, remote, base, state)
-    if (
-        not pr
-        or pr["url"] != url
-        or pr["headRefOid"] != state.head
-        or pr["state"] != "OPEN"
-        or pr["claim"] != expected["claim"]
-        or pr["target"] != expected["target"]
-    ):
-        raise LandError(f"{url} changed since testing started; no base update attempted")
+    pr = wait_for_pr_head(lane, remote, base, state, expected)
     stop_if_lane_moved(lane, state)
     commit = publish_checked_pr(lane, remote, base, checked_base, state, pr)
     if on_pr_publish is not None:
@@ -578,6 +610,7 @@ def land(
     push_guard=None,
     test_source=GITHUB_RUN,
     on_pr_publish=None,
+    suite_command=None,
 ):
     """Steps 0 to 6 plus the post-merge master-CI watch, up to MAX_ATTEMPTS passes; the LandedPass of
     the pass that pushed. A red master run reverts the merge, pauses the gate and stops here."""
@@ -594,6 +627,7 @@ def land(
                     push_guard=push_guard,
                     test_source=test_source,
                     on_pr_publish=on_pr_publish,
+                    suite_command=suite_command,
                 )
             except PushRejectedError as rejected:
                 last_cause = str(rejected)
@@ -657,6 +691,7 @@ def read_land_lane_arguments(argv):
     parser.add_argument("--base", default=DEFAULT_BASE)
     parser.add_argument("--remote", default=DEFAULT_REMOTE)
     parser.add_argument(LOCAL_TESTS_FLAG, action="store_true")
+    parser.add_argument(SUITE_FLAG, default=None)
     return parser.parse_args(argv)
 
 
@@ -679,11 +714,20 @@ def main(argv):
     rerun_words = ["python3", script_path, lane, "--base", args.base, "--remote", args.remote]
     if args.local_tests:
         rerun_words.append(LOCAL_TESTS_FLAG)
+    if args.suite:
+        rerun_words.extend([SUITE_FLAG, args.suite])
     rerun_command = shlex.join(rerun_words)
     main_checkout = None
     try:
         main_checkout = lane_main_checkout(lane, args.base)
-        landed = land(lane, main_checkout, args.remote, args.base, test_source=test_source_for(args.local_tests))
+        landed = land(
+            lane,
+            main_checkout,
+            args.remote,
+            args.base,
+            test_source=test_source_for(args.local_tests),
+            suite_command=args.suite,
+        )
     except LandError as stop:
         print(f"land_lane: {stop_message(stop, lane, main_checkout)}")
         print(f"rerun: {rerun_command}")

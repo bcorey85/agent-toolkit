@@ -375,7 +375,8 @@ def check_settled(lane, entries):
         ruled = [
             meta
             for meta in notes
-            if component in note_components(meta) and settled_ruling.records_ruling_after(meta, finding_day)
+            if component in note_components(meta)
+            and settled_ruling.records_ruling_after(meta, finding_day, component=component, reason=reason)
         ]
         if not ruled:
             details.append(f"{component}: {reason} on {finding_day}; {SETTLED_RULING_DETAIL}")
@@ -394,12 +395,13 @@ def static_checks(credit, credited_head, gate_checkout):
             raise NothingToLandError(f"nothing to land; {lane} holds nothing {remote_base} lacks; nothing pushed")
         entries = read_diff(lane, base_ref, vouched.head)
         paths = diff_entry_paths(entries)
-        agent_evals = repo == "github.com/bcorey85/agent-evals"
+        non_toolkit_repo = repo in ("github.com/bcorey85/agent-evals", "github.com/bcorey85/dotfiles")
+        has_changes_dir = (pathlib.Path(lane) / "docs" / "changes").is_dir()
         results = [
-            check_excluded(lane, base_ref, entries, require_settings=not agent_evals),
+            check_excluded(lane, base_ref, entries, require_settings=not non_toolkit_repo),
             check_verify_branch(credit, credited_head, lane, base_ref, vouched.head),
             check_change_file(lane, gate_checkout, base_ref, vouched.head),
-            CheckResult(KIND_FIELDS, []) if agent_evals else check_kind_fields(lane),
+            CheckResult(KIND_FIELDS, []) if non_toolkit_repo and not has_changes_dir else check_kind_fields(lane),
             check_rule_meter(lane, entries, paths),
             check_rule_anchors(lane, gate_checkout),
             check_collapse(lane, base_ref),
@@ -494,6 +496,7 @@ def read_gate_arguments(argv):
     parser.add_argument("--base", default=land_lane.DEFAULT_BASE)
     parser.add_argument("--remote", default=land_lane.DEFAULT_REMOTE)
     parser.add_argument(land_lane.LOCAL_TESTS_FLAG, action="store_true")
+    parser.add_argument(land_lane.SUITE_FLAG, default=None)
     return parser.parse_args(argv)
 
 
@@ -507,6 +510,8 @@ def user_line(lane, args, user_checks):
         command += f" --remote {shlex.quote(args.remote)}"
     if args.local_tests:
         command += f" {land_lane.LOCAL_TESTS_FLAG}"
+    if args.suite:
+        command += f" {land_lane.SUITE_FLAG} {shlex.quote(args.suite)}"
     checks = " and ".join(user_checks)
     noun = "checks" if len(user_checks) > 1 else "check"
     return f"user: {lane} stopped at the {checks} {noun}, which the gate does not clear; run: {command}"
@@ -541,6 +546,8 @@ def rerun_line(lane, args):
     words = ["python3", script_path, lane, "--base", args.base, "--remote", args.remote]
     if args.local_tests:
         words.append(land_lane.LOCAL_TESTS_FLAG)
+    if args.suite:
+        words.extend([land_lane.SUITE_FLAG, args.suite])
     command = shlex.join(words)
     return f"rerun: {command}"
 
@@ -644,6 +651,7 @@ def land_with_checks(lane, args):
             push_guard=hold_gate_lock,
             test_source=test_source,
             on_pr_publish=lambda commit: merge_gate_state.record_merge(commit, args.base, main),
+            suite_command=args.suite,
         )
     except NothingToLandError as nothing:
         say(str(nothing))
