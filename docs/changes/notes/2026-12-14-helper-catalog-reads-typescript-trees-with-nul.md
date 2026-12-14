@@ -10,7 +10,7 @@ kind: "fix"
 components: ["skill/refactor", "script/refactor-flow"]
 evidence: ["bench"]
 watches: []
-test: "tests/scripts/test_refactor_flow.py::RefactorFlowTest.test_branch_prep_catalogs_typescript_helpers_when_a_source_holds_a_nul_byte"
+test: "tests/scripts/test_typescript_catalog.py::TypescriptCatalogTest.test_branch_prep_catalogs_typescript_helpers_when_a_source_holds_a_nul_byte"
 queue: "648"
 ---
 

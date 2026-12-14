@@ -13,9 +13,6 @@ import fake_jscpd
 import row_files
 import toolkit_paths
 
-sys.path.insert(0, str(toolkit_paths.LIB_DIR))
-import tree_sitter_xml
-
 SCRIPT = pathlib.Path(
     os.environ.get("REFACTOR_FLOW_PATH")
     or toolkit_paths.CLAUDE_DIR / "skills" / "refactor" / "scripts" / "refactor_flow.py"
@@ -605,37 +602,6 @@ class RefactorFlowTest(unittest.TestCase):
             prompt,
         )
         self.assertLess(prompt.index("Candidate shape clones"), prompt.index("NEXT:"))
-
-    @unittest.skipUnless(
-        tree_sitter_xml.tree_sitter_command() and (tree_sitter_xml.parser_dir() / "typescript.so").is_file(),
-        "tree-sitter CLI or the typescript grammar is not installed",
-    )
-    def test_branch_prep_catalogs_typescript_helpers_when_a_source_holds_a_nul_byte(self):
-        # A NUL in a source file reaches tree-sitter's XML verbatim; the file sorts last, so its syntax error
-        # summary line also follows the XML.
-        helper = (
-            "export const SEPARATOR = `${'a'}\0${'b'}`;\n\n"
-            "export function findByKey(items: Item[], wanted: string): Item | undefined {\n"
-            "  if (!items) {\n    return undefined;\n  }\n"
-            "  for (const item of items) {\n    if (item.id === wanted) {\n      return item;\n    }\n  }\n"
-            "  return undefined;\n}\n"
-        )
-        added = (
-            "export function getNodeFromPlan(planNodes: PlanNode[], nodeId: string): PlanNode | undefined {\n"
-            "  const nodes = planNodes;\n  if (!nodes) {\n    return undefined;\n  }\n"
-            "  for (const node of nodes) {\n    if (node.key === nodeId) {\n      return node;\n    }\n  }\n"
-            "  return undefined;\n}\n"
-        )
-        self.write("zz/find.ts", helper)
-        self.commit_all("helper")
-        self.branch_with({"plan/nodes.ts": added})
-        parser_env = {tree_sitter_xml.PARSER_DIR_ENV: str(tree_sitter_xml.parser_dir())}
-
-        done = self.flow("branch-prep", extra_env=parser_env)
-
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertNotIn("Incomplete helper search", done.stdout)
-        self.assertIn("    - zz/find.ts:3-13 findByKey(items: Item[], wanted: string)", done.stdout)
 
     def test_branch_prep_with_head_skips_shape_clones_and_says_so(self):
         self.write("lib/finders.py", self.SHAPE_FIND)
