@@ -9,6 +9,7 @@ The changes are the work tree against the merge base with origin/master: committ
 unstaged edits, and untracked files. The suite is required before a branch is handed over, so a committed change
 counts as much as an uncommitted one. Anything this script cannot read (no git, no origin/master, no change at all)
 answers `full`: a guess never skips a test."""
+
 import pathlib
 import re
 import subprocess
@@ -62,6 +63,7 @@ SIGNAL_BUT_NO_PROMPT_READ = {
     "test_sweep_markers.py": "runs a skill's Python script",
     "test_toml_file.py": "lists skill Python scripts",
     "test_toolkit_self_location.py": "scans the skill folders but skips .md files",
+    "test_typescript_catalog.py": "runs a skill's Python script",
 }
 
 
