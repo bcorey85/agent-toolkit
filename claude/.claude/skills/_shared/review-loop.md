@@ -339,7 +339,7 @@ plan: <plan or none>
 decision log: <task dir>/03-decisions.md (when present; read for sign-offs)
 diff scope: base <base>; `git diff <base>` covers committed and uncommitted changes
 close check: <result, command and path to close-check.log>
-ticket labels: <Ticket #n per ticket criterion, ACn instead when the ticket lacks a criteria section; Comment #n per comment; omit without a ticket>
+ticket labels: <Ticket #n per ticket criterion, ACn instead when the ticket lacks a criteria section; omit without a ticket>
 criteria file ids: <each remaining id in acceptance-criteria.md>; one row per label or id, starting `item` with it
 run rules:
 - Beyond the plan's scoped verification, run only the file of a covering test the plan's commands do not run.
