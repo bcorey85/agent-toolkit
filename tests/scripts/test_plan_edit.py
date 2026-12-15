@@ -210,6 +210,15 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
         self.assertEqual(tick.returncode, 0, tick.stdout + tick.stderr)
         self.assertIn("- [x] Phase 1", plan.read_text())
+        worktrees = subprocess.run(
+            ["git", "worktree", "list", "--porcelain"],
+            cwd=self.root,
+            env=self.env,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotIn(".git/full-check/base-run/", worktrees.stdout)
 
     def test_plan_edit_adds_deviation_ticks_phase_and_refuses_bad_edits(self):
         plan = self.root / "spec.md"

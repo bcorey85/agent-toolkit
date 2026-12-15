@@ -91,10 +91,11 @@ class BaseJudgment(NamedTuple):
 
 
 def judge_against_base(repo, command, step_output, base, timeout, env, run_fn):
-    """None when the failing step cannot be compared with the base (not a unittest-format step, or a report that
-    does not split into blocks). Else whether every failing block also fails the same way on the base commit. A store
-    that cannot be read raises ValueError or OSError."""
-    if not check_scope.runs_unittest_format_step(command):
+    """None when the failing step cannot be compared with the base (not a command whose only step is a unittest-format
+    step, since the other steps' results are not compared, or a report that does not split into blocks). Else
+    whether every failing block also fails the same way on the base commit. A store that cannot be read raises
+    ValueError or OSError."""
+    if not check_scope.runs_only_unittest_format_step(command):
         return None
 
     head_blocks = check_output.failure_blocks(repo, step_output, base_failure_run.env_dirs(repo, command))

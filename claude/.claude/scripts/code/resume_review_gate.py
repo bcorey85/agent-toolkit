@@ -158,6 +158,13 @@ def review_state_since(run_folder, since):
     return False
 
 
+def unchanged_since_resume(record, repo):
+    """Whether the repo's head commit and work tree are the ones the resume record holds."""
+    if script_utils.head_commit(repo) != record["head"]:
+        return False
+    return reviewed_tree.work_tree_fingerprint(repo) == record["work_tree"]
+
+
 def repeat_stop_unchanged(run_folder, repo):
     """True when stop.md of the run folder carries a `Repeat stop:` line and nothing changed since the last resume
     record: same HEAD, same full work tree, and no feedback in run-notes.txt, or the same feedback as that resume got.
@@ -175,9 +182,7 @@ def repeat_stop_unchanged(run_folder, repo):
         record = read_resume(resume_file)
         if not all(key in record for key in REPEAT_RECORD_KEYS):
             return False
-        if script_utils.head_commit(repo) != record["head"]:
-            return False
-        if reviewed_tree.work_tree_fingerprint(repo) != record["work_tree"]:
+        if not unchanged_since_resume(record, repo):
             return False
         feedback = run_notes_text(run_folder)[record["notes_length"] :]
     except (OSError, TypeError, ResumeRecordError, reviewed_tree.TreeFingerprintError) as error:
@@ -208,9 +213,7 @@ def repeat_deny_reason(stop_path, content):
             return None
         if not stop_lines.same_go_on(go_on, stop_lines.go_on_line(previous_stop.read_text())):
             return None
-        if script_utils.head_commit(record["repo"]) != record["head"]:
-            return None
-        if reviewed_tree.work_tree_fingerprint(record["repo"]) != record["work_tree"]:
+        if not unchanged_since_resume(record, record["repo"]):
             return None
         write_resume(run_folder, {**record, "repeat_denied": True})
     except (OSError, ResumeRecordError, reviewed_tree.TreeFingerprintError) as error:

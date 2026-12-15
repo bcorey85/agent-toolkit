@@ -31,7 +31,7 @@ Run 13 of the t4 task: phases 3 to 9 were coded but never ticked, across 43 resu
 
 ## Watch
 
-The environment digest leaves out only volatile shell variables (PWD, terminal and session ids); any other variable that differs between runs, such as a changing token, forces a fresh base run each time.
+The environment digest leaves out only volatile shell variables (shell position variables such as PWD and OLDPWD, and terminal or session ids; see `VOLATILE_ENV_NAMES`); any other variable that differs between runs, such as a changing token, forces a fresh base run each time.
 
 A new break after an assertion that already fails on base in the same test stays hidden. Failing pytest steps still stall the phase. Phase credit and branch credit now differ: the close check still exits 1 on the same failure.
 

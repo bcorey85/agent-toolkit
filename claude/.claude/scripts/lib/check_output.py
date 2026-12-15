@@ -175,8 +175,14 @@ def failing_test_lines(output):
 
 
 UNITTEST_COMMAND = re.compile(r"python3? -m unittest(?: discover)?(?: -[qv])?")
-UNITTEST_FAILURE_BLOCK = re.compile(r"^={70}\nFAIL: .+\n", re.MULTILINE)
-UNITTEST_TRACEBACK_FILE = re.compile(r'^(  File ")(/[^\n]+)(", line \d+)', re.MULTILINE)
+UNITTEST_RULE = "=" * 70
+UNITTEST_FAILURE_BLOCK = re.compile(rf"^{UNITTEST_RULE}\nFAIL: .+\n", re.MULTILINE)
+TRACEBACK_START = "Traceback (most recent call last):"
+TRACEBACK_FRAME = re.compile(r'  File "([^"]+)", line \d+, in (.*)')
+
+
+def root_prefix(path):
+    return str(pathlib.Path(path).resolve()) + "/"
 
 
 def failure_signature(repo, command, output):
@@ -192,7 +198,7 @@ def failure_signature(repo, command, output):
     failures = blocks[1:]
     if not failures or summary[3] != f"FAILED (failures={len(failures)})":
         return None
-    if not all("\nTraceback (most recent call last):\n" in block for block in failures):
+    if not all(f"\n{TRACEBACK_START}\n" in block for block in failures):
         return None
 
     start, end = summary.span(1)
@@ -203,28 +209,25 @@ def failure_signature(repo, command, output):
 
 
 def relative_traceback_frames(repo, report):
-    root = str(pathlib.Path(repo).resolve()) + "/"
+    root = root_prefix(repo)
     lines = report.split("\n")
     in_frames = False
     for index, line in enumerate(lines):
-        if line == "Traceback (most recent call last):":
+        if line == TRACEBACK_START:
             in_frames = True
         elif not line.startswith(" "):
             in_frames = False
         elif in_frames:
-            match = UNITTEST_TRACEBACK_FILE.match(line)
-            if match and match[2].startswith(root):
-                lines[index] = match[1] + "./" + match[2][len(root) :] + line[match.start(3) :]
+            match = TRACEBACK_FRAME.match(line)
+            if match and match[1].startswith(root):
+                lines[index] = line[: match.start(1)] + "./" + match[1][len(root) :] + line[match.end(1) :]
     return "\n".join(lines)
 
 
-UNITTEST_RULE = "=" * 70
 UNITTEST_DASH_RULE = "-" * 70
 UNITTEST_BLOCK_TITLE = re.compile(r"(FAIL|ERROR): (.+)")
-UNITTEST_FAILURE_COUNT = re.compile(r"failures=(\d+)")
-UNITTEST_ERROR_COUNT = re.compile(r"errors=(\d+)")
-TRACEBACK_START = "Traceback (most recent call last):"
-TRACEBACK_FRAME = re.compile(r'  File "([^"]+)", line \d+, in (.*)')
+UNITTEST_FAILURE_COUNT = re.compile(r"(?:\(|, )failures=(\d+)")
+UNITTEST_ERROR_COUNT = re.compile(r"(?:\(|, )errors=(\d+)")
 CARET_CHARACTERS = set("^~ ")
 
 
@@ -234,8 +237,7 @@ def summary_count(pattern, summary_line):
 
 
 def split_failure_blocks(body):
-    """[(KIND, header text, block lines)] of the unittest report text before its summary, or None when a block's
-    header repeats."""
+    """[(KIND, header text, block lines)] of the unittest report text before its summary."""
     lines = body.splitlines()
     while lines and not lines[-1].strip():
         lines.pop()
@@ -301,10 +303,10 @@ def segment_text(segment_lines, root_prefix, left_out_dirs):
 def failure_blocks(root, output, left_out_dirs):
     """{"<KIND>: <header>": hash of the block's tracebacks} for each `FAIL:` or `ERROR:` block of a unittest-format
     report (`-m unittest` or `manage.py test`), or None when the report cannot be compared block by block: it holds
-    U+FFFD, has not exactly one summary, the summary is `OK`, its counts differ from the block counts, a header
-    repeats or a block has no traceback. The summary may be followed by more lines. Only frames inside `root` count, as
-    a path relative to it with the function and source text and no line number; frames whose first folder is in
-    `left_out_dirs` are dropped too."""
+    U+FFFD, has not exactly one summary, the summary is `OK`, the summary reports `unexpected successes=`, its counts
+    differ from the block counts, a header repeats or a block has no traceback. The summary may be followed by more
+    lines. Only frames inside `root` count, as a path relative to it with the function and source text and no line
+    number; frames whose first folder is in `left_out_dirs` are dropped too."""
     plain = strip_ansi(output)
     if "�" in plain:
         return None
@@ -315,7 +317,7 @@ def failure_blocks(root, output, left_out_dirs):
 
     summary = summaries[0]
     summary_line = summary[3]
-    if not summary_line.startswith("FAILED"):
+    if not summary_line.startswith("FAILED") or "unexpected successes=" in summary_line:
         return None
 
     blocks = split_failure_blocks(plain[: summary.start()])
@@ -327,14 +329,14 @@ def failure_blocks(root, output, left_out_dirs):
     if not blocks or not counts_match:
         return None
 
-    root_prefix = str(pathlib.Path(root).resolve()) + "/"
+    prefix = root_prefix(root)
     hashes = {}
     for kind, header, block_lines in blocks:
         key = f"{kind}: {header}"
         segments = traceback_segments(block_lines)
         if key in hashes or not segments:
             return None
-        texts = [segment_text(segment, root_prefix, left_out_dirs) for segment in segments]
+        texts = [segment_text(segment, prefix, left_out_dirs) for segment in segments]
         hashes[key] = hashlib.sha256("\0\0\0".join(texts).encode()).hexdigest()
     return hashes
 
