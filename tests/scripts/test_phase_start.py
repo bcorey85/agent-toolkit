@@ -1,5 +1,4 @@
-"""Tests for phase_start.py, the record of the tree a /code phase starts from.
-Set PHASE_START_SCRIPT to run against another copy."""
+"""Tests for phase_start.py, the record of the tree a /code phase starts from."""
 
 import contextlib
 import importlib.util
@@ -9,25 +8,11 @@ import os
 import pathlib
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest import mock
 
 import edit_transcripts
-import toolkit_paths
-
-PHASE_START = pathlib.Path(os.environ.get("PHASE_START_SCRIPT") or toolkit_paths.CODE_DIR / "phase_start.py")
-REVIEW_START = PHASE_START.parent / "code_review_start.py"
-ENV = {**os.environ, "CLAUDE_CODE_SESSION_ID": "test-session"}
-
-
-def git(repo, *args):
-    return subprocess.run(
-        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
+from phase_start_test_support import ENV, PHASE_START, PhaseStartFixture, git
 
 
 def held_by_rows(header_lines):
@@ -36,45 +21,7 @@ def held_by_rows(header_lines):
     return json.loads(held_by_line.removeprefix("held-by: "))
 
 
-class PhaseStartTest(unittest.TestCase):
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        scratch = pathlib.Path(folder.name).resolve()
-        self.repo = scratch / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-q")
-        for name in ("mine.py", "theirs.py", "shared.py"):
-            (self.repo / name).write_text(f"# {name}\n")
-        git(self.repo, "add", ".")
-        git(self.repo, "commit", "-q", "-m", "base")
-        self.home = scratch / "home"
-        self.home.mkdir()
-        self.config_dir = scratch / "config"
-        (self.config_dir / "sessions").mkdir(parents=True)
-        self.handoff = scratch / "handoff.txt"
-        self.handoff.write_text("  files:\n    - path: mine.py\n      why: the phase change\n")
-
-    def phase_start(self):
-        return self.phase_start_with()
-
-    def phase_start_with(self, *flags, session_id="test-session"):
-        environment = {
-            **ENV,
-            "XDG_STATE_HOME": str(self.home / "state"),
-            "HOME": str(self.home),
-            "CLAUDE_CONFIG_DIR": str(self.config_dir),
-            "CLAUDE_CODE_SESSION_ID": session_id,
-        }
-        return subprocess.run(
-            [sys.executable, str(PHASE_START), *flags],
-            cwd=self.repo,
-            capture_output=True,
-            text=True,
-            check=False,
-            env=environment,
-        )
-
+class PhaseStartTest(PhaseStartFixture):
     def write_lane(self, reports_to):
         """A lane file whose worktree is the repo, reporting to `reports_to`, under a temp XDG state folder."""
         lanes = self.home / "state" / "herdr-lanes"
@@ -203,134 +150,6 @@ class PhaseStartTest(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("usage: phase_start.py [--new-run | --resume]", done.stderr)
         self.assertFalse((self.repo / ".git/code-phase/start.json").exists())
-
-    def test_fresh_run_refuses_to_dispatch_with_the_previous_runs_instructions(self):
-        folder = self.repo / ".git/code-phase"
-        folder.mkdir()
-        notes = folder / "run-notes.txt"
-        notes.write_text("Only change the invoice totals.\n")
-        (folder / "run-notes.prev.txt").mkdir()
-
-        result = self.phase_start_with("--new-run")
-
-        self.assertNotEqual(0, result.returncode)
-        self.assertEqual("Only change the invoice totals.\n", notes.read_text())
-
-    def test_note_flags_write_on_new_run_and_append_verbatim_on_resume(self):
-        first_note = "Preserve the label.\n  Keep  two spaces; “unset”"
-        second_note = "Keep archived rows unchanged."
-        first = subprocess.run(
-            [sys.executable, str(PHASE_START), "--new-run", "--note-stdin"],
-            cwd=self.repo,
-            input=first_note,
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(0, first.returncode, first.stderr)
-
-        resumed = self.phase_start_with("--resume", "--note", second_note)
-        self.assertEqual(0, resumed.returncode, resumed.stderr)
-
-        notes = self.repo / ".git/code-phase/run-notes.txt"
-        self.assertEqual(f"{first_note}\n{second_note}\n", notes.read_text(encoding="utf-8"))
-
-    def test_note_from_launch_writes_the_callers_bytes_after_the_plan_and_phase(self):
-        notes_span = "Keep the  rate-source label as “source”; do not rename it."
-        launch_args = f"+fast {self.repo}/docs/plans/p.md 2 {notes_span}"
-        launch = {
-            "type": "assistant",
-            "cwd": str(self.repo),
-            "message": {
-                "content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "code", "args": launch_args}}]
-            },
-        }
-        transcript = self.config_dir / "projects" / "proj" / "test-session.jsonl"
-        transcript.parent.mkdir(parents=True)
-        older_launch = {
-            "type": "assistant",
-            "cwd": str(self.repo),
-            "message": {
-                "content": [
-                    {
-                        "type": "tool_use",
-                        "name": "Skill",
-                        "input": {"skill": "code", "args": f"{self.repo}/docs/plans/old.md 1 Older launch note."},
-                    }
-                ]
-            },
-        }
-        records = [older_launch, launch]
-        lines = [json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n" for record in records]
-        transcript.write_text("".join(lines), encoding="utf-8")
-
-        result = self.phase_start_with("--new-run", "--note-from-launch")
-
-        self.assertEqual(0, result.returncode, result.stderr)
-        notes = self.repo / ".git/code-phase/run-notes.txt"
-        self.assertEqual(notes_span + "\n", notes.read_text(encoding="utf-8"))
-
-    def write_session_transcript(self, records):
-        transcript = self.config_dir / "projects" / "proj" / "test-session.jsonl"
-        transcript.parent.mkdir(parents=True, exist_ok=True)
-        lines = [json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n" for record in records]
-        transcript.write_text("".join(lines), encoding="utf-8")
-
-    def skill_launch_record(self, args):
-        block = {"type": "tool_use", "name": "Skill", "input": {"skill": "code", "args": args}}
-        return {"type": "assistant", "cwd": str(self.repo), "message": {"content": [block]}}
-
-    def test_note_from_launch_reads_a_typed_code_launch_newer_than_a_skill_launch(self):
-        older = self.skill_launch_record(f"{self.repo}/docs/plans/old.md 1 Older launch note.")
-        typed_text = (
-            f"<command-name>/code</command-name><command-args>{self.repo}/docs/plans/p.md 2 Keep  “x”</command-args>"
-        )
-        typed = {"type": "user", "cwd": str(self.repo), "message": {"content": typed_text}}
-        self.write_session_transcript([older, typed])
-
-        result = self.phase_start_with("--new-run", "--note-from-launch")
-
-        self.assertEqual(0, result.returncode, result.stderr)
-        notes = self.repo / ".git/code-phase/run-notes.txt"
-        self.assertEqual("Keep  “x”\n", notes.read_text(encoding="utf-8"))
-
-    def test_note_from_launch_on_a_resume_drops_the_resume_word_plan_and_phase(self):
-        self.phase_start()
-        launch = self.skill_launch_record(f"resume {self.repo}/docs/plans/p.md 2 Rename the column.")
-        self.write_session_transcript([launch])
-
-        result = self.phase_start_with("--resume", "--note-from-launch")
-
-        self.assertEqual(0, result.returncode, result.stderr)
-        notes = (self.repo / ".git/code-phase/run-notes.txt").read_text(encoding="utf-8")
-        self.assertTrue(notes.endswith("Rename the column.\n"))
-        self.assertNotIn("p.md", notes)
-
-    def test_note_from_launch_on_a_resume_with_no_path_keeps_the_whole_feedback(self):
-        self.phase_start()
-        feedback = "use the old  API “v1”"
-        self.write_session_transcript([self.skill_launch_record(f"resume {feedback}")])
-
-        result = self.phase_start_with("--resume", "--note-from-launch")
-
-        self.assertEqual(0, result.returncode, result.stderr)
-        notes = (self.repo / ".git/code-phase/run-notes.txt").read_text(encoding="utf-8")
-        self.assertTrue(notes.endswith(feedback + "\n"))
-
-    def test_note_from_launch_for_another_repo_refuses_and_leaves_the_run_untouched(self):
-        self.phase_start()
-        run_folder = self.repo / ".git/code-phase"
-        notes = run_folder / "run-notes.txt"
-        notes.write_text("prior notes\n", encoding="utf-8")
-        start_before = (run_folder / "start.json").read_text(encoding="utf-8")
-        outside = self.home / "other-repo/docs/plans/p.md"
-        self.write_session_transcript([self.skill_launch_record(f"{outside} 1 Foreign note.")])
-
-        result = self.phase_start_with("--new-run", "--note-from-launch")
-
-        self.assertNotEqual(0, result.returncode)
-        self.assertEqual("prior notes\n", notes.read_text(encoding="utf-8"))
-        self.assertEqual(start_before, (run_folder / "start.json").read_text(encoding="utf-8"))
-        self.assertFalse((run_folder / "run-notes.prev.txt").exists())
 
     def test_a_stale_stop_file_is_renamed_to_stop_prev_replacing_an_older_one(self):
         run_folder = self.repo / ".git/code-phase"
