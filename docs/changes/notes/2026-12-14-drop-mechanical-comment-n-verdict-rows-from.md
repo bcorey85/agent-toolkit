@@ -6,12 +6,12 @@ description: "verifier_rows no longer turns ticket comments into required Commen
 generated: {"by": "antigravity/gemini-4-neon", "at": "2026-12-14T21:39:39-06:00"}
 seq: 4
 origin: "session-report"
-kind: "user-rule"
+kind: "fix"
 components: ["script/verifier-rows", "script/queue-ticket", "agent/plan-verifier"]
 evidence: ["session-report", "user-ruling"]
 watches: []
+test: "tests/scripts/test_verifier_rows_inputs.py::ResolveInputsTest.test_ticket_comments_do_not_become_required_labels"
 asked: "2026-12-14: user approved collapsing mechanical Comment #n and no-criterion checks in verifier_rows and plan-verifier"
-unmeasured: "user-ruled collapse removing mechanical Comment #n enforcement; no new judgment rule added"
 queue: "670"
 ---
 
