@@ -643,11 +643,11 @@ def ticked_close_pass(tick):
     plan = plan_format.plan_file_of(tick.plan)
     try:
         lines = plan.read_text(encoding="utf-8").splitlines()
-        phases = close_pass_boxes.close_pass_phases(lines, name=tick.plan)
+        boxes = close_pass_boxes.open_boxes_of_ticked_phase(lines, tick.phase, name=tick.plan)
     except (OSError, plan_format.PlanFormatError) as error:
         print(f"fork-review: cannot read the close pass in {tick.plan}: {error}", file=sys.stderr)
         return False
-    return any(phase["number"] == tick.phase and phase["done"] for phase in phases)
+    return boxes is not None
 
 
 def phase_base(repo, segment, check):
