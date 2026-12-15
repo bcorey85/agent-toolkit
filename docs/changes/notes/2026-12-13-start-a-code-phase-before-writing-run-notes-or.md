@@ -10,6 +10,7 @@ kind: "fix"
 components: ["script/phase-start", "script/coder-packet", "skill/code"]
 evidence: ["reproduction"]
 watches: []
+asked: "2026-12-15T17:02:00-06:00: The user ruled that PR 15 may land over the HOLD findings 2026-12-14-deterministic-run-notes-in-phase-start-py-and (script/phase-start, script/coder-packet) and 2026-12-15-a-ticket-scope-sibling-search-rule-in-the-coder (skill/code)."
 test: "tests/scripts/test_phase_start.py::PhaseStartTest.test_fresh_run_refuses_to_dispatch_with_the_previous_runs_instructions"
 ---
 
