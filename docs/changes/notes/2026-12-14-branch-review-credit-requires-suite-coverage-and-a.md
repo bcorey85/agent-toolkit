@@ -11,6 +11,7 @@ components: ["agent/review-loop"]
 evidence: ["census"]
 watches: []
 test: "tests/scripts/test_review_driver.py::ReviewDriverFailureClassesTest.test_branch_exit_cannot_credit_a_setting_skip_while_ci_is_queued"
+asked: "2026-12-14: The user asked to fix #665, including incorrect branch credit and the review label contract. The change does not add a per-function review list."
 queue: "665"
 ---
 
