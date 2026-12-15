@@ -32,6 +32,7 @@ import numstat
 import plan_format
 import review_findings_file
 import review_row_logger
+import reviewed_tree
 import script_utils
 import verifier_report
 from review_row_vocab import LEVEL_KEY, LEVELS, RESULT_NEEDS_CHANGES, RESULT_PASS, RULE_ID_KEY, RULE_ID_PATTERN
@@ -41,7 +42,6 @@ STATE_DIR_ENV = "TOOLKIT_STATE_DIR"
 STATE_FOLDER = "verifier-rows"
 PENDING_RECORD = "pending_record"
 VERIFIER_OUTPUT_FOLDER = "verify-output"
-NO_CRITERION = verifier_report.NO_CRITERION
 VERDICTS = verifier_report.VERDICTS
 VERDICT_SCHEMA = {
     "type": "object",
@@ -99,8 +99,7 @@ class CriteriaError(Exception):
 
 class CriteriaInputs(typing.NamedTuple):
     """What a plan-verifier run is given. `ticket` and `plan` are paths (None when absent); `labels` are the ticket
-    AC and comment labels; `ids` the criteria-file ids; `manual_count` the plan's open Manual Verification
-    items."""
+    AC labels; `ids` the criteria-file ids; `manual_count` the plan's open Manual Verification items."""
 
     mode: str
     ticket: str | None
@@ -282,8 +281,6 @@ def read_criteria(top, mode, ticket_path, plan_path):
     criteria_path = plan_folder.criteria
     entries, manual_entries = plan_folder.criteria_entries
     labelled = plan_folder.labelled_criteria()
-    if plan_folder.ticket_text is not None:
-        labelled = [*labelled, *plan_format.ticket_comments(plan_folder.ticket_text, str(ticket_path))]
     ids = []
     if criteria_path is not None:
         if not entries and not manual_entries:
@@ -384,11 +381,6 @@ def is_done_without_output(row):
     return is_agent_run and not str(row.get("evidence") or "").strip()
 
 
-def is_comment_row(row):
-    """True when the row's `item` starts with a ticket comment label (`Comment #2`)."""
-    return re.match(LEADING_MARKS + re.escape(plan_format.COMMENT_LABEL) + r"\d", str(row["item"])) is not None
-
-
 def line_number_and_text(value):
     """(the line number, "") for an integer or a range like 12-20, which keeps its first number; (0, the text) for a
     `line` that starts with no number, such as a test name."""
@@ -466,13 +458,6 @@ def normalized(rows, plan_rel):
             "file": str(row.get("file") or ""),
             "line": line,
         }
-        if row["verdict"] == NO_CRITERION and not is_comment_row(row):
-            raise CriteriaError(
-                f"row {index}: `{NO_CRITERION}` is only for a ticket comment that adds no AC "
-                f"(`item` starting `{plan_format.COMMENT_LABEL}n`); `{log_text(row['item'], 120)}` "
-                "needs another verdict (`overridden` with `signoff` for an item a recorded ruling "
-                "moved out of the lane)"
-            )
         if is_done_without_output(row):
             raise CriteriaError(
                 f"row {index}: the Agent-run item `{log_text(row['item'], 120)}` is marked done with "
@@ -564,6 +549,23 @@ def verdict_result(rows, not_applicable):
 def state_path(repo_name, branch):
     folder = pathlib.Path(os.environ.get(STATE_DIR_ENV) or pathlib.Path.home() / ".claude" / "state") / STATE_FOLDER
     return script_utils.state_file_path(folder, f"{repo_name}-{branch}", ".json")
+
+
+def credit_problem(repo):
+    """Only a completed verifier record for this branch and tree covers a criteria run."""
+    branch = branch_for_rows(repo)
+    if not branch.name:
+        return f"cannot verify criteria: {branch.problem}"
+    path = state_path(script_utils.repo_name(pathlib.Path(repo)), branch.name)
+    state = script_utils.read_json_object(path)
+    if PENDING_RECORD in state or not state.get("result"):
+        return "no completed criteria verdict; rerun plan-verifier"
+    if state["result"] not in (RESULT_PASS, RESULT_NA):
+        return f"criteria: {state['result']}"
+    tree = reviewed_tree.reviewed_fingerprint(repo)
+    if not tree or state.get("head") != script_utils.head_commit(repo) or state.get("tree") != tree[1]:
+        return "criteria verdict does not cover this tree; rerun plan-verifier"
+    return None
 
 
 def state_rows(rows):
@@ -699,12 +701,14 @@ def log_rows(repo, branch, base, inputs, rows, result, *, report_id=None):
     if branch is None:
         checkout_id = hashlib.sha256(str(pathlib.Path(repo).resolve()).encode()).hexdigest()
         path = path.parent / "unresolved" / f"{checkout_id}.json"
+    tree = reviewed_tree.reviewed_fingerprint(repo)
     identity = [report_id, repo_name, branch, head, base, result, rows]
     try:
         state, resuming = begin_record(path, identity)
         check_all(writes, repo)
         existing_ids = logged_row_ids(repo) if resuming else set()
         write_all(pending_report_writes(writes, state[PENDING_RECORD]["id"], existing_ids), repo)
+        state["tree"] = tree[1] if tree else None
         save_rows_state(path, state, head, rows, result, gaps)
     except (OSError, ValueError) as error:
         raise RowWriteError(f"could not update verifier state {path}: {error}") from error

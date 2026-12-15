@@ -167,8 +167,8 @@ End every reviewer prompt with:
 
 ```
 You are read-only: do NOT edit any files and do NOT dispatch subagents.
-Every finding carries file:line, class and rule_id under a Fix, Ask or Nit heading. Grade by ~/.claude/skills/_shared/severity-core.md and your pack (form core:M3, code:S1); the code-reviewer grades by the Rubric in its own instructions instead. Give no level: the rule sets it (M must-fix, S should-fix, N nit).
-rule_id: an ID that starts a `- ` line of severity-core.md or of your pack in ~/.claude/skills/_shared/severity-packs/; never invent one. A Fix takes an M or S rule, a Nit an N rule.
+Every finding carries file:line, class and rule_id under a Fix, Ask or Nit heading. The code-reviewer grades by its own Rubric. Other reviewers get the ladder and their pack with `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --rules <pack>` (docs: code, domain-language: core, test: test, smell: smell).
+Use a listed rule_id (examples: core:M3, code:S1). A Fix takes an M or S rule, a Nit an N rule. Give no level.
 class: one of bug, smell, duplication, complexity, plan-drift, test-gap, weak-assertion, security, perf, correctness, docs, other. test-gap and weak-assertion take a test: rule or core:M2.
 Before you hand back, check every finding in one call, with fix, ask or advisory for Fix, Ask or Nit, and correct your report until it exits 0:
 python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <fix|ask|advisory> <rule_id> <class> [--finding ...]
@@ -339,7 +339,7 @@ plan: <plan or none>
 decision log: <task dir>/03-decisions.md (when present; read for sign-offs)
 diff scope: base <base>; `git diff <base>` covers committed and uncommitted changes
 close check: <result, command and path to close-check.log>
-ticket labels: <Ticket #n per ticket criterion, ACn instead when the ticket lacks a criteria section; Comment #n per comment; omit without a ticket>
+ticket labels: <Ticket #n per ticket criterion, ACn instead when the ticket lacks a criteria section; omit without a ticket>
 criteria file ids: <each remaining id in acceptance-criteria.md>; one row per label or id, starting `item` with it
 run rules:
 - Beyond the plan's scoped verification, run only the file of a covering test the plan's commands do not run.
@@ -374,7 +374,7 @@ finding gets no row:
   WARNINGS|NEEDS CHANGES>`.
 - Each finding: `~/.claude/skills/review/log-review-finding kind=finding 'root=<repo>' lane=<lane> scope=<scope>
   iter=<round> gate=<reviewer> disposition=<fix|ask|nit> class=<class> 'file=<path>' line=<n>
-  actioned=<fixed|skipped_fp|ask|none> level=<level> rule_id=<rule_id>`, plus `source=round` on a fix.
+  actioned=<fixed|skipped_fp|ask|none> level=<must-fix|should-fix|nit> rule_id=<rule_id>`, plus `source=round` on a fix.
 - Each ruled ask: the same call again with `finding_id=<the id its ask row printed> actioned=ask
   ask_outcome=<accepted|rejected> ask_decided_by=<session|user>`.
 

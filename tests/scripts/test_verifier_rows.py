@@ -17,7 +17,6 @@ sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 import plan_format
 import verifier_rows
 from verifier_rows_fixture import (
-    COMMENTED_TICKET,
     FINDER,
     SPEC,
     TICKET,
@@ -186,29 +185,6 @@ class CheckedRowsTest(RowsBase):
 
         self.assertEqual(0, kept[0]["line"])
         self.assertIn("test_a_promise_passes", kept[0]["evidence"])
-
-    def test_no_criterion_on_a_ticket_criterion_stops(self):
-        rows = self.covering({**done_row("Ticket #1"), "verdict": "no-criterion"})
-
-        with self.assertRaises(verifier_rows.CriteriaError) as caught:
-            self.checked(rows)
-
-        self.assertIn("no-criterion", str(caught.exception))
-
-    def test_a_comment_that_adds_no_criterion_takes_no_criterion_and_is_not_a_gap(self):
-        self.task_dir(ticket=COMMENTED_TICKET, spec=None, criteria=None)
-        found = self.inputs()
-        rows = [
-            done_row("Ticket #1"),
-            done_row("Ticket #2"),
-            done_row("Ticket #3"),
-            done_row("Comment #1"),
-            {**done_row("Comment #2"), "verdict": "no-criterion"},
-        ]
-
-        kept, _ = verifier_rows.checked_rows(self.reply(rows), found, None)
-
-        self.assertEqual([], [row for row in kept if verifier_rows.is_gap(row)])
 
     def test_a_done_agent_run_row_with_no_output_stops_naming_the_item(self):
         rows = self.covering({**done_row("x"), "item": "**Agent-run**: time the import", "evidence": ""})
