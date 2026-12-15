@@ -503,15 +503,6 @@
             "async": true
           }
         ]
-      },
-      {
-        "matcher": "code-fork",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh ~/.claude/scripts/tools/hook-python ~/.claude/scripts/gates/fork_stop_check.py"
-          }
-        ]
       }
     ],
     "Stop": [
