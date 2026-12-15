@@ -7,7 +7,7 @@ generated: {"by": "pi/gpt-6.3-astra", "at": "2026-12-15T00:09:40-06:00"}
 seq: 1
 origin: "session-report"
 kind: "fix"
-components: ["agent/plan-verifier", "skill/close-branch"]
+components: ["script/verifier-rows"]
 evidence: ["census"]
 watches: []
 test: "tests/scripts/test_verifier_rows.py::RecordVerbTest.test_done_rerun_appends_a_fixed_outcome_for_the_original_finding"
