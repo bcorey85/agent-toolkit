@@ -159,5 +159,10 @@
   "statusLine": {
     "type": "command",
     "command": "bash ~/.gemini/statusline.sh"
-  }
+  },
+  "usageIndicators": [
+    "context",
+    "quota",
+    "reset"
+  ]
 }
