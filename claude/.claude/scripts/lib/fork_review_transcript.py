@@ -13,7 +13,6 @@ import re
 import sys
 from typing import NamedTuple
 
-import code_run_folder
 import loop_transcript
 import script_utils
 import stored_result
@@ -22,7 +21,6 @@ from code_run_names import (
     AFTER_CODER_VERB,
     FULL_CHECK_SCRIPT,
     NO_REPORT,
-    PHASE_BASE_FILE,
     PHASE_CHANGE_FILE_SCRIPT,
     PHASE_SCRIPT,
     PHASE_START_SCRIPT,
@@ -39,8 +37,7 @@ from code_run_names import (
 from fork_review_commands import (
     TargetedCheck,
     call_path,
-    is_incomplete_stop_text,
-    is_run_folder_stop,
+    is_incomplete_stop_write,
     names_unread_script_call,
     phase_start_details,
     placed_script_calls,
@@ -61,22 +58,17 @@ class Tick(NamedTuple):
     phase: str | None
 
 
-class Stop(NamedTuple):
-    path: str
-    text: str
-
-
 @dataclasses.dataclass
 class Segment:
     """One phase of the run. coder_line is the line of the first coder dispatch, None when the phase dispatched none.
-    Every *_lines field holds transcript line numbers, oldest first. phase is the <N> of a `phase_start.py --phase`
+    Every *_lines field holds transcript line numbers, oldest first; stop_lines holds only the stops written since the
+    last coder dispatch or successful tick. phase is the <N> of a `phase_start.py --phase`
     call, and repo the folder the phase's calls ran in."""
 
     coder_line: int | None = None
     review_start_lines: list = dataclasses.field(default_factory=list)
     review_wait_lines: list = dataclasses.field(default_factory=list)
-    started: bool = False
-    stop: Stop | None = None
+    stop_lines: list = dataclasses.field(default_factory=list)
     phase: str | None = None
     plan: str | None = None
     repo: str | None = None
@@ -93,7 +85,6 @@ class Pending(NamedTuple):
 
     segment: Segment
     kind: str
-    stop: Stop | None = None
 
 
 class ForkReview(NamedTuple):
@@ -123,27 +114,6 @@ def full_output(record, preview):
     except OSError as error:
         print(f"fork-review: cannot read the stored result {stored_path}: {error}", file=sys.stderr)
         return preview
-
-
-def printed_phase_base(repo, record, block):
-    """A later command in the same Bash call can fail after phase_start saved and printed the base."""
-    folder = code_run_folder.phase_dir_or_none(repo) if repo else None
-    if not folder:
-        return False
-    try:
-        base = (folder / PHASE_BASE_FILE).read_text().strip()
-    except FileNotFoundError:
-        return False
-    except (OSError, UnicodeError) as error:
-        print(f"fork-review: cannot check the phase base in {folder}: {error}", file=sys.stderr)
-        return False
-    preview = loop_transcript.text_of(block.get("content"))
-    return bool(base) and base in full_output(record, preview).splitlines()
-
-
-def incomplete_stop_saved(segment):
-    """Whether the phase's last saved report, written after its last coder dispatch, says it did not end."""
-    return segment.stop is not None and is_incomplete_stop_text(segment.stop.text)
 
 
 def after(lines, line_number):
@@ -194,7 +164,7 @@ def segment_reviewed(segment):
         return True
     if after(segment.unread_call_lines, segment.coder_line):
         return False
-    if incomplete_stop_saved(segment) or driver_reviewed(segment):
+    if after(segment.stop_lines, segment.coder_line) or driver_reviewed(segment):
         return True
     return loop_finished(segment)
 
@@ -235,13 +205,8 @@ class ForkReader:
             self.read_bash_call(line_number, record, call_id, tool_input.get("command"))
         elif name == "Agent":
             self.read_agent_call(line_number, call_id, tool_input)
-        elif name == "Write":
-            path = tool_input.get("file_path")
-            text = tool_input.get("content")
-            segment = self.segments[-1]
-            if isinstance(path, str) and is_run_folder_stop(path, segment) and isinstance(text, str):
-                segment.stop = None
-                self.pending[call_id] = Pending(segment, "stop", Stop(path, text))
+        elif name == "Write" and is_incomplete_stop_write(tool_input):
+            self.pending[call_id] = Pending(self.segments[-1], "stop")
 
     def read_bash_call(self, line_number, record, call_id, command):
         if not isinstance(command, str):
@@ -264,7 +229,6 @@ class ForkReader:
             segment.phase = phase or segment.phase
             segment.plan = call_path(folder, plan) or segment.plan
             segment.repo = folder or segment.repo
-            self.pending[call_id] = Pending(segment, "start")
         if starts_review(command):
             segment.review_start_lines.append(line_number)
             segment.review_wait_lines.append(line_number)
@@ -310,10 +274,11 @@ class ForkReader:
             return
         if subagent_type == TEST_REVIEWER_AGENT_TYPE:
             self.pending[call_id] = Pending(segment, "test_reviewer")
-        if script_utils.CODERS.match(subagent_type):
-            segment.stop = None
-            if segment.coder_line is None:
-                segment.coder_line = line_number
+        if not script_utils.CODERS.match(subagent_type):
+            return
+        segment.stop_lines.clear()
+        if segment.coder_line is None:
+            segment.coder_line = line_number
 
     def read_result(self, line_number, record, block):
         call_id = block.get("tool_use_id")
@@ -332,11 +297,8 @@ class ForkReader:
         if pending.kind == "after_coder":
             preview = loop_transcript.text_of(block.get("content"))
             self.take_after_coder_output(segment, line_number, full_output(record, preview))
-        elif pending.kind == "start" and (not is_error or printed_phase_base(segment.repo, record, block)):
-            segment.started = True
-            segment.stop = None
         elif pending.kind == "stop" and not is_error:
-            segment.stop = pending.stop
+            segment.stop_lines.append(line_number)
         elif pending.kind == "test_reviewer" and not is_error:
             self.take_test_reviewer_result(segment, line_number, loop_transcript.text_of(block.get("content")))
 
@@ -363,8 +325,8 @@ class ForkReader:
         for end in ends:
             if isinstance(end, Tick):
                 if not is_error:
-                    segment.stop = None
                     segment.ticks.append(end)
+                    segment.stop_lines.clear()
             else:
                 segment.pending_check_lines.discard(end.line)
                 segment.checks.append(dataclasses.replace(end, finished=timestamp, failed=is_error))

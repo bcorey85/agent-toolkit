@@ -2,15 +2,13 @@
 before the phase ended with an explicit incomplete stop.
 
 `missing_review_reason` returns REASON with what is missing, or None; `review_gaps` returns the list of what is
-missing. `missing_stop_reason_for_hook` returns what a reviewed run still owes: a saved report in its stop file.
-A phase counts as reviewed on a finished review or an incomplete stop, read from the code-fork's own
+missing. A phase counts as reviewed on a finished review or an incomplete stop, read from the code-fork's own
 transcript (`lib/fork_review_transcript.py`, over `lib/fork_review_commands.py`); the last phase's work tree is read
 too. A shell-expanded base comes from the verified targeted receipt of the call, not from a shell parser placeholder.
 It fails open on the transcript: one that is missing, unreadable or another agent's is never judged. It fails closed
 on a call of phase_start.py, plan_edit.py or full_check.py that cannot be read as bash: the phase is not reviewed.
-gates/turn_end_gate.py (SubagentStop) and code/coder_gate.py `hook` (SubagentHandback) call `missing_review_reason`,
-and neither checks the event name here; gates/fork_stop_check.py (SubagentStop, matcher code-fork) calls
-`missing_stop_reason_for_hook`."""
+gates/turn_end_gate.py (SubagentStop) and code/coder_gate.py `hook` (SubagentHandback) call it, and neither checks
+the event name here."""
 
 import os
 import pathlib
@@ -32,7 +30,6 @@ from fork_review_transcript import (
     ForkReview,
     after,
     driver_reviewed,
-    incomplete_stop_saved,
     last_phase_check,
     loop_finished,
     phase_ticks,
@@ -185,7 +182,7 @@ def last_segment_gaps(segment):
             "a call of phase_start.py, plan_edit.py or full_check.py after the coder cannot be read as bash, so "
             "the phase's end is unknown"
         ]
-    if incomplete_stop_saved(segment) or driver_reviewed(segment):
+    if after(segment.stop_lines, segment.coder_line) or driver_reviewed(segment):
         return []
     repo = script_utils.repo_root(segment.repo) if segment.repo else None
     gaps = transcript_gaps(segment, repo)
@@ -255,27 +252,9 @@ def read_hook_fork(hook):
     return HookFork(transcript_path, result)
 
 
-def missing_stop_reason(segment):
-    """A review can finish without saving the report that /code resume will need."""
-    if not segment.started:
-        return None
-    saved = segment.stop
-    if saved and saved.text.strip():
-        stop = pathlib.Path(saved.path)
-        try:
-            if stop.read_text().strip() == saved.text.strip():
-                return None
-        except (OSError, UnicodeError) as error:
-            return f"Cannot read this run's {stop}: {error}. Restore the current report before handing back."
-    return (
-        "Save this run's report with Write to <run folder>/stop.md before handing back. "
-        "Keep pending decisions and the resume line. Do not repeat the work or reuse the previous stop."
-    )
-
-
-def code_run_fork(hook):
-    """The HookFork of the hook's agent when it is a code-fork running /code, else None; an unreadable transcript is
-    reported on stderr and judged as none."""
+def missing_review_reason(hook):
+    """REASON and what is missing when the hook's agent is a code-fork that dispatched a coder for a phase and shows
+    neither a finished review of it nor an incomplete stop, else None. It does not check the event name."""
     try:
         fork = read_hook_fork(hook)
     except OSError as error:
@@ -283,27 +262,7 @@ def code_run_fork(hook):
         return None
     if fork is None or not fork.review.is_code_run:
         return None
-    return fork
-
-
-def missing_review_reason(hook):
-    """What this /code fork still owes for its phases: a finished review or an explicit incomplete stop, or None.
-    Both handback hooks call this; neither can attest to delivery outside the fork."""
-    fork = code_run_fork(hook)
-    if fork is None:
-        return None
     gaps = review_gaps(fork.review)
-    if gaps:
-        return f"{REASON} Missing: {'; '.join(gaps)}."
-    return None
-
-
-def missing_stop_reason_for_hook(hook):
-    """The missing_stop_reason of a /code fork's last segment, or None. None too while review gaps remain: the
-    turn-end gate blocks that stop for review first."""
-    fork = code_run_fork(hook)
-    if fork is None:
+    if not gaps:
         return None
-    if review_gaps(fork.review):
-        return None
-    return missing_stop_reason(fork.review.segments[-1])
+    return f"{REASON} Missing: {'; '.join(gaps)}."

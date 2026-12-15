@@ -1,6 +1,6 @@
 ---
 name: code
-description: Dispatch a coder subagent for implementation, then auto-run `/review`. Use for "implement/build/add X" when the task is well-defined or a plan file exists; features needing design decisions go to /eng-spec first. If no run started, relay the fork's reply instead of reading a prior stop. When it hands back, read the stop file `<run folder>/stop.md` (`git rev-parse --path-format=absolute --git-path code-phase` names the folder) and say it word for word, making no other tool call. No current stop? Relay the fork's reply as unsaved; never resume from an older stop. In a lane reporting to a named session, send that session the result or blocker and stop path instead. Report failed delivery. When the user replies, run the stop's `To go on:` line with their reply as its feedback. To cancel a running /code code-fork, SendMessage it `stop` and wait for its stop; TaskStop the code-fork only after that stop names every agent it dispatched as stopped. /code's loop only.
+description: Dispatch a coder subagent for implementation, then auto-run `/review`. Use for "implement/build/add X" when the task is well-defined or a plan file exists; features needing design decisions go to /eng-spec first. When it hands back, read the stop file `<run folder>/stop.md` (`git rev-parse --path-format=absolute --git-path code-phase` names the folder) and say it word for word, making no other tool call. When the user replies, run the stop's `To go on:` line with their reply as its feedback. To cancel a running /code code-fork, SendMessage it `stop` and wait for its stop; TaskStop the code-fork only after that stop names every agent it dispatched as stopped. /code's loop only.
 context: fork
 agent: code-fork
 model: sonnet
@@ -161,7 +161,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
 
    d. **Review.** Run the review loop in `~/.claude/skills/_shared/review-loop.md` with `<repo>` the repo root, `<base>` the sha in `<run folder>/phase-base`, `<scope>` `phase`, the plan and `<N>`, and the run notes in `<run folder>/run-notes.txt` as notes. Its lane is `eng-spec` for an eng-spec plan, else `code`. Pass any held work and unresolved gate checks as caller notes, not user rulings. Make no edit in the repo until it ends.
 
-   e. **Route its result.** Carry implementation holds and unresolved gate results into any STOP below. For each applied finding check the final diff against `phase-base`, staged changes and new files included. Report landed or not landed with the evidence in the stop. Keep reversals and unverified fixes open.
+   e. **Route its result.** Carry implementation holds and unresolved gate results into any STOP below.
       - `action: ask` → STOP. Put each ask (`id`, `file:line`, `title`, `detail`) plus `failed_check`, any blocker and nonempty `strays` in `<run folder>/stop.md` for the user to rule; never rule a user-handed ask yourself.
       - After a valid review resume with no pending review ask, if only newly authorized implementation work blocks a check, return to step 3 for that work. Keep the failure open until a covering recheck passes.
       - A blocker, a failing check, or an open finding → STOP: the phase does not end; name each reason, the open findings and each `strays` line that is not `none`.

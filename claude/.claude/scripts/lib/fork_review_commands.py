@@ -1,15 +1,14 @@
 """fork_review_commands.py: bash command and stop-file parsing for code-fork transcripts.
 
 Parses code-fork Bash calls (`phase_start.py`, `plan_edit.py`, `full_check.py --targeted`, `review_driver.py`,
-`code_wait.py`) with `cd` directory tracking and shell-assignment expansion, and classifies Write calls to
-`<run folder>/stop.md`. Consumed by `lib/fork_review_transcript.py` and `lib/fork_review.py`."""
+`code_wait.py`) with `cd` directory tracking and shell-assignment expansion, and classifies incomplete-stop Write
+calls to `<run folder>/stop.md`. Consumed by `lib/fork_review_transcript.py` and `lib/fork_review.py`."""
 
 import dataclasses
 import os
 import pathlib
 import re
 
-import code_run_folder
 from bash_ast import read_command, unquote_word
 from code_run_names import (
     FULL_CHECK_SCRIPT,
@@ -64,14 +63,11 @@ def starts_review(command):
     return any(call[:1] == [WAIT_REVIEW_VERB] and review_start_flags(call[1:]) is not None for call in wait_calls)
 
 
-def is_run_folder_stop(file_path, segment):
-    """Use git's own path for a started phase, including worktrees of a bare repo."""
-    path = pathlib.Path(file_path)
+def is_run_folder_stop(file_path):
+    """Whether a path is the stop file of a /code run folder: `stop.md` in a `code-phase` folder inside a git dir."""
+    path = pathlib.PurePath(file_path)
     if path.name != STOP_FILE or path.parent.name != RUN_FOLDER_NAME:
         return False
-    if segment.started:
-        folder = code_run_folder.phase_dir_or_none(segment.repo) if segment.repo else None
-        return folder is not None and path.parent.resolve() == folder.resolve()
     return ".git" in path.parts[:-2]
 
 
@@ -83,6 +79,12 @@ def is_incomplete_stop_text(text):
         return False
     reason_lines = [line for line in text.splitlines() if line.strip() and not RESUME_LINE.match(line)]
     return bool(reason_lines)
+
+
+def is_incomplete_stop_write(tool_input):
+    """Whether a Write call's input writes an incomplete stop to a run folder's stop file."""
+    file_path = str(tool_input.get("file_path") or "")
+    return is_run_folder_stop(file_path) and is_incomplete_stop_text(tool_input.get("content"))
 
 
 def option_value(words, option):
