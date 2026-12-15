@@ -73,7 +73,7 @@ To opt in on your own machine: add `export CLAUDE_TOOLKIT_TELEMETRY=1` to `~/.zs
 
 ```
 /triage → /eng-spec → /clear → /code (per phase: read queue → stage → /commit)
-        → /close-branch → /commit → PR → /adr <plan folder> → adr_flow.py status <plan folder>
+        → /close-branch → read diff → commit & PR → /adr <plan folder>
 ```
 
 Small work skips the spec: `/triage` routes XS–M tickets directly to `/code`.
@@ -136,13 +136,11 @@ With the suites-on-GitHub setting on, a lone plain `git push` to `origin` of a l
 that fixes their blocking findings, then the review loop in `skills/_shared/review-loop.md` over the whole branch
 (review rounds, full check, credit and plan-verifier verdicts), then the recap sheet.
 
-Read the residue queue, stage it, then `/commit`.
+Read the residue queue and run the smoke checklist, then reply to let `/close-branch` commit, push, open the PR (if none exists), and run `/adr <plan folder>`.
 
 ### 5. The PR, then `/adr`
 
-Open the PR yourself. Then `/adr <plan folder>` collapses the task directory
-into a decision record; `/commit` lands it on the open PR's branch. Run
-`adr_flow.py status <plan folder>`: `adr: done` ends the branch.
+`/adr <plan folder>` collapses the task directory into a decision record and deletes the plan folder (or deletes the plan folder via `adr_flow.py finish --no-adr` when there is no design decision), then commits and pushes that cleanup on the PR branch.
 
 ### After merge
 
