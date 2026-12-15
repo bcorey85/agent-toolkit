@@ -155,21 +155,34 @@ OUTWARD_STEP = re.compile(
 OPENING_QUESTION = re.compile(r"\A(?:" + PERMISSION_QUESTION.pattern + r")\Z", re.IGNORECASE)
 CHOICE_SEPARATOR = re.compile(r"(?:\s|,)or\s+", re.IGNORECASE)
 REPEATED_OFFER = re.compile(rf"(?:{OFFER_OPENING})\b\s*", re.IGNORECASE)
+LEADING_MODIFIER = re.compile(r"(?:just|simply)\s+", re.IGNORECASE)
+UNCHANGED_STATE = (
+    r"(?:as[- ]is|alone|unchanged|untouched|be"
+    r"|(?:as|how|the\s+way)\s+(?:it|they|things?)\s+(?:[\w-]+\s+){0,2}(?:is|are|stands?))"
+)
+APOSTROPHE = "['\u2019]"
+TIME_QUALIFIER = r"(?:\s+(?:(?:right\s+)?now|currently|today|for\s+now))?"
 NO_ACTION = re.compile(
-    r"(?:just\s+)?(?:not\b|do\s+(?:not|nothing)\b|skip\s+it\b|"
-    r"(?:leave|keep)\b.*\b(?:as[- ]is|as\s+it\s+is|alone|unchanged)$)",
+    rf"(?:not\b|do(?:n{APOSTROPHE}t|\s+(?:not|nothing))\b|skip(?:\s+(?:it|that|this|them)\b|$)"
+    rf"|(?:leave|keep)(?:\s+(?:it|them|this|that|things?)|\b.*\b{UNCHANGED_STATE}){TIME_QUALIFIER}$)",
     re.IGNORECASE,
 )
 COMPLEMENT_PREPOSITION = r"in|on|at|by|with|from|into|for|to|under|over|through"
 CLAUSE_INTRODUCER = r"how|what|where|when|why|whether"
 EMBEDDED_CLAUSE = re.compile(rf"\b(?:{CLAUSE_INTRODUCER}|if|that)\b", re.IGNORECASE)
-BARE_CHANGE_ACTION = re.compile(r"change\s+[\w-]+\s+[\w-]+$", re.IGNORECASE)
-# Approximate a second action by matching a word with an object, clause or prepositional complement.
+BARE_ACTION_VERB = (
+    r"add|adjust|allow|change|combine|convert|defer|disable|drop|enable|enforce|extract|ignore|keep|leave|"
+    r"modify|move|normalize|rebuild|refactor|regenerate|relax|remove|rename|replace|reuse|rewrite|swap|"
+    r"switch|tighten|try|update|use|validate|widen|wrap"
+)
+# Approximate a second action: a word with a complement (object, clause, preposition, quoted value),
+# or a bare action verb with an unintroduced object (`change formats`, `change input formats`).
 ACTION_WITH_COMPLEMENT = re.compile(
     rf"(?!(?:is|are|was|were|can|could|will|would|{COMPLEMENT_PREPOSITION})\b)[\w-]+\s+"
-    rf"(?:(?:the|a|an|both|all|this|that|it|them|{CLAUSE_INTRODUCER}|{COMPLEMENT_PREPOSITION})\b|<value>)",
+    rf"(?:(?:the|a|an|both|all|this|that|it|them|my|your|our|its|their|{CLAUSE_INTRODUCER}|{COMPLEMENT_PREPOSITION})\b|<value>)",
     re.IGNORECASE,
 )
+BARE_OBJECT_ACTION = re.compile(rf"(?:{BARE_ACTION_VERB})\s+[\w-]+", re.IGNORECASE)
 CHOICE_VALUE = r"(?:[A-Z][A-Z0-9_+-]+|<value>)"
 LEFT_VALUE = re.compile(rf"(?<!\S){CHOICE_VALUE}$")
 RIGHT_VALUE = re.compile(rf"{CHOICE_VALUE}(?=$|\s+(?i:as|for|in|to|with)\b)")
@@ -242,6 +255,13 @@ def reserved_by_repo(asked_step, cwd):
     return False
 
 
+def is_second_action(first_action, alternative):
+    """Whether an `or` alternative names a distinct action rather than a noun modifier or embedded clause."""
+    if ACTION_WITH_COMPLEMENT.match(alternative):
+        return True
+    return bool(BARE_OBJECT_ACTION.match(alternative) and not EMBEDDED_CLAUSE.search(first_action))
+
+
 def offers_choice(asked_step):
     """Look for an alternative outside complete, single-line backtick or double-quoted spans."""
     masked = QUOTED_SPAN.sub(" <value> ", asked_step)
@@ -251,12 +271,11 @@ def offers_choice(asked_step):
         opening = REPEATED_OFFER.match(alternative)
         if opening:
             alternative = alternative[opening.end() :]
+        alternative = LEADING_MODIFIER.sub("", alternative, count=1)
         if not alternative or NO_ACTION.match(alternative):
             continue
-        if opening or ACTION_WITH_COMPLEMENT.match(alternative):
-            return True
         first_action = question[: separator.start()].rstrip()
-        if BARE_CHANGE_ACTION.fullmatch(alternative) and not EMBEDDED_CLAUSE.search(first_action):
+        if opening or is_second_action(first_action, alternative):
             return True
         if RIGHT_VALUE.match(alternative) and LEFT_VALUE.search(first_action):
             return True
