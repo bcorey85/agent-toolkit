@@ -61,7 +61,8 @@ class Tick(NamedTuple):
 @dataclasses.dataclass
 class Segment:
     """One phase of the run. coder_line is the line of the first coder dispatch, None when the phase dispatched none.
-    Every *_lines field holds transcript line numbers, oldest first. phase is the <N> of a `phase_start.py --phase`
+    Every *_lines field holds transcript line numbers, oldest first; stop_lines holds only the stops written since the
+    last coder dispatch or successful tick. phase is the <N> of a `phase_start.py --phase`
     call, and repo the folder the phase's calls ran in."""
 
     coder_line: int | None = None
@@ -273,7 +274,10 @@ class ForkReader:
             return
         if subagent_type == TEST_REVIEWER_AGENT_TYPE:
             self.pending[call_id] = Pending(segment, "test_reviewer")
-        if segment.coder_line is None and script_utils.CODERS.match(subagent_type):
+        if not script_utils.CODERS.match(subagent_type):
+            return
+        segment.stop_lines.clear()
+        if segment.coder_line is None:
             segment.coder_line = line_number
 
     def read_result(self, line_number, record, block):
@@ -322,6 +326,7 @@ class ForkReader:
             if isinstance(end, Tick):
                 if not is_error:
                     segment.ticks.append(end)
+                    segment.stop_lines.clear()
             else:
                 segment.pending_check_lines.discard(end.line)
                 segment.checks.append(dataclasses.replace(end, finished=timestamp, failed=is_error))

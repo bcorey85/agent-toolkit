@@ -41,6 +41,7 @@ import coder_report
 import harness_call
 import review_core
 import review_loop_plan
+import run_notes_owner
 import script_utils
 from code_run_names import AFTER_CODER_VERB, DRIVER_FLAGS_MARK, PHASE_START_VERB, REVIEW_RUNS_LINE
 from loop_credit import CLOSE_CHECK_REQUIRED
@@ -56,7 +57,6 @@ START_FLAGS = ("--new-run", "--resume")
 GATE_EVIDENCE_FLAG = "--gate-evidence"
 PHASE_FILE = "phase.json"
 PROGRESS_FILE = "after-coder.json"
-RUN_NOTES_FILE = "run-notes.txt"
 REVIEW_FLAGS = ("--harness", "claude", "--full-check", "--max-rounds", "2", "--rule-asks", "--scope", SCOPE_PHASE)
 # A call with fewer seconds left than this ends before the coder gate's checks, which can run long and must finish
 # before the call deadline.
@@ -241,8 +241,8 @@ def review_flags(folder, phase_record, extra_flags):
         if pathlib.Path(plan).name == SPEC_FILE_NAME:
             lane = "eng-spec"
     flags += ["--lane", lane]
-    notes = folder / RUN_NOTES_FILE
-    if notes.is_file() and "--notes-file" not in extra_flags:
+    notes = run_notes_owner.owned_notes_path(folder)
+    if notes is not None and "--notes-file" not in extra_flags:
         flags += ["--notes-file", str(notes)]
     return [*flags, *extra_flags]
 

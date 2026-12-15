@@ -1,5 +1,4 @@
-"""Tests for phase_start.py, the record of the tree a /code phase starts from, and the held files code_review_start.py
-reads from it. Set PHASE_START_SCRIPT to run against another copy."""
+"""Tests for phase_start.py, the record of the tree a /code phase starts from."""
 
 import contextlib
 import importlib.util
@@ -9,25 +8,11 @@ import os
 import pathlib
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest import mock
 
 import edit_transcripts
-import toolkit_paths
-
-PHASE_START = pathlib.Path(os.environ.get("PHASE_START_SCRIPT") or toolkit_paths.CODE_DIR / "phase_start.py")
-REVIEW_START = PHASE_START.parent / "code_review_start.py"
-ENV = {**os.environ, "CLAUDE_CODE_SESSION_ID": "test-session"}
-
-
-def git(repo, *args):
-    return subprocess.run(
-        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
+from phase_start_test_support import ENV, PHASE_START, PhaseStartFixture, git
 
 
 def held_by_rows(header_lines):
@@ -36,45 +21,7 @@ def held_by_rows(header_lines):
     return json.loads(held_by_line.removeprefix("held-by: "))
 
 
-class PhaseStartTest(unittest.TestCase):
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        scratch = pathlib.Path(folder.name).resolve()
-        self.repo = scratch / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-q")
-        for name in ("mine.py", "theirs.py", "shared.py"):
-            (self.repo / name).write_text(f"# {name}\n")
-        git(self.repo, "add", ".")
-        git(self.repo, "commit", "-q", "-m", "base")
-        self.home = scratch / "home"
-        self.home.mkdir()
-        self.config_dir = scratch / "config"
-        (self.config_dir / "sessions").mkdir(parents=True)
-        self.handoff = scratch / "handoff.txt"
-        self.handoff.write_text("  files:\n    - path: mine.py\n      why: the phase change\n")
-
-    def phase_start(self):
-        return self.phase_start_with()
-
-    def phase_start_with(self, *flags, session_id="test-session"):
-        environment = {
-            **ENV,
-            "XDG_STATE_HOME": str(self.home / "state"),
-            "HOME": str(self.home),
-            "CLAUDE_CONFIG_DIR": str(self.config_dir),
-            "CLAUDE_CODE_SESSION_ID": session_id,
-        }
-        return subprocess.run(
-            [sys.executable, str(PHASE_START), *flags],
-            cwd=self.repo,
-            capture_output=True,
-            text=True,
-            check=False,
-            env=environment,
-        )
-
+class PhaseStartTest(PhaseStartFixture):
     def write_lane(self, reports_to):
         """A lane file whose worktree is the repo, reporting to `reports_to`, under a temp XDG state folder."""
         lanes = self.home / "state" / "herdr-lanes"
@@ -389,6 +336,18 @@ class PhaseStartTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stdout.strip(), started_from)
         self.assertEqual(json.loads((self.repo / ".git/code-phase/start.json").read_text())["head"], started_from)
+
+    def test_resume_after_the_phase_was_committed_writes_the_printed_base_to_phase_base(self):
+        started_from = self.phase_start().stdout.strip()
+        (self.repo / "mine.py").write_text("# the phase's change\n")
+        git(self.repo, "commit", "-q", "-am", "the phase, committed by the user")
+
+        done = self.phase_start_with("--resume")
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        phase_base = (self.repo / ".git/code-phase/phase-base").read_text()
+        self.assertEqual(started_from + "\n", phase_base)
+        self.assertNotEqual(git(self.repo, "rev-parse", "HEAD"), started_from)
 
     def commit_plan(self, first_mark, message, second_mark=" "):
         """Commit a plan file with its phases marked `first_mark` and `second_mark` ("x" ticks one)."""

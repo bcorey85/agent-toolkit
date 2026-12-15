@@ -177,6 +177,28 @@ class ForkReviewGateTests(unittest.TestCase):
 
         self.assert_sent_back(self.run_gate())
 
+    def test_incomplete_stop_followed_by_another_coder_is_sent_back(self):
+        self.write_records(
+            ft.skill_record(), ft.coder_record(), *ft.stop_write_records(), ft.coder_record(), ft.text_record()
+        )
+
+        self.assert_sent_back(self.run_gate())
+
+    def test_incomplete_stop_followed_by_a_tick_is_sent_back(self):
+        tick = ft.tool_record(
+            "Bash", {"command": "python3 ~/.claude/scripts/code/plan_edit.py tick plan.md 1"}, "toolu_tick"
+        )
+        self.write_records(
+            ft.skill_record(),
+            ft.coder_record(),
+            *ft.stop_write_records(),
+            tick,
+            ft.result_record("toolu_tick", "ticked"),
+            ft.text_record(),
+        )
+
+        self.assert_sent_back(self.run_gate())
+
     def test_stale_run_folder_with_review_out_and_stop_md_is_sent_back(self):
         run_folder = self.root / ".git" / "code-phase"
         run_folder.mkdir(parents=True)
