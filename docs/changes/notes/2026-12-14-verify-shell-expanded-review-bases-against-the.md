@@ -12,6 +12,7 @@ evidence: ["reproduction"]
 watches: []
 test: ""
 queue: "666"
+asked: "2026-12-14: The user approved implementing, verifying and merging the #666 handback and permission fixes."
 ---
 
 ## Change
