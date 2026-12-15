@@ -11,7 +11,7 @@ components: ["agent/review-loop"]
 evidence: ["census"]
 watches: []
 test: "tests/scripts/test_plan_edit.py::PlanEditAndRelayCountsTests.test_tick_accepts_phase_whose_only_test_failure_already_fails_on_base"
-proof: ["2026-12-14: full_check.py --targeted on a scratch repo whose only test already failed on base printed pre-existing failure: e80dbe881a6614a887eebafd75f82bcb25337969 and exited 0; with the head assertion changed it exited 1 naming FAIL: test_value (test_app.AppTest.test_value), and record-phase exited 1."]
+proof: ["2026-12-14: full_check.py --targeted on a scratch repo whose only test already failed on base printed pre-existing failure: e80dbe881a6614a887eebafd75f82bcb25337969 and exited 0; with the head assertion changed it exited 1 naming FAIL: test_value (test_app.AppTest.test_value), and record-phase exited 1.", "2026-12-14: on a scratch repo, a code-fork stop.md Write repeating stop.prev.md's To go on: line after phase_start.py --resume with nothing changed was denied with the repeat text; the same Write with a Repeat stop: run X line passed on its first try; resuming that stop with no change exited 3 and left stop.md in place; after new run-notes text the resume exited 0."]
 queue: "660"
 ---
 
