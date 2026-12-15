@@ -2,13 +2,15 @@
 before the phase ended with an explicit incomplete stop.
 
 `missing_review_reason` returns REASON with what is missing, or None; `review_gaps` returns the list of what is
-missing. A phase counts as reviewed on a finished review or an incomplete stop, read from the code-fork's own
+missing. `missing_stop_reason_for_hook` returns what a reviewed run still owes: a saved report in its stop file.
+A phase counts as reviewed on a finished review or an incomplete stop, read from the code-fork's own
 transcript (`lib/fork_review_transcript.py`, over `lib/fork_review_commands.py`); the last phase's work tree is read
 too. A shell-expanded base comes from the verified targeted receipt of the call, not from a shell parser placeholder.
 It fails open on the transcript: one that is missing, unreadable or another agent's is never judged. It fails closed
 on a call of phase_start.py, plan_edit.py or full_check.py that cannot be read as bash: the phase is not reviewed.
-gates/turn_end_gate.py (SubagentStop) and code/coder_gate.py `hook` (SubagentHandback) call it, and neither checks
-the event name here."""
+gates/turn_end_gate.py (SubagentStop) and code/coder_gate.py `hook` (SubagentHandback) call `missing_review_reason`,
+and neither checks the event name here; gates/fork_stop_check.py (SubagentStop, matcher code-fork) calls
+`missing_stop_reason_for_hook`."""
 
 import os
 import pathlib
@@ -271,9 +273,9 @@ def missing_stop_reason(segment):
     )
 
 
-def missing_review_reason(hook):
-    """What this /code fork still owes: review or an explicit incomplete stop, then a recoverable report.
-    Both handback hooks call this; neither can attest to delivery outside the fork."""
+def code_run_fork(hook):
+    """The HookFork of the hook's agent when it is a code-fork running /code, else None; an unreadable transcript is
+    reported on stderr and judged as none."""
     try:
         fork = read_hook_fork(hook)
     except OSError as error:
@@ -281,7 +283,27 @@ def missing_review_reason(hook):
         return None
     if fork is None or not fork.review.is_code_run:
         return None
+    return fork
+
+
+def missing_review_reason(hook):
+    """What this /code fork still owes for its phases: a finished review or an explicit incomplete stop, or None.
+    Both handback hooks call this; neither can attest to delivery outside the fork."""
+    fork = code_run_fork(hook)
+    if fork is None:
+        return None
     gaps = review_gaps(fork.review)
     if gaps:
         return f"{REASON} Missing: {'; '.join(gaps)}."
+    return None
+
+
+def missing_stop_reason_for_hook(hook):
+    """The missing_stop_reason of a /code fork's last segment, or None. None too while review gaps remain: the
+    turn-end gate blocks that stop for review first."""
+    fork = code_run_fork(hook)
+    if fork is None:
+        return None
+    if review_gaps(fork.review):
+        return None
     return missing_stop_reason(fork.review.segments[-1])

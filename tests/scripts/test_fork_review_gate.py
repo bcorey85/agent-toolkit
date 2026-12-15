@@ -1,5 +1,5 @@
-"""Tests for the /code fork review check that turn_end_gate.py runs on SubagentStop: a fork that dispatched a coder
-for a phase and ran no review of it is sent back once.
+"""Tests for the /code fork review check that turn_end_gate.py runs on SubagentStop, and the stop-file check of
+fork_stop_check.py: a fork that dispatched a coder for a phase and ran no review of it is sent back once.
 
 The hook payloads here are SYNTHETIC: no SubagentStop event has been captured, so the field names come from the
 SubagentHandback event and the plan, not from a real stop."""
@@ -22,6 +22,7 @@ sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 import fork_review
 
 GATE = toolkit_paths.GATES_DIR / "turn_end_gate.py"
+STOP_GATE = toolkit_paths.GATES_DIR / "fork_stop_check.py"
 AGENT_ID = "af3a946da2498ee41"
 GIT_IDENTITY = {
     "GIT_AUTHOR_NAME": "t",
@@ -171,6 +172,7 @@ class ForkReviewGateTests(unittest.TestCase):
         self.write_records(ft.skill_record(), ft.coder_record(), *ft.stop_write_records(), ft.text_record())
 
         self.assert_passes(self.run_gate())
+        self.assert_passes(self.run_gate(gate=STOP_GATE))
 
     def test_stale_stop_md_before_the_coder_is_sent_back(self):
         self.write_records(ft.skill_record(), *ft.stop_write_records(), ft.coder_record(), ft.text_record())
@@ -519,10 +521,12 @@ class ForkReviewGateTests(unittest.TestCase):
             ft.text_record(),
         )
 
-        done = self.run_gate()
+        stop_done = self.run_gate(gate=STOP_GATE)
+        turn_end_done = self.run_gate()
 
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertEqual("block", json.loads(done.stdout or "{}").get("decision"))
+        self.assertEqual(0, stop_done.returncode, stop_done.stderr)
+        self.assertEqual("block", json.loads(stop_done.stdout or "{}").get("decision"))
+        self.assert_passes(turn_end_done)
 
     def test_a_planned_phase_counts_as_reviewed_only_once_its_plan_marks_it_done(self):
         for phase_done, tick_phase, passes in ((True, "1", True), (False, "1", False), (True, "2", False)):
