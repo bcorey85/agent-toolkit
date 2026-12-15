@@ -40,6 +40,9 @@ after the opening phrase, so the `to` of `want me to`, `ready to` and `do you wa
 neither is `to` after try, start, begin, need, have or going), is one to ask and does not count.
 A span in backticks or double quotes (straight or curly) on one line whose whole text is one permission
 question is dropped first (`message_text.without_quoted_spans`): a question cited as an example is no question asked.
+Stop exempts detected choices: a repeated offer, a second-action pattern, or paired quoted or uppercase values.
+Stop ignores `or` inside complete, single-line backtick or double-quoted spans in the matched question.
+An offer with only an `or not?` alternative still asks permission.
 
 A reply to a user prompt that asks a question passes (`asks_a_question`): the answer stands, offer and all. The
 prompt asks when the user's own words hold a `?` or open on a question word, and do not open on a request such as `can
@@ -50,15 +53,15 @@ import pathlib
 import re
 
 import script_utils
-from message_text import without_quoted_spans
+from message_text import QUOTED_SPAN, without_quoted_spans
 from user_prompts import user_words
 
-PERMISSION_QUESTION = re.compile(
-    r"\b(?P<opening>(?:do you |would you )?want me to|do you want (?:that|this|it|them|those|these)(?: to)?|shall I|"
+OFFER_OPENING = (
+    r"(?:do you |would you )?want me to|do you want (?:that|this|it|them|those|these)(?: to)?|shall I|"
     r"should I(?: go ahead| proceed)?|would you like me to|ok(?:ay)? to (?:proceed|go ahead)|go ahead and|"
-    r"ready (?:for me )?to)\b(?:[^?.!]|[.!](?!\s))*\?",
-    re.IGNORECASE,
+    r"ready (?:for me )?to"
 )
+PERMISSION_QUESTION = re.compile(rf"\b(?P<opening>{OFFER_OPENING})\b(?:[^?.!]|[.!](?!\s))*\?", re.IGNORECASE)
 # A `to` after these verbs is an infinitive (`try to fix`), not a preposition.
 INFINITIVE_LEAD_IN = r"(?<!\btry )(?<!\bstart )(?<!\bbegin )(?<!\bneed )(?<!\bhave )(?<!\bgoing )"
 # What may follow a destination name: a file name (`issues.py`, `github-x`, `a/b`) means a local file.
@@ -150,6 +153,26 @@ OUTWARD_STEP = re.compile(
 )
 # A quoted span counts as a cited question only when its whole inner text is the question.
 OPENING_QUESTION = re.compile(r"\A(?:" + PERMISSION_QUESTION.pattern + r")\Z", re.IGNORECASE)
+CHOICE_SEPARATOR = re.compile(r"(?:\s|,)or\s+", re.IGNORECASE)
+REPEATED_OFFER = re.compile(rf"(?:{OFFER_OPENING})\b\s*", re.IGNORECASE)
+NO_ACTION = re.compile(
+    r"(?:just\s+)?(?:not\b|do\s+(?:not|nothing)\b|skip\s+it\b|"
+    r"(?:leave|keep)\b.*\b(?:as[- ]is|as\s+it\s+is|alone|unchanged)$)",
+    re.IGNORECASE,
+)
+COMPLEMENT_PREPOSITION = r"in|on|at|by|with|from|into|for|to|under|over|through"
+CLAUSE_INTRODUCER = r"how|what|where|when|why|whether"
+EMBEDDED_CLAUSE = re.compile(rf"\b(?:{CLAUSE_INTRODUCER}|if|that)\b", re.IGNORECASE)
+BARE_CHANGE_ACTION = re.compile(r"change\s+[\w-]+\s+[\w-]+$", re.IGNORECASE)
+# Approximate a second action by matching a word with an object, clause or prepositional complement.
+ACTION_WITH_COMPLEMENT = re.compile(
+    rf"(?!(?:is|are|was|were|can|could|will|would|{COMPLEMENT_PREPOSITION})\b)[\w-]+\s+"
+    rf"(?:(?:the|a|an|both|all|this|that|it|them|{CLAUSE_INTRODUCER}|{COMPLEMENT_PREPOSITION})\b|<value>)",
+    re.IGNORECASE,
+)
+CHOICE_VALUE = r"(?:[A-Z][A-Z0-9_+-]+|<value>)"
+LEFT_VALUE = re.compile(rf"(?<!\S){CHOICE_VALUE}$")
+RIGHT_VALUE = re.compile(rf"{CHOICE_VALUE}(?=$|\s+(?i:as|for|in|to|with)\b)")
 TAIL_CHARACTERS = 400
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
 # A reply that names a repo/project rule reserving the decision for the user (e.g. glossary term changes).
@@ -173,8 +196,8 @@ QUESTION_OPENING = re.compile(
 REASON = (
     "Your message ends asking permission to go on. Take the step you offer now: the user reads it at the end "
     'and can undo it. Then end your report with a "Decisions taken" list: one line for each step you took '
-    "without asking, with the reason. Ask only before a step that cannot be undone, leaves this machine, or a "
-    "rule requires the user's yes for (a worktree)."
+    "without asking, with the reason. Ask permission only before a step that cannot be undone, leaves this machine, "
+    "or a rule requires the user's yes for (a worktree)."
 )
 
 
@@ -219,9 +242,29 @@ def reserved_by_repo(asked_step, cwd):
     return False
 
 
+def offers_choice(asked_step):
+    """Look for an alternative outside complete, single-line backtick or double-quoted spans."""
+    masked = QUOTED_SPAN.sub(" <value> ", asked_step)
+    question = masked.rstrip("?").strip()
+    for separator in CHOICE_SEPARATOR.finditer(question):
+        alternative = question[separator.end() :].strip()
+        opening = REPEATED_OFFER.match(alternative)
+        if opening:
+            alternative = alternative[opening.end() :]
+        if not alternative or NO_ACTION.match(alternative):
+            continue
+        if opening or ACTION_WITH_COMPLEMENT.match(alternative):
+            return True
+        first_action = question[: separator.start()].rstrip()
+        if BARE_CHANGE_ACTION.fullmatch(alternative) and not EMBEDDED_CLAUSE.search(first_action):
+            return True
+        if RIGHT_VALUE.match(alternative) and LEFT_VALUE.search(first_action):
+            return True
+    return False
+
+
 def closing_question(message, cwd):
-    """The last permission question in the message's tail that names no outward step and no repo-rule-reserved
-    decision, or None."""
+    """Return the final permission-style match unless exempt; do not reconsider earlier matches."""
     unquoted_message = without_quoted_spans(OPENING_QUESTION, message.strip())
     tail = unquoted_message[-TAIL_CHARACTERS:]
     matches = list(PERMISSION_QUESTION.finditer(tail))
@@ -234,5 +277,7 @@ def closing_question(message, cwd):
     if OUTWARD_STEP.search(asked_step):
         return None
     if names_rule_reserved_decision(unquoted_message) or reserved_by_repo(asked_step, cwd):
+        return None
+    if offers_choice(asked_step):
         return None
     return last_match.group(0)
