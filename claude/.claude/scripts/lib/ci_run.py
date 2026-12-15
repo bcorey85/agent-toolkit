@@ -182,14 +182,23 @@ def _differs_only_in_notes(repo, sha):
     return tree == reviewed_tree.NO_CHANGE_FINGERPRINT
 
 
-def _notes_only_run_reason(repo, workflow, head):
-    """ "" when the newest counted `workflow` run on the branch whose commit differs from the work tree only in notes
-    paths is green, else why not. For a workflow with a push path filter, a push with no matching changes can leave
-    HEAD without a run."""
+def _suite_push_paths(repo, workflow):
+    """Recognize only the agent-evals trigger. A changed filter falls back to notes-only matching."""
+    if workflow != "suite.yml" or not _differs_only_in_notes(repo, "HEAD"):
+        return ()
+    workflow_path = f"{github_run.WORKFLOW_DIR}/{workflow}"
+    source = script_utils.git_output(repo, "show", f"HEAD:{workflow_path}")
+    paths = ("bin/**", "ruff.toml", workflow_path)
+    trigger = "on:\n  push:\n    paths:\n" + "".join(f'      - "{path}"\n' for path in paths)
+    return paths if source and trigger + "  workflow_dispatch:" in source else ()
+
+
+def _branch_run_reason(repo, workflow, head):
+    """Use the newest matching branch run when a push filter left HEAD without a run."""
     events = "/".join(github_run.COUNTED_EVENTS)
     no_run = (
         f"no {events} {workflow} run on HEAD {head} or on a commit of the branch that differs from the work "
-        "tree only in notes paths"
+        "tree only in notes paths" + (" or outside the suite push paths" if workflow == "suite.yml" else "")
     )
     branch = script_utils.current_branch(repo)
     if not branch:
@@ -200,13 +209,16 @@ def _notes_only_run_reason(repo, workflow, head):
     if runs is None:
         return why
 
+    paths = _suite_push_paths(repo, workflow)
     matches = {}
     for run in runs:
         if run["conclusion"] == github_run.SKIPPED:
             continue
         sha = run["headSha"]
         if sha not in matches:
-            matches[sha] = _differs_only_in_notes(repo, sha)
+            matches[sha] = _differs_only_in_notes(repo, sha) or (
+                paths and script_utils.git_output(repo, "diff", "--name-only", sha, head, "--", *paths) == ""
+            )
         if matches[sha]:
             return _run_result_reason(str(run["databaseId"]), run)
 
@@ -216,7 +228,7 @@ def _notes_only_run_reason(repo, workflow, head):
 def head_run_reason(repo, workflow):
     """ "" when the newest push or workflow_dispatch `workflow` run on the commit HEAD names is completed and successful
     and verifies the tree of `repo` now (`run_verdict`), else one line that says why not. When HEAD has no such run,
-    the newest one on a commit of the branch that differs from the work tree only in notes paths stands for it. The
+    the newest matching branch run (notes or changes outside the suite push paths) stands for it. The
     run rule is github_run's: a pull_request run never counts and a newer failed run is not skipped for an older green
     one."""
     head = full_check_receipt.current_head(repo)
@@ -229,7 +241,7 @@ def head_run_reason(repo, workflow):
 
     on_head = github_run.counted_runs(runs, head)
     if not on_head:
-        return _notes_only_run_reason(repo, workflow, head)
+        return _branch_run_reason(repo, workflow, head)
 
     newest = on_head[0]
     run_id = str(newest["databaseId"])

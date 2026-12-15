@@ -467,6 +467,34 @@ class ReviewDriverFailureClassesTest(ReviewDriverHelpers, unittest.TestCase):
 
         self.assertEqual(json.loads(proc.stdout)["credit"], "recorded")
 
+    def test_branch_exit_cannot_credit_a_setting_skip_while_ci_is_queued(self):
+        root, repo = self.make_repo()
+        head = self.git(repo, "rev-parse", "HEAD")
+        run = fake_gh.run_list_entry(1, status="queued", conclusion="", sha=head)
+        run["event"] = "push"
+        fake_gh.patch_path(self, stdout=json.dumps([run]))
+        check = self.fake_full_check(root, repo, skipped_by_setting=True)
+        subprocess.run(shlex.split(check), check=True)
+        credit = subprocess.run(
+            [
+                sys.executable,
+                str(REVIEW_DIR / "loop_credit.py"),
+                "record",
+                repo,
+                "--base",
+                head,
+                "--reason",
+                "no_actionable_findings",
+                "--scope",
+                "branch-exit",
+                "--reviewers",
+                "code-reviewer",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(credit.returncode, 1, credit.stdout + credit.stderr)
+
     def round_capped_setting_skipped_repo(self):
         """(root, repo) of a loop that hit its round cap on a check the suites-on-GitHub setting skipped."""
         root, repo = self.make_repo()
@@ -936,7 +964,7 @@ class ReviewDriverFailureClassesTest(ReviewDriverHelpers, unittest.TestCase):
         self.assertIsNone(criteria["error"])
         self.assertEqual([row["item"] for row in criteria["gaps"]], ["Ticket #2"])
         self.assertEqual(criteria["gaps"][0]["evidence"], "not verdicted by plan-verifier")
-        self.assertEqual(result["credit"], "recorded")
+        self.assertNotEqual(result["credit"], "recorded")
         rows = row_files.local_rows(row_env)
         run = [row for row in rows if row["_type"] == "review_run" and row["gate"] == "plan-verifier"]
         self.assertEqual([(row["result"], row["n_findings"]) for row in run], [("NEEDS CHANGES", 1)])
