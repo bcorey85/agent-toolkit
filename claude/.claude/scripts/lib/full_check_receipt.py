@@ -44,6 +44,7 @@ blocks that fail the same way on the base commit; the completion row then lists 
 `tested` stays false for that step.
 """
 
+import dataclasses
 import datetime
 import hashlib
 import json
@@ -218,10 +219,15 @@ def write_finished_row(
     append(repo, row)
 
 
-def comparison_ancestor(repo, base):
+def resolve_check_base(repo, base):
+    """Resolve a check's base to the commit recorded in its receipt."""
     if not base:
         return None
-    sha = script_utils.git_output(repo, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}")
+    return script_utils.git_output(repo, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}")
+
+
+def comparison_ancestor(repo, base):
+    sha = resolve_check_base(repo, base)
     return sha if sha and script_utils.is_ancestor(repo, sha, "HEAD") else None
 
 
@@ -475,14 +481,61 @@ def targeted_tested_tree(repo, run_id_before):
     )
 
 
-def targeted_check_covers_tree(repo, base):
-    """Whether the latest targeted check against `base` finished on the work tree and HEAD as they stand now."""
-    row = latest_targeted_evidence(repo)
-    if not row.get("tree") or row.get("base") != base:
+def targeted_row_covers_tree(repo, row):
+    """Match HEAD and the fingerprint against the receipt base, excluding notes paths and the check log."""
+    if not row.get("tree") or not row.get("notes_tree") or not row.get("log"):
         return False
-    if row.get("head") != current_head(repo) or not row.get("notes_tree"):
+    if not row.get("head") or row["head"] != current_head(repo):
         return False
-    return row["notes_tree"] == notes_free_tree(repo, base, row["log"])
+    return row["notes_tree"] == notes_free_tree(repo, row["base"], row["log"])
+
+
+@dataclasses.dataclass(frozen=True)
+class TargetedCallScope:
+    """Identity and transcript time window of one successful targeted call; base/log may be shell-expanded."""
+
+    plan: str | None
+    phase: str | None
+    started: float | None
+    finished: float | None
+    base: str | None
+    log: str | None
+
+
+def base_from_targeted_call(repo, scope):
+    """Match the latest targeted start and finish to this call and the tree excluding notes paths and the log."""
+    rows = targeted_evidence_rows(repo)
+    if len(rows) < 2:
+        return None
+    started, finished = rows[-2:]
+    if not finished.get("run_id") or started.get("run_id") != finished["run_id"] or started.get("tree"):
+        return None
+    if not targeted_receipt_in_call(scope, started.get("at"), finished.get("at")):
+        return None
+    base = finished.get("base")
+    if not isinstance(base, str) or not base or (scope.base and scope.base != base):
+        return None
+    if scope.log and finished.get("log") != scope.log:
+        return None
+    identity = (scope.plan, scope.phase, base)
+    for row in (started, finished):
+        if (row.get("plan"), row.get("phase"), row.get("base")) != identity:
+            return None
+    if scope.base is None and resolve_check_base(repo, base) != base:
+        return None
+    return base if targeted_row_covers_tree(repo, finished) else None
+
+
+def targeted_receipt_in_call(scope, started, finished):
+    if not isinstance(started, (int, float)) or not isinstance(finished, (int, float)) or not started <= finished:
+        return False
+    if scope.started is None and scope.finished is None:
+        # A transcript without timestamps must name the exact log; all other receipt checks still apply.
+        return bool(scope.log)
+    if scope.started is None or scope.finished is None:
+        return False
+    # Claude truncates transcript timestamps to milliseconds; receipts have finer precision.
+    return scope.started <= started and finished < scope.finished + 0.001
 
 
 def check_run_ids(repo):
