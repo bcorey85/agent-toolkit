@@ -155,7 +155,7 @@ OUTWARD_STEP = re.compile(
 OPENING_QUESTION = re.compile(r"\A(?:" + PERMISSION_QUESTION.pattern + r")\Z", re.IGNORECASE)
 CHOICE_SEPARATOR = re.compile(r"(?:\s|,)or\s+", re.IGNORECASE)
 REPEATED_OFFER = re.compile(rf"(?:{OFFER_OPENING})\b\s*", re.IGNORECASE)
-LEADING_MODIFIER = re.compile(r"(?:just|simply)\s+", re.IGNORECASE)
+LEADING_MODIFIER = re.compile(r"\A(?:just|simply)\s+", re.IGNORECASE)
 UNCHANGED_STATE = (
     r"(?:as[- ]is|alone|unchanged|untouched|be"
     r"|(?:as|how|the\s+way)\s+(?:it|they|things?)\s+(?:[\w-]+\s+){0,2}(?:is|are|stands?))"
@@ -163,7 +163,7 @@ UNCHANGED_STATE = (
 APOSTROPHE = "['\u2019]"
 TIME_QUALIFIER = r"(?:\s+(?:(?:right\s+)?now|currently|today|for\s+now))?"
 NO_ACTION = re.compile(
-    rf"(?:not\b|do(?:n{APOSTROPHE}t|\s+(?:not|nothing))\b|skip(?:\s+(?:it|that|this|them)\b|$)"
+    rf"(?:not\b|do(?:n{APOSTROPHE}t|\s+(?:not|nothing))\b|skip(?:\s+(?:it|that|this|them))?{TIME_QUALIFIER}$"
     rf"|(?:leave|keep)(?:\s+(?:it|them|this|that|things?)|\b.*\b{UNCHANGED_STATE}){TIME_QUALIFIER}$)",
     re.IGNORECASE,
 )
@@ -182,7 +182,7 @@ ACTION_WITH_COMPLEMENT = re.compile(
     rf"(?:(?:the|a|an|both|all|this|that|it|them|my|your|our|its|their|{CLAUSE_INTRODUCER}|{COMPLEMENT_PREPOSITION})\b|<value>)",
     re.IGNORECASE,
 )
-BARE_OBJECT_ACTION = re.compile(rf"(?:{BARE_ACTION_VERB})\s+[\w-]+", re.IGNORECASE)
+BARE_OBJECT_ACTION = re.compile(rf"(?:{BARE_ACTION_VERB})\s+(?!(?:nothing|anything)\b)[\w-]+", re.IGNORECASE)
 VERB_PAIR_MODIFIER = re.compile(rf"\b(?:the|a|an)\s+(?:{BARE_ACTION_VERB})$", re.IGNORECASE)
 CHOICE_VALUE = r"(?:[A-Z][A-Z0-9_+-]+|<value>)"
 LEFT_VALUE = re.compile(rf"(?<!\S){CHOICE_VALUE}$")
