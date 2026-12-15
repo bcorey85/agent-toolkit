@@ -16,7 +16,7 @@ queue: "665"
 
 ## Change
 
-The reviewer prompt names the check-labels --rules call for each lens. The row command lists the three level values the validator already prints.
+`claude/.claude/skills/_shared/review-loop.md` names the check-labels --rules call for each lens. The row command lists the three level values `claude/.claude/scripts/lib/review_row_vocab.py` already prints.
 
 ## Evidence
 

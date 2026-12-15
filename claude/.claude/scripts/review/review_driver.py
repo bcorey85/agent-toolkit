@@ -48,6 +48,7 @@ FULL_CHECK = os.path.join(HERE, "full_check.py")
 FULL_CHECK_LOG_NAME = "review-full-check.log"
 DEFAULT_AGENTS_DIR = str(pathlib.Path(__file__).resolve().parents[2] / "agents")
 CREDITED_REASONS = loop_credit.CREDITED_REASONS
+CREDIT_RECORDED = loop_credit.CREDIT_RECORDED
 
 RULINGS_SCHEMA = {
     "type": "object",
