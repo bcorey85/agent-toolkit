@@ -101,19 +101,13 @@ class IssueTicketTest(unittest.TestCase):
         self.assertIn("## Item zeta\n## Context\nBefore one.\n\n## Notes\nAfter one.", first)
         self.assertIn("Before two.\n\n## Later\nAfter two.", second)
 
-    def test_an_issue_with_a_second_criteria_heading_or_a_comments_heading_stops(self):
-        cases = {
-            "second criteria heading": ("## Acceptance\n- extra\n", "second criteria heading"),
-            "comments heading": ("## Comments\nnone\n", "comments heading"),
-        }
-        for name, (after, expected) in cases.items():
-            with self.subTest(case=name):
-                self.add_issue(7, "Bad", issue_body(after=after))
+    def test_an_issue_with_a_second_criteria_heading_stops(self):
+        self.add_issue(7, "Bad", issue_body(after="## Acceptance\n- extra\n"))
 
-                done = self.run_tool("7")
+        done = self.run_tool("7")
 
-                self.assert_stopped_and_nothing_written(done, expected)
-                self.assertIn("acme/widgets#7:5: ", done.stderr)
+        self.assert_stopped_and_nothing_written(done, "second criteria heading")
+        self.assertIn("acme/widgets#7:5: ", done.stderr)
 
     def test_an_existing_ticket_is_refused_and_left_byte_unchanged(self):
         self.add_issue(1, "Item one", issue_body())
@@ -239,9 +233,6 @@ class IssueTicketTest(unittest.TestCase):
 
     def test_an_issue_whose_title_is_a_reserved_heading_stops_and_writes_nothing(self):
         cases = [
-            ("Comments", "a context note\n\n"),
-            ("Comments", "## Context\nctx\n\n"),
-            ("Comments", ""),
             ("Done when", "## Context\nctx\n\n"),
             ("Requirements", "## Context\nctx\n\n"),
             ("Requirements for lanes", ""),
@@ -388,7 +379,6 @@ class IssueTicketTest(unittest.TestCase):
             "### sam \N{EM DASH} 2026-12-02T11:30:00Z\nShip it.\n",
             text,
         )
-        self.assertEqual(len(plan_format.ticket_comments(text)), 2)
 
     def test_headings_inside_a_comment_stay_inside_that_comment(self):
         body = "# Big\nintro\n## Mid\n### Small\nend"
@@ -397,10 +387,8 @@ class IssueTicketTest(unittest.TestCase):
 
         text = self.build("1")
 
-        read_back = plan_format.ticket_comments(text)
-        self.assertEqual(len(read_back), 2)
-        self.assertIn("#### Mid", read_back[0]["text"])
-        self.assertTrue(read_back[1]["text"].endswith("Ship it."))
+        self.assertIn("#### Big\nintro\n#### Mid\n#### Small\nend", text)
+        self.assertIn("### sam \N{EM DASH} 2026-12-02T11:30:00Z\nShip it.\n", text)
 
 
 class QueueItemContextTest(unittest.TestCase):

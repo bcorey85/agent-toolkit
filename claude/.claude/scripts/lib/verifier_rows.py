@@ -41,7 +41,6 @@ STATE_DIR_ENV = "TOOLKIT_STATE_DIR"
 STATE_FOLDER = "verifier-rows"
 PENDING_RECORD = "pending_record"
 VERIFIER_OUTPUT_FOLDER = "verify-output"
-NO_CRITERION = verifier_report.NO_CRITERION
 VERDICTS = verifier_report.VERDICTS
 VERDICT_SCHEMA = {
     "type": "object",
@@ -99,8 +98,7 @@ class CriteriaError(Exception):
 
 class CriteriaInputs(typing.NamedTuple):
     """What a plan-verifier run is given. `ticket` and `plan` are paths (None when absent); `labels` are the ticket
-    AC and comment labels; `ids` the criteria-file ids; `manual_count` the plan's open Manual Verification
-    items."""
+    AC labels; `ids` the criteria-file ids; `manual_count` the plan's open Manual Verification items."""
 
     mode: str
     ticket: str | None
@@ -282,8 +280,6 @@ def read_criteria(top, mode, ticket_path, plan_path):
     criteria_path = plan_folder.criteria
     entries, manual_entries = plan_folder.criteria_entries
     labelled = plan_folder.labelled_criteria()
-    if plan_folder.ticket_text is not None:
-        labelled = [*labelled, *plan_format.ticket_comments(plan_folder.ticket_text, str(ticket_path))]
     ids = []
     if criteria_path is not None:
         if not entries and not manual_entries:
@@ -384,11 +380,6 @@ def is_done_without_output(row):
     return is_agent_run and not str(row.get("evidence") or "").strip()
 
 
-def is_comment_row(row):
-    """True when the row's `item` starts with a ticket comment label (`Comment #2`)."""
-    return re.match(LEADING_MARKS + re.escape(plan_format.COMMENT_LABEL) + r"\d", str(row["item"])) is not None
-
-
 def line_number_and_text(value):
     """(the line number, "") for an integer or a range like 12-20, which keeps its first number; (0, the text) for a
     `line` that starts with no number, such as a test name."""
@@ -466,13 +457,6 @@ def normalized(rows, plan_rel):
             "file": str(row.get("file") or ""),
             "line": line,
         }
-        if row["verdict"] == NO_CRITERION and not is_comment_row(row):
-            raise CriteriaError(
-                f"row {index}: `{NO_CRITERION}` is only for a ticket comment that adds no AC "
-                f"(`item` starting `{plan_format.COMMENT_LABEL}n`); `{log_text(row['item'], 120)}` "
-                "needs another verdict (`overridden` with `signoff` for an item a recorded ruling "
-                "moved out of the lane)"
-            )
         if is_done_without_output(row):
             raise CriteriaError(
                 f"row {index}: the Agent-run item `{log_text(row['item'], 120)}` is marked done with "
