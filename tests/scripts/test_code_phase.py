@@ -352,13 +352,29 @@ class CodePhaseTest(unittest.TestCase):
     def test_the_run_notes_reach_the_review(self):
         self.review_results(DONE)
         self.start()
-        notes = code_wait.phase_dir(str(self.repo)) / "run-notes.txt"
+        run_folder = code_wait.phase_dir(str(self.repo))
+        notes = run_folder / "run-notes.txt"
         notes.write_text("a ruling\n")
+        (run_folder / "start.json").write_text('{"run_id": "this-run"}')
+        (run_folder / "run-notes.id").write_text("this-run\n")
 
         self.code_phase("after-coder", AGENT_ID)
 
         flags = self.driver_starts()[0]
         self.assertEqual(str(notes), flags[flags.index("--notes-file") + 1])
+
+    def test_the_notes_of_an_earlier_run_do_not_reach_the_review(self):
+        self.review_results(DONE)
+        self.start()
+        run_folder = code_wait.phase_dir(str(self.repo))
+        (run_folder / "run-notes.txt").write_text("an earlier run's ruling\n")
+        (run_folder / "start.json").write_text('{"run_id": "this-run"}')
+        (run_folder / "run-notes.id").write_text("an-earlier-run\n")
+
+        self.code_phase("after-coder", AGENT_ID)
+
+        flags = self.driver_starts()[0]
+        self.assertNotIn("--notes-file", flags)
 
     def test_a_rerun_after_ticked_does_not_tick_again(self):
         self.review_results(DONE)

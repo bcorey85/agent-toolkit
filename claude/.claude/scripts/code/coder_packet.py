@@ -18,8 +18,8 @@ import code_run_folder
 import coder_gate
 import domain_language
 import plan_format
+import run_notes_owner
 import script_utils
-import stop_file_names
 from source_paths import SCRIPT_SUFFIXES, is_runnable_test_file
 
 USAGE = 'usage: coder_packet.py <plan> <phase number> [--gate-evidence "<text>"]'
@@ -276,8 +276,8 @@ except (OSError, plan_format.PlanFormatError) as error:
     sys.exit(f"coder-packet: {error}")
 if terms:
     opening += f"{terms}\n\n"
-notes_path = code_run_folder.phase_dir(repository_root, "coder-packet") / stop_file_names.RUN_NOTES_FILE
-if notes_path.is_file():
+notes_path = run_notes_owner.owned_notes_path(code_run_folder.phase_dir(repository_root, "coder-packet"))
+if notes_path is not None:
     run_notes = notes_path.read_text(encoding="utf-8").rstrip("\r\n")
     if run_notes:
         opening += f"Run notes from the user. They bind this run; the plan stays the spec:\n{run_notes}\n\n"

@@ -17,8 +17,8 @@ not this repo's; a launch with no notes span writes nothing.
 Run from the repo root before the phase's coder dispatch. Refuses when another live session holds the checkout
 (session_registry.checkout_holder_refusal; linked worktrees are their own checkouts). Writes
 <git dir>/code-phase/start.json, once per call:
-{"head": <sha>, "dirty": {<path>: <sha-256 of its bytes, or null when gone>}}. `dirty` lists every file dirty or
-untracked at the run start.
+{"head": <sha>, "dirty": {<path>: <sha-256 of its bytes, or null when gone>}, "run_id": <hex>}. `dirty` lists every
+file dirty or untracked at the run start; `run_id` names the run.
 The record is of the run's start, not of each phase: `--new-run` replaces it. Without the flag an existing record
 whose head is the current HEAD is kept, so the files an earlier phase of the run left dirty stay the run's own. A
 missing record, or one for another HEAD, is replaced either way. Prints the HEAD sha, except under --resume (below).
@@ -51,6 +51,8 @@ moves it), and an existing handoff.txt to handoff.prev.txt, so a review start ne
 hand-off as this phase's; loop-dir goes to loop-dir.prev, so a wait never returns an earlier phase's packet before
 this phase's review starts. `--new-run` also renames run-notes.txt to run-notes.prev.txt; `--resume` and a plain
 start leave it.
+Notes are stamped with the run id in run-notes.id. On any start, notes not stamped with this run's id are moved to
+run-notes.prev.txt, so a resume with no start record never appends to an earlier run's notes.
 """
 
 import argparse
@@ -59,6 +61,7 @@ import os
 import pathlib
 import re
 import sys
+import uuid
 
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / folder) for folder in ("lib", "code")]
@@ -71,12 +74,13 @@ import lane_entries
 import merge_free_base
 import plan_format
 import resume_review_gate
+import run_notes_owner
 import script_utils
 import session_registry
 import stop_file_names
 import worktree_snapshot
 
-START_FILE = "start.json"
+START_FILE = run_notes_owner.START_FILE
 COMMAND = "python3 ~/.claude/scripts/code/phase_start.py"
 CALLER = "phase_start"
 REPEAT_STOP_EXIT = 3
@@ -86,7 +90,7 @@ class StartRecordError(ValueError):
     """A start record that is missing a field or names another phase base."""
 
 
-RECORD_SHAPE = '{"head": <sha>, "dirty": {<path>: <hash>}}'
+RECORD_SHAPE = '{"head": <sha>, "dirty": {<path>: <hash>}, "run_id": <hex>}'
 
 
 def done_phase_numbers(text):
@@ -128,7 +132,7 @@ def start_record(repo):
 
 
 def checked_record(record):
-    """The head and dirty keys (plus optional plan_done) of a parsed record. A key of the wrong type raises
+    """The head and dirty keys (plus optional plan_done and run_id) of a parsed record. A key of the wrong type raises
     TypeError."""
     if not isinstance(record["dirty"], dict):
         raise TypeError("dirty is not an object")
@@ -137,6 +141,10 @@ def checked_record(record):
         if not isinstance(record["plan_done"], dict):
             raise TypeError("plan_done is not an object")
         checked["plan_done"] = record["plan_done"]
+    if "run_id" in record:
+        if not isinstance(record["run_id"], str):
+            raise TypeError("run_id is not a string")
+        checked["run_id"] = record["run_id"]
     return checked
 
 
@@ -347,7 +355,7 @@ def parse_phase_start_args(argv):
     return parser.parse_args(argv)
 
 
-def save_run_note(run_folder, raw_note, is_new_run):
+def save_run_note(run_folder, raw_note, is_new_run, run_id):
     if raw_note is None:
         return
     cleaned = raw_note.rstrip("\r\n")
@@ -356,10 +364,26 @@ def save_run_note(run_folder, raw_note, is_new_run):
     notes_path = run_folder / stop_file_names.RUN_NOTES_FILE
     if is_new_run or not notes_path.is_file():
         script_utils.write_text_atomically(notes_path, cleaned + "\n")
+        run_notes_owner.stamp_notes(run_folder, run_id)
         return
     existing = notes_path.read_text(encoding="utf-8").rstrip("\r\n")
     merged = f"{existing}\n{cleaned}\n" if existing else f"{cleaned}\n"
     script_utils.write_text_atomically(notes_path, merged)
+    run_notes_owner.stamp_notes(run_folder, run_id)
+
+
+def set_aside_foreign_notes(run_folder, run_id):
+    """Move run-notes.txt aside unless it is stamped with this run's id, so it is never appended to or read as this
+    run's. Drops the stamp when no notes are left."""
+    notes_name = stop_file_names.RUN_NOTES_FILE
+    notes_path = run_folder / notes_name
+    stamped_id = run_notes_owner.notes_run_id(run_folder)
+    if notes_path.is_file() and stamped_id != run_id:
+        script_utils.move_aside(run_folder, notes_name, stop_file_names.PREVIOUS_RUN_NOTES_FILE, CALLER)
+        if notes_path.exists():
+            sys.exit(f"phase_start: an earlier run's notes are still in {run_folder}. Resolve the move failure.")
+    if not notes_path.exists():
+        (run_folder / run_notes_owner.NOTES_ID_FILE).unlink(missing_ok=True)
 
 
 def launch_note_or_exit(args, session_id, repo):
@@ -445,12 +469,21 @@ def main():
     run_folder, record = prepare_run_folder(repo, is_new_run, is_resume)
 
     kept = read_kept_record(repo)
-    base = resume_base(repo, kept) if is_resume else None
+    kept_id = None
+    if not is_new_run and kept is not None:
+        kept_id = kept.get("run_id")
+    run_id = kept_id or uuid.uuid4().hex
+    resumed_base = resume_base(repo, kept) if is_resume else None
     same_run = not is_new_run and kept is not None and kept["head"] == record["head"]
+    keeps_record = same_run or resumed_base is not None
+    base = resumed_base
     if base is None:
         base = record["head"]
         if not same_run:
-            write_record(repo, record)
+            write_record(repo, {**record, "run_id": run_id})
+    if keeps_record and kept_id is None:
+        write_record(repo, {**kept, "run_id": run_id})
+    set_aside_foreign_notes(run_folder, run_id)
     if is_resume:
         record_resume_or_exit(run_folder, repo)
     phase_file = run_folder / "phase.json"
@@ -465,7 +498,7 @@ def main():
     raw_note = sys.stdin.read() if args.note_stdin else args.note
     if args.note_from_launch:
         raw_note = launch_note
-    save_run_note(run_folder, raw_note, is_new_run)
+    save_run_note(run_folder, raw_note, is_new_run, run_id)
     print(base)
     return 0
 

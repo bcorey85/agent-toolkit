@@ -8,6 +8,7 @@ import unittest
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 REAL_CLAUDE = pathlib.Path(os.environ.get("CODE_STEP_REAL_CLAUDE") or REPO_ROOT / "claude" / ".claude")
 PACKET = pathlib.Path(os.environ.get("CODER_PACKET_SCRIPT") or REAL_CLAUDE / "scripts" / "code" / "coder_packet.py")
+PHASE_START = PACKET.parent / "phase_start.py"
 
 WHOLE_ID = "6"
 DOTTED_ID = "6.1"
@@ -410,12 +411,43 @@ class CoderPacketTest(unittest.TestCase):
         run_folder.mkdir(parents=True, exist_ok=True)
         note_text = "Preserve the label.\n  Keep  two spaces; “unset”\n"
         (run_folder / "run-notes.txt").write_text(note_text, encoding="utf-8")
+        (run_folder / "start.json").write_text('{"run_id": "this-run"}')
+        (run_folder / "run-notes.id").write_text("this-run\n")
 
         result = self.packet(PLAN_WITH_A_DOTTED_PHASE_FIRST, WHOLE_ID)
 
         self.assertEqual(0, result.returncode, result.stderr)
         expected = f"Run notes from the user. They bind this run; the plan stays the spec:\n{note_text}\n"
         self.assertIn(expected, result.stdout)
+
+    def test_a_resume_with_no_start_record_does_not_carry_an_earlier_runs_notes_into_the_packet(self):
+        stale_text = "Use the copper tariff memo from prior intake."
+        new_feedback = "Rename the export column."
+        run_folder = self.repo / ".git/code-phase"
+        run_folder.mkdir(parents=True, exist_ok=True)
+        (run_folder / "run-notes.txt").write_text(stale_text + "\n", encoding="utf-8")
+        (run_folder / "run-notes.id").write_text("earlier-run\n", encoding="utf-8")
+        (self.repo / "seed.txt").write_text("seed\n")
+        git_base = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run([*git_base, "add", "seed.txt"], cwd=self.repo, check=True, capture_output=True)
+        subprocess.run([*git_base, "commit", "-q", "-m", "seed"], cwd=self.repo, check=True, capture_output=True)
+        start_env = dict(self.env, CLAUDE_CODE_SESSION_ID="test-session", XDG_STATE_HOME=str(self.repo / ".state"))
+        start = subprocess.run(
+            [sys.executable, str(PHASE_START), "--resume", "--note", new_feedback],
+            cwd=self.repo,
+            env=start_env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(0, start.returncode, start.stderr)
+
+        result = self.packet(PLAN_WITH_A_DOTTED_PHASE_FIRST, WHOLE_ID)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertNotIn(stale_text, result.stdout)
+        self.assertIn(new_feedback, result.stdout)
+        self.assertIn(stale_text, (run_folder / "run-notes.prev.txt").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
