@@ -55,17 +55,19 @@ Stop the moment you can name them.
 
 ### Overrides — these beat the table
 
-- **Force `/eng-spec`**: unresolved design fork; auth/tenancy/money/migration in surface; untestable-as-written AC.
+- **Force `/eng-spec` DEEP** for a new or changed auth or tenancy boundary: who can call, what they can do, or which data they can access. Check actual access even if the guard is reused.
+- **Size unchanged access by the table.** An AC preserving an existing guard or tenant scope adds no override. Paging an existing admin read using the established paging contract stays `/code` if otherwise S/M.
+- **Force `/eng-spec`**: unresolved design fork; money or migration in surface; untestable-as-written AC.
 - **Force `/debug`** on symptom-without-cause. An unestimated bug is unestimatable — say so.
 - **Never upgrade on size alone**: a mechanical sweep across 40 files (rename, config, codemod) is still `/code`. Volume is not design.
 - **Never downgrade on a confident-sounding ticket**: weigh the surface you found, not the prose.
 
 ### Depth — `/eng-spec` routes only, appended to the route
 
-- **STANDARD**: single-layer OR ≤3 phases, no migration/endpoint/dependency the
-  ticket did not imply, nothing destructive (reclaim/expire/evict/revoke/invalidate).
-- **DEEP**: anything else; migration, new endpoint/dependency, destructive action,
-  or auth-boundary surface forces DEEP.
+- **DEEP** for a migration, new dependency, or destructive action (reclaim/expire/evict/revoke/invalidate).
+- A new endpoint forces **DEEP** unless it is read-only and matches a sibling's permissions, callers and scope.
+  This exception affects only the endpoint trigger. Still size new data/API shapes and design forks by the table.
+- Unless DEEP is forced, use **STANDARD** for a single layer or ≤3 phases, **DEEP** otherwise.
 - Triage never emits GO-LEAN (trivial surface routes `/code`; leanness is
   `/eng-spec` Phase 3's call).
 
