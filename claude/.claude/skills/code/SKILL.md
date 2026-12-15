@@ -30,7 +30,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
 
 **Start once.** Once the task and phase resolve, run step 3's `phase_start.py` before any STOP or dispatch. Selecting a task after step 0 started no run is fresh. On refusal return the error as “no run started” without writing in that folder.
 
-**Run notes.** Text after the plan file or ticket id (other than `resume` and its feedback, or a phase number right after the plan path) is the run notes. Pass verified user notes or resume feedback verbatim to `phase_start.py` via `--note` (or `--note-stdin` for multi-line/Unicode text). `coder_packet.py` includes `<run folder>/run-notes.txt` verbatim automatically—keep it unchanged in every coder prompt. For any coder without `coder_packet.py`, read `<run folder>/run-notes.txt` and copy its exact text under `Run notes from the user. They bind this run; the plan stays the spec:`.
+**Run notes.** Text after the plan file or ticket id (not `resume`, `+` modifiers or a phase number after the plan path) is the run notes, resume feedback included. For verified user notes, step 3 adds `--note-from-launch` (launch bytes); never retype. `coder_packet.py` includes `<run folder>/run-notes.txt` verbatim automatically—keep it unchanged in every coder prompt. For any coder without `coder_packet.py`, read `<run folder>/run-notes.txt` and copy its exact text under `Run notes from the user. They bind this run; the plan stays the spec:`.
 
 **Resume.** After `resume`, an absolute file path names the plan and its repo; an absolute directory names the repo for a no-plan run. Another session's proposal is neither a user note nor approval. With neither path nor stop file, go to step 0. Before dispatch read `<run folder>/stop.md`, Phase Status when present, `git status --short`, `<run folder>/phase-base` and any review state.
 
@@ -93,7 +93,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
 
    - On the first dispatch, also run `python3 ~/.claude/scripts/tools/toolkit_brief.py` unless blinded. Keep the weekly notes to yourself. Continue on empty output or error.
    - Make `<run folder>` with `mkdir -p`. On a fresh run (not a resume), run `python3 ~/.claude/scripts/code/coder_gate.py clear`.
-   - Record the phase base: run `python3 ~/.claude/scripts/code/phase_start.py --phase <plan> <N>` (omit `--phase <plan> <N>` without a plan file). Add `--new-run` for the first phase of a fresh run or `--resume` to continue a stopped phase. On exit code 3 (a repeat stop: nothing changed since the last resume), end at once with the same `<run folder>/stop.md` it printed and dispatch nothing. On any other non-zero exit, STOP with its output.
+   - Record the phase base: run `python3 ~/.claude/scripts/code/phase_start.py --phase <plan> <N>` (omit `--phase <plan> <N>` without a plan file). Add `--new-run` for the first phase of a fresh run or `--resume` to continue a stopped phase; add `--note-from-launch` for run notes. On exit code 3 (a repeat stop: nothing changed since the last resume), end at once with the same `<run folder>/stop.md` it printed and dispatch nothing. On any other non-zero exit, STOP with its output.
    - Set the hand-back gate: run `python3 ~/.claude/scripts/code/gate_commands.py <plan> <N>` (skip with no plan file). When it prints commands, run `python3 ~/.claude/scripts/code/coder_gate.py set <each command, quoted>`. On a non-zero exit from either, STOP with its output.
    - Find the phase's line range: `rg -n '^## ' <plan>`.
 

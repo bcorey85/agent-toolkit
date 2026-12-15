@@ -234,6 +234,41 @@ class PhaseStartTest(unittest.TestCase):
         notes = self.repo / ".git/code-phase/run-notes.txt"
         self.assertEqual(f"{first_note}\n{second_note}\n", notes.read_text(encoding="utf-8"))
 
+    def test_note_from_launch_writes_the_callers_bytes_after_the_plan_and_phase(self):
+        notes_span = "Keep the  rate-source label as “source”; do not rename it."
+        launch_args = f"+fast {self.repo}/docs/plans/p.md 2 {notes_span}"
+        launch = {
+            "type": "assistant",
+            "cwd": str(self.repo),
+            "message": {
+                "content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "code", "args": launch_args}}]
+            },
+        }
+        transcript = self.config_dir / "projects" / "proj" / "test-session.jsonl"
+        transcript.parent.mkdir(parents=True)
+        older_launch = {
+            "type": "assistant",
+            "cwd": str(self.repo),
+            "message": {
+                "content": [
+                    {
+                        "type": "tool_use",
+                        "name": "Skill",
+                        "input": {"skill": "code", "args": f"{self.repo}/docs/plans/old.md 1 Older launch note."},
+                    }
+                ]
+            },
+        }
+        records = [older_launch, launch]
+        lines = [json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n" for record in records]
+        transcript.write_text("".join(lines), encoding="utf-8")
+
+        result = self.phase_start_with("--new-run", "--note-from-launch")
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        notes = self.repo / ".git/code-phase/run-notes.txt"
+        self.assertEqual(notes_span + "\n", notes.read_text(encoding="utf-8"))
+
     def test_a_stale_stop_file_is_renamed_to_stop_prev_replacing_an_older_one(self):
         run_folder = self.repo / ".git/code-phase"
         run_folder.mkdir()

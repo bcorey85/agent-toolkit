@@ -2,12 +2,17 @@
 """Record the tree a /code run starts from (kept across the run's phases at one HEAD), and print the phase base (HEAD,
 or the kept record's head under --resume).
 
-    python3 ~/.claude/scripts/code/phase_start.py [--new-run | --resume] [--phase PLAN N] [--note TEXT | --note-stdin]
+    python3 ~/.claude/scripts/code/phase_start.py [--new-run | --resume] [--phase PLAN N]
+        [--note TEXT | --note-stdin | --note-from-launch]
 
 With --phase, bind phase.json to the plan, phase and base for plan_edit.py tick.
 Start once after resolving the task, before a phase can stop. The printed base is saved in phase-base.
 A fresh run rotates notes before its first Write; a resume keeps them for the coder and review loop.
 With --note or --note-stdin, write the note verbatim on --new-run or append it verbatim on --resume.
+--note-from-launch (for the /code fork, which must never retype a note) writes the notes span of the calling
+session's newest /code launch, read from its transcript (lib/code_launch_notes.py), with the same write semantics.
+It exits non-zero before anything is written when the session id, transcript or launch is missing or the launch is
+not this repo's; a launch with no notes span writes nothing.
 
 Run from the repo root before the phase's coder dispatch. Refuses when another live session holds the checkout
 (session_registry.checkout_holder_refusal; linked worktrees are their own checkouts). Writes
@@ -58,6 +63,7 @@ import sys
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / folder) for folder in ("lib", "code")]
 
+import code_launch_notes
 import code_run_folder
 import code_run_names
 import code_stop_record
@@ -328,7 +334,7 @@ def report_to_refusal(repo):
 def parse_phase_start_args(argv):
     parser = argparse.ArgumentParser(
         allow_abbrev=False,
-        usage="%(prog)s [--new-run | --resume] [--phase PLAN N] [--note TEXT | --note-stdin]",
+        usage="%(prog)s [--new-run | --resume] [--phase PLAN N] [--note TEXT | --note-stdin | --note-from-launch]",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--new-run", action="store_true")
@@ -337,6 +343,7 @@ def parse_phase_start_args(argv):
     note_group = parser.add_mutually_exclusive_group()
     note_group.add_argument("--note")
     note_group.add_argument("--note-stdin", action="store_true")
+    note_group.add_argument("--note-from-launch", action="store_true")
     return parser.parse_args(argv)
 
 
@@ -353,6 +360,17 @@ def save_run_note(run_folder, raw_note, is_new_run):
     existing = notes_path.read_text(encoding="utf-8").rstrip("\r\n")
     merged = f"{existing}\n{cleaned}\n" if existing else f"{cleaned}\n"
     script_utils.write_text_atomically(notes_path, merged)
+
+
+def launch_note_or_exit(args, session_id, repo):
+    """Under --note-from-launch, the notes of the calling session's launch; exits non-zero before any write when
+    they cannot be read. None without the flag."""
+    if not args.note_from_launch:
+        return None
+    try:
+        return code_launch_notes.notes_from_launch(session_id, repo)
+    except code_launch_notes.LaunchNotesError as error:
+        sys.exit(f"phase_start: --note-from-launch: {error}. Nothing was written.")
 
 
 def retire_previous_run(folder, new_run, resume):
@@ -419,6 +437,7 @@ def main():
         sys.exit(f"phase_start: {pathlib.Path.cwd()} is not inside a git work tree")
 
     own_session_id = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    launch_note = launch_note_or_exit(args, own_session_id, repo)
     holder_refusal = session_registry.checkout_holder_refusal(repo, own_session_id, CALLER)
     if holder_refusal is not None:
         sys.exit(holder_refusal)
@@ -444,6 +463,8 @@ def main():
         )
     script_utils.write_text_atomically(run_folder / code_run_names.PHASE_BASE_FILE, base + "\n")
     raw_note = sys.stdin.read() if args.note_stdin else args.note
+    if args.note_from_launch:
+        raw_note = launch_note
     save_run_note(run_folder, raw_note, is_new_run)
     print(base)
     return 0
