@@ -17,9 +17,9 @@ queue: "660"
 
 ## Change
 
-The targeted check runs a failing unittest or Django test step once on a temporary worktree of the base commit and compares the failures test by test. When every failure also fails the same way there, the step is excused, the check exits 0 with a `pre-existing failure: <commit>` line, and the completion row records the match so `record-phase` and `plan_edit.py tick` work as before. pytest steps are not covered. The base run happens once per base, command and environment; a stored row from another environment, or an old row with no environment digest, is not reused and a fresh base run is made.
+The targeted check runs a failing unittest or Django test step once on a temporary worktree of the base commit and compares the failures test by test. When every failure also fails the same way there, the step is excused, the check exits 0 with a `pre-existing failure: <commit>` line, and the completion row records the match so `record-phase` and `plan_edit.py tick` work as before. pytest steps are not covered. `claude/.claude/skills/_shared/review-loop.md` reports a `pre-existing failure` line but never counts it as a failed check. The base run happens once per base, command and environment; a stored row from another environment, or an old row with no environment digest, is not reused and a fresh base run is made.
 
-A /code resume that changed nothing and would write a stop ending on the previous stop's `To go on:` line is denied once, until the stop carries `Repeat stop: <the one step that clears it>` above that line. The next resume of such a stop, with the same HEAD, the same work tree and no new feedback, ends at once with that stop (`phase_start.py --resume` exits 3) and dispatches no coder.
+A /code resume that changed nothing and would write a stop ending on the previous stop's `To go on:` line is denied once, until the stop carries `Repeat stop: <the one step that clears it>` above that line. The next resume of such a stop, with the same HEAD, the same work tree and no new feedback, ends at once with that stop (`phase_start.py --resume` exits 3) and dispatches no coder. `claude/.claude/skills/code/SKILL.md` carries the `Repeat stop:` rule and the exit-3 handling.
 
 ## Evidence
 
