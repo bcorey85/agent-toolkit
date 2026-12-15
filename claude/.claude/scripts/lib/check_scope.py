@@ -1,5 +1,7 @@
 """The one owner of every question about a shell command line. It says whether the command runs tests (runs_tests,
-names_test_runner), whether a step can print a runner summary of its own (prints_own_runner_summary), which runner
+names_test_runner), whether the command's only real step runs `-m unittest` or `manage.py test`
+(runs_only_unittest_format_step), whether a
+step can print a runner summary of its own (prints_own_runner_summary), which runner
 families it runs (runner_family), whether it is a test, lint, typecheck or build run (is_check), whether it names a
 test filter (names_test_filter) or a cargo test target (names_cargo_test_target), and how wide a check it runs: a
 whole test suite, lint or build, a targeted run, or none (command_check_scope). A whole run of a runner in
@@ -74,6 +76,7 @@ from check_runners import (  # noqa: F401  (re-exported: callers import these fr
     step_installs_or_looks_up,
     step_runs_test_runner_script,
     step_runs_tests,
+    step_runs_unittest_format,
     without_crate_wide_flags,
 )
 from command_words import (
@@ -584,6 +587,21 @@ def named_test_targets(command):
             if not word.startswith("-") and source_paths.is_test_path(path):
                 targets.append(word)
     return targets
+
+
+def runs_only_unittest_format_step(command):
+    """True when the command's one real step, wrappers peeled, runs `-m unittest` or `manage.py test`: `cd`
+    steps and bare NAME=value assignments may come before it, any other step makes it False. False for text that
+    cannot be read."""
+    unittest_steps = 0
+    for words in step_words_after_wrappers(command):
+        program_words = without_assignments(words)
+        if not program_words or os.path.basename(program_words[0]) == "cd":
+            continue
+        if not step_runs_unittest_format(words):
+            return False
+        unittest_steps += 1
+    return unittest_steps == 1
 
 
 def prints_own_runner_summary(command):

@@ -37,6 +37,11 @@ out, equals its notes_tree. That holds whatever HEAD names, so a commit or an ed
 receipt, and any other change voids it. A row with no
 notes_tree is valid only while HEAD still names the commit in its head and its tree equals the current tree's.
 A later started run with no finished row (a killed run) leaves no older receipt valid.
+
+Targeted evidence is a separate store, `full-check/targeted-evidence.jsonl`: a start row per attempt, then one
+completion row when every step passed or was excused. A step is excused when it failed only in unittest-format test
+blocks that fail the same way on the base commit; the completion row then lists it under `base_failures` and its
+`tested` stays false for that step.
 """
 
 import datetime
@@ -433,28 +438,30 @@ def plan_digest(plan):
         return None
 
 
-def write_targeted_evidence(repo, run_id, log, tree, base, plan, phase, tested):
-    """Record completed targeted verification separately from full-check receipts."""
+def write_targeted_evidence(repo, run_id, log, tree, base, plan, phase, tested, base_failures=()):
+    """Record completed targeted verification separately from full-check receipts. `base_failures` lists the steps
+    excused because every failure also fails on the base commit, each {"command", "base", "base_run", "tests"}; the
+    row carries the field only when it is not empty."""
     log = str(pathlib.Path(log).resolve())
     path = script_utils.git_path(repo, TARGETED_EVIDENCE_GIT_PATH)
     if path and tree:
         note_tree = notes_free_tree(repo, base, log)
-        script_utils.append_jsonl(
-            path,
-            {
-                "run_id": run_id,
-                "tree": tree,
-                "log": log,
-                "tested": tested,
-                "head": current_head(repo),
-                "base": base,
-                "plan": targeted_plan_path(repo, plan),
-                "phase": phase,
-                "plan_digest": plan_digest(targeted_plan_path(repo, plan)),
-                "notes_tree": note_tree,
-                "at": datetime.datetime.now(datetime.timezone.utc).timestamp(),
-            },
-        )
+        row = {
+            "run_id": run_id,
+            "tree": tree,
+            "log": log,
+            "tested": tested,
+            "head": current_head(repo),
+            "base": base,
+            "plan": targeted_plan_path(repo, plan),
+            "phase": phase,
+            "plan_digest": plan_digest(targeted_plan_path(repo, plan)),
+            "notes_tree": note_tree,
+            "at": datetime.datetime.now(datetime.timezone.utc).timestamp(),
+        }
+        if base_failures:
+            row["base_failures"] = list(base_failures)
+        script_utils.append_jsonl(path, row)
 
 
 def targeted_tested_tree(repo, run_id_before):

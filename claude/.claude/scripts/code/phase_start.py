@@ -34,6 +34,10 @@ stderr note).
 Before anything is moved, `--resume` exits non-zero when this repo's run folder holds no stop.md and no stop.prev.md
 newer than the session's last relayed stop (lib/code_stop_record.py), and that stop is in another run folder: it
 names both and the stop's recorded `To go on:` line (`/code resume <repo top>` for a finished stop).
+`--resume` also exits 3 (REPEAT_STOP_EXIT), before anything is moved or written, when stop.md carries a `Repeat stop:`
+line and nothing changed since the last resume record (same HEAD, same full work tree, and no feedback added to
+run-notes.txt, or the same feedback as that resume got): it prints stop.md, leaves it in place, and the run ends with
+that stop. A record that lacks the fields for this check, or a read error, lets the resume go on.
 An existing <git dir>/code-phase/stop.md is renamed to stop.prev.md first (review-stop.md stays: review_launch
 moves it), and an existing handoff.txt to handoff.prev.txt, so a review start never reads an earlier phase's
 hand-off as this phase's; loop-dir goes to loop-dir.prev, so a wait never returns an earlier phase's packet before
@@ -66,6 +70,7 @@ import worktree_snapshot
 START_FILE = "start.json"
 COMMAND = "python3 ~/.claude/scripts/code/phase_start.py"
 CALLER = "phase_start"
+REPEAT_STOP_EXIT = 3
 
 
 class StartRecordError(ValueError):
@@ -337,6 +342,10 @@ def prepare_run_folder(repo, is_new_run, is_resume):
         refusal = other_run_refusal(run_folder)
         if refusal is not None:
             sys.exit(refusal)
+        if resume_review_gate.repeat_stop_unchanged(run_folder, repo):
+            stop_text = (run_folder / stop_file_names.STOP_FILE).read_text()
+            print(stop_text)
+            sys.exit(REPEAT_STOP_EXIT)
 
     try:
         record = start_record(repo)
