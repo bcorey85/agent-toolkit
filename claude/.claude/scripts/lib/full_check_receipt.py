@@ -98,9 +98,10 @@ def current_tree(repo, log=None):
 
 
 def notes_free_tree(repo, base, log=None, *, plan=None):
-    """Fingerprint against `base` with the log, committed notes paths, and an exact phase plan file left out.
+    """Fingerprint against `base` with the log, committed notes paths, and the exact in-repo Markdown `plan`,
+    if supplied and valid as a notes path, left out.
 
-    Only planned targeted checks supply `plan`: the tick verifies the plan digest separately before marking it done.
+    The plan digest is checked separately when the tick relies on phase-review evidence.
     """
     top = script_utils.repo_root(repo)
     if top is None or not base:
@@ -490,7 +491,12 @@ def targeted_tested_tree(repo, run_id_before):
 
 
 def targeted_row_covers_tree(repo, row):
-    """Match HEAD and the fingerprint against the receipt base, excluding notes paths and the check log."""
+    """Match HEAD and the fingerprint against the receipt base.
+
+    The fingerprint excludes notes and the log, and may also exclude the exact in-repo Markdown plan when
+    the receipt has a phase and plan digest. The digest is checked separately when the tick relies on
+    phase-review evidence.
+    """
     if not row.get("tree") or not row.get("notes_tree") or not row.get("log"):
         return False
     if not row.get("head") or row["head"] != current_head(repo):
@@ -516,7 +522,12 @@ class TargetedCallScope:
 
 
 def base_from_targeted_call(repo, scope):
-    """Match the latest targeted start and finish to this call and the tree excluding notes paths and the log."""
+    """Match the latest targeted start and finish to this call and the current tree.
+
+    The fingerprint excludes notes and the log, and may also exclude the exact in-repo Markdown plan when
+    the receipt has a phase and plan digest. The digest is checked separately when the tick relies on
+    phase-review evidence.
+    """
     rows = targeted_evidence_rows(repo)
     if len(rows) < 2:
         return None

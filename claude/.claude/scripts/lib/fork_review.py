@@ -602,8 +602,8 @@ def last_phase_check(segment):
 
 
 def loop_finished(segment):
-    """Whether the transcript shows the prose loop's end after the first coder dispatch: the phase's tick, or for a
-    planless phase a targeted check followed by a change-file check with no error result."""
+    """No post-coder targeted check is pending, the latest attempt did not fail, and either the plan has a tick
+    or a passing change-file result appears after the latest targeted call."""
     if after(segment.pending_check_lines, segment.coder_line):
         return False
     check = last_phase_check(segment)

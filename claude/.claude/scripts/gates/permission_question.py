@@ -40,8 +40,8 @@ after the opening phrase, so the `to` of `want me to`, `ready to` and `do you wa
 neither is `to` after try, start, begin, need, have or going), is one to ask and does not count.
 A span in backticks or double quotes (straight or curly) on one line whose whole text is one permission
 question is dropped first (`message_text.without_quoted_spans`): a question cited as an example is no question asked.
-A closing offer with an explicit choice (a second action, quoted values, or format names) is not a permission
-question. Stop ignores `or` inside complete, single-line backtick or double-quoted spans in the matched question.
+Stop exempts detected choices: a repeated offer, a second-action pattern, or paired quoted or uppercase values.
+Stop ignores `or` inside complete, single-line backtick or double-quoted spans in the matched question.
 An offer with only an `or not?` alternative still asks permission.
 
 A reply to a user prompt that asks a question passes (`asks_a_question`): the answer stands, offer and all. The

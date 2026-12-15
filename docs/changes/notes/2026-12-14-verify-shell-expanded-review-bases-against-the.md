@@ -16,7 +16,7 @@ queue: "666"
 
 ## Change
 
-To count the final phase as reviewed, both handback hooks match a recorded targeted check to the latest receipt pair in its checkout, checking the plan, phase, HEAD and tree. The tree fingerprint leaves out notes and the check log. For a planned check, it also leaves out the exact Markdown plan file whose digest is verified before the tick. A planned phase still needs its tick; a planless phase can use the no-diff fallback only when no targeted check was recorded. A failed attempt needs a successful retry.
+For the final phase of a prose review loop after a coder dispatch, both handback hooks match a recorded targeted check to the latest receipt pair in its checkout, checking the plan, phase, HEAD and tree. The fingerprint excludes notes and the log, and may also exclude the exact in-repo Markdown plan when the receipt has a phase and plan digest. The digest is checked separately when the tick relies on phase-review evidence. A planned phase still needs its tick; a planless phase can use the no-diff fallback only when no targeted check was recorded. If the latest targeted attempt failed, rerun it successfully.
 
 A timestamped call bounds the receipt times. A matching log path alone cannot tie an untimed call to a receipt, so an untimed symbolic base is refused. An untimed call with a concrete base and an explicit matching log path still works when the other receipt checks pass. A receipt cannot override a concrete revision. No shell command is evaluated.
 
