@@ -17,10 +17,10 @@ queue: "677"
 
 ## Change
 
-- Deleted `adr_flow.py status` and its helpers (~150 LOC) and its status-only tests in `tests/scripts/test_adr_flow.py`.
+- Deleted `adr_flow.py status` and its helpers (~150 LOC) in `claude/.claude/skills/adr/scripts/adr_flow.py` and its status-only tests in `tests/scripts/test_adr_flow.py`.
 - Added `adr_flow.py finish --no-adr --task-dir <absolute-task-dir>`, reusing `validate_task_dir` so no-decision branches and repos without `docs/decisions/` safely delete `docs/plans/<slug>/` without drafting an ADR.
-- Updated `skills/adr/SKILL.md` so the decision gate deletes the plan folder via `--no-adr` when no ADR is needed.
-- Updated `skills/close-branch/SKILL.md`, `skills/_shared/closing-phases.md`, and `README.md` to drop `adr_flow.py status` and prompt after the Step 6 recap to commit, push, open the PR (if none exists), run `/adr`, and delete the plan folder.
+- Updated `claude/.claude/skills/adr/SKILL.md` so the decision gate deletes the plan folder via `--no-adr` when no ADR is needed.
+- Updated `claude/.claude/skills/close-branch/SKILL.md`, `claude/.claude/skills/_shared/closing-phases.md`, and `README.md` to drop `adr_flow.py status` and prompt after the Step 6 recap to commit, push, open the PR (if none exists), run `/adr`, and delete the plan folder.
 
 ## Evidence
 
