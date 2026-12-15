@@ -11,7 +11,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from gh_stub import GhStub
-from test_land_lane import LandLaneFixture
+from land_lane_test_support import LandLaneFixture
 from toolkit_paths import TOOLS_DIR
 
 PR_URL = "https://github.com/bcorey85/agent-evals/pull/1"

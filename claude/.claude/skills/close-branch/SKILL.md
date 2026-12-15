@@ -1,6 +1,6 @@
 ---
 name: close-branch
-description: The one closing phase. Scripts first, then two report-only reviewers in parallel (structure, test intent), one coder that fixes their blocking findings only (non-blocking items defer to one follow-up item), then the review loop over the whole branch (review rounds and fix passes, full check, review credit, and plan-verifier verdicts), then the recap sheet. Use for "close the branch", "/close-branch", and the plan's Close pass. Hands back a read queue; the staging of semantic files, the commit and the PR stay the user's.
+description: The one closing phase. Scripts first, then two report-only reviewers in parallel (structure, test intent), one coder that fixes their blocking findings only (non-blocking items defer to one follow-up item), then the review loop over the whole branch (review rounds and fix passes, full check, review credit, and plan-verifier verdicts), then the recap sheet. Use for "close the branch", "/close-branch", and the plan's Close pass. Hands back a read queue, then prompts to commit, push, open the PR, run /adr, and delete the plan folder once the user has read the diff.
 allowed-tools: [Bash, Read, Glob, Grep, Agent, AskUserQuestion, Skill]
 ---
 
@@ -77,8 +77,6 @@ Log the smell-reviewer's run per `~/.claude/skills/_shared/refactor-rows.md`: th
 
 ## Step 6: recap
 
-Run Step 7 first and keep its status line for Open items.
-
 Write the branch row, from the repo root, with `<base>` from Step 1 and `--task-dir <plan folder relative to the repo root>` whenever Step 1 resolved a folder, including ticket-only runs:
 
 ```bash
@@ -122,29 +120,26 @@ Print one recap, assembled from what you already hold. Never dispatch an agent f
 ### Deferred findings             (deferred_findings.py's line as printed, or each row triaged fixed / stale / carried)
 ### Companion branches            (<repo>@<branch> — <PR url, or "no PR", or "not pushed">; or "none")
 ### Smoke-test checklist          (the loop's criteria checklist, every human-only item with concrete steps)
-### Open items                    (asks, one consolidated follow-up item for deferred non-blocking findings, Step 7's status line when it is not `adr: done`)
+### Open items                    (asks, one consolidated follow-up item for deferred non-blocking findings)
 ### Still unstaged                (from stage.mjs, blast-radius order)
 
-Next: read the residue → run the smoke checklist → stage → /commit → open the PR → /adr <plan folder> → commit `adr finish`'s deletion of the plan folder, when it deleted one → `adr_flow.py status <plan folder>` (`adr: done` ends the branch).
+Next: read the residue and run the smoke checklist, then reply to commit, push, open the PR (when none exists), run `/adr <plan folder>`, and delete the plan folder.
 ```
 
 Build Criteria changes from the `rg` output only. A sign-off that another session wrote, not the user, is listed as `not the user's sign-off: the AC stands`. Write `none` only when `rg` printed no line. Any report that says whether an AC was cut or narrowed, the hand-back included, repeats this section.
 
-## Step 7: ADR after the PR
+## Step 7: commit, PR, and plan-folder cleanup
 
-Run this before the Step 6 print, so its result lands in the recap. Once the PR exists, run `python3 ~/.claude/skills/adr/scripts/adr_flow.py status <plan folder>` first.
-
-- `adr: no PR yet`: skip `/adr`; the recap's Next line leaves the step to the user.
-- `adr: not finished`: run `/adr <plan folder>`, then rerun `status` once. On any line but `adr: done`, put that line under the recap's Open items.
-- `adr: cannot tell: <reason>`: put the line under the recap's Open items.
-- `adr: done`: nothing more to run.
-
-The branch is not finished until `status` prints `adr: done`. When the plan folder was deleted, that deletion is committed too.
+- **Interactive session:** after printing the Step 6 recap, prompt the user once they have read the diff and smoke checklist to go ahead with committing, pushing, opening the PR (when none exists), and running `/adr <plan folder>`. Do not commit, push, open a PR, or delete the plan folder before the user approves. When they approve:
+  1. Stage the remaining changes, commit, and push (`python3 ~/.claude/scripts/tools/git_preflight.py` and `python3 ~/.claude/scripts/tools/push_branch.py`).
+  2. Open the PR (`gh pr create`) if the branch does not already have one.
+  3. When a plan folder exists, run `/adr <plan folder>` (writes the ADR and deletes the plan folder via `adr_flow.py finish`, or deletes the plan folder via `adr_flow.py finish --no-adr` when there is no decision), then commit and push that cleanup.
+- **Autonomous lane** (orchestrating-session go-ahead, PR already open): commit and push the branch, then run step 3 directly without waiting for the user.
 
 ## What NOT to do
 
 - Never edit code or tests yourself; the Step 3 coder does.
-- Never `git commit` or open a PR.
+- Never `git commit`, push, open a PR, or delete the plan folder before the user approves after reading the recap (except an autonomous lane with go-ahead).
 - Never trust `Phase Status` checkboxes.
 
 ## Arguments
