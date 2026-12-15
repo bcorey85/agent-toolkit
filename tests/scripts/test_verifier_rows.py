@@ -688,6 +688,32 @@ class RecordVerbTest(RowsBase):
         runs = row_files.local_rows(self.row_env, "review_run")
         self.assertEqual(len({row["run_id"] for row in runs}), 2)
 
+    def test_recording_the_same_partial_twice_leaves_one_open_finding(self):
+        self.task_dir()
+        self.assertEqual(self.record()[0], 0)
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "next-session"}):
+            self.assertEqual(self.record()[0], 0)
+
+        findings = row_files.local_rows(self.row_env, "review_finding")
+        self.assertEqual([row["actioned"] for row in findings], ["none"])
+
+    def test_done_rerun_appends_a_fixed_outcome_for_the_original_finding(self):
+        self.task_dir()
+        self.assertEqual(self.record()[0], 0)
+        (original,) = row_files.local_rows(self.row_env, "review_finding")
+
+        passing = self.REPORT.replace(
+            "| AC2: Second thing | partial | `src/b.py:20` missing edge case |",
+            "| **AC2**: Edge case covered | done | `tests/test_b.py:8` passes |",
+        )
+        self.assertEqual(self.record(text=passing)[0], 0)
+
+        findings = row_files.local_rows(self.row_env, "review_finding")
+        self.assertEqual(
+            [(original["finding_id"], "none"), (original["finding_id"], "fixed")],
+            [(finding["finding_id"], finding["actioned"]) for finding in findings],
+        )
+
     def test_a_failed_new_verdict_does_not_leave_an_earlier_pass_in_the_recap(self):
         self.task_dir()
         passing = self.REPORT.replace("| partial |", "| done |")

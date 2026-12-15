@@ -1,10 +1,12 @@
 """State storage, review-finding row logging, and credit checks for plan-verifier verdict rows."""
 
+import collections
 import datetime
 import hashlib
 import json
 import os
 import pathlib
+import re
 import sys
 import typing
 import uuid
@@ -13,10 +15,12 @@ LIB_DIR = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(LIB_DIR), str(LIB_DIR.parent / "telemetry")]
 import branch_identity
 import iso_time
+import markdown_spans
 import review_findings_file
 import review_row_logger
 import reviewed_tree
 import script_utils
+from ask_outcome_words import REJECTED
 from review_row_vocab import LEVEL_KEY, RESULT_NEEDS_CHANGES, RESULT_PASS, RULE_ID_KEY
 from review_scope_names import SCOPE_BRANCH_EXIT
 
@@ -24,6 +28,8 @@ STATE_DIR_ENV = "TOOLKIT_STATE_DIR"
 STATE_FOLDER = "verifier-rows"
 PENDING_RECORD = "pending_record"
 RESULT_NA = "NA"
+LEADING_MARKS = r"[\s*_`]*"
+OPEN_FINDINGS = "open_findings"
 
 
 class CriteriaError(Exception):
@@ -111,8 +117,7 @@ def save_rows_state(path, state, head, rows, result, gaps):
     state["lastRows"] = state_rows(rows)
     state["result"] = result
     state["gaps"] = state_rows(gaps)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    script_utils.write_text_atomically(path, json.dumps(state, indent=1))
+    checkpoint(path, state)
 
 
 def check_all(writes, cwd):
@@ -158,85 +163,219 @@ def grade_args(row):
     return args
 
 
-def verdict_writes(prefix, base, inputs, gaps, result):
-    finder = review_row_logger.finding_logger()
-    run_argv = ["bash", finder, "kind=run", *prefix, f"n_findings={len(gaps)}", f"diff_base={base}"]
+def row_labels(item, labels):
+    """The known labels at the start of a verdict item, including a leading Markdown span."""
+    text = markdown_spans.unwrap_leading_span(str(item))
+    return [label for label in labels if re.match(LEADING_MARKS + re.escape(label) + r"\b", text)]
+
+
+def criterion_key(task, item, criterion_texts):
+    labels = row_labels(item, criterion_texts)
+    if not labels:
+        return digest([task, "item", item])
+    if len(labels) == 1 and len(criterion_texts[labels[0]]) == 1:
+        label = labels[0]
+        return digest([task, "label", label, criterion_texts[label][0]])
+    return None
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value).encode()).hexdigest()
+
+
+def run_write(prefix, base, result, gaps, run_id):
+    argv = [
+        "bash",
+        review_row_logger.finding_logger(),
+        "kind=run",
+        *prefix,
+        f"n_findings={len(gaps)}",
+        f"diff_base={base}",
+        f"run_id={run_id}",
+        "strict=1",
+    ]
     if result != RESULT_NA:
-        run_argv.append(f"result={result}")
-    writes = [{"label": "plan-verifier run row", "argv": run_argv}]
-    for row in gaps:
-        argv = [
-            "bash",
-            finder,
-            "kind=finding",
-            *prefix,
+        argv.append(f"result={result}")
+    return {"label": "plan-verifier run row", "argv": argv}
+
+
+def gap_finding(row, plan_rel, key, finding_id):
+    return {
+        "criterion": key,
+        "id": finding_id,
+        "label": f"plan-drift finding: {log_text(row['item'], 80)}",
+        "args": [
             "disposition=fix",
             "class=plan-drift",
-            f"file={row['file'] or inputs.plan_rel}",
+            f"file={row['file'] or plan_rel}",
             f"line={row['line']}",
-            "actioned=none",
             f"desc={log_text(row['item'])}",
             *grade_args(row),
-        ]
-        writes.append({"label": f"plan-drift finding: {log_text(row['item'], 80)}", "argv": argv})
-    for write in writes:
-        write["argv"].append("strict=1")
-    return writes
+        ],
+    }
 
 
-def logged_row_ids(repo):
+def finding_write(prefix, finding, action):
+    argv = [
+        "bash",
+        review_row_logger.finding_logger(),
+        "kind=finding",
+        *prefix,
+        *finding["args"],
+        f"finding_id={finding['id']}",
+        *action,
+        "strict=1",
+    ]
+    return {"label": finding["label"], "argv": argv}
+
+
+def settlement_args(row):
+    if row["verdict"] == "done" and str(row["evidence"]).strip():
+        return ["actioned=fixed"]
+    if row["verdict"] == "overridden" and not is_gap(row):
+        return ["actioned=ask", f"ask_outcome={REJECTED}"]
+    return []
+
+
+def logged_rows(repo):
     path = pathlib.Path(repo) / review_findings_file.findings_path()
     try:
-        logged = script_utils.read_jsonl(path, strict_read=True)
+        return script_utils.read_jsonl(path, strict_read=True)
     except OSError as error:
         raise RowWriteError(f"cannot read {path} to resume verifier logging: {error}") from error
-    return {row.get(f"{row.get('kind')}_id") for row in logged}
-
-
-def pending_report_writes(writes, attempt_id, logged_ids):
-    pending = []
-    for position, write in enumerate(writes):
-        key = "finding_id" if position else "run_id"
-        row_id = hashlib.sha256(json.dumps([attempt_id, position]).encode()).hexdigest()
-        if row_id not in logged_ids:
-            write["argv"].append(f"{key}={row_id}")
-            pending.append(write)
-    return pending
 
 
 def begin_record(path, identity):
-    """Checkpoint before writing rows. Only an unfinished recording reuses its attempt ID."""
+    """Only an unfinished recording of the same report reuses its attempt ID."""
     state = script_utils.read_json_object(path, strict=True)
-    fingerprint = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+    fingerprint = digest(identity)
     pending = state.get(PENDING_RECORD)
     if isinstance(pending, dict) and pending.get("fingerprint") == fingerprint and pending.get("id"):
         return state, True
-
-    attempt_id = uuid.uuid4().hex
-    state[PENDING_RECORD] = {"fingerprint": fingerprint, "id": attempt_id}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    script_utils.write_text_atomically(path, json.dumps(state, indent=1))
+    state[PENDING_RECORD] = {"fingerprint": fingerprint, "id": uuid.uuid4().hex}
     return state, False
 
 
-def log_rows(repo, branch, base, inputs, rows, result, *, report_id=None):
-    """Check every verdict row before writing; publish state only after all rows are recorded."""
+def prior_open_findings(candidates, logged, current_ids):
+    """Only an initial row actually in the stream is open. A later outcome supersedes it."""
+    latest = {row.get("finding_id"): row.get("actioned") for row in logged if row.get("kind") == "finding"}
+    open_findings = collections.defaultdict(list)
+    for finding in candidates:
+        finding_id = finding["id"]
+        if finding_id not in current_ids and latest.get(finding_id) == "none":
+            open_findings[finding["criterion"]].append(finding)
+    return open_findings
+
+
+def unique_matches(open_findings, counts):
+    return {key: matches[0] for key, matches in open_findings.items() if len(matches) == counts[key] == 1}
+
+
+def finding_writes(prefix, gaps, matches, keyed_rows, logged):
+    """Validate every gap, but append only new findings and outcomes with a unique match."""
+    checks, writes, new_findings, settled = [], [], [], set()
+    initial_ids = {row.get("finding_id") for row in logged if row.get("actioned") == "none"}
+    for finding in gaps:
+        write = finding_write(prefix, finding, ["actioned=none"])
+        checks.append(write)
+        if finding["criterion"] in matches:
+            continue
+        if finding["criterion"] is not None:
+            new_findings.append(finding)
+        if finding["id"] not in initial_ids:
+            writes.append(write)
+    for row, key in keyed_rows:
+        finding = matches.get(key)
+        action = settlement_args(row)
+        if finding is not None and action:
+            write = finding_write(prefix, finding, action)
+            checks.append(write)
+            writes.append(write)
+            settled.add(finding["id"])
+    return FindingWrites(checks, writes, new_findings, settled)
+
+
+class FindingWrites(typing.NamedTuple):
+    checks: list
+    writes: list
+    new_findings: list
+    settled: set
+
+
+class VerdictLog(typing.NamedTuple):
+    prefix: list
+    base: str
+    plan_rel: str
+    result: str
+    keyed_rows: list
+    counts: collections.Counter
+
+
+def task_key(repo, inputs):
+    task_path = inputs.ticket or inputs.plan
+    task_rel = script_utils.repo_relative(pathlib.Path(repo).resolve(), task_path)
+    return [task_rel or task_path, inputs.owner["source"]]
+
+
+def log_rows(repo, branch, base, inputs, rows, result, *, report_id=None, deferred=()):
+    """Check every verdict row before writing; publish credit only after all rows are recorded."""
     repo_name = script_utils.repo_name(pathlib.Path(repo))
     head = script_utils.git_output(repo, "rev-parse", "HEAD") or ""
-    gaps = [row for row in rows if is_gap(row)]
-    writes = verdict_writes(finding_prefix(repo_name, branch), base, inputs, gaps, result)
     path = state_path(repo_name, branch)
     if branch is None:
         checkout_id = hashlib.sha256(str(pathlib.Path(repo).resolve()).encode()).hexdigest()
         path = path.parent / "unresolved" / f"{checkout_id}.json"
     tree = reviewed_tree.reviewed_fingerprint(repo)
-    identity = [report_id, repo_name, branch, head, base, result, rows]
+    task = task_key(repo, inputs)
+    keyed_rows = [(row, criterion_key(task, row["item"], inputs.criterion_texts) if branch else None) for row in rows]
+    counts = collections.Counter(key for _, key in keyed_rows)
+    counts.update(criterion_key(task, row["item"], inputs.criterion_texts) for row in deferred)
+    verdict = VerdictLog(finding_prefix(repo_name, branch), base, inputs.plan_rel, result, keyed_rows, counts)
+    identity = [report_id, repo_name, branch, head, base, result, keyed_rows, counts]
     try:
         state, resuming = begin_record(path, identity)
-        check_all(writes, repo)
-        existing_ids = logged_row_ids(repo) if resuming else set()
-        write_all(pending_report_writes(writes, state[PENDING_RECORD]["id"], existing_ids), repo)
+        write_verdict(repo, path, state, [repo_name, branch], verdict, resuming=resuming)
+        gaps = [row for row in rows if is_gap(row)]
         state["tree"] = tree[1] if tree else None
         save_rows_state(path, state, head, rows, result, gaps)
     except (OSError, ValueError) as error:
         raise RowWriteError(f"could not update verifier state {path}: {error}") from error
+
+
+def checkpoint(path, state):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    script_utils.write_text_atomically(path, json.dumps(state, indent=1))
+
+
+def write_verdict(repo, path, state, source, verdict, *, resuming):
+    attempt_id = state[PENDING_RECORD]["id"]
+    by_scope = state.setdefault(OPEN_FINDINGS, {})
+    scope = digest(source)
+    candidates = by_scope.get(scope, [])
+    try:
+        logged = logged_rows(repo) if candidates or resuming else []
+    except RowWriteError as error:
+        checkpoint(path, state)
+        raise error
+    gaps = [(row, key) for row, key in verdict.keyed_rows if is_gap(row)]
+    findings = [
+        gap_finding(row, verdict.plan_rel, key, digest([attempt_id, position]))
+        for position, (row, key) in enumerate(gaps, 1)
+    ]
+    open_findings = prior_open_findings(candidates, logged, {finding["id"] for finding in findings})
+    matches = unique_matches(open_findings, verdict.counts)
+    changes = finding_writes(verdict.prefix, findings, matches, verdict.keyed_rows, logged)
+    run_id = digest([attempt_id, 0])
+    run = run_write(verdict.prefix, verdict.base, verdict.result, gaps, run_id)
+    older = []
+    for group in open_findings.values():
+        older.extend(group)
+    # Checkpoint the candidate IDs before appending. The stream decides which writes survived an interruption.
+    by_scope[scope] = older + changes.new_findings
+    checkpoint(path, state)
+    check_all([run, *changes.checks], repo)
+    writes = changes.writes
+    if not any(row.get("run_id") == run_id for row in logged):
+        writes = [run, *writes]
+    write_all(writes, repo)
+    by_scope[scope] = [finding for finding in by_scope[scope] if finding["id"] not in changes.settled]
