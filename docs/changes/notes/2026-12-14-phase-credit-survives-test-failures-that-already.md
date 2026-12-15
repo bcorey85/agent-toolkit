@@ -17,7 +17,7 @@ queue: "660"
 
 ## Change
 
-The targeted check runs a failing unittest or Django test step once on a temporary worktree of the base commit and compares the failures test by test. When every failure also fails the same way there, the step is excused, the check exits 0 with a `pre-existing failure: <commit>` line, and the completion row records the match so `record-phase` and `plan_edit.py tick` work as before. pytest steps are not covered.
+The targeted check runs a failing unittest or Django test step once on a temporary worktree of the base commit and compares the failures test by test. When every failure also fails the same way there, the step is excused, the check exits 0 with a `pre-existing failure: <commit>` line, and the completion row records the match so `record-phase` and `plan_edit.py tick` work as before. pytest steps are not covered. The base run happens once per base, command and environment; a stored row from another environment, or an old row with no environment digest, is not reused and a fresh base run is made.
 
 A /code resume that changed nothing and would write a stop ending on the previous stop's `To go on:` line is denied once, until the stop carries `Repeat stop: <the one step that clears it>` above that line. The next resume of such a stop, with the same HEAD, the same work tree and no new feedback, ends at once with that stop (`phase_start.py --resume` exits 3) and dispatches no coder.
 
@@ -30,6 +30,8 @@ Run 13 of the t4 task: phases 3 to 9 were coded but never ticked, across 43 resu
 `test_tick_accepts_phase_whose_only_test_failure_already_fails_on_base` failed before the change (the targeted check exited 1) and passes now: the check exits 0, `record-phase` exits 0 and the phase ticks, in a diff that moves the failing test's line numbers.
 
 ## Watch
+
+The environment digest leaves out only volatile shell variables (PWD, terminal and session ids); any other variable that differs between runs, such as a changing token, forces a fresh base run each time.
 
 A new break after an assertion that already fails on base in the same test stays hidden. Failing pytest steps still stall the phase. Phase credit and branch credit now differ: the close check still exits 1 on the same failure.
 

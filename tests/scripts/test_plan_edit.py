@@ -13,6 +13,9 @@ CODE_DIR = pathlib.Path(os.environ.get("CODE_SCRIPT_DIR") or toolkit_paths.CODE_
 PLAN_EDIT = CODE_DIR / "plan_edit.py"
 CODE_RELAY = CODE_DIR / "code_relay.py"
 sys.path.insert(0, str(CODE_DIR.parent / "lib"))
+sys.path.insert(0, str(CODE_DIR.parent / "review"))
+import base_failure_run  # noqa: E402
+import full_check_base  # noqa: E402
 import review_credit  # noqa: E402
 
 GIT_ENV = {
@@ -274,6 +277,57 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         relayed = self._run(CODE_RELAY, cwd=repo)
         self.assertEqual(relayed.returncode, 0, relayed.stderr)
         self.assertIn("4 applied, 3 skipped, 0 open", relayed.stdout)
+
+
+class BaseFailureStoreKeyTests(unittest.TestCase):
+    COMMAND = "python3 -m unittest test_app"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = pathlib.Path(tmp.name) / "repo"
+        self.repo.mkdir()
+        git_env = {**os.environ, **GIT_ENV}
+        for args in (("init", "-q"), ("commit", "-q", "--allow-empty", "-m", "base")):
+            subprocess.run(["git", *args], cwd=self.repo, env=git_env, check=True, capture_output=True)
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=self.repo, env=git_env, check=True, capture_output=True, text=True
+        )
+        self.base = head.stdout.strip()
+        self.calls = 0
+
+    def run_fn(self, worktree, command, log_file, timeout, env=None, base=None, targeted=False):
+        self.calls += 1
+        return full_check_base.NOT_RUN_TIMEOUT, "", ""
+
+    def ask(self, env):
+        return base_failure_run.base_blocks(self.repo, self.base, self.COMMAND, env, 60, self.run_fn)
+
+    def test_same_environment_reuses_the_base_run(self):
+        env = {"PLUGINS": "off"}
+        self.ask(env)
+        self.ask(dict(env))
+        self.assertEqual(self.calls, 1)
+
+    def test_other_environment_gets_a_fresh_base_run(self):
+        self.ask({"PLUGINS": "off"})
+        self.ask({"PLUGINS": "on"})
+        self.assertEqual(self.calls, 2)
+
+    def test_row_without_env_digest_is_not_reused(self):
+        self.ask({"PLUGINS": "off"})
+        store = base_failure_run.store_path(self.repo)
+        row = json.loads(store.read_text())
+        del row["env_digest"]
+        store.write_text(json.dumps(row) + "\n")
+        self.ask({"PLUGINS": "off"})
+        self.assertEqual(self.calls, 2)
+
+    def test_volatile_variable_does_not_change_the_digest(self):
+        first = base_failure_run.env_digest({"PLUGINS": "off", "PWD": "/a", "TMUX_PANE": "%1"})
+        second = base_failure_run.env_digest({"PLUGINS": "off", "PWD": "/b", "TMUX_PANE": "%9"})
+        self.assertEqual(first, second)
+        self.assertNotEqual(first, base_failure_run.env_digest({"PLUGINS": "on", "PWD": "/a"}))
 
 
 if __name__ == "__main__":

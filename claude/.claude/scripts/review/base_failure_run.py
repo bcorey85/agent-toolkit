@@ -1,8 +1,9 @@
 """One run of a failing test command on a clean temporary worktree of the base commit, and the store of its results.
 
 The targeted check (review/full_check_targeted.py) asks `base_blocks` whether the failures of a step also fail on the
-base commit. The run happens at most once per (base, command): its result row is stored in
-`full-check/base-failures.jsonl` of the repo's git dir, and every later ask reuses it, a timed-out run included.
+base commit. The run happens at most once per (base, command, environment digest): its result row is stored in
+`full-check/base-failures.jsonl` of the repo's git dir, and every later ask with the same key reuses it, a timed-out
+run included. A row from another environment, or an old row with no digest, is never reused.
 
 The worktree lives under `full-check/base-run/` of the git dir and is gone once `git worktree list` no longer lists it.
 It is removed after every run, also on error or timeout, and a leftover one from a killed run is swept before the next.
@@ -10,7 +11,9 @@ Fail policy: the base never excuses a failure unless its blocks matched; a store
 ValueError or OSError, which the caller turns into a setup fault. A worktree that cannot be made or removed is reported
 and never raised past the run's own result."""
 
+import hashlib
 import json
+import os
 import pathlib
 import sys
 import time
@@ -27,11 +30,39 @@ from full_check_base import NOT_RUN_TIMEOUT
 STORE_GIT_PATH = "full-check/base-failures.jsonl"
 BASE_RUN_GIT_PATH = "full-check/base-run"
 WORKTREE_LINE_PREFIX = "worktree "
+VOLATILE_ENV_NAMES = frozenset(
+    {
+        "PWD",
+        "OLDPWD",
+        "SHLVL",
+        "_",
+        "TERM_SESSION_ID",
+        "ITERM_SESSION_ID",
+        "WINDOWID",
+        "TMUX",
+        "TMUX_PANE",
+        "STY",
+        "KITTY_WINDOW_ID",
+        "WEZTERM_PANE",
+        "ALACRITTY_WINDOW_ID",
+        "WT_SESSION",
+        "SSH_TTY",
+    }
+)
 
 
 class BaseResult(NamedTuple):
     row: dict | None
     reason: str
+
+
+def env_digest(env):
+    """sha256 of the environment a base run gets (`env`, or os.environ when None) without the VOLATILE_ENV_NAMES, so a
+    row recorded under another environment is never taken for this one."""
+    actual = os.environ if env is None else env
+    stable = {name: value for name, value in actual.items() if name not in VOLATILE_ENV_NAMES}
+    encoded = json.dumps(stable, sort_keys=True).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def store_path(repo):
@@ -53,6 +84,9 @@ def parse_row(path, number, line):
     for key, expected in expected_types.items():
         if key not in row or not isinstance(row[key], expected):
             raise ValueError(f"{path}:{number}: row has no valid {key!r}")
+
+    if "env_digest" in row and not isinstance(row["env_digest"], str):
+        raise ValueError(f"{path}:{number}: row has no valid 'env_digest'")
 
     blocks = row.get("blocks", "missing")
     blocks_valid = blocks is None or (
@@ -77,10 +111,10 @@ def read_rows(path):
     return rows
 
 
-def recorded_row(rows, base, command):
-    """The newest row for this base and command, or None."""
+def recorded_row(rows, base, command, digest):
+    """The newest row for this base, command and environment digest, or None. A row with no digest never matches."""
     for row in reversed(rows):
-        if row["base"] == base and row["command"] == command:
+        if row["base"] == base and row["command"] == command and row.get("env_digest") == digest:
             return row
     return None
 
@@ -154,6 +188,7 @@ def link_env_dirs(repo, worktree, dirs):
 
 def run_on_worktree(repo, worktree, base, command, env, timeout, run_fn):
     """The row of one run of `command` in `worktree`, not yet stored."""
+    digest = env_digest(env)
     dirs = env_dirs(repo, command)
     link_env_dirs(repo, worktree, dirs)
     log_file = worktree.parent / f"{worktree.name}.log"
@@ -170,6 +205,7 @@ def run_on_worktree(repo, worktree, base, command, env, timeout, run_fn):
         "run_id": uuid.uuid4().hex,
         "base": base,
         "command": command,
+        "env_digest": digest,
         "blocks": blocks,
         "timed_out": timed_out,
         "at": time.time(),
@@ -177,11 +213,12 @@ def run_on_worktree(repo, worktree, base, command, env, timeout, run_fn):
 
 
 def base_blocks(repo, base, command, env, timeout, run_fn):
-    """BaseResult(row, reason): the stored row of `command` on the base commit, run once when none exists. The row's
-    `blocks` are check_output.failure_blocks of the run (None when it timed out or its report cannot be compared).
+    """BaseResult(row, reason): the stored row of `command` on the base commit under the environment `env` (digest in
+    `env_digest`), run once per base, command and environment digest when none exists. The row's `blocks` are
+    check_output.failure_blocks of the run (None when it timed out or its report cannot be compared).
     With no row, `reason` says why no base run was made (the git error). `run_fn` is review/full_check.run."""
     path = store_path(repo)
-    recorded = recorded_row(read_rows(path), base, command)
+    recorded = recorded_row(read_rows(path), base, command, env_digest(env))
     if recorded:
         return BaseResult(recorded, "")
 
