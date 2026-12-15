@@ -18,7 +18,7 @@ unmeasured: "No scenario covers a filter backend, only pagination. The stock-pag
 
 ## Change
 
-Line 1 of `rules/backend.md` keeps "validate every field a new request handler reads at the boundary, before it
+Line 1 of `claude/.claude/rules/backend.md` keeps "validate every field a new request handler reads at the boundary, before it
 reaches any service, and reject a bad one with a 400 that names the field", and adds: if the framework has a stock
 component that parses a param, such as its pagination or filter class, use that component instead of validating the
 param by hand. On a paged list endpoint the coder had followed the old line literally: its own limit/offset
