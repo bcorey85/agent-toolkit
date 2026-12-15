@@ -6,8 +6,10 @@ and that session's transcript already holds the launch before the fork runs: a `
 whose `args` are the caller's bytes, or, for a typed `/code`, a user record with `<command-name>` and
 `<command-args>`. The newest of the two kinds, by position in the file, is this run's launch.
 
-The notes span follows the /code skill's run-notes rule: leading `+` words, the `resume` word, the first operand
-(plan path, repo dir or ticket id) and a phase number right after a plan path are dropped; the rest is kept byte-exact.
+The notes span follows the /code skill's run-notes rule: leading `+` words, the `resume` word and the first operand
+(plan path, repo dir or ticket id) and a phase number right after a plan path are dropped, except that a `resume` whose
+operand is not an absolute path keeps that operand as the start of the notes (resume feedback); the rest is kept
+byte-exact.
 
 The launch belongs to the repo when its first operand is an absolute path inside the repo; with no absolute operand,
 when the launch record's cwd is inside the repo. Anything else is refused, never guessed."""
@@ -17,10 +19,10 @@ import pathlib
 import re
 from typing import NamedTuple
 
+import loop_transcript
 import session_registry
 import transcript_lines
-from code_fork_runs import CODE_SKILLS, PLAN_SUFFIX, RESUME_WORD, is_code_skill
-from script_utils import block_input, record_blocks
+from code_fork_runs import CODE_SKILLS, code_skill_calls, find_operand, plan_operand
 
 COMMAND_NAME = re.compile(r"<command-name>/?([^<\s]+)</command-name>")
 COMMAND_ARGS = re.compile(r"<command-args>(.*)</command-args>", re.DOTALL)
@@ -46,25 +48,17 @@ class ArgsParts(NamedTuple):
 def split_launch_args(args):
     """The first operand of a code launch's args and the byte-exact notes that follow it."""
     words = list(WORD.finditer(args))
-    resume_seen = False
-    index = 0
-    while index < len(words):
-        word = words[index].group()
-        if word.startswith("+"):
-            index += 1
-            continue
-        if word == RESUME_WORD and not resume_seen:
-            resume_seen = True
-            index += 1
-            continue
-        break
-    if index >= len(words):
+    position = find_operand([word.group() for word in words])
+    index = position.index
+    if index is None:
         return ArgsParts(None, "")
 
     operand = words[index].group()
+    if position.resume and not os.path.isabs(os.path.expanduser(operand)):
+        return ArgsParts(None, args[words[index].start() :])
     notes_start = words[index].end()
     next_index = index + 1
-    is_plan = operand.rstrip(".").endswith(PLAN_SUFFIX)
+    is_plan = plan_operand(operand) is not None
     if is_plan and next_index < len(words) and PHASE_NUMBER.fullmatch(words[next_index].group()):
         notes_start = words[next_index].end()
     return ArgsParts(operand, args[notes_start:].lstrip())
@@ -72,28 +66,11 @@ def split_launch_args(args):
 
 def skill_launches(mapped):
     """A Launch for each `code` Skill tool_use, newest first."""
-    for found in transcript_lines.records_backward(mapped, b'"Skill"'):
-        record = found.record
-        if record.get("type") != "assistant":
-            continue
-        for block in reversed(record_blocks(record, "tool_use")):
-            tool_input = block_input(block)
-            if block.get("name") != "Skill" or not is_code_skill(tool_input.get("skill")):
-                continue
-            args = tool_input.get("args")
-            if isinstance(args, str):
-                yield Launch(args, record.get("cwd"), found.end)
-
-
-def message_text(record):
-    message = record.get("message")
-    content = message.get("content") if isinstance(message, dict) else None
-    if isinstance(content, str):
-        return content
-    if not isinstance(content, list):
-        return ""
-    texts = [block.get("text", "") for block in content if isinstance(block, dict) and block.get("type") == "text"]
-    return "\n".join(texts)
+    found_records = transcript_lines.records_backward(mapped, b'"Skill"')
+    for call in code_skill_calls(found_records, newest_first=True):
+        args = call.tool_input.get("args")
+        if isinstance(args, str):
+            yield Launch(args, call.found.record.get("cwd"), call.found.end)
 
 
 def typed_launches(mapped):
@@ -102,7 +79,7 @@ def typed_launches(mapped):
         record = found.record
         if record.get("type") != "user":
             continue
-        text = message_text(record)
+        text = "\n".join(loop_transcript.record_texts(record))
         name = COMMAND_NAME.search(text)
         if name is None or name.group(1) not in CODE_SKILLS:
             continue
@@ -121,21 +98,18 @@ def newest_launch(transcript):
     return max(launches, key=lambda launch: launch.end)
 
 
-def inside(folder, target):
-    return pathlib.Path(target) == pathlib.Path(folder) or pathlib.Path(folder) in pathlib.Path(target).parents
-
-
 def launch_belongs_to(launch, operand, repo):
     """True when the launch's absolute operand, else its cwd, is inside the repo."""
     root = os.path.realpath(repo)
     if operand is not None and os.path.isabs(os.path.expanduser(operand)):
-        operand_path = os.path.expanduser(operand)
-        if operand_path.endswith(PLAN_SUFFIX + "."):
-            operand_path = operand_path[:-1]
-        return inside(root, os.path.realpath(operand_path))
+        plan_word = plan_operand(operand)
+        if plan_word is not None:
+            operand = plan_word
+        operand_path = os.path.realpath(os.path.expanduser(operand))
+        return pathlib.Path(operand_path).is_relative_to(root)
     if not isinstance(launch.cwd, str) or not launch.cwd:
         return False
-    return inside(root, os.path.realpath(launch.cwd))
+    return pathlib.Path(os.path.realpath(launch.cwd)).is_relative_to(root)
 
 
 def notes_from_launch(session_id, repo):
