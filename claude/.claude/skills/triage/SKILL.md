@@ -71,18 +71,31 @@ Stop the moment you can name them.
 - Triage never emits GO-LEAN (trivial surface routes `/code`; leanness is
   `/eng-spec` Phase 3's call).
 
-## Step 4: Report — this exact shape, nothing added
+## Step 4: Report — explain the estimate and route
 
-```
-<KEY or slug> — <one-line restatement of the actual ask>
-LoE: <XS|S|M|L|XL|?> · confidence <high|med|low>
-Surface: <n> files — <path>, <path><, +n more>
-Forks: <the design decision(s) someone must make, or "none">
-Moves the estimate: <the one unknown that would shift the bucket, or "none">
-→ <route>[ <depth>] — <why, ≤8 words>   (depth on `/eng-spec` routes only)
-```
+Use the ticket and Step 2 excerpts. Give one concrete example. Distinguish reported symptoms from
+what the code confirms. If evidence is missing, name the gap rather than inventing a cause or count.
 
-No preamble, no research dump. Underspecified past bounding → that IS the report: which answer unblocks, who owns it.
+### <KEY or slug> — <requested outcome>
+
+**Problem and impact:** What happens today, when it happens and who it affects.
+
+**Evidence:** Point to the relevant path and symbol, ticket example or observed numbers.
+
+**Expected change:** Contrast the outcome for the same example. Name what must stay unchanged.
+
+**Scope: <XS|S|M|L|XL|?> · confidence <high|med|low>.** Explain what drives the size and confidence.
+List the affected paths with each one's responsibility. Group mechanical repeats.
+
+**Decisions and risks:** State the trade-off, who owns any open decision and what could change the
+estimate. Omit this section if none applies. If blocked, lead with the question that unblocks sizing.
+
+**Verification:** Describe one observable check that distinguishes the requested outcome from today's
+behavior. Do not run it or claim a result.
+
+End with this line, including depth only for `/eng-spec`:
+
+→ <route>[ <depth>] — <why this route fits the scope and uncertainty>
 
 ## Step 5: Hand off
 
