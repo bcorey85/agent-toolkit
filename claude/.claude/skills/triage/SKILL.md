@@ -84,7 +84,11 @@ No preamble, no research dump. Underspecified past bounding → that IS the repo
 
 ## Step 5: Hand off
 
-Offer: recommended first, adjacent second, `just the estimate` always. Choice → invoke with key/text plus the depth on `/eng-spec` routes; estimate-only → stop.
+Offer the recommended route first, an adjacent one second, and `just the estimate` (stop). On choice:
+
+- `/code`: offer and invoke a fresh task, not `resume` or a bare key. Use `/code Implement in <absolute repo root>: <resolved task details and constraints>. Acceptance criteria: <all supplied ACs>. <ticket key if any>`. For XS put `+fast` immediately after `/code`.
+- `/eng-spec`: pass the key or issue text and depth.
+- `/debug`: pass the key or issue text.
 
 When the routing is L/XL and **no ticket exists**, add one line offering `/create-ticket` before the
 spec.
