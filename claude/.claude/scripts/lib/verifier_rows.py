@@ -32,6 +32,7 @@ import numstat
 import plan_format
 import review_findings_file
 import review_row_logger
+import reviewed_tree
 import script_utils
 import verifier_report
 from review_row_vocab import LEVEL_KEY, LEVELS, RESULT_NEEDS_CHANGES, RESULT_PASS, RULE_ID_KEY, RULE_ID_PATTERN
@@ -566,6 +567,23 @@ def state_path(repo_name, branch):
     return script_utils.state_file_path(folder, f"{repo_name}-{branch}", ".json")
 
 
+def credit_problem(repo):
+    """Only a completed verifier record for this branch and tree covers a criteria run."""
+    branch = branch_for_rows(repo)
+    if not branch.name:
+        return f"cannot verify criteria: {branch.problem}"
+    path = state_path(script_utils.repo_name(pathlib.Path(repo)), branch.name)
+    state = script_utils.read_json_object(path)
+    if PENDING_RECORD in state or not state.get("result"):
+        return "no completed criteria verdict; rerun plan-verifier"
+    if state["result"] not in (RESULT_PASS, RESULT_NA):
+        return f"criteria: {state['result']}"
+    tree = reviewed_tree.reviewed_fingerprint(repo)
+    if not tree or state.get("head") != script_utils.head_commit(repo) or state.get("tree") != tree[1]:
+        return "criteria verdict does not cover this tree; rerun plan-verifier"
+    return None
+
+
 def state_rows(rows):
     return [{"item": row["item"], "verdict": row["verdict"], "evidence": row["evidence"]} for row in rows]
 
@@ -699,12 +717,14 @@ def log_rows(repo, branch, base, inputs, rows, result, *, report_id=None):
     if branch is None:
         checkout_id = hashlib.sha256(str(pathlib.Path(repo).resolve()).encode()).hexdigest()
         path = path.parent / "unresolved" / f"{checkout_id}.json"
+    tree = reviewed_tree.reviewed_fingerprint(repo)
     identity = [report_id, repo_name, branch, head, base, result, rows]
     try:
         state, resuming = begin_record(path, identity)
         check_all(writes, repo)
         existing_ids = logged_row_ids(repo) if resuming else set()
         write_all(pending_report_writes(writes, state[PENDING_RECORD]["id"], existing_ids), repo)
+        state["tree"] = tree[1] if tree else None
         save_rows_state(path, state, head, rows, result, gaps)
     except (OSError, ValueError) as error:
         raise RowWriteError(f"could not update verifier state {path}: {error}") from error
