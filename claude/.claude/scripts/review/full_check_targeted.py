@@ -5,10 +5,13 @@ import shutil
 import sys
 import tempfile
 import time
+from typing import NamedTuple
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib", "../code")]
 
+import base_failure_run
 import bash_ast
+import check_output
 import check_scope
 import expected_red
 import full_check_receipt
@@ -80,12 +83,51 @@ def local_targeted_commands(repo, commands, source):
     return kept
 
 
+class BaseJudgment(NamedTuple):
+    excused: bool
+    base_failure: dict | None
+    entry: dict | None
+    note: str
+
+
+def judge_against_base(repo, command, step_output, base, timeout, env, run_fn):
+    """None when the failing step cannot be compared with the base (not a unittest-format step, or a report that
+    does not split into blocks). Else whether every failing block also fails the same way on the base commit. A store
+    that cannot be read raises ValueError or OSError."""
+    if not check_scope.runs_unittest_format_step(command):
+        return None
+
+    head_blocks = check_output.failure_blocks(repo, step_output, base_failure_run.env_dirs(repo, command))
+    if not head_blocks:
+        return None
+
+    found = base_failure_run.base_blocks(repo, base, command, env, timeout, run_fn)
+    if found.row is None:
+        return BaseJudgment(False, None, None, f"targeted check: no base run was made: {found.reason}")
+
+    row = found.row
+    if row["blocks"] is None:
+        why = "timed out" if row["timed_out"] else "had no failure blocks to compare"
+        return BaseJudgment(False, None, None, f"targeted check: the base run of this command {why}")
+
+    unmatched = sorted(key for key, value in head_blocks.items() if row["blocks"].get(key) != value)
+    if unmatched:
+        note = "targeted check: not failing the same way on the base commit: " + "; ".join(unmatched)
+        return BaseJudgment(False, None, None, note)
+
+    base_failure = {"commit": base, "run_id": row["run_id"]}
+    entry = {"command": command, "base": base, "base_run": row["run_id"], "tests": sorted(head_blocks)}
+    return BaseJudgment(True, base_failure, entry, "")
+
+
 def run_targeted_steps(repo, commands, args, base, env, left_out, run_id, *, run_fn, print_result_fn, empty_details_fn):
-    """Judge each command separately under one deadline and keep a single combined log."""
+    """Judge each command separately under one deadline and keep a single combined log. A failing unittest-format step
+    whose every failure block also fails the same way on the base commit is excused and recorded on the evidence."""
     deadline = time.monotonic() + args.timeout
     log = pathlib.Path(args.log).resolve()
     log.parent.mkdir(parents=True, exist_ok=True)
     tested = False
+    base_failures = []
     tree = full_check_receipt.current_tree(repo, log)
     head = full_check_receipt.current_head(repo)
     git_dir = script_utils.git_path(repo, ".")
@@ -100,9 +142,23 @@ def run_targeted_steps(repo, commands, args, base, env, left_out, run_id, *, run
             with open(scratch.name, "rb") as step_log:
                 shutil.copyfileobj(step_log, output)
             output.write(b"\n")
-            print_result_fn(result, details, left_out, command=command, label="targeted check")
             status = targeted_exit(result)
-            if status:
+            judgment = None
+            if status == 1:
+                step_output = pathlib.Path(scratch.name).read_text(errors="replace")
+                try:
+                    judgment = judge_against_base(repo, command, step_output, base, args.timeout, env, run_fn)
+                except (ValueError, OSError) as error:
+                    print_result_fn(result, details, left_out, command=command, label="targeted check")
+                    print(f"targeted check: base evidence unreadable: {error}")
+                    return 2
+            if judgment and judgment.excused:
+                details["base_failure"] = judgment.base_failure
+                base_failures.append(judgment.entry)
+            print_result_fn(result, details, left_out, command=command, label="targeted check")
+            if status and not (judgment and judgment.excused):
+                if judgment:
+                    print(judgment.note)
                 print(tail)
                 return status
             tested |= result == PASSED and check_scope.runs_tests(command)
@@ -114,7 +170,9 @@ def run_targeted_steps(repo, commands, args, base, env, left_out, run_id, *, run
             ):
                 print("targeted check: the command changed the checked tree")
                 return 1
-    full_check_receipt.write_targeted_evidence(repo, run_id, log, tree, base, args.plan, args.phase, tested)
+    full_check_receipt.write_targeted_evidence(
+        repo, run_id, log, tree, base, args.plan, args.phase, tested, base_failures=base_failures
+    )
     return 0
 
 

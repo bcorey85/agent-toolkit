@@ -1,10 +1,11 @@
 """Test/lint runner tables and per-step runner predicates for lib/check_scope.py."""
 
+import itertools
 import os
 import pathlib
 import re
 
-from command_words import contains_word_run, without_flag_values, word_set
+from command_words import contains_word_run, without_assignments, without_flag_values, word_set
 
 
 def _words(text):
@@ -244,6 +245,19 @@ def step_runs_tests(words):
         or step_runs_test_script(words)
         or step_runs_test_runner_script(words)
     )
+
+
+def step_runs_unittest_format(words):
+    # True when one step runs `-m unittest` or Django's `manage.py test`: runners that print unittest's text report.
+    # pytest and every other runner is False.
+    words = without_assignments(words)
+    if contains_word_run(words, UNITTEST_MODULE_WORDS):
+        return True
+
+    for word, next_word in itertools.pairwise(words):
+        if os.path.basename(word) == "manage.py" and next_word == "test":
+            return True
+    return False
 
 
 def program_runs_tests(words):

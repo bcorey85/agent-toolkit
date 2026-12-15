@@ -61,9 +61,9 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
             check=False,
         )
 
-    def _start_phase(self, plan):
+    def _start_phase(self, plan, *extra_files):
         subprocess.run(["git", "init", "-q"], cwd=self.root, env=self.env, check=True)
-        subprocess.run(["git", "add", plan.name], cwd=self.root, env=self.env, check=True)
+        subprocess.run(["git", "add", plan.name, *extra_files], cwd=self.root, env=self.env, check=True)
         subprocess.run(["git", "commit", "-qm", "plan"], cwd=self.root, env=self.env, check=True)
         started = self._run(CODE_DIR / "phase_start.py", "--phase", str(plan), "1")
         self.assertEqual(started.returncode, 0, started.stderr)
@@ -160,6 +160,53 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
         self.assertEqual(tick.returncode, 0, tick.stdout + tick.stderr)
         self.assertFalse((self.root / ".git/full-check/receipts.jsonl").exists())
+
+    def test_tick_accepts_phase_whose_only_test_failure_already_fails_on_base(self):
+        plan = self.root / "spec.md"
+        verification = "Do setup.\n\n#### Automated Verification\n\n- [ ] `python3 -m unittest test_app`\n"
+        plan.write_text(SAMPLE_PLAN.replace("Do setup.\n", verification))
+        (self.root / ".gitignore").write_text("__pycache__/\n")
+        test_file = self.root / "test_app.py"
+        failing_test = (
+            "import unittest\n\n\nclass AppTest(unittest.TestCase):\n"
+            "    def test_value(self):\n        self.assertEqual(1, 2)\n"
+        )
+        test_file.write_text(failing_test)
+        base = self._start_phase(plan, ".gitignore", test_file.name)
+        added_test = "    def test_added(self):\n        self.assertTrue(True)\n\n"
+        test_file.write_text(failing_test.replace("    def test_value", added_test + "    def test_value"))
+
+        checked = self._run(
+            CODE_DIR.parent / "review/full_check.py",
+            str(self.root),
+            "--targeted",
+            "--base",
+            base,
+            "--plan",
+            str(plan),
+            "--phase",
+            "1",
+            "--log",
+            str(self.root / ".git/targeted.log"),
+        )
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+        marked = self._run(
+            CODE_DIR.parent / "review/loop_credit.py",
+            "record-phase",
+            str(self.root),
+            "--base",
+            base,
+            "--plan",
+            str(plan),
+            "--phase",
+            "1",
+            "--reason",
+            "no_actionable_findings",
+        )
+        self.assertEqual(marked.returncode, 0, marked.stdout + marked.stderr)
+        tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
+        self.assertEqual(tick.returncode, 0, tick.stdout + tick.stderr)
+        self.assertIn("- [x] Phase 1", plan.read_text())
 
     def test_plan_edit_adds_deviation_ticks_phase_and_refuses_bad_edits(self):
         plan = self.root / "spec.md"

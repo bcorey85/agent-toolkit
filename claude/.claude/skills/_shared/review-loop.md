@@ -273,7 +273,9 @@ Then verify, in this order:
    and the passes together removed half or more of them, end the loop: reason `fix_gutted_change`.
 4. **Targeted check.** Run `python3 ~/.claude/scripts/review/full_check.py '<repo>' --log '<run folder>/check.log'
    --targeted --base <base>`, plus `--plan '<plan>' --phase <N>` when both exist. Exit 2 ends the loop:
-   reason `check_setup_fault`. Record any failure as `failed_check` in `<state>` until a later check covers it.
+   reason `check_setup_fault`. Exit 0 with a `pre-existing failure: <commit>` line means that step's failures all
+   fail the same way on the base commit: report it in the result as a pre-existing failure, never as `failed_check`,
+   and send no repair packet. Record any other failure as `failed_check` in `<state>` until a later check covers it.
    If its repair is held, do not retry; finish the ticket checks and dispositions below before returning to the caller.
    Otherwise on a nonzero exit, use the Step 5 packet with the same scope, criteria, notes and approval rules.
    Add `The check command fails. Fix the cause. Its whole output is in <log>.` and the result lines. Triage the
@@ -384,8 +386,8 @@ On every early exit, include pending decisions with their evidence in `open`. Pr
 for fresh review if the tree changed or no valid snapshot exists. Carry each failed check from the caller
 or loop until a covering pass. No credit while a decision or failure remains.
 
-For a nonempty planned phase that ends done with no blocker, open finding, unresolved check or implementation hold,
-run `python3 ~/.claude/scripts/review/loop_credit.py record-phase '<repo>' --base <base> --plan '<plan>' --phase <N> --reason
+For a nonempty planned phase that ends done with no blocker, open finding, unresolved check or implementation hold
+(a pre-existing targeted failure is no unresolved check), run `python3 ~/.claude/scripts/review/loop_credit.py record-phase '<repo>' --base <base> --plan '<plan>' --phase <N> --reason
 <reason>`. This enables the phase tick without granting branch credit. A nonzero exit is a blocker; report its
 output.
 

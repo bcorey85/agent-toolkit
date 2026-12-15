@@ -218,6 +218,127 @@ def relative_traceback_frames(repo, report):
     return "\n".join(lines)
 
 
+UNITTEST_RULE = "=" * 70
+UNITTEST_DASH_RULE = "-" * 70
+UNITTEST_BLOCK_TITLE = re.compile(r"(FAIL|ERROR): (.+)")
+UNITTEST_FAILURE_COUNT = re.compile(r"failures=(\d+)")
+UNITTEST_ERROR_COUNT = re.compile(r"errors=(\d+)")
+TRACEBACK_START = "Traceback (most recent call last):"
+TRACEBACK_FRAME = re.compile(r'  File "([^"]+)", line \d+, in (.*)')
+CARET_CHARACTERS = set("^~ ")
+
+
+def summary_count(pattern, summary_line):
+    found = pattern.search(summary_line)
+    return int(found[1]) if found else 0
+
+
+def split_failure_blocks(body):
+    """[(KIND, header text, block lines)] of the unittest report text before its summary, or None when a block's
+    header repeats."""
+    lines = body.splitlines()
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if lines and lines[-1] == UNITTEST_DASH_RULE:
+        lines.pop()
+
+    blocks = []
+    current = None
+    for index, line in enumerate(lines):
+        if line == UNITTEST_RULE:
+            current = None
+            title = UNITTEST_BLOCK_TITLE.fullmatch(lines[index + 1]) if index + 1 < len(lines) else None
+            if title:
+                current = (title[1], title[2], [])
+                blocks.append(current)
+            continue
+        if current is not None and not (index > 0 and lines[index - 1] == UNITTEST_RULE):
+            current[2].append(line)
+    return blocks
+
+
+def traceback_segments(block_lines):
+    """The lines of each traceback of one block, split at each `Traceback (most recent call last):` line."""
+    segments = []
+    for line in block_lines:
+        if line == TRACEBACK_START:
+            segments.append([])
+        elif segments:
+            segments[-1].append(line)
+    return segments
+
+
+def segment_text(segment_lines, root_prefix, left_out_dirs):
+    """The comparable text of one traceback: each frame inside the root as relative path, function and source text
+    (no line number, no caret lines), then the exception lines after the last frame."""
+    parts = []
+    index = 0
+    while index < len(segment_lines):
+        frame = TRACEBACK_FRAME.fullmatch(segment_lines[index])
+        if not frame:
+            break
+        index += 1
+        source_lines = []
+        while index < len(segment_lines) and segment_lines[index].startswith("    "):
+            source = segment_lines[index]
+            if not set(source) <= CARET_CHARACTERS:
+                source_lines.append(source.strip())
+            index += 1
+        if not frame[1].startswith(root_prefix):
+            continue
+        relative = frame[1][len(root_prefix) :]
+        if relative.split("/", 1)[0] in left_out_dirs:
+            continue
+        parts.append("\0".join([relative, frame[2], "\n".join(source_lines)]))
+
+    exception_lines = segment_lines[index:]
+    while exception_lines and not exception_lines[-1].strip():
+        exception_lines.pop()
+    parts.append("\n".join(exception_lines))
+    return "\0\0".join(parts)
+
+
+def failure_blocks(root, output, left_out_dirs):
+    """{"<KIND>: <header>": hash of the block's tracebacks} for each `FAIL:` or `ERROR:` block of a unittest-format
+    report (`-m unittest` or `manage.py test`), or None when the report cannot be compared block by block: it holds
+    U+FFFD, has not exactly one summary, the summary is `OK`, its counts differ from the block counts, a header
+    repeats or a block has no traceback. The summary may be followed by more lines. Only frames inside `root` count, as
+    a path relative to it with the function and source text and no line number; frames whose first folder is in
+    `left_out_dirs` are dropped too."""
+    plain = strip_ansi(output)
+    if "�" in plain:
+        return None
+
+    summaries = list(UNITTEST_SUMMARY.finditer(plain))
+    if len(summaries) != 1:
+        return None
+
+    summary = summaries[0]
+    summary_line = summary[3]
+    if not summary_line.startswith("FAILED"):
+        return None
+
+    blocks = split_failure_blocks(plain[: summary.start()])
+    failures = [block for block in blocks if block[0] == "FAIL"]
+    errors = [block for block in blocks if block[0] == "ERROR"]
+    counts_match = len(failures) == summary_count(UNITTEST_FAILURE_COUNT, summary_line) and len(errors) == (
+        summary_count(UNITTEST_ERROR_COUNT, summary_line)
+    )
+    if not blocks or not counts_match:
+        return None
+
+    root_prefix = str(pathlib.Path(root).resolve()) + "/"
+    hashes = {}
+    for kind, header, block_lines in blocks:
+        key = f"{kind}: {header}"
+        segments = traceback_segments(block_lines)
+        if key in hashes or not segments:
+            return None
+        texts = [segment_text(segment, root_prefix, left_out_dirs) for segment in segments]
+        hashes[key] = hashlib.sha256("\0\0\0".join(texts).encode()).hexdigest()
+    return hashes
+
+
 def reports_test_failure(plain):
     """True when ANSI-free output holds a runner summary that counts failures or a failing-test line."""
     return bool(SUMMARY_FAILURE.search(plain) or failing_test_lines(plain))

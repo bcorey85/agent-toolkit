@@ -32,7 +32,7 @@ The regression varies the assertion without editing a dependency. In linked work
 
 ## Watch
 
-Missing base evidence, unsupported runners and variable output still require investigation. No extra suite runs automatically.
+Missing base evidence, unsupported runners and variable output still require investigation. No extra suite runs automatically. A failing targeted unittest-format step runs once on a temporary worktree of the base commit for phase credit (#660).
 
 ## Back-out
 
