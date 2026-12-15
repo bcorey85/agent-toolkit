@@ -16,7 +16,7 @@ queue: "687"
 
 ## Change
 
-Both the review driver and `verifier_rows.py record` keep the opening finding ID across runs. A unique matching `done` verdict with evidence appends `fixed`; a signed override appends a rejected ask, not a fix. A repeated gap, omission, ambiguous match or manual check does not close a finding.
+The review driver and `verifier_rows.py record` reuse a finding ID only for a unique match to a tracked open finding on the same task and branch. A `done` verdict with evidence appends `fixed`; a signed override appends a rejected ask, not a fix. A repeated gap, omission, ambiguous match or manual check does not close a finding.
 
 ## Evidence
 
@@ -24,7 +24,7 @@ census
 
 ## Result
 
-In a synthetic `record` run, a partial ticket item followed by a passing report previously left one open finding. The same reports now append the outcome under the original ID. Readers that take the latest row see one fixed finding. No historical rows are rewritten.
+In a synthetic `record` run, a partial ticket item followed by a passing report previously left one open finding. The same reports now append the outcome under the original ID. Readers that take the latest row see one fixed finding. Historical findings are not backfilled.
 
 ## Watch
 

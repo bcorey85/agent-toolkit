@@ -23,6 +23,7 @@ import script_utils
 from ask_outcome_words import REJECTED
 from review_row_vocab import LEVEL_KEY, RESULT_NEEDS_CHANGES, RESULT_PASS, RULE_ID_KEY
 from review_scope_names import SCOPE_BRANCH_EXIT
+from verifier_report import NO_REPORTED_EVIDENCE
 
 STATE_DIR_ENV = "TOOLKIT_STATE_DIR"
 STATE_FOLDER = "verifier-rows"
@@ -230,7 +231,9 @@ def finding_write(prefix, finding, action):
 
 
 def settlement_args(row):
-    if row["verdict"] == "done" and str(row["evidence"]).strip():
+    """Map evidenced done to fixed and signed override to a rejected ask; otherwise leave the finding open."""
+    has_reported_evidence = not row.get(NO_REPORTED_EVIDENCE) and str(row["evidence"]).strip()
+    if row["verdict"] == "done" and has_reported_evidence:
         return ["actioned=fixed"]
     if row["verdict"] == "overridden" and not is_gap(row):
         return ["actioned=ask", f"ask_outcome={REJECTED}"]
@@ -318,7 +321,7 @@ def task_key(repo, inputs):
 
 
 def log_rows(repo, branch, base, inputs, rows, result, *, report_id=None, deferred=()):
-    """Check every verdict row before writing; publish credit only after all rows are recorded."""
+    """Preflight the run, gaps, and outcomes before appending rows. Only successful writes publish credit state."""
     repo_name = script_utils.repo_name(pathlib.Path(repo))
     head = script_utils.git_output(repo, "rev-parse", "HEAD") or ""
     path = state_path(repo_name, branch)

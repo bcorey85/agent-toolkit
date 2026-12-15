@@ -424,7 +424,7 @@ def labels_without_verdict_row(rows, labels):
     return [label for label in labels if label not in covered]
 
 
-def reply_rows(reply):
+def reply_rows(reply, declared_ids):
     """(rows, not_applicable) from a harness reply: a schema object, or {"text": report} parsed as the markdown report.
     Raises CriteriaError for any other shape."""
     if not isinstance(reply, dict):
@@ -441,11 +441,12 @@ def reply_rows(reply):
             if not isinstance(row.get("signoff", ""), str):
                 raise CriteriaError(f"row {index}: `signoff` must be text")
             row["item"] = str(row["item"])
-        collapsed = verifier_report.collapse_split_labels(rows)
+            row.pop(verifier_report.NO_REPORTED_EVIDENCE, None)
+        collapsed = verifier_report.collapse_split_labels(rows, declared_ids)
         return collapsed, reply.get("not_applicable") is True
     if isinstance(reply.get("text"), str):
         try:
-            rows = verifier_report.parse_report_rows(reply["text"])
+            rows = verifier_report.parse_report_rows(reply["text"], declared_ids)
         except ValueError as error:
             raise CriteriaError(f"the plan-verifier report cannot be read: {error}") from error
         return rows, not rows
@@ -471,6 +472,8 @@ def normalized(rows, plan_rel):
                 "no command output in `evidence`; run it and paste its output, or use another verdict"
             )
         if line_text:
+            if row["verdict"] == "done" and not row["evidence"].strip():
+                row[verifier_report.NO_REPORTED_EVIDENCE] = True
             row["evidence"] = f"{row['evidence']} (line given as `{line_text}`)".strip()
         if is_gap(row) and not row["file"]:
             row["file"] = plan_rel
@@ -508,7 +511,7 @@ def checked_rows(reply, inputs, plan_lines):
     An id or ticket label with no row becomes a `missing` row. A `done` row for the plan's open close pass moves from
     `rows` to `deferred`. Raises CriteriaError for a malformed reply, rows beside `not_applicable`, or rows that
     break a row rule."""
-    rows, not_applicable = reply_rows(reply)
+    rows, not_applicable = reply_rows(reply, set(inputs.ids))
     if not_applicable and rows:
         raise CriteriaError("the plan-verifier sent `not_applicable` with rows: the gate had nothing to check")
     if not_applicable:
@@ -554,6 +557,8 @@ def record_verdict(repo, branch, base, inputs, reply, *, report_id=None):
     not_applicable = not rows and not deferred
     result = verdict_result(rows, not_applicable)
     log_rows(repo, branch, base, inputs, rows, result, report_id=report_id, deferred=deferred)
+    for row in [*rows, *deferred]:
+        row.pop(verifier_report.NO_REPORTED_EVIDENCE, None)
     gaps = [row for row in rows if is_gap(row)]
     return VerdictRecord(rows, deferred, gaps, result, not_applicable)
 
