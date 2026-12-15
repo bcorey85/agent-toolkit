@@ -156,14 +156,18 @@ OPENING_QUESTION = re.compile(r"\A(?:" + PERMISSION_QUESTION.pattern + r")\Z", r
 CHOICE_SEPARATOR = re.compile(r"(?:\s|,)or\s+", re.IGNORECASE)
 REPEATED_OFFER = re.compile(rf"(?:{OFFER_OPENING})\b\s*", re.IGNORECASE)
 NO_ACTION = re.compile(
-    r"(?:just\s+)?(?:not\b|do\s+(?:not|nothing)\b|skip\s+it\b|(?:leave|keep)\b.*\b(?:as[- ]is|alone|unchanged)$)",
+    r"(?:just\s+)?(?:not\b|do\s+(?:not|nothing)\b|skip\s+it\b|"
+    r"(?:leave|keep)\b.*\b(?:as[- ]is|as\s+it\s+is|alone|unchanged)$)",
     re.IGNORECASE,
 )
 COMPLEMENT_PREPOSITION = r"in|on|at|by|with|from|into|for|to|under|over|through"
+CLAUSE_INTRODUCER = r"how|what|where|when|why|whether"
+EMBEDDED_CLAUSE = re.compile(rf"\b(?:{CLAUSE_INTRODUCER}|if|that)\b", re.IGNORECASE)
+BARE_CHANGE_ACTION = re.compile(r"change\s+[\w-]+\s+[\w-]+$", re.IGNORECASE)
 # Approximate a second action by matching a word with an object, clause or prepositional complement.
 ACTION_WITH_COMPLEMENT = re.compile(
     rf"(?!(?:is|are|was|were|can|could|will|would|{COMPLEMENT_PREPOSITION})\b)[\w-]+\s+"
-    rf"(?:(?:the|a|an|both|all|this|that|it|them|how|what|where|when|why|whether|{COMPLEMENT_PREPOSITION})\b|<value>)",
+    rf"(?:(?:the|a|an|both|all|this|that|it|them|{CLAUSE_INTRODUCER}|{COMPLEMENT_PREPOSITION})\b|<value>)",
     re.IGNORECASE,
 )
 CHOICE_VALUE = r"(?:[A-Z][A-Z0-9_+-]+|<value>)"
@@ -251,7 +255,10 @@ def offers_choice(asked_step):
             continue
         if opening or ACTION_WITH_COMPLEMENT.match(alternative):
             return True
-        if RIGHT_VALUE.match(alternative) and LEFT_VALUE.search(question[: separator.start()].rstrip()):
+        first_action = question[: separator.start()].rstrip()
+        if BARE_CHANGE_ACTION.fullmatch(alternative) and not EMBEDDED_CLAUSE.search(first_action):
+            return True
+        if RIGHT_VALUE.match(alternative) and LEFT_VALUE.search(first_action):
             return True
     return False
 

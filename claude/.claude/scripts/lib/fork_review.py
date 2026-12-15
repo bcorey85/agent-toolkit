@@ -692,22 +692,16 @@ def phase_base(repo, segment, check):
 
 def receipt_base(repo, check, plan, phase, expected_base):
     log = check.log if check.log and RUNTIME_VALUE not in check.log else None
-    started = finished = None
-    if check.started is not None or check.finished is not None:
-        if not isinstance(check.started, str) or not isinstance(check.finished, str):
-            return None, "the targeted check has no call and result timestamps to verify its receipt"
-        try:
-            started = epoch_of_timestamp(check.started)
-            finished = epoch_of_timestamp(check.finished)
-        except ValueError as error:
-            return None, f"cannot place the targeted check in the transcript: {error}"
-    elif any(RUNTIME_VALUE in value for value in (check.plan, check.phase) if value):
-        return None, "the targeted check needs an explicit plan and phase when its timestamps are missing"
+    if not isinstance(check.started, str) or not isinstance(check.finished, str):
+        return None, "the targeted check needs call and result timestamps to verify its receipt; rerun the check"
+    try:
+        started = epoch_of_timestamp(check.started)
+        finished = epoch_of_timestamp(check.finished)
+    except ValueError as error:
+        return None, f"cannot place the targeted check in the transcript: {error}"
     scope = full_check_receipt.TargetedCallScope(plan, phase, started, finished, expected_base, log)
     base = full_check_receipt.base_from_targeted_call(repo, scope)
     if not base:
-        if started is None and expected_base is None:
-            return None, "the symbolic targeted check has no timestamps to verify its receipt; rerun it before handback"
         return None, "no matching finished targeted check covers the work tree as it stands"
     return base, None
 

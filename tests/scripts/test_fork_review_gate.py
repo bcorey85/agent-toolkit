@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
 
 import fork_transcript as ft
@@ -638,16 +639,21 @@ class ForkReviewGateTests(unittest.TestCase):
         self.assert_sent_back(self.run_gate())
 
         fork_review.HOOK_FORK_READS.clear()
+        started = datetime.now(timezone.utc).isoformat()
         ran = subprocess.run(
             [sys.executable, "-B", *check.split()[1:]], capture_output=True, text=True, check=False, cwd=repo
         )
+        finished = datetime.now(timezone.utc).isoformat()
         self.assertEqual(0, ran.returncode, ran.stdout + ran.stderr)
+        records[2]["timestamp"] = started
+        records[3]["timestamp"] = finished
+        self.write_records(ft.skill_record(), *records, ft.text_record())
 
         self.assert_passes(self.run_gate())
 
         fork_review.HOOK_FORK_READS.clear()
         failed = [*records]
-        failed[3] = ft.result_record("toolu_check", "failed", True)
+        failed[3] = {**ft.result_record("toolu_check", "failed", True), "timestamp": finished}
         self.write_records(ft.skill_record(), *failed, ft.text_record())
 
         self.assert_sent_back(self.run_gate())
@@ -659,7 +665,9 @@ class ForkReviewGateTests(unittest.TestCase):
             f"python3 {toolkit_paths.REVIEW_DIR / 'full_check.py'} {repo} --log {self.root / 'check.log'} "
             "--targeted --base HEAD"
         )
+        started = datetime.now(timezone.utc).isoformat()
         subprocess.run([sys.executable, "-B", *check.split()[1:]], capture_output=True, text=True, check=True, cwd=repo)
+        finished = datetime.now(timezone.utc).isoformat()
         records = [
             ft.tool_record(
                 "Bash", {"command": "python3 ~/.claude/scripts/code/phase_start.py --new-run"}, "toolu_start", repo
@@ -672,6 +680,8 @@ class ForkReviewGateTests(unittest.TestCase):
             ),
             ft.result_record("toolu_change", "filed a change note"),
         ]
+        records[2]["timestamp"] = started
+        records[3]["timestamp"] = finished
         self.write_records(ft.skill_record(), *records, ft.text_record())
         notes = self.repo / "docs" / "changes" / "notes"
         notes.mkdir(parents=True)

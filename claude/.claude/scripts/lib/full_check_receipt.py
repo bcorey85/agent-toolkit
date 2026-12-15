@@ -553,9 +553,6 @@ def base_from_targeted_call(repo, scope):
 def targeted_receipt_in_call(scope, started, finished):
     if not isinstance(started, (int, float)) or not isinstance(finished, (int, float)) or not started <= finished:
         return False
-    if scope.started is None and scope.finished is None:
-        # A reused log path cannot tie a receipt to an untimed call with an unknown base.
-        return bool(scope.base and scope.log)
     if scope.started is None or scope.finished is None:
         return False
     # Claude truncates transcript timestamps to milliseconds; receipts have finer precision.
