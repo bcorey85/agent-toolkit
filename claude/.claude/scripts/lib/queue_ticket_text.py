@@ -98,8 +98,8 @@ def criteria_span(item_path, lines):
 
 def item_context(item_path, item_text, criteria_required=True):
     """The item's text after its frontmatter (an issue body has none) with the criteria section cut out. Raises
-    PlanFormatError (`file:line`) when what is left holds another criteria heading or a comments heading: the ticket
-    has one of each. Text with no criteria heading raises it too, unless `criteria_required` is false."""
+    PlanFormatError (`file:line`) when what is left holds another criteria heading: the ticket has one.
+    Text with no criteria heading raises it too, unless `criteria_required` is false."""
     lines = item_text.splitlines()
     frontmatter = script_utils.FRONTMATTER.match(item_text)
     frontmatter_lines = 0
@@ -122,20 +122,15 @@ def item_context(item_path, item_text, criteria_required=True):
                 f"{where} second criteria heading `{line.strip()}`; the ticket holds one "
                 "criteria section, so fix the item"
             )
-        if plan_format.COMMENTS_HEADING.match(line):
-            raise plan_format.PlanFormatError(
-                f"{where} comments heading `{line.strip()}`; the ticket holds its own comments section, so fix the item"
-            )
         kept.append(line)
     return "\n".join(kept).strip("\n")
 
 
 def refuse_reserved_title(item_path, title):
     title_heading = f"## {title}"
-    if plan_format.AC_HEADING_LOOSE.match(title_heading) or plan_format.COMMENTS_HEADING.match(title_heading):
+    if plan_format.AC_HEADING_LOOSE.match(title_heading):
         raise plan_format.PlanFormatError(
-            f"{item_path}: the title `{title}` would read as a criteria or comments heading in the ticket; "
-            "rename the item"
+            f"{item_path}: the title `{title}` would read as a criteria heading in the ticket; rename the item"
         )
 
 
@@ -261,24 +256,6 @@ def check_criteria(ticket_path, text, items):
     )
 
 
-def comment_read_back_text(comment):
-    """The text the ticket reader returns for `comment`: its heading, then its non-blank lines, joined by spaces."""
-    body_lines = [line.strip() for line in comment.body.splitlines() if line.strip()]
-    return " ".join([comment.heading, *body_lines])
-
-
-def check_comments(ticket_path, text, items):
-    """Raises PlanFormatError when the ticket text reads as different comments than the items hold, in order."""
-    read_back = [entry["text"] for entry in plan_format.ticket_comments(text, str(ticket_path))]
-    expected = [comment_read_back_text(comment) for item in items for comment in item.comments]
-    if read_back == expected:
-        return
-    raise plan_format.PlanFormatError(
-        f"{ticket_path}: the ticket reads {len(read_back)} comments, the issues hold {len(expected)}, or a "
-        "comment reads back with different text; a comment's own headings may have split or cut one"
-    )
-
-
 def check_sources(ticket_path, text, items):
     """Raises PlanFormatError naming each source the ticket text names that no item given owns, and each item's
     source that it does not name. Sources are read through plan_format.issue_source_lines (url and labels)."""
@@ -296,10 +273,9 @@ def check_sources(ticket_path, text, items):
 
 
 def checked_owner(ticket_path, text, items):
-    """The read-back of the ticket text: its criteria, comments and sources equal the items', then its owner record,
+    """The read-back of the ticket text: its criteria and sources equal the items', then its owner record,
     read from the text written to a temp folder as the ticket file, with `ticket` set to the real ticket path."""
     check_criteria(ticket_path, text, items)
-    check_comments(ticket_path, text, items)
     check_sources(ticket_path, text, items)
     with tempfile.TemporaryDirectory() as folder:
         written = pathlib.Path(folder) / plan_format.TICKET_FILE_NAME

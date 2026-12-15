@@ -4,8 +4,7 @@ import re
 
 from review_row_vocab import LEVEL_KEY, RULE_ID_KEY
 
-NO_CRITERION = "no-criterion"
-VERDICTS = ("done", "partial", "missing", "failed-check", "needs-manual", "overridden", NO_CRITERION)
+VERDICTS = ("done", "partial", "missing", "failed-check", "needs-manual", "overridden")
 VERDICT_SEVERITY = {
     "missing": 6,
     "failed-check": 5,
@@ -13,14 +12,13 @@ VERDICT_SEVERITY = {
     "needs-manual": 3,
     "overridden": 2,
     "done": 1,
-    NO_CRITERION: 0,
 }
 VERDICT_HEAD = re.compile(r"^[\s*_`]*(" + "|".join(map(re.escape, VERDICTS)) + r")\b(.*)$", re.I)
 NO_SIGNOFF = re.compile(r"\b(?:no\s+sign-?off|unsigned|none|missing)\b", re.I)
 FILE_LINE_REF = re.compile(r"`?([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+\.[A-Za-z0-9]+):(\d+)(?:-\d+)?`?")
 TABLE_SEP = re.compile(r"^\|?(?:\s*:?-{2,}:?\s*\|)+\s*$")
 HEADING = re.compile(r"^\s*#{2,4}\s+(.+?)\s*$")
-SPLIT_LABEL = re.compile(r"^([\s*_`]*)(Ticket\s*#\d+|AC\d+|Comment\s*#\d+)([a-z])(?=\b|[:.\s\)\]-])", re.I)
+SPLIT_LABEL = re.compile(r"^([\s*_`]*)(Ticket\s*#\d+|AC\d+)([a-z])(?=\b|[:.\s\)\]-])", re.I)
 AC_BULLET = re.compile(r"^\s*(?:[-*]\s+)?[\*_`]*(AC\d+)[\*_`]*\s*[:\-\u2014]\s*(.+)$")
 FAILED_AUTO = re.compile(r"^\s*[-*]\s+automated:\s*`([^`]+)`\s*(?:\u2192|->)\s*\u2717\s*(.*)$", re.I)
 NA_MARKER = re.compile(r"\bN/A\s*(?:\u2014|--|-)\s*no\s+criteria\s+in\s+scope\b", re.I)
