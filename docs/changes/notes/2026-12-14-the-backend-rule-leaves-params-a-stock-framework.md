@@ -13,7 +13,7 @@ watches: []
 test: ""
 asked: "2026-12-14: keep the boundary validation rule but scope it so params a framework component already parses, such as pagination and filter backends, are not validated by hand; fields nothing parses are still validated"
 proof: []
-unmeasured: "No scenario covers a filter backend, only pagination. The stock-pagination case ran on Django REST framework only, not FastAPI, Flask or a TypeScript backend. Under a prompt that asks for a 400 on a bad limit or offset, the rule does not move the coder off the stock class's overrides (0 of 4 either way), and that prompt's ask is a fair reason to override."
+unmeasured: "No scenario covers a filter backend, only pagination; the line names a stock component the framework has, not one the repo already uses, but it cannot pull in a filter package unasked, since adding a dependency needs the user's approval. The stock-pagination case ran on Django REST framework only, not FastAPI, Flask or a TypeScript backend. Under a prompt that asks for a 400 on a bad limit or offset, the rule does not move the coder off the stock class's overrides (0 of 4 either way), and that prompt's ask is a fair reason to override."
 ---
 
 ## Change
