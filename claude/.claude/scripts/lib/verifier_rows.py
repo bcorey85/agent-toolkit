@@ -36,6 +36,7 @@ from review_row_vocab import (
     RULE_ID_PATTERN,
 )
 from verifier_rows_store import (
+    LEADING_MARKS,
     PENDING_RECORD,
     RESULT_NA,
     STATE_DIR_ENV,
@@ -53,13 +54,11 @@ from verifier_rows_store import (
     is_gap,
     log_rows,
     log_text,
-    logged_row_ids,
-    pending_report_writes,
+    row_labels,
     save_rows_state,
     state_path,
     state_rows,
     verdict_result,
-    verdict_writes,
     write_all,
 )
 
@@ -83,13 +82,10 @@ __all__ = [
     "is_gap",
     "log_rows",
     "log_text",
-    "logged_row_ids",
-    "pending_report_writes",
     "save_rows_state",
     "state_path",
     "state_rows",
     "verdict_result",
-    "verdict_writes",
     "write_all",
 ]
 
@@ -120,7 +116,6 @@ VERDICT_SCHEMA = {
     },
 }
 NOT_VERDICTED = "not verdicted by plan-verifier"
-LEADING_MARKS = r"[\s*_`]*"
 LEADING_INT = re.compile(r"^\s*(\d+)")
 HOTSPOT_COUNT = 5
 PLAN_ONLY_MODE = "plan-only"
@@ -158,6 +153,7 @@ class CriteriaInputs(typing.NamedTuple):
     owner: dict
     ids: list
     manual_count: int
+    criterion_texts: dict[str, list[str]]
 
 
 run = functools.partial(script_utils.run_or_raise, error_type=CriteriaError)
@@ -306,6 +302,9 @@ def read_criteria(top, mode, ticket_path, plan_path):
     if plan_path is not None:
         manual_count = len(manual_items(plan_path.read_text(), str(plan_path)))
     plan_file = plan_path or ticket_path
+    criterion_texts = {entry["label"]: [entry["text"]] for entry in labelled if entry["label"] not in ids}
+    for entry in [*entries, *manual_entries]:
+        criterion_texts.setdefault(entry["id"], []).append(entry["text"])
     return CriteriaInputs(
         mode=mode,
         ticket=str(ticket_path) if ticket_path else None,
@@ -317,6 +316,7 @@ def read_criteria(top, mode, ticket_path, plan_path):
         owner=plan_folder.owner(),
         ids=ids,
         manual_count=manual_count,
+        criterion_texts=criterion_texts,
     )
 
 
@@ -418,15 +418,13 @@ def canonical_fallback_item(item, fallback_ids):
 
 def labels_without_verdict_row(rows, labels):
     """Only a leading label owns the verdict. A ticket row can mention a separate criteria-file ID."""
-    item_texts = [markdown_spans.unwrap_leading_span(str(row["item"])) for row in rows]
-    return [
-        label
-        for label in labels
-        if not any(re.match(LEADING_MARKS + re.escape(label) + r"\b", text) for text in item_texts)
-    ]
+    covered = set()
+    for row in rows:
+        covered.update(row_labels(row["item"], labels))
+    return [label for label in labels if label not in covered]
 
 
-def reply_rows(reply):
+def reply_rows(reply, declared_ids):
     """(rows, not_applicable) from a harness reply: a schema object, or {"text": report} parsed as the markdown report.
     Raises CriteriaError for any other shape."""
     if not isinstance(reply, dict):
@@ -443,11 +441,12 @@ def reply_rows(reply):
             if not isinstance(row.get("signoff", ""), str):
                 raise CriteriaError(f"row {index}: `signoff` must be text")
             row["item"] = str(row["item"])
-        collapsed = verifier_report.collapse_split_labels(rows)
+            row.pop(verifier_report.NO_REPORTED_EVIDENCE, None)
+        collapsed = verifier_report.collapse_split_labels(rows, declared_ids)
         return collapsed, reply.get("not_applicable") is True
     if isinstance(reply.get("text"), str):
         try:
-            rows = verifier_report.parse_report_rows(reply["text"])
+            rows = verifier_report.parse_report_rows(reply["text"], declared_ids)
         except ValueError as error:
             raise CriteriaError(f"the plan-verifier report cannot be read: {error}") from error
         return rows, not rows
@@ -473,6 +472,8 @@ def normalized(rows, plan_rel):
                 "no command output in `evidence`; run it and paste its output, or use another verdict"
             )
         if line_text:
+            if row["verdict"] == "done" and not row["evidence"].strip():
+                row[verifier_report.NO_REPORTED_EVIDENCE] = True
             row["evidence"] = f"{row['evidence']} (line given as `{line_text}`)".strip()
         if is_gap(row) and not row["file"]:
             row["file"] = plan_rel
@@ -510,7 +511,7 @@ def checked_rows(reply, inputs, plan_lines):
     An id or ticket label with no row becomes a `missing` row. A `done` row for the plan's open close pass moves from
     `rows` to `deferred`. Raises CriteriaError for a malformed reply, rows beside `not_applicable`, or rows that
     break a row rule."""
-    rows, not_applicable = reply_rows(reply)
+    rows, not_applicable = reply_rows(reply, set(inputs.ids))
     if not_applicable and rows:
         raise CriteriaError("the plan-verifier sent `not_applicable` with rows: the gate had nothing to check")
     if not_applicable:
@@ -555,7 +556,9 @@ def record_verdict(repo, branch, base, inputs, reply, *, report_id=None):
     rows, deferred = checked_rows(reply, inputs, plan_lines_of(inputs))
     not_applicable = not rows and not deferred
     result = verdict_result(rows, not_applicable)
-    log_rows(repo, branch, base, inputs, rows, result, report_id=report_id)
+    log_rows(repo, branch, base, inputs, rows, result, report_id=report_id, deferred=deferred)
+    for row in [*rows, *deferred]:
+        row.pop(verifier_report.NO_REPORTED_EVIDENCE, None)
     gaps = [row for row in rows if is_gap(row)]
     return VerdictRecord(rows, deferred, gaps, result, not_applicable)
 

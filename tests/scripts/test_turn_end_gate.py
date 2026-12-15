@@ -473,6 +473,40 @@ class PermissionQuestionTest(GateRepoCase):
             with self.subTest(message=message):
                 self.assert_passes(message)
 
+    def test_a_short_action_alternative_passes_as_a_choice(self):
+        for message in (
+            "Should I fix the parser or change formats?",
+            "Should I fix the parser or just change input formats?",
+            "Should I fix the parser or adjust the config?",
+            "Should I fix the parser or adjust formats?",
+            "Should I fix the flaky test or skip that test?",
+        ):
+            with self.subTest(message=message):
+                self.assert_passes(message)
+
+    def test_an_offer_to_leave_things_unchanged_is_sent_back(self):
+        for message in (
+            "Should I fix the parser or keep it as it currently is?",
+            "Should I fix the parser or just leave it?",
+            "Should I fix the parser or keep it as is for now?",
+            "Should I fix the parser or leave those?",
+            "Should I fix the parser or keep everything?",
+            "Should I fix the parser or skip it for now?",
+            "Should I fix the parser or don't?",
+            "Should I fix the parser or change nothing?",
+        ):
+            with self.subTest(message=message):
+                self.assert_sent_back(message)
+
+    def test_an_alternative_that_is_not_a_second_action_is_sent_back(self):
+        for message in (
+            "Should I fix how it parses or change formats?",
+            "Should I update the move or rename handlers?",
+            "Should I update the enable or disable flag?",
+        ):
+            with self.subTest(message=message):
+                self.assert_sent_back(message)
+
     def test_a_trigger_phrase_does_not_join_a_choice_question_in_the_next_sentence(self):
         self.assert_passes("The tests are ready to run. Which name do you prefer, totals or sums?")
 
