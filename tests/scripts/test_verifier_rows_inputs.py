@@ -57,22 +57,12 @@ class ResolveInputsTest(RowsBase):
         self.assertEqual(found.plan_rel, "docs/plans/LED-9-thing/spec.md")
         self.assertEqual(found.manual_count, 3)
 
-    def test_each_ticket_comment_is_a_label_after_the_ticket_criteria(self):
+    def test_ticket_comments_do_not_become_required_labels(self):
         self.task_dir(ticket=COMMENTED_TICKET, spec=None, criteria=None)
 
         found = self.inputs()
 
-        self.assertEqual(found.labels, ["Ticket #1", "Ticket #2", "Ticket #3", "Comment #1", "Comment #2"])
-        self.assertEqual(
-            found.ticket_lines[3], "Comment #1: Ann — 2026-11-01 Also: the export must keep the header row."
-        )
-
-    def test_a_comment_section_that_says_none_adds_no_label(self):
-        for suffix in ("\nComments: none\n", "\n**Comments:** none\n", "\n## Comments\n\nnone\n"):
-            with self.subTest(suffix=suffix):
-                self.task_dir(ticket=TICKET + suffix, spec=None, criteria=None)
-
-                self.assertEqual(self.inputs().labels, ["Ticket #1", "Ticket #2", "Ticket #3"])
+        self.assertEqual(found.labels, ["Ticket #1", "Ticket #2", "Ticket #3"])
 
     def test_a_second_criteria_section_is_part_of_the_labels(self):
         self.task_dir(ticket=REQUIREMENTS_TICKET, spec=None, criteria=None)
@@ -89,15 +79,6 @@ class ResolveInputsTest(RowsBase):
         self.assertIsNone(found.plan)
         self.assertEqual(found.ids, [])
         self.assertEqual(found.plan_rel, "docs/plans/LED-9-thing/00-ticket.md")
-
-    def test_text_before_the_first_comment_heading_stops_with_path_and_line(self):
-        ticket = "# T\n\n## Acceptance\n\n- a\n\n## Comments\n\nstray words\n\n### Ann — 2026-11-01\n\nbody\n"
-        self.task_dir(ticket=ticket, spec=None, criteria=None)
-
-        with self.assertRaises(verifier_rows.CriteriaError) as caught:
-            self.inputs()
-
-        self.assertIn("00-ticket.md:9:", str(caught.exception))
 
     def test_a_ticket_with_no_criteria_heading_stops(self):
         self.task_dir(ticket="# LED-9: Thing\n\n## Work\n\n- do it\n", spec=None, criteria=None)
@@ -313,11 +294,8 @@ class VerifierPromptTest(RowsBase):
         prompt = verifier_rows.verifier_prompt(found, str(self.repo), "abc123", self.base)
 
         self.assertIn(f"diff scope: base {self.base}", prompt)
-        self.assertIn(
-            "Ticket #3: Third thing\nComment #1: Ann — 2026-11-01 Also: the export must keep the header "
-            "row.\nComment #2: Bo — 2026-11-02 Looks good.",
-            prompt,
-        )
+        self.assertIn("Ticket #3: Third thing", prompt)
+        self.assertNotIn("Comment #1", prompt)
         self.assertIn(f"criteria owner: {found.owner['owner']}", prompt)
 
     def test_the_prompt_lists_the_criteria_file_ids_no_ticket_line_names(self):
