@@ -16,7 +16,9 @@ queue: "666"
 
 ## Change
 
-The handback hooks match a successful targeted call to the latest receipt pair in its checkout, checking the plan, phase, HEAD and fingerprint excluding notes and the check log. The receipt supplies a runtime base but cannot override a concrete revision. A timestamped call bounds the receipt times. Without timestamps the log path must match explicitly. No shell command is evaluated.
+To count the final phase as reviewed, both handback hooks match a recorded targeted check to the latest receipt pair in its checkout, checking the plan, phase, HEAD and tree. The tree fingerprint leaves out notes and the check log. For a planned check, it also leaves out the exact Markdown plan file whose digest is verified before the tick. A planned phase still needs its tick; a planless phase can use the no-diff fallback only when no targeted check was recorded. A failed attempt needs a successful retry.
+
+A timestamped call bounds the receipt times. A matching log path alone cannot tie an untimed call to a receipt, so an untimed symbolic base is refused. An untimed call with a concrete base and an explicit matching log path still works when the other receipt checks pass. A receipt cannot override a concrete revision. No shell command is evaluated.
 
 ## Evidence
 

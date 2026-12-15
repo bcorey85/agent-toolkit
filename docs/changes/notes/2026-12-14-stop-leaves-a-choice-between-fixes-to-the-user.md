@@ -16,7 +16,7 @@ queue: "666"
 
 ## Change
 
-Stop looks for a second action, a repeated offer or paired values in the closing question. A separator inside quoted text does not count. Offering to do nothing instead still asks for a go-ahead.
+Stop looks for a second action, a repeated offer or paired values in the closing question. Stop ignores `or` inside a complete, single-line backtick or double-quoted span in the matched question. Offering to do nothing instead still asks for a go-ahead.
 
 ## Evidence
 

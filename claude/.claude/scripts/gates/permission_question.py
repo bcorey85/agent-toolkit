@@ -41,7 +41,8 @@ neither is `to` after try, start, begin, need, have or going), is one to ask and
 A span in backticks or double quotes (straight or curly) on one line whose whole text is one permission
 question is dropped first (`message_text.without_quoted_spans`): a question cited as an example is no question asked.
 A closing offer with an explicit choice (a second action, quoted values, or format names) is not a permission
-question. A quoted `or` is not a choice separator, and `or not?` still asks permission.
+question. Stop ignores `or` inside complete, single-line backtick or double-quoted spans in the matched question.
+An offer with only an `or not?` alternative still asks permission.
 
 A reply to a user prompt that asks a question passes (`asks_a_question`): the answer stands, offer and all. The
 prompt asks when the user's own words hold a `?` or open on a question word, and do not open on a request such as `can
@@ -158,9 +159,11 @@ NO_ACTION = re.compile(
     r"(?:just\s+)?(?:not\b|do\s+(?:not|nothing)\b|skip\s+it\b|(?:leave|keep)\b.*\b(?:as[- ]is|alone|unchanged)$)",
     re.IGNORECASE,
 )
-# A second action with its own object, not another modifier in the first action's object (`build or run modes`).
-ACTION_WITH_OBJECT = re.compile(
-    r"(?!(?:is|are|was|were|can|could|will|would)\b)[\w-]+\s+(?:(?:the|a|an|both|all|this|that|it|them)\b|<value>)",
+COMPLEMENT_PREPOSITION = r"in|on|at|by|with|from|into|for|to|under|over|through"
+# Approximate a second action by matching a word with an object, clause or prepositional complement.
+ACTION_WITH_COMPLEMENT = re.compile(
+    rf"(?!(?:is|are|was|were|can|could|will|would|{COMPLEMENT_PREPOSITION})\b)[\w-]+\s+"
+    rf"(?:(?:the|a|an|both|all|this|that|it|them|how|what|where|when|why|whether|{COMPLEMENT_PREPOSITION})\b|<value>)",
     re.IGNORECASE,
 )
 CHOICE_VALUE = r"(?:[A-Z][A-Z0-9_+-]+|<value>)"
@@ -236,7 +239,7 @@ def reserved_by_repo(asked_step, cwd):
 
 
 def offers_choice(asked_step):
-    """Look for an alternative in the matched question, not inside a quoted span."""
+    """Look for an alternative outside complete, single-line backtick or double-quoted spans."""
     masked = QUOTED_SPAN.sub(" <value> ", asked_step)
     question = masked.rstrip("?").strip()
     for separator in CHOICE_SEPARATOR.finditer(question):
@@ -246,7 +249,7 @@ def offers_choice(asked_step):
             alternative = alternative[opening.end() :]
         if not alternative or NO_ACTION.match(alternative):
             continue
-        if opening or ACTION_WITH_OBJECT.match(alternative):
+        if opening or ACTION_WITH_COMPLEMENT.match(alternative):
             return True
         if RIGHT_VALUE.match(alternative) and LEFT_VALUE.search(question[: separator.start()].rstrip()):
             return True

@@ -50,6 +50,7 @@ from command_words import (
     expand_assigned,
     has_substitution_or_tilde,
     operand_positions,
+    path_word,
     unquoted_expanding_word,
     variable_assignments,
     word_names_command,
@@ -95,6 +96,7 @@ class TargetedCheck:
     log: str | None
     started: str | None
     finished: str | None = None
+    failed: bool = False
 
 
 @dataclasses.dataclass
@@ -112,7 +114,7 @@ class Segment:
     repo: str | None = None
     ticks: list = dataclasses.field(default_factory=list)
     checks: list = dataclasses.field(default_factory=list)
-    background_check_lines: set = dataclasses.field(default_factory=set)
+    pending_check_lines: set = dataclasses.field(default_factory=set)
     change_file_lines: list = dataclasses.field(default_factory=list)
     test_report_lines: list = dataclasses.field(default_factory=list)
     unread_call_lines: list = dataclasses.field(default_factory=list)
@@ -216,11 +218,13 @@ def preceding_assignments(node, before):
             yield from preceding_assignments(child, before)
 
 
-def targeted_word(node, assigned):
-    """Read a targeted argument without guessing the result of a runtime expansion."""
+def phase_call_word(node, assigned):
+    """Read a phase call argument without guessing the result of a runtime expansion."""
     word = unquote_word(node, substitution_as=RUNTIME_VALUE)
     if has_substitution_or_tilde(node):
         word = expand_assigned(word, assigned)
+        if node.text.startswith("~"):
+            word = path_word(word)
         if "$" in word or "`" in word or word.startswith("~"):
             flag, separator, _value = word.partition("=")
             return flag + separator + RUNTIME_VALUE if separator and flag.startswith("--") else RUNTIME_VALUE
@@ -229,7 +233,7 @@ def targeted_word(node, assigned):
     return word
 
 
-def targeted_words(parsed, placed, script_index):
+def phase_call_words(parsed, placed, script_index):
     """Pair the script's argument words with their AST nodes, after the launcher has peeled wrappers."""
     nodes = placed.statement.word_nodes
     nodes = nodes[len(nodes) - len(placed.words) + script_index :]
@@ -240,8 +244,8 @@ def targeted_words(parsed, placed, script_index):
         name = next((child.text for child in assignment.children if child.field == "name"), None)
         value = next((child for child in assignment.children if child.field == "value"), None)
         if name:
-            known[name] = targeted_word(value, known) if value else ""
-    return [targeted_word(node, known) for node in nodes[1:]]
+            known[name] = phase_call_word(value, known) if value else ""
+    return [phase_call_word(node, known) for node in nodes[1:]]
 
 
 def placed_script_calls(command, cwd, script_name):
@@ -261,8 +265,10 @@ def placed_script_calls(command, cwd, script_name):
         for index, word in enumerate(words):
             if word_names_command(word, script_name):
                 arguments = words[index + 1 :]
-                if script_name == FULL_CHECK_SCRIPT and TARGETED_FLAG in arguments:
-                    arguments = targeted_words(parsed, placed_command, index)
+                if script_name == PHASE_START_SCRIPT or (
+                    script_name == FULL_CHECK_SCRIPT and TARGETED_FLAG in arguments
+                ):
+                    arguments = phase_call_words(parsed, placed_command, index)
                 calls.append((arguments, folder))
                 break
     return calls
@@ -401,6 +407,7 @@ class ForkReader:
             if TARGETED_FLAG in call:
                 check = targeted_check(line_number, call, folder, timestamp)
                 ends.append(check)
+                segment.pending_check_lines.add(line_number)
                 segment.repo = segment.repo or folder
         if ends:
             self.pending_ends[call_id] = (segment, tuple(ends))
@@ -450,29 +457,29 @@ class ForkReader:
         ended = self.pending_ends.get(call_id)
         if ended is None:
             return False
-        segment, ends = ended
-        checks = [end for end in ends if isinstance(end, TargetedCheck)]
-        if not checks:
+        _segment, ends = ended
+        if not any(isinstance(end, TargetedCheck) for end in ends):
             return False
-        segment.background_check_lines.add(checks[0].line)
-        self.background_checks[task_id] = (call_id, segment, checks[0].line)
+        self.background_checks[task_id] = call_id
         return True
 
     def read_end_result(self, call_id, is_error, line_number, record):
-        """A loop-end check or tick counts only on a successful completion."""
+        """Only successful ticks count; retain failed checks so they cannot look like no check was run."""
         pending = self.pending.get(call_id)
         if pending is not None and pending.kind == "change_file" and not is_error:
             pending.segment.change_file_lines.append(line_number)
         ended = self.pending_ends.pop(call_id, None)
-        if ended is None or is_error:
+        if ended is None:
             return
         segment, ends = ended
         timestamp = record.get("timestamp")
         for end in ends:
             if isinstance(end, Tick):
-                segment.ticks.append(end)
+                if not is_error:
+                    segment.ticks.append(end)
             else:
-                segment.checks.append(dataclasses.replace(end, finished=timestamp))
+                segment.pending_check_lines.discard(end.line)
+                segment.checks.append(dataclasses.replace(end, finished=timestamp, failed=is_error))
 
     def read_agent_wait_result(self, call_id, line_number, text):
         """A `code_wait.py agent` call exits 0 also when the agent still runs or left no report; only a printed report
@@ -501,16 +508,14 @@ class ForkReader:
 
     def read_background_checks(self, carrier, line_number, record):
         for task in loop_transcript.NOTIFIED_TASK.finditer(carrier):
-            pending = self.background_checks.get(task.group(1))
-            if pending is None:
+            call_id = self.background_checks.get(task.group(1))
+            if call_id is None:
                 continue
-            call_id, segment, started_line = pending
             body, closing, _rest = carrier[task.end() :].partition("</task-notification>")
             tool = loop_transcript.NOTIFICATION.search(body)
             if not closing or (tool and tool.group(1) != call_id):
                 continue
             self.background_checks.pop(task.group(1))
-            segment.background_check_lines.discard(started_line)
             _header, _tag, status = body.partition("<status>")
             self.read_end_result(call_id, not status.startswith("completed</status>"), line_number, record)
 
@@ -590,20 +595,23 @@ def phase_ticks(segment):
     ]
 
 
-def phase_checks(segment):
-    """The targeted checks after the first coder dispatch."""
-    return [check for check in segment.checks if check.line > segment.coder_line]
+def last_phase_check(segment):
+    """The latest targeted attempt by call order, even if an earlier attempt finished later."""
+    checks = (check for check in reversed(segment.checks) if check.line > segment.coder_line)
+    return max(checks, key=lambda check: check.line, default=None)
 
 
 def loop_finished(segment):
     """Whether the transcript shows the prose loop's end after the first coder dispatch: the phase's tick, or for a
     planless phase a targeted check followed by a change-file check with no error result."""
-    if after(segment.background_check_lines, segment.coder_line):
+    if after(segment.pending_check_lines, segment.coder_line):
+        return False
+    check = last_phase_check(segment)
+    if check and check.failed:
         return False
     if segment.phase is not None:
         return bool(phase_ticks(segment))
-    checks = phase_checks(segment)
-    return bool(checks) and after(segment.change_file_lines, checks[0].line)
+    return check is not None and after(segment.change_file_lines, check.line)
 
 
 def segment_reviewed(segment):
@@ -624,8 +632,12 @@ def checked_plan(segment, repo, check):
             return None, "the targeted check names a plan or phase in a planless run"
         return None, None
     tick = phase_ticks(segment)[-1]
-    plan = full_check_receipt.targeted_plan_path(repo, tick.plan)
-    if segment.plan and plan != full_check_receipt.targeted_plan_path(repo, segment.plan):
+    try:
+        plan = phase_plan_file(repo, tick.plan)
+        started_plan = phase_plan_file(repo, segment.plan)
+    except (OSError, plan_format.PlanFormatError) as error:
+        return None, f"the phase plan cannot be resolved: {error}"
+    if segment.plan and plan != started_plan:
         return None, "the tick names a different plan from the phase start"
     if check.plan is None and check.phase is None and ticked_close_pass(tick):
         # plan_edit's successful Close tick already required current branch-exit review credit.
@@ -637,6 +649,13 @@ def checked_plan(segment, repo, check):
     if RUNTIME_VALUE not in check.plan and check.plan != plan:
         return None, "the targeted check names a different plan"
     return plan, None
+
+
+def phase_plan_file(repo, plan):
+    if not plan or RUNTIME_VALUE in plan:
+        return None
+    path = pathlib.Path(repo) / plan
+    return str(plan_format.plan_file_of(path).resolve())
 
 
 def ticked_close_pass(tick):
@@ -687,6 +706,8 @@ def receipt_base(repo, check, plan, phase, expected_base):
     scope = full_check_receipt.TargetedCallScope(plan, phase, started, finished, expected_base, log)
     base = full_check_receipt.base_from_targeted_call(repo, scope)
     if not base:
+        if started is None and expected_base is None:
+            return None, "the symbolic targeted check has no timestamps to verify its receipt; rerun it before handback"
         return None, "no matching finished targeted check covers the work tree as it stands"
     return base, None
 
@@ -703,13 +724,16 @@ def empty_diff(repo, base):
 def transcript_gaps(segment, repo):
     """What the transcript leaves out of the phase's end: the tick of a planned phase, or for a planless phase with a
     diff, the targeted check and change-file check."""
-    if after(segment.background_check_lines, segment.coder_line):
-        return ["a targeted check after the coder is still backgrounded with no completion result"]
+    if after(segment.pending_check_lines, segment.coder_line):
+        return ["a targeted check after the coder has no completion result"]
+    check = last_phase_check(segment)
+    if check and check.failed:
+        return ["the latest targeted check after the coder failed; rerun it before handback"]
     if segment.phase is not None:
         if phase_ticks(segment):
             return []
         return [f"no `plan_edit.py tick` of Phase {segment.phase} came after the coder"]
-    if loop_finished(segment) or (repo and not phase_checks(segment) and empty_diff(repo, "HEAD")):
+    if loop_finished(segment) or (repo and check is None and empty_diff(repo, "HEAD")):
         return []
     return ["no targeted check followed by a passing phase_change_file.py came after the coder"]
 
@@ -741,8 +765,7 @@ def last_segment_gaps(segment):
     if repo is None:
         return ["the folder the phase ran in is no git work tree, so the phase's end cannot be read"]
 
-    checks = phase_checks(segment)
-    check = checks[-1] if checks else None
+    check = last_phase_check(segment)
     base, problem = phase_base(repo, segment, check)
     if problem:
         return [problem]

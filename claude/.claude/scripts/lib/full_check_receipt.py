@@ -97,14 +97,22 @@ def current_tree(repo, log=None):
         return None
 
 
-def notes_free_tree(repo, base, log=None):
-    """The fingerprint of the work tree that holds `repo` now against `base`, with `log` and the notes paths left out,
-    or None when it cannot be taken. A bad committed notes list leaves only docs/ out, which voids more, never less."""
+def notes_free_tree(repo, base, log=None, *, plan=None):
+    """Fingerprint against `base` with the log, committed notes paths, and an exact phase plan file left out.
+
+    Only planned targeted checks supply `plan`: the tick verifies the plan digest separately before marking it done.
+    """
     top = script_utils.repo_root(repo)
     if top is None or not base:
         return None
 
     entries, _errors = notes_paths.committed_notes_list(top, timeout=reviewed_tree.GIT_TIMEOUT_SECONDS)
+    if plan:
+        plan_path = pathlib.Path(plan)
+        if plan_path.is_relative_to(top) and plan_path.suffix == notes_paths.NOTES_SUFFIX:
+            entry = plan_path.relative_to(top).as_posix()
+            if not notes_paths.notes_entry_error(entry):
+                entries.append(entry)
     try:
         return reviewed_tree.work_tree_fingerprint(repo, log, base=base, notes_entries=entries)
     except (reviewed_tree.TreeFingerprintError, OSError):
@@ -451,7 +459,7 @@ def write_targeted_evidence(repo, run_id, log, tree, base, plan, phase, tested, 
     log = str(pathlib.Path(log).resolve())
     path = script_utils.git_path(repo, TARGETED_EVIDENCE_GIT_PATH)
     if path and tree:
-        note_tree = notes_free_tree(repo, base, log)
+        plan = targeted_plan_path(repo, plan)
         row = {
             "run_id": run_id,
             "tree": tree,
@@ -459,12 +467,12 @@ def write_targeted_evidence(repo, run_id, log, tree, base, plan, phase, tested, 
             "tested": tested,
             "head": current_head(repo),
             "base": base,
-            "plan": targeted_plan_path(repo, plan),
+            "plan": plan,
             "phase": phase,
-            "plan_digest": plan_digest(targeted_plan_path(repo, plan)),
-            "notes_tree": note_tree,
-            "at": datetime.datetime.now(datetime.timezone.utc).timestamp(),
+            "plan_digest": plan_digest(plan),
         }
+        row["notes_tree"] = targeted_notes_tree(repo, row)
+        row["at"] = datetime.datetime.now(datetime.timezone.utc).timestamp()
         if base_failures:
             row["base_failures"] = list(base_failures)
         script_utils.append_jsonl(path, row)
@@ -487,7 +495,12 @@ def targeted_row_covers_tree(repo, row):
         return False
     if not row.get("head") or row["head"] != current_head(repo):
         return False
-    return row["notes_tree"] == notes_free_tree(repo, row["base"], row["log"])
+    return row["notes_tree"] == targeted_notes_tree(repo, row)
+
+
+def targeted_notes_tree(repo, row):
+    plan = row.get("plan") if row.get("phase") and row.get("plan_digest") else None
+    return notes_free_tree(repo, row["base"], row["log"], plan=plan)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -530,8 +543,8 @@ def targeted_receipt_in_call(scope, started, finished):
     if not isinstance(started, (int, float)) or not isinstance(finished, (int, float)) or not started <= finished:
         return False
     if scope.started is None and scope.finished is None:
-        # A transcript without timestamps must name the exact log; all other receipt checks still apply.
-        return bool(scope.log)
+        # A reused log path cannot tie a receipt to an untimed call with an unknown base.
+        return bool(scope.base and scope.log)
     if scope.started is None or scope.finished is None:
         return False
     # Claude truncates transcript timestamps to milliseconds; receipts have finer precision.
@@ -560,7 +573,7 @@ def current_phase_evidence(repo, plan, phase, base, started=0):
         and row.get("plan_digest")
         and row["plan_digest"] == plan_digest(plan)
         and row.get("notes_tree")
-        and row["notes_tree"] == notes_free_tree(repo, base, row["log"])
+        and row["notes_tree"] == targeted_notes_tree(repo, row)
     ):
         return row
     return None
