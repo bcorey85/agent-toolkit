@@ -10,7 +10,9 @@ this check immediately.
 
 Its stop.md Write is blocked when the run is a /code resume whose source changed with no review loop started
 (code/resume_review_gate.py). A changed tree is blocked once; an unreadable resume record or an unfingerprintable tree
-is blocked on every try until the review loop writes its state file.
+is blocked on every try until the review loop writes its state file. Once per resume it also blocks a stop.md whose
+`To go on:` line repeats the previous stop's with nothing changed since the resume, until the stop carries a
+`Repeat stop: <step>` line.
 
 Fail-closed: a crash in the gate's own imports exits 2 and names the gate, for every Write. Any crash while judging a
 code-fork call exits 2 too. hook_input loads only for a code-fork call: its imports triple the hook's time, and every
@@ -61,9 +63,10 @@ def in_run_folder(file_path):
     return git_dir_folder(file_path, RUN_FOLDER_NAME) is not None
 
 
-def resume_review_reason(file_path):
+def resume_review_reason(file_path, content=""):
     """The block text when file_path is stop.md of the run folder and a /code resume changed source with no review loop
-    started, else None. Fail-open with no resume record (the run is not a resume). An unreadable record or a tree that
+    started, or whose `content` repeats the previous stop's `To go on:` line with nothing changed and no `Repeat stop:`
+    line, else None. Fail-open with no resume record (the run is not a resume). An unreadable record or a tree that
     cannot be fingerprinted is fail-closed here: the text names the review to run. Any other crash propagates to main,
     which fails closed and names the gate."""
     import stop_file_names
@@ -76,7 +79,7 @@ def resume_review_reason(file_path):
     import script_utils
 
     try:
-        return resume_review_gate.resume_deny_reason(resolved)
+        return resume_review_gate.resume_deny_reason(resolved, content)
     except (resume_review_gate.ResumeRecordError, script_utils.GitCallError) as error:
         # Fail-closed: the Write is blocked, and the text names the review that keeps the check.
         resume_file = resolved.parent / resume_review_gate.RESUME_FILE
@@ -85,11 +88,14 @@ def resume_review_reason(file_path):
 
 def write_deny_reason(payload, hook_input):
     """The block text for a code-fork Write outside a run folder, or for stop.md of a /code resume
-    whose source changed with no review loop started, else None."""
+    whose source changed with no review loop started or that repeats the last stop unchanged, else None."""
     tool_input = hook_input.tool_input_of(payload) or {}
     file_path = hook_input.edited_file_path(tool_input)
     if file_path and in_run_folder(file_path):
-        return resume_review_reason(file_path)
+        content = tool_input.get("content", "")
+        if not isinstance(content, str):
+            content = ""
+        return resume_review_reason(file_path, content)
     return DENY_TEXT.format(file_path=file_path or "The Write names no file and")
 
 

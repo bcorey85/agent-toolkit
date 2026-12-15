@@ -45,10 +45,10 @@ from stop_file_names import (
     STOP_FILE,
     STOP_FILES,
 )
+from stop_lines import GO_ON_PREFIX, go_on_line
 
 RELAYED_FILE = "relayed"
 BOUNCED_FILE = "bounced"
-GO_ON_PREFIX = "To go on:"
 RESUME_WORD = "resume"
 RULE = (
     "Say the text between the markers as your whole reply, word for word. Make no other tool call before the "
@@ -80,14 +80,6 @@ def newest_stop(folder):
     if not stops:
         return None
     return max(stops, key=lambda stop: stop.stat().st_mtime_ns)
-
-
-def go_on_line(text):
-    """The first `To go on:` line of a stop, or None for a finished run."""
-    for line in text.splitlines():
-        if line.startswith(GO_ON_PREFIX):
-            return line
-    return None
 
 
 def with_resume_path(text, repo_top):
