@@ -2,27 +2,15 @@
 """Fixed steps of the /adr skill in one call each.
 
   adr_flow.py prep [<path-or-ticket>]
-  adr_flow.py status [<path-or-ticket>]
   adr_flow.py check <adr-path>
   adr_flow.py finish <adr-path> [--task-dir <absolute-task-dir>] [--draft-is-current] [--keep-task-dir]
+  adr_flow.py finish --no-adr --task-dir <absolute-task-dir>
 
 prep: resolve the task dir, print the target path, the PR url or "(pending)",
 the ticket url, the absolute task dir, each source path with its line count,
 then the template. It never prints a source body: read the sources with Read.
 A standalone `keep` word in the argument is a trigger: prep drops it before
 resolving and adds --keep-task-dir to the finish command it prints.
-status: exit 1 with `adr: not finished` when a PR exists and the task dir
-remains or several task dirs match, or when a task dir deleted from the work
-tree is still in the committed tree or its docs/decisions ADR is not in it (the
-committed tree is the branch's upstream, else HEAD), or with `adr: cannot tell`
-(gh failed, detached HEAD, no task dir resolved on a branch with no ticket key,
-not a task dir, a ticket key or an argument that names no task dir that was
-ever committed); `adr: no PR yet` exits 0, and `adr: done` exits 0 when no task
-dir remains: a legacy plan, an old-style docs/eng-specs dir, or a ticket key
-whose plan folder was committed and then deleted, with its ADR committed. A task
-dir that remains reads `adr: done` when a committed ADR names it or its key
-(--keep-task-dir). With no argument on a ticket-key branch, the key from the
-branch name goes through the same history check.
 check: required sections filled, no `[placeholder]`, header bullets, section
 line caps. finish: check, then delete the task dir only when it is exactly one
 slug under the repo docs/plans dir, holds only plan files, and has nothing
@@ -33,10 +21,12 @@ when the draft is untracked or edited but a task dir file is newer than it.
 --draft-is-current skips the commit-order and file-age checks only, never the
 uncommitted-entries check. --keep-task-dir runs the draft checks only, skips
 every task dir check and the delete, and prints the kept task dir path. Both
-flags together are accepted; --keep-task-dir wins.
+flags together are accepted; --keep-task-dir wins. --no-adr skips the ADR
+draft checks and safely deletes the validated task dir when /adr's gate finds
+no decision (or docs/decisions/ is forbidden).
 
 Env overrides (tests): ADR_RESOLVE_SCRIPT, ADR_TEMPLATE, ADR_GH.
-Exit: 0 ok, 1 usage / not a repo / check failed / status not finished or cannot tell, 2 refused delete.
+Exit: 0 ok, 1 usage / not a repo / check failed, 2 refused delete.
 """
 
 import json
@@ -193,12 +183,8 @@ def ticket_url(task_dir):
     return None
 
 
-class GhReadError(Exception):
-    pass
-
-
-def detect_pr(root, branch, fail_on_gh_error=False):
-    """The PR url, or PENDING_PR. With fail_on_gh_error, a gh failure raises GhReadError instead of reading as no PR."""
+def detect_pr(root, branch):
+    """The PR url, or PENDING_PR."""
     if not branch or branch in default_branches(root):
         return PENDING_PR
     view = run([GH_COMMAND, "pr", "view", "--json", "url", "-q", ".url"], cwd=root, timeout=20)
@@ -211,8 +197,6 @@ def detect_pr(root, branch, fail_on_gh_error=False):
         timeout=20,
     )
     if listing.returncode != 0:
-        if fail_on_gh_error:
-            raise GhReadError(f"gh failed ({listing.stderr.strip() or 'exit ' + str(listing.returncode)})")
         return PENDING_PR
     pull_requests = json.loads(listing.stdout or "[]")
     if pull_requests and str(pull_requests[0].get("url", "")).startswith("http"):
@@ -795,155 +779,20 @@ def finish(adr_path, task_dir_argument, draft_is_current, keep_task_dir):
     return 0
 
 
-def committed_ref(root, branch):
-    """The tree status reads: the branch's upstream when it has one, else HEAD. The work tree is never read, so a
-    deletion or an ADR that is not committed does not count."""
-    if script_utils.branch_merge_ref(root, branch):
-        return "@{upstream}"
-    return "HEAD"
-
-
-def names_in_tree(root, ref, folder, dirs_only=False):
-    """The entry names directly under `folder` (with a trailing slash) in the tree of `ref`. Raises RefusedError when
-    git fails."""
-    command = ["git", "ls-tree", "--name-only"]
-    if dirs_only:
-        command.append("-d")
-    listing = run([*command, ref, "--", f"{folder}/"], cwd=root)
-    if listing.returncode != 0:
-        raise RefusedError(f"`{' '.join(command)} {ref} -- {folder}/` failed: {listing.stderr.strip()}")
-    return [Path(line).name for line in listing.stdout.splitlines() if line.strip()]
-
-
-def names_this_task(name, key, task_name):
-    """Whether the dir or ADR file stem `name` is for the task dir `task_name`, or for ticket key `key`."""
-    if task_name and name == task_name:
-        return True
-    if not key:
-        return False
-    return name == key or name.startswith(f"{key}-")
-
-
-def adr_in_tree(root, ref, key, task_name, branch):
-    """Whether the tree of `ref` holds an ADR under docs/decisions for the task dir or ticket key."""
-    slug = target_slug(key, task_name, branch)
-    stems = [name.removesuffix(".md") for name in names_in_tree(root, ref, "docs/decisions")]
-    return any(stem == slug or names_this_task(stem, key, task_name) for stem in stems)
-
-
-def unfinished_reason(root, branch, key, task_name):
-    """Why the committed tree does not show the task finished, or None: the task dir is still in it, or the ADR is
-    missing from it. `task_name` is "" for a ticket key, which matches every plan dir of that key."""
-    ref = committed_ref(root, branch)
-    plan_dirs = names_in_tree(root, ref, "docs/plans", dirs_only=True)
-    plan_dir_key = "" if task_name else key
-    remaining = [name for name in plan_dirs if names_this_task(name, plan_dir_key, task_name)]
-    if remaining:
-        return f"task dir docs/plans/{remaining[0]} is still in {ref}; run /adr and commit"
-    if not adr_in_tree(root, ref, key, task_name, branch):
-        slug = target_slug(key, task_name, branch)
-        return f"docs/decisions/{slug}.md is not in {ref}; commit the ADR"
-    return None
-
-
-def print_finished_state(root, branch, key, task_name):
-    reason = unfinished_reason(root, branch, key, task_name)
-    if reason:
-        print(f"adr: not finished: {reason}")
-        return 1
-    print("adr: done")
-    return 0
-
-
-def path_was_committed(root, pathspecs):
-    """True when some commit touched one of the pathspecs. Raises RefusedError when git fails, so a git failure never
-    reads as "never committed"."""
-    command = ["git", "log", "-1", "--format=%H", "--", *pathspecs]
-    history = run(command, cwd=root)
-    if history.returncode != 0:
-        raise RefusedError(f"`{' '.join(command)}` failed: {history.stderr.strip()}")
-    return bool(history.stdout.strip())
-
-
-def status_for_unresolved_argument(root, argument, branch):
-    """Read `done` only for a committed ticket key's plan folder, a committed plan folder path that is gone, or a
-    git-ignored plan folder whose ADR is already committed, and then only when the committed tree has dropped the
-    folder and holds its ADR.
-
-    Anything else is a wrong argument.
-    """
-    branch_name = branch.removeprefix("feature/")
-    plans_ignored = script_utils.is_git_ignored(root / "docs/plans/probe")
-    key = argument_key(argument)
-    if key:
-        key_pathspecs = [f"docs/plans/{key}", f"docs/plans/{key}-*"]
-        if path_was_committed(root, key_pathspecs) or (
-            plans_ignored and adr_in_tree(root, committed_ref(root, branch), key, "", branch)
-        ):
-            return print_finished_state(root, branch, key, "")
-        print(f"adr: cannot tell: {argument} names no task dir and none was ever committed")
-        return 1
-    names_existing_path = os.path.exists(argument) or os.path.exists(root / argument)
-    names_gone_plan_folder = not names_existing_path and task_dir_problem(root, root / argument) is None
-    if names_gone_plan_folder:
-        task_name = Path(argument).name
-        task_key = ticket_key_for("", task_name, branch_name)
-        if path_was_committed(root, [str(root / argument)]) or (
-            plans_ignored and adr_in_tree(root, committed_ref(root, branch), task_key, task_name, branch)
-        ):
-            return print_finished_state(root, branch, task_key, task_name)
-    print(f"adr: cannot tell: {argument} names no task dir under docs/plans")
-    return 1
-
-
-def _status_for_resolved(root, argument, branch, pr, kind, resolved_lines):
-    if kind == "ambiguous":
-        print(f"adr: not finished: PR {pr} exists and several task dirs match; rerun status with one path")
-        return 1
-    if kind == "none":
-        if not argument:
-            key_slug = split_key_slug(branch.removeprefix("feature/"))
-            if key_slug:
-                return status_for_unresolved_argument(root, key_slug[0], branch)
-            print(f"adr: cannot tell: no task dir resolved for {branch}; rerun status with the task dir path")
-            return 1
-        return status_for_unresolved_argument(root, argument, branch)
-    kind, task_path, task_problem = classify_task_dir(root, kind, resolved_lines)
-    if kind != "task-dir":
-        print("adr: done")
-        return 0
-    if task_problem:
-        print(f"adr: cannot tell: not a task dir: {task_problem}")
-        return 1
-
-    # A task dir kept on purpose (finish --keep-task-dir) stays, so a committed ADR for it ends the task.
-    key = ticket_key_for(argument, task_path.name, branch.removeprefix("feature/"))
-    if adr_in_tree(root, committed_ref(root, branch), key, task_path.name, branch):
-        print("adr: done")
-        return 0
-    print(f"adr: not finished: PR {pr} exists and task dir {task_path} remains; run /adr")
-    return 1
-
-
-def status(argument):
+def finish_no_adr(task_dir_argument):
     root = script_utils.repo_root(None)
     if root is None:
         print("adr-flow: not inside a git repository", file=sys.stderr)
         return 1
-    branch = script_utils.current_branch(root) or ""
-    if not branch:
-        print("adr: cannot tell: detached HEAD; check out the PR branch")
-        return 1
     try:
-        pr = detect_pr(root, branch, fail_on_gh_error=True)
-    except GhReadError as error:
-        print(f"adr: cannot tell: {error}")
-        return 1
-    if pr == PENDING_PR:
-        print("adr: no PR yet")
-        return 0
-    kind, resolved_lines, _ = resolve_task_dir(root, argument)
-    return _status_for_resolved(root, argument, branch, pr, kind, resolved_lines)
+        task_dir, _ = validate_task_dir(root, task_dir_argument)
+    except RefusedError as refusal:
+        print(f"REFUSED delete: {refusal}")
+        print("Nothing was deleted.")
+        return 2
+    shutil.rmtree(task_dir)
+    print(f"deleted task dir: {task_dir.relative_to(root)}")
+    return 0
 
 
 def _run_finish_cli(rest):
@@ -955,9 +804,15 @@ def _run_finish_cli(rest):
             return 1
         task_dir_argument = rest[position + 1]
         rest = rest[:position] + rest[position + 2 :]
+    no_adr = "--no-adr" in rest
     draft_is_current = "--draft-is-current" in rest
     keep_task_dir = "--keep-task-dir" in rest
-    rest = [argument for argument in rest if argument not in ("--draft-is-current", "--keep-task-dir")]
+    rest = [argument for argument in rest if argument not in ("--no-adr", "--draft-is-current", "--keep-task-dir")]
+    if no_adr:
+        if rest or draft_is_current or keep_task_dir or task_dir_argument is None:
+            print("usage: adr_flow.py finish --no-adr --task-dir <absolute-task-dir>", file=sys.stderr)
+            return 1
+        return finish_no_adr(task_dir_argument)
     if len(rest) != 1:
         print(
             "usage: adr_flow.py finish <adr-path> [--task-dir <absolute-task-dir>] "
@@ -969,18 +824,17 @@ def _run_finish_cli(rest):
 
 
 def main(argv):
-    if len(argv) < 2 or argv[1] not in ("prep", "status", "check", "finish"):
+    if len(argv) < 2 or argv[1] not in ("prep", "check", "finish"):
         print(__doc__, file=sys.stderr)
         return 1
 
     verb, rest = argv[1], argv[2:]
-    if verb in ("status", "prep"):
+    if verb == "prep":
         if len(rest) > 1:
-            print(f"adr-flow: {verb} takes one optional argument; quote it", file=sys.stderr)
+            print("adr-flow: prep takes one optional argument; quote it", file=sys.stderr)
             return 1
-        handler = status if verb == "status" else prep
         try:
-            return handler(rest[0] if rest else "")
+            return prep(rest[0] if rest else "")
         except RefusedError as refusal:
             print(f"adr-flow: {refusal}", file=sys.stderr)
             return 1
