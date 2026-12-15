@@ -108,25 +108,15 @@ def run_ticks(fork_transcript, fork_id):
     return list(ticks)
 
 
-def open_boxes_of_ticked_phase(tick):
-    """The (1-based line, text) of each counted open box of the plan's phase when the file is a plan whose phase is a
-    close pass that is ticked now; None when it is not (no tick). Raises OSError for a plan that cannot be read and
-    PlanFormatError for one that does not parse."""
-    plan_file = plan_format.plan_file_of(tick.plan)
-    plan_lines = plan_file.read_text(encoding="utf-8", errors="replace").splitlines()
-    for entry in close_pass_boxes.close_pass_phases(plan_lines, name=tick.plan):
-        if entry["number"] == tick.number and entry["done"]:
-            return close_pass_boxes.open_criteria_boxes(plan_lines, entry)
-    return None
-
-
 def ticked_close_passes(ticks):
     """(tick, open boxes) for each tick whose plan holds that close-pass phase ticked now. A plan that is gone,
     unreadable or does not parse is named on stderr and left out."""
     found = []
     for tick in ticks:
         try:
-            boxes = open_boxes_of_ticked_phase(tick)
+            plan_file = plan_format.plan_file_of(tick.plan)
+            plan_lines = plan_file.read_text(encoding="utf-8", errors="replace").splitlines()
+            boxes = close_pass_boxes.open_boxes_of_ticked_phase(plan_lines, tick.number, name=tick.plan)
         except (OSError, plan_format.PlanFormatError) as error:
             print(f"fork-close-pass: skipped {tick.plan}: {type(error).__name__}: {error}", file=sys.stderr)
             continue
