@@ -37,8 +37,14 @@ out, equals its notes_tree. That holds whatever HEAD names, so a commit or an ed
 receipt, and any other change voids it. A row with no
 notes_tree is valid only while HEAD still names the commit in its head and its tree equals the current tree's.
 A later started run with no finished row (a killed run) leaves no older receipt valid.
+
+Targeted evidence is a separate store, `full-check/targeted-evidence.jsonl`: a start row per attempt, then one
+completion row when every step passed or was excused. A step is excused when it failed only in unittest-format test
+blocks that fail the same way on the base commit; the completion row then lists it under `base_failures` and its
+`tested` stays false for that step.
 """
 
+import dataclasses
 import datetime
 import hashlib
 import json
@@ -91,14 +97,23 @@ def current_tree(repo, log=None):
         return None
 
 
-def notes_free_tree(repo, base, log=None):
-    """The fingerprint of the work tree that holds `repo` now against `base`, with `log` and the notes paths left out,
-    or None when it cannot be taken. A bad committed notes list leaves only docs/ out, which voids more, never less."""
+def notes_free_tree(repo, base, log=None, *, plan=None):
+    """Fingerprint against `base` with the log, committed notes paths, and the exact in-repo Markdown `plan`,
+    if supplied and valid as a notes path, left out.
+
+    The plan digest is checked separately when the tick relies on phase-review evidence.
+    """
     top = script_utils.repo_root(repo)
     if top is None or not base:
         return None
 
     entries, _errors = notes_paths.committed_notes_list(top, timeout=reviewed_tree.GIT_TIMEOUT_SECONDS)
+    if plan:
+        plan_path = pathlib.Path(plan)
+        if plan_path.is_relative_to(top) and plan_path.suffix == notes_paths.NOTES_SUFFIX:
+            entry = plan_path.relative_to(top).as_posix()
+            if not notes_paths.notes_entry_error(entry):
+                entries.append(entry)
     try:
         return reviewed_tree.work_tree_fingerprint(repo, log, base=base, notes_entries=entries)
     except (reviewed_tree.TreeFingerprintError, OSError):
@@ -213,10 +228,15 @@ def write_finished_row(
     append(repo, row)
 
 
-def comparison_ancestor(repo, base):
+def resolve_check_base(repo, base):
+    """Resolve a check's base to the commit recorded in its receipt."""
     if not base:
         return None
-    sha = script_utils.git_output(repo, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}")
+    return script_utils.git_output(repo, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}")
+
+
+def comparison_ancestor(repo, base):
+    sha = resolve_check_base(repo, base)
     return sha if sha and script_utils.is_ancestor(repo, sha, "HEAD") else None
 
 
@@ -433,28 +453,30 @@ def plan_digest(plan):
         return None
 
 
-def write_targeted_evidence(repo, run_id, log, tree, base, plan, phase, tested):
-    """Record completed targeted verification separately from full-check receipts."""
+def write_targeted_evidence(repo, run_id, log, tree, base, plan, phase, tested, base_failures=()):
+    """Record completed targeted verification separately from full-check receipts. `base_failures` lists the steps
+    excused because every failure also fails on the base commit, each {"command", "base", "base_run", "tests"}; the
+    row carries the field only when it is not empty."""
     log = str(pathlib.Path(log).resolve())
     path = script_utils.git_path(repo, TARGETED_EVIDENCE_GIT_PATH)
     if path and tree:
-        note_tree = notes_free_tree(repo, base, log)
-        script_utils.append_jsonl(
-            path,
-            {
-                "run_id": run_id,
-                "tree": tree,
-                "log": log,
-                "tested": tested,
-                "head": current_head(repo),
-                "base": base,
-                "plan": targeted_plan_path(repo, plan),
-                "phase": phase,
-                "plan_digest": plan_digest(targeted_plan_path(repo, plan)),
-                "notes_tree": note_tree,
-                "at": datetime.datetime.now(datetime.timezone.utc).timestamp(),
-            },
-        )
+        plan = targeted_plan_path(repo, plan)
+        row = {
+            "run_id": run_id,
+            "tree": tree,
+            "log": log,
+            "tested": tested,
+            "head": current_head(repo),
+            "base": base,
+            "plan": plan,
+            "phase": phase,
+            "plan_digest": plan_digest(plan),
+        }
+        row["notes_tree"] = targeted_notes_tree(repo, row)
+        row["at"] = datetime.datetime.now(datetime.timezone.utc).timestamp()
+        if base_failures:
+            row["base_failures"] = list(base_failures)
+        script_utils.append_jsonl(path, row)
 
 
 def targeted_tested_tree(repo, run_id_before):
@@ -468,14 +490,73 @@ def targeted_tested_tree(repo, run_id_before):
     )
 
 
-def targeted_check_covers_tree(repo, base):
-    """Whether the latest targeted check against `base` finished on the work tree and HEAD as they stand now."""
-    row = latest_targeted_evidence(repo)
-    if not row.get("tree") or row.get("base") != base:
+def targeted_row_covers_tree(repo, row):
+    """Match HEAD and the fingerprint against the receipt base.
+
+    The fingerprint excludes notes and the log, and may also exclude the exact in-repo Markdown plan when
+    the receipt has a phase and plan digest. The digest is checked separately when the tick relies on
+    phase-review evidence.
+    """
+    if not row.get("tree") or not row.get("notes_tree") or not row.get("log"):
         return False
-    if row.get("head") != current_head(repo) or not row.get("notes_tree"):
+    if not row.get("head") or row["head"] != current_head(repo):
         return False
-    return row["notes_tree"] == notes_free_tree(repo, base, row["log"])
+    return row["notes_tree"] == targeted_notes_tree(repo, row)
+
+
+def targeted_notes_tree(repo, row):
+    plan = row.get("plan") if row.get("phase") and row.get("plan_digest") else None
+    return notes_free_tree(repo, row["base"], row["log"], plan=plan)
+
+
+@dataclasses.dataclass(frozen=True)
+class TargetedCallScope:
+    """Identity and transcript time window of one successful targeted call; base/log may be shell-expanded."""
+
+    plan: str | None
+    phase: str | None
+    started: float | None
+    finished: float | None
+    base: str | None
+    log: str | None
+
+
+def base_from_targeted_call(repo, scope):
+    """Match the latest targeted start and finish to this call and the current tree.
+
+    The fingerprint excludes notes and the log, and may also exclude the exact in-repo Markdown plan when
+    the receipt has a phase and plan digest. The digest is checked separately when the tick relies on
+    phase-review evidence.
+    """
+    rows = targeted_evidence_rows(repo)
+    if len(rows) < 2:
+        return None
+    started, finished = rows[-2:]
+    if not finished.get("run_id") or started.get("run_id") != finished["run_id"] or started.get("tree"):
+        return None
+    if not targeted_receipt_in_call(scope, started.get("at"), finished.get("at")):
+        return None
+    base = finished.get("base")
+    if not isinstance(base, str) or not base or (scope.base and scope.base != base):
+        return None
+    if scope.log and finished.get("log") != scope.log:
+        return None
+    identity = (scope.plan, scope.phase, base)
+    for row in (started, finished):
+        if (row.get("plan"), row.get("phase"), row.get("base")) != identity:
+            return None
+    if scope.base is None and resolve_check_base(repo, base) != base:
+        return None
+    return base if targeted_row_covers_tree(repo, finished) else None
+
+
+def targeted_receipt_in_call(scope, started, finished):
+    if not isinstance(started, (int, float)) or not isinstance(finished, (int, float)) or not started <= finished:
+        return False
+    if scope.started is None or scope.finished is None:
+        return False
+    # Claude truncates transcript timestamps to milliseconds; receipts have finer precision.
+    return scope.started <= started and finished < scope.finished + 0.001
 
 
 def check_run_ids(repo):
@@ -500,7 +581,7 @@ def current_phase_evidence(repo, plan, phase, base, started=0):
         and row.get("plan_digest")
         and row["plan_digest"] == plan_digest(plan)
         and row.get("notes_tree")
-        and row["notes_tree"] == notes_free_tree(repo, base, row["log"])
+        and row["notes_tree"] == targeted_notes_tree(repo, row)
     ):
         return row
     return None

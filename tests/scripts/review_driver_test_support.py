@@ -1,5 +1,6 @@
 """Shared fixtures for the review_driver test files: a throwaway repo, a fake `claude`, driver runs, state reads."""
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -42,6 +43,15 @@ def graded(finding):
     """The finding with the level, rule_id and class the findings schema requires."""
     grade = {"level": "should-fix", "rule_id": "core:S4", "class": "bug"}
     return {**grade, **finding}
+
+
+def driver_module():
+    sys.path.insert(0, str(Path(SCRIPT).parent))
+    spec = importlib.util.spec_from_file_location("review_driver_under_test", SCRIPT)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 class ReviewDriverHelpers:

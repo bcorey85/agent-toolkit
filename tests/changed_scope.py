@@ -9,6 +9,7 @@ The changes are the work tree against the merge base with origin/master: committ
 unstaged edits, and untracked files. The suite is required before a branch is handed over, so a committed change
 counts as much as an uncommitted one. Anything this script cannot read (no git, no origin/master, no change at all)
 answers `full`: a guess never skips a test."""
+
 import pathlib
 import re
 import subprocess
@@ -30,6 +31,8 @@ PROMPT_READING_TESTS = (
     "test_log_review_finding.py",
     "test_mutation_lock.py",
     "test_refactor_flow.py",
+    "test_refactor_flow_simplify.py",
+    "test_refactor_flow_sweep.py",
     "test_rule_anchors.py",
     "test_spec_agent_tools.py",
     "test_telemetry_switch.py",
@@ -41,6 +44,7 @@ PROMPT_READING_TESTS = (
 PROMPT_READER_SIGNAL = re.compile(
     r'CLAUDE_DIR\s*/\s*"(skills|agents)[/"]|CODE_SKILL_FILE|CODE_FORK_AGENT_FILE|REAL_CLAUDE\w*\s*/\s*"(skills|agents)"'
     r'|TREE_CLAUDE_DIR\s*/\s*"(skills|agents)"|PROMPT_DIRS|review_loop_script|log_escape|docs_kind|rule[-_]anchors'
+    r"|refactor_flow_test_support"
 )
 # Test files that show the signal but read no skill or agent markdown, with why; test_prompt_reader_list checks both
 # lists against the signal. A file that stops matching leaves PROMPT_READING_TESTS or this list.
@@ -62,6 +66,7 @@ SIGNAL_BUT_NO_PROMPT_READ = {
     "test_sweep_markers.py": "runs a skill's Python script",
     "test_toml_file.py": "lists skill Python scripts",
     "test_toolkit_self_location.py": "scans the skill folders but skips .md files",
+    "test_typescript_catalog.py": "runs a skill's Python script",
 }
 
 

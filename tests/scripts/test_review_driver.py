@@ -3,7 +3,6 @@
 Each test reproduces a failure class that lowers planted-bug recall against live /review.
 """
 
-import importlib.util
 import json
 import os
 import shlex
@@ -15,25 +14,18 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from review_driver_test_support import (
-    CORE,
     SCRIPT,
-    SCRIPTED_CLAUDE,
     ReviewDriverHelpers,
+    driver_module,
     graded,
     write_executable,
     write_text,
 )
-from toolkit_paths import LIB_DIR, REVIEW_DIR
+from toolkit_paths import LIB_DIR
 
 sys.path.insert(0, str(LIB_DIR))
-import fake_gh
-import full_check_receipt
 import receipt_repo
-import review_credit
 import row_files
-
-sys.path.insert(0, str(REVIEW_DIR))
-import round_cap_coverage
 
 PROSE_CLAUDE = """#!/bin/sh
 printf '%s' '{"result": "I looked at the diff and it seems fine overall."}'
@@ -128,15 +120,6 @@ with open(os.path.join(repo, "app.py"), "w", encoding="utf-8") as handle:
     handle.write("from lib.helpers import add\\n")
 print(json.dumps({"result": "Moved add."}))
 """
-
-
-def driver_module():
-    sys.path.insert(0, str(Path(SCRIPT).parent))
-    spec = importlib.util.spec_from_file_location("review_driver_under_test", SCRIPT)
-    assert spec and spec.loader
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 class ReviewDriverFailureClassesTest(ReviewDriverHelpers, unittest.TestCase):
@@ -330,96 +313,6 @@ class ReviewDriverFailureClassesTest(ReviewDriverHelpers, unittest.TestCase):
         self.assertTrue(result["open"])
         self.assertFalse(os.path.exists(os.path.join(home, ".claude", "state", "review-gate")))
 
-    def test_clean_end_records_review_credit_the_push_check_reads(self):
-        root, repo, env = self.subtract_repo()
-        receipt_repo.plant_receipt(repo)
-
-        proc = self.run_driver(root, repo, env)
-
-        self.assertEqual(json.loads(proc.stdout)["credit"], "recorded")
-        with mock.patch.dict(os.environ, {"HOME": env["HOME"]}):
-            checked = review_credit.check_credit(repo, target=None)
-        self.assertEqual(checked.status, review_credit.CREDIT_MATCHED)
-        self.assertEqual(checked.record["by"], "driver-test")
-
-    def test_a_review_measured_from_head_gives_the_merge_gate_no_branch_credit(self):
-        root, repo = self.make_repo()
-        write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a * b\n")
-        self.git(repo, "commit", "-q", "-a", "-m", "unreviewed")
-        write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a - b\n")
-        env = self.scripted_env(root, FAKE_FINDINGS="[]")
-        receipt_repo.plant_receipt(repo)
-        self.assertEqual(json.loads(self.run_driver(root, repo, env, "--base", "HEAD").stdout)["credit"], "recorded")
-        self.git(repo, "commit", "-q", "-a", "-m", "reviewed")
-
-        self.assert_merge_gate_gives_no_branch_credit(repo, env)
-
-    def test_clean_end_with_no_passed_full_check_records_no_credit(self):
-        root, repo, env = self.subtract_repo()
-
-        proc = self.run_driver(root, repo, env)
-
-        result = json.loads(proc.stdout)
-        self.assertEqual(result["reason"], "no_actionable_findings")
-        self.assertNotEqual(result["credit"], "recorded")
-        with mock.patch.dict(os.environ, {"HOME": env["HOME"]}):
-            checked = review_credit.check_credit(repo, target=None)
-        self.assertEqual(checked.status, review_credit.CREDIT_NO_RECORD)
-
-    def test_an_agy_review_with_no_session_id_records_credit_by_the_driver(self):
-        root, repo = self.make_repo()
-        write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a - b\n")
-        env = self.scripted_env(root, FAKE_FINDINGS="[]", REVIEW_GATE_DIR=os.path.join(root, "gate"))
-        env.pop("CLAUDE_CODE_SESSION_ID")
-        agy = os.path.join(root, "bin", "agy")
-        write_executable(agy, SCRIPTED_CLAUDE)
-        receipt_repo.plant_receipt(repo)
-
-        proc = subprocess.run(
-            [
-                sys.executable,
-                SCRIPT,
-                "--harness",
-                "agy",
-                "--repo",
-                repo,
-                "--state",
-                os.path.join(root, "state.json"),
-                "--agents-dir",
-                os.path.join(root, "agents"),
-            ],
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-
-        self.assertEqual(json.loads(proc.stdout)["credit"], "recorded")
-        with open(os.path.join(root, "gate", "credits.json"), encoding="utf-8") as handle:
-            rows = [row for group in json.load(handle).values() for row in group]
-        self.assertEqual([row["by"] for row in rows], ["review-driver/agy"])
-
-    def credit_refusal_with_ci_runs(self, runs, criteria_run=True):
-        """credit_refusal for a clean loop end whose full check deferred to CI, with `runs` as the gh run list."""
-        _, repo = self.make_repo()
-        receipt_repo.plant_receipt(repo, result="not run (CI)")
-        head = self.git(repo, "rev-parse", "HEAD")
-        entries = [fake_gh.run_list_entry(1, conclusion=conclusion, sha=head) for conclusion in runs]
-        fake_gh.patch_path(self, stdout=json.dumps(entries))
-        action = {"action": "done", "blocker": None, "open": [], "reason": "no_actionable_findings"}
-        return driver_module().credit_refusal(action, repo, criteria_run)
-
-    def test_a_check_deferred_to_ci_earns_no_credit_while_a_run_on_the_tree_failed(self):
-        refusal = self.credit_refusal_with_ci_runs(["failure"])
-        self.assertIn("the full check defers to CI", refusal)
-
-    def test_a_check_deferred_to_ci_earns_credit_when_the_runs_on_the_tree_are_green(self):
-        self.assertIsNone(self.credit_refusal_with_ci_runs(["success"]))
-
-    def test_a_check_deferred_to_ci_earns_credit_without_criteria_and_is_refused_with_them(self):
-        self.assertIsNone(self.credit_refusal_with_ci_runs([], criteria_run=False))
-        refusal = self.credit_refusal_with_ci_runs([], criteria_run=True)
-        self.assertIn("the full check defers to CI", refusal)
-
     def test_a_ticket_only_criteria_target_stops_the_launch_with_exit_2_before_any_run(self):
         root, repo = self.make_repo()
         marker = os.path.join(root, "claude-called")
@@ -433,15 +326,6 @@ class ReviewDriverFailureClassesTest(ReviewDriverHelpers, unittest.TestCase):
         self.assertIn("<issue>", proc.stderr)
         self.assertFalse(os.path.exists(os.path.join(root, "state.json")))
         self.assertFalse(os.path.exists(marker))
-
-    def test_zero_findings_end_runs_the_check_and_records_credit_without_a_planted_receipt(self):
-        root, repo, env = self.subtract_repo()
-
-        proc = self.run_driver(root, repo, env, "--check", self.fake_full_check(root, repo))
-
-        result = json.loads(proc.stdout)
-        self.assertEqual(result["reason"], "no_actionable_findings")
-        self.assertEqual(result["credit"], "recorded")
 
     def test_full_check_flag_saves_a_check_command_with_the_folded_base_plan_and_phase(self):
         root, repo = self.make_repo()
@@ -458,191 +342,6 @@ class ReviewDriverFailureClassesTest(ReviewDriverHelpers, unittest.TestCase):
         self.assertEqual(words[words.index("--base") + 1], base)
         self.assertEqual(words[words.index("--plan") + 1], "docs/plan.md")
         self.assertEqual(words[words.index("--phase") + 1], "1")
-
-    def test_zero_findings_end_records_credit_when_the_setting_skipped_the_check(self):
-        root, repo, env = self.subtract_repo()
-        check = self.fake_full_check(root, repo, skipped_by_setting=True)
-
-        proc = self.run_driver(root, repo, env, "--check", check)
-
-        self.assertEqual(json.loads(proc.stdout)["credit"], "recorded")
-
-    def round_capped_setting_skipped_repo(self):
-        """(root, repo) of a loop that hit its round cap on a check the suites-on-GitHub setting skipped."""
-        root, repo = self.make_repo()
-        write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a - b\n")
-        state = os.path.join(root, "state.json")
-        subprocess.run(
-            [
-                sys.executable,
-                str(CORE),
-                "start",
-                "--repo",
-                repo,
-                "--base",
-                "HEAD",
-                "--state",
-                state,
-                "--max-rounds",
-                "1",
-            ],
-            check=True,
-            capture_output=True,
-        )
-        findings = os.path.join(root, "findings.json")
-        finding = graded({"file": "app.py", "line": 2, "severity": "fix", "title": "Wrong op", "detail": "+"})
-        write_text(findings, json.dumps({"findings": [finding]}))
-        subprocess.run(
-            [sys.executable, str(CORE), "record", "--state", state, "--in", findings], check=True, capture_output=True
-        )
-        write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a + b  # ok\n")
-        subprocess.run([sys.executable, str(CORE), "verify", "--state", state], check=True, capture_output=True)
-        run_id = full_check_receipt.write_started_row(repo, "make test", "make test")
-        tree = full_check_receipt.current_tree(repo)
-        full_check_receipt.write_finished_row(
-            repo,
-            run_id,
-            "not run (skipped by the suites-on-GitHub setting)",
-            0,
-            False,
-            False,
-            True,
-            tree,
-            "",
-            skipped=True,
-            skipped_by="setting",
-        )
-        return root, repo
-
-    def test_round_cap_on_a_setting_skipped_check_is_credited_only_once_a_suite_run_covers_the_tree(self):
-        root, repo = self.round_capped_setting_skipped_repo()
-        env = self.scripted_env(root)
-        write_executable(os.path.join(root, "bin", "gh"), "#!/bin/sh\necho 'no GitHub here' >&2\nexit 1\n")
-
-        refused = json.loads(self.run_driver(root, repo, env, "--resume").stdout)
-
-        self.assertEqual(refused["reason"], "max_rounds_reached")
-        self.assertIn("--resume", refused["credit"])
-        suite_receipt = str(Path(SCRIPT).resolve().parents[1] / "tools" / "suite_receipt.py")
-        suite_tree = subprocess.run(
-            [sys.executable, suite_receipt, "tree", repo], check=True, capture_output=True, text=True
-        ).stdout.strip()
-        summary = os.path.join(root, "summary.json")
-        write_text(summary, json.dumps({"tests": 3, "failed_files": []}))
-        subprocess.run(
-            [
-                sys.executable,
-                suite_receipt,
-                "record",
-                repo,
-                "--tree",
-                suite_tree,
-                "--exit",
-                "0",
-                "--scope",
-                "full",
-                "--summary",
-                summary,
-            ],
-            check=True,
-            capture_output=True,
-        )
-
-        credited = json.loads(self.run_driver(root, repo, env, "--resume").stdout)
-
-        self.assertEqual(credited["credit"], "recorded")
-        write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a * b\n")
-
-        moved = self.run_driver(root, repo, env, "--resume")
-
-        self.assertEqual(moved.returncode, 0, moved.stderr)
-        self.assertIn("starting a new run", moved.stderr)
-
-    def test_round_cap_is_credited_on_a_ci_gate_check_and_refused_on_a_check_that_found_nothing_to_run(self):
-        root, repo = self.round_capped_setting_skipped_repo()
-        env = self.scripted_env(root)
-        tree = full_check_receipt.current_tree(repo)
-        cases = (
-            ("not run (no check found; the coder's scoped tests stand)", False, False),
-            ("not run (CI gate: https://example.test/runs/7)", True, True),
-        )
-        for result, ci_gate, credited in cases:
-            with self.subTest(result=result):
-                run_id = full_check_receipt.write_started_row(repo, None, None)
-                full_check_receipt.write_finished_row(
-                    repo, run_id, result, 0, False, ci_gate, True, tree, "", ci_gate=ci_gate
-                )
-
-                ended = json.loads(self.run_driver(root, repo, env, "--resume").stdout)
-
-                self.assertEqual(ended["reason"], "max_rounds_reached")
-                self.assertIs(ended["credit"] == "recorded", credited)
-
-    def test_round_cap_on_a_setting_skipped_check_is_credited_when_a_green_github_run_covers_head(self):
-        root, repo = self.round_capped_setting_skipped_repo()
-        subprocess.run(
-            ["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qam", "the fix"],
-            check=True,
-            capture_output=True,
-        )
-        head = self.git(repo, "rev-parse", "HEAD")
-        listed = [
-            {
-                "databaseId": 42,
-                "headSha": head,
-                "event": "push",
-                "status": "completed",
-                "conclusion": "success",
-                "url": "https://example.test/runs/42",
-            }
-        ]
-        viewed = {"status": "completed", "conclusion": "success", "headSha": head}
-        env = self.scripted_env(root)
-        write_executable(
-            os.path.join(root, "bin", "gh"),
-            f"#!/bin/sh\ncase \"$2\" in\n  list) echo '{json.dumps(listed)}' ;;\n"
-            f"  view) echo '{json.dumps(viewed)}' ;;\n  *) exit 1 ;;\nesac\n",
-        )
-
-        credited = json.loads(self.run_driver(root, repo, env, "--resume").stdout)
-
-        self.assertEqual(credited["credit"], "recorded")
-
-    def test_round_cap_on_a_passed_check_is_refused_once_the_tree_moved_past_it(self):
-        _, repo = self.make_repo()
-        receipt_repo.plant_receipt(repo)
-        write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a * b\n")
-
-        self.assertIsNotNone(round_cap_coverage.round_cap_coverage_problem(repo))
-
-    def round_cap_problem_with_ci_runs(self, runs):
-        """round_cap_coverage_problem for a check deferred to CI, with `runs` as the gh run list."""
-        _, repo = self.make_repo()
-        receipt_repo.plant_receipt(repo, result="not run (CI)")
-        head = self.git(repo, "rev-parse", "HEAD")
-        entries = [fake_gh.run_list_entry(1, conclusion=conclusion, sha=head) for conclusion in runs]
-        fake_gh.patch_path(self, stdout=json.dumps(entries))
-        return round_cap_coverage.round_cap_coverage_problem(repo)
-
-    def test_round_cap_on_a_check_deferred_to_ci_is_refused_while_a_run_on_the_tree_failed(self):
-        problem = self.round_cap_problem_with_ci_runs(["failure"])
-        self.assertEqual(problem, round_cap_coverage.NO_PASSED_CHECK)
-
-    def test_round_cap_on_a_check_deferred_to_ci_is_covered_when_the_runs_on_the_tree_are_green(self):
-        self.assertIsNone(self.round_cap_problem_with_ci_runs(["success"]))
-
-    def test_coder_skipping_every_finding_ends_credited_with_a_passed_check(self):
-        root, repo = self.make_repo()
-        write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a - b\n")
-        finding = graded({"file": "app.py", "line": 2, "severity": "fix", "title": "Wrong op", "detail": "?"})
-        env = self.scripted_env(root, FAKE_FINDINGS=json.dumps([finding]), FAKE_CODER_REPLY="SKIPPED 1: false positive")
-        receipt_repo.plant_receipt(repo)
-
-        result = json.loads(self.run_driver(root, repo, env).stdout)
-
-        self.assertEqual(result["reason"], "all_fixes_skipped")
-        self.assertEqual(len(result["skipped"]), 1)
-        self.assertEqual(result["credit"], "recorded")
 
     def test_a_lane_run_writes_graded_finding_run_and_metrics_rows_to_the_local_files(self):
         root, repo = self.make_repo()
@@ -715,162 +414,6 @@ class ReviewDriverFailureClassesTest(ReviewDriverHelpers, unittest.TestCase):
         with open(os.path.join(repo, "app.py"), encoding="utf-8") as handle:
             self.assertEqual(handle.read(), "from lib.helpers import add\n")
 
-    def test_base_flag_reviews_the_commits_since_that_ref(self):
-        root, repo = self.make_repo()
-        self.commit_file(repo, "second.py", "VALUE = 2\n", "second")
-        write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a - b\n")
-        env = self.scripted_env(root, FAKE_FINDINGS="[]")
-
-        self.run_driver(root, repo, env, "--base", "HEAD~1")
-
-        state = self.read_state(root)
-        rev_parse = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD~1"], capture_output=True, text=True)
-        parent = rev_parse.stdout.strip()
-        self.assertEqual(state["base_commit"], parent)
-        self.assertIn("second.py", state["diff"]["files"])
-
-    def test_no_base_on_a_clean_tree_reviews_the_whole_branch_from_its_merge_base_with_the_default_branch(self):
-        root, repo = self.make_repo()
-        reviewed_base = self.git(repo, "rev-parse", "HEAD")
-        write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a - b\n")
-        env = self.scripted_env(root, FAKE_FINDINGS="[]")
-        receipt_repo.plant_receipt(repo)
-        first = json.loads(self.run_driver(root, repo, env).stdout)
-        self.assertEqual(first["credit"], "recorded")
-        self.commit_file(repo, "second.py", "VALUE = 2\n", "second")
-        head = self.git(repo, "rev-parse", "HEAD")
-
-        self.run_driver(root, repo, env, "--state", os.path.join(root, "second-state.json"))
-
-        state = self.read_state(root, "second-state.json")
-        self.assertNotEqual(state["base_commit"], head)
-        self.assertEqual(state["base_commit"], reviewed_base)
-        self.assertIn("second.py", state["diff"]["files"])
-
-    def test_after_a_conflicted_merge_of_master_the_default_base_is_the_branch_merge_base(self):
-        root, repo = self.make_repo()
-        git = ["git", "-C", repo]
-        first = self.git(repo, "rev-parse", "HEAD")
-        self.git(repo, "checkout", "-q", "-b", "feature")
-        write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a * b\n")
-        self.git(repo, "commit", "-q", "-a", "-m", "feature change")
-        env = self.scripted_env(root, FAKE_FINDINGS="[]")
-        with mock.patch.dict(os.environ, {"HOME": env["HOME"]}):
-            self.assertIsNotNone(review_credit.write_credit(repo, target="HEAD"))
-            subprocess.run([*git, "checkout", "-q", "-b", "upstream", first], check=True)
-            write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a - b\n")
-            self.git(repo, "commit", "-q", "-a", "-m", "master change")
-            self.git(repo, "update-ref", "refs/remotes/origin/master", "HEAD")
-            self.git(repo, "checkout", "-q", "feature")
-            merged = subprocess.run([*git, "merge", "-q", "--no-edit", "origin/master"], capture_output=True)
-            self.assertNotEqual(merged.returncode, 0)
-            write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a % b\n")
-            self.git(repo, "commit", "-q", "-a", "-m", "resolve the conflict")
-            merge_base = subprocess.run(
-                [*git, "merge-base", "origin/master", "HEAD"], check=True, capture_output=True, text=True
-            ).stdout.strip()
-            driver = driver_module()
-            self.assertEqual(review_credit.check_credit(repo).status, review_credit.CREDIT_CHANGED)
-            resolved = driver.resolved_base(repo, merge_base).used
-
-        proc = self.run_driver(root, repo, env)
-
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("cannot be folded", proc.stderr)
-        with open(os.path.join(root, "state.json"), encoding="utf-8") as handle:
-            started = json.load(handle)["base_commit"]
-
-        # The fold writes a new commit on each call, so its sha varies with the commit time. Compare what the
-        # review measures from: the base tree and the files that differ from HEAD.
-        def tree_of(commit):
-            return subprocess.run(
-                [*git, "rev-parse", f"{commit}^{{tree}}"], check=True, capture_output=True, text=True
-            ).stdout
-
-        def changed_since(commit):
-            return subprocess.run(
-                [*git, "diff", "--name-only", commit], check=True, capture_output=True, text=True
-            ).stdout
-
-        self.assertEqual(tree_of(started), tree_of(resolved))
-        self.assertEqual(changed_since(started), changed_since(resolved))
-
-    def test_no_base_on_a_branch_with_no_credit_reviews_its_commits_and_the_uncommitted_work(self):
-        root, repo = self.make_repo()
-        first = self.git(repo, "rev-parse", "HEAD")
-        self.commit_file(repo, "second.py", "VALUE = 2\n", "second")
-        write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a - b\n")
-        env = self.scripted_env(root, FAKE_FINDINGS="[]")
-
-        proc = self.run_driver(root, repo, env)
-
-        state = self.read_state(root)
-        self.assertEqual(state["base_commit"], first)
-        self.assertIn("second.py", state["diff"]["files"])
-        self.assertIn("app.py", state["diff"]["files"])
-        self.assertNotEqual(json.loads(proc.stdout)["reason"], "empty_diff")
-
-    def test_no_base_after_a_clean_merge_of_master_leaves_the_merged_and_reviewed_files_out_of_the_diff(self):
-        root, repo = self.make_repo()
-        first = self.git(repo, "rev-parse", "HEAD")
-        env = self.scripted_env(root, FAKE_FINDINGS="[]")
-        self.git(repo, "checkout", "-q", "-b", "feature")
-        self.credited_run_then_commit(root, repo, env, "app.py", "def add(a, b):\n    return a - b\n", "reviewed")
-        self.git(repo, "checkout", "-q", "-b", "upstream", first)
-        self.commit_file(repo, "master_only.py", "VALUE = 9\n", "master change")
-        self.git(repo, "update-ref", "refs/remotes/origin/master", "HEAD")
-        self.git(repo, "checkout", "-q", "feature")
-        self.git(repo, "merge", "-q", "--no-edit", "origin/master")
-        self.commit_file(repo, "after.py", "VALUE = 4\n", "after the merge")
-
-        state = self.state_of_run(root, repo, env, "merged-state.json")
-
-        self.assertEqual(state["diff"]["files"], ["after.py"])
-
-    def test_no_base_after_a_credited_review_reviews_only_the_commits_since_the_reviewed_commit(self):
-        root, repo, env = self.credited_subtract_run()
-        self.git(repo, "commit", "-q", "-a", "-m", "reviewed")
-        reviewed = self.git(repo, "rev-parse", "HEAD")
-        self.commit_file(repo, "second.py", "VALUE = 2\n", "second")
-        receipt_repo.plant_receipt(repo)
-
-        proc = self.run_driver(root, repo, env, "--state", os.path.join(root, "second-state.json"))
-
-        self.assertEqual(json.loads(proc.stdout)["credit"], "recorded")
-        state = self.read_state(root, "second-state.json")
-        self.assertEqual(state["base_commit"], reviewed)
-        self.assertEqual(state["diff"]["files"], ["second.py"])
-
-        self.assert_merge_gate_gives_no_branch_credit(repo, env)
-        with mock.patch.dict(os.environ, {"HOME": env["HOME"]}):
-            self.assertEqual(review_credit.check_credit(repo).status, review_credit.CREDIT_MATCHED)
-
-    def test_no_base_after_two_credited_reviews_measures_from_the_newest_reviewed_commit(self):
-        root, repo = self.make_repo()
-        env = self.scripted_env(root, FAKE_FINDINGS="[]")
-        self.credited_run_then_commit(root, repo, env, "app.py", "def add(a, b):\n    return a - b\n", "first")
-        second = self.credited_run_then_commit(root, repo, env, "second.py", "VALUE = 2\n", "second")
-        self.commit_file(repo, "third.py", "VALUE = 3\n", "third")
-
-        state = self.state_of_run(root, repo, env, "third-state.json")
-
-        self.assertEqual(state["base_commit"], second)
-        self.assertEqual(state["diff"]["files"], ["third.py"])
-
-    def test_no_base_on_committed_work_records_credit_measured_from_the_branch_merge_base(self):
-        root, repo = self.make_repo()
-        first = self.git(repo, "rev-parse", "HEAD")
-        self.commit_file(repo, "second.py", "VALUE = 2\n", "second")
-        env = self.scripted_env(root, FAKE_FINDINGS="[]")
-        receipt_repo.plant_receipt(repo)
-
-        proc = self.run_driver(root, repo, env)
-
-        self.assertEqual(json.loads(proc.stdout)["credit"], "recorded")
-        with mock.patch.dict(os.environ, {"HOME": env["HOME"]}):
-            rows = review_credit.credit_rows(repo)
-        self.assertEqual([row["merge_base"] for row in rows], [first])
-
     def test_plan_outside_the_repo_exits_2(self):
         root, repo = self.make_repo()
         outside = os.path.join(root, "plan.md")
@@ -936,7 +479,7 @@ class ReviewDriverFailureClassesTest(ReviewDriverHelpers, unittest.TestCase):
         self.assertIsNone(criteria["error"])
         self.assertEqual([row["item"] for row in criteria["gaps"]], ["Ticket #2"])
         self.assertEqual(criteria["gaps"][0]["evidence"], "not verdicted by plan-verifier")
-        self.assertEqual(result["credit"], "recorded")
+        self.assertNotEqual(result["credit"], "recorded")
         rows = row_files.local_rows(row_env)
         run = [row for row in rows if row["_type"] == "review_run" and row["gate"] == "plan-verifier"]
         self.assertEqual([(row["result"], row["n_findings"]) for row in run], [("NEEDS CHANGES", 1)])

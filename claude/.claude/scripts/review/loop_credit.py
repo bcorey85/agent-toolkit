@@ -8,8 +8,9 @@ or {"credit": "<why no credit>"} and exits 1. Outside the round cap a confirmed 
 leaves the check failed. Otherwise credit needs a valid full-check receipt for the final tree:
 at the end of the round budget a passed one or a CI gate, or a green local suite or GitHub test run on a
 tree the setting skipped; else any receipt the loop accepts. A receipt that defers to CI counts at the end of the
-round budget only when every unskipped GitHub run on the tree is green; on a criteria run it counts elsewhere
-only on the same condition. A refusal while no CI run covers the tree yet names the push-and-rerun handoff
+round budget and at branch exit only when every unskipped GitHub run on the tree is green. At branch exit a
+setting skip needs suite coverage too. Criteria runs also need a completed verdict without gaps.
+A refusal while no CI run covers the tree yet names the push-and-rerun handoff
 that records the credit once CI is green."""
 
 import argparse
@@ -26,6 +27,7 @@ import review_core
 import review_credit
 import review_row_vocab
 import round_cap_coverage
+import verifier_rows
 
 CREDITED_REASONS = (
     review_core.NO_ACTIONABLE_FINDINGS,
@@ -74,10 +76,13 @@ def reason_refusal(repo, reason, criteria_run=False, base_ref=None, review=None)
         return problem
     if full_check_receipt.confirmed_base_failure(repo, base_ref):
         return None
-    problem = full_check_receipt.receipt_problem(repo, accepts_skipped=True)
+    problem, finished = full_check_receipt.latest_receipt(repo, accepts_skipped=True)
+    closing = criteria_run or (review and review["scope"] == review_row_vocab.SCOPE_BRANCH_EXIT)
+    if closing and finished and finished.get("skipped_by") == full_check_receipt.SKIPPED_BY_SETTING:
+        return round_cap_coverage.setting_skip_coverage_problem(repo)
     if problem:
         return f"no valid full check covers the final tree: {problem}"
-    ci_problem = ci_deferral_problem(repo) if criteria_run else ""
+    ci_problem = ci_run.head_tree_runs_reason(repo) if closing and full_check_receipt.defers_to_ci(finished) else ""
     if ci_problem:
         return f"the full check defers to CI and {ci_problem}{ci_handoff(repo, base_ref, reason, criteria_run, review)}"
     return None
@@ -88,6 +93,15 @@ def record_credit(repo, base_ref, reason, by, criteria_run=False, review=None):
     refusal = reason_refusal(repo, reason, criteria_run, base_ref, review)
     if refusal:
         return refusal
+    return write_verified_credit(repo, base_ref, by, criteria_run, review)
+
+
+def write_verified_credit(repo, base_ref, by, criteria_run, review):
+    """Check the verifier record even when a base failure or round cap covered the suite."""
+    if criteria_run:
+        refusal = verifier_rows.credit_problem(repo)
+        if refusal:
+            return refusal
     written = review_credit.write_credit(repo, base_ref=base_ref, by=by, target=None, review=review)
     if written is None:
         return NO_WRITE_TEXT
@@ -110,6 +124,7 @@ def main(argv=None):
             "none",
             "code-reviewer",
             "test-reviewer",
+            "test-intent-reviewer",
             "docs-reviewer",
             "domain-language-reviewer",
             "smell-reviewer",

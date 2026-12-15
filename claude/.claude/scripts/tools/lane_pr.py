@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Open or reuse a regular PR for a checked-out issue lane."""
+"""Open or reuse a regular PR for a checked-out issue lane. The `claims` mode prints the claim records of one
+issue JSON read from stdin."""
 
 import argparse
 import json
@@ -10,6 +11,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
 import github_run
+import issue_claims
 import script_utils
 from collapse_queue import DEFAULT_QUEUE_REPO
 
@@ -184,20 +186,42 @@ def active_pr_claim(lane, pr):
             github(lane, f"github.com/{repo}", "issue", "view", number, "--json", "state,labels,comments")
         )
         labels = {label["name"] for label in issue["labels"]}
-        claim_id = active_claim_id(issue, pr["url"])
+        claim_id = issue_claim_id(f"{repo}#{number}", issue, pr["url"])
         if issue["state"] == "OPEN" and "in-progress" in labels and claim_id:
             return f"{repo}#{number}", "hotfix" in labels, claim_id
     return None
 
 
-def active_claim_id(issue, url):
-    for comment in reversed(issue["comments"]):
-        body = comment["body"]
-        if body.startswith("Unclaimed on `"):
-            return None
-        if body.startswith("**Claimed ("):
-            return comment.get("id") if f"Pull request: {url}" in body.splitlines() else None
-    return None
+def issue_claim_id(issue_ref, issue, url):
+    try:
+        records = issue_claims.issue_claims(issue)
+        return issue_claims.active_claim_id(records, url)
+    except issue_claims.ClaimFormatError as error:
+        raise LanePRError(f"{issue_ref} has a claim comment that cannot be read: {error}") from error
+
+
+def claims_main(argv):
+    """Print the claim records of one issue JSON read from stdin, with the lane's repo key when given."""
+    parser = argparse.ArgumentParser(prog="lane_pr.py claims")
+    parser.add_argument("--identity", help="lane identity JSON, as --identify prints it")
+    args = parser.parse_args(argv)
+    try:
+        issue = parse_pr_json(sys.stdin.read())
+        records = issue_claims.to_json(issue_claims.issue_claims(issue))
+        if args.identity:
+            records["key"] = issue_claims.repo_key(json.loads(args.identity)[0])
+    except (LanePRError, issue_claims.ClaimFormatError, ValueError, IndexError) as error:
+        sys.exit(f"lane_pr: {error}")
+    print(json.dumps(records))
+
+
+def require_pr_in_repo(url, repo):
+    try:
+        url_key = issue_claims.repo_key(url)
+    except issue_claims.ClaimFormatError as error:
+        raise LanePRError(f"GitHub returned {url}, which is not a pull request URL") from error
+    if url_key != issue_claims.repo_key(repo):
+        raise LanePRError(f"GitHub returned {url}, which is not in this lane's repo {repo}")
 
 
 def github_api(lane, *args):
@@ -266,6 +290,9 @@ def read_merged_sha(lane, endpoint, url, head, base):
 
 
 def main():
+    if sys.argv[1:2] == ["claims"]:
+        claims_main(sys.argv[2:])
+        return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lane")
     parser.add_argument("branch")
@@ -289,7 +316,9 @@ def main():
             return
         if args.expect_lane and args.expect_lane != identity:
             raise LanePRError(f"issue is already reserved for {args.expect_lane}; use that lane checkout")
-        print(open_pr(args.lane, args.remote, repo, base, args.branch, args.issue, args.title, args.expect))
+        url = open_pr(args.lane, args.remote, repo, base, args.branch, args.issue, args.title, args.expect)
+        require_pr_in_repo(url, repo)
+        print(url)
     except (LanePRError, github_run.GithubRunError) as error:
         parser.exit(1, f"lane_pr: {error}\n")
 

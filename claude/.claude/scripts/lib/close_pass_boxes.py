@@ -59,6 +59,14 @@ def open_criteria_boxes(plan_lines, entry):
     return boxes
 
 
+def open_boxes_of_ticked_phase(plan_lines, number, name="plan"):
+    """Counted open boxes of a ticked close pass, or None if the phase is not a ticked close pass."""
+    for entry in close_pass_phases(plan_lines, name=name):
+        if entry["number"] == number and entry["done"]:
+            return open_criteria_boxes(plan_lines, entry)
+    return None
+
+
 def close_pass_row_number(item):
     """The phase number of a row item with the shape of a close-pass row: `Phase N` or `Plan Phase N` at its start (bold
     or backtick marks allowed) and `close pass` later in the item. An AC row with that shape matches too. Else

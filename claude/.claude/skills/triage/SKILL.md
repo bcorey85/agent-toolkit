@@ -55,36 +55,55 @@ Stop the moment you can name them.
 
 ### Overrides — these beat the table
 
-- **Force `/eng-spec`**: unresolved design fork; auth/tenancy/money/migration in surface; untestable-as-written AC.
+- **Force `/eng-spec` DEEP** for a new or changed auth or tenancy boundary: who can call, what they can do, or which data they can access. Check actual access even if the guard is reused.
+- **Size unchanged access by the table.** An AC preserving an existing guard or tenant scope adds no override. Paging an existing admin read using the established paging contract stays `/code` if otherwise S/M.
+- **Force `/eng-spec`**: unresolved design fork; money or migration in surface; untestable-as-written AC.
 - **Force `/debug`** on symptom-without-cause. An unestimated bug is unestimatable — say so.
 - **Never upgrade on size alone**: a mechanical sweep across 40 files (rename, config, codemod) is still `/code`. Volume is not design.
 - **Never downgrade on a confident-sounding ticket**: weigh the surface you found, not the prose.
 
 ### Depth — `/eng-spec` routes only, appended to the route
 
-- **STANDARD**: single-layer OR ≤3 phases, no migration/endpoint/dependency the
-  ticket did not imply, nothing destructive (reclaim/expire/evict/revoke/invalidate).
-- **DEEP**: anything else; migration, new endpoint/dependency, destructive action,
-  or auth-boundary surface forces DEEP.
+- **DEEP** for a migration, new dependency, or destructive action (reclaim/expire/evict/revoke/invalidate).
+- A new endpoint forces **DEEP** unless it is read-only and matches a sibling's permissions, callers and scope.
+  This exception affects only the endpoint trigger. Still size new data/API shapes and design forks by the table.
+- Unless DEEP is forced, use **STANDARD** for a single layer or ≤3 phases, **DEEP** otherwise.
 - Triage never emits GO-LEAN (trivial surface routes `/code`; leanness is
   `/eng-spec` Phase 3's call).
 
-## Step 4: Report — this exact shape, nothing added
+## Step 4: Report — explain the estimate and route
 
-```
-<KEY or slug> — <one-line restatement of the actual ask>
-LoE: <XS|S|M|L|XL|?> · confidence <high|med|low>
-Surface: <n> files — <path>, <path><, +n more>
-Forks: <the design decision(s) someone must make, or "none">
-Moves the estimate: <the one unknown that would shift the bucket, or "none">
-→ <route>[ <depth>] — <why, ≤8 words>   (depth on `/eng-spec` routes only)
-```
+Use the ticket and Step 2 excerpts. Give one concrete example. Distinguish reported symptoms from
+what the code confirms. If evidence is missing, name the gap rather than inventing a cause or count.
 
-No preamble, no research dump. Underspecified past bounding → that IS the report: which answer unblocks, who owns it.
+### <KEY or slug> — <requested outcome>
+
+**Problem and impact:** What happens today, when it happens and who it affects.
+
+**Evidence:** Point to the relevant path and symbol, ticket example or observed numbers.
+
+**Expected change:** Contrast the outcome for the same example. Name what must stay unchanged.
+
+**Scope: <XS|S|M|L|XL|?> · confidence <high|med|low>.** Explain what drives the size and confidence.
+List the affected paths with each one's responsibility. Group mechanical repeats.
+
+**Decisions and risks:** State the trade-off, who owns any open decision and what could change the
+estimate. Omit this section if none applies. If blocked, lead with the question that unblocks sizing.
+
+**Verification:** Describe one observable check that distinguishes the requested outcome from today's
+behavior. Do not run it or claim a result.
+
+End with this line, including depth only for `/eng-spec`:
+
+→ <route>[ <depth>] — <why this route fits the scope and uncertainty>
 
 ## Step 5: Hand off
 
-Offer: recommended first, adjacent second, `just the estimate` always. Choice → invoke with key/text plus the depth on `/eng-spec` routes; estimate-only → stop.
+Offer the recommended route first, an adjacent one second, and `just the estimate` (stop). On choice:
+
+- `/code`: offer and invoke a fresh task, not `resume` or a bare key. Use `/code Implement in <absolute repo root>: <resolved task details and constraints>. Acceptance criteria: <all supplied ACs>. <ticket key if any>`. For XS put `+fast` immediately after `/code`.
+- `/eng-spec`: pass the key or issue text and depth.
+- `/debug`: pass the key or issue text.
 
 When the routing is L/XL and **no ticket exists**, add one line offering `/create-ticket` before the
 spec.

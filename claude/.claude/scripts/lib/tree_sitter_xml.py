@@ -5,6 +5,7 @@ the XML root, or a note that says why there is none.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -15,6 +16,10 @@ TREE_SITTER_TIMEOUT_SECONDS = 60
 TREE_SITTER_ENV = "TREE_SITTER_CLI"
 PARSER_DIR_ENV = "TREE_SITTER_PARSER_DIR"
 EXPECTED_XML_FORM = "an XML document `<sources>` holding one `<source name=...>` per file"
+SOURCES_END_TAG = "</sources>"
+# tree-sitter copies source bytes into the XML text as they are; a NUL or other control character in a source file
+# is not allowed in XML 1.0 and stops the whole parse. Callers read spans from the attributes, not this text.
+XML_FORBIDDEN_CHARACTER = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
 
 def tree_sitter_command():
@@ -83,12 +88,16 @@ def run_tree_sitter(command, grammar_file, language, absolute_paths):
             )
         except (subprocess.TimeoutExpired, OSError) as error:
             return None, f"tree-sitter did not run: {type(error).__name__} {error}"
-    # A file with a syntax error makes the exit status non-zero while the XML is still written.
+    # A file with a syntax error makes the exit status non-zero while the XML is still written. When the last file
+    # has one, tree-sitter also prints its error summary line after `</sources>`.
     xml_start = done.stdout.find("<?xml")
     if xml_start < 0:
         return None, tree_sitter_not_parsed_note(f"no XML on stdout; stderr: {done.stderr.strip()[:200]}")
+    sources_end = done.stdout.rfind(SOURCES_END_TAG)
+    xml_end = sources_end + len(SOURCES_END_TAG) if sources_end > xml_start else len(done.stdout)
     try:
-        root = ElementTree.fromstring(done.stdout[xml_start:])
+        xml_text = XML_FORBIDDEN_CHARACTER.sub("\ufffd", done.stdout[xml_start:xml_end])
+        root = ElementTree.fromstring(xml_text)
     except ElementTree.ParseError as error:
         return None, tree_sitter_not_parsed_note(str(error))
     if root.tag != "sources":

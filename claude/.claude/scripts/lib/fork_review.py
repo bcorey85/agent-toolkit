@@ -3,61 +3,42 @@ before the phase ended with an explicit incomplete stop.
 
 `missing_review_reason` returns REASON with what is missing, or None; `review_gaps` returns the list of what is
 missing. A phase counts as reviewed on a finished review or an incomplete stop, read from the code-fork's own
-transcript; the last phase's work tree is read too. It fails open on the transcript: one that is missing, unreadable
-or another agent's is never judged. It fails closed on a call of phase_start.py, plan_edit.py or full_check.py that
-cannot be read as bash: the phase is not reviewed. gates/turn_end_gate.py (SubagentStop) and code/coder_gate.py
-`hook` (SubagentHandback) call it, and neither checks the event name here."""
+transcript (`lib/fork_review_transcript.py`, over `lib/fork_review_commands.py`); the last phase's work tree is read
+too. A shell-expanded base comes from the verified targeted receipt of the call, not from a shell parser placeholder.
+It fails open on the transcript: one that is missing, unreadable or another agent's is never judged. It fails closed
+on a call of phase_start.py, plan_edit.py or full_check.py that cannot be read as bash: the phase is not reviewed.
+gates/turn_end_gate.py (SubagentStop) and code/coder_gate.py `hook` (SubagentHandback) call it, and neither checks
+the event name here."""
 
-import dataclasses
 import os
 import pathlib
-import re
 import sys
 from typing import NamedTuple
 
-import code_run_folder
+import close_pass_boxes
 import full_check_receipt
 import loop_transcript
 import plan_format
 import reviewed_tree
 import script_utils
 import source_paths
-import stored_result
-from agent_names import FORK_AGENT_TYPE, TEST_REVIEWER_AGENT_TYPE
-from bash_ast import read_command
-from code_run_names import (
-    AFTER_CODER_VERB,
-    FULL_CHECK_SCRIPT,
-    NO_REPORT,
-    PHASE_BASE_FILE,
-    PHASE_CHANGE_FILE_SCRIPT,
-    PHASE_SCRIPT,
-    PHASE_START_SCRIPT,
-    PHASE_START_VERB,
-    PLAN_EDIT_SCRIPT,
-    REVIEW_DRIVER_SCRIPT,
-    REVIEW_RUNS_LINE,
-    RUN_FOLDER_NAME,
-    STILL_WORKING,
-    TARGETED_FLAG,
-    TICK_VERB,
-    WAIT_AGENT_VERB,
-    WAIT_REVIEW_VERB,
-    WAIT_SCRIPT,
-    review_start_flags,
+from agent_names import FORK_AGENT_TYPE
+from code_run_names import REVIEW_RUNS_LINE as REVIEW_RUNS_LINE
+from fork_review_commands import RUNTIME_VALUE
+from fork_review_commands import starts_review as starts_review
+from fork_review_transcript import (
+    ForkReview,
+    after,
+    driver_reviewed,
+    incomplete_stop_saved,
+    last_phase_check,
+    loop_finished,
+    phase_ticks,
+    read_fork_review,
+    segment_reviewed,
 )
-from command_words import expand_assigned, variable_assignments, word_names_command
-from launched_command import placed_statements, script_call_arguments
 from stop_file_names import STOP_FILE
-
-# The first record of a code-fork is the skill text, which opens with the skill's base directory.
-SKILL_BASE = re.compile(rf"\A{re.escape(script_utils.SKILL_BASE_MARKER)} \S*/skills/code\s*\n")
-
-CLOSE_BRANCH_SKILLS = frozenset({"close-branch", "claude:close-branch"})
-
-# The opening line of the /code phase-complete block (skills/code/phase-end-block.md).
-PHASE_COMPLETE = re.compile(r"\A\s*(Phase \S+ complete\b|All phases complete\b)")
-RESUME_LINE = re.compile(r"^To go on:\s*\S", re.M)
+from transcript_time import epoch_of_timestamp
 
 REASON = (
     "This /code run dispatched a coder for a phase and shows neither a finished review of it nor an incomplete "
@@ -66,56 +47,6 @@ REASON = (
     f"to `<run folder>/{STOP_FILE}` with the Write tool: what stopped and why, then its `To go on:` line. A "
     "phase-complete stop does not count without that review."
 )
-
-
-class Tick(NamedTuple):
-    line: int
-    plan: str
-    phase: str | None
-
-
-class TargetedCheck(NamedTuple):
-    line: int
-    base: str | None
-
-
-class Stop(NamedTuple):
-    path: str
-    text: str
-
-
-@dataclasses.dataclass
-class Segment:
-    """One phase of the run. coder_line is the line of the first coder dispatch, None when the phase dispatched none.
-    Every *_lines field holds transcript line numbers, oldest first. phase is the <N> of a `phase_start.py --phase`
-    call, and repo the folder the phase's calls ran in."""
-
-    coder_line: int | None = None
-    review_start_lines: list = dataclasses.field(default_factory=list)
-    review_wait_lines: list = dataclasses.field(default_factory=list)
-    started: bool = False
-    stop: Stop | None = None
-    phase: str | None = None
-    repo: str | None = None
-    ticks: list = dataclasses.field(default_factory=list)
-    checks: list = dataclasses.field(default_factory=list)
-    change_file_lines: list = dataclasses.field(default_factory=list)
-    test_report_lines: list = dataclasses.field(default_factory=list)
-    unread_call_lines: list = dataclasses.field(default_factory=list)
-
-
-class Pending(NamedTuple):
-    """A call whose result decides evidence: its segment and its kind."""
-
-    segment: Segment
-    kind: str
-    stop: Stop | None = None
-
-
-class ForkReview(NamedTuple):
-    is_code_run: bool
-    segments: list
-    ran_close_branch: bool
 
 
 class HookFork(NamedTuple):
@@ -127,398 +58,85 @@ class HookFork(NamedTuple):
 HOOK_FORK_READS = {}
 
 
-def string_content(record):
-    """The message content of a record when it is one string, else an empty string."""
-    message = record.get("message")
-    if not isinstance(message, dict):
-        return ""
-    content = message.get("content")
-    if not isinstance(content, str):
-        return ""
-    return content
+def checked_plan(segment, repo, check):
+    """Expected plan from the phase's tick, plus any conflict with the targeted call or phase start."""
+    if segment.phase is None:
+        if check.plan is not None or check.phase is not None:
+            return None, "the targeted check names a plan or phase in a planless run"
+        return None, None
+    tick = phase_ticks(segment)[-1]
+    try:
+        plan = phase_plan_file(repo, tick.plan)
+        started_plan = phase_plan_file(repo, segment.plan)
+    except (OSError, plan_format.PlanFormatError) as error:
+        return None, f"the phase plan cannot be resolved: {error}"
+    if segment.plan and plan != started_plan:
+        return None, "the tick names a different plan from the phase start"
+    if check.plan is None and check.phase is None and ticked_close_pass(tick):
+        # plan_edit's successful Close tick already required current branch-exit review credit.
+        return None, None
+    if not check.plan or not check.phase:
+        return None, "the targeted check omits the plan or phase"
+    if RUNTIME_VALUE not in check.phase and check.phase != segment.phase:
+        return None, "the targeted check names a different phase"
+    if RUNTIME_VALUE not in check.plan and check.plan != plan:
+        return None, "the targeted check names a different plan"
+    return plan, None
 
 
-def starts_review(command):
-    """Whether the command itself starts the review driver: a review_driver.py call, or a code_wait.py review call
-    that hands it flags after `--`."""
-    if script_call_arguments(command, REVIEW_DRIVER_SCRIPT):
-        return True
-    wait_calls = script_call_arguments(command, WAIT_SCRIPT)
-    return any(call[:1] == [WAIT_REVIEW_VERB] and review_start_flags(call[1:]) is not None for call in wait_calls)
-
-
-def is_run_folder_stop(file_path, segment):
-    """Use git's own path for a started phase, including worktrees of a bare repo."""
-    path = pathlib.Path(file_path)
-    if path.name != STOP_FILE or path.parent.name != RUN_FOLDER_NAME:
-        return False
-    if segment.started:
-        folder = code_run_folder.phase_dir_or_none(segment.repo) if segment.repo else None
-        return folder is not None and path.parent.resolve() == folder.resolve()
-    return ".git" in path.parts[:-2]
-
-
-def is_incomplete_stop_text(text):
-    """Whether stop text says the phase did not end: no phase-complete opening, a reason line, and a resume line."""
-    if not isinstance(text, str) or PHASE_COMPLETE.match(text):
-        return False
-    if not RESUME_LINE.search(text):
-        return False
-    reason_lines = [line for line in text.splitlines() if line.strip() and not RESUME_LINE.match(line)]
-    return bool(reason_lines)
-
-
-def option_value(words, option):
-    """The value of the last `option` in `words`, given as `option value` or `option=value`; None when there is
-    none."""
-    joined_prefix = option + "="
-    for index in range(len(words) - 1, -1, -1):
-        word = words[index]
-        if word.startswith(joined_prefix):
-            return word[len(joined_prefix) :]
-        if word == option:
-            return words[index + 1] if index + 1 < len(words) else None
-    return None
-
-
-def phase_start_number(words):
-    """The <N> of a `phase_start.py --phase <plan> <N>` call, None without `--phase`."""
-    if "--phase" not in words:
+def phase_plan_file(repo, plan):
+    if not plan or RUNTIME_VALUE in plan:
         return None
-    index = words.index("--phase")
-    return words[index + 2] if index + 2 < len(words) else None
+    path = pathlib.Path(repo) / plan
+    return str(plan_format.plan_file_of(path).resolve())
 
 
-def placed_script_calls(command, cwd, script_name):
-    """(the words after the script, the folder the call runs in) for each simple command of `command` that runs
-    `script_name`, with `cd` moves from `cwd` followed and the command's own `NAME=value` assignments and `$PWD`
-    expanded. The folder is None where the shell's folder is unknown."""
-    assigned = variable_assignments(command)
-    calls = []
-    parsed = read_command(command)
-    placed = placed_statements(parsed, cwd or "/", on_unread=lambda _reason: None)
-    for placed_command in placed:
-        folder = placed_command.directory
-        known = {**assigned, "HOME": os.environ.get("HOME", "")}
-        if folder:
-            known["PWD"] = folder
-        words = [expand_assigned(word, known) for word in placed_command.words]
-        for index, word in enumerate(words):
-            if word_names_command(word, script_name):
-                calls.append((words[index + 1 :], folder))
-                break
-    return calls
-
-
-def names_unread_script_call(command):
-    """Whether the command text cannot be read as bash and names a script whose calls place the phase (its start, its
-    tick, its targeted check). Such a call gives `placed_script_calls` nothing, so the phase's end is unknown."""
-    if read_command(command).readable:
-        return False
-    placing_scripts = (PHASE_START_SCRIPT, PLAN_EDIT_SCRIPT, FULL_CHECK_SCRIPT)
-    return any(script in command for script in placing_scripts)
-
-
-def full_output(record, preview):
-    """The whole text of a result: the stored file's when the row names one and it can be read, else `preview`."""
-    stored_path = stored_result.persisted_output_path(record)
-    if stored_path is None:
-        return preview
+def ticked_close_pass(tick):
+    plan = plan_format.plan_file_of(tick.plan)
     try:
-        return pathlib.Path(stored_path).read_text(encoding="utf-8", errors="replace")
-    except OSError as error:
-        print(f"fork-review: cannot read the stored result {stored_path}: {error}", file=sys.stderr)
-        return preview
-
-
-def printed_phase_base(repo, record, block):
-    """A later command in the same Bash call can fail after phase_start saved and printed the base."""
-    folder = code_run_folder.phase_dir_or_none(repo) if repo else None
-    if not folder:
+        lines = plan.read_text(encoding="utf-8").splitlines()
+        boxes = close_pass_boxes.open_boxes_of_ticked_phase(lines, tick.phase, name=tick.plan)
+    except (OSError, plan_format.PlanFormatError) as error:
+        print(f"fork-review: cannot read the close pass in {tick.plan}: {error}", file=sys.stderr)
         return False
+    return boxes is not None
+
+
+def phase_base(repo, segment, check):
+    """Use HEAD without a targeted check; otherwise verify a receipt against a concrete base or use its runtime base."""
+    if check is None:
+        base = full_check_receipt.resolve_check_base(repo, "HEAD")
+        return base, None if base else "the phase base HEAD names no commit"
+    if not check.repo or RUNTIME_VALUE in check.repo or script_utils.repo_root(check.repo) != repo:
+        return None, "the targeted check does not name the phase's git work tree"
+    if not check.base:
+        return None, "the targeted check does not name a phase base"
+
+    symbolic = RUNTIME_VALUE in check.base
+    base = None if symbolic else full_check_receipt.resolve_check_base(repo, check.base)
+    if not symbolic and not base:
+        return None, f"the phase base {check.base} names no commit"
+    plan, problem = checked_plan(segment, repo, check)
+    if problem:
+        return None, problem
+    phase = segment.phase if check.phase is not None else None
+    return receipt_base(repo, check, plan, phase, base)
+
+
+def receipt_base(repo, check, plan, phase, expected_base):
+    log = check.log if check.log and RUNTIME_VALUE not in check.log else None
+    if not isinstance(check.started, str) or not isinstance(check.finished, str):
+        return None, "the targeted check needs call and result timestamps to verify its receipt; rerun the check"
     try:
-        base = (folder / PHASE_BASE_FILE).read_text().strip()
-    except FileNotFoundError:
-        return False
-    except (OSError, UnicodeError) as error:
-        print(f"fork-review: cannot check the phase base in {folder}: {error}", file=sys.stderr)
-        return False
-    preview = loop_transcript.text_of(block.get("content"))
-    return bool(base) and base in full_output(record, preview).splitlines()
-
-
-class ForkReader:
-    """Reads a code-fork transcript line by line into phase segments."""
-
-    def __init__(self):
-        self.segments = [Segment()]
-        self.pending = {}
-        self.pending_ends = {}
-        self.waited_agents = {}
-        self.awaited_test_reports = {}
-        self.ran_close_branch = False
-
-    def read_line(self, line_number, line):
-        record = script_utils.transcript_record(line)
-        if record is None:
-            return
-        # Before the own-calls test: a queued notification is an attachment record.
-        self.read_notifications(line_number, record)
-        if not script_utils.makes_own_calls(record):
-            return
-
-        for block in script_utils.record_blocks(record, "tool_result"):
-            self.read_result(line_number, record, block)
-        for block in script_utils.record_blocks(record, "tool_use"):
-            self.read_call(line_number, record, block)
-
-    def read_call(self, line_number, record, block):
-        name = block.get("name")
-        call_id = block.get("id")
-        tool_input = script_utils.block_input(block)
-        if name == "Skill" and tool_input.get("skill") in CLOSE_BRANCH_SKILLS:
-            self.ran_close_branch = True
-        elif name == "Bash":
-            self.read_bash_call(line_number, record.get("cwd"), call_id, tool_input.get("command"))
-        elif name == "Agent":
-            self.read_agent_call(line_number, call_id, tool_input)
-        elif name == "Write":
-            path = tool_input.get("file_path")
-            text = tool_input.get("content")
-            segment = self.segments[-1]
-            if isinstance(path, str) and is_run_folder_stop(path, segment) and isinstance(text, str):
-                segment.stop = None
-                self.pending[call_id] = Pending(segment, "stop", Stop(path, text))
-
-    def read_bash_call(self, line_number, cwd, call_id, command):
-        if not isinstance(command, str):
-            return
-
-        # A phase_start.py call opens a new phase only after a phase that needs no review or got one: a code-fork
-        # also calls it mid-phase to read the run state, and a resumed code-fork's tick coder comes before its first
-        # call.
-        start_calls = script_call_arguments(command, PHASE_START_SCRIPT)
-        phase_calls = script_call_arguments(command, PHASE_SCRIPT)
-        starts_phase = start_calls or any(call[:1] == [PHASE_START_VERB] for call in phase_calls)
-        if starts_phase and segment_reviewed(self.segments[-1]):
-            self.segments.append(Segment())
-        segment = self.segments[-1]
-        if names_unread_script_call(command):
-            segment.unread_call_lines.append(line_number)
-        for words, folder in placed_script_calls(command, cwd, PHASE_START_SCRIPT):
-            segment.phase = phase_start_number(words) or segment.phase
-            segment.repo = folder or segment.repo
-            self.pending[call_id] = Pending(segment, "start")
-        if starts_review(command):
-            segment.review_start_lines.append(line_number)
-            segment.review_wait_lines.append(line_number)
-        if any(call[:1] == [AFTER_CODER_VERB] for call in phase_calls):
-            self.pending[call_id] = Pending(segment, "after_coder")
-        wait_calls = script_call_arguments(command, WAIT_SCRIPT)
-        if any(call[:1] == [WAIT_REVIEW_VERB] for call in wait_calls):
-            segment.review_wait_lines.append(line_number)
-        self.read_loop_end_calls(segment, line_number, cwd, call_id, command)
-
-    def read_loop_end_calls(self, segment, line_number, cwd, call_id, command):
-        """The prose loop's end of a phase: its targeted check, the change-file check and the tick."""
-        ends = []
-        for call, folder in placed_script_calls(command, cwd, PLAN_EDIT_SCRIPT):
-            if call[:1] == [TICK_VERB] and len(call) >= 2:
-                plan = os.path.join(folder or segment.repo or "", os.path.expanduser(call[1]))
-                ends.append(Tick(line_number, plan, call[2] if len(call) >= 3 else None))
-        for call, folder in placed_script_calls(command, cwd, FULL_CHECK_SCRIPT):
-            if TARGETED_FLAG in call:
-                ends.append(TargetedCheck(line_number, option_value(call, "--base")))
-                segment.repo = segment.repo or folder
-        if ends:
-            self.pending_ends[call_id] = (segment, tuple(ends))
-        if any("--branch" not in call for call in script_call_arguments(command, PHASE_CHANGE_FILE_SCRIPT)):
-            self.pending[call_id] = Pending(segment, "change_file")
-        self.read_agent_wait(call_id, command)
-
-    def read_agent_wait(self, call_id, command):
-        """A `code_wait.py agent <id>` call: its result is the agent's report."""
-        for call in script_call_arguments(command, WAIT_SCRIPT):
-            if call[:1] == [WAIT_AGENT_VERB] and len(call) >= 2:
-                self.waited_agents[call_id] = call[1]
-
-    def read_agent_call(self, line_number, call_id, tool_input):
-        segment = self.segments[-1]
-        subagent_type = tool_input.get("subagent_type")
-        if not isinstance(subagent_type, str):
-            return
-        if subagent_type == TEST_REVIEWER_AGENT_TYPE:
-            self.pending[call_id] = Pending(segment, "test_reviewer")
-        if script_utils.CODERS.match(subagent_type):
-            segment.stop = None
-            if segment.coder_line is None:
-                segment.coder_line = line_number
-
-    def read_result(self, line_number, record, block):
-        call_id = block.get("tool_use_id")
-        is_error = bool(block.get("is_error"))
-        self.read_end_result(call_id, is_error)
-        if not is_error:
-            self.read_agent_wait_result(call_id, line_number, loop_transcript.text_of(block.get("content")).strip())
-        pending = self.pending.get(call_id)
-        if pending is None:
-            return
-        segment = pending.segment
-        if pending.kind == "after_coder":
-            preview = loop_transcript.text_of(block.get("content"))
-            self.take_after_coder_output(segment, line_number, full_output(record, preview))
-        elif pending.kind == "change_file" and not is_error:
-            segment.change_file_lines.append(line_number)
-        elif pending.kind == "start" and (not is_error or printed_phase_base(segment.repo, record, block)):
-            segment.started = True
-            segment.stop = None
-        elif pending.kind == "stop" and not is_error:
-            segment.stop = pending.stop
-        elif pending.kind == "test_reviewer" and not is_error:
-            self.take_test_reviewer_result(segment, line_number, loop_transcript.text_of(block.get("content")))
-
-    def read_end_result(self, call_id, is_error):
-        """A tick or targeted check counts only when its call returned no error."""
-        ended = self.pending_ends.get(call_id)
-        if ended is None or is_error:
-            return
-        segment, ends = ended
-        for end in ends:
-            if isinstance(end, Tick):
-                segment.stop = None
-                segment.ticks.append(end)
-            else:
-                segment.checks.append(end)
-
-    def read_agent_wait_result(self, call_id, line_number, text):
-        """A `code_wait.py agent` call exits 0 also when the agent still runs or left no report; only a printed report
-        counts."""
-        if text.startswith((STILL_WORKING, NO_REPORT)):
-            return
-        agent_id = self.waited_agents.get(call_id)
-        segment = self.awaited_test_reports.get(agent_id)
-        if segment is not None:
-            segment.test_report_lines.append(line_number)
-
-    @staticmethod
-    def take_after_coder_output(segment, line_number, output):
-        if REVIEW_RUNS_LINE in output:
-            segment.review_start_lines.append(line_number)
-            segment.review_wait_lines.append(line_number)
-
-    def take_test_reviewer_result(self, segment, line_number, text):
-        """A foreground dispatch's result is its report; a background dispatch's report comes later as an agent
-        message from the agent id it names."""
-        launched = loop_transcript.AGENT_ID.search(text) if loop_transcript.ASYNC_LAUNCH in text else None
-        if launched is None:
-            segment.test_report_lines.append(line_number)
-            return
-        self.awaited_test_reports[launched.group(1)] = segment
-
-    def read_notifications(self, line_number, record):
-        """A call the harness moved to the background prints into the output file its task notification names, and a
-        background agent's report arrives as an agent message."""
-        carrier = loop_transcript.notification_carrier(record)
-        for call_id, output_file in loop_transcript.notified_output_files(carrier):
-            pending = self.pending.get(call_id)
-            if pending is None or pending.kind != "after_coder":
-                continue
-            try:
-                output = pathlib.Path(output_file).read_text(encoding="utf-8", errors="replace")
-            except OSError as error:
-                print(f"fork-review: cannot read the background output {output_file}: {error}", file=sys.stderr)
-                continue
-            self.take_after_coder_output(pending.segment, line_number, output)
-        for agent_id, _report in loop_transcript.AGENT_MESSAGE.findall(carrier):
-            self.take_test_report_of(agent_id, line_number)
-        for agent_id, result in loop_transcript.NOTIFIED_TASK_RESULT.findall(carrier):
-            if result.strip():
-                self.take_test_report_of(agent_id, line_number)
-        for call_id, report in loop_transcript.NOTIFICATION.findall(carrier):
-            pending = self.pending.get(call_id)
-            if pending is not None and pending.kind == "test_reviewer" and report:
-                pending.segment.test_report_lines.append(line_number)
-
-    def take_test_report_of(self, agent_id, line_number):
-        segment = self.awaited_test_reports.get(agent_id)
-        if segment is not None:
-            segment.test_report_lines.append(line_number)
-
-
-def read_fork_review(transcript_path):
-    """The ForkReview of a code-fork transcript, read in one pass, with whether the code-fork's own calls include a
-    Skill call of /close-branch. A transcript whose first record is not the /code skill
-    text is not a code run and is not read further."""
-    reader = ForkReader()
-    seen_first_record = False
-    with open(transcript_path, encoding="utf-8", errors="replace") as transcript:
-        for line_number, line in enumerate(transcript):
-            if seen_first_record:
-                reader.read_line(line_number, line)
-                continue
-
-            record = script_utils.transcript_record(line)
-            if record is None:
-                continue
-            seen_first_record = True
-            if not SKILL_BASE.match(string_content(record)):
-                return ForkReview(False, reader.segments, False)
-    return ForkReview(seen_first_record, reader.segments, reader.ran_close_branch)
-
-
-def after(lines, line_number):
-    return any(line > line_number for line in lines)
-
-
-def driver_reviewed(segment):
-    """Whether the scripted loop's driver started after the first coder dispatch and was waited on."""
-    for start_line in segment.review_start_lines:
-        if start_line <= segment.coder_line:
-            continue
-        if any(wait_line >= start_line for wait_line in segment.review_wait_lines):
-            return True
-    return False
-
-
-def phase_ticks(segment):
-    """The tick calls of the segment's phase after its first coder dispatch."""
-    return [
-        tick
-        for tick in segment.ticks
-        if tick.line > segment.coder_line and tick.phase is not None and tick.phase == segment.phase
-    ]
-
-
-def phase_checks(segment):
-    """The targeted checks after the first coder dispatch."""
-    return [check for check in segment.checks if check.line > segment.coder_line]
-
-
-def loop_finished(segment):
-    """Whether the transcript shows the prose loop's end after the first coder dispatch: the phase's tick, or for a
-    planless phase a targeted check followed by a change-file check with no error result."""
-    if segment.phase is not None:
-        return bool(phase_ticks(segment))
-    checks = phase_checks(segment)
-    return bool(checks) and after(segment.change_file_lines, checks[0].line)
-
-
-def segment_reviewed(segment):
-    """Whether a phase needs no review or got one, read from the transcript alone."""
-    if segment.coder_line is None:
-        return True
-    if after(segment.unread_call_lines, segment.coder_line):
-        return False
-    if (segment.stop and is_incomplete_stop_text(segment.stop.text)) or driver_reviewed(segment):
-        return True
-    return loop_finished(segment)
-
-
-def phase_base(segment):
-    """The phase base the tree is read against: the `--base` of the phase's last targeted check, else HEAD, which
-    phase_start.py printed for every phase of a run that has not committed."""
-    bases = [check.base for check in phase_checks(segment) if check.base]
-    return bases[-1] if bases else "HEAD"
+        started = epoch_of_timestamp(check.started)
+        finished = epoch_of_timestamp(check.finished)
+    except ValueError as error:
+        return None, f"cannot place the targeted check in the transcript: {error}"
+    scope = full_check_receipt.TargetedCallScope(plan, phase, started, finished, expected_base, log)
+    base = full_check_receipt.base_from_targeted_call(repo, scope)
+    if not base:
+        return None, "no matching finished targeted check covers the work tree as it stands"
+    return base, None
 
 
 def empty_diff(repo, base):
@@ -533,27 +151,27 @@ def empty_diff(repo, base):
 def transcript_gaps(segment, repo):
     """What the transcript leaves out of the phase's end: the tick of a planned phase, or for a planless phase with a
     diff, the targeted check and change-file check."""
+    if after(segment.pending_check_lines, segment.coder_line):
+        return ["a targeted check after the coder has no completion result"]
+    check = last_phase_check(segment)
+    if check and check.failed:
+        return ["the latest targeted check after the coder failed; rerun it before handback"]
     if segment.phase is not None:
         if phase_ticks(segment):
             return []
         return [f"no `plan_edit.py tick` of Phase {segment.phase} came after the coder"]
-    if loop_finished(segment) or (repo and empty_diff(repo, phase_base(segment))):
+    if loop_finished(segment) or (repo and check is None and empty_diff(repo, "HEAD")):
         return []
     return ["no targeted check followed by a passing phase_change_file.py came after the coder"]
 
 
-def tree_gaps(segment, repo, base):
-    """What the work tree and the plan leave unproven of a phase end the transcript shows."""
-    if segment.phase is not None:
-        plan = phase_ticks(segment)[-1].plan
-        try:
-            ticked = plan_format.phase_is_done(plan, segment.phase)
-        except (OSError, plan_format.PlanFormatError) as error:
-            return [f"the plan {plan} cannot be read: {error}"]
-        return [] if ticked else [f"the plan {plan} does not mark Phase {segment.phase} done"]
-    if empty_diff(repo, base) or full_check_receipt.targeted_check_covers_tree(repo, base):
-        return []
-    return ["no finished targeted check covers the work tree as it stands"]
+def plan_gaps(segment):
+    plan = phase_ticks(segment)[-1].plan
+    try:
+        ticked = plan_format.phase_is_done(plan, segment.phase)
+    except (OSError, plan_format.PlanFormatError) as error:
+        return [f"the plan {plan} cannot be read: {error}"]
+    return [] if ticked else [f"the plan {plan} does not mark Phase {segment.phase} done"]
 
 
 def last_segment_gaps(segment):
@@ -565,7 +183,7 @@ def last_segment_gaps(segment):
             "a call of phase_start.py, plan_edit.py or full_check.py after the coder cannot be read as bash, so "
             "the phase's end is unknown"
         ]
-    if (segment.stop and is_incomplete_stop_text(segment.stop.text)) or driver_reviewed(segment):
+    if incomplete_stop_saved(segment) or driver_reviewed(segment):
         return []
     repo = script_utils.repo_root(segment.repo) if segment.repo else None
     gaps = transcript_gaps(segment, repo)
@@ -574,12 +192,11 @@ def last_segment_gaps(segment):
     if repo is None:
         return ["the folder the phase ran in is no git work tree, so the phase's end cannot be read"]
 
-    named_base = phase_base(segment)
-    base = script_utils.git_output(repo, "rev-parse", "--verify", "--end-of-options", f"{named_base}^{{commit}}")
-    if not base:
-        return [f"the phase base {named_base} names no commit"]
-    gaps = tree_gaps(segment, repo, base)
-    if gaps:
+    check = last_phase_check(segment)
+    base, problem = phase_base(repo, segment, check)
+    if problem:
+        return [problem]
+    if segment.phase is not None and (gaps := plan_gaps(segment)):
         return gaps
     tests = source_paths.changed_test_paths(repo, base)
     if tests is None:
