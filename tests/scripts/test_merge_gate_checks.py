@@ -350,6 +350,25 @@ class MergeGateChecksTest(MergeGateFixture):
         self.run_gate_ok()
         self.assertEqual(self.queue_calls(), [])
 
+    def test_a_shrinking_split_lands_without_collapse_queue_writes(self):
+        moved_count = 801
+        deleted_count = 17
+        lines = [f"value_number_{number} = {number}\n" for number in range(840)]
+        self.commit_lane_file("src/big.py", "".join(lines), "add big")
+        git(self.lane, "push", "-q", "origin", "HEAD:master")
+        self.set_issues([])
+        write(self.lane, "src/big.py", "".join(lines[moved_count + deleted_count :]))
+        write(self.lane, "src/part.py", "".join(lines[:moved_count]))
+        git(self.lane, "add", "src/big.py", "src/part.py")
+        git(self.lane, "commit", "-qm", "split and shrink big")
+        self.credit_lane()
+
+        finished = self.run_gate()
+
+        self.assertEqual(self.queue_calls(), [], finished.stdout + finished.stderr)
+        self.assertEqual(finished.returncode, 0, finished.stdout + finished.stderr)
+        self.assertEqual(self.origin_master(), self.lane_head())
+
     def test_a_hotfix_lane_growing_a_file_over_the_limit_lands_with_the_collapse_issue_opened(self):
         self.put_big_file_on_base()
         self.set_issues([self.claimed_issue(["hotfix", "in-progress"])])
