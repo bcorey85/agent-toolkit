@@ -27,3 +27,28 @@ class ReviewRowVocabTest(unittest.TestCase):
         corrected = subprocess.run([*report, "test:S1", "test-gap"], capture_output=True, text=True)
         self.assertEqual(corrected.returncode, 0, corrected.stderr)
         self.assertIn("fix should-fix test:S1 test-gap", corrected.stdout.splitlines())
+
+    def test_check_labels_reports_all_invalid_findings_with_pack_rules(self):
+        command = [
+            sys.executable,
+            str(SCRIPT),
+            "check-labels",
+            "--finding",
+            "fix",
+            "core:M3",
+            "test-gap",
+            "--finding",
+            "fix",
+            "test:S99",
+            "other",
+            "--finding",
+            "advisory",
+            "core:N",
+            "other",
+        ]
+        result = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("findings[0]", result.stderr)
+        self.assertIn("findings[1]", result.stderr)
+        self.assertIn("findings[2]", result.stderr)
+        self.assertIn("test:S1", result.stderr)

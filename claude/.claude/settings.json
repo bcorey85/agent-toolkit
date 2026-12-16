@@ -141,7 +141,9 @@
       "Bash(curl *)",
       "Bash(wget *)",
       "Bash(python3 ~/.claude/scripts/tools/merge_gate.py:*)",
-      "Bash(python3 ~/.claude/scripts/tools/land_lane.py:*)"
+      "Bash(python3 ~/.claude/scripts/tools/land_lane.py:*)",
+      "Bash(python3 ~/.claude/scripts/code/phase_start.py:*)",
+      "Bash(python3 ~/.claude/scripts/review/loop_credit.py:*)"
     ],
     "deny": [
       "Bash(sudo *)",
@@ -613,7 +615,8 @@
   "autoMode": {
     "allow": [
       "$defaults",
-      "Running python3 ~/.claude/scripts/tools/merge_gate.py or land_lane.py on a dotfiles or agent-evals worktree, including after a cd into ~/dotfiles or ~/agent-evals: the user approved landing green lanes this way"
+      "Running python3 ~/.claude/scripts/tools/merge_gate.py or land_lane.py on a dotfiles or agent-evals worktree, including after a cd into ~/dotfiles or ~/agent-evals: the user approved landing green lanes this way",
+      "Running the toolkit's own /code bookkeeping scripts, python3 ~/.claude/scripts/code/phase_start.py (including --new-run) and python3 ~/.claude/scripts/review/loop_credit.py record, from a /code fork or session: they only write run notes and review credit under the plan and run folders; the user approved them 2026-12-15 (#751)"
     ],
     "soft_deny": [
       "$defaults",
