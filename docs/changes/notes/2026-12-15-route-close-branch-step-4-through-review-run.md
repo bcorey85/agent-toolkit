@@ -6,6 +6,7 @@ description: "Extend review-run with close-branch loop parameters and route clos
 generated: {"by": "antigravity/gemini-4-neon", "at": "2026-12-15T22:55:31-06:00"}
 seq: 7
 origin: "session-report"
+asked: "2026-12-16: the user told the orchestrating session to merge every non-bench queue item, these fixes included, for the morning toolkit release."
 kind: "procedure-rule"
 components: ["skill/close-branch", "skill/review-run", "agent/code-fork"]
 evidence: ["procedure run"]

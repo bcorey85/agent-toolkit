@@ -6,6 +6,7 @@ description: "Cancelling a /code code-fork stops live child agents from the call
 generated: {"by": "antigravity/gemini-4-neon", "at": "2026-12-15T22:55:07-06:00"}
 seq: 6
 origin: "session-report"
+asked: "2026-12-16: the user told the orchestrating session to merge every non-bench queue item, these fixes included, for the morning toolkit release."
 kind: "procedure-rule"
 components: ["skill/code", "agent/code-fork"]
 evidence: ["procedure run"]
