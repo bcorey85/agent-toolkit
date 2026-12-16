@@ -10,7 +10,7 @@ kind: "fix"
 components: ["script/quality-check-cap"]
 evidence: ["session", "user ruling", "reproduction"]
 watches: []
-test: "tests/scripts/test_quality_check_cap.py::QualityCheckCapTest.test_bash_made_changes_and_non_git_tree_state_allow_rerun"
+test: "tests/scripts/test_quality_check_cap_bash_edits.py::QualityCheckCapBashEditsTest.test_bash_made_changes_and_non_git_tree_state_allow_rerun"
 queue: "755"
 ---
 

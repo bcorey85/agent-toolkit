@@ -12,6 +12,7 @@ evidence: ["work incident", "user ruling", "reproduction"]
 watches: []
 test: "tests/scripts/test_coder_gate_scope_make.py::MakeAndHookScopeTests.test_coder_intra_repo_mv_allowed_and_restricted"
 queue: "759"
+asked: "2026-12-16: the user chose Option A for #759 (coder-only plain mv within path and sensitive-destination limits; git mv stays blocked)."
 ---
 
 ## Change

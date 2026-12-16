@@ -788,60 +788,6 @@ class QualityCheckCapTest(unittest.TestCase):
         (self.home / ".claude").write_text("a file, not a directory")
         self.assert_allowed(self.pre("pytest"))
 
-    def test_bash_made_changes_and_non_git_tree_state_allow_rerun(self):
-        # Non-git scratch directory (including a FIFO that must not block hashing): unchanged stays denied, edit allows.
-        (self.work / "mod.py").write_text("x = 1\n")
-        os.mkfifo(self.work / "live.fifo")
-        self.post("python3 -m unittest test_mod.py")
-        self.assert_denied(self.pre("python3 -m unittest test_mod.py"))
-        (self.work / "mod.py").write_text("x = 2\n")
-        self.assert_allowed(self.pre("python3 -m unittest test_mod.py"))
-        self.post("python3 -m unittest test_mod.py")
-        self.assert_denied(self.pre("python3 -m unittest test_mod.py"))
-
-        # Git repo testing an external scratch path via env assignment or CLI argument.
-        repo = self.make_committed_repo("ext_repo")
-        (repo / ".gitignore").write_text("ignored.log\n")
-        self.git(repo, "add", ".gitignore")
-        self.git(repo, "commit", "-q", "-m", "ignore")
-        scratch = self.tmp / "scratch_copy"
-        scratch.mkdir()
-        (scratch / "script.py").write_text("v = 1\n")
-        for command in (
-            f"HOOK_SCRIPTS_DIR={scratch} python3 -m unittest tests/test_x.py",
-            f"pytest {scratch}/script.py",
-        ):
-            with self.subTest(external=command):
-                self.post(command, cwd=repo)
-                self.assert_denied(self.pre(command, cwd=repo))
-                (scratch / "script.py").write_text(f"v = {time.monotonic_ns()}\n")
-                self.assert_allowed(self.pre(command, cwd=repo))
-                self.post(command, cwd=repo)
-                self.assert_denied(self.pre(command, cwd=repo))
-
-        # Same-command && Bash write into scope allows rerun; .git/ignored/unrelated writes and `;` stay denied.
-        self.post("pytest", cwd=repo)
-        self.assert_denied(self.pre("pytest", cwd=repo))
-        for allowed in (
-            "cat <<'EOF' > tracked.py && pytest\nx = 2\nEOF\n",
-            "echo '🎉' > tracked.py && pytest",
-            f"cp {scratch}/script.py tracked.py && pytest",
-            f"pytest a.py && cp {scratch}/script.py tracked.py && pytest",
-            "python3 -c \"open('tracked.py', 'w').write('x = 2')\" && pytest",
-        ):
-            with self.subTest(chained_allowed=allowed):
-                self.assert_allowed(self.pre(allowed, cwd=repo))
-        unrelated_log = self.tmp / "unrelated.log"
-        for denied in (
-            f"echo hi > {unrelated_log} && pytest",
-            "echo hi > .git/foo.log && pytest",
-            "echo hi > ignored.log && pytest",
-            f"cp {scratch}/script.py tracked.py; pytest",
-            "cat <<'EOF' > tracked.py\nx = 2\nEOF\npytest",
-        ):
-            with self.subTest(chained_denied=denied):
-                self.assert_denied(self.pre(denied, cwd=repo))
-
 
 if __name__ == "__main__":
     unittest.main()
