@@ -101,6 +101,40 @@ class PlanCheckCliTest(unittest.TestCase):
         self.assertEqual(owner["rule"], plan_format.CRITERIA_OWNER_RULES["plan"])
         self.assertIsNone(owner["source"])
 
+    def test_owner_in_a_lane_worktree_names_lane_reports_to(self):
+        (self.folder / "00-ticket.md").write_text("# T-1: Thing\n\n## Background\n\nWords.\n")
+        state_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(state_tmp.cleanup)
+        state_dir = pathlib.Path(state_tmp.name)
+        lanes_dir = state_dir / "herdr-lanes"
+        lanes_dir.mkdir(parents=True)
+        entry = {
+            "name": "lane",
+            "worktree": str(self.folder),
+            "main_checkout": str(self.folder),
+            "branch": "feat/lane",
+            "brief": "brief",
+            "session_id": "",
+            "reports_to": "kiri",
+            "started_at": "2026-12-16T00:00:00+00:00",
+        }
+        (lanes_dir / "lane.json").write_text(json.dumps(entry))
+
+        in_lane = self.run_plan_check("owner", str(self.plan), env={**os.environ, "XDG_STATE_HOME": str(state_dir)})
+        self.assertEqual(in_lane.returncode, 0, in_lane.stdout + in_lane.stderr)
+        lane_owner = json.loads(in_lane.stdout)
+        self.assertEqual(lane_owner["owner"], "plan")
+        self.assertEqual(lane_owner["lane_reports_to"], "kiri")
+        self.assertIn(". In a lane reporting to kiri", lane_owner["rule"])
+
+        empty_state = tempfile.TemporaryDirectory()
+        self.addCleanup(empty_state.cleanup)
+        outside = self.run_plan_check("owner", str(self.plan), env={**os.environ, "XDG_STATE_HOME": empty_state.name})
+        self.assertEqual(outside.returncode, 0, outside.stdout + outside.stderr)
+        outside_owner = json.loads(outside.stdout)
+        self.assertIsNone(outside_owner["lane_reports_to"])
+        self.assertEqual(outside_owner["rule"], plan_format.CRITERIA_OWNER_RULES["plan"])
+
     def test_owner_given_the_plan_folder_reads_the_ticket_inside_it(self):
         (self.folder / "00-ticket.md").write_text(
             f"# T-1: Thing\n\nSource: {ISSUE_SOURCE}\n\n## Acceptance Criteria\n\n- Words.\n"

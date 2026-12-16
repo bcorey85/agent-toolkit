@@ -14,6 +14,7 @@ import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
 import code_run_folder
+import code_run_names
 import full_check_receipt
 import iso_time
 import plan_format
@@ -23,6 +24,12 @@ import script_utils
 from review_scope_names import SCOPE_BRANCH_EXIT, SCOPE_PHASE
 
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
+SMOKE_PLACEHOLDER_RE = re.compile(
+    r"<model>|\b(?:TBD|TODO|FIXME)\b|\(the loop's criteria checklist",
+    re.IGNORECASE,
+)
+LIST_OR_CHECKBOX_PREFIX = re.compile(r"^(?:(?:[-*]|\d+[.)])(?:\s+|$))?(?:\[[ xX]\](?:\s+|$))?")
+EMPTY_SMOKE_VALUES = frozenset({"", "none", "n/a", "na", "empty", "pending", "...", "not produced"})
 
 
 def _edit_deviation(plan_path, raw_line):
@@ -92,6 +99,108 @@ def _current_credit(repo, base, phase_file):
     return credit
 
 
+def _recap_sections(lines):
+    fenced = script_utils.fenced_line_indexes(lines)
+    sections = {}
+    current = None
+    for index, line in enumerate(lines):
+        if index in fenced and script_utils.FENCE_OPEN.match(line):
+            continue
+        heading = None if index in fenced else HEADING_RE.match(line)
+        if heading:
+            level = len(heading.group(1))
+            if level == 3:
+                current = heading.group(2).strip().lower()
+                sections.setdefault(current, [])
+            elif level < 3:
+                current = None
+            continue
+        if current is not None:
+            sections[current].append(line)
+    return sections
+
+
+def _strip_bullet(line):
+    stripped = line.strip()
+    if stripped.startswith(("- ", "* ")):
+        return stripped[2:].lstrip()
+    return stripped
+
+
+def _has_recap_line(lines, prefix, required_tokens, verdicts):
+    for line in lines:
+        bullet_text = _strip_bullet(line)
+        text = bullet_text.replace("*", "").replace("`", "").strip()
+        if not text.startswith(prefix):
+            continue
+        has_tokens = all(token in text for token in required_tokens)
+        has_verdict = any(verdict in text for verdict in verdicts)
+        if has_tokens and has_verdict:
+            return True
+    return False
+
+
+def _is_empty_smoke_line(line):
+    stripped = LIST_OR_CHECKBOX_PREFIX.sub("", line.strip()).strip()
+    normalized = stripped.rstrip(".,;:!?").strip().lower()
+    return stripped.lower() in EMPTY_SMOKE_VALUES or normalized in EMPTY_SMOKE_VALUES
+
+
+def _require_concentration_section(recap_file, sections):
+    lines = sections.get("concentration")
+    if lines is None:
+        raise ValueError(f"{recap_file}: missing `### Concentration` section")
+    has_gate = _has_recap_line(
+        lines, "Concentration gate:", ("largest module", "branch", "added lines"), ("Not triggered", "TRIGGERED")
+    )
+    if not has_gate:
+        raise ValueError(
+            f"{recap_file}: `### Concentration` lacks a `Concentration gate:` line with "
+            "counts and a verdict (`Not triggered` or `TRIGGERED`)"
+        )
+    has_split = _has_recap_line(
+        lines, "Diff split:", ("docs", "tests", "code", "added lines"), ("No part over", "OVERSIZED:")
+    )
+    if not has_split:
+        raise ValueError(
+            f"{recap_file}: `### Concentration` lacks a `Diff split:` line with "
+            "counts and a verdict (`No part over` or `OVERSIZED:`)"
+        )
+
+
+def _require_smoke_checklist_section(recap_file, sections):
+    lines = sections.get("smoke-test checklist")
+    if lines is None:
+        raise ValueError(f"{recap_file}: missing `### Smoke-test checklist` section; add concrete smoke-test steps")
+    non_blank = [line.strip() for line in lines if line.strip()]
+    if not non_blank:
+        raise ValueError(f"{recap_file}: `### Smoke-test checklist` is empty; add concrete smoke-test steps")
+    if any(SMOKE_PLACEHOLDER_RE.search(line) for line in non_blank):
+        raise ValueError(
+            f"{recap_file}: `### Smoke-test checklist` holds an unfilled placeholder; add concrete smoke-test steps"
+        )
+    if all(_is_empty_smoke_line(line) for line in non_blank):
+        raise ValueError(f"{recap_file}: `### Smoke-test checklist` has no concrete smoke-test steps")
+
+
+def _require_close_recap(run_folder, phase_file, phase_id):
+    recap_file = run_folder / code_run_names.CLOSE_RECAP_FILE
+    if not recap_file.is_file():
+        raise ValueError(
+            f"Phase {phase_id} is a /close-branch phase and lacks {recap_file}; "
+            "run /close-branch Step 6 to write the recap before tick"
+        )
+    if recap_file.stat().st_mtime < phase_file.stat().st_mtime:
+        raise ValueError(
+            f"Phase {phase_id} is a /close-branch phase and {recap_file} is older than {phase_file.name}; "
+            "run /close-branch Step 6 to write a current recap before tick"
+        )
+    recap_lines = recap_file.read_text(encoding="utf-8").splitlines()
+    sections = _recap_sections(recap_lines)
+    _require_concentration_section(recap_file, sections)
+    _require_smoke_checklist_section(recap_file, sections)
+
+
 def _require_review(plan, phase_id):
     repo = script_utils.repo_root(plan.parent)
     base, phase_file = _require_phase_run(repo, plan, phase_id)
@@ -101,6 +210,7 @@ def _require_review(plan, phase_id):
         credit = _current_credit(repo, base, phase_file)
         review = credit.get("review") if credit else None
         if isinstance(review, dict) and review.get("scope") == SCOPE_BRANCH_EXIT:
+            _require_close_recap(phase_file.parent, phase_file, phase_id)
             return
         raise ValueError(
             f"Phase {phase_id} is a /close-branch phase and lacks current {SCOPE_BRANCH_EXIT} review "

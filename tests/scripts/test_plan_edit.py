@@ -111,8 +111,142 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
             branch_review = {"scope": "branch-exit", "reviewers": ["code-reviewer"]}
             written = review_credit.write_credit(self.root, base_ref=base, by_label=True, review=branch_review)
             self.assertIsNotNone(written)
+        (self.root / ".git" / "code-phase" / "close-recap.md").write_text(
+            "### Concentration\n\n"
+            "Concentration gate: largest module app 1 added lines (trigger 100), "
+            "branch 1 added lines (trigger 300), moved lines left out. Not triggered: no simplify run needed.\n"
+            "Diff split: docs 0 (0%), tests 0 (0%), code 1 (100%) of 1 added lines. No part over 40%.\n\n"
+            "### Smoke-test checklist\n\n"
+            "- [ ] Run `python3 app.py` and verify exit 0.\n"
+        )
         tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
         self.assertEqual(tick.returncode, 0, tick.stdout + tick.stderr)
+        self.assertIn("- [x] Phase 1: Close pass", plan.read_text())
+
+    def test_tick_of_close_pass_refuses_missing_or_incomplete_recap(self):
+        plan = self.root / "spec.md"
+        close_plan = SAMPLE_PLAN.replace("Phase 1: Core setup (risk: low)", "Phase 1: Close pass (risk: high)")
+        close_plan = close_plan.replace("## Phase 1: Core setup", "## Phase 1: Close pass")
+        plan.write_text(close_plan)
+        base = self._start_phase(plan)
+        (self.root / "app.py").write_text("value = 1\n")
+        with mock.patch.dict(os.environ, self.env):
+            branch_review = {"scope": "branch-exit", "reviewers": ["code-reviewer"]}
+            written = review_credit.write_credit(self.root, base_ref=base, by_label=True, review=branch_review)
+            self.assertIsNotNone(written)
+
+        run_folder = self.root / ".git" / "code-phase"
+        recap_file = run_folder / "close-recap.md"
+        gate_line = (
+            "Concentration gate: largest module app 140 added lines (trigger 100), "
+            "branch 320 added lines (trigger 300), moved lines left out. "
+            "TRIGGERED (concentrated): run `/refactor simplify app` on that one module."
+        )
+        split_line = (
+            "Diff split: docs 200 (50%), tests 100 (25%), code 100 (25%) of 400 added lines. "
+            "OVERSIZED: new docs files 50% (limit 40%): check each new docs file."
+        )
+        complete_recap = (
+            "## Branch recap — repo @ master\n\n"
+            "### Concentration\n\n"
+            f"- {gate_line}\n"
+            f"- {split_line}\n\n"
+            "### Smoke-test checklist\n\n"
+            "- [ ] Run `python3 app.py` and confirm exit 0.\n"
+        )
+
+        # Missing recap file
+        missing = self._run(PLAN_EDIT, "tick", str(plan), "1")
+        self.assertEqual(missing.returncode, 2)
+        self.assertIn("close-recap.md", missing.stderr)
+        self.assertEqual(plan.read_text(), close_plan)
+
+        # Stale recap (older than phase.json)
+        recap_file.write_text(complete_recap)
+        phase_mtime = (run_folder / "phase.json").stat().st_mtime
+        os.utime(recap_file, (phase_mtime - 10, phase_mtime - 10))
+        stale = self._run(PLAN_EDIT, "tick", str(plan), "1")
+        self.assertEqual(stale.returncode, 2)
+        self.assertIn("close-recap.md", stale.stderr)
+
+        bad_recaps = {
+            "missing concentration line": (
+                f"### Concentration\n\n- {split_line}\n\n### Smoke-test checklist\n\n- Run `app.py`.\n"
+            ),
+            "missing concentration verdict": (
+                "### Concentration\n\n"
+                "Concentration gate: largest module app 10 added lines, branch 20 added lines.\n"
+                f"{split_line}\n\n"
+                "### Smoke-test checklist\n\n- Run `app.py`.\n"
+            ),
+            "missing diff split line": (
+                f"### Concentration\n\n{gate_line}\n\n### Smoke-test checklist\n\n- Run `app.py`.\n"
+            ),
+            "missing diff split verdict": (
+                f"### Concentration\n\n{gate_line}\n"
+                "Diff split: docs 0 (0%), tests 10 (50%), code 10 (50%) of 20 added lines.\n\n"
+                "### Smoke-test checklist\n\n- Run `app.py`.\n"
+            ),
+            "empty smoke-test checklist": (
+                f"### Concentration\n\n{gate_line}\n{split_line}\n\n### Smoke-test checklist\n\n"
+            ),
+            "none smoke-test checklist": (
+                f"### Concentration\n\n{gate_line}\n{split_line}\n\n### Smoke-test checklist\n\n- [ ] none.\n"
+            ),
+            "placeholder smoke-test checklist": (
+                f"### Concentration\n\n{gate_line}\n{split_line}\n\n"
+                "### Smoke-test checklist\n\n- Run smoke test on <model>\n"
+            ),
+            "fenced placeholder smoke-test checklist": (
+                f"### Concentration\n\n{gate_line}\n{split_line}\n\n"
+                "### Smoke-test checklist\n\n- Run `app.py`.\n```\n- Run smoke test on <model>\n```\n"
+            ),
+            "empty fenced smoke-test checklist": (
+                f"### Concentration\n\n{gate_line}\n{split_line}\n\n### Smoke-test checklist\n\n```\n```\n"
+            ),
+            "bare bullet smoke-test checklist": (
+                f"### Concentration\n\n{gate_line}\n{split_line}\n\n### Smoke-test checklist\n\n-\n*\n1.\n"
+            ),
+        }
+        for label, body in bad_recaps.items():
+            with self.subTest(label=label):
+                recap_file.write_text(body)
+                refused = self._run(PLAN_EDIT, "tick", str(plan), "1")
+                self.assertEqual(refused.returncode, 2, refused.stdout + refused.stderr)
+                self.assertIn("close-recap.md", refused.stderr)
+                self.assertEqual(plan.read_text(), close_plan)
+
+        # Complete recap with TRIGGERED + OVERSIZED: + concrete checklist steps passes
+        recap_file.write_text(complete_recap)
+        tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
+        self.assertEqual(tick.returncode, 0, tick.stdout + tick.stderr)
+        self.assertIn("- [x] Phase 1: Close pass", plan.read_text())
+
+        # Fenced and bolded/backticked concentration lines also pass
+        plan.write_text(close_plan)
+        fenced_recap = (
+            "### Concentration\n\n"
+            f"```\n{gate_line}\n```\n"
+            f"- **{split_line}**\n\n"
+            "### Smoke-test checklist\n\n"
+            "- [ ] Run `python3 app.py` and confirm exit 0.\n"
+        )
+        recap_file.write_text(fenced_recap)
+        fenced_tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
+        self.assertEqual(fenced_tick.returncode, 0, fenced_tick.stdout + fenced_tick.stderr)
+        self.assertIn("- [x] Phase 1: Close pass", plan.read_text())
+
+        plan.write_text(close_plan)
+        bolded_recap = (
+            "### Concentration\n\n"
+            f"- **Concentration gate:** {gate_line.removeprefix('Concentration gate: ')}\n"
+            f"- `{split_line}`\n\n"
+            "### Smoke-test checklist\n\n"
+            "- [ ] Run `python3 app.py` and confirm exit 0.\n"
+        )
+        recap_file.write_text(bolded_recap)
+        bolded_tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
+        self.assertEqual(bolded_tick.returncode, 0, bolded_tick.stdout + bolded_tick.stderr)
         self.assertIn("- [x] Phase 1: Close pass", plan.read_text())
 
     def test_tick_accepts_current_targeted_phase_verification_without_branch_credit(self):

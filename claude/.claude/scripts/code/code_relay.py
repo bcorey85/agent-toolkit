@@ -15,7 +15,8 @@ finished run: the rule says to go on with the invoking skill's next step when a 
 invoked it, otherwise to make no other tool call. The relayed stop's name and mtime go in
 <run folder>/relayed, so a second relay of the same stop exits 1.
 Every exit 1 where the run wrote no new stop (no stop file, only a moved-aside stop.prev.md or
-review-stop.prev.md, a stop relayed already) prints NO_STOP_RULE on stderr.
+review-stop.prev.md, a stop.md older than the current phase start, or a stop relayed already) prints NO_STOP_RULE on
+stderr.
 A relayed stop.md stop is also recorded for the session (lib/code_stop_record.py, with its `To go on:` line), and
 that line gets the repo top after its first `resume` word unless the word right after `resume` is an absolute path.
 A stop that waits on the user, in a tree whose source changed after the session's clean review (and no commit since),
@@ -34,9 +35,11 @@ sys.path[:0] = [
     str(pathlib.Path(__file__).resolve().parent),
     str(pathlib.Path(__file__).resolve().parent.parent / "lib"),
 ]
+import code_run_names
 import code_stop_record
 import code_wait
 import iso_time
+import resume_review_gate
 import review_credit
 import script_utils
 from stop_file_names import (
@@ -50,6 +53,7 @@ from stop_lines import GO_ON_PREFIX, go_on_line
 RELAYED_FILE = "relayed"
 BOUNCED_FILE = "bounced"
 RESUME_WORD = "resume"
+PHASE_START_MARKERS = (code_run_names.PHASE_BASE_FILE, resume_review_gate.RESUME_FILE, "phase.json")
 RULE = (
     "Say the text between the markers as your whole reply, word for word. Make no other tool call before the "
     "user's next message: no search, read, edit or check of the fork's work. A fix goes back through "
@@ -187,16 +191,32 @@ def with_findings_counts(text, folder):
     return f"{text}\n\n{counts_line}"
 
 
+def stop_older_than_phase_start(folder, stop):
+    """The first phase-start marker file in `folder` newer than `stop` (by mtime_ns), else None."""
+    stop_mtime_ns = stop.stat().st_mtime_ns
+    for name in PHASE_START_MARKERS:
+        marker = folder / name
+        if marker.is_file() and marker.stat().st_mtime_ns > stop_mtime_ns:
+            return name
+    return None
+
+
+def _load_stop_text(repo, folder, stop_path, origin):
+    text = stop_path.read_text().strip()
+    if origin != STOP_FILE:
+        return text, None
+    top = script_utils.repo_root(repo)
+    if top is not None:
+        text = with_resume_path(text, str(top))
+    text = with_findings_counts(text, folder)
+    return text, top
+
+
 def relay_bounced_stop(repo, folder, previous_stop, stamp, origin):
     """Relay a stop that was bounced and then moved aside by the resume's phase_start (stop.md) or review_launch
     (review-stop.md), which wrote no new stop. The user still gets the unreviewed note when the tree is still edited.
     Only a stop.md origin gets the resume path and the session record, as in the main path."""
-    text = previous_stop.read_text().strip()
-    top = script_utils.repo_root(repo) if origin == STOP_FILE else None
-    if top is not None:
-        text = with_resume_path(text, str(top))
-    if origin == STOP_FILE:
-        text = with_findings_counts(text, folder)
+    text, top = _load_stop_text(repo, folder, previous_stop, origin)
     script_utils.write_text_atomically(folder / RELAYED_FILE, stamp + "\n")
     if top is not None:
         code_stop_record.record_stop(os.environ.get("CLAUDE_CODE_SESSION_ID"), folder, top, go_on_line(text))
@@ -221,16 +241,18 @@ def relay(repo):
     if is_stamped(relayed, stamp):
         return 1, f"code_relay: {stop} was relayed already, so this run wrote no new stop. {NO_STOP_RULE}"
 
-    text = stop.read_text().strip()
-    top = script_utils.repo_root(repo) if stop.name == STOP_FILE else None
-    if top is not None:
-        text = with_resume_path(text, str(top))
-    if stop.name == STOP_FILE:
-        text = with_findings_counts(text, folder)
+    text, top = _load_stop_text(repo, folder, stop, stop.name)
     go_on = go_on_line(text)
     waits = go_on is not None
     bounced = folder / BOUNCED_FILE
     already_bounced = is_stamped(bounced, stamp)
+    if stop.name == STOP_FILE and not already_bounced:
+        marker = stop_older_than_phase_start(folder, stop)
+        if marker is not None:
+            return 1, (
+                f"code_relay: {stop} is older than {marker} from the current phase start, "
+                f"so this run wrote no new stop. {NO_STOP_RULE}"
+            )
     # A stop bounced once relays on the next call: a resume that wrote no new stop would bounce it forever.
     if waits and not already_bounced and edited_after_clean_review(repo):
         script_utils.write_text_atomically(bounced, stamp + "\n")

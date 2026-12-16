@@ -110,7 +110,7 @@ Run the deferred queue read:
 
 Companion branches: for each other repo the spec's phases or handover list name, run `gh pr list --repo <owner/name> --head <branch> --state all` on the branch the plan names. Tell a pushed branch from a never-pushed one with `git ls-remote --heads <remote-url> <branch>` (empty output: not pushed). A pushed branch with no PR goes first under **Companion branches** as `<repo>@<branch> — no PR`, and the recap's `Next:` line starts with opening that PR. A branch that is not pushed is listed as `<repo>@<branch> — not pushed`, and `Next:` never says to open a PR for it; it says to push it. No other repo named → `none` under **Companion branches**.
 
-Print one recap, assembled from what you already hold. Never dispatch an agent for it and never re-read code for it:
+Write the recap below to `<run folder>/close-recap.md` (`git rev-parse --path-format=absolute --git-path code-phase`) with the Write tool, then print it. Assemble it from what you already hold; never dispatch an agent for it and never re-read code for it:
 
 ```
 ## Branch recap — <repo> @ <branch>
@@ -125,10 +125,10 @@ Print one recap, assembled from what you already hold. Never dispatch an agent f
 ### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; the loop's rounds, check, credit and criteria result; deferred close-pass rows)
 ### Helper search                 (the loop’s combined HELPER TRIAL: line, if any; not findings)
 ### Criteria changes              (each sign-off line rg printed: the AC, what changed, who signed, when)
-### Concentration                 (largest module and branch counts, and the Diff split line)
+### Concentration                 (paste concentration.py's Concentration gate: and Diff split: lines verbatim, including any TRIGGERED or OVERSIZED: verdict)
 ### Deferred findings             (deferred_findings.py's line as printed, or each row triaged fixed / stale / carried)
 ### Companion branches            (<repo>@<branch> — <PR url, or "no PR", or "not pushed">; or "none")
-### Smoke-test checklist          (the loop's criteria checklist, every human-only item with concrete steps)
+### Smoke-test checklist          (concrete verification steps from the loop's criteria checklist and every human-only item — no empty section or <model> placeholders)
 ### Open items                    (asks, one consolidated follow-up item for deferred non-blocking findings)
 ### Still unstaged                (from stage.mjs, blast-radius order)
 

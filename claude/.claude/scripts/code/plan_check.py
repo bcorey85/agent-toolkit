@@ -9,7 +9,8 @@ plan_check.py check [--final] <plan>   print each way the plan (a plan file, or 
                                        `## Domain Language` section fails, and so does a word ruling line (decision
                                        log or Plan Deviations) that does not parse (lib/domain_language.py).
 plan_check.py owner <plan>             print who owns the criteria of the ticket beside the plan (a plan file or a
-                                       plan folder) as JSON (owner, ticket, source, rule); with no ticket beside it,
+                                       plan folder) as JSON (owner, ticket, source, rule, lane_reports_to); with no
+                                       ticket beside it,
                                        `plan` when the plan is an existing `plan.md` whose folder holds
                                        acceptance-criteria.md, else `user` (ticket null); exit 1 with the message when
                                        the ticket cannot be read, or when a plan folder holds neither a ticket

@@ -75,6 +75,23 @@ class PhaseStartTest(PhaseStartFixture):
         self.assertIn("real-orchestrator", result.stderr)
         self.assertFalse((self.repo / ".git/code-phase/start.json").exists())
 
+    def test_a_resume_whose_report_to_session_is_not_live_stops_and_lists_the_live_names(self):
+        run_folder = self.repo / ".git/code-phase"
+        run_folder.mkdir()
+        (run_folder / "handoff.txt").write_text("prior handoff\n")
+        self.write_lane("ghost-orchestrator")
+        self.write_live_session("real-orchestrator")
+
+        result = self.phase_start_with("--resume")
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("ghost-orchestrator", result.stderr)
+        self.assertIn("real-orchestrator", result.stderr)
+        self.assertTrue((run_folder / "handoff.txt").is_file())
+        self.assertFalse((run_folder / "handoff.prev.txt").exists())
+        self.assertFalse((run_folder / "start.json").exists())
+        self.assertFalse((run_folder / "resume.json").exists())
+
     def test_a_new_run_whose_report_to_session_is_live_goes_on(self):
         self.write_lane("real-orchestrator")
         self.write_live_session("real-orchestrator")

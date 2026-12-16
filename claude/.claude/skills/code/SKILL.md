@@ -104,6 +104,9 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
    Paths are relative to <repo root>.
 
    <domain_language.py output verbatim, if any>
+   <if `<run folder>/run-notes.txt` exists and is non-empty, verbatim:
+   Run notes from the user. They bind this run; the plan stays the spec:
+   <exact text of `<run folder>/run-notes.txt`>>
    <Applicable dependency approvals and sources, if any>
    Before editing, Read only **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` (from that heading to **Plan impacts**).
    Plan text to read:
@@ -164,9 +167,9 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
    e. **Route its result.** Carry implementation holds and unresolved gate results into any STOP below.
       - `action: ask` → STOP. Put each ask (`id`, `file:line`, `title`, `detail`) plus `failed_check`, any blocker and nonempty `strays` in `<run folder>/stop.md` for the user to rule; never rule a user-handed ask yourself.
       - After a valid review resume with no pending review ask, if only newly authorized implementation work blocks a check, return to step 3 for that work. Keep the failure open until a covering recheck passes.
-      - A blocker, a failing check, or an open finding → STOP: the phase does not end; name each reason, the open findings and each `strays` line that is not `none`.
+      - A blocker, a failing check, or an open finding → STOP: the phase does not end; name each reason, the open findings and each `strays` line that is not `none`. When the stop reports any applied (`fixed`) finding (especially after a review revert), check each applied finding's file against `git diff <base> -- <file>` (or read the file if untracked) and mark each finding `landed` or `not landed` (never guess).
       - If implementation is still incomplete, return to step 3 only for newly authorized work; otherwise STOP without ticking.
-      - Otherwise report each `fixed`, `skipped`, `advisory`, and `rejected` finding in one line, each `strays` line that is not `none`, then run `python3 ~/.claude/scripts/code/phase_change_file.py` from the repo root. On exit 1, dispatch a coder with its output to file the change file, and run it again. On exit 2, STOP with its output. On exit 0, with a plan file, tick the phase with `python3 ~/.claude/scripts/code/plan_edit.py tick <plan> <N>`; with none, skip the tick. Then go to the phase end.
+      - Otherwise check each applied (`fixed`) finding's file against `git diff <base> -- <file>` (or read the file if untracked) and mark it `landed` or `not landed` (never guess), report each `fixed`, `skipped`, `advisory`, and `rejected` finding in one line and each `strays` line that is not `none`, then run `python3 ~/.claude/scripts/code/phase_change_file.py` from the repo root. On exit 1, dispatch a coder with its output to file the change file, and run it again. On exit 2, STOP with its output. On exit 0, with a plan file, tick the phase with `python3 ~/.claude/scripts/code/plan_edit.py tick <plan> <N>`; with none, skip the tick. Then go to the phase end.
 
    Give the loop any `HELPER TRIAL:` lines from the coders as caller observations, never run notes. Put the combined line in the next stop, with or without a plan. Before the loop, combine any lines yourself on a stop. Keep them outside findings and verification.
 

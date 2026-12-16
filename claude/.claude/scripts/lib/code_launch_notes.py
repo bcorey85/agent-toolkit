@@ -17,6 +17,7 @@ when the launch record's cwd is inside the repo. Anything else is refused, never
 import os
 import pathlib
 import re
+import sys
 from typing import NamedTuple
 
 import loop_transcript
@@ -69,6 +70,8 @@ def skill_launches(mapped):
     found_records = transcript_lines.records_backward(mapped, b'"Skill"')
     for call in code_skill_calls(found_records, newest_first=True):
         args = call.tool_input.get("args")
+        if args is None:
+            args = ""
         if isinstance(args, str):
             yield Launch(args, call.found.record.get("cwd"), call.found.end)
 
@@ -110,6 +113,44 @@ def launch_belongs_to(launch, operand, repo):
     if not isinstance(launch.cwd, str) or not launch.cwd:
         return False
     return pathlib.Path(os.path.realpath(launch.cwd)).is_relative_to(root)
+
+
+def _is_fresh_repo_launch(launch, repo):
+    words = launch.args.split()
+    if find_operand(words).resume:
+        return False
+    parts = split_launch_args(launch.args)
+    return launch_belongs_to(launch, parts.operand, repo)
+
+
+def _first_fresh(launches, repo):
+    for launch in launches:
+        if _is_fresh_repo_launch(launch, repo):
+            return launch
+    return None
+
+
+def newest_fresh_launch(session_id, repo):
+    """The newest non-resume `/code` launch belonging to `repo` in the calling session's transcript, by position;
+    None when the session id, transcript, or matching fresh launch is absent (fail-open)."""
+    if not session_id:
+        return None
+    transcript = session_registry.session_transcript(session_id)
+    if transcript is None:
+        return None
+    try:
+        with transcript_lines.mapped_file(transcript) as mapped:
+            skill_iter = skill_launches(mapped)
+            skill = _first_fresh(skill_iter, repo)
+            typed_iter = typed_launches(mapped)
+            typed = _first_fresh(typed_iter, repo)
+    except OSError as error:
+        print(f"code_launch_notes: {transcript}: {error}", file=sys.stderr)
+        return None
+    launches = [launch for launch in (skill, typed) if launch is not None]
+    if not launches:
+        return None
+    return max(launches, key=lambda launch: launch.end)
 
 
 def notes_from_launch(session_id, repo):
