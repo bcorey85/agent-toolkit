@@ -624,6 +624,21 @@ def read_utf8(path):
         raise PlanFormatError(f"{path}: not UTF-8 ({error.reason} at byte {error.start})") from error
 
 
+def lane_reports_to_for(folder):
+    """The lane's `reports_to` session name when `folder` sits inside a herdr lane worktree, else None."""
+    try:
+        import lane_entries
+    except ImportError:
+        return None
+    try:
+        lane = lane_entries.entry_containing(folder)
+    except (lane_entries.LaneFileError, OSError):
+        return None
+    if lane is None:
+        return None
+    return lane["reports_to"] or None
+
+
 @dataclasses.dataclass
 class PlanFolder:
     """A plan folder's files, each resolved on first use and kept: `plan` is the plan file (it may not exist yet; a
@@ -701,14 +716,24 @@ class PlanFolder:
     def owner(self):
         """`criteria_owner` of the ticket. With no ticket, `ticket: None` and the owner is `plan` when the plan is an
         existing file named `plan.md` and its folder holds `acceptance-criteria.md` (the plan author wrote the
-        criteria), else `user`."""
+        criteria), else `user`. Adds `lane_reports_to` (the lane's `reports_to` session name, or None) and appends
+        the lane rule when the plan sits inside a lane worktree for a `plan` or `session` owner."""
         if self.ticket is not None:
-            return criteria_owner(self.ticket, self.ticket_text)
-        if not self.plan_named and not self.plan.is_file():
-            raise PlanFormatError(f"{self.folder}: no plan file; expected {PLAN_NAMES_TEXT}")
-        author_wrote = not plan_author_criteria_missing(self.plan)
-        owner = CRITERIA_OWNER_PLAN if author_wrote else CRITERIA_OWNER_USER
-        return owner_record(None, owner, None)
+            record = criteria_owner(self.ticket, self.ticket_text)
+        else:
+            if not self.plan_named and not self.plan.is_file():
+                raise PlanFormatError(f"{self.folder}: no plan file; expected {PLAN_NAMES_TEXT}")
+            author_wrote = not plan_author_criteria_missing(self.plan)
+            owner = CRITERIA_OWNER_PLAN if author_wrote else CRITERIA_OWNER_USER
+            record = owner_record(None, owner, None)
+        reports_to = lane_reports_to_for(self.folder)
+        record["lane_reports_to"] = reports_to
+        if reports_to and record["owner"] in (CRITERIA_OWNER_PLAN, CRITERIA_OWNER_SESSION):
+            record["rule"] += (
+                f". In a lane reporting to {reports_to}, stop and ask {reports_to} to rule; "
+                "do not record a ruling as your own."
+            )
+        return record
 
 
 def plan_criteria_owner(plan_path):

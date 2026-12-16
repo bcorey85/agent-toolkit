@@ -9,6 +9,8 @@ HANDOFF_FILE = "handoff.txt"
 PREVIOUS_HANDOFF_FILE = "handoff.prev.txt"
 SCOPE_FILE = "review-scope.json"
 PREVIOUS_SCOPE_FILE = "review-scope.prev.json"
+CLOSE_RECAP_FILE = "close-recap.md"
+PREVIOUS_CLOSE_RECAP_FILE = "close-recap.prev.md"
 PHASE_START_SCRIPT = "phase_start.py"
 # The prose loop's end of a phase: its targeted check, the change-file check and the plan tick.
 FULL_CHECK_SCRIPT = "full_check.py"

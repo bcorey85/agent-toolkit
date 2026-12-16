@@ -37,11 +37,11 @@ the record is kept. With no record, or a head that is not an ancestor, it prints
 so on stderr. `--resume` also writes
 <run folder>/resume.json (resume_review_gate.record_resume), which the code-fork's stop.md Write reads; a start
 without `--resume` removes it.
-`--new-run` first checks the lane file of the worktree it runs in (lib/lane_entries.py): when the lane's `reports_to`
-session is not a live registry name, it exits non-zero before writing anything and lists the live names. No lane
-file, an empty `reports_to`, a name that fits a live auto-named session (`nameSource` derived, `<cwd folder>-<2 hex>`;
-the registry stores another suffix than ListAgents shows) or an unreadable lane file passes (the last with a
-stderr note).
+`--new-run` and `--resume` first check the lane file of the worktree they run in (lib/lane_entries.py): when the
+lane's `reports_to` session is not a live registry name, they exit non-zero before writing anything and list the live
+names. No lane file, an empty `reports_to`, a name that fits a live auto-named session (`nameSource` derived,
+`<cwd folder>-<2 hex>`; the registry stores another suffix than ListAgents shows) or an unreadable lane file passes
+(the last with a stderr note).
 Before anything is moved, `--resume` exits non-zero when this repo's run folder holds no stop.md and no stop.prev.md
 newer than the session's last relayed stop (lib/code_stop_record.py), and that stop is in another run folder: it
 names both and the stop's recorded `To go on:` line (`/code resume <repo top>` for a finished stop).
@@ -133,9 +133,30 @@ def start_record(repo):
     return record
 
 
+def _copy_non_empty_str(record, checked, key):
+    if key not in record:
+        return
+    value = record[key]
+    if not isinstance(value, str) or not value:
+        raise TypeError(f"{key} is not a non-empty string")
+    checked[key] = value
+
+
+def _checked_launch(launch):
+    if not isinstance(launch, dict):
+        raise TypeError("launch is not an object")
+    session_id = launch.get("session_id")
+    if not isinstance(session_id, str) or not session_id:
+        raise TypeError("launch.session_id is not a non-empty string")
+    end = launch.get("end")
+    if not script_utils.is_int(end):
+        raise TypeError("launch.end is not an int")
+    return {"session_id": session_id, "end": end}
+
+
 def checked_record(record):
-    """The head and dirty keys (plus optional plan_done and run_id) of a parsed record. A key of the wrong type raises
-    TypeError."""
+    """The head and dirty keys (plus optional plan_done, run_id, plan and launch) of a parsed record. A key of the
+    wrong type raises TypeError."""
     if not isinstance(record["dirty"], dict):
         raise TypeError("dirty is not an object")
     checked = {"head": record["head"], "dirty": record["dirty"]}
@@ -143,11 +164,49 @@ def checked_record(record):
         if not isinstance(record["plan_done"], dict):
             raise TypeError("plan_done is not an object")
         checked["plan_done"] = record["plan_done"]
-    if "run_id" in record:
-        if not isinstance(record["run_id"], str) or not record["run_id"]:
-            raise TypeError("run_id is not a non-empty string")
-        checked["run_id"] = record["run_id"]
+    _copy_non_empty_str(record, checked, "run_id")
+    _copy_non_empty_str(record, checked, "plan")
+    if "launch" in record:
+        checked["launch"] = _checked_launch(record["launch"])
     return checked
+
+
+def current_fresh_launch_stamp(session_id, repo):
+    """{"session_id", "end"} for the calling session's newest non-resume /code launch in `repo`, or None."""
+    launch = code_launch_notes.newest_fresh_launch(session_id, repo)
+    if launch is None:
+        return None
+    return {"session_id": session_id, "end": launch.end}
+
+
+def _canonical_plan_path(raw_path):
+    path = pathlib.Path(raw_path)
+    try:
+        candidate = plan_format.plan_file_of(path)
+    except plan_format.PlanFormatError:
+        candidate = path
+    return str(candidate.resolve())
+
+
+def stale_run_reason(kept, fresh_stamp, plan_path):
+    """Why `kept` belongs to an older run and must be set aside on `--resume`, or None when `kept` still applies."""
+    if kept is None:
+        return None
+    kept_plan = kept.get("plan")
+    if plan_path is not None and kept_plan is not None:
+        canonical_kept = _canonical_plan_path(kept_plan)
+        if canonical_kept != plan_path:
+            return f"the start record is for {kept_plan}, not {plan_path}"
+    if fresh_stamp is None:
+        return None
+    saved_launch = kept.get("launch")
+    if saved_launch is None:
+        return "a fresh /code launch happened after the saved start record (which carries no launch stamp)"
+    if saved_launch["session_id"] != fresh_stamp["session_id"]:
+        return "a fresh /code launch happened in a different session than the saved start record"
+    if saved_launch["end"] < fresh_stamp["end"]:
+        return "a fresh /code launch happened after the saved start record"
+    return None
 
 
 def read_start_record(repo):
@@ -414,18 +473,22 @@ def retire_previous_run(folder, new_run, resume):
     return had_stop
 
 
-def prepare_run_folder(repo, is_new_run, is_resume):
-    if is_new_run:
+def prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, plan_path):
+    if is_new_run or is_resume:
         refusal = report_to_refusal(repo)
         if refusal is not None:
             sys.exit(refusal)
 
     run_folder = code_run_folder.phase_dir(repo, CALLER)
+    kept = None
+    stale_reason = None
     if is_resume:
         refusal = other_run_refusal(run_folder)
         if refusal is not None:
             sys.exit(refusal)
-        if resume_review_gate.repeat_stop_unchanged(run_folder, repo):
+        kept = read_kept_record(repo)
+        stale_reason = stale_run_reason(kept, fresh_stamp, plan_path)
+        if stale_reason is None and resume_review_gate.repeat_stop_unchanged(run_folder, repo):
             stop_text = (run_folder / stop_file_names.STOP_FILE).read_text()
             print(stop_text)
             sys.exit(REPEAT_STOP_EXIT)
@@ -439,9 +502,13 @@ def prepare_run_folder(repo, is_new_run, is_resume):
     script_utils.move_aside(run_folder, code_run_names.HANDOFF_FILE, code_run_names.PREVIOUS_HANDOFF_FILE, CALLER)
     script_utils.move_aside(run_folder, stop_file_names.LOOP_DIR_FILE, stop_file_names.PREVIOUS_LOOP_DIR_FILE, CALLER)
     script_utils.move_aside(run_folder, code_run_names.SCOPE_FILE, code_run_names.PREVIOUS_SCOPE_FILE, CALLER)
+    script_utils.move_aside(
+        run_folder, code_run_names.CLOSE_RECAP_FILE, code_run_names.PREVIOUS_CLOSE_RECAP_FILE, CALLER
+    )
     if not is_resume:
         resume_review_gate.clear_resume(run_folder)
-    return run_folder, record, had_stop
+        kept = read_kept_record(repo)
+    return run_folder, record, had_stop, kept, stale_reason
 
 
 def read_kept_record(repo):
@@ -450,6 +517,76 @@ def read_kept_record(repo):
     except StartRecordError as error:
         print(f"phase_start: replacing the bad start record: {error}", file=sys.stderr)
         return None
+
+
+def _plan_arg_path(phase_args):
+    if not phase_args:
+        return None
+    return _canonical_plan_path(phase_args[0])
+
+
+def _invalidate_stale_kept(kept, is_resume, stale_reason):
+    if not is_resume or stale_reason is None:
+        return kept
+    print(
+        f"phase_start: {stale_reason}; setting aside the older start record and notes; the phase base is HEAD.",
+        file=sys.stderr,
+    )
+    return None
+
+
+def _inherited_record(kept, is_new_run):
+    if is_new_run:
+        return None
+    return kept
+
+
+def _record_metadata(inherited_kept, fresh_stamp, plan_path):
+    kept_launch = inherited_kept.get("launch") if inherited_kept is not None else None
+    kept_plan = inherited_kept.get("plan") if inherited_kept is not None else None
+    launch_stamp = fresh_stamp if fresh_stamp is not None else kept_launch
+    record_plan = plan_path if plan_path is not None else kept_plan
+    return launch_stamp, record_plan
+
+
+def _record_with_meta(base_record, run_id, launch_stamp, plan_path):
+    built = {**base_record, "run_id": run_id}
+    if launch_stamp is not None:
+        built["launch"] = launch_stamp
+    if plan_path is not None:
+        built["plan"] = plan_path
+    return built
+
+
+def _needs_kept_backfill(kept, kept_id, record_plan):
+    if kept is None:
+        return False
+    return kept_id is None or (kept.get("plan") is None and record_plan is not None)
+
+
+def _resume_base_if_current(repo, kept, is_resume, stale_reason):
+    if not is_resume or stale_reason is not None:
+        return None
+    return resume_base(repo, kept)
+
+
+def _write_phase_binding(run_folder, phase_args, base):
+    phase_file = run_folder / "phase.json"
+    phase_file.unlink(missing_ok=True)
+    (run_folder / "after-coder.json").unlink(missing_ok=True)
+    if not phase_args:
+        return
+    plan, phase = phase_args
+    resolved_plan = str(pathlib.Path(plan).resolve())
+    script_utils.write_json_atomically(phase_file, {"plan": resolved_plan, "phase": phase, "base": base})
+
+
+def _resolve_note(args, launch_note):
+    if args.note_from_launch:
+        return launch_note
+    if args.note_stdin:
+        return sys.stdin.read()
+    return args.note
 
 
 def main():
@@ -466,38 +603,37 @@ def main():
     if holder_refusal is not None:
         sys.exit(holder_refusal)
 
-    run_folder, record, had_stop = prepare_run_folder(repo, is_new_run, is_resume)
+    plan_path = _plan_arg_path(args.phase)
+    fresh_stamp = current_fresh_launch_stamp(own_session_id, repo)
+    run_folder, record, had_stop, kept, stale_reason = prepare_run_folder(
+        repo, is_new_run, is_resume, fresh_stamp, plan_path
+    )
 
-    kept = read_kept_record(repo)
-    kept_id = None
-    if not is_new_run and kept is not None:
-        kept_id = kept.get("run_id")
+    kept = _invalidate_stale_kept(kept, is_resume, stale_reason)
+    inherited = _inherited_record(kept, is_new_run)
+    kept_id = inherited.get("run_id") if inherited is not None else None
     run_id = kept_id or uuid.uuid4().hex
-    resumed_base = resume_base(repo, kept) if is_resume else None
-    same_run = not is_new_run and kept is not None and kept["head"] == record["head"]
+    launch_stamp, record_plan = _record_metadata(inherited, fresh_stamp, plan_path)
+
+    resumed_base = _resume_base_if_current(repo, kept, is_resume, stale_reason)
+    same_run = inherited is not None and inherited["head"] == record["head"]
     keeps_record = same_run or resumed_base is not None
     base = resumed_base
     if base is None:
         base = record["head"]
         if not same_run:
-            write_record(repo, {**record, "run_id": run_id})
-    if keeps_record and kept_id is None:
-        write_record(repo, {**kept, "run_id": run_id})
+            next_record = _record_with_meta(record, run_id, launch_stamp, record_plan)
+            write_record(repo, next_record)
+    if keeps_record and _needs_kept_backfill(kept, kept_id, record_plan):
+        preserved_launch = kept.get("launch") or launch_stamp
+        stamped_kept = _record_with_meta(kept, run_id, preserved_launch, record_plan)
+        write_record(repo, stamped_kept)
     set_aside_foreign_notes(run_folder, run_id, had_stop)
     if is_resume:
         record_resume_or_exit(run_folder, repo)
-    phase_file = run_folder / "phase.json"
-    phase_file.unlink(missing_ok=True)
-    (run_folder / "after-coder.json").unlink(missing_ok=True)
-    if args.phase:
-        plan, phase = args.phase
-        script_utils.write_json_atomically(
-            phase_file, {"plan": str(pathlib.Path(plan).resolve()), "phase": phase, "base": base}
-        )
+    _write_phase_binding(run_folder, args.phase, base)
     script_utils.write_text_atomically(run_folder / code_run_names.PHASE_BASE_FILE, base + "\n")
-    raw_note = sys.stdin.read() if args.note_stdin else args.note
-    if args.note_from_launch:
-        raw_note = launch_note
+    raw_note = _resolve_note(args, launch_note)
     save_run_note(run_folder, raw_note, is_new_run, run_id)
     print(base)
     return 0

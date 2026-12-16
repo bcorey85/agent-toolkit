@@ -2,11 +2,12 @@
 Set PHASE_START_SCRIPT to run against another copy."""
 
 import json
+import os
 import subprocess
 import sys
 import unittest
 
-from phase_start_test_support import PHASE_START, PhaseStartFixture
+from phase_start_test_support import PHASE_START, PhaseStartFixture, git
 
 
 class PhaseStartNotesTest(PhaseStartFixture):
@@ -137,6 +138,122 @@ class PhaseStartNotesTest(PhaseStartFixture):
         self.assertEqual("prior notes\n", notes.read_text(encoding="utf-8"))
         self.assertEqual(start_before, (run_folder / "start.json").read_text(encoding="utf-8"))
         self.assertFalse((run_folder / "run-notes.prev.txt").exists())
+
+    def test_resume_after_an_unstarted_fresh_launch_sets_older_run_notes_aside(self):
+        plan_ref = f"{self.repo}/docs/plans/p.md"
+        launch_1 = self.skill_launch_record(f"{plan_ref} 1 Old run note.")
+        self.write_session_transcript([launch_1])
+        started = self.phase_start_with("--new-run", "--note-from-launch")
+        self.assertEqual(0, started.returncode, started.stderr)
+        run_folder = self.repo / ".git/code-phase"
+        self.assertEqual("Old run note.\n", (run_folder / "run-notes.txt").read_text(encoding="utf-8"))
+
+        launch_2 = self.skill_launch_record(f"{plan_ref} 1 Fresh launch stopped before start.")
+        launch_3 = self.skill_launch_record(f"resume {plan_ref} 1 New resume note.")
+        self.write_session_transcript([launch_1, launch_2, launch_3])
+        resumed = self.phase_start_with("--resume", "--note-from-launch")
+        self.assertEqual(0, resumed.returncode, resumed.stderr)
+        self.assertEqual("Old run note.\n", (run_folder / "run-notes.prev.txt").read_text(encoding="utf-8"))
+        self.assertEqual("New resume note.\n", (run_folder / "run-notes.txt").read_text(encoding="utf-8"))
+
+        launch_4 = self.skill_launch_record(f"resume {plan_ref} 1 Second resume note.")
+        self.write_session_transcript([launch_1, launch_2, launch_3, launch_4])
+        resumed_again = self.phase_start_with("--resume", "--note-from-launch")
+        self.assertEqual(0, resumed_again.returncode, resumed_again.stderr)
+        self.assertEqual(
+            "New resume note.\nSecond resume note.\n", (run_folder / "run-notes.txt").read_text(encoding="utf-8")
+        )
+
+    def test_resume_across_two_phases_keeps_run_notes_for_coder_packet(self):
+        plan_dir = self.repo / "docs/plans/two-phase"
+        plan_dir.mkdir(parents=True)
+        plan = plan_dir / "plan.md"
+        plan_template = (
+            "# Plan\n\n## Phase Status\n\n"
+            "- [{mark1}] Phase 1: First (risk: low)\n"
+            "- [ ] Phase 2: Second (risk: low)\n\n"
+            "## Phase 1: First\n\nDo first.\n\n"
+            "## Phase 2: Second\n\nDo second.\n"
+        )
+        plan.write_text(plan_template.format(mark1=" "), encoding="utf-8")
+        git(self.repo, "add", "docs")
+        git(self.repo, "commit", "-q", "-m", "add plan")
+
+        note_1 = "Keep  double spaces; “phase-one”"
+        note_2 = "Carry into phase two."
+        launch_1 = self.skill_launch_record(f"{plan} 1 {note_1}")
+        self.write_session_transcript([launch_1])
+        started = self.phase_start_with("--new-run", "--phase", str(plan), "1", "--note-from-launch")
+        self.assertEqual(0, started.returncode, started.stderr)
+
+        plan.write_text(plan_template.format(mark1="x"), encoding="utf-8")
+        git(self.repo, "add", "docs")
+        git(self.repo, "commit", "-q", "-m", "tick phase 1")
+
+        launch_2 = self.skill_launch_record(f"resume {plan} 2 {note_2}")
+        self.write_session_transcript([launch_1, launch_2])
+        resumed = self.phase_start_with("--resume", "--phase", str(plan), "2", "--note-from-launch")
+        self.assertEqual(0, resumed.returncode, resumed.stderr)
+
+        run_folder = self.repo / ".git/code-phase"
+        expected_notes = f"{note_1}\n{note_2}\n"
+        self.assertEqual(expected_notes, (run_folder / "run-notes.txt").read_text(encoding="utf-8"))
+        start_record = json.loads((run_folder / "start.json").read_text(encoding="utf-8"))
+        self.assertEqual(str(plan.resolve()), start_record["plan"])
+        self.assertEqual("test-session", start_record["launch"]["session_id"])
+
+        packet = subprocess.run(
+            [sys.executable, str(PHASE_START.parent / "coder_packet.py"), str(plan), "2"],
+            cwd=self.repo,
+            env={**os.environ, "HOME": str(self.home)},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(0, packet.returncode, packet.stderr)
+        self.assertIn(expected_notes, packet.stdout)
+
+    def test_resume_for_another_plan_sets_older_plan_notes_aside(self):
+        plan_dir = self.repo / "docs/plans"
+        plan_dir.mkdir(parents=True)
+        plan_a = plan_dir / "planA.md"
+        plan_b = plan_dir / "planB.md"
+        plan_a.write_text("# Plan A\n")
+        plan_b.write_text("# Plan B\n")
+        run_folder = self.repo / ".git/code-phase"
+
+        first = self.phase_start_with("--new-run", "--phase", str(plan_a), "1", "--note", "Plan A only")
+        self.assertEqual(0, first.returncode, first.stderr)
+        self.assertEqual("Plan A only\n", (run_folder / "run-notes.txt").read_text(encoding="utf-8"))
+
+        second = self.phase_start_with("--resume", "--phase", str(plan_b), "1", "--note", "Plan B note")
+        self.assertEqual(0, second.returncode, second.stderr)
+        self.assertEqual("Plan A only\n", (run_folder / "run-notes.prev.txt").read_text(encoding="utf-8"))
+        self.assertEqual("Plan B note\n", (run_folder / "run-notes.txt").read_text(encoding="utf-8"))
+
+        # Folder -> file resume for the same plan keeps run notes intact.
+        folder_plan_dir = plan_dir / "folder-task"
+        folder_plan_dir.mkdir()
+        folder_plan_file = folder_plan_dir / "plan.md"
+        folder_plan_file.write_text("# Folder plan\n")
+        started_folder = self.phase_start_with("--new-run", "--phase", str(folder_plan_dir), "1", "--note", "Dir note")
+        self.assertEqual(0, started_folder.returncode, started_folder.stderr)
+        resumed_file = self.phase_start_with("--resume", "--phase", str(folder_plan_file), "1", "--note", "File note")
+        self.assertEqual(0, resumed_file.returncode, resumed_file.stderr)
+        self.assertEqual("Dir note\nFile note\n", (run_folder / "run-notes.txt").read_text(encoding="utf-8"))
+
+        # New run without --phase, then --resume binds planA, then --resume on planB sets planA's notes aside.
+        no_phase_start = self.phase_start_with("--new-run", "--note", "Initial note")
+        self.assertEqual(0, no_phase_start.returncode, no_phase_start.stderr)
+        bound_a = self.phase_start_with("--resume", "--phase", str(plan_a), "1", "--note", "Bound A note")
+        self.assertEqual(0, bound_a.returncode, bound_a.stderr)
+        self.assertEqual("Initial note\nBound A note\n", (run_folder / "run-notes.txt").read_text(encoding="utf-8"))
+        switched_b = self.phase_start_with("--resume", "--phase", str(plan_b), "1", "--note", "Switched B note")
+        self.assertEqual(0, switched_b.returncode, switched_b.stderr)
+        self.assertEqual(
+            "Initial note\nBound A note\n", (run_folder / "run-notes.prev.txt").read_text(encoding="utf-8")
+        )
+        self.assertEqual("Switched B note\n", (run_folder / "run-notes.txt").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

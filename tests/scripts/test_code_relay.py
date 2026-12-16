@@ -297,6 +297,34 @@ class RelayTest(unittest.TestCase):
         self.assertIn("no stop file", result.stderr)
         self.assertIn(code_relay.NO_STOP_RULE, result.stderr)
 
+    def test_a_waiting_stop_older_than_phase_start_exits_1_and_does_not_relay(self):
+        self.write_stop(STOP)
+        os.utime(self.run_folder / "stop.md", ns=(1_000_000_000, 1_000_000_000))
+        (self.run_folder / "phase-base").write_text("deadbeef\n")
+
+        stale = self.relay()
+
+        self.assertEqual(stale.returncode, 1)
+        self.assertEqual(stale.stdout, "")
+        self.assertIn("phase-base", stale.stderr)
+        self.assertIn(code_relay.NO_STOP_RULE, stale.stderr)
+        self.assertFalse((self.run_folder / "relayed").exists())
+
+        self.write_stop("Run finished.\n")
+        os.utime(self.run_folder / "stop.md", ns=(1_000_000_000, 1_000_000_000))
+        stale_finished = self.relay()
+        self.assertEqual(stale_finished.returncode, 1)
+        self.assertEqual(stale_finished.stdout, "")
+        self.assertIn("phase-base", stale_finished.stderr)
+        self.assertFalse((self.run_folder / "relayed").exists())
+
+        self.write_stop(STOP)
+        fresh = self.relay()
+
+        self.assertEqual(fresh.returncode, 0, fresh.stderr)
+        self.assertIn("-----BEGIN USER TEXT-----", fresh.stdout)
+        self.assertTrue((self.run_folder / "relayed").exists())
+
 
 class ReviewedTreeRelayTest(unittest.TestCase):
     """A stop that waits on the user, after a converged review, in a tree whose source changed since."""
