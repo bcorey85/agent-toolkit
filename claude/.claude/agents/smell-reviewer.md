@@ -30,7 +30,7 @@ Do NOT flag:
 
 - Correctness bugs, second-order effects, contract breaks — `code-reviewer`.
 - Security, even when structural, and query/I/O cost — `code-reviewer`.
-- Narration comments — `code-reviewer`; test fluff — `test-intent-reviewer`'s cull.
+- Narration comments — `code-reviewer`; test fluff — the cull that `test-reviewer` and `test-intent-reviewer` share.
 
 A clearly-shippable out-of-domain finding gets a single closing `Note:` line, never a findings entry.
 
