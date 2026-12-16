@@ -184,7 +184,14 @@ equivalent headings) to `fix`, `ask` and `advisory`. Copy only label tokens (let
 finding, in order: that level is the finding's level. Seeded findings skip this check and keep their own level.
 
 On failure, send the error to that reviewer once for a corrected full report. Only excess nits may be omitted.
-Recheck it. If absent, still invalid or missing any other finding, STOP with the report and error, without credit.
+Recheck it:
+
+- If the corrected report is absent or missing any non-nit finding, STOP with the report and error, without credit.
+- If the corrected report is complete and only `check-labels` still fails on one or more findings, keep every finding
+  under its reported heading (`Fix`, `Ask` or `Nit`, keeping at most two nits and none beside a `fix`), drop `level`
+  and `rule_id` on each rejected finding (replacing any invalid or missing `class` with `other`), re-run `check-labels`
+  once on the remaining findings if any, record the label error in `<state>`, and continue to Step 5.
+
 Keep the reviewer, `file:line` and checked labels with each finding.
 
 - A finding on a file that does not exist in the repo is dropped.
@@ -374,7 +381,9 @@ finding gets no row:
   WARNINGS|NEEDS CHANGES>`.
 - Each finding: `~/.claude/skills/review/log-review-finding kind=finding 'root=<repo>' lane=<lane> scope=<scope>
   iter=<round> gate=<reviewer> disposition=<fix|ask|nit> class=<class> 'file=<path>' line=<n>
-  actioned=<fixed|skipped_fp|ask|none> level=<must-fix|should-fix|nit> rule_id=<rule_id>`, plus `source=round` on a fix.
+  actioned=<fixed|skipped_fp|ask|none> level=<must-fix|should-fix|nit> rule_id=<rule_id>`, plus `source=round` on a fix
+  (omit `level=` and `rule_id=`, and use `class=other` if its class was invalid or missing, on any finding whose label
+  stayed unvalidated after Step 4's retry).
 - Each ruled ask: the same call again with `finding_id=<the id its ask row printed> actioned=ask
   ask_outcome=<accepted|rejected> ask_decided_by=<session|user>`.
 
