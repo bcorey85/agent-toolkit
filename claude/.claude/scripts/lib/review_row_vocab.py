@@ -111,6 +111,17 @@ def check_pairs(pairs):
     return problems
 
 
+def unknown_rule_problem(idx, rule_id):
+    """Error text for an undefined rule_id, naming the pack's defined IDs or the valid sources."""
+    source, sep, _ = rule_id.partition(":") if isinstance(rule_id, str) else ("", "", "")
+    if sep and source in RULE_SOURCES:
+        valid_rules = defined_rules(source)
+        valid = ", ".join(valid_rules)
+        return f"findings[{idx}].rule_id {rule_id!r} is not a defined {source} rule ID (valid: {valid})"
+    sources = ", ".join(RULE_SOURCES)
+    return f"findings[{idx}].rule_id {rule_id!r} is not a defined rule ID (sources: {sources})"
+
+
 def graded_fields(idx, raw):
     """Check one finding against the published rules before routing it."""
     if raw["severity"] not in VALID_SEVERITIES:
@@ -122,15 +133,21 @@ def graded_fields(idx, raw):
     rule_id = raw[RULE_ID_KEY]
     rule_level = defined_rule_level(rule_id)
     if rule_level is None:
-        raise ValueError(f"findings[{idx}].rule_id {rule_id!r} is not a defined rule ID")
+        raise ValueError(unknown_rule_problem(idx, rule_id))
     if raw[LEVEL_KEY] != rule_level:
         raise ValueError(f"findings[{idx}].level must be {rule_level!r} for rule_id {rule_id!r}")
     if raw[CLASS_KEY] in ("test-gap", "weak-assertion") and not (rule_id.startswith("test:") or rule_id == "core:M2"):
+        test_rule_ids = defined_rules("test")
+        test_rules = ", ".join(test_rule_ids)
         raise ValueError(
-            f"findings[{idx}]: use the test pack for {raw[CLASS_KEY]} or core:M2 for a mandatory check; "
-            "classify a live source bug as the bug instead"
+            f"findings[{idx}]: use a test pack rule ({test_rules}) for {raw[CLASS_KEY]} or core:M2 for a "
+            "mandatory check; classify a live source bug as the bug instead"
         )
     return {key: raw[key] for key in (LEVEL_KEY, RULE_ID_KEY, CLASS_KEY)}
+
+
+ROUTE_LEVEL_ERROR = "Keep asks as ask; for other findings, use advisory for nits and fix for must-fix or should-fix."
+NIT_LIMIT_ERROR = "return at most two nits, and none alongside a fix"
 
 
 def validate_routes(findings):
@@ -142,15 +159,42 @@ def validate_routes(findings):
         severity = finding["severity"]
         is_nit = finding["level"] == NIT
         if severity != ASK and is_nit != (severity == ADVISORY):
-            raise ValueError(
-                f"{finding['reviewer']}: Keep asks as ask; for other findings, "
-                "use advisory for nits and fix for must-fix or should-fix."
-            )
+            raise ValueError(f"{finding['reviewer']}: {ROUTE_LEVEL_ERROR}")
         if severity != ADVISORY or not author:
             continue
         nit_counts[author] = nit_counts.get(author, 0) + 1
         if author in fixes_by or nit_counts[author] > 2:
-            raise ValueError(f"{author}: return at most two nits, and none alongside a fix")
+            raise ValueError(f"{author}: {NIT_LIMIT_ERROR}")
+
+
+def _check_one_finding(index, severity, rule_id, category):
+    level = defined_rule_level(rule_id)
+    if level is None:
+        return None, unknown_rule_problem(index, rule_id)
+    raw = {"severity": severity, "level": level, "rule_id": rule_id, "class": category}
+    try:
+        graded_fields(index, raw)
+    except ValueError as error:
+        return None, str(error)
+    return {"reviewer": "reviewer", **raw}, None
+
+
+def _route_problems(raw_entries, checked):
+    has_fix = any(severity == FIX for severity, _, _ in raw_entries)
+    nit_count = 0
+    problems = []
+    for index, finding in checked:
+        severity = finding["severity"]
+        is_nit = finding[LEVEL_KEY] == NIT
+        if severity != ASK and is_nit != (severity == ADVISORY):
+            problems.append(f"findings[{index}]: {ROUTE_LEVEL_ERROR}")
+            continue
+        if severity != ADVISORY:
+            continue
+        nit_count += 1
+        if has_fix or nit_count > 2:
+            problems.append(f"findings[{index}]: {NIT_LIMIT_ERROR}")
+    return problems
 
 
 def check_labels(words):
@@ -171,20 +215,20 @@ def check_labels(words):
         if args.rules != CORE_SOURCE:
             print(rule_text(args.rules))
         return 0
-    findings = []
-    try:
-        for index, (severity, rule_id, category) in enumerate(args.finding):
-            level = defined_rule_level(rule_id)
-            if level is None:
-                raise ValueError(f"findings[{index}].rule_id {rule_id!r} is not a defined rule ID")
-            raw = {"severity": severity, "level": level, "rule_id": rule_id, "class": category}
-            graded_fields(index, raw)
-            findings.append({"reviewer": "reviewer", **raw})
-        validate_routes(findings)
-    except ValueError as error:
-        print(error, file=sys.stderr)
+    checked = []
+    errors = []
+    for index, (severity, rule_id, category) in enumerate(args.finding):
+        finding, error = _check_one_finding(index, severity, rule_id, category)
+        if error is not None:
+            errors.append(error)
+        else:
+            checked.append((index, finding))
+    route_errors = _route_problems(args.finding, checked)
+    errors.extend(route_errors)
+    if errors:
+        print("\n".join(errors), file=sys.stderr)
         return CHECK_FAILED
-    for finding in findings:
+    for _, finding in checked:
         print(finding["severity"], finding[LEVEL_KEY], finding[RULE_ID_KEY], finding[CLASS_KEY])
     return 0
 
