@@ -12,6 +12,8 @@ Steps, in order:
      from the scripts folder, repo-name, rule-anchors.sh, .githooks/change-file-check) may be untracked at HEAD or have
      local changes in the gate checkout; else the run stops.
   2. The lane must be inside a git work tree other than <main>, clean, and have no running review.
+     Main preflight runs before the lane pull or resumed cleanup. Only verified agent-evals PRs may overlap local
+     edits in <main> on <base>; only verified agent-toolkit PRs may land with <main> detached.
   3. `git pull --rebase=merges --no-autostash` runs on `<lane>`, so commits pushed to the lane's upstream are read
      by the checks below.
   4. The saved merge-base review credit of the lane (lib/review_credit.py) is read once, before any merge.
@@ -43,11 +45,12 @@ Steps, in order:
   6. The test result comes from land_lane.tests_pass: a green script-tests GitHub run on the exact merged commit (a
      failed run the first read finds already finished gets its failed jobs rerun once; the new attempt must end
      green); with --local-tests (hotfix lanes only) the local suite stands in for that run, as in land_lane.py.
-  7. `git pull --no-rebase --ff-only` runs on `<main>` after landing.
+  7. After a confirmed PR merge, try a fast-forward without autostash if <main> is clean, on <base> and tracking
+     the verified remote base. A skipped or failed sync warns and exits 0. The direct push path still pulls <main>.
 Exit codes: 0 landed (or nothing to land), 1 failed, 2 bad arguments (this text on stderr), 3 only the user can go on
 (`excluded` failed: the output names the land_lane.py command the session runs; or the GitHub run cannot be started:
-the output has its own `user:` line, which says to start the run by hand on the lane branch), 4 landed but the pull
-of the main checkout failed (retry the pull, not the landing). Every stop except 0, 2 and 4 ends with
+the output has its own `user:` line, which says to start the run by hand on the lane branch), 4 landed but the finish
+lock or the main pull after a direct push failed. Every stop except 0, 2 and 4 ends with
 `rerun: <command>`. Every line the gate itself prints starts with `merge_gate: `; land_lane's preflight names, a local
 suite's log tail and the pull's output are passed through."""
 
@@ -594,7 +597,7 @@ def finish_landing(landed, main, args, *, record=True):
             if record:
                 merge_gate_state.record_merge(landed.commit, args.base, main)
             say(landing)
-            pull_code = land_lane.pull_main(str(main))
+            pull_code = land_lane.sync_main_after_landing(str(main), args.remote, args.base, landed, say)
     except file_lock.LockTimeoutError as error:
         if record:
             merge_gate_state.record_merge(landed.commit, args.base, main)
@@ -630,10 +633,9 @@ def land_with_checks(lane, args):
         stop_if_paused()
         gate_checkout = trusted_gate_checkout()
         lane, main = lane_top_and_main(lane)
-        land_lane.stop_unless_main_has_base(main, args.base)
         land_lane.stop_on_dirty_lane(lane)
         state = land_lane.read_lane_state(lane)
-        resumed = land_lane.resume_pr_landing(lane, args.remote, args.base, state)
+        resumed = land_lane.resume_pr_landing(lane, main, args.remote, args.base, state)
         if resumed is not None:
             return finish_landing(resumed, main, args, record=False)
         pull_lane(lane)
