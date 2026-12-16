@@ -143,7 +143,7 @@ UNREADABLE_REASON = (
 )
 SHELL_WRITE_REASON = (
     "This command writes {paths} through the shell, which skips the Write and Edit gates. Write "
-    "or change a repo file with Write or Edit, and move a tracked one with git mv; put a scratch "
+    "or change a repo file with Write or Edit, and move a repo file with plain mv; put a scratch "
     "file in your scratchpad."
 )
 # What a command did at the gate. A coder's stored "commands" map holds {command: {"outcome": ..., "detail": ...}} for
@@ -808,7 +808,7 @@ def run_bash_hook():
     command = str((event.get("tool_input") or {}).get("command", ""))
     cwd = event.get("cwd") or "."
     # A crash here fails closed (run_gate exits 2). Only the write check fails open on a missing parser.
-    written_paths = repo_file_writes(command, cwd)
+    written_paths = repo_file_writes(command, cwd, allow_intra_repo_mv=(agent_type == "coder"))
     if written_paths:
         log_bash_deny(cwd, "shell-write-deny")
         paths = ", ".join(written_paths)

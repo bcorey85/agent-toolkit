@@ -27,6 +27,7 @@ class OperandWrite(typing.NamedTuple):
     source_name: str = ""
     into_folder: bool = False
     prefix_length: int = 0
+    source_position: int | None = None
 
 
 def launched_program(words):
@@ -178,6 +179,15 @@ def _makes_folders(word):
     return "d" in command_words.flags_before_value(word, value_letters)
 
 
+def _is_no_target_dir(word):
+    if word.startswith("--"):
+        return command_words.is_long_prefix(word, "--no-target-directory", "--no-t")
+    if not command_words.is_short_cluster(word):
+        return False
+    value_letters = command_words.one_letter_options(COPY_VALUE_OPTIONS)
+    return "T" in command_words.flags_before_value(word, value_letters)
+
+
 def copy_source_positions(operands):
     """The operand positions of the source files of a `cp`/`mv`/`install` call."""
     has_target_flag = any(
@@ -193,9 +203,12 @@ def _copy_writes(program, operands):
     # A copy writes into the `-t` folder, or else into its last operand. `install -d` makes folders, no file.
     target_position = None
     target_prefix_length = 0
+    no_target_dir = False
     for position, word in enumerate(command_words.options_before_separator(operands)):
         if program == "install" and _makes_folders(word):
             return []
+        if _is_no_target_dir(word):
+            no_target_dir = True
         prefix_length = _target_prefix_length(word)
         if prefix_length is None:
             continue
@@ -212,6 +225,12 @@ def _copy_writes(program, operands):
         return []
     into_folder = target_position not in positions or len(sources) > 1
     return [
-        OperandWrite(target_position, os.path.basename(operands[source].rstrip("/")), into_folder, target_prefix_length)
+        OperandWrite(
+            target_position,
+            "" if (no_target_dir and not into_folder) else os.path.basename(operands[source].rstrip("/")),
+            into_folder,
+            target_prefix_length,
+            source,
+        )
         for source in sources
     ]
