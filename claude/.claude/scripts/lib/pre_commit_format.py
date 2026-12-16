@@ -1,10 +1,15 @@
 """Read the pre-commit excludes and Ruff hook options used by the formatter."""
 
+import os
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 
+import gate_env
 import hook_input
+import script_utils
 import yaml_block_scalar
 
 RUFF_HOOK_ID = "ruff"
@@ -13,6 +18,7 @@ RUFF_FORMAT_HOOK_ID = "ruff-format"
 RUFF_CHECK_HOOK_IDS = (RUFF_HOOK_ID, RUFF_CHECK_HOOK_ID)
 RUFF_HOOK_IDS = (*RUFF_CHECK_HOOK_IDS, RUFF_FORMAT_HOOK_ID)
 PRE_COMMIT_CONFIG = ".pre-commit-config.yaml"
+INSTALL_PYTHON_LINE = re.compile(r"^[ \t]*INSTALL_PYTHON=(.+?)[ \t]*$", re.MULTILINE)
 PRE_COMMIT_REPO_LINE = re.compile(r"^[ \t]*-[ \t]+repo:[ \t]*(.*)$")
 _RUFF_HOOK_ID_ALTERNATION = "|".join(re.escape(hook_id) for hook_id in RUFF_HOOK_IDS)
 PRE_COMMIT_RUFF_HOOK = re.compile(
@@ -264,3 +270,69 @@ def read_pre_commit_config(repo):
     """The repo's pre-commit config as a PreCommitConfig; empty when the file is missing."""
     text = hook_input.read_file_text(pathlib.Path(repo) / PRE_COMMIT_CONFIG, "replace") or ""
     return PreCommitConfig(text, parse_ruff_hooks(text), top_level_exclude(text))
+
+
+def _parse_install_python(text):
+    match = INSTALL_PYTHON_LINE.search(text)
+    if not match:
+        return None
+    import bash_ast
+
+    parsed = bash_ast.read_command(f"INSTALL_PYTHON={match.group(1)}")
+    if parsed.readable and parsed.statements and parsed.statements[0].assignments:
+        return parsed.statements[0].assignments[0].value
+    return strip_yaml_scalar(match.group(1))
+
+
+def _python_has_pre_commit(python_path):
+    try:
+        probe = subprocess.run(
+            [python_path, "-c", "import pre_commit"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return probe.returncode == 0
+
+
+def _hook_install_python(repo):
+    """The executable INSTALL_PYTHON recorded by `pre-commit install` in the repo's pre-commit git hook, else None."""
+    repo_path = pathlib.Path(repo)
+    hooks_dir = script_utils.git_output(repo_path, "config", "--path", "--get", "core.hooksPath")
+    if hooks_dir:
+        hook_path = pathlib.Path(hooks_dir)
+        if not hook_path.is_absolute():
+            hook_path = repo_path / hook_path
+        hook_file = hook_path / "pre-commit"
+    else:
+        common_dir = script_utils.git_output(repo_path, "rev-parse", "--path-format=absolute", "--git-common-dir")
+        if not common_dir:
+            return None
+        hook_file = pathlib.Path(common_dir) / "hooks" / "pre-commit"
+    text = hook_input.read_file_text(hook_file, "replace") or ""
+    candidate = _parse_install_python(text)
+    if candidate and pathlib.Path(candidate).is_file() and os.access(candidate, os.X_OK):
+        return candidate if _python_has_pre_commit(candidate) else None
+    return None
+
+
+def pre_commit_runner(repo, env=None):
+    """Argv prefix to run `pre-commit` for a repo with `.pre-commit-config.yaml`, or None when unavailable."""
+    repo_path = pathlib.Path(repo)
+    if not (repo_path / PRE_COMMIT_CONFIG).is_file():
+        return None
+    for venv in gate_env.VENV_FOLDERS:
+        candidate = repo_path / venv / "bin" / "pre-commit"
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return [f"{venv}/bin/pre-commit"]
+    check_path = gate_env.check_env(repo_path, env).get("PATH")
+    if shutil.which("pre-commit", path=check_path):
+        return ["pre-commit"]
+    install_python = _hook_install_python(repo_path)
+    if install_python:
+        return [install_python, "-m", "pre_commit"]
+    return None

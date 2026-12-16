@@ -205,6 +205,7 @@ def run(
     setting_skipped=False,
     setting_on=False,
     targeted=False,
+    check_only=False,
 ):
     """Run the full check once. With `ci_run` (the caller's ruling that this CI run is the test gate) no command runs:
     lib/ci_run.py asks GitHub about the named run, the receipt row is satisfied only when the run is green on the
@@ -311,9 +312,11 @@ def run(
         # An exit 0 satisfies the receipt unless the runner's summary reports failures (a swallowed red suite) or the
         # run ran no test: the output says so and shows no passed test. A step or package that ran none beside tests
         # that passed keeps the receipt. No summary at all leaves the verdict to the exit code.
-        ran_no_test = verdict == check_output.NO_TESTS_RAN and passed_test_count(output) == 0
-        allows_check_only = not check_scope.runs_tests(check_command) if targeted else in_ci
-        allows_check_only = allows_check_only and check_scope.is_readable(check_command)
+        ran_no_test = not check_only and verdict == check_output.NO_TESTS_RAN and passed_test_count(output) == 0
+        allows_check_only = check_only or (
+            (not check_scope.runs_tests(check_command) if targeted else in_ci)
+            and check_scope.is_readable(check_command)
+        )
         result, result_tail = clean_exit_result(
             verdict, output, tail, bool(all_summaries), allows_check_only, ran_no_test
         )

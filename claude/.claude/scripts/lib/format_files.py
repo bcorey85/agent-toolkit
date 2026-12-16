@@ -632,6 +632,22 @@ def lint_problems(repo, paths):
     return problems
 
 
+def pre_commit_fallback_problems(repo, paths):
+    """Read-only lint plus `ruff format --check` fallback when `.pre-commit-config.yaml` exists without `pre-commit`."""
+    problems = lint_problems(repo, paths)
+    pre_commit = read_pre_commit_config(repo)
+    files = sort_files(repo, paths, include_python=True, pre_commit=pre_commit)
+    if not files.python or not repo_formats_with_ruff(repo, pre_commit):
+        return problems
+    format_files_list = ruff_targets(repo, files.python, pre_commit).format
+    ruff = ruff_binary(repo, pre_commit.ruff_revisions(), fix=False)
+    if not format_files_list or not ruff:
+        return problems
+    format_args = ruff_hook_args(pre_commit.ruff_hooks, (RUFF_FORMAT_HOOK_ID,), RUFF_FORMAT_SKIP_ARGS)
+    command = [ruff, "format", "--check", "--force-exclude", *format_args, *format_files_list]
+    return problems + lint_command_problem(command, repo)
+
+
 def turn_end_tool_configured(repo, name, *, on_read_error=False):
     if name == "prettier" and any((pathlib.Path(repo) / config).is_file() for config in TURN_END_PRETTIER_CONFIGS):
         return True
