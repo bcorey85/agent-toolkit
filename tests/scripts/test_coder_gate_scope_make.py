@@ -2,8 +2,11 @@
 
 import json
 import os
+import pathlib
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 from coder_gate_test_support import GATE_SCRIPT, CommandCheckScopeCase
@@ -362,6 +365,70 @@ class MakeAndHookScopeTests(CommandCheckScopeCase):
                 self.assertEqual("deny", decision["permissionDecision"])
                 self.assertIn(written_path, decision["permissionDecisionReason"])
                 self.assertIn("with Write or Edit", decision["permissionDecisionReason"])
+
+    def test_coder_intra_repo_mv_allowed_and_restricted(self):
+        subprocess.run(["git", "init", "-q", str(self.project)], check=True)
+        environment = {**os.environ, "CLAUDE_TOOLKIT_TELEMETRY": "0"}
+        (self.project / "src" / "sub").mkdir(parents=True, exist_ok=True)
+        (self.project / "src" / "app.py").write_text("app = 1\n")
+        (self.project / "src" / "safe.txt").write_text("safe\n")
+        (self.project / "src" / "sub" / ".env").write_text("SECRET=1\n")
+        (self.project / "tmp_claude").mkdir()
+        (self.project / "tmp_claude" / "settings.json").write_text("{}\n")
+        (self.project / ".claude").mkdir()
+        (self.project / ".env").symlink_to(self.project / "src" / "safe.txt")
+        outside = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside_file = outside / "payload.py"
+        outside_file.write_text("evil = 1\n")
+        link_to_outside = self.project / "src" / "escape_link.py"
+        link_to_outside.symlink_to(outside_file)
+
+        def run_hook(command, agent_type="coder"):
+            event = {"agent_type": agent_type, "cwd": str(self.project), "tool_input": {"command": command}}
+            done = subprocess.run(
+                [sys.executable, "-B", str(GATE_SCRIPT), "bash-hook"],
+                input=json.dumps(event),
+                env=environment,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            return done.stdout
+
+        for allowed in (
+            "mv src/app.py src/renamed.py",
+            "mv -t src/sub src/app.py",
+            "mv src/app.py .env.example",
+        ):
+            with self.subTest(allowed=allowed):
+                self.assertEqual("", run_hook(allowed, "coder"))
+                self.assertIn("deny", run_hook(allowed, "code-fork"))
+
+        for denied in (
+            f"mv {outside_file} src/app.py",
+            "mv src/escape_link.py src/renamed.py",
+            "mv src/nonexistent.py src/renamed.py",
+            'mv "$SRC" src/renamed.py',
+            "mv src/*.py src/sub/",
+            "mv src/app.py .env",
+            "mv src/app.py .env.local",
+            "mv src/app.py .mcp.json",
+            "mv src/app.py .claude/settings.json",
+            "mv src/app.py .claude/settings.local.json",
+            "mv src/app.py .git/hooks/pre-commit",
+            "mv src/app.py .git/config",
+            "mv -T tmp_claude .claude",
+            "mv tmp_claude sub/.claude",
+            f"env -C {outside} mv payload.py {self.project / 'src' / 'app.py'}",
+            "printf 'src/app.py\\n' | xargs -I{} mv {} src/renamed.py",
+            'f=src/sub/.env && mv "$f" .',
+        ):
+            with self.subTest(denied=denied):
+                out = run_hook(denied, "coder")
+                self.assertTrue(out, f"expected deny for {denied}")
+                decision = json.loads(out)["hookSpecificOutput"]
+                self.assertEqual("deny", decision["permissionDecision"])
 
 
 if __name__ == "__main__":

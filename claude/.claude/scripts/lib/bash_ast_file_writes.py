@@ -15,6 +15,7 @@ from bash_ast_walk import UNREAD_DIRECTORY
 from bash_ast_words import command_words as ast_command_words
 
 _HOME_PREFIXES = ("~/", "$HOME/", "${HOME}/")
+_INDIRECT_MV_WRAPPERS = frozenset({"sudo", "doas", "uv", "poetry", "pipenv"})
 _MAX_SCRIPT_BYTES = 512 * 1024
 _CONDITIONAL_KINDS = frozenset(
     {"if_statement", "case_statement", "for_statement", "c_style_for_statement", "while_statement", "until_statement"}
@@ -29,6 +30,11 @@ class FileWrite(typing.NamedTuple):
     raw_target: str
     directory: str
     source_name: str = ""
+    program: str = ""
+    source: str = ""
+    raw_source: str = ""
+    start: int = -1
+    direct: bool = False
 
 
 class _Heredoc(typing.NamedTuple):
@@ -59,20 +65,61 @@ class _WalkContext(typing.NamedTuple):
     inspect_script: object
 
 
-def resolve_write_path(target, raw_target, directory):
-    """The real absolute path of `target` in `directory`, or None when `raw_target` or a relative `directory` holds
-    an unread expansion."""
+def _joined_write_path(target, raw_target, directory):
     for prefix in _HOME_PREFIXES:
         if raw_target.startswith(prefix):
             rest = raw_target[len(prefix) :]
             if command_words.UNREAD_FOLDER.search(rest):
                 return None
-            return os.path.realpath(os.path.join(os.path.expanduser("~"), rest))
+            return os.path.join(os.path.expanduser("~"), rest)
     if command_words.UNREAD_FOLDER.search(raw_target):
         return None
     if not os.path.isabs(target) and UNREAD_DIRECTORY in directory:
         return None
-    return os.path.realpath(os.path.join(directory, target))
+    return os.path.join(directory, target)
+
+
+def resolve_write_path(target, raw_target, directory):
+    """The real absolute path of `target` in `directory`, or None when `raw_target` or a relative `directory` holds
+    an unread expansion."""
+    joined = _joined_write_path(target, raw_target, directory)
+    return os.path.realpath(joined) if joined is not None else None
+
+
+def resolve_parent_path(target, raw_target, directory):
+    """The absolute path of `target` in `directory` with symlinks resolved in parent folders only, keeping the leaf
+    entry name intact (so a symlink destination like `.env -> safe.txt` still reports `.env`)."""
+    joined = _joined_write_path(target, raw_target, directory)
+    if joined is None:
+        return None
+    if target.endswith("/"):
+        return os.path.realpath(joined)
+    norm = os.path.normpath(joined)
+    parent, leaf = os.path.split(norm)
+    if not leaf or leaf in (".", ".."):
+        return os.path.realpath(norm)
+    return os.path.join(os.path.realpath(parent), leaf)
+
+
+def resolved_write_target(write):
+    """The real destination path of `write` (putting a copy/move's `source_name` inside a folder target), or None."""
+    path = resolve_write_path(write.target, write.raw_target, write.directory)
+    if path is None or not write.source_name:
+        return path
+    if write.target.endswith("/") or os.path.isdir(path):
+        return os.path.join(path, write.source_name)
+    return path
+
+
+def resolved_write_parent_target(write):
+    """Like `resolved_write_target`, preserving a symlink destination leaf name instead of following it."""
+    parent_base = resolve_parent_path(write.target, write.raw_target, write.directory)
+    if parent_base is None or not write.source_name:
+        return parent_base
+    real_base = resolve_write_path(write.target, write.raw_target, write.directory)
+    if write.target.endswith("/") or (real_base is not None and os.path.isdir(real_base)):
+        return os.path.join(parent_base, write.source_name)
+    return parent_base
 
 
 def _dedupe(items):
@@ -407,6 +454,16 @@ def _python_writes(ctx, node_start, peeled, raw_operands, directory, values):
     return [FileWrite(path, path, directory) for path in written]
 
 
+def _is_direct_program(words, program):
+    word_list = list(words)
+    direct_peeled = launched_command.command_after_wrappers(word_list, peel_containers=False)
+    if not direct_peeled or os.path.basename(direct_peeled[0]) != program:
+        return False
+    if launched_command.wrapper_moves_directory(word_list):
+        return False
+    return not (_INDIRECT_MV_WRAPPERS & set(launched_command.wrapper_chain(word_list)[:-1]))
+
+
 def _command_writes(ctx, node_start, words, raw_words, directory, values):
     peeled = launched_command.command_after_wrappers(list(words))
     raw_peeled_operands = raw_words[len(words) - len(peeled[1:]) :] if peeled else ()
@@ -418,6 +475,7 @@ def _command_writes(ctx, node_start, words, raw_words, directory, values):
     if launched is None:
         return []
     program, operands = launched
+    direct = _is_direct_program(words, program)
     raw_operands = raw_words[len(words) - len(operands) :]
     writes = []
     for operand in command_file_writes.operand_writes(program, operands):
@@ -425,7 +483,13 @@ def _command_writes(ctx, node_start, words, raw_words, directory, values):
         target, raw_target = target[operand.prefix_length :], raw_target[operand.prefix_length :]
         if operand.into_folder and not target.endswith("/"):
             target, raw_target = target + "/", raw_target + "/"
-        writes.append(FileWrite(target, raw_target, directory, operand.source_name))
+        src = operands[operand.source_position] if operand.source_position is not None else ""
+        raw_src = (
+            raw_operands[operand.source_position]
+            if operand.source_position is not None and operand.source_position < len(raw_operands)
+            else src
+        )
+        writes.append(FileWrite(target, raw_target, directory, operand.source_name, program, src, raw_src, -1, direct))
     _update_program_files(ctx, node_start, program, operands, raw_operands, writes, directory, values)
     return writes
 
@@ -460,7 +524,7 @@ def ast_file_writes(command, start_dir=".", *, inspect_script=None):
             writes = [write] if write else []
         else:
             writes = _command_writes(ctx, node.start, words, raw_words, directory, values)
-        out.extend(_with_variables_read(write, values) for write in writes)
+        out.extend(_with_variables_read(write, values)._replace(start=node.start) for write in writes)
 
     walk_scoped(root, [start_dir], False, collect)
     return out
@@ -486,9 +550,27 @@ def _literal_assignments(node, parent_kind, out):
 
 
 def _with_variables_read(write, values):
-    # The write with each `$NAME`/`${NAME}` of its target replaced by the plain text the command set NAME to; the
-    # write as it is when any variable in the target has no such value.
+    # The write with each `$NAME`/`${NAME}` of its target and source replaced by the plain text the command set NAME
+    # to; the write as it is when any variable in it has no such value.
     target, raw_target = _expand_word(write.target, write.raw_target, values)
-    if target == write.target and raw_target == write.raw_target:
+    source, raw_source = _expand_word(write.source, write.raw_source, values) if write.source else ("", "")
+    source_name = (
+        os.path.basename(source.rstrip("/"))
+        if write.source_name and source and source != write.source
+        else write.source_name
+    )
+    if (
+        target == write.target
+        and raw_target == write.raw_target
+        and source == write.source
+        and raw_source == write.raw_source
+        and source_name == write.source_name
+    ):
         return write
-    return write._replace(target=target, raw_target=raw_target)
+    return write._replace(
+        target=target,
+        raw_target=raw_target,
+        source=source,
+        raw_source=raw_source,
+        source_name=source_name,
+    )

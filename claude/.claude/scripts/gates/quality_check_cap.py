@@ -56,11 +56,11 @@ import_guard.guard("quality-check-cap", __name__)
 import bash_ast
 import check_output
 import check_scope
+import check_tree_state
 import command_words
 import git_subcommand_options
 import hook_input
 import launched_command
-import reviewed_tree
 import script_utils
 from hook_input import EMPTY_INPUT, JqError, cksum, exit_code_in_error_text, jq_field, jq_get, truthy
 from memory_cap_scope import CHECK_LOG, LOG_REDIRECT, program_after_systemd_run
@@ -135,7 +135,7 @@ START_SUFFIX = ".start"
 START_PREFIX = "start "
 
 CheckStep = collections.namedtuple(
-    "CheckStep", "index norm run_file cwd in_repeat_loop output_saved output_cut redirect_files"
+    "CheckStep", "index norm run_file cwd in_repeat_loop output_saved output_cut redirect_files assignments words"
 )
 
 
@@ -209,24 +209,13 @@ def timed_git_output(cwd, *args):
     return script_utils.git_output(cwd, *args, timeout=GIT_TIMEOUT_SECONDS)
 
 
-def git_state_hash(cwd):
-    """HEAD and the tree fingerprint (lib/reviewed_tree.py): it changes when git (merge, pull, checkout, reset, rebase,
-    apply...) or any shell write changes the commit or tracked or untracked content. A repo with no commit yet is
-    fingerprinted against the empty tree; a failed HEAD lookup counts as no commit. None when cwd is not a repo or git
-    cannot name the empty tree; the callers fail open on None."""
-    top = script_utils.repo_root(cwd, timeout=GIT_TIMEOUT_SECONDS)
-    if top is None:
-        return None
+git_state_hash = check_tree_state.git_state_hash
 
-    found = reviewed_tree.fingerprint_base(top, timeout=GIT_TIMEOUT_SECONDS)
-    if found is None:
-        return None
 
-    head, base = found
-    try:
-        return head + ":" + reviewed_tree.tree_fingerprint(top, base=base, timeout=GIT_TIMEOUT_SECONDS)
-    except reviewed_tree.TreeFingerprintError:
-        return None
+def step_state_hash(check):
+    """Unified state hash for `check` (git tree hash in a repo, bounded directory hash outside a repo, plus any
+    referenced external or gitignored paths)."""
+    return check_tree_state.check_state_hash(check.cwd, check.assignments, check.words, check.redirect_files)
 
 
 def run_record_lines(run_file):
@@ -367,7 +356,7 @@ def record_runs(checks, parsed, succeeded, state_dir, has_formatter, failure_tex
             continue
 
         start_ns = take_run_start(check.run_file)
-        record = [git_state_hash(check.cwd) or ""]
+        record = [step_state_hash(check) or ""]
         if check.output_cut:
             record.append(CUT_MARK)
         if start_ns is not None and not has_formatter:
@@ -390,12 +379,12 @@ def changed_since_run(cwd, run_file):
     return any(name and newer(top + "/" + name, run_file) for name in listing.split("\x00"))
 
 
-def tree_changed_since_run(cwd, run_file):
-    """True when the run recorded a git state hash and the tree now differs from it, or git cannot say."""
-    recorded = recorded_git_state_hash(run_file)
+def tree_changed_since_run(check):
+    """True when the run recorded a state hash and the tree or referenced files now differ from it."""
+    recorded = recorded_git_state_hash(check.run_file)
     if not recorded:
         return False
-    return git_state_hash(cwd) != recorded
+    return step_state_hash(check) != recorded
 
 
 def first_command_words(statement):
@@ -554,21 +543,19 @@ def collect_command_steps(parsed, cwd, home, state_dir, agent_id):
                 output_saved,
                 output_cut,
                 redirect_files(statement, step_cwd),
+                tuple(assignments),
+                tuple(words),
             )
         )
     return checks, format_indexes
 
 
-def deny_if_cached(checks, state_dir, chain_text):
+def deny_if_cached(checks, state_dir, chain_text, allowed_indexes=()):
     for check in checks:
-        if check.in_repeat_loop:
+        if check.in_repeat_loop or check.index in allowed_indexes:
             continue
         ran_after_last_edit = ran_since_last_edit(check.run_file, state_dir + "/edits")
-        if (
-            not ran_after_last_edit
-            or changed_since_run(check.cwd, check.run_file)
-            or tree_changed_since_run(check.cwd, check.run_file)
-        ):
+        if not ran_after_last_edit or changed_since_run(check.cwd, check.run_file) or tree_changed_since_run(check):
             continue
 
         if not recorded_output_was_cut(check.run_file):
@@ -578,24 +565,52 @@ def deny_if_cached(checks, state_dir, chain_text):
         raise DenyError("[quality-check-cap] '" + check.norm + CUT_DENY_TEXT + chain_text)
 
 
-def check_pre_tool_use(checks, parsed, format_indexes, state_dir, skipped):
+def _has_in_scope_write(command, cwd, parsed, checks):
+    if not checks:
+        return False
+    indexed_writes = check_tree_state.statement_writes(command, cwd, parsed)
+    return any(
+        check_tree_state.check_follows_in_scope_write(
+            parsed, indexed_writes, check.index, check.cwd, check.assignments, check.words, check.redirect_files
+        )
+        for check in checks
+    )
+
+
+def _record_post_tool_use(event, root_json, command, cwd, parsed, checks, format_indexes, state_dir):
+    succeeded = event == "PostToolUse"
+    has_edit = bool(format_indexes) or (succeeded and _has_in_scope_write(command, cwd, parsed, checks))
+    if has_edit:
+        with contextlib.suppress(OSError):
+            touch(state_dir + "/edits")
+    failure_text = None if succeeded else jq_field(root_json, "error")
+    record_runs(checks, parsed, succeeded, state_dir, has_edit, failure_text)
+
+
+def check_follows_write(parsed, indexed_writes, format_indexes, check):
+    return follows_a_formatter(parsed, format_indexes, check.index) or check_tree_state.check_follows_in_scope_write(
+        parsed, indexed_writes, check.index, check.cwd, check.assignments, check.words, check.redirect_files
+    )
+
+
+def check_pre_tool_use(command, cwd, checks, parsed, format_indexes, state_dir, skipped):
     if skipped:
         clear_run_starts(checks)
         return
 
-    if format_indexes:
-        every_check_follows_a_formatter = all(
-            follows_a_formatter(parsed, format_indexes, check.index) for check in checks
-        )
-        if every_check_follows_a_formatter:
-            clear_run_starts(checks)
-            return
+    indexed_writes = check_tree_state.statement_writes(command, cwd, parsed) if checks else []
+    allowed_indexes = {
+        check.index for check in checks if check_follows_write(parsed, indexed_writes, format_indexes, check)
+    }
+    if checks and len(allowed_indexes) == len(checks):
+        clear_run_starts(checks)
+        return
 
     outer = [statement for statement in parsed.statements if bash_ast.is_outer(statement)]
     is_real_chain = any(bash_ast.list_operator(statement) in ("&&", "||", ";", "&") for statement in outer[1:])
     chain_text = CHAIN_DENY_TEXT if is_real_chain else ""
-    deny_if_cached(checks, state_dir, chain_text)
-    mark_run_starts(checks)
+    deny_if_cached(checks, state_dir, chain_text, allowed_indexes)
+    mark_run_starts([check for check in checks if check.index not in allowed_indexes])
 
 
 def run(raw, state):
@@ -640,15 +655,10 @@ def run(raw, state):
     checks, format_indexes = collect_command_steps(parsed, cwd, home, state_dir, agent_id)
 
     if event in ("PostToolUse", "PostToolUseFailure"):
-        succeeded = event == "PostToolUse"
-        if format_indexes:
-            with contextlib.suppress(OSError):
-                touch(state_dir + "/edits")
-        failure_text = None if succeeded else jq_field(root_json, "error")
-        record_runs(checks, parsed, succeeded, state_dir, bool(format_indexes), failure_text)
+        _record_post_tool_use(event, root_json, command, cwd, parsed, checks, format_indexes, state_dir)
         return
 
-    check_pre_tool_use(checks, parsed, format_indexes, state_dir, skipped)
+    check_pre_tool_use(command, cwd, checks, parsed, format_indexes, state_dir, skipped)
 
 
 def main():

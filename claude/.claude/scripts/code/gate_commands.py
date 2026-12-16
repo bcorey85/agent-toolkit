@@ -11,6 +11,7 @@ import sys
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "code")]
 import check_scope
+import django_manage
 import gate_env
 import memory_cap_scope
 import one_script_change
@@ -244,13 +245,11 @@ def listed_django_test(listed):
     return None
 
 
-def nearest_manage_script(repo_dir, python_paths):
-    # The repo-relative path of the manage.py nearest above the first Python path that has one, else None.
-    for path in python_paths:
-        manage_dir = nearest_directory_with(repo_dir, path, "manage.py")
-        if manage_dir is not None:
-            return (manage_dir / "manage.py").relative_to(repo_dir).as_posix()
-    return None
+wrapper_shell = django_manage.wrapper_shell
+is_python_manage_script = django_manage.is_python_manage_script
+subfolder_python_manage_scripts = django_manage.subfolder_python_manage_scripts
+manage_py_words = django_manage.manage_py_words
+nearest_manage_script = django_manage.nearest_manage_script
 
 
 def project_venv_runner(repo_dir):
@@ -285,23 +284,40 @@ def django_test_label(test_path, manage_dir):
     return ".".join(relative_path.with_suffix("").parts)
 
 
-def python_test_command(runner, test_paths, django_options, manage_script="manage.py"):
+def _join_shell_words(words):
+    parts = []
+    for word in words:
+        if ENV_ASSIGNMENT.match(word):
+            name, _, value = word.partition("=")
+            parts.append(f"{name}={shlex.quote(value)}")
+        else:
+            parts.append(shlex.quote(word))
+    return " ".join(parts)
+
+
+def python_test_command(runner, test_paths, django_options, manage_script="manage.py", repo_dir=None):
     # pytest on the changed test files, or, when django_options is a list, `<manage_script> test` on the dotted labels
     # of the ones under the manage script's folder, labels before options. A Django phase that names no test file
     # there gives no test command: `manage.py test` with no label runs the whole suite, which the gate blocks.
     if django_options is None:
         scope = " ".join(shlex.quote(p) for p in test_paths) or "{tests:.py}"
-        return f"{shlex.join([*runner, 'pytest'])} {scope}"
+        return f"{_join_shell_words([*runner, 'pytest'])} {scope}"
 
     manage_dir = pathlib.PurePosixPath(manage_script).parent
     labeled_paths = [path for path in test_paths if pathlib.PurePosixPath(path).is_relative_to(manage_dir)]
     if not labeled_paths:
         return None
 
-    python_words = runner[:-1] if runner[-1:] == ["-m"] else [*runner, "python"]
+    if repo_dir is not None:
+        manage_words = manage_py_words(repo_dir, runner, manage_script)
+        if manage_words is None:
+            return None
+    else:
+        python_words = runner[:-1] if runner[-1:] == ["-m"] else [*runner, "python"]
+        manage_words = [*python_words, manage_script]
     labels = [django_test_label(path, manage_dir) for path in labeled_paths]
     prompt_options = [] if NO_INPUT_OPTIONS & set(django_options) else ["--noinput"]
-    return shlex.join([*python_words, manage_script, "test", *labels, *django_options, *prompt_options])
+    return _join_shell_words([*manage_words, "test", *labels, *django_options, *prompt_options])
 
 
 def ruff_check_command(repo_dir, runner):
@@ -355,7 +371,8 @@ def python_commands(
 
     django_options = None
     if listed_django:
-        listed_runner, django_options, manage_script = listed_django
+        listed_runner, django_options, listed_manage = listed_django
+        manage_script = django_manage.resolve_listed_manage(repo_dir, listed_manage, manage_script)
     elif not phase_lists_pytest and manage_script:
         manage_dir = (repo_dir / manage_script).parent
         if not pytest_config.has_django_settings(repo_dir) and not pytest_config.has_django_settings(manage_dir):
@@ -374,7 +391,7 @@ def python_commands(
 
     discovers_django_tests = django_options is not None
     test_paths = [p for p in python_paths if is_runnable_test_file(p, discovers_django_tests=discovers_django_tests)]
-    test_command = python_test_command(runner, test_paths, django_options, manage_script)
+    test_command = python_test_command(runner, test_paths, django_options, manage_script, repo_dir=repo_dir)
     if test_command:
         commands.append(test_command)
     return commands
@@ -561,8 +578,9 @@ def derive_gate_commands_for(repo_dir, paths, listed, env=None, *, include_chang
         if package_dir is not None:
             by_package.setdefault(package_dir, []).append(path)
 
+    python_paths = [path for path in paths if path.endswith(".py")]
     listed_tests = [
-        command
+        django_manage.resolved_listed_manage_command(repo_dir, command, python_paths)
         for command in listed
         if takes_listed_test_command(command, repo_dir)
         and (not include_changed_tests or not memory_cap_scope.whole_verification_command(command, str(repo_dir)))
