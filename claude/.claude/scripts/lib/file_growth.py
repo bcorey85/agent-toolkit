@@ -57,6 +57,8 @@ def _flag_growth(repo_dir, path, *, growth, fixes, moved_out=0):
     finding = CollapseFinding(
         path=path, net_growth=growth + moved_out, line_count=len(text.splitlines()) + moved_out, fix_commits=fixes
     )
+    if finding.net_growth < 0:
+        return None
     return finding if finding.oversized or finding.churned else None
 
 
