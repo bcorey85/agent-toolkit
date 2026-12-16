@@ -6,6 +6,7 @@ description: "Report lane_reports_to in plan_check.py owner JSON and append the 
 generated: {"by": "antigravity/gemini-4-neon", "at": "2026-12-15T23:39:53-06:00"}
 seq: 10
 origin: "work-count"
+asked: "2026-12-16: the user told the orchestrating session to merge every non-bench queue item, these fixes included, for the morning toolkit release."
 kind: "fix"
 components: ["script/plan-format"]
 evidence: ["tests"]

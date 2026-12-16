@@ -6,6 +6,7 @@ description: "Refuse to tick a /close-branch phase until a current close-recap.m
 generated: {"by": "antigravity/gemini-4-neon", "at": "2026-12-15T23:38:34-06:00"}
 seq: 7
 origin: "work-count"
+asked: "2026-12-16: the user told the orchestrating session to merge every non-bench queue item, these fixes included, for the morning toolkit release."
 kind: "fix"
 components: ["script/plan-edit", "script/phase-start", "skill/close-branch"]
 evidence: ["tests"]

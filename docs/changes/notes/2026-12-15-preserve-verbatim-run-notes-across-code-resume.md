@@ -6,6 +6,7 @@ description: "Invalidate stale start records and older run notes on /code resume
 generated: {"by": "antigravity/gemini-4-neon", "at": "2026-12-15T23:39:05-06:00"}
 seq: 8
 origin: "work-count"
+asked: "2026-12-16: the user told the orchestrating session to merge every non-bench queue item, these fixes included, for the morning toolkit release."
 kind: "fix"
 components: ["script/phase-start", "skill/code"]
 evidence: ["tests"]

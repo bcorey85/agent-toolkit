@@ -6,6 +6,7 @@ description: "Check lane reports_to on /code resume, refuse stale stop.md files 
 generated: {"by": "antigravity/gemini-4-neon", "at": "2026-12-15T23:39:29-06:00"}
 seq: 9
 origin: "work-count"
+asked: "2026-12-16: the user told the orchestrating session to merge every non-bench queue item, these fixes included, for the morning toolkit release."
 kind: "fix"
 components: ["script/phase-start", "script/code-relay", "skill/code"]
 evidence: ["tests"]
