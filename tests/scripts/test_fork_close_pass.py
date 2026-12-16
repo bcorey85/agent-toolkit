@@ -9,6 +9,7 @@ real resumes: the fork's own transcript has no Skill call, and the tick is a cod
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -490,6 +491,94 @@ class ForkClosePassTests(unittest.TestCase):
         for name, run in (("SubagentStop", self.at_stop), ("SubagentHandback", self.at_handback)):
             reason, _stderr = run()
             self.assertIn(f"{self.plan}:99 sentinel box", reason, name)
+
+    def test_resumed_close_pass_with_prior_branch_exit_credit_passes_until_code_changes_or_box_opens(self):
+        sys.path.insert(0, str(toolkit_paths.LIB_DIR))
+        import review_credit
+
+        gate_dir = self.home / "gate"
+        git_env = {
+            **self.env,
+            "REVIEW_GATE_DIR": str(gate_dir),
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@example.com",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@example.com",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_SYSTEM": os.devnull,
+        }
+        self.env["REVIEW_GATE_DIR"] = str(gate_dir)
+        (self.root / ".gitignore").write_text("home/\nsubagents/\n")
+        (self.root / "app.py").write_text("value = 0\n")
+        for args in (
+            ("init", "-q", "-b", "master"),
+            ("add", ".gitignore", "app.py"),
+            ("commit", "-qm", "base"),
+            ("checkout", "-q", "-b", "feature/work"),
+        ):
+            subprocess.run(["git", *args], cwd=self.root, env=git_env, check=True, capture_output=True)
+
+        (self.root / "app.py").write_text("value = 1\n")
+        with mock.patch.dict(os.environ, git_env):
+            branch_review = {"scope": "branch-exit", "reviewers": ["code-reviewer"]}
+            written = review_credit.write_credit(self.root, target=None, by_label=True, review=branch_review)
+            self.assertIsNotNone(written)
+
+        self.write_plan(status="x", boxes=TICKED_BOXES)
+        self.write_coder(tick_edit(self.plan))
+        self.write_fork()
+
+        self.assert_both_pass()
+
+        self.write_plan(status="x", boxes=OPEN_BOXES)
+        self.assert_both_block("criteria boxes still open", "`lint` passes")
+
+        self.write_plan(status="x", boxes=TICKED_BOXES)
+        (self.root / "app.py").write_text("value = 2\n")
+        self.assert_both_block("never ran /close-branch")
+
+        (self.root / "app.py").write_text("value = 1\n")
+        (gate_dir / "credits.json").unlink()
+        with mock.patch.dict(os.environ, git_env):
+            phase_review = {"scope": "phase", "reviewers": ["test-reviewer"]}
+            written = review_credit.write_credit(self.root, target=None, by_label=True, review=phase_review)
+            self.assertIsNotNone(written)
+        self.assert_both_block("never ran /close-branch")
+
+    def test_credit_lookup_error_fails_closed_on_both_gates(self):
+        scripts = self.root / "scripts"
+        shutil.copytree(toolkit_paths.GATES_DIR.parent, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+        credit_copy = scripts / "lib" / "review_credit.py"
+        broken_credit = (
+            '\n\ndef matching_branch_exit_credit(*_args, **_kwargs):\n    raise RuntimeError("credit store broken")\n'
+        )
+        credit_copy.write_text(credit_copy.read_text(encoding="utf-8") + broken_credit, encoding="utf-8")
+        self.stop_gate = scripts / "gates" / "turn_end_gate.py"
+        self.handback_gate = scripts / "code" / "coder_gate.py"
+
+        git_env = {
+            **self.env,
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@example.com",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@example.com",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_SYSTEM": os.devnull,
+        }
+        (self.root / ".gitignore").write_text("home/\nsubagents/\nscripts/\n")
+        for args in (("init", "-q", "-b", "master"), ("add", ".gitignore"), ("commit", "-qm", "base")):
+            subprocess.run(["git", *args], cwd=self.root, env=git_env, check=True, capture_output=True)
+
+        self.write_plan(status="x", boxes=TICKED_BOXES)
+        self.write_coder(tick_edit(self.plan))
+        self.write_fork()
+
+        for name, run in (("SubagentStop", self.at_stop), ("SubagentHandback", self.at_handback)):
+            reason, stderr = run()
+            self.assertIsNotNone(reason, f"{name} failed open on credit lookup error")
+            self.assertIn("never ran /close-branch", reason, name)
+            self.assertIn("fork-close-pass: credit check failed", stderr, name)
+            self.assertIn("RuntimeError: credit store broken", stderr, name)
 
 
 if __name__ == "__main__":

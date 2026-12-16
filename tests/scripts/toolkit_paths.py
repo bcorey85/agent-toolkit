@@ -87,6 +87,7 @@ CODER_GATE_LIB_MODULES = (
     "full_check_receipt.py",
     "reviewed_tree.py",
     "review_credit.py",
+    "review_scope_names.py",
     "file_lock.py",
     "git_raw_diff.py",
     "pytest_config.py",
