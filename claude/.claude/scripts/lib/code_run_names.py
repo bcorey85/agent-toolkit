@@ -4,6 +4,7 @@ Imports nothing. Owner of these names. Import them; never write a second copy.""
 
 # The /code run folder under the git dir: `git rev-parse --git-path code-phase`.
 RUN_FOLDER_NAME = "code-phase"
+PHASE_BASE_FILE = "phase-base"
 HANDOFF_FILE = "handoff.txt"
 PREVIOUS_HANDOFF_FILE = "handoff.prev.txt"
 SCOPE_FILE = "review-scope.json"

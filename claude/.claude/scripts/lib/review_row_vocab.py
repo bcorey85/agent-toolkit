@@ -48,10 +48,15 @@ RULE_LEVELS = {"M": MUST_FIX, "S": SHOULD_FIX, "N": NIT}
 
 
 @functools.cache
-def defined_rules(source):
+def rule_text(source):
     path = PACKS_DIR.parent / "severity-core.md" if source == CORE_SOURCE else PACKS_DIR / f"{source}.md"
+    return path.read_text(encoding="utf-8")
+
+
+@functools.cache
+def defined_rules(source):
     pattern = rf"^- ({re.escape(source)}:\S+) "
-    return re.findall(pattern, path.read_text(encoding="utf-8"), re.MULTILINE)
+    return re.findall(pattern, rule_text(source), re.MULTILINE)
 
 
 def defined_rule_level(rule_id):
@@ -151,15 +156,21 @@ def validate_routes(findings):
 def check_labels(words):
     """Check a single dispatch before the live loop merges, filters or reroutes its findings."""
     parser = argparse.ArgumentParser(prog="review_row_vocab.py check-labels")
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--rules", choices=RULE_SOURCES, help="show core and the named severity pack")
+    mode.add_argument(
         "--finding",
         nargs=3,
         action="append",
-        required=True,
         metavar=("SEVERITY", "RULE_ID", "CLASS"),
         help="one per finding; CLASS: " + ", ".join(FINDING_CLASSES),
     )
     args = parser.parse_args(words)
+    if args.rules:
+        print(rule_text(CORE_SOURCE))
+        if args.rules != CORE_SOURCE:
+            print(rule_text(args.rules))
+        return 0
     findings = []
     try:
         for index, (severity, rule_id, category) in enumerate(args.finding):

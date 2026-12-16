@@ -400,16 +400,16 @@ def state_review(state_path):
     return {"scope": state.get("review_scope"), "reviewers": state.get("reviewers_run", [])}
 
 
-def record_review_credit(action, repo, base_ref, harness, criteria_run=False, review=None):
-    """'recorded', or the reason no credit was recorded. `base_ref` is the base the review measured from."""
+def record_review_credit(action, repo, base_ref, harness, criteria=None, review=None):
+    """Never reuse an earlier verdict if this attempt failed before publishing one."""
+    if criteria and criteria.get("error"):
+        return "criteria verification failed"
+    criteria_run = criteria is not None
     refusal = credit_refusal(action, repo, criteria_run, base_ref)
     if refusal:
         return refusal
-    credit_args = {"base_ref": base_ref, "target": None, "review": review}
-    credit_args["by"] = os.environ.get("CLAUDE_CODE_SESSION_ID") or f"review-driver/{harness}"
-    if review_credit.write_credit(repo, **credit_args) is None:
-        return loop_credit.NO_WRITE_TEXT
-    return CREDIT_RECORDED
+    by = os.environ.get("CLAUDE_CODE_SESSION_ID") or f"review-driver/{harness}"
+    return loop_credit.write_verified_credit(repo, base_ref, by, criteria_run, review)
 
 
 def moved_credit_paths(repo, saved_tree, now_tree):
@@ -800,7 +800,7 @@ def main(argv=None):
             repo,
             reviewed_base,
             args.harness,
-            criteria is not None,
+            payload.get("criteria"),
             review,
         )
     print(json.dumps(payload, indent=2))

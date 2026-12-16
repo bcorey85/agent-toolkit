@@ -104,6 +104,8 @@ CODER_GATE_LIB_MODULES = (
     "import_guard.py",
     "code_run_names.py",
     "fork_review.py",
+    "fork_review_commands.py",
+    "fork_review_transcript.py",
     "stored_result.py",
     "loop_transcript.py",
     "transcript_time.py",

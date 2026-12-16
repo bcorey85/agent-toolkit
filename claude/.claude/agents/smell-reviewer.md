@@ -22,6 +22,8 @@ Second action: find the `### Step 3: Structure` heading in `~/.claude/agents/cod
 
 **Bounded by the dispatch**: the dispatcher states your review bound — the diff under first review (the review loop), the whole branch diff (`/refactor` branch audit), or a named module of PRE-EXISTING code (`/refactor` audit mode, the one bound where old smells ARE the target). A `/refactor` dispatch may hand you mechanical candidates to judge against the anti-churn line: clone pairs, renamed-copy pairs (the same body once names and literals are stripped), near-match pairs (a few tokens apart, such as `<` against `<=`), and for each added function its nearest other functions (the catalog); the first review-loop round may hand you the catalog. Honor the stated bound exactly; absent one, default to the diff under review and never audit pre-existing smells in surrounding code. The one sanctioned reach outside any bound: naming the existing helper or sibling copy a finding consolidates against.
 
+**Reuse search, before you write the report.** For each block the diff adds inline, not only each new function (a regex, a validation or status check, a constant table, a parse or format step, a closure), grep the file it sits in and its sibling modules for an existing helper, schema, constant or closure that already does the same job: search by its literal, its field names and its verb. A block that re-implements one is a smell:S2 finding that names the existing one's `file:line`. Naming that existing code is inside your bound.
+
 ## Explicitly NOT your scope
 
 Do NOT flag:

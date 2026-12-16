@@ -23,6 +23,33 @@ def is_code_skill(skill):
     return isinstance(skill, str) and skill in CODE_SKILLS
 
 
+class OperandPosition(NamedTuple):
+    resume: bool
+    index: int | None
+
+
+def find_operand(words):
+    """Whether a `resume` word leads the words, and the index of the first operand after the `+` words and that
+    `resume`; None when there is no operand."""
+    resume = False
+    for index, word in enumerate(words):
+        if word.startswith("+"):
+            continue
+        if word == RESUME_WORD and not resume:
+            resume = True
+            continue
+        return OperandPosition(resume, index)
+    return OperandPosition(resume, None)
+
+
+def plan_operand(operand):
+    """The operand without its trailing dots when it names a plan file, else None."""
+    stripped = operand.rstrip(".")
+    if stripped.endswith(PLAN_SUFFIX):
+        return stripped
+    return None
+
+
 class LaunchArgs(NamedTuple):
     resume: bool
     plan: str | None = None
@@ -33,19 +60,15 @@ def parse_launch_args(args, cwd):
     """Read the optional resume prefix, modifiers and first operand of a code Skill call."""
     if not isinstance(args, str):
         return LaunchArgs(False)
-    resume = False
-    for word in args.split():
-        if word.startswith("+"):
-            continue
-        if word == RESUME_WORD and not resume:
-            resume = True
-            continue
-        break
-    else:
-        return LaunchArgs(resume)
+    words = args.split()
+    operand = find_operand(words)
+    if operand.index is None:
+        return LaunchArgs(operand.resume)
 
-    plan_word = word.rstrip(".")
-    if not plan_word.endswith(PLAN_SUFFIX):
+    resume = operand.resume
+    word = words[operand.index]
+    plan_word = plan_operand(word)
+    if plan_word is None:
         return LaunchArgs(resume, explicit_checkout=resume and os.path.isabs(word))
 
     expanded = os.path.expanduser(plan_word)
@@ -61,20 +84,37 @@ def plan_path(args, cwd):
     return parse_launch_args(args, cwd).plan
 
 
-def launched_plans(mapped):
-    """{Skill tool_use id: plan path} for each `code` Skill call of the transcript whose args name a plan."""
-    plans = {}
-    for found in transcript_lines.records_forward(mapped, b'"Skill"'):
+class CodeSkillCall(NamedTuple):
+    found: object
+    block: dict
+    tool_input: dict
+
+
+def code_skill_calls(found_records, newest_first=False):
+    """A CodeSkillCall for each `code` Skill tool_use of the assistant records, in block order within a record
+    (reversed when `newest_first`)."""
+    for found in found_records:
         record = found.record
         if record.get("type") != "assistant":
             continue
-        for block in record_blocks(record, "tool_use"):
+        blocks = record_blocks(record, "tool_use")
+        if newest_first:
+            blocks = reversed(blocks)
+        for block in blocks:
             tool_input = block_input(block)
             if block.get("name") != "Skill" or not is_code_skill(tool_input.get("skill")):
                 continue
-            plan = plan_path(tool_input.get("args"), record.get("cwd"))
-            if plan is not None:
-                plans[block.get("id")] = plan
+            yield CodeSkillCall(found, block, tool_input)
+
+
+def launched_plans(mapped):
+    """{Skill tool_use id: plan path} for each `code` Skill call of the transcript whose args name a plan."""
+    plans = {}
+    found_records = transcript_lines.records_forward(mapped, b'"Skill"')
+    for call in code_skill_calls(found_records):
+        plan = plan_path(call.tool_input.get("args"), call.found.record.get("cwd"))
+        if plan is not None:
+            plans[call.block.get("id")] = plan
     return plans
 
 

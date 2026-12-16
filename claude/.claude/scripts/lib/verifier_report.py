@@ -2,10 +2,11 @@
 
 import re
 
+from markdown_spans import unwrap_leading_span
+from plan_format import AC_REFERENCE
 from review_row_vocab import LEVEL_KEY, RULE_ID_KEY
 
-NO_CRITERION = "no-criterion"
-VERDICTS = ("done", "partial", "missing", "failed-check", "needs-manual", "overridden", NO_CRITERION)
+VERDICTS = ("done", "partial", "missing", "failed-check", "needs-manual", "overridden")
 VERDICT_SEVERITY = {
     "missing": 6,
     "failed-check": 5,
@@ -13,15 +14,15 @@ VERDICT_SEVERITY = {
     "needs-manual": 3,
     "overridden": 2,
     "done": 1,
-    NO_CRITERION: 0,
 }
 VERDICT_HEAD = re.compile(r"^[\s*_`]*(" + "|".join(map(re.escape, VERDICTS)) + r")\b(.*)$", re.I)
 NO_SIGNOFF = re.compile(r"\b(?:no\s+sign-?off|unsigned|none|missing)\b", re.I)
 FILE_LINE_REF = re.compile(r"`?([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+\.[A-Za-z0-9]+):(\d+)(?:-\d+)?`?")
 TABLE_SEP = re.compile(r"^\|?(?:\s*:?-{2,}:?\s*\|)+\s*$")
 HEADING = re.compile(r"^\s*#{2,4}\s+(.+?)\s*$")
-SPLIT_LABEL = re.compile(r"^([\s*_`]*)(Ticket\s*#\d+|AC\d+|Comment\s*#\d+)([a-z])(?=\b|[:.\s\)\]-])", re.I)
-AC_BULLET = re.compile(r"^\s*(?:[-*]\s+)?[\*_`]*(AC\d+)[\*_`]*\s*[:\-\u2014]\s*(.+)$")
+SPLIT_LABEL = re.compile(r"^([\s*_`]*)(Ticket\s*#\d+|AC\d+)([a-z])(?=\b|[:.\s\)\]-])", re.I)
+AC_BULLET = re.compile(r"^\s*(?:[-*]\s+)?[*_`]*([^*_`:\s\-\u2014]+)[*_`]*\s*[:\-\u2014]\s*(.+)$")
+NO_REPORTED_EVIDENCE = "_no_reported_evidence"
 FAILED_AUTO = re.compile(r"^\s*[-*]\s+automated:\s*`([^`]+)`\s*(?:\u2192|->)\s*\u2717\s*(.*)$", re.I)
 NA_MARKER = re.compile(r"\bN/A\s*(?:\u2014|--|-)\s*no\s+criteria\s+in\s+scope\b", re.I)
 
@@ -86,13 +87,24 @@ def _parse_verdict_table(lines):
     return rows
 
 
-def _parse_ac_section(lines, covered_ids):
+def _ac_bullet(line, declared_ids):
+    bullet = AC_BULLET.match(line)
+    if not bullet:
+        return None
+    ac_id = bullet.group(1)
+    reference = AC_REFERENCE.fullmatch(ac_id)
+    if not reference or (not reference["number"].isdigit() and ac_id not in declared_ids):
+        return None
+    return ac_id, bullet.group(2).strip()
+
+
+def _parse_ac_section(lines, covered_ids, declared_ids):
     rows = []
     for _line_no, line in _section_lines(lines, "acceptance criteria"):
-        match = AC_BULLET.match(line)
-        if not match:
+        bullet = _ac_bullet(line, declared_ids)
+        if not bullet:
             continue
-        ac_id, body = match.group(1), match.group(2).strip()
+        ac_id, body = bullet
         if ac_id in covered_ids:
             continue
         lower = body.lower()
@@ -143,6 +155,8 @@ def _merge_split_rows(group, base_label):
         "line": line_num,
         "evidence": "; ".join(evidences),
     }
+    if merged["evidence"].strip() and not any(evidence.strip() for evidence in evidences):
+        merged[NO_REPORTED_EVIDENCE] = True
     for key in (LEVEL_KEY, RULE_ID_KEY):
         if worst.get(key):
             merged[key] = worst[key]
@@ -151,12 +165,17 @@ def _merge_split_rows(group, base_label):
     return merged
 
 
-def collapse_split_labels(rows):
+def collapse_split_labels(rows, declared_ids):
+    """Collapse report-created splits, but keep criterion IDs declared by the criteria file."""
     buckets = {}
     order = []
     for row in rows:
         match = SPLIT_LABEL.match(row["item"])
         if not match:
+            order.append(("single", row))
+            continue
+        split_id = match.group(2) + match.group(3)
+        if AC_REFERENCE.fullmatch(split_id) and split_id in declared_ids:
             order.append(("single", row))
             continue
         base_label = re.sub(r"\s+", " ", match.group(2).strip())
@@ -176,15 +195,28 @@ def collapse_split_labels(rows):
     return collapsed
 
 
-def parse_report_rows(text):
+def _table_ac_ids(rows, declared_ids):
+    items = " ".join(row["item"] for row in rows)
+    covered = {
+        f"AC{reference['number']}" for reference in AC_REFERENCE.finditer(items) if reference["number"].isdigit()
+    }
+    for row in rows:
+        item = unwrap_leading_span(row["item"]).lstrip(" *_`")
+        reference = AC_REFERENCE.match(item)
+        if reference and not reference["number"].isdigit() and reference.group() in declared_ids:
+            covered.add(reference.group())
+    return covered
+
+
+def parse_report_rows(text, declared_ids):
     """Parse a plan-verifier markdown report into verdict rows. Raises ValueError on unparseable verdicts
     or when a non-N/A report contains no verdict rows."""
     lines = text.splitlines()
     rows = _parse_verdict_table(lines)
-    covered_ids = set(re.findall(r"\bAC\d+\b", " ".join(r["item"] for r in rows)))
-    rows += _parse_ac_section(lines, covered_ids)
+    covered_ids = _table_ac_ids(rows, declared_ids)
+    rows += _parse_ac_section(lines, covered_ids, declared_ids)
     rows += _parse_failed_checks(lines)
-    rows = collapse_split_labels(rows)
+    rows = collapse_split_labels(rows, declared_ids)
     if not rows and NA_MARKER.search(text):
         return []
     if not rows:

@@ -13,6 +13,9 @@ CODE_DIR = pathlib.Path(os.environ.get("CODE_SCRIPT_DIR") or toolkit_paths.CODE_
 PLAN_EDIT = CODE_DIR / "plan_edit.py"
 CODE_RELAY = CODE_DIR / "code_relay.py"
 sys.path.insert(0, str(CODE_DIR.parent / "lib"))
+sys.path.insert(0, str(CODE_DIR.parent / "review"))
+import base_failure_run  # noqa: E402
+import full_check_base  # noqa: E402
 import review_credit  # noqa: E402
 
 GIT_ENV = {
@@ -61,9 +64,9 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
             check=False,
         )
 
-    def _start_phase(self, plan):
+    def _start_phase(self, plan, *extra_files):
         subprocess.run(["git", "init", "-q"], cwd=self.root, env=self.env, check=True)
-        subprocess.run(["git", "add", plan.name], cwd=self.root, env=self.env, check=True)
+        subprocess.run(["git", "add", plan.name, *extra_files], cwd=self.root, env=self.env, check=True)
         subprocess.run(["git", "commit", "-qm", "plan"], cwd=self.root, env=self.env, check=True)
         started = self._run(CODE_DIR / "phase_start.py", "--phase", str(plan), "1")
         self.assertEqual(started.returncode, 0, started.stderr)
@@ -161,6 +164,62 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         self.assertEqual(tick.returncode, 0, tick.stdout + tick.stderr)
         self.assertFalse((self.root / ".git/full-check/receipts.jsonl").exists())
 
+    def test_tick_accepts_phase_whose_only_test_failure_already_fails_on_base(self):
+        plan = self.root / "spec.md"
+        verification = "Do setup.\n\n#### Automated Verification\n\n- [ ] `python3 -m unittest test_app`\n"
+        plan.write_text(SAMPLE_PLAN.replace("Do setup.\n", verification))
+        (self.root / ".gitignore").write_text("__pycache__/\n")
+        test_file = self.root / "test_app.py"
+        failing_test = (
+            "import unittest\n\n\nclass AppTest(unittest.TestCase):\n"
+            "    def test_value(self):\n        self.assertEqual(1, 2)\n"
+        )
+        test_file.write_text(failing_test)
+        base = self._start_phase(plan, ".gitignore", test_file.name)
+        added_test = "    def test_added(self):\n        self.assertTrue(True)\n\n"
+        test_file.write_text(failing_test.replace("    def test_value", added_test + "    def test_value"))
+
+        checked = self._run(
+            CODE_DIR.parent / "review/full_check.py",
+            str(self.root),
+            "--targeted",
+            "--base",
+            base,
+            "--plan",
+            str(plan),
+            "--phase",
+            "1",
+            "--log",
+            str(self.root / ".git/targeted.log"),
+        )
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+        marked = self._run(
+            CODE_DIR.parent / "review/loop_credit.py",
+            "record-phase",
+            str(self.root),
+            "--base",
+            base,
+            "--plan",
+            str(plan),
+            "--phase",
+            "1",
+            "--reason",
+            "no_actionable_findings",
+        )
+        self.assertEqual(marked.returncode, 0, marked.stdout + marked.stderr)
+        tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
+        self.assertEqual(tick.returncode, 0, tick.stdout + tick.stderr)
+        self.assertIn("- [x] Phase 1", plan.read_text())
+        worktrees = subprocess.run(
+            ["git", "worktree", "list", "--porcelain"],
+            cwd=self.root,
+            env=self.env,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotIn(".git/full-check/base-run/", worktrees.stdout)
+
     def test_plan_edit_adds_deviation_ticks_phase_and_refuses_bad_edits(self):
         plan = self.root / "spec.md"
         plan.write_text(SAMPLE_PLAN)
@@ -227,6 +286,57 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         relayed = self._run(CODE_RELAY, cwd=repo)
         self.assertEqual(relayed.returncode, 0, relayed.stderr)
         self.assertIn("4 applied, 3 skipped, 0 open", relayed.stdout)
+
+
+class BaseFailureStoreKeyTests(unittest.TestCase):
+    COMMAND = "python3 -m unittest test_app"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = pathlib.Path(tmp.name) / "repo"
+        self.repo.mkdir()
+        git_env = {**os.environ, **GIT_ENV}
+        for args in (("init", "-q"), ("commit", "-q", "--allow-empty", "-m", "base")):
+            subprocess.run(["git", *args], cwd=self.repo, env=git_env, check=True, capture_output=True)
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=self.repo, env=git_env, check=True, capture_output=True, text=True
+        )
+        self.base = head.stdout.strip()
+        self.calls = 0
+
+    def run_fn(self, worktree, command, log_file, timeout, env=None, base=None, targeted=False):
+        self.calls += 1
+        return full_check_base.NOT_RUN_TIMEOUT, "", ""
+
+    def ask(self, env):
+        return base_failure_run.base_blocks(self.repo, self.base, self.COMMAND, env, 60, self.run_fn)
+
+    def test_same_environment_reuses_the_base_run(self):
+        env = {"PLUGINS": "off"}
+        self.ask(env)
+        self.ask(dict(env))
+        self.assertEqual(self.calls, 1)
+
+    def test_other_environment_gets_a_fresh_base_run(self):
+        self.ask({"PLUGINS": "off"})
+        self.ask({"PLUGINS": "on"})
+        self.assertEqual(self.calls, 2)
+
+    def test_row_without_env_digest_is_not_reused(self):
+        self.ask({"PLUGINS": "off"})
+        store = base_failure_run.store_path(self.repo)
+        row = json.loads(store.read_text())
+        del row["env_digest"]
+        store.write_text(json.dumps(row) + "\n")
+        self.ask({"PLUGINS": "off"})
+        self.assertEqual(self.calls, 2)
+
+    def test_volatile_variable_does_not_change_the_digest(self):
+        first = base_failure_run.env_digest({"PLUGINS": "off", "PWD": "/a", "TMUX_PANE": "%1"})
+        second = base_failure_run.env_digest({"PLUGINS": "off", "PWD": "/b", "TMUX_PANE": "%9"})
+        self.assertEqual(first, second)
+        self.assertNotEqual(first, base_failure_run.env_digest({"PLUGINS": "on", "PWD": "/a"}))
 
 
 if __name__ == "__main__":

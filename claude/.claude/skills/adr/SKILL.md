@@ -10,7 +10,9 @@ Covers `/eng-spec` features and small changes with a real decision but no spec.
 
 ## Gate: is there a decision here?
 
-An ADR records a decision with alternatives — name one a reasonable engineer might have picked, or stop. No-decision ADRs bury the load-bearing ones.
+An ADR records a decision with alternatives — name one a reasonable engineer might have picked. No-decision ADRs bury the load-bearing ones.
+
+When there is no real decision (or the repo forbids `docs/decisions/`), skip drafting an ADR and still delete the plan folder when one exists (unless the user asked to keep it): resolve its absolute path with `bash ~/.claude/scripts/tools/resolve-task-dir.sh "$ARGUMENTS"` and run `python3 ~/.claude/skills/adr/scripts/adr_flow.py finish --no-adr --task-dir <absolute task dir>`, then stop.
 
 ## Sources (best-first)
 
@@ -22,7 +24,7 @@ An ADR records a decision with alternatives — name one a reasonable engineer m
 
 ## Process
 
-1. Apply the gate above. If it stops, stop — no script call.
+1. Apply the gate above. If no ADR is needed, run the no-ADR plan-folder delete above (when a plan folder exists) and stop.
 2. Run `python3 ~/.claude/skills/adr/scripts/adr_flow.py prep "$ARGUMENTS"`. One call resolves the task dir (via `resolve-task-dir.sh`) and prints the ticket key, the absolute target path `docs/decisions/<KEY>-<slug>.md` with any COLLISION flagged, the PR url or `(pending)` (no PR found), the ticket URL, the absolute task dir, the path and line count of each source (or the legacy plan, the old-style plan dir, `no spec`, or the ambiguous matches with a rerun command), and the ADR template. It never prints source bodies. Follow the template in full — structure, section line caps, skimmability, mutation discipline. On `AMBIGUOUS` or `COLLISION`, ask the user. On `not a task dir`, ask the user for the right path. On `prep takes one path or ticket key`, ask the user which one they meant. Never invent a URL.
 3. Read the listed sources with Read. Add the conversation, the branch diff and the ticket where the sources are thin.
 4. Draft honestly and short where sources are thin — but `Alternatives rejected` plus `Assumptions` must be real; unfillable means **ask, never invent.**
