@@ -123,6 +123,47 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         self.assertEqual(tick.returncode, 0, tick.stdout + tick.stderr)
         self.assertIn("- [x] Phase 1: Close pass", plan.read_text())
 
+    def test_tick_of_close_pass_accepts_prior_branch_exit_credit_on_resume_until_code_changes(self):
+        plan = self.root / "spec.md"
+        close_plan = SAMPLE_PLAN.replace("Phase 1: Core setup (risk: low)", "Phase 1: Close pass (risk: high)")
+        close_plan = close_plan.replace("## Phase 1: Core setup", "## Phase 1: Close pass")
+        plan.write_text(close_plan)
+        base = self._start_phase(plan)
+        (self.root / "app.py").write_text("value = 1\n")
+        with mock.patch.dict(os.environ, self.env):
+            branch_review = {"scope": "branch-exit", "reviewers": ["code-reviewer"]}
+            written = review_credit.write_credit(self.root, base_ref=base, by_label=True, review=branch_review)
+            self.assertIsNotNone(written)
+
+        resumed = self._run(CODE_DIR / "phase_start.py", "--resume", "--phase", str(plan), "1")
+        self.assertEqual(resumed.returncode, 0, resumed.stderr)
+
+        run_folder = self.root / ".git" / "code-phase"
+        phase_file = run_folder / "phase.json"
+        bumped = phase_file.stat().st_mtime + 10
+        os.utime(phase_file, (bumped, bumped))
+
+        recap_file = run_folder / "close-recap.md"
+        recap_file.write_text(
+            "### Concentration\n\n"
+            "Concentration gate: largest module app 1 added lines (trigger 100), "
+            "branch 1 added lines (trigger 300), moved lines left out. Not triggered: no simplify run needed.\n"
+            "Diff split: docs 0 (0%), tests 0 (0%), code 1 (100%) of 1 added lines. No part over 40%.\n\n"
+            "### Smoke-test checklist\n\n"
+            "- [ ] Run `python3 app.py` and verify exit 0.\n"
+        )
+        os.utime(recap_file, (bumped + 1, bumped + 1))
+
+        tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
+        self.assertEqual(tick.returncode, 0, tick.stdout + tick.stderr)
+        self.assertIn("- [x] Phase 1: Close pass", plan.read_text())
+
+        plan.write_text(close_plan)
+        (self.root / "app.py").write_text("value = 2\n")
+        changed = self._run(PLAN_EDIT, "tick", str(plan), "1")
+        self.assertEqual(changed.returncode, 2, changed.stdout + changed.stderr)
+        self.assertEqual(plan.read_text(), close_plan)
+
     def test_tick_of_close_pass_refuses_missing_or_incomplete_recap(self):
         plan = self.root / "spec.md"
         close_plan = SAMPLE_PLAN.replace("Phase 1: Core setup (risk: low)", "Phase 1: Close pass (risk: high)")

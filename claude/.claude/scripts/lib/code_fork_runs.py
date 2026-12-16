@@ -7,6 +7,7 @@ both can still say finished after SendMessage resumed the fork."""
 import os
 from typing import NamedTuple
 
+import code_run_names
 import transcript_lines
 from api_error_stop import record_epoch
 from loop_transcript import background_fork_id, is_interrupt
@@ -160,6 +161,37 @@ def is_delivered_handback(last, older):
     return False
 
 
+def _newest_own_record(mapped):
+    found = transcript_lines.records_backward(mapped, b'"message"')
+    records = (entry for entry in found if makes_own_calls(entry.record))
+    return next(records, None), records
+
+
+def _is_phase_start_bash_block(block):
+    if block.get("name") != "Bash":
+        return False
+    tool_input = block_input(block)
+    command = tool_input.get("command")
+    return isinstance(command, str) and code_run_names.PHASE_START_SCRIPT in command
+
+
+def fork_running_phase_start(fork_transcript):
+    """True when the fork's newest own record is an assistant turn whose tool_use blocks are non-empty and all Bash
+    calls running `phase_start.py` (so the fork is the caller itself). False when missing or otherwise."""
+    try:
+        with transcript_lines.mapped_file(fork_transcript) as mapped:
+            newest, _records = _newest_own_record(mapped)
+            if newest is None:
+                return False
+            last = newest.record
+            if last.get("type") != "assistant":
+                return False
+            blocks = record_blocks(last, "tool_use")
+            return bool(blocks) and all(_is_phase_start_bash_block(block) for block in blocks)
+    except FileNotFoundError:
+        return False
+
+
 def fork_is_running(fork_transcript, process_start):
     """True when the fork's last user or assistant record shows it at work: not interrupted, not ended on a turn or
     an API error, not a delivered hand-back, and written at or after `process_start` (epoch seconds, the session
@@ -167,9 +199,7 @@ def fork_is_running(fork_transcript, process_start):
     transcript, no record, no readable timestamp. Any other OSError passes through."""
     try:
         with transcript_lines.mapped_file(fork_transcript) as mapped:
-            found = transcript_lines.records_backward(mapped, b'"message"')
-            records = (entry for entry in found if makes_own_calls(entry.record))
-            newest = next(records, None)
+            newest, records = _newest_own_record(mapped)
             if newest is None:
                 return False
             last = newest.record

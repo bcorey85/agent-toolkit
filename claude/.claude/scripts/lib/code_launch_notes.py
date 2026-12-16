@@ -115,19 +115,39 @@ def launch_belongs_to(launch, operand, repo):
     return pathlib.Path(os.path.realpath(launch.cwd)).is_relative_to(root)
 
 
-def _is_fresh_repo_launch(launch, repo):
-    words = launch.args.split()
-    if find_operand(words).resume:
-        return False
+def _is_repo_launch(launch, repo):
     parts = split_launch_args(launch.args)
     return launch_belongs_to(launch, parts.operand, repo)
 
 
-def _first_fresh(launches, repo):
+def _is_fresh_repo_launch(launch, repo):
+    words = launch.args.split()
+    if find_operand(words).resume:
+        return False
+    return _is_repo_launch(launch, repo)
+
+
+def _first_matching(launches, predicate):
     for launch in launches:
-        if _is_fresh_repo_launch(launch, repo):
+        if predicate(launch):
             return launch
     return None
+
+
+def _newest_matching_pair(mapped, predicate):
+    skill_iter = skill_launches(mapped)
+    skill = _first_matching(skill_iter, predicate)
+    typed_iter = typed_launches(mapped)
+    typed = _first_matching(typed_iter, predicate)
+    return skill, typed
+
+
+def newest_launch_is_typed(transcript, repo):
+    """True when the transcript's newest `code` launch belonging to `repo`, by position, is a typed `/code` user
+    message."""
+    with transcript_lines.mapped_file(transcript) as mapped:
+        skill, typed = _newest_matching_pair(mapped, lambda launch: _is_repo_launch(launch, repo))
+    return typed is not None and (skill is None or typed.end > skill.end)
 
 
 def newest_fresh_launch(session_id, repo):
@@ -140,10 +160,7 @@ def newest_fresh_launch(session_id, repo):
         return None
     try:
         with transcript_lines.mapped_file(transcript) as mapped:
-            skill_iter = skill_launches(mapped)
-            skill = _first_fresh(skill_iter, repo)
-            typed_iter = typed_launches(mapped)
-            typed = _first_fresh(typed_iter, repo)
+            skill, typed = _newest_matching_pair(mapped, lambda launch: _is_fresh_repo_launch(launch, repo))
     except OSError as error:
         print(f"code_launch_notes: {transcript}: {error}", file=sys.stderr)
         return None

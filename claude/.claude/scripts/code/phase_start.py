@@ -68,6 +68,7 @@ import uuid
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / folder) for folder in ("lib", "code")]
 
+import code_fork_runs
 import code_launch_notes
 import code_run_folder
 import code_run_names
@@ -589,6 +590,53 @@ def _resolve_note(args, launch_note):
     return args.note
 
 
+def _fork_checkout(plan_path):
+    plan_file = pathlib.Path(plan_path)
+    owner = plan_format.repo_root_for_plan(plan_file)
+    if owner is None:
+        existing_parent = pathlib.Path(script_utils.nearest_existing_folder(plan_file.parent))
+        owner = plan_format.repo_root_for_plan(existing_parent / plan_file.name)
+    return owner.resolve() if owner is not None else None
+
+
+def _live_same_session_forks(transcript, checkout, process_start):
+    live_ids = []
+    for agent_id, fork_plan in code_fork_runs.code_forks(transcript):
+        fork_transcript = script_utils.subagent_transcript_path(transcript, agent_id)
+        if not code_fork_runs.fork_is_running(fork_transcript, process_start):
+            continue
+        if code_fork_runs.fork_running_phase_start(fork_transcript):
+            continue
+        if _fork_checkout(fork_plan) == checkout:
+            live_ids.append(agent_id)
+    return live_ids
+
+
+def same_session_fork_refusal(repo, session_id):
+    """Refusal text when the newest /code launch for `repo` is typed and an earlier Skill(/code) fork of this session
+    still runs on `repo`, else None. Fail-open on missing session, transcript, process start, or OSError."""
+    if not session_id:
+        return None
+    transcript = session_registry.session_transcript(session_id)
+    process_start = session_registry.process_start_epoch(session_id)
+    if transcript is None or process_start is None:
+        return None
+    try:
+        if not code_launch_notes.newest_launch_is_typed(transcript, repo):
+            return None
+        live_ids = _live_same_session_forks(transcript, repo.resolve(), process_start)
+    except OSError as error:
+        print(f"phase_start: same-session fork check skipped: {error}", file=sys.stderr)
+        return None
+    if not live_ids:
+        return None
+    joined = ", ".join(dict.fromkeys(live_ids))
+    return (
+        f"{CALLER}: another /code fork of this session ({joined}) is already live on checkout {repo}. "
+        "Send it feedback with SendMessage to that agent id, or stop it before starting a second run."
+    )
+
+
 def main():
     args = parse_phase_start_args(sys.argv[1:])
     is_new_run, is_resume = args.new_run, args.resume
@@ -602,6 +650,9 @@ def main():
     holder_refusal = session_registry.checkout_holder_refusal(repo, own_session_id, CALLER)
     if holder_refusal is not None:
         sys.exit(holder_refusal)
+    fork_refusal = same_session_fork_refusal(repo, own_session_id)
+    if fork_refusal is not None:
+        sys.exit(fork_refusal)
 
     plan_path = _plan_arg_path(args.phase)
     fresh_stamp = current_fresh_launch_stamp(own_session_id, repo)

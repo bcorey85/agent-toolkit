@@ -5,8 +5,10 @@ A tick is the code-fork's own `plan_edit.py tick <plan> <N>` call (read by lib/f
 transcript whose meta file names this code-fork as parent, whose old_string holds `[ ] Phase N` and whose new_string
 holds `[x] Phase N`; either counts only on a file that is a plan now whose phase N is a close pass
 (lib/close_pass_boxes) and is ticked now. A plan that is gone or a phase that is open now is no tick. The code-fork
-review's record of the code-fork's own Skill calls decides whether /close-branch ran. A tick made by an earlier run is
-in no child of this code-fork, so it is not judged. Keeps no state file.
+review's record of the code-fork's own Skill calls decides whether /close-branch ran; a ticked close pass without a
+/close-branch call in this fork is also accepted when the plan's git repo holds a matching `branch-exit` credit on the
+live work tree (still checking open criteria boxes). A tick made by an earlier run is in no child of this code-fork,
+so it is not judged. Keeps no state file.
 
 Fails open: an unreadable transcript, meta file or plan, and a plan that does not parse, pass with a line on stderr
 that names this check. Two callers, each beside fork_review.missing_review_reason: gates/turn_end_gate.py
@@ -108,13 +110,20 @@ def run_ticks(fork_transcript, fork_id):
     return list(ticks)
 
 
-def ticked_close_passes(ticks):
-    """(tick, open boxes) for each tick whose plan holds that close-pass phase ticked now. A plan that is gone,
-    unreadable or does not parse is named on stderr and left out."""
+def _resolve_plan_file(plan_path, cwd=None):
+    expanded = os.path.expanduser(plan_path)
+    if isinstance(cwd, str) and cwd and not os.path.isabs(expanded):
+        return plan_format.plan_file_of(pathlib.Path(cwd) / expanded)
+    return plan_format.plan_file_of(expanded)
+
+
+def ticked_close_passes(ticks, cwd=None):
+    """(tick, plan_file, open boxes) for each tick whose plan holds that close-pass phase ticked now. A plan that is
+    gone, unreadable or does not parse is named on stderr and left out."""
     found = []
     for tick in ticks:
         try:
-            plan_file = plan_format.plan_file_of(tick.plan)
+            plan_file = _resolve_plan_file(tick.plan, cwd=cwd)
             plan_lines = plan_file.read_text(encoding="utf-8", errors="replace").splitlines()
             boxes = close_pass_boxes.open_boxes_of_ticked_phase(plan_lines, tick.number, name=tick.plan)
         except (OSError, plan_format.PlanFormatError) as error:
@@ -122,8 +131,31 @@ def ticked_close_passes(ticks):
             continue
         if boxes is None:
             continue
-        found.append((tick, boxes))
+        found.append((tick, plan_file, boxes))
     return found
+
+
+def _has_prior_branch_exit_credit(plan_file):
+    try:
+        import review_credit
+
+        repo = plan_format.repo_root_for_plan(plan_file)
+        if repo is None:
+            return False
+        return review_credit.matching_branch_exit_credit(repo, target=None) is not None
+    except Exception as error:
+        print(
+            f"fork-close-pass: credit check failed for {plan_file}: {type(error).__name__}: {error}",
+            file=sys.stderr,
+        )
+        return False
+
+
+def _uncovered_close_passes_reason(ticked):
+    uncovered = [tick for tick, plan_file, _boxes in ticked if not _has_prior_branch_exit_credit(plan_file)]
+    if not uncovered:
+        return None
+    return " ".join(NOT_RUN_REASON.format(plan=tick.plan, number=tick.number) for tick in uncovered)
 
 
 def fork_ticks(review):
@@ -131,22 +163,21 @@ def fork_ticks(review):
     return [Tick(tick.plan, tick.phase) for segment in review.segments for tick in segment.ticks if tick.phase]
 
 
-def reason_for_run(fork_transcript, fork_id, review):
+def reason_for_run(fork_transcript, fork_id, review, cwd=None):
     """The reason text for the run, None when it holds none. `review` is lib/fork_review's read of the code-fork's own
     calls: its tick calls, and whether they include a Skill call of /close-branch."""
     ticks = dict.fromkeys(fork_ticks(review) + run_ticks(fork_transcript, fork_id))
-    ticked = ticked_close_passes(list(ticks))
-    ran_close_branch = review.ran_close_branch
+    ticked = ticked_close_passes(list(ticks), cwd=cwd)
     if not ticked:
         return None
 
-    reasons = []
-    if not ran_close_branch:
-        for tick, _boxes in ticked:
-            reasons.append(NOT_RUN_REASON.format(plan=tick.plan, number=tick.number))
-        return " ".join(reasons)
+    if not review.ran_close_branch:
+        not_run = _uncovered_close_passes_reason(ticked)
+        if not_run is not None:
+            return not_run
 
-    for tick, boxes in ticked:
+    reasons = []
+    for tick, _plan_file, boxes in ticked:
         if boxes:
             box_list = "\n".join(f"  {tick.plan}:{line} {text}" for line, text in boxes)
             reasons.append(OPEN_BOXES_REASON.format(plan=tick.plan, number=tick.number, boxes=box_list))
@@ -184,7 +215,7 @@ def close_pass_reason(hook):
         if not fork.review.is_code_run:
             return None
         fork_id = fork_id_of(hook, fork.transcript_path)
-        return reason_for_run(fork.transcript_path, fork_id, fork.review)
+        return reason_for_run(fork.transcript_path, fork_id, fork.review, cwd=hook.get("cwd"))
     except OSError as error:
         transcript_path = fork_review.transcript_path_of(hook)
         print(f"fork-close-pass: skipped, cannot read {transcript_path}: {error}", file=sys.stderr)
