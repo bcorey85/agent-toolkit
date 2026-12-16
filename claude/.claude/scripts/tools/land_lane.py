@@ -7,27 +7,18 @@ no workflow run (agent-evals runs suite.yml only for bin/**, ruff.toml and the w
 run after 120 seconds with none. Landing waits for that run to pass on the exact lane head.
 Steps, in order:
   0. A lane with uncommitted changes, tracked or untracked (ignored files excepted), stops the run.
-  1. <main> must have <base> checked out (a detached HEAD or another branch stops the run).
-     GitHub publication requires an active claim on a regular, open PR to the default branch. A confirmed merge
-     at the checked-out head skips the publish checks and attempts cleanup. An unverified network destination
-     stops the run.
+  1. GitHub publication requires an active claim on a regular, open PR in the verified repo for its default branch.
+     A confirmed merge at the checked-out head skips publication checks. <main> must be on <base>, except that a
+     verified github.com/bcorey85/agent-toolkit PR may land with <main> detached.
   2. `git fetch <remote>` in the lane.
-  3. Preflight: a file that <main> has changed (staged, unstaged, deleted, renamed, or untracked) and that the pull
-     into <main> brings in, read against <main>'s own HEAD (the lane HEAD and <remote>/<base>, so commits <main> has
-     not pulled count), stops the run, exit 1, before the merge, the lane push, the test result or the push.
-  4. Stop if a review is running in the lane. When <remote>/<base> is not an ancestor of the lane HEAD, merge it
-     in the lane. A conflict is left in progress in the lane and listed, so the lane session resolves it,
-     commits the merge and reruns land_lane instead of a human hand-off; a merge that fails for
-     another reason is reported as that.
-     Merged or not, the lane branch is then pushed to
-     <remote> and the run waits for a green run of the lane repo's test workflow on GitHub for that exact commit
-     (github_run.py); a failed, cancelled, missing or pending run stops the run before the push to <base>. A failed
-     run that is already finished when the wait starts gets its failed jobs rerun once, and the new attempt must end
-     green. A caller may add checks
-     between the merge and this step. With --local-tests (fast-track hotfix lanes only) the local suite replaces the
-     GitHub run: it is skipped only when a green suite receipt covers the tree (suite_receipt.py check); else it runs
-     (`bash tests/run.sh`, under a memory cap when the machine can run one); a corrupt receipt row stops the run and
-     a failing suite stops the run before the push.
+  3. Preflight stops on local edits in <main> that overlap changes from the lane or remote base, except for a
+     verified github.com/bcorey85/agent-evals PR on the requested base. Incoming paths are read against <main>'s
+     HEAD so commits <main> has not pulled count too.
+  4. Stop if a lane review is running. Merge <remote>/<base> into the lane if needed; resolve any reported
+     conflict there, commit the merge and rerun. After caller checks, push the lane branch and require green GitHub
+     CI on that exact commit. A run already red when the wait starts gets one rerun of failed jobs.
+     With --local-tests (fast-track hotfix lanes only), use a green suite receipt for the tree or run the local
+     suite under a memory cap when available. A corrupt receipt or failed suite stops publication.
   5. The main-on-<base> check and the preflight run again, since <main> may have changed during the wait for the test
      result. The lane must still be clean, on the same branch and at the same commit as after the merge in step 4;
      else the run stops, since the test result is not for what would be pushed.
@@ -35,12 +26,12 @@ Steps, in order:
      private bcorey85/agent-evals clone uses a non-force update; local file remotes retain the direct path.
      Restart checks on detected base changes, up to three attempts total. Non-strict CI can still let GitHub merge
      the tested head into a base updated after the final check. If GitHub cannot confirm a PR merge,
-     return 1 without cleanup or pulling the main checkout even if publication succeeded.
-  7. `git -C <main> pull --no-rebase --ff-only` runs and its exit code is the exit code of this run.
-Every stop in steps 0 to 6 prints the state, then `rerun: <command>` on its own line. A failure in step 7 prints
-none.
-Exit 0 prints one summary line, then the output of the pull. Bad arguments print this text to stderr and
-exit 2."""
+     return 1 without cleanup or pulling <main>. Confirmation checks the exact merged PR, not the issue state.
+  7. After a confirmed PR merge, try a fast-forward without autostash only if <main> is clean, on <base> and
+     tracks the verified remote base. A skipped or failed sync names <main> and exits 0. On the direct push path,
+     the main pull's exit code is the exit code of this run.
+Every stop before step 7 prints the state, then `rerun: <command>` on its own line.
+Bad arguments print this text to stderr and exit 2."""
 
 import argparse
 import contextlib
@@ -58,6 +49,7 @@ sys.path[:0] = [str(TOOLS_DIR.parent / "lib"), str(TOOLS_DIR.parent / "code")]
 import code_wait
 import file_lock
 import github_run
+import issue_claims
 import lane_pr
 import memory_cap_scope
 import script_utils
@@ -77,6 +69,8 @@ REPO_SUITE_CANDIDATES = (
 )
 DEFAULT_BASE = "master"
 DEFAULT_REMOTE = "origin"
+EVALS_REPO = "github.com/bcorey85/agent-evals"
+TOOLKIT_REPO = "github.com/bcorey85/agent-toolkit"
 TRACKED_PLANS_DIR = "docs/plans"
 LOG_TAIL_LINES = 20
 # Words git prints when a push is refused because the remote branch moved.
@@ -315,13 +309,21 @@ def stop_on_active_review(lane):
         raise LandError(f"a review is running in {lane} (PID {pid}); wait for it to finish, then rerun")
 
 
-def stop_unless_main_has_base(main, base):
+def stop_unless_main_has_base(main, base, *, allow_detached=False):
     """The pull into <main> only brings in <base> when <main> has <base> checked out."""
     branch = checked_out_branch(main)
-    if branch == base:
+    if branch == base or (not branch and allow_detached):
         return
     held = f"branch {branch}" if branch else "a detached HEAD"
     raise LandError(f"{main} has {held} checked out, not {base}; check out {base} in {main}")
+
+
+def landing_preflight(main, base, repo, *incoming):
+    """Check the shared checkout, using only a verified PR's repository for exceptions."""
+    repo_key = (repo or "").casefold()
+    stop_unless_main_has_base(main, base, allow_detached=repo_key == TOOLKIT_REPO)
+    if incoming and repo_key != EVALS_REPO:
+        preflight(main, *incoming)
 
 
 def read_lane_state(lane):
@@ -343,11 +345,12 @@ def stop_if_lane_moved(lane, vouched):
 
 
 class LandedPass(NamedTuple):
-    """The landing outcome, the commit that landed on the base, and the PR URL, if any."""
+    """The landing outcome, base commit and, for a confirmed PR, its URL and repository."""
 
     outcome: str
     commit: str
     pr: str = ""
+    repo: str = ""
 
 
 def stop_on_tracked_plan_files(lane, base_ref):
@@ -389,14 +392,14 @@ def land_once(
     base_ref = remote_base_ref(remote_base)
     stop_on_unfinished_merge(lane)
     stop_on_dirty_lane(lane)
-    stop_unless_main_has_base(main, base)
     state = read_lane_state(lane)
     repo, pr = lookup_landing_pr(lane, remote, base, state)
     if required_claim and (
         not pr or pr["state"] != "OPEN" or pr["claim"][0] != required_claim or pr["target"][1] != "native"
     ):
         raise LandError(f"expected a protected open PR claimed by {required_claim}; nothing published")
-    resumed = complete_pr_landing(lane, remote, state, pr, "already merged")
+    landing_preflight(main, base, repo)
+    resumed = complete_pr_landing(lane, remote, state, pr, "already merged", repo=repo)
     if resumed is not None:
         return resumed
     land_git(lane, "fetch", remote)
@@ -405,7 +408,7 @@ def land_once(
         raise LandError(f"{pr['url']} is still open although its head is on {remote}/{base}; no base update attempted")
 
     pre_merge_head = land_git_text(lane, "rev-parse", "HEAD")
-    preflight(main, pre_merge_head, base_ref)
+    landing_preflight(main, base, repo, pre_merge_head, base_ref)
     stop_on_active_review(lane)
     merge_phrase = merge_if_behind(lane, base_ref, remote_base)
     vouched = read_lane_state(lane)
@@ -425,18 +428,31 @@ def land_once(
     with guard:
         if before_push is not None:
             before_push()
-        stop_unless_main_has_base(main, base)
-        preflight(main, vouched.head)
+        landing_preflight(main, base, repo, vouched.head)
         stop_if_lane_moved(lane, vouched)
         if pr:
-            return publish_pr(lane, remote, base, checked_base, vouched, pr, outcome, test_source, on_pr_publish)
+            pr = prepare_pr_to_publish(lane, remote, base, vouched, pr, test_source)
+            landing_preflight(main, base, repo, vouched.head)
+            stop_if_lane_moved(lane, vouched)
+            return publish_pr(lane, remote, base, checked_base, vouched, pr, outcome, on_pr_publish)
         push_lane(lane, remote, base, vouched.head)
     return LandedPass(outcome=outcome, commit=vouched.head)
 
 
+def read_pr_identity(lane, remote, base, state):
+    """Read the remote-bound PR without authorizing publication."""
+    repo, pr = lane_pr.landing_pr(lane, remote, base, state.branch, state.head)
+    if pr:
+        url = pr["url"]
+        if not issue_claims.PULL_REQUEST_LINE.fullmatch(f"{issue_claims.PULL_REQUEST_LABEL} {url}"):
+            raise lane_pr.LanePRError(f"GitHub returned {url!r}, which is not a pull request URL")
+        lane_pr.require_pr_in_repo(url, repo)
+    return repo, pr
+
+
 def lookup_landing_pr(lane, remote, base, state):
     try:
-        repo, pr = lane_pr.landing_pr(lane, remote, base, state.branch, state.head)
+        repo, pr = read_pr_identity(lane, remote, base, state)
         check_pr_target(lane, repo, base, pr)
     except lane_pr.RemoteLookupError as error:
         raise GitStepError(str(error)) from error
@@ -460,19 +476,20 @@ def check_pr_target(lane, repo, base, pr):
     pr["target"] = (repo, lane_pr.landing_policy(lane, repo, base))
 
 
-def resume_pr_landing(lane, remote, base, state):
-    _, pr = lookup_landing_pr(lane, remote, base, state)
-    return complete_pr_landing(lane, remote, state, pr, "already merged")
+def resume_pr_landing(lane, main, remote, base, state):
+    repo, pr = lookup_landing_pr(lane, remote, base, state)
+    landing_preflight(main, base, repo)
+    return complete_pr_landing(lane, remote, state, pr, "already merged", repo=repo)
 
 
-def complete_pr_landing(lane, remote, state, pr, outcome):
+def complete_pr_landing(lane, remote, state, pr, outcome, *, repo):
     if not pr or pr["state"] != "MERGED":
         return None
     if pr["headRefOid"] != state.head:
         raise LandError(f"{pr['url']} is merged but does not match the checked-out lane head")
     cleanup = lane_pr.cleanup_branch(lane, remote, state.branch, state.head)
     commit = (pr.get("mergeCommit") or {}).get("oid", state.head)
-    return LandedPass(f"{outcome}; {cleanup}", commit, pr["url"])
+    return LandedPass(f"{outcome}; {cleanup}", commit, pr["url"], repo)
 
 
 def merge_confirm_poll_seconds():
@@ -485,19 +502,20 @@ def merge_confirm_poll_seconds():
         return PR_MERGE_CONFIRM_POLL_SECONDS
 
 
-def confirm_pr_merged(lane, remote, base, state, url, outcome):
+def confirm_pr_merged(lane, remote, base, state, published_pr, outcome):
+    url = published_pr["url"]
+    expected_repo, _policy = published_pr["target"]
     poll_seconds = merge_confirm_poll_seconds()
     for attempt in range(PR_MERGE_CONFIRM_ATTEMPTS):
         try:
-            _, pr = lookup_landing_pr(lane, remote, base, state)
-        except LandError as error:
+            repo, pr = read_pr_identity(lane, remote, base, state)
+        except (lane_pr.LanePRError, github_run.GithubRunError) as error:
             raise LandError(
                 f"published tested {state.head[:12]} to {remote}/{base}; cannot confirm {url}: {error}"
             ) from error
-        same_pr = pr if pr and pr["url"] == url and pr["headRefOid"] == state.head else None
-        landed = complete_pr_landing(lane, remote, state, same_pr, outcome)
-        if landed:
-            return landed
+        same_pr = repo and repo.casefold() == expected_repo.casefold() and pr and pr["url"] == url
+        if same_pr and pr["state"] == "MERGED" and pr["headRefOid"] == state.head:
+            return complete_pr_landing(lane, remote, state, pr, outcome, repo=repo)
         if attempt + 1 < PR_MERGE_CONFIRM_ATTEMPTS and poll_seconds > 0:
             time.sleep(poll_seconds)
     raise LandError(f"published tested {state.head[:12]} to {remote}/{base}; {url} not yet confirmed merged")
@@ -527,19 +545,20 @@ def wait_for_pr_head(lane, remote, base, state, expected):
     raise LandError(f"{url} changed since testing started; no base update attempted")
 
 
-def publish_pr(lane, remote, base, checked_base, state, expected, outcome, test_source, on_pr_publish):
-    url = expected["url"]
+def prepare_pr_to_publish(lane, remote, base, state, expected, test_source):
     if test_source == LOCAL_SUITE:
         try:
             github_run.push_lane_branch(lane, remote, state.branch, state.head)
         except github_run.GithubRunError as error:
             raise LandError(str(error)) from error
-    pr = wait_for_pr_head(lane, remote, base, state, expected)
-    stop_if_lane_moved(lane, state)
+    return wait_for_pr_head(lane, remote, base, state, expected)
+
+
+def publish_pr(lane, remote, base, checked_base, state, pr, outcome, on_pr_publish):
     commit = publish_checked_pr(lane, remote, base, checked_base, state, pr)
     if on_pr_publish is not None:
         on_pr_publish(commit)
-    landed = confirm_pr_merged(lane, remote, base, state, url, outcome)
+    landed = confirm_pr_merged(lane, remote, base, state, pr, outcome)
     return landed._replace(commit=commit)
 
 
@@ -642,8 +661,7 @@ def land(
 
 
 def pull_checkout(checkout, pull_arguments=LANE_PULL):
-    """Run `git pull <pull_arguments>` (the lane form `--rebase=merges --no-autostash` by default) on a checkout when
-    it tracks an upstream; its exit code."""
+    """Return the pull's exit code, or zero if the checkout has no upstream."""
     sys.stdout.flush()
     has_upstream = subprocess.run(
         ["git", "-C", str(checkout), "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"],
@@ -660,6 +678,38 @@ def pull_checkout(checkout, pull_arguments=LANE_PULL):
 def pull_main(main_checkout):
     """Step 7: run `git pull --no-rebase --ff-only` on <main>; its exit code."""
     return pull_checkout(main_checkout, MAIN_PULL)
+
+
+def check_confirmed_pr_sync(main, remote, base, repo):
+    branch = checked_out_branch(main)
+    if branch != base:
+        held = f"branch {branch}" if branch else "a detached HEAD"
+        raise LandError(f"checkout has {held}, not {base}")
+    url = lane_pr.verified_remote_url(main, remote)
+    if (lane_pr.github_repo(url) or "").casefold() != repo.casefold():
+        raise LandError(f"upstream {remote}/{base} does not point to {repo}")
+    upstream = land_git_text(
+        main, "for-each-ref", "--format=%(upstream:remotename) %(upstream:remoteref)", f"refs/heads/{base}"
+    )
+    if upstream != f"{remote} refs/heads/{base}":
+        raise LandError(f"checkout has no upstream tracking {remote}/{base}")
+    land_git_text(main, "rev-parse", "--verify", "@{upstream}")
+    if land_git_text(main, "--no-optional-locks", "status", "--porcelain", "-uall", "--ignore-submodules=none"):
+        raise LandError("checkout has uncommitted changes")
+
+
+def sync_main_after_landing(main, remote, base, landed, say):
+    if not landed.pr:
+        return pull_main(main)
+    try:
+        check_confirmed_pr_sync(main, remote, base, landed.repo)
+        pulled = land_git(main, *MAIN_PULL, "--no-autostash", remote, f"refs/heads/{base}")
+    except (LandError, lane_pr.LanePRError) as error:
+        say(f"warning: main checkout {main} not synced: {error}")
+    else:
+        sys.stdout.write(pulled.stdout)
+        sys.stderr.write(pulled.stderr)
+    return 0
 
 
 def stop_message(stop, lane, main_checkout):
@@ -732,8 +782,12 @@ def main(argv):
         print(f"land_lane: {stop_message(stop, lane, main_checkout)}")
         print(f"rerun: {rerun_command}")
         return 1
-    print(f"land_lane: {landing_summary(landed, args.remote, args.base)}")
-    return pull_main(main_checkout)
+
+    def say(text):
+        print(f"land_lane: {text}")
+
+    say(landing_summary(landed, args.remote, args.base))
+    return sync_main_after_landing(main_checkout, args.remote, args.base, landed, say)
 
 
 if __name__ == "__main__":
