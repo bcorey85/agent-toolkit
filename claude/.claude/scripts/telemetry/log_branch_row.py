@@ -33,6 +33,7 @@ import iso_time
 import log_escape
 import numstat
 import plan_criteria
+import plan_owner
 import plan_sections
 import review_findings_file
 import review_row_vocab
@@ -440,7 +441,7 @@ def ticket_kind(plan_folder, branch):
     if text is not None:
         lines = text.splitlines()
         labels = [
-            label for _number, _url, issue_labels in plan_criteria.issue_source_lines(lines) for label in issue_labels
+            label for _number, _url, issue_labels in plan_owner.issue_source_lines(lines) for label in issue_labels
         ]
         found = kind_of_labels(labels) or kind_of_jira_type(lines)
         if found:

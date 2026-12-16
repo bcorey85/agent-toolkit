@@ -98,6 +98,7 @@ CODER_GATE_LIB_MODULES = (
     "plan_format.py",
     "plan_sections.py",
     "plan_criteria.py",
+    "plan_owner.py",
     "source_text.py",
     "collision_retry.py",
     "ask_outcome_words.py",

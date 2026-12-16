@@ -19,8 +19,8 @@ queue: "39"
 
 This is the `plan_check.py owner` script groundwork half for #39 only; #39 remains open and unclaimed for the `skills/code/SKILL.md` prose and rule-meter/replay half (line 54 of `skills/code/SKILL.md` is untouched).
 
-- Added `lane_reports_to_for(folder)` in `claude/.claude/scripts/lib/plan_criteria.py` using `lane_entries.entry_containing(folder)` (fail-open on `LaneFileError`/`OSError`).
-- Updated `PlanFolder.owner()` to include `"lane_reports_to"` in the returned owner JSON and, when inside a lane reporting to a named session and `owner` is `plan` or `session`, append the escalation instruction to `"rule"`. Outside a lane, `"rule"` stays byte-identical to `CRITERIA_OWNER_RULES[owner]`.
+- Extracted criteria ownership and GitHub issue source helpers from `claude/.claude/scripts/lib/plan_criteria.py` into `claude/.claude/scripts/lib/plan_owner.py` (keeping `plan_format.py` re-exports intact and reducing `plan_criteria.py` below 800 lines), and added `lane_reports_to_for(folder)` using `lane_entries.entry_containing(folder)` (fail-open on `ImportError`/`LaneFileError`/`OSError`).
+- Updated `folder_owner()` / `PlanFolder.owner()` to include `"lane_reports_to"` in the returned owner JSON and, when inside a lane reporting to a named session and `owner` is `plan` or `session`, append the escalation instruction to `"rule"`. Outside a lane, `"rule"` stays byte-identical to `CRITERIA_OWNER_RULES[owner]`.
 - Updated the `plan_check.py` docstring to list `lane_reports_to`.
 
 ## Evidence
@@ -37,4 +37,4 @@ Before the change, `test_owner_in_a_lane_worktree_names_lane_reports_to` failed 
 
 ## Back-out
 
-Revert the edits to `plan_criteria.py`, `plan_check.py`, and `tests/scripts/test_plan_check.py`.
+Revert the edits to `plan_owner.py`, `plan_criteria.py`, `plan_format.py`, `log_branch_row.py`, `plan_check.py`, `test_adr_flow.py`, `toolkit_paths.py`, and `tests/scripts/test_plan_check.py`.
