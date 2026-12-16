@@ -1,7 +1,7 @@
 ---
 name: close-branch
 description: The one closing phase. Scripts first, then two report-only reviewers in parallel (structure, test intent), one coder that fixes their blocking findings only (non-blocking items defer to one follow-up item), then the review loop over the whole branch (review rounds and fix passes, full check, review credit, and plan-verifier verdicts), then the recap sheet. Use for "close the branch", "/close-branch", and the plan's Close pass. Hands back a read queue, then prompts to commit, push, open the PR, run /adr, and delete the plan folder once the user has read the diff.
-allowed-tools: [Bash, Read, Glob, Grep, Agent, AskUserQuestion, Skill]
+allowed-tools: [Bash, Read, Write, Glob, Grep, Agent, AskUserQuestion, Skill]
 ---
 
 # Close branch
@@ -9,6 +9,10 @@ allowed-tools: [Bash, Read, Glob, Grep, Agent, AskUserQuestion, Skill]
 One pass over the finished branch: two reviewers read the same tree at once, one coder fixes their blocking findings, and the review loop reviews the whole branch, runs the full check, credits the tree and has plan-verifier check the criteria. Reviewers never edit.
 
 ## Step 1: scripts first
+
+`<run folder>` is `git rev-parse --path-format=absolute --git-path code-phase` (create with `mkdir -p` before writing).
+
+When `$ARGUMENTS` starts with `resume`: if Step 4 stopped on `action: ask` (`<run folder>/close-review-loop.md` holds pending asks), skip Steps 1–3 and resume Step 4 directly with the rulings; if Step 3 held on a decision, skip Steps 1–2 and resume Step 3 directly.
 
 When the task dir has a `00-ticket.md`, first refetch the ticket per `~/.claude/skills/_shared/jira-ticket.md` and rewrite that file's `## Comments` section from it. When the task dir holds `prior-work.md`, run `/escape prod`.
 
@@ -61,9 +65,14 @@ If decisions remain, stop before Step 4 with each open finding, completed work a
 
 ## Step 4: the review loop over the whole branch
 
-Run the review loop in `~/.claude/skills/_shared/review-loop.md` with `<repo>` the repo root, `<base>`, `<scope>` `branch-exit`, **close check** enabled, the plan when one exists, and the ticket, task dir or plan from `## Arguments` below as `<criteria>`. Its lane is `verify`. Use `<run folder>/close-review-loop.md` (`git rev-parse --path-format=absolute --git-path code-phase`) as its `<state>`. Give it any `HELPER TRIAL:` lines from the finder and coders as caller observations, never notes. Make no repo edit until it ends. Then read its result block and act:
+`<repo>` is the repo root, and `<criteria>` is the ticket, task dir or plan from Step 1 or `## Arguments`. Make no repo edit until the loop ends.
 
-- `action: ask`: put the asks, blockers and failed checks to the user. Go to the loop's Step 6 with the rulings; leave the saved state untouched until it checks the tree. With a plan, record the rulings in `03-decisions.md` or `## Plan Deviations` after resuming that tree.
+- **Outside a `code-fork`:** never delegate to a general-purpose agent. Write any caller notes (such as unresolved Step 3 check failures) to `<run folder>/close-review-notes.txt`, then invoke the Skill tool with skill `review-run` and one `key=value` per line: `repo=<repo>`, `base=<base>`, `scope=branch-exit`, `close_check=true`, `lane=verify`, `state=<run folder>/close-review-loop.md`, and when set `plan=<plan>`, `criteria=<criteria>`, `ci_gate=<run>`, `notes=<run folder>/close-review-notes.txt`, plus any `HELPER TRIAL:` lines from the finder and coders (caller observations, never notes).
+- **Inside a `code-fork` (a `/code` Close pass):** run `~/.claude/skills/_shared/review-loop.md` inline with those same inputs.
+
+Read the loop's result block and act:
+
+- `action: ask`: stop before Step 5, put the asks, blockers and failed checks to the user, and outside a `code-fork` end with `To go on: /close-branch resume <your ruling>`. On resume, outside a `code-fork` invoke the Skill tool with skill `review-run` and args `resume state=<run folder>/close-review-loop.md <rulings>`; inside a `code-fork` go inline to `~/.claude/skills/_shared/review-loop.md` Step 6 with the rulings. Leave the saved state untouched until Step 6 checks the tree. With a plan, record the rulings in `03-decisions.md` or `## Plan Deviations` after resuming that tree.
 - A blocker, a failing check or an open finding: an open item; put its text under Open items.
 - `credit` other than `recorded`: an open item; put its text under Open items.
 - `strays` other than `none`: list each line in the recap.
