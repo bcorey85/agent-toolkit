@@ -6,6 +6,7 @@ description: "Write an explicit ADR decision during spec finalization and always
 generated: {"by": "claude-code/gpt-6.3-astra", "at": "2026-12-16T23:02:07-06:00"}
 seq: 8
 origin: "user"
+asked: "2026-12-17: The user ruled that close-branch runs one full review and then reports done, reviews later corrections as addenda, never nags about credit on push or PR creation, follows the plan ADR: yes|no decision and always deletes the plan folder."
 kind: "procedure-rule"
 components: ["skill/eng-spec", "skill/adr", "skill/close-branch", "script/adr-flow", "script/close-state", "script/local-check"]
 evidence: ["procedure run"]

@@ -10,7 +10,7 @@ kind: "fix"
 components: ["script/verifier-rows", "script/plan-criteria"]
 evidence: ["procedure run"]
 watches: []
-test: "tests/scripts/test_verifier_rows.py"
+test: "tests/scripts/test_verifier_rows.py::RecordVerbTest.test_record_reports_a_missing_item_in_headingless_manual_criteria"
 queue: "772"
 ---
 

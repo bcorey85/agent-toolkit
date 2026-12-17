@@ -6,6 +6,7 @@ description: "Remove only the user-facing review-credit advisory from push and P
 generated: {"by": "claude-code/gpt-6.3-astra", "at": "2026-12-16T23:02:05-06:00"}
 seq: 6
 origin: "user"
+asked: "2026-12-17: The user ruled that close-branch runs one full review and then reports done, reviews later corrections as addenda, never nags about credit on push or PR creation, follows the plan ADR: yes|no decision and always deletes the plan folder."
 kind: "fix"
 components: ["script/push-branch", "script/git-discipline-gate"]
 evidence: ["procedure run"]
