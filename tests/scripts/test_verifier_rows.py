@@ -544,6 +544,34 @@ class RecordVerbTest(RowsBase):
         )
         return str(wrapper)
 
+    def test_record_reports_a_missing_item_in_headingless_manual_criteria(self):
+        self.task_dir(
+            ticket="# Ticket\n\n## Background\nReview the export manually.\n",
+            criteria="## Manual only\n\n- **AC1** — Check the header.\n- **AC2** — Check the footer.\n",
+        )
+        report = json.dumps({"rows": [{**done_row("AC1"), "item": "AC1", "verdict": "needs-manual"}]})
+
+        code, output = self.record(text=report)
+
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output)["gaps"], 1)
+        state_path = next((self.temp_root / "state" / "verifier-rows").glob("*.json"))
+        rows = json.loads(state_path.read_text())["lastRows"]
+        self.assertCountEqual(
+            [(row["item"], row["verdict"]) for row in rows], [("AC1", "needs-manual"), ("AC2", "missing")]
+        )
+
+    def test_record_cannot_skip_headingless_manual_criteria_as_not_applicable(self):
+        self.task_dir(
+            ticket="# Ticket\n\n## Background\nReview the export manually.\n",
+            criteria="## Manual only\n\n- **AC1** — Check the header.\n",
+        )
+
+        code, output = self.record(text=json.dumps({"rows": [], "not_applicable": True}))
+
+        self.assertEqual(code, 0, output)
+        self.assertEqual(json.loads(output)["gaps"], 1)
+
     def test_record_retry_does_not_append_the_run_twice(self):
         self.task_dir()
         with mock.patch.dict(os.environ, {"CLAUDE_TOOLKIT_TELEMETRY": "0"}):

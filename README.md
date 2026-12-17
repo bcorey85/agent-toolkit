@@ -121,14 +121,11 @@ human-only checks, `git add` what you read, then `/commit`. Start the next phase
 yourself.
 
 `/commit` drafts the message from the staged diff, scans for secrets, commits,
-and pushes. It never stages. Missing or stale review credit never blocks a
-`git push` or `gh pr create`: `git-discipline-gate` lets it run and adds a
-reminder, and `merge_gate.py` checks the credit before a lane lands. The gate's
-other rules still block. It blocks a `git push` that the gate can place and that sends the checked-out branch while that
+and pushes. It never stages. Push and `gh pr create` do not check review credit;
+`merge_gate.py` still checks it before a lane lands. The push gate's other rules still apply. It blocks a `git push` that the gate can place and that sends the checked-out branch while that
 branch holds an unruled phase ask, unless the open batch holds a user-only ask (a note instead); `gh pr create` and
 a push after a `switch` or HEAD-moving `checkout` earlier in the same command and folder are not checked for asks. A lone plain
 `git push` of one branch whose commits, none a merge, each change only notes paths passes.
-With the suites-on-GitHub setting on, a lone plain `git push` to `origin` of a linked worktree's own lane branch passes the review check too, unless the branch is main, master, origin's default or a never-exempt branch; the ask check still applies.
 
 ### 4. Closing phase — after the last `/code` phase
 
@@ -136,11 +133,7 @@ With the suites-on-GitHub setting on, a lone plain `git push` to `origin` of a l
 that fixes their blocking findings, then the review loop in `skills/_shared/review-loop.md` over the whole branch
 (review rounds, full check, credit and plan-verifier verdicts), then the recap sheet.
 
-Read the residue queue and run the smoke checklist, then reply to let `/close-branch` commit, push, open the PR (if none exists), and run `/adr <plan folder>`.
-
-### 5. The PR, then `/adr`
-
-`/adr <plan folder>` collapses the task directory into a decision record and deletes the plan folder (or deletes the plan folder via `adr_flow.py finish --no-adr` when there is no design decision), then commits and pushes that cleanup on the PR branch.
+Read the residue queue and run the smoke checklist. After approval, `/close-branch` follows the plan's ADR decision (or repo default without a plan), runs guarded deletion of the plan folder, and saves local done. User close does not wait for CI or review credit; push and PR creation are separate. Autonomous lanes still wait for CI and credit and tick before cleanup.
 
 ### After merge
 

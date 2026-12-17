@@ -339,6 +339,22 @@ def plan_folder(plan):
     return folder
 
 
+def adr_required_in_plan(plan):
+    """Read the optional `ADR: yes|no` metadata before the plan's first section."""
+    choice = None
+    for number, line in enumerate(read_utf8(plan).splitlines(), 1):
+        if line.startswith("## "):
+            break
+        key, separator, value = line.removeprefix("> ").strip().partition(":")
+        if key != "ADR" or not separator:
+            continue
+        value = value.strip()
+        if value not in ("yes", "no") or choice is not None:
+            raise PlanFormatError(f"{plan}:{number}: expected a single ADR: yes or ADR: no line")
+        choice = value == "yes"
+    return choice
+
+
 def plan_folder_exclude(plan):
     """The git pathspec that leaves the plan's folder out of a repo-root `git diff`, or "" with no plan folder."""
     folder = plan_folder(plan)

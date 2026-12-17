@@ -506,14 +506,20 @@ def labelled_ticket_criteria(ticket_text, ticket_name="ticket", criteria_entries
         return criteria_entries_as_labelled(criteria_entries)
 
 
-def run_criteria_entries(ticket_text, ticket_name, criteria_entries, criteria_name):
+def run_criteria_entries(ticket_text, ticket_name, criteria_entries, criteria_name, *, manual_entries=()):
     """The labelled criteria of a run. `ticket_text` None (no ticket) takes the criteria file's non-manual entries,
-    each labelled by its id, and raises when there are none; otherwise labelled_ticket_criteria."""
+    each labelled by its id, and raises when there are none. A headingless ticket with only manual file entries
+    returns no ordinary labels; the manual IDs remain in scope for the verifier."""
     if ticket_text is None:
         if not criteria_entries:
             raise PlanFormatError(f"{criteria_name} holds no AC outside its manual-only section")
         return criteria_entries_as_labelled(criteria_entries)
-    return labelled_ticket_criteria(ticket_text, ticket_name, criteria_entries)
+    try:
+        return labelled_ticket_criteria(ticket_text, ticket_name, criteria_entries)
+    except NoCriteriaHeadingError:
+        if manual_entries:
+            return []
+        raise
 
 
 def read_utf8(path):
@@ -595,9 +601,11 @@ class PlanFolder:
         return read_utf8(self.ticket)
 
     def labelled_criteria(self):
-        """`run_criteria_entries` of the ticket and the criteria file's non-manual entries."""
-        entries, _manual = self.criteria_entries
-        return run_criteria_entries(self.ticket_text, str(self.ticket), entries, str(self.criteria_path))
+        """Ordinary labels from `run_criteria_entries`; a headingless manual-only ticket returns none."""
+        entries, manual = self.criteria_entries
+        return run_criteria_entries(
+            self.ticket_text, str(self.ticket), entries, str(self.criteria_path), manual_entries=manual
+        )
 
     def owner(self):
         """`plan_owner.folder_owner` of this folder."""

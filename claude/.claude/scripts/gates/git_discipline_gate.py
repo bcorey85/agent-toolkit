@@ -27,13 +27,6 @@
      merge; the rules are in git_destructive_calls.py and read past -C, -c, --no-pager, --git-dir and --work-tree.
      Rule 7 passes a linked worktree; bash-safety-gate.sh still blocks the
      plain spellings (`git push --force`, `git reset --hard`, ...) everywhere, linked worktrees included
-  8. git push, and gh pr create in the hook's cwd, when review_credit.check_credit reports the repo's code changed
-     since the last credited review, or, in a repo with no credit row, when review_credit.unreviewed_push
-     flags it: never blocked; the call runs and the gate adds a reminder as additionalContext (an unreadable base gives
-     none, and neither does a push that does not send the checked-out branch; a pull request is judged against the
-     base, not the tracking ref). Order: a push after an earlier merge, rebase, pull or cherry-pick in the same
-     folder gets a reminder that the gate did not read the tree it pushes; a `commit` earlier there judges the work
-     tree; else HEAD.
   9. plain `rm` calls (no -r) whose targets cover every entry of an existing directory, read from the file system
      now (directory_emptying_deletes.py): the recursive delete bash-safety-gate blocks, split into files; a temp
      directory and a build or cache folder pass
@@ -92,13 +85,7 @@ from git_destructive_calls import (
     is_force_push,
     pathspecs_of,
 )
-from git_push_checks import (
-    NOT_JUDGED_PUSH_REMINDER,  # noqa: F401
-    PUSH_STALE_REMINDER,  # noqa: F401
-    judged_push_folders,
-    raw_push_has_expanding_refspec,
-    review_reminder,
-)
+from git_push_checks import raw_push_has_expanding_refspec
 from git_subcommand_options import (
     CONFLICT_SHORTEST,
     GIT_FALSE_VALUES,
@@ -486,17 +473,6 @@ def run(raw):
     check_directory_emptying(command, payload_cwd)
     check_docker_run_names(command, payload_cwd)
     check_masked_commit(command)
-    judged_pushes = judged_push_folders(command, calls, payload_cwd)
-    return review_reminder_or_skip(calls, judged_pushes)
-
-
-def review_reminder_or_skip(calls, judged_pushes):
-    """Rule 8 never blocks, so an internal error in it logs to stderr and emits nothing: the call still runs."""
-    try:
-        return review_reminder(calls, judged_pushes)
-    except Exception as error:
-        print(f"[git-discipline-gate] review reminder skipped: {type(error).__name__}: {error}", file=sys.stderr)
-        return None
 
 
 def check_land_lane(payload, command):
@@ -619,9 +595,7 @@ def main():
         return 0
     internal = False
     try:
-        reminder = run(sys.stdin.buffer.read().decode("utf-8", "replace"))
-        if reminder:
-            hook_input.emit_added_context("PreToolUse", reminder)
+        run(sys.stdin.buffer.read().decode("utf-8", "replace"))
     except DenyError as denied:
         hook_input.emit_decision("deny", str(denied))
     except Exception as error:

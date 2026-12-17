@@ -1,19 +1,31 @@
 ---
 name: close-branch
-description: The one closing phase. Scripts first, then two report-only reviewers in parallel (structure, test intent), one coder that fixes their blocking findings only (non-blocking items defer to one follow-up item), then the review loop over the whole branch (review rounds and fix passes, full check, review credit, and plan-verifier verdicts), then the recap sheet. Use for "close the branch", "/close-branch", and the plan's Close pass. Hands back a read queue, then prompts to commit, push, open the PR, run /adr, and delete the plan folder once the user has read the diff.
+description: Close a finished branch once with branch review, criteria, and cleanup. Use for "close the branch", "/close-branch", and the plan's Close pass. Route later committed corrections to addendum review.
 allowed-tools: [Bash, Read, Write, Glob, Grep, Agent, AskUserQuestion, Skill]
 ---
 
 # Close branch
 
-One pass over the finished branch: two reviewers read the same tree at once, one coder fixes their blocking findings, and the review loop reviews the whole branch, runs the full check, credits the tree and has plan-verifier check the criteria. Reviewers never edit.
+One pass over the finished branch: two reviewers read the same tree at once, one coder fixes their blocking findings, and the review loop reviews the whole branch, runs the full check and has plan-verifier check the criteria. Reviewers never edit.
 
 ## Step 1: scripts first
+
+Run `python3 ~/.claude/scripts/lib/close_state.py status .` in the branch checkout before resolving a plan or dispatching reviewers. On `stop`, report the reason and stop; never fall back to a full review. Route by `action`:
+
+- `done`: report the branch already done at `commit` and stop.
+- `addendum`: run `/review base=<base>` on the committed delta. Report it as an addendum, without a close check or credit requirement. Stop after its result; the original done commit stays the base.
+- `close`: continue below.
 
 `<run folder>` is `git rev-parse --path-format=absolute --git-path code-phase` (create with `mkdir -p` before writing).
 
 When `$ARGUMENTS` starts with `resume`: if Step 4 stopped on `action: ask` (`<run folder>/close-review-loop.md` holds pending asks), skip Steps 1–3 and resume Step 4 directly with the rulings; if Step 3 held on a decision, skip Steps 1–2 and resume Step 3 directly.
 
+Run `python3 ~/.claude/scripts/lib/close_state.py resolve-task .`, with `--task-dir <exact folder>` when supplied and `--plan <plan file>` when supplied. If the caller names a plan, pass its folder as `--task-dir`.
+
+- If the resolver found no match and the caller confirms no associated task, retry with `--no-task` instead of choosing an unrelated folder. Do not combine it with a plan or task path.
+- On any other `stop`, resolve the exact folder before proceeding; a legacy plan needs a deletable folder under `docs/plans`.
+
+Only a null `task_dir` means there is no folder to clean up. Keep the returned plan, exact folder and original criteria target through cleanup.
 When the task dir has a `00-ticket.md`, first refetch the ticket per `~/.claude/skills/_shared/jira-ticket.md` and rewrite that file's `## Comments` section from it. When the task dir holds `prior-work.md`, run `/escape prod`.
 
 Run from the repo root. If the caller supplied `base=<ref>`, append `--base <ref>` to this command:
@@ -41,6 +53,8 @@ For a ticket-only run with no task dir: GitHub issues go to `python3 ~/.claude/s
 
 ## Step 2: two reviewers in parallel
 
+Run `python3 ~/.claude/scripts/lib/close_state.py preflight . --base <base>` using the branch-exit check environment (no plan). Stop before dispatch on refusal.
+
 Send both `Agent` calls in ONE message. Omit `model` on each. Each reports and does not edit.
 
 1. `smell-reviewer` — the finder prompt `branch-prep` printed, verbatim. Every finding carries `file:line`, and duplication names the sibling's `file:line`. A cast or `?? default` papering a fixable wide type is a finding.
@@ -65,7 +79,7 @@ If decisions remain, stop before Step 4 with each open finding, completed work a
 
 ## Step 4: the review loop over the whole branch
 
-`<repo>` is the repo root, and `<criteria>` is the ticket, task dir or plan from Step 1 or `## Arguments`. Make no repo edit until the loop ends.
+`<repo>` is the repo root, and `<criteria>` is the ticket, task dir or plan resolved in Step 1 or supplied by the caller. Make no repo edit until the loop ends.
 
 - **Outside a `code-fork`:** never delegate to a general-purpose agent. Write any caller notes (such as unresolved Step 3 check failures) to `<run folder>/close-review-notes.txt`, then invoke the Skill tool with skill `review-run` and one `key=value` per line: `repo=<repo>`, `base=<base>`, `scope=branch-exit`, `close_check=true`, `lane=verify`, `state=<run folder>/close-review-loop.md`, and when set `plan=<plan>`, `criteria=<criteria>`, `ci_gate=<run>`, `notes=<run folder>/close-review-notes.txt`, plus any `HELPER TRIAL:` lines from the finder and coders (caller observations, never notes).
 - **Inside a `code-fork` (a `/code` Close pass):** run `~/.claude/skills/_shared/review-loop.md` inline with those same inputs.
@@ -73,12 +87,11 @@ If decisions remain, stop before Step 4 with each open finding, completed work a
 Read the loop's result block and act:
 
 - `action: ask`: stop before Step 5, put the asks, blockers and failed checks to the user, and outside a `code-fork` end with `To go on: /close-branch resume <your ruling>`. On resume, outside a `code-fork` invoke the Skill tool with skill `review-run` and args `resume state=<run folder>/close-review-loop.md <rulings>`; inside a `code-fork` go inline to `~/.claude/skills/_shared/review-loop.md` Step 6 with the rulings. Leave the saved state untouched until Step 6 checks the tree. With a plan, record the rulings in `03-decisions.md` or `## Plan Deviations` after resuming that tree.
-- A blocker, a failing check or an open finding: an open item; put its text under Open items.
-- `credit` other than `recorded`: an open item; put its text under Open items.
+- A blocker, a failing check, an open finding or a criteria gap: put it under Open items and stop before cleanup.
+- Keep `reviewed_tree`, `credit` and the exact `credit_command` from **The result** for Step 7. For a user close, a credit refusal is not an open item or a reason to stop.
 - `strays` other than `none`: list each line in the recap.
 - `criteria` of `NA`: not a pass; surface it to the user.
 - `criteria` deferred rows: list each row in the recap.
-- `criteria` gaps: list them. Offer `/review findings=` (or `/code` for net-new work) and rerun `/close-branch` after.
 
 ## Step 5: log the smell review
 
@@ -99,8 +112,9 @@ Run, in one response, from the repo root:
 ```bash
 node ~/.claude/skills/stage/scripts/stage.mjs --run
 git diff --stat <base>
-rg -n -i 'sign-?off' <the plan's folder>/03-decisions.md <the spec path>
 ```
+
+Run `rg -n -i 'sign-?off' <files>` on the decision log and plan file when they exist.
 
 Run the deferred queue read:
 
@@ -108,7 +122,7 @@ Run the deferred queue read:
 ~/.claude/scripts/tools/deferred_findings.py
 ```
 
-Companion branches: for each other repo the spec's phases or handover list name, run `gh pr list --repo <owner/name> --head <branch> --state all` on the branch the plan names. Tell a pushed branch from a never-pushed one with `git ls-remote --heads <remote-url> <branch>` (empty output: not pushed). A pushed branch with no PR goes first under **Companion branches** as `<repo>@<branch> — no PR`, and the recap's `Next:` line starts with opening that PR. A branch that is not pushed is listed as `<repo>@<branch> — not pushed`, and `Next:` never says to open a PR for it; it says to push it. No other repo named → `none` under **Companion branches**.
+Companion branches: report each companion branch the spec names with its PR URL or `none`. Do not turn publication status into a next step.
 
 Write the recap below to `<run folder>/close-recap.md` (`git rev-parse --path-format=absolute --git-path code-phase`) with the Write tool, then print it. Assemble it from what you already hold; never dispatch an agent for it and never re-read code for it:
 
@@ -122,7 +136,7 @@ Write the recap below to `<run folder>/close-recap.md` (`git rev-parse --path-fo
 <Report material changes to test expectations and why, separately from review or verification gaps. Omit if none.>
 
 ### Change map                    (from git diff --stat)
-### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; the loop's rounds, check, credit and criteria result; deferred close-pass rows)
+### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; the loop's rounds, check and criteria result; credit recorded/not recorded; deferred close-pass rows)
 ### Helper search                 (the loop’s combined HELPER TRIAL: line, if any; not findings)
 ### Criteria changes              (each sign-off line rg printed: the AC, what changed, who signed, when)
 ### Concentration                 (paste concentration.py's Concentration gate: and Diff split: lines verbatim, including any TRIGGERED or OVERSIZED: verdict)
@@ -132,23 +146,31 @@ Write the recap below to `<run folder>/close-recap.md` (`git rev-parse --path-fo
 ### Open items                    (asks, one consolidated follow-up item for deferred non-blocking findings)
 ### Still unstaged                (from stage.mjs, blast-radius order)
 
-Next: read the residue and run the smoke checklist, then reply to commit, push, open the PR (when none exists), run `/adr <plan folder>`, and delete the plan folder.
+Next: <the local completion action from Step 7>
 ```
 
 Build Criteria changes from the `rg` output only. A sign-off that another session wrote, not the user, is listed as `not the user's sign-off: the AC stands`. Write `none` only when `rg` printed no line. Any report that says whether an AC was cut or narrowed, the hand-back included, repeats this section.
 
-## Step 7: commit, PR, and plan-folder cleanup
+For an interactive `/code` Close pass, return here with the recap and Step 7 inputs (repo, base, plan, task folder or `--no-task` confirmation if used, criteria, reviewed tree, credit outcome and command). The main session runs Step 7; there is no phase tick.
 
-- **Interactive session:** after printing the Step 6 recap, prompt the user once they have read the diff and smoke checklist to go ahead with committing, pushing, opening the PR (when none exists), and running `/adr <plan folder>`. Do not commit, push, open a PR, or delete the plan folder before the user approves. When they approve:
-  1. Stage the remaining changes, commit, and push (`python3 ~/.claude/scripts/tools/git_preflight.py` and `python3 ~/.claude/scripts/tools/push_branch.py`).
-  2. Open the PR (`gh pr create`) if the branch does not already have one.
-  3. When a plan folder exists, run `/adr <plan folder>` (writes the ADR and deletes the plan folder via `adr_flow.py finish`, or deletes the plan folder via `adr_flow.py finish --no-adr` when there is no decision), then commit and push that cleanup.
-- **Autonomous lane** (orchestrating-session go-ahead, PR already open): commit and push the branch, then run step 3 directly without waiting for the user.
+## Step 7: commit and guarded cleanup
+
+- **User close:** Obtain the existing approval after the recap, before any local commit or deletion. Read CI status for the reviewed commit with `gh run list --branch <branch> --json headSha,status,conclusion`. Report it as information, without asking the user to wait, push, or open a PR. If CI is green and the current tree still matches `reviewed_tree`, rerun `credit_command` when credit is not recorded. Do not delay local completion for credit.
+- **Autonomous lane:** Before publishing, confirm the commit's `git rev-parse <commit>^{tree}` equals `reviewed_tree`. Publish that commit if CI needs it under existing authority; do not integrate remote changes. If the verifier recorded its reply before the work was committed, re-record the saved reply using the Step 8 command while its criteria sources still exist. Wait for green CI covering that commit, then retry `credit_command` if it has no credit. Stop without cleanup if CI or credit fails. Before writing closing evidence and ticking, rerun the review loop's snapshot command and stop unless it still matches `reviewed_tree`.
+
+For an autonomous tick, first read and keep the ADR decision with `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <plan>`. Stop on refusal. Write only evidence and tick marks in the selected plan before deletion. In a `/code` Close pass, return the recap, Step 7 inputs, pre-tick ADR decision and recorded credit to the caller for its existing evidence and tick step. The caller continues below only after the tick succeeds.
+
+From the same branch checkout, before drafting or deleting, run `python3 ~/.claude/scripts/lib/close_state.py prepare-cleanup . --reviewed-tree <reviewed_tree>` with `--plan <absolute plan file>` and `--task-dir <absolute task folder>` when resolved in Step 1. If Step 1 used `--no-task` and no task was added, pass it again. After an autonomous tick, add `--after-tick --reviewed-adr <pre-tick yes|no>`. The guard permits differences only in the selected plan file and refuses a changed ADR decision. Use only the returned `task_dir`; stop on refusal. Commit any reviewed changes and approved cleanup, without adding unrelated changes.
+
+- `adr: yes`: run `/adr close <task_dir>` (omit the path only when `task_dir` is null). Give it the selected plan, reviewed branch base and ticket source. Commit the checked ADR and any guarded deletion.
+- `adr: no`: with a returned folder run `python3 ~/.claude/skills/adr/scripts/adr_flow.py cleanup-close --task-dir <task_dir>`, then commit the deletion if tracked. Without a folder, skip deletion.
+
+Do not delete by hand after a refusal. Run `python3 ~/.claude/scripts/lib/close_state.py done .` with `--adr <committed ADR path>` for `adr: yes`. Report done only from its `action: done` and committed boundary.
 
 ## What NOT to do
 
 - Never edit code or tests yourself; the Step 3 coder does.
-- Never `git commit`, push, open a PR, or delete the plan folder before the user approves after reading the recap (except an autonomous lane with go-ahead).
+- Never commit or delete the plan folder before the user approves after reading the recap (except an autonomous lane with go-ahead).
 - Never trust `Phase Status` checkboxes.
 
 ## Arguments
