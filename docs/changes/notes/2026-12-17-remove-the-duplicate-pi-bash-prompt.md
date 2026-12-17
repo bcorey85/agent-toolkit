@@ -18,7 +18,7 @@ queue: "783"
 
 Remove the duplicate “Dangerous command” selector in every Pi mode without adding a replacement. The installed Bash safety hook and independent permission rules still apply.
 
-Separately, set `pi-permission-system`’s top-level `promptTimeoutMs` to `120000` without changing its rules. The package documents a two-minute timeout per unanswered prompt, which denies the command in both headless and non-headless sessions. In the TUI, a keypress while the prompt is open cancels that prompt’s countdown, so it does not time out at the original deadline.
+Separately, set `pi-permission-system`’s top-level `promptTimeoutMs` to `120000` without changing its rules. With this setting, `pi-permission-system` denies each unanswered request after two minutes in both headless and non-headless sessions. In the TUI, a keypress while the prompt is open cancels that prompt’s countdown, so it does not time out at the original deadline.
 
 ## Evidence
 
