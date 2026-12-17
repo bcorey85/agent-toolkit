@@ -11,6 +11,7 @@ components: ["skill/code", "script/phase-start"]
 evidence: ["tests"]
 watches: []
 test: "tests/scripts/test_phase_rulings.py::PhaseRulingsTests.test_record_list_and_verify_user_ruling_for_current_run"
+asked: "2026-12-17: the user ruled that the #66 phase_rulings rotation in phase_start.py may ship despite the 2026-12-14 run-notes HOLD finding (2026-12-14-deterministic-run-notes-in-phase-start-py-and), because it does not touch run notes (relayed via tina #18755)."
 queue: "66"
 ---
 
