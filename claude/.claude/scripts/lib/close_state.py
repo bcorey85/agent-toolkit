@@ -90,9 +90,12 @@ def has_ruff_only_fallback(repo):
             continue
         match = pre_commit_format.PRE_COMMIT_REPO_LINE.fullmatch(raw)
         if match:
-            if pre_commit_format.strip_yaml_scalar(match[1]) not in RUFF_REPOS:
+            url = pre_commit_format.strip_yaml_scalar(match[1]).rstrip("/").removesuffix(".git")
+            if url not in RUFF_REPOS:
                 return False
             ruff_repo = True
+        elif line.startswith("files:") and pre_commit_format.files_value(raw) is not None:
+            continue
         elif not (line.startswith("rev: ") or pre_commit_format.PRE_COMMIT_RUFF_HOOK.fullmatch(raw)):
             # Unknown hooks or options still need the configured runner.
             return False
@@ -118,20 +121,26 @@ def refuse_unmatched_task(repo):
         if root.exists():
             for candidate in root.iterdir():
                 if candidate.is_dir() or candidate.is_symlink() or candidate.suffix == ".md":
-                    raise CloseError(f"unmatched plan or task candidate at {candidate}; pass the exact --task-dir")
+                    raise CloseError(
+                        f"unmatched plan or task candidate at {candidate}; pass the exact --task-dir "
+                        "or confirm no associated task with --no-task"
+                    )
 
 
-def existing_task(repo, explicit):
+def existing_task(repo, explicit, no_task):
     if explicit is not None:
         task = repo / explicit
     else:
         resolver = script_utils.toolkit_script("ADR_RESOLVE_SCRIPT", "scripts/tools/resolve-task-dir.sh")
         result = script_utils.run_or_raise(["bash", resolver], CloseError, cwd=repo)
         if result.returncode == 4:
-            refuse_unmatched_task(repo)
+            if not no_task:
+                refuse_unmatched_task(repo)
             return None
         if result.returncode != 0:
             raise CloseError(f"cannot resolve a deletable task folder: {result.stdout.strip()} {result.stderr.strip()}")
+        if no_task:
+            raise CloseError("--no-task requires no resolver match; use the resolved task folder")
         task = repo / str(result.stdout).strip()
     if task.parent != repo / "docs/plans" or task.resolve() != task or not task.is_dir():
         raise CloseError(f"{task}: pass an existing task folder directly under docs/plans")
@@ -139,7 +148,9 @@ def existing_task(repo, explicit):
 
 
 def close_sources(repo, args):
-    task = existing_task(repo, args.task_dir)
+    if args.no_task and (args.task_dir is not None or args.plan is not None):
+        raise CloseError("--no-task cannot be combined with --task-dir or --plan")
+    task = existing_task(repo, args.task_dir, args.no_task)
     plan = repo / args.plan if args.plan else None
     if plan is not None and (task is None or plan.parent != task or not plan.is_file()):
         raise CloseError("pass the existing plan file and its exact task folder")
@@ -164,10 +175,17 @@ def prepare_cleanup(repo, path, args):
     if task is not None and args.task_dir is None:
         raise CloseError(f"{task}: cleanup requires the exact --task-dir selected before review")
     plan = pathlib.Path(sources["plan"]) if sources["plan"] else None
-    required = adr_required(repo, plan)
+    if args.after_tick:
+        if not args.plan or plan is None or args.reviewed_adr is None:
+            raise CloseError("--after-tick requires --plan and its pre-tick --reviewed-adr decision")
+        required = args.reviewed_adr == ADR_YES
+        if plan_format.adr_required_in_plan(plan) != required:
+            raise CloseError("the ADR decision changed after review; review the current plan before cleanup")
+    else:
+        required = adr_required(repo, plan)
     state = pending_cleanup(repo, {"reviewed_tree": args.reviewed_tree, "task_dir": task, "adr": required}, path)
     if current != args.reviewed_tree:
-        if not args.after_tick or not args.plan or plan is None or not current:
+        if not args.after_tick or plan is None or not current:
             raise CloseError("the work tree changed after review; review the current work before preparing cleanup")
         excluded = f":(exclude,literal){plan.relative_to(repo)}"
         if require_git_output(repo, "diff", "--name-only", args.reviewed_tree, current, "--", ".", excluded):
@@ -233,9 +251,11 @@ def arguments(argv):
         elif verb in {"resolve-task", "prepare-cleanup"}:
             command.add_argument("--plan")
             command.add_argument("--task-dir")
+            command.add_argument("--no-task", action="store_true", help="confirm no associated task after no match")
             if verb == "prepare-cleanup":
                 command.add_argument("--reviewed-tree", required=True)
                 command.add_argument("--after-tick", action="store_true")
+                command.add_argument("--reviewed-adr", choices=(ADR_YES, ADR_NO))
         elif verb == "check-plan":
             command.add_argument("--plan", required=True)
         elif verb == "done":

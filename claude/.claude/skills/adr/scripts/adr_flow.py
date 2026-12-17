@@ -261,11 +261,13 @@ def _prep_source_lines(kind, task_path, resolve_error, *, close_folder=None):
     if kind == "task-dir":
         url = ticket_url(task_path)
         sources = [task_path / name for name in SOURCE_FILES]
+        finish = "finish"
         if close_folder is not None:
             sources[0] = close_folder.plan
+            finish = "finish-close"
         return [
             f"ticket url: {url or '(none recorded; use the key as plain text)'}",
-            f"task dir: {task_path} (pass exactly this to finish --task-dir)",
+            f"task dir: {task_path} (pass exactly this to {finish} --task-dir)",
             SOURCES_HEADING,
             *(source_line(path) for path in sources),
         ]

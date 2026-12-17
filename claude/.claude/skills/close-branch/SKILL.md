@@ -20,8 +20,12 @@ Run `python3 ~/.claude/scripts/lib/close_state.py status .` in the branch checko
 
 When `$ARGUMENTS` starts with `resume`: if Step 4 stopped on `action: ask` (`<run folder>/close-review-loop.md` holds pending asks), skip Steps 1–3 and resume Step 4 directly with the rulings; if Step 3 held on a decision, skip Steps 1–2 and resume Step 3 directly.
 
-Run `python3 ~/.claude/scripts/lib/close_state.py resolve-task .`, with `--task-dir <exact folder>` when supplied and `--plan <plan file>` when supplied. If the caller names a plan, pass its folder as `--task-dir`. On `stop`, resolve the exact folder before proceeding; a legacy plan needs a deletable folder under `docs/plans`. Only a null `task_dir` means there is no folder to clean up. Keep the returned plan, exact folder and original criteria target through cleanup.
+Run `python3 ~/.claude/scripts/lib/close_state.py resolve-task .`, with `--task-dir <exact folder>` when supplied and `--plan <plan file>` when supplied. If the caller names a plan, pass its folder as `--task-dir`.
 
+- If the resolver found no match and the caller confirms no associated task, retry with `--no-task` instead of choosing an unrelated folder. Do not combine it with a plan or task path.
+- On any other `stop`, resolve the exact folder before proceeding; a legacy plan needs a deletable folder under `docs/plans`.
+
+Only a null `task_dir` means there is no folder to clean up. Keep the returned plan, exact folder and original criteria target through cleanup.
 When the task dir has a `00-ticket.md`, first refetch the ticket per `~/.claude/skills/_shared/jira-ticket.md` and rewrite that file's `## Comments` section from it. When the task dir holds `prior-work.md`, run `/escape prod`.
 
 Run from the repo root. If the caller supplied `base=<ref>`, append `--base <ref>` to this command:
@@ -147,14 +151,16 @@ Next: <the local completion action from Step 7>
 
 Build Criteria changes from the `rg` output only. A sign-off that another session wrote, not the user, is listed as `not the user's sign-off: the AC stands`. Write `none` only when `rg` printed no line. Any report that says whether an AC was cut or narrowed, the hand-back included, repeats this section.
 
-For an interactive `/code` Close pass, return here with the recap and Step 7 inputs (repo, base, plan, task folder, criteria, reviewed tree, credit outcome and command). The main session runs Step 7; there is no phase tick.
+For an interactive `/code` Close pass, return here with the recap and Step 7 inputs (repo, base, plan, task folder or `--no-task` confirmation if used, criteria, reviewed tree, credit outcome and command). The main session runs Step 7; there is no phase tick.
 
 ## Step 7: commit and guarded cleanup
 
 - **User close:** Obtain the existing approval after the recap, before any local commit or deletion. Read CI status for the reviewed commit with `gh run list --branch <branch> --json headSha,status,conclusion`. Report it as information, without asking the user to wait, push, or open a PR. If CI is green and the current tree still matches `reviewed_tree`, rerun `credit_command` when credit is not recorded. Do not delay local completion for credit.
-- **Autonomous lane:** Before publishing, confirm the commit's `git rev-parse <commit>^{tree}` equals `reviewed_tree`. Publish that commit if CI needs it under existing authority; do not integrate remote changes. If the verifier recorded its reply before the work was committed, re-record the saved reply using the Step 8 command while its criteria sources still exist. Wait for green CI covering that commit, then retry `credit_command` if it has no credit. Stop without cleanup if CI or credit fails. Before writing closing evidence and ticking, rerun the review loop's snapshot command and stop unless it still matches `reviewed_tree`. Write evidence and tick before deletion. In a `/code` Close pass, return the recap, Step 7 inputs and recorded credit to the caller for its existing evidence and tick step; the caller continues below only after the tick succeeds.
+- **Autonomous lane:** Before publishing, confirm the commit's `git rev-parse <commit>^{tree}` equals `reviewed_tree`. Publish that commit if CI needs it under existing authority; do not integrate remote changes. If the verifier recorded its reply before the work was committed, re-record the saved reply using the Step 8 command while its criteria sources still exist. Wait for green CI covering that commit, then retry `credit_command` if it has no credit. Stop without cleanup if CI or credit fails. Before writing closing evidence and ticking, rerun the review loop's snapshot command and stop unless it still matches `reviewed_tree`.
 
-From the same branch checkout, before drafting or deleting, run `python3 ~/.claude/scripts/lib/close_state.py prepare-cleanup . --reviewed-tree <reviewed_tree>` with `--plan <absolute plan file>` and `--task-dir <absolute task folder>` when resolved in Step 1. After an autonomous tick, add `--after-tick` to allow only the selected plan file's evidence and tick edits. Use only the returned `task_dir`; stop on refusal. Commit any reviewed changes and approved cleanup, without adding unrelated changes.
+For an autonomous tick, first read and keep the ADR decision with `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <plan>`. Stop on refusal. Write only evidence and tick marks in the selected plan before deletion. In a `/code` Close pass, return the recap, Step 7 inputs, pre-tick ADR decision and recorded credit to the caller for its existing evidence and tick step. The caller continues below only after the tick succeeds.
+
+From the same branch checkout, before drafting or deleting, run `python3 ~/.claude/scripts/lib/close_state.py prepare-cleanup . --reviewed-tree <reviewed_tree>` with `--plan <absolute plan file>` and `--task-dir <absolute task folder>` when resolved in Step 1. If Step 1 used `--no-task` and no task was added, pass it again. After an autonomous tick, add `--after-tick --reviewed-adr <pre-tick yes|no>`. The guard permits differences only in the selected plan file and refuses a changed ADR decision. Use only the returned `task_dir`; stop on refusal. Commit any reviewed changes and approved cleanup, without adding unrelated changes.
 
 - `adr: yes`: run `/adr close <task_dir>` (omit the path only when `task_dir` is null). Give it the selected plan, reviewed branch base and ticket source. Commit the checked ADR and any guarded deletion.
 - `adr: no`: with a returned folder run `python3 ~/.claude/skills/adr/scripts/adr_flow.py cleanup-close --task-dir <task_dir>`, then commit the deletion if tracked. Without a folder, skip deletion.
