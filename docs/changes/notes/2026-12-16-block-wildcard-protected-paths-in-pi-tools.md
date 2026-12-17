@@ -16,7 +16,7 @@ queue: "770"
 
 ## Change
 
-The guard matches filenames at any directory depth, including hidden names and root-relative, dot-slash, and absolute paths. Filename stars stay within a path component, multiple stars work, and dots are literal. Exact home paths, protected prefixes and descendants, and nested `.env` suffixes keep their protections. Unavailable or invalid rules stop guarded calls.
+The guard matches filenames at any directory depth, including hidden names and root-relative, dot-slash, and absolute paths. Filename stars stay within a path component and can be separated by literals, as in `*.tfstate.*`. Double stars are supported only as a leading `**/`, and dots are literal. Exact home paths, protected prefixes and descendants, and nested `.env` suffixes keep their protections. Unavailable or invalid rules stop guarded calls.
 
 ## Evidence
 

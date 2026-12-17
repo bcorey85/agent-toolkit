@@ -10,20 +10,24 @@ test('ordinary Pi write blocks a nested PEM path before creating it', async () =
   const version = readFileSync(join(install, 'current-version'), 'utf8').trim();
   const sdk = join(install, 'releases', version, 'node_modules/@earendil-works/pi-coding-agent');
   const guard = fileURLToPath(new URL('../pi/.pi/agent/extensions/protected-paths.ts', import.meta.url));
-  const scratch = mkdtempSync(join(tmpdir(), 'pi-protected-paths-'));
+  const scratchPrefix = join(tmpdir(), 'pi-protected-paths-');
+  const scratch = mkdtempSync(scratchPrefix);
   const agentDir = join(scratch, 'agent');
   const cwd = join(scratch, 'work');
   const path = 'some/dir/key.pem';
+  const targetDir = join(cwd, dirname(path));
+  const sdkModule = join(sdk, 'dist/index.js');
+  const agentLoopModule = join(dirname(sdk), 'pi-agent-core/dist/agent-loop.js');
   let session;
   try {
     process.env.PI_OFFLINE = '1';
     process.env.PI_CODING_AGENT_DIR = agentDir;
     process.env.JITI_FS_CACHE = 'false';
     mkdirSync(agentDir);
-    mkdirSync(join(cwd, dirname(path)), { recursive: true });
+    mkdirSync(targetDir, { recursive: true });
     const { DefaultResourceLoader, SettingsManager, SessionManager, createAgentSession } =
-      await import(pathToFileURL(join(sdk, 'dist/index.js')));
-    const { runToolCall } = await import(pathToFileURL(join(dirname(sdk), 'pi-agent-core/dist/agent-loop.js')));
+      await import(pathToFileURL(sdkModule));
+    const { runToolCall } = await import(pathToFileURL(agentLoopModule));
     const settingsManager = SettingsManager.inMemory();
     const resourceLoader = new DefaultResourceLoader({ cwd, agentDir, settingsManager, additionalExtensionPaths: [guard] });
     await resourceLoader.reload();

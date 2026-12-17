@@ -9,8 +9,9 @@
 import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent";
 import { lstatSync, realpathSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
+import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HASHLINE_EXTENSION = "@piex-dev/hashline";
 const HASHLINE_PARSER = "@oh-my-pi/hashline";
@@ -89,8 +90,9 @@ function compileProtectedPattern(pattern: string, home: string): (filePath: stri
 		throw new Error(`Unsupported protected path rule: ${pattern}`);
 	}
 	if (atHome) {
-		const target = `${home}/${path}`;
-		return (filePath) => filePath === target;
+		const rawTarget = `${home}/${path}`;
+		const target = join(home, path).split(sep).join("/");
+		return (filePath) => filePath === rawTarget || filePath === target;
 	}
 
 	const glob = path.replaceAll(".", "\\.").replaceAll("*", "[^/]*");
@@ -101,7 +103,6 @@ function compileProtectedPattern(pattern: string, home: string): (filePath: stri
 }
 
 export default function (pi: ExtensionAPI) {
-	// Tagged edits check resolved targets; ordinary tools check the supplied path.
 	const protectedPatterns: { pattern: string; label: string }[] = [
 		// === SSH & TLS ===
 		{ pattern: "**/.ssh/*", label: "SSH" },
@@ -214,6 +215,9 @@ export default function (pi: ExtensionAPI) {
 		try {
 			const home = process.env.HOME;
 			if (!home || !isAbsolute(home)) throw new Error("Protected path rules require an absolute home directory");
+			if (!statSync(home, { throwIfNoEntry: false })?.isDirectory()) {
+				throw new Error("Protected path rules require an existing home directory");
+			}
 			if (!Array.isArray(protectedPatterns) || !protectedPatterns.length) throw new Error("No protected path rules available");
 			const rules = Array.from(protectedPatterns, ({ pattern, label }) => {
 				if (typeof pattern !== "string" || typeof label !== "string" || !label.trim()) {
@@ -249,6 +253,22 @@ export default function (pi: ExtensionAPI) {
 
 			if (typeof input.path !== "string" || !input.path) throw new Error("A file path is required");
 			checkProtected(input.path);
+
+			// Mirror Pi's ordinary tool path normalization without following symlinks.
+			let target = input.path.replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, " ").replace(/^@/, "");
+			if (process.platform === "win32" && !target.includes("\\")) {
+				const drivePath = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i.exec(target);
+				if (drivePath) target = `${drivePath[1].toUpperCase()}:\\${drivePath[2]?.replaceAll("/", "\\") ?? ""}`;
+			}
+			if (target === "~") {
+				target = homedir();
+			} else if (target.startsWith("~/") || (process.platform === "win32" && target.startsWith("~\\"))) {
+				target = join(homedir(), target.slice(2));
+			} else if (target.startsWith("file://")) {
+				target = fileURLToPath(target);
+			}
+			const absolute = isAbsolute(target) ? resolve(target) : resolve(ctx.cwd, target);
+			checkProtected(absolute.split(sep).join("/"));
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : String(error);
 			return { block: true, reason: `[${toolName}] Blocked: ${reason}` };
