@@ -16,9 +16,9 @@ queue: "772"
 
 ## Change
 
-Check the saved branch boundary before resolving the plan or reviewing. Report CI status without holding user close; keep the existing credit attempt and lane CI, credit, and tick order. Pass the saved SHA to an addendum review and do not reinterpret an invalid boundary as a fresh branch.
+In `claude/.claude/skills/close-branch/SKILL.md`, check the saved branch boundary before resolving the plan or reviewing. Report CI status without holding user close; keep the existing credit attempt and lane CI, credit, and tick order. Pass the saved SHA to an addendum review as described in `claude/.claude/skills/_shared/review-loop.md`, and do not reinterpret an invalid boundary as a fresh branch.
 
-For an autonomous Close pass, `/code` now continues `/close-branch` Step 7 at `prepare-cleanup` after the tick and reports done only after the cleanup boundary is saved. The closing-phase guide points to the same handoff. No plan reread or second tick follows deletion.
+For an autonomous Close pass, `claude/.claude/skills/code/SKILL.md` now continues `/close-branch` Step 7 at `prepare-cleanup` after the tick and reports done only after the cleanup boundary is saved. The closing-phase guide in `claude/.claude/skills/_shared/closing-phases.md` points to the same handoff. No plan reread or second tick follows deletion.
 
 Correct the four script owner lines under the inline owner exception: `push_branch.py` does not check or remind about review credit; the git discipline hook no longer invokes `unreviewed_push`; `local_check.py` owns the ADR default; and `git_push_checks.py` owns only refspec expansion for the hook.
 

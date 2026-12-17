@@ -16,7 +16,7 @@ queue: "772"
 
 ## Change
 
-Use the repo check environment and the existing pre-commit runner resolver before dispatch. This does not run or replace the actual check.
+In `claude/.claude/skills/close-branch/SKILL.md`, use the repo check environment and the existing pre-commit runner resolver before dispatch. This does not run or replace the actual check.
 
 ## Evidence
 

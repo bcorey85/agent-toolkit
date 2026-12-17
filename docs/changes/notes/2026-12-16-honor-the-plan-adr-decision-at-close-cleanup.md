@@ -16,7 +16,7 @@ queue: "772"
 
 ## Change
 
-Resolve the repo default from the main checkout name and record it in the plan, allowing an explicit plan decision. If yes, validate the draft before guarded deletion. If no, still run guarded deletion. The done command checks the plan is gone and the required ADR is committed. Standalone ADR options do not change.
+Resolve the repo default from the main checkout name and record it in the plan, allowing an explicit plan decision. The finalization instructions in `claude/.claude/skills/eng-spec/phases/6-finalize.md` and the template in `claude/.claude/skills/eng-spec/templates/spec-template.md` record this decision. The cleanup instructions in `claude/.claude/skills/close-branch/SKILL.md` and `claude/.claude/skills/adr/SKILL.md` honor it: if yes, validate the draft before guarded deletion; if no, still run guarded deletion. The done command checks the plan is gone and the required ADR is committed. Standalone ADR options do not change.
 
 ## Evidence
 
