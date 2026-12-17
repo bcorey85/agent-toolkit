@@ -6,6 +6,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import unittest
@@ -245,8 +246,14 @@ class MergeGateTest(MergeGateFixture):
         finished = self.run_gate()
         self.assertEqual(finished.returncode, 4, finished.stdout + finished.stderr)
         pushed = self.origin_master()
-        self.assertIn(f"master pushed {pushed[:7]}; main checkout pull failed: git -C ", finished.stdout)
-        self.assertIn("pull --no-rebase --ff-only", finished.stdout)
+        self.assertIn(f"master pushed {pushed[:7]}; main checkout sync failed.", finished.stdout)
+        main_git = f"git -C {self.main}"
+        self.assertRegex(
+            finished.stdout,
+            re.escape(f"`{main_git} fetch`")
+            + r".*FETCH_HEAD.*"
+            + re.escape(f'{main_git} merge --ff-only --no-autostash --no-overwrite-ignore "$upstream_sha"'),
+        )
         self.assertNotIn("rerun:", finished.stdout)
         self.assertEqual(pushed, git(self.lane, "rev-parse", "HEAD"))
 

@@ -6,7 +6,74 @@
  * and write-edit-safety-gate hooks.
  */
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent";
+import { lstatSync, realpathSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const HASHLINE_EXTENSION = "@piex-dev/hashline";
+const HASHLINE_PARSER = "@oh-my-pi/hashline";
+
+interface HashlineParser {
+	parse(input: string, options: { cwd: string }): {
+		sections: readonly {
+			path: string;
+			fileHash?: string;
+			parse(): { edits: readonly unknown[]; fileOp?: { kind: "rem" } | { kind: "move"; dest: string } };
+		}[];
+	};
+}
+
+async function loadHashlineParser(pi: ExtensionAPI): Promise<HashlineParser> {
+	const source = pi.getAllTools().find((tool) => tool.name === "edit")?.sourceInfo;
+	if (source?.source !== `npm:${HASHLINE_EXTENSION}` || source.scope !== "user" || source.origin !== "package") {
+		throw new Error("The active edit tool is not the trusted user Hashline package");
+	}
+
+	const modules = realpathSync.native(join(getAgentDir(), "npm", "node_modules"));
+	const extensionRoot = join(modules, HASHLINE_EXTENSION);
+	const extensionEntry = realpathSync.native(source.path);
+	if (!source.baseDir || realpathSync.native(source.baseDir) !== extensionRoot ||
+		!extensionEntry.startsWith(extensionRoot + sep)) {
+		throw new Error("Unexpected Hashline extension location");
+	}
+
+	// Resolve from the registered tool, never from the project or this extension.
+	const requireFromHashline = createRequire(extensionEntry);
+	const parserEntry = realpathSync.native(requireFromHashline.resolve(`${HASHLINE_PARSER}/input.js`));
+	if (!parserEntry.startsWith(join(modules, HASHLINE_PARSER) + sep) &&
+		!parserEntry.startsWith(join(extensionRoot, "node_modules", HASHLINE_PARSER) + sep)) {
+		throw new Error("Hashline parser is outside the trusted installation");
+	}
+	const { Patch } = await import(pathToFileURL(parserEntry).href);
+	if (typeof Patch?.parse !== "function") throw new Error("Hashline parser has no Patch.parse");
+	return Patch;
+}
+
+function normalizeHashlineInput(raw: string): string {
+	// Match @piex-dev/hashline's normalization before invoking the same parser.
+	let input = raw.trim();
+	if (input.startsWith("```") && input.endsWith("```")) {
+		const lines = input.split("\n");
+		if (lines.length > 1) input = lines.slice(1, -1).join("\n").trim();
+	}
+	return input.replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n");
+}
+
+function resolveNewTarget(target: string): string {
+	try {
+		return realpathSync.native(target);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+		const parent = dirname(target);
+		const name = basename(target);
+		if (parent === target || name === "." || name === ".." || lstatSync(target, { throwIfNoEntry: false })) {
+			throw error;
+		}
+		return join(resolveNewTarget(parent), name);
+	}
+}
 
 export default function (pi: ExtensionAPI) {
 	// Path patterns — checked against resolved absolute paths
@@ -129,18 +196,53 @@ export default function (pi: ExtensionAPI) {
 		return null;
 	}
 
-	// Block tool calls
-	pi.on("tool_call", async (event) => {
-		if (event.toolName === "read" || event.toolName === "write" || event.toolName === "edit") {
-			const path = event.input.path as string;
-			const label = isProtected(path);
-			if (label) {
-				return {
-					block: true,
-					reason: `[${event.toolName}] Blocked: "${path}" is protected (${label}). Use a terminal directly.`,
-				};
-			}
+	function checkProtected(filePath: string): void {
+		const label = isProtected(filePath);
+		if (label) throw new Error(`"${filePath}" is protected (${label}). Use a terminal directly.`);
+	}
+
+	function checkHashlineTarget(filePath: string, cwd: string, mustExist: boolean): void {
+		// Hashline parses with ctx.cwd but its filesystem opens relative paths from process.cwd().
+		const canonicalTargets = new Set<string>();
+		for (const base of new Set([cwd, process.cwd()])) {
+			// Do not collapse `..` before resolving filesystem links.
+			const target = isAbsolute(filePath) ? filePath : `${base}${sep}${filePath}`;
+			checkProtected(target);
+			checkProtected(resolve(target));
+			const canonical = mustExist ? realpathSync.native(target) : resolveNewTarget(target);
+			checkProtected(canonical);
+			if (mustExist && !statSync(canonical).isFile()) throw new Error(`Not a file: "${filePath}"`);
+			canonicalTargets.add(canonical);
 		}
-		return undefined;
+		if (canonicalTargets.size !== 1) throw new Error(`Ambiguous Hashline target across working directories: "${filePath}"`);
+	}
+
+	pi.on("tool_call", async ({ toolName, input }, ctx) => {
+		if (toolName !== "read" && toolName !== "write" && toolName !== "edit") return;
+		try {
+			if (Object.hasOwn(input, "input")) {
+				const rawPatch = input.input;
+				if (toolName !== "edit" || typeof rawPatch !== "string" || Object.keys(input).some((key) => key !== "input")) {
+					throw new Error("Invalid or mixed Hashline arguments");
+				}
+				const parser = await loadHashlineParser(pi);
+				const patch = parser.parse(normalizeHashlineInput(rawPatch), { cwd: ctx.cwd });
+				if (patch.sections.length === 0) throw new Error("Hashline patch has no sections");
+				for (const section of patch.sections) {
+					const { edits, fileOp } = section.parse();
+					if (!section.fileHash || (!fileOp && edits.length === 0)) throw new Error("Invalid tagged Hashline section");
+					// A missing source can redirect via Hashline's private snapshot store.
+					checkHashlineTarget(section.path, ctx.cwd, true);
+					if (fileOp?.kind === "move") checkHashlineTarget(fileOp.dest, ctx.cwd, false);
+				}
+				return;
+			}
+
+			if (typeof input.path !== "string" || !input.path) throw new Error("A file path is required");
+			checkProtected(input.path);
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			return { block: true, reason: `[${toolName}] Blocked: ${reason}` };
+		}
 	});
 }

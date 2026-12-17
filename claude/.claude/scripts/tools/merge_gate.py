@@ -3,7 +3,7 @@
 
 Lands a lane when every check passes. A GitHub issue PR uses the repository's approved path for the tested head
 and is confirmed merged before branch cleanup. If confirmation is unavailable after publication,
-exit 1 without cleanup or pulling main. Rerun after GitHub confirms the merge; an already-merged PR skips the
+exit 1 without cleanup or syncing main. Rerun after GitHub confirms the merge; an already-merged PR skips the
 lane pull and credit checks.
 The gate checkout is the top of the
 repo that holds this script; <main> is the main checkout of the lane's repo, read from the lane's git common dir.
@@ -45,14 +45,15 @@ Steps, in order:
   6. The test result comes from land_lane.tests_pass: a green script-tests GitHub run on the exact merged commit (a
      failed run the first read finds already finished gets its failed jobs rerun once; the new attempt must end
      green); with --local-tests (hotfix lanes only) the local suite stands in for that run, as in land_lane.py.
-  7. After a confirmed PR merge, try a fast-forward without autostash if <main> is clean, on <base> and tracking
-     the verified remote base. A skipped or failed sync warns and exits 0. The direct push path still pulls <main>.
+  7. Fetch and fast-forward <main> without autostash or overwriting ignored files. After a confirmed PR merge,
+     require <main> to be clean, on <base> and tracking the verified remote base before and after fetching;
+     a skipped or failed sync warns and exits 0. The direct push path uses <main>'s configured upstream.
 Exit codes: 0 landed (or nothing to land), 1 failed, 2 bad arguments (this text on stderr), 3 only the user can go on
 (`excluded` failed: the output names the land_lane.py command the session runs; or the GitHub run cannot be started:
 the output has its own `user:` line, which says to start the run by hand on the lane branch), 4 landed but the finish
-lock or the main pull after a direct push failed. Every stop except 0, 2 and 4 ends with
+lock or the main sync after a direct push failed. Every stop except 0, 2 and 4 ends with
 `rerun: <command>`. Every line the gate itself prints starts with `merge_gate: `; land_lane's preflight names, a local
-suite's log tail and the pull's output are passed through."""
+suite's log tail and the Git sync output are passed through."""
 
 import argparse
 import contextlib
@@ -356,18 +357,17 @@ def note_components(meta):
 
 
 def check_settled(lane, entries):
-    notes = []
+    notes_by_component = {}
     for entry in changed_note_entries(entries):
         text = land_lane.land_git(lane, "cat-file", "blob", entry.new_sha).stdout
-        notes.append(parse_change_note(text).meta)
-    components = []
-    for meta in notes:
-        components.extend(name for name in note_components(meta) if name not in components)
-    if not components:
+        meta = parse_change_note(text).meta
+        for component in dict.fromkeys(note_components(meta)):
+            notes_by_component.setdefault(component, []).append(meta)
+    if not notes_by_component:
         return CheckResult(SETTLED, [])
     try:
         settled_ruling.build_component_pages(lane)
-        blocking = {name: settled_ruling.read_blocking_finding(lane, name) for name in components}
+        blocking = {name: settled_ruling.read_blocking_finding(lane, name) for name in notes_by_component}
     except settled_ruling.SettledError as error:
         return CheckResult(SETTLED, [f"not checked: {error}"])
     details = []
@@ -377,9 +377,8 @@ def check_settled(lane, entries):
         reason, finding_day = finding
         ruled = [
             meta
-            for meta in notes
-            if component in note_components(meta)
-            and settled_ruling.records_ruling_after(meta, finding_day, component=component, reason=reason)
+            for meta in notes_by_component[component]
+            if settled_ruling.records_ruling_after(meta, finding_day, component=component, reason=reason)
         ]
         if not ruled:
             details.append(f"{component}: {reason} on {finding_day}; {SETTLED_RULING_DETAIL}")
@@ -589,26 +588,33 @@ def hold_gate_lock():
         raise land_lane.LandError(str(error)) from error
 
 
-def finish_landing(landed, main, args, *, record=True):
-    """Print the summary of a pushed pass, record the gate merge and pull the main checkout; the exit code."""
+def finish_landing(landed, main, args):
+    """Print the landing and sync the main checkout; record direct pushes here and return the exit code."""
     landing = land_lane.landing_summary(landed, args.remote, args.base)
     try:
         with merge_gate_state.hold_lock():
-            if record:
+            if not landed.pr:
                 merge_gate_state.record_merge(landed.commit, args.base, main)
             say(landing)
-            pull_code = land_lane.sync_main_after_landing(str(main), args.remote, args.base, landed, say)
+            sync_code = land_lane.sync_main_after_landing(str(main), args.remote, args.base, landed, say)
     except file_lock.LockTimeoutError as error:
-        if record:
+        if not landed.pr:
             merge_gate_state.record_merge(landed.commit, args.base, main)
         say(landing)
         say(str(error))
-        pull_code = 1
-    if pull_code == 0:
+        sync_code = 1
+    if sync_code == 0:
         return EXIT_LANDED
-    quoted_command = shlex.join(["git", "-C", str(main), *land_lane.MAIN_PULL])
+    git = ["git", "-C", str(main)]
+    fetch = shlex.join([*git, "fetch"])
+    merge = shlex.join([*git, *land_lane.MAIN_MERGE])
     label = f"{args.base} landed" if landed.pr else f"{args.base} pushed"
-    say(f"{label} {landed.commit[:7]}; main checkout pull failed: {quoted_command}")
+    say(
+        f"{label} {landed.commit[:7]}; main checkout sync failed. Verify {args.base} is checked out and tracks "
+        f"the intended upstream, and resolve the sync problem. After a successful `{fetch}`, verify that exactly "
+        "one FETCH_HEAD entry has an empty second tab-separated field. Set upstream_sha to its SHA before running: "
+        f'{merge} "$upstream_sha"'
+    )
     return EXIT_PULL_FAILED
 
 
@@ -627,7 +633,7 @@ def stop_if_paused():
 
 
 def land_with_checks(lane, args):
-    """Steps 1 to 6, the push and the pull of the main checkout; the exit code."""
+    """Run checks, land the lane and sync the main checkout; return the exit code."""
     main = None
     try:
         stop_if_paused()
@@ -637,7 +643,7 @@ def land_with_checks(lane, args):
         state = land_lane.read_lane_state(lane)
         resumed = land_lane.resume_pr_landing(lane, main, args.remote, args.base, state)
         if resumed is not None:
-            return finish_landing(resumed, main, args, record=False)
+            return finish_landing(resumed, main, args)
         pull_lane(lane)
         credited_head = land_lane.land_git_text(lane, "rev-parse", "HEAD")
         credit = read_branch_credit(lane)
@@ -660,7 +666,7 @@ def land_with_checks(lane, args):
         return EXIT_LANDED
     except land_lane.LandError as stop:
         return print_stop(stop, lane, main, args)
-    return finish_landing(landed, main, args, record=not landed.pr)
+    return finish_landing(landed, main, args)
 
 
 def main(argv):

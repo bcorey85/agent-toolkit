@@ -26,10 +26,11 @@ Steps, in order:
      private bcorey85/agent-evals clone uses a non-force update; local file remotes retain the direct path.
      Restart checks on detected base changes, up to three attempts total. Non-strict CI can still let GitHub merge
      the tested head into a base updated after the final check. If GitHub cannot confirm a PR merge,
-     return 1 without cleanup or pulling <main>. Confirmation checks the exact merged PR, not the issue state.
-  7. After a confirmed PR merge, try a fast-forward without autostash only if <main> is clean, on <base> and
-     tracks the verified remote base. A skipped or failed sync names <main> and exits 0. On the direct push path,
-     the main pull's exit code is the exit code of this run.
+     return 1 without cleanup or syncing <main>. Confirmation checks the exact merged PR, not the issue state.
+  7. Fetch and fast-forward <main> without autostash or overwriting ignored files. After a confirmed PR merge,
+     require <main> to be clean, on <base> and tracking the verified remote base before and after fetching;
+     a skipped or failed sync warns and exits 0. On the direct push path, use <main>'s configured upstream and return
+     the sync's exit code (or 0 when there is no upstream).
 Every stop before step 7 prints the state, then `rerun: <command>` on its own line.
 Bad arguments print this text to stderr and exit 2."""
 
@@ -37,6 +38,7 @@ import argparse
 import contextlib
 import os
 import pathlib
+import re
 import shlex
 import subprocess
 import sys
@@ -78,7 +80,8 @@ REJECTED_WORDS = ("non-fast-forward", "fetch first", "[rejected]")
 GITHUB_RUN = "github-run"
 LOCAL_SUITE = "local-suite"
 LANE_PULL = ("pull", "--rebase=merges", "--no-autostash")
-MAIN_PULL = ("pull", "--no-rebase", "--ff-only")
+MAIN_MERGE = ("merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore")
+GIT_OBJECT_ID = re.compile(rb"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 LOCAL_TESTS_FLAG = "--local-tests"
 SUITE_FLAG = "--suite"
 
@@ -94,6 +97,14 @@ class LandError(Exception):
 
 class GitStepError(LandError):
     """A command the run needs failed or could not start."""
+
+
+class FetchedUpstreamError(LandError):
+    """The fetch succeeded but there is no single upstream commit to merge."""
+
+    def __init__(self, message, exit_code=1):
+        super().__init__(message)
+        self.exit_code = exit_code
 
 
 class GithubRunStopError(LandError):
@@ -145,8 +156,8 @@ def dirty_merge_paths(repo, revision):
 
 
 def preflight(main, *incoming):
-    """Stop when <main> holds local changes to a file the pull into <main> brings in. A revision of `incoming` (the
-    lane HEAD, <remote>/<base>) is read against <main>'s own HEAD, so commits <main> has not pulled count too; a
+    """Stop when <main> holds local changes to a file its sync brings in. A revision of `incoming` (the lane HEAD,
+    <remote>/<base>) is read against <main>'s own HEAD, so commits not yet in <main> count too; a
     rename's old name counts as well as its new one."""
     overlapping = set()
     for revision in incoming:
@@ -154,7 +165,7 @@ def preflight(main, *incoming):
     if not overlapping:
         return
     print("\n".join(f"  {name}" for name in sorted(overlapping)))
-    raise LandError(f"{main} has local changes to files this pull brings in; commit them or set them aside in {main}")
+    raise LandError(f"{main} has local changes to files this sync brings in; commit them or set them aside in {main}")
 
 
 def merge_base_into_lane(lane, base_ref, remote_base):
@@ -310,7 +321,7 @@ def stop_on_active_review(lane):
 
 
 def stop_unless_main_has_base(main, base, *, allow_detached=False):
-    """The pull into <main> only brings in <base> when <main> has <base> checked out."""
+    """The main sync normally requires <base> to be checked out."""
     branch = checked_out_branch(main)
     if branch == base or (not branch and allow_detached):
         return
@@ -660,24 +671,63 @@ def land(
     raise LandError(f"{remote}/{base} moved during all {MAX_ATTEMPTS} attempts ({last_cause})")
 
 
-def pull_checkout(checkout, pull_arguments=LANE_PULL):
-    """Return the pull's exit code, or zero if the checkout has no upstream."""
-    sys.stdout.flush()
+def checkout_has_upstream(checkout):
     has_upstream = subprocess.run(
         ["git", "-C", str(checkout), "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"],
         capture_output=True,
         text=True,
         check=False,
     )
-    if has_upstream.returncode != 0:
+    return has_upstream.returncode == 0
+
+
+def pull_checkout(checkout):
+    """Return the lane pull's exit code, or zero if the checkout has no upstream."""
+    sys.stdout.flush()
+    if not checkout_has_upstream(checkout):
         return 0
-    pulled = subprocess.run(["git", "-C", str(checkout), *pull_arguments], check=False)
+    pulled = subprocess.run(["git", "-C", str(checkout), *LANE_PULL], check=False)
     return pulled.returncode
 
 
+def fetched_upstream(checkout):
+    """Read the one merge candidate written by a successful fetch, as required by fast-forward-only pull."""
+    fetch_head = script_utils.git_path(checkout, "FETCH_HEAD")
+    if fetch_head is None:
+        raise FetchedUpstreamError(f"cannot locate FETCH_HEAD in {checkout}")
+    try:
+        lines = fetch_head.read_bytes().splitlines()
+    except OSError as error:
+        raise FetchedUpstreamError(f"cannot read {fetch_head}: {error}") from error
+    candidates = []
+    for line in lines:
+        fields = line.split(b"\t", 2)
+        if len(fields) != 3 or not GIT_OBJECT_ID.fullmatch(fields[0]) or fields[1] not in (b"", b"not-for-merge"):
+            raise FetchedUpstreamError(f"invalid fetch entry in {fetch_head}")
+        if not fields[1]:
+            candidates.append(fields[0])
+    if not candidates:
+        raise FetchedUpstreamError("no configured upstream commit was fetched")
+    if len(candidates) > 1:
+        raise FetchedUpstreamError("cannot fast-forward to multiple fetched branches", exit_code=128)
+    return candidates[0].decode("ascii")
+
+
 def pull_main(main_checkout):
-    """Step 7: run `git pull --no-rebase --ff-only` on <main>; its exit code."""
-    return pull_checkout(main_checkout, MAIN_PULL)
+    """Sync <main> with its configured upstream; return the Git exit code, or 0 without an upstream."""
+    sys.stdout.flush()
+    if not checkout_has_upstream(main_checkout):
+        return 0
+    git = ["git", "-C", str(main_checkout)]
+    fetched = subprocess.run([*git, "fetch"], check=False)
+    if fetched.returncode != 0:
+        return fetched.returncode
+    try:
+        commit = fetched_upstream(main_checkout)
+    except FetchedUpstreamError as error:
+        print(f"{main_checkout}: {error}", file=sys.stderr)
+        return error.exit_code
+    return subprocess.run([*git, *MAIN_MERGE, commit], check=False).returncode
 
 
 def check_confirmed_pr_sync(main, remote, base, repo):
@@ -703,12 +753,17 @@ def sync_main_after_landing(main, remote, base, landed, say):
         return pull_main(main)
     try:
         check_confirmed_pr_sync(main, remote, base, landed.repo)
-        pulled = land_git(main, *MAIN_PULL, "--no-autostash", remote, f"refs/heads/{base}")
+        fetched = land_git(main, "fetch", remote, f"refs/heads/{base}")
+        sys.stdout.write(fetched.stdout)
+        sys.stderr.write(fetched.stderr)
+        commit = fetched_upstream(main)
+        check_confirmed_pr_sync(main, remote, base, landed.repo)
+        merged = land_git(main, *MAIN_MERGE, commit)
     except (LandError, lane_pr.LanePRError) as error:
         say(f"warning: main checkout {main} not synced: {error}")
     else:
-        sys.stdout.write(pulled.stdout)
-        sys.stderr.write(pulled.stderr)
+        sys.stdout.write(merged.stdout)
+        sys.stderr.write(merged.stderr)
     return 0
 
 
