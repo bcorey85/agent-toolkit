@@ -29,10 +29,7 @@ LOCAL_ADR_DEFAULT_NO_LINE = re.compile(r"^[ \t]*[-*]?[ \t]*ADR default \(([^)]+)
 
 def local_adr_default(repo):
     """Require an ADR unless the local file opts this repo out."""
-    text, repo_name = _local_file_text(repo)
-    if text is None:
-        return True
-    return not any(match.group(1).strip() == repo_name for match in LOCAL_ADR_DEFAULT_NO_LINE.finditer(text))
+    return not _has_local_entry(repo, LOCAL_ADR_DEFAULT_NO_LINE)
 
 
 def main_checkout_name(repo):
@@ -57,6 +54,13 @@ def _local_file_text(repo):
     return local_file.read_text(errors="replace"), main_checkout_name(repo)
 
 
+def _has_local_entry(repo, pattern):
+    text, repo_name = _local_file_text(repo)
+    if text is None:
+        return False
+    return any(match.group(1).strip() == repo_name for match in pattern.finditer(text))
+
+
 def local_check_command(repo):
     """The command of the repo's entry in the home folder's CLAUDE.local.md, or None when the file or the entry is
     missing."""
@@ -72,11 +76,7 @@ def local_check_command(repo):
 
 def local_full_suite_in_ci(repo):
     """True when the home folder's CLAUDE.local.md holds the repo's `Full suite (<repo name>): CI` entry."""
-    text, repo_name = _local_file_text(repo)
-    if text is None:
-        return False
-
-    return any(match.group(1).strip() == repo_name for match in LOCAL_SUITE_IN_CI_LINE.finditer(text))
+    return _has_local_entry(repo, LOCAL_SUITE_IN_CI_LINE)
 
 
 def local_unreviewed_push_branches(repo):

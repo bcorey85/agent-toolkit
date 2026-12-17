@@ -10,7 +10,7 @@ Covers `/eng-spec` features and small changes with a real decision but no spec.
 
 ## Close invocation
 
-When `$ARGUMENTS` starts with `close`, use this procedure instead of the standalone gate and process below:
+When the first argument token is exactly `close`, use this procedure instead of the standalone gate and process below:
 
 1. Run `python3 ~/.claude/skills/adr/scripts/adr_flow.py prep-close '<absolute task dir>'` (omit the argument when close supplied no folder). Read the named plan and decision sources before drafting. With no plan, read the ticket and reviewed branch diff instead. Follow the template; never invent an alternative, assumption or URL. Stop on ambiguity or collision.
 2. Write the ADR to the prep target. Run `python3 ~/.claude/skills/adr/scripts/adr_flow.py finish-close <draft>` with `--task-dir <exact path from close>` when supplied. It validates the ADR and guards deletion. On refusal follow the existing path, freshness and staged-entry handling in Step 6 below, without retention or no-ADR options. Return the checked ADR path to the caller for commit.
