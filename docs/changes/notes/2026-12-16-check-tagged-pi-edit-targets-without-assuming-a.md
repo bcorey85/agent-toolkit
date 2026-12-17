@@ -24,6 +24,10 @@ A coder and its parent reproduced the undefined path error. An isolated Pi SDK r
 
 The Pi SDK replay also confirmed that `MV Move:` and `MV ***` normalize to empty destinations and are blocked, leaving the dummy files unchanged.
 
+An isolated Pi SDK replay checked removals and both ends of moves against the resolved parent plus the original filename. With an alias into a dummy `.ssh` directory and a final symlink pointing out to a permitted file, the guard blocked the protected entry whether visible from Pi's working directory or from the process working directory. The dummy files and symlink stayed unchanged.
+
+With different working directories, the SDK replay blocked a removal and moves whose source or destination resolved to different entries pointing to the same file. The guard allowed removals and moves when both working directories resolved to the same entries, and allowed a content-only edit through different entries pointing to the same file.
+
 ## Result
 
 Permitted tagged edits reach the applier instead of crashing the guard. Protected or ambiguous targets stop the entire call. Stock Hashline on Node still fails downstream because its Bun.hash polyfill is not callable. No runtime workaround ships.

@@ -202,11 +202,12 @@ export default function (pi: ExtensionAPI) {
 		if (label) throw new Error(`"${filePath}" is protected (${label}). Use a terminal directly.`);
 	}
 
-	function checkHashlineTarget(filePath: string, cwd: string, mustExist: boolean): void {
+	function checkHashlineTarget(filePath: string, cwd: string, mustExist: boolean, changesEntry: boolean): void {
 		if (!filePath) throw new Error("Empty normalized Hashline target");
 
 		// Hashline parses with ctx.cwd but its filesystem opens relative paths from process.cwd().
 		const canonicalTargets = new Set<string>();
+		const directoryEntries = new Set<string>();
 		for (const base of new Set([cwd, process.cwd()])) {
 			// Do not collapse `..` before resolving filesystem links.
 			const target = isAbsolute(filePath) ? filePath : `${base}${sep}${filePath}`;
@@ -214,16 +215,25 @@ export default function (pi: ExtensionAPI) {
 			checkProtected(resolve(target));
 			const canonical = mustExist ? realpathSync.native(target) : resolveNewTarget(target);
 			checkProtected(canonical);
+			if (changesEntry) {
+				// Removal and moves can affect the directory entry without following its final symlink.
+				const parent = resolveNewTarget(dirname(target));
+				const entry = join(parent, basename(target));
+				checkProtected(entry);
+				directoryEntries.add(entry);
+			}
 			if (mustExist && !statSync(canonical).isFile()) throw new Error(`Not a file: "${filePath}"`);
 			canonicalTargets.add(canonical);
 		}
-		if (canonicalTargets.size !== 1) throw new Error(`Ambiguous Hashline target across working directories: "${filePath}"`);
+		if (canonicalTargets.size !== 1 || directoryEntries.size > 1) {
+			throw new Error(`Ambiguous Hashline target across working directories: "${filePath}"`);
+		}
 	}
 
 	pi.on("tool_call", async ({ toolName, input }, ctx) => {
 		if (toolName !== "read" && toolName !== "write" && toolName !== "edit") return;
 		try {
-			if (Object.hasOwn(input, "input")) {
+			if ("input" in input && Object.hasOwn(input, "input")) {
 				const rawPatch = input.input;
 				if (toolName !== "edit" || typeof rawPatch !== "string" || Object.keys(input).some((key) => key !== "input")) {
 					throw new Error("Invalid or mixed Hashline arguments");
@@ -235,8 +245,8 @@ export default function (pi: ExtensionAPI) {
 					const { edits, fileOp } = section.parse();
 					if (!section.fileHash || (!fileOp && edits.length === 0)) throw new Error("Invalid tagged Hashline section");
 					// A missing source can redirect via Hashline's private snapshot store.
-					checkHashlineTarget(section.path, ctx.cwd, true);
-					if (fileOp?.kind === "move") checkHashlineTarget(fileOp.dest, ctx.cwd, false);
+					checkHashlineTarget(section.path, ctx.cwd, true, fileOp !== undefined);
+					if (fileOp?.kind === "move") checkHashlineTarget(fileOp.dest, ctx.cwd, false, true);
 				}
 				return;
 			}

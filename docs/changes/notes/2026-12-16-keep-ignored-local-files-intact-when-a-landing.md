@@ -20,6 +20,8 @@ The landing commands now fast-forward to a single fetched commit without autosta
 
 Malformed `FETCH_HEAD` entries report the line number and the expected tab-separated fields: commit SHA, merge marker (empty or `not-for-merge`), and description. If the finish lock times out, the gate says the main checkout sync did not run.
 
+The preflight checks for local changes that overlap paths changed by the supplied lane or selected base revisions. It does not predict what a direct main sync will bring in from main's configured upstream.
+
 ## Evidence
 
 Existing landing and gate tests plus disposable Git checkouts with incoming tracked files, an excluded upstream, multiple candidates, a failed fetch and checkout changes during fetch.

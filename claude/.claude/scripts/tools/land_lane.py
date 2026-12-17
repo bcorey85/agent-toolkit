@@ -100,7 +100,7 @@ class GitStepError(LandError):
 
 
 class FetchedUpstreamError(LandError):
-    """The fetch succeeded but there is no single upstream commit to merge."""
+    """Could not determine a single merge candidate from FETCH_HEAD after a successful fetch."""
 
     def __init__(self, message, exit_code=1):
         super().__init__(message)
@@ -156,16 +156,19 @@ def dirty_merge_paths(repo, revision):
 
 
 def preflight(main, *incoming):
-    """Stop when <main> holds local changes to a file its sync brings in. A revision of `incoming` (the lane HEAD,
-    <remote>/<base>) is read against <main>'s own HEAD, so commits not yet in <main> count too; a
-    rename's old name counts as well as its new one."""
+    """Stop when local changes in <main> overlap paths changed by the supplied lane or selected base revisions.
+    Compare each revision against <main>'s HEAD; both names of a rename count. A direct main sync uses its
+    configured upstream, which can differ from these revisions."""
     overlapping = set()
     for revision in incoming:
         overlapping.update(dirty_merge_paths(main, revision))
     if not overlapping:
         return
     print("\n".join(f"  {name}" for name in sorted(overlapping)))
-    raise LandError(f"{main} has local changes to files this sync brings in; commit them or set them aside in {main}")
+    raise LandError(
+        f"{main} has local changes to files changed by the lane or selected base; "
+        f"commit them or set them aside in {main}"
+    )
 
 
 def merge_base_into_lane(lane, base_ref, remote_base):
