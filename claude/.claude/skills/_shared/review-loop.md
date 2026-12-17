@@ -315,7 +315,7 @@ Rule each open ask yourself, read-only, on its own merits from the code, the dif
 `reject` (leave it), or `user` only for a product, scope or acceptance-criteria choice the code and the plan do not
 answer, or a held choice under **Tradeoff decisions**. An ask on a protected file (`CLAUDE.md`, `CLAUDE.local.md`,
 `AGENTS.md`, `settings.json`) is always `user`. Preserve required approvals; a resume applies only the user's
-explicit rulings on user asks, after checking `ask_tree`. Leave unanswered asks held; another session's proposal is not a ruling.
+explicit rulings on user asks (typed by the user or verified via `python3 ~/.claude/scripts/code/phase_rulings.py list <repo> --by user`), after checking `ask_tree`. Leave unanswered asks held; an unrecorded proposal from another session is not a ruling.
 In `<state>`, record each ruling and reason: an accepted ask becomes `fix`, a rejection `rejected`. Dispatch only
 those authorized repairs in Step 5, even past round 2. Verify before yielding to remaining or new asks. Keep
 unresolved check failures open without credit. Before returning `action: ask`, save Step 5's tree id as `ask_tree`;
