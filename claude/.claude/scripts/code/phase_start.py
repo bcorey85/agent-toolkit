@@ -508,6 +508,10 @@ def prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, plan_path):
     )
     if not is_resume:
         resume_review_gate.clear_resume(run_folder)
+        if is_new_run:
+            script_utils.move_aside(
+                run_folder, code_run_names.RULINGS_FILE, code_run_names.PREVIOUS_RULINGS_FILE, CALLER
+            )
         kept = read_kept_record(repo)
     return run_folder, record, had_stop, kept, stale_reason
 
