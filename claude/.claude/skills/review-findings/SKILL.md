@@ -18,7 +18,10 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
 
 1. **Start the loop**, unless the text after `findings=` starts with `resume`. With no findings: end the run at once with one line asking for the findings, and start no loop. If `~/.claude/claude-comments.md` may hold inline comments, that line points the user at `/cc` rather than parsing that file here.
 
-   `<stamp>` is this run's `date -u +%Y%m%dT%H%M%SZ`; the findings and loop-end files carry it, so a second run never overwrites them. Write a fresh `<state>` whose first lines hold `<stamp>`, `<base>`, the lane, the PR number the findings came with, each seeded finding's `comment_id`, and whether the args say the user reported the findings; a resume reads them from there. Write the findings to `<run folder>/seeded-findings-<stamp>.json`:
+   With `base=<ref>`, run `python3 ~/.claude/scripts/lib/review_credit.py explicit-base '<repo>' '<ref>'` once. Stop on error before seeding or starting the loop. Use the JSON `base` and `scope` as `<base>` and `<scope>`.
+   Otherwise use `standalone` scope and the merge base with the default branch: `git merge-base HEAD <ref>`, with `<ref>` the remote's default branch, else the first that exists of `origin/master`, `origin/main`, `master`, `main`.
+
+   `<stamp>` is this run's `date -u +%Y%m%dT%H%M%SZ`; the findings and loop-end files carry it, so a second run never overwrites them. Write a fresh `<state>` whose first lines hold `<stamp>`, `<base>`, `<scope>`, the lane, the PR number the findings came with, each seeded finding's `comment_id`, and whether the args say the user reported the findings; a resume reads them from there. Write the findings to `<run folder>/seeded-findings-<stamp>.json`:
 
    ```json
    {"findings": [{"file": "<repo-relative path>", "line": 1, "severity": "fix", "title": "<short title>", "detail": "<detail>", "level": "<must-fix|should-fix|nit>", "rule_id": "<core:M3|code:S1|...>", "class": "<bug|smell|...>", "user_reported": true, "stage": "<pr-human|cc>"}]}
@@ -33,14 +36,13 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
 
    Then run the review loop in `~/.claude/skills/_shared/review-loop.md` with these inputs, and make no edit in the repo until it ends:
    - `<repo>`; `<state>`; the seeded findings are `<run folder>/seeded-findings-<stamp>.json`.
-   - `<base>`: `base=<ref>` from the args, else the merge base with the default branch (`git merge-base HEAD <ref>`, with `<ref>` the remote's default branch, else the first that exists of `origin/master`, `origin/main`, `master`, `main`), uncommitted work included.
-   - `<scope>`: `branch-exit` with `base=`, else `standalone`.
+   - `<base>` and `<scope>` as resolved above; include uncommitted work in the diff.
    - Lane: the args' `lane: <name>`, else `eng-spec` when `plan=` names an eng-spec `spec.md`, else `code`.
    - `plan=<path>`: the plan.
    - `no-review`: `<round budget>` 1; else 2.
    - `+fast`: coder model `haiku`.
 
-2. **Handle the loop's result block** when it ends. In either stop below, include the combined `HELPER TRIAL:` line if present, outside the findings.
+2. **Handle the loop's result block** when it ends. In either stop below, include `coverage` verbatim when present, on its own line outside credit, and the combined `HELPER TRIAL:` line if present, outside the findings.
    - `action: ask`: write each ask (id, `file:line`, title, detail) plus blockers, failed checks and nonempty `strays` to the stop file and STOP. Never rule a user-handed ask yourself.
    - `action: done`: write `<run folder>/loop-end-<stamp>.json` from the result block and `<state>`, then run each of these that applies; a failure never blocks:
 
@@ -62,7 +64,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
 
 3. **End the run.** Per `fork-runner.md`, make the stop file your final reply. A STOP that waits on the user (an `ask`, a `blocker`, an unresolved `failed_check`, or `open` findings) ends with `To go on: /review findings= resume <your feedback>`; a finished run with `credit: recorded` has no `To go on:` line.
 
-4. **Resume** (the text after `findings=` starts with `resume`; the rest is the user's reply to the stop file). Read the stop file and `<state>`; `<stamp>`, `<base>`, the lane, the PR number, the `comment_id`s and the user-reported flag are the ones `<state>` holds.
+4. **Resume** (the text after `findings=` starts with `resume`; the rest is the user's reply to the stop file). Read the stop file and `<state>`; `<stamp>`, `<base>`, `<scope>`, the saved addendum HEAD if present, the lane, the PR number, the `comment_id`s and the user-reported flag are the ones `<state>` holds.
    - The loop stopped on `action: ask`: go to the review loop's Step 6 with the rulings, then step 2. Leave the saved state untouched until Step 6 checks the tree.
    - The loop ended `action: done` and the reply gives new fix findings: start a new run at step 1 with a new `<stamp>`.
    - The reply reports a defect only for logging: copy the last loop-end JSON to a new `<stamp>` and set its `findings` to `[]`; no fix ran for this defect. Write only the new defect to its paired findings JSON and seed it in `<repo>`. Run step 2's `escape` with the new loop-end JSON, then end with the last stop.

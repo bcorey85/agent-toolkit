@@ -12,7 +12,7 @@ The caller gives you:
 - `<repo>`: the repo's absolute root. `<run folder>` is the path `git -C <repo> rev-parse --path-format=absolute
   --git-path code-phase` prints; make it with `mkdir -p`.
 - `<base>`: the commit the review diffs against.
-- `<scope>`: `phase` (/code phase or `/review plan=<path> phase=<N>`), `branch-exit` (/close-branch or /review with `base=`), otherwise `standalone`.
+- `<scope>`: `phase` (/code phase or `/review plan=<path> phase=<N>`), `branch-exit` (/close-branch or a whole-branch explicit base), `addendum` (an explicit base not proven to cover the whole branch), otherwise `standalone`.
 - `<plan>` and `<N>` when a plan exists (`<N>` only for a phase).
 - Notes: in `phase` scope read `<run folder>/run-notes.txt` when present. This is the run notes file `/code`
   passes, not a second set of caller notes. Keep any separate caller notes.
@@ -46,6 +46,9 @@ phase notes from disk before dispatch. Include each nonempty block once, with or
   on a fresh loop; restore them from `<state>` only on resume of that loop.
 
 ## Step 1: the diff of this round
+
+For `addendum`, before the first diff, save `git -C '<repo>' rev-parse --verify HEAD` as the addendum HEAD in `<state>`.
+Stop on error without dispatching. Keep the pinned `<base>` and HEAD through both results and resume.
 
 Run `git -C <repo> diff --stat <base>`, `git -C <repo> diff --numstat <base>` and `git -C <repo> status --short -uall`.
 The round's files are every changed tracked file plus every untracked file. Added lines are the sum of the numstat
@@ -310,6 +313,8 @@ the resulting `<current tree>` matches `ask_tree` in `<state>`. Otherwise end wi
 `resume_refused`, and a blocker requesting a fresh review. List the paths from
 `git -C '<repo>' diff --name-only <ask_tree> <current tree>` in the
 blocker, or name the missing snapshot or failed command. Leave the work tree and `ask_tree` untouched.
+For `addendum`, also refuse resume if `git -C '<repo>' rev-parse --verify HEAD` fails or differs from the saved HEAD.
+Name the failed command or the two SHAs in the blocker. Keep the saved range and reviewer history.
 
 Rule each open ask yourself, read-only, on its own merits from the code, the diff and the plan: `accept` (fix it),
 `reject` (leave it), or `user` only for a product, scope or acceptance-criteria choice the code and the plan do not
@@ -373,8 +378,8 @@ details and the human-only checklist.
 
 ## Rows
 
-Write the rows from `<state>` even for `lane=none` at the loop's end, one plain Bash call per row, each path and free-text value single-quoted. A seeded
-finding gets no row:
+Write the rows from `<state>` even for `lane=none` at the loop's end, one plain Bash call per row, each path and free-text value single-quoted.
+Use the saved scope and base in the applicable rows below. A seeded finding gets no row and a round with no reviewer gets no run row:
 
 - Each reviewer dispatch of each round: `~/.claude/skills/review/log-review-finding kind=run 'root=<repo>' lane=<lane>
   scope=<scope> iter=<round> gate=<reviewer> source=round diff_base=<base> n_findings=<n> result=<PASS|PASS WITH
@@ -415,6 +420,11 @@ On either result, combine `HELPER TRIAL:` observations into one line: each disti
 including disagreements and incomplete reasons. All `none` gives one `none` (no evidence). On resume omit only
 observations already shown to the user, not those still waiting for the branch recap.
 
+For `addendum` only, report `coverage` on either action, separate from `credit`:
+- Use `git -C '<repo>' log --format='%H %s' '<base>..<saved HEAD>'` to name the commits in the pinned range. Show the range itself, exclusive at `<base>` and inclusive at the saved HEAD. If the log is empty, say the commit range is empty; uncommitted changes can still be in the diff. If the log fails, report the error rather than claiming a range was reviewed.
+- Call it reviewed only if a dispatched reviewer returned a complete review of that diff. Otherwise call it targeted, not reviewed. Seeded findings alone do not count as a review.
+- State that earlier commits are covered only by an earlier close review, if one exists.
+
 End with one block the caller routes on:
 
 ```
@@ -431,6 +441,7 @@ failed_check: <the last failing check line, or none>
 credit: <recorded, or why not>
 credit_command: <exact record command, only when invoked for close>
 reviewed_tree: <tree ID, only on a clean close>
+coverage: <addendum only: pinned range, commits or empty, review status, and earlier coverage>
 HELPER TRIAL: <combined line; omit without new reports>
 strays: <one line each: file, and the diff path; none when no pass left one>
 asks: <action ask only: id, file:line, title, detail>

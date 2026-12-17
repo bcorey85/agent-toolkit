@@ -12,7 +12,7 @@ import pathlib
 import re
 import sys
 
-from review_scope_names import SCOPE_BRANCH_EXIT, SCOPE_PHASE, SCOPE_STANDALONE
+from review_scope_names import SCOPE_ADDENDUM, SCOPE_BRANCH_EXIT, SCOPE_PHASE, SCOPE_STANDALONE
 
 MUST_FIX = "must-fix"
 SHOULD_FIX = "should-fix"
@@ -68,7 +68,7 @@ def defined_rule_level(rule_id):
 
 LANES = ("eng-spec", "code", "verify", "stage", "test-audit", "none")
 
-SCOPES = (SCOPE_PHASE, SCOPE_BRANCH_EXIT, SCOPE_STANDALONE)
+SCOPES = (SCOPE_PHASE, SCOPE_BRANCH_EXIT, SCOPE_ADDENDUM, SCOPE_STANDALONE)
 
 RESULT_NEEDS_CHANGES = "NEEDS CHANGES"
 RESULT_PASS_WITH_WARNINGS = "PASS WITH WARNINGS"

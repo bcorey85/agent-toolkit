@@ -20,7 +20,8 @@ allowed-tools: [Agent, Bash, Read, Write, Skill]
    - `phase=<N>` re-reviews a committed `/code` phase. Require `plan=<path>` and no `base=`; otherwise stop.
      From `<repo>` run `python3 ~/.claude/scripts/code/plan_edit.py review-base '<path>' '<N>'`. Stop on error.
      Use the JSON `base`, `scope`, `plan` and `phase` as `<base>`, `<scope>`, `<plan>` and `<N>`.
-   - `base=<ref>`: `<base>` is that ref and `<scope>` is `branch-exit`.
+   - `base=<ref>`: run `python3 ~/.claude/scripts/lib/review_credit.py explicit-base '<repo>' '<ref>'` once.
+     Stop on error before starting the loop. Use the JSON `base` and `scope` as `<base>` and `<scope>`.
    - Otherwise use `standalone` scope. Run `python3 ~/.claude/scripts/lib/review_credit.py standalone-base '<repo>'` once.
      Stop on error. Use the JSON `base` as `<base>`.
    - `plan=<path>` without `phase=`: the plan

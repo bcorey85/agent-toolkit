@@ -6,6 +6,7 @@ refs/review-snapshots/<id>. Every case runs in a temp git repo with the row file
 Script location: LOG_REVIEW_FINDING_SCRIPT, defaulting to the script in this tree.
 """
 
+import json
 import os
 import pathlib
 import re
@@ -20,6 +21,7 @@ import toolkit_paths
 LOG_REVIEW_FINDING = pathlib.Path(
     os.environ.get("LOG_REVIEW_FINDING_SCRIPT") or toolkit_paths.CLAUDE_DIR / "skills" / "review" / "log-review-finding"
 )
+REVIEW_CREDIT = pathlib.Path(os.environ.get("REVIEW_CREDIT_SCRIPT") or toolkit_paths.LIB_DIR / "review_credit.py")
 TEST_AUDIT_SKILL = toolkit_paths.CLAUDE_DIR / "skills" / "test-audit" / "SKILL.md"
 CODE_SKILL = toolkit_paths.CLAUDE_DIR / "skills" / "code" / "SKILL.md"
 GIT_ENV = {
@@ -83,6 +85,27 @@ class LoggerRepoCase(unittest.TestCase):
 
     def snapshot_refs(self):
         return self.git("for-each-ref", "--format=%(refname)", "refs/review-snapshots/").splitlines()
+
+
+class ExplicitReviewBaseTest(LoggerRepoCase):
+    def test_a_partial_explicit_base_is_logged_as_an_addendum_with_its_commit(self):
+        self.git("checkout", "-q", "-b", "feature")
+        for text in ("first", "second"):
+            (self.repo / "kept.txt").write_text(f"{text}\n")
+            self.git("commit", "-qam", text)
+
+        done = subprocess.run(
+            ["python3", str(REVIEW_CREDIT), "explicit-base", str(self.repo), "HEAD~1"],
+            env=self.logger_env(),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        selected = json.loads(done.stdout)
+        self.log([*RUN_ARGS, f"scope={selected['scope']}", f"diff_base={selected['base']}"])
+
+        (run_row,) = row_files.local_rows(self.row_env, "review_run")
+        self.assertEqual((run_row["scope"], run_row["diff_base"]), ("addendum", self.git("rev-parse", "HEAD~1")))
 
 
 class ReviewSnapshotTest(LoggerRepoCase):
