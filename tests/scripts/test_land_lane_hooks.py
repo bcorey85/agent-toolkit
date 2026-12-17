@@ -4,6 +4,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 import unittest
 import unittest.mock
 
@@ -24,14 +25,29 @@ import land_lane
 class PullFormTest(unittest.TestCase):
     def test_the_main_pull_is_fast_forward_only_and_the_lane_pull_keeps_no_stash(self):
         recorded = []
+        commit = "a" * 40
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        fetch_head = pathlib.Path(temporary.name) / "FETCH_HEAD"
 
         def record(args, **_options):
             recorded.append(list(args))
-            return subprocess.CompletedProcess(args, 0, "", "")
+            output = ""
+            if args[3:] == ["fetch"]:
+                fetch_head.write_text(f"{commit}\t\tbranch 'master' of origin\n")
+            elif args[-1] == "FETCH_HEAD":
+                output = f"{fetch_head}\n"
+            return subprocess.CompletedProcess(args, 0, output, "")
 
         with unittest.mock.patch.object(land_lane.subprocess, "run", side_effect=record):
             land_lane.pull_main("/m")
-            self.assertEqual(recorded[-1], ["git", "-C", "/m", "pull", "--no-rebase", "--ff-only"])
+            self.assertEqual(
+                [args for args in recorded if not (args[3] == "rev-parse" and args[-1] in {"@{u}", "FETCH_HEAD"})],
+                [
+                    ["git", "-C", "/m", "fetch"],
+                    ["git", "-C", "/m", "merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", commit],
+                ],
+            )
             land_lane.pull_checkout("/l")
             self.assertEqual(recorded[-1], ["git", "-C", "/l", "pull", "--rebase=merges", "--no-autostash"])
 
