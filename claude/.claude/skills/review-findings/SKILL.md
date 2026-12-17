@@ -53,7 +53,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
      python3 ~/.claude/scripts/review/fix_loop_end.py reply --state <run folder>/loop-end-<stamp>.json --aikido "<path>:<line>=<comment_id>" [--aikido ...] [--pr <number>]
      ```
 
-     Then write their `notes`, `replies` and `failures`, `reason`, each `fixed`, `skipped`, `advisory` and `rejected` finding in one line, each `open` finding, any `blocker` and `failed_check`, each `strays` line that is not `none`, and `credit` to the stop file. When `credit` is not `recorded`, say that the push check will remind about this tree when it changes code (it never blocks the push) and why, and that merge needs the review credit.
+     Then write their `notes`, `replies` and `failures`, `reason`, each `fixed`, `skipped`, `advisory` and `rejected` finding in one line, each `open` finding, any `blocker` and `failed_check`, each `strays` line that is not `none`, and `credit` to the stop file.
 
    - `escape` logs the seeded findings with `user_reported: true`. Pass `--lane <lane>` when the args name one. Live escape rows are deduped across runs; a pre-credit finding already logged at PR triage keeps its identity when fixed. On exit 4, continue and name the failure in the stop file.
    - `--aikido`, one per seeded finding that is an Aikido PR comment (`author` is `aikido-pr-checks[bot]`, or the body carries `@AikidoSec` / `app.aikido.dev`, and it has a `comment_id`). With them, `--pr` with the PR number the findings came with. A repeat posts nothing twice.
