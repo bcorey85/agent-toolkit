@@ -6,8 +6,9 @@
     phase_rulings.py verify <repo> --by user|session [--id <id>]
 
 Rulings live in `<run folder>/rulings.jsonl` (`git rev-parse --git-path code-phase`) and are stamped with the
-current run's `run_id` from `start.json` when present. A `/code` fork accepts a relayed user approval only when
-`list --by user` or `verify --by user` confirms it for the current run. Malformed rows fail loudly (exit 2).
+current run's `run_id` from `start.json`. A `/code` fork accepts a relayed user approval only when `list --by user`
+or `verify --by user` confirms it for the active run. Missing `start.json` fails closed (empty / exit 1);
+malformed `start.json` or `rulings.jsonl` fails loudly (exit 2).
 """
 
 import argparse
@@ -18,19 +19,20 @@ import pathlib
 import sys
 import uuid
 
-sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
+SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(SCRIPTS_DIR / folder) for folder in ("lib", "code")]
 import code_run_folder
 import code_run_names
+import run_notes_owner
 import script_utils
 
 CALLER = "phase_rulings"
 VALID_ACTORS = ("user", "session")
-START_FILE = "start.json"
 REQUIRED_STR_FIELDS = ("id", "scope", "ruling", "recorded_at")
 
 
 class RulingFormatError(ValueError):
-    """A malformed row in rulings.jsonl."""
+    """A malformed row in rulings.jsonl or start.json."""
 
 
 def _single_line(value, label):
@@ -42,13 +44,27 @@ def _single_line(value, label):
     return cleaned
 
 
+def _run_folder_or_raise(repo):
+    folder = code_run_folder.phase_dir_or_none(repo)
+    if folder is None:
+        raise ValueError(f"{repo} is not inside a git checkout")
+    return folder
+
+
 def _current_run_id(run_folder):
-    start_path = run_folder / START_FILE
+    start_path = run_folder / run_notes_owner.START_FILE
     if not start_path.is_file():
         return None
-    record = script_utils.read_json_object(start_path)
+    try:
+        record = json.loads(start_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise RulingFormatError(f"{start_path}: invalid JSON: {error.msg}") from error
+    if not isinstance(record, dict):
+        raise RulingFormatError(f"{start_path}: expected a JSON object")
     run_id = record.get("run_id")
-    return run_id if isinstance(run_id, str) and run_id else None
+    if run_id is not None and (not isinstance(run_id, str) or not run_id.strip()):
+        raise RulingFormatError(f"{start_path}: `run_id` must be a non-empty string")
+    return run_id
 
 
 def _validate_row(raw, path, line_number):
@@ -62,7 +78,7 @@ def _validate_row(raw, path, line_number):
         if not isinstance(value, str) or not value.strip():
             raise RulingFormatError(f"{path}:{line_number}: missing or empty `{field}`")
     run_id = raw.get("run_id")
-    if run_id is not None and (not isinstance(run_id, str) or not run_id):
+    if run_id is not None and (not isinstance(run_id, str) or not run_id.strip()):
         raise RulingFormatError(f"{path}:{line_number}: `run_id` must be a non-empty string or null")
     return raw
 
@@ -83,19 +99,13 @@ def _read_rulings(path):
 
 
 def _filter_current(rows, current_run_id, actor=None):
-    matched = []
-    for row in rows:
-        if current_run_id is not None and row.get("run_id") != current_run_id:
-            continue
-        if actor is not None and row["by"] != actor:
-            continue
-        matched.append(row)
-    return matched
+    if current_run_id is None:
+        return []
+    return [row for row in rows if row.get("run_id") == current_run_id and (actor is None or row["by"] == actor)]
 
 
 def _record(repo, actor, scope, ruling):
-    run_folder = code_run_folder.phase_dir(repo, CALLER)
-    run_folder.mkdir(exist_ok=True)
+    run_folder = _run_folder_or_raise(repo)
     entry = {
         "id": uuid.uuid4().hex[:12],
         "by": actor,
@@ -111,17 +121,19 @@ def _record(repo, actor, scope, ruling):
 
 
 def _list(repo, actor):
-    run_folder = code_run_folder.phase_dir(repo, CALLER)
+    run_folder = _run_folder_or_raise(repo)
+    current_run_id = _current_run_id(run_folder)
     rows = _read_rulings(run_folder / code_run_names.RULINGS_FILE)
-    matched = _filter_current(rows, _current_run_id(run_folder), actor=actor)
+    matched = _filter_current(rows, current_run_id, actor=actor)
     print(json.dumps(matched))
     return 0
 
 
 def _verify(repo, actor, ruling_id):
-    run_folder = code_run_folder.phase_dir(repo, CALLER)
+    run_folder = _run_folder_or_raise(repo)
+    current_run_id = _current_run_id(run_folder)
     rows = _read_rulings(run_folder / code_run_names.RULINGS_FILE)
-    matched = _filter_current(rows, _current_run_id(run_folder), actor=actor)
+    matched = _filter_current(rows, current_run_id, actor=actor)
     if ruling_id is not None:
         found = next((row for row in matched if row["id"] == ruling_id), None)
         if found is None:

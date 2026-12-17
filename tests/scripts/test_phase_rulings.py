@@ -46,7 +46,7 @@ class PhaseRulingsTests(unittest.TestCase):
             check=False,
         )
 
-    def test_record_and_verify_user_ruling_for_current_run(self):
+    def test_record_list_and_verify_user_ruling_for_current_run(self):
         started = self._run(PHASE_START, "--new-run")
         self.assertEqual(started.returncode, 0, started.stderr)
 
@@ -63,6 +63,10 @@ class PhaseRulingsTests(unittest.TestCase):
         )
         self.assertEqual(rec.returncode, 0, rec.stderr)
         entry = json.loads(rec.stdout)
+
+        listed = self._run(PHASE_RULINGS, "list", str(self.root), "--by", "user")
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        self.assertEqual([item["id"] for item in json.loads(listed.stdout)], [entry["id"]])
 
         verified = self._run(PHASE_RULINGS, "verify", str(self.root), "--by", "user", "--id", entry["id"])
         self.assertEqual(verified.returncode, 0, verified.stderr)
@@ -89,7 +93,7 @@ class PhaseRulingsTests(unittest.TestCase):
         verified = self._run(PHASE_RULINGS, "verify", str(self.root), "--by", "user", "--id", entry["id"])
         self.assertEqual(verified.returncode, 1)
 
-    def test_new_run_rotates_prior_rulings_so_old_approvals_do_not_carry_over(self):
+    def test_new_run_and_stale_run_id_do_not_carry_prior_approvals(self):
         self.assertEqual(self._run(PHASE_START, "--new-run").returncode, 0)
         rec = self._run(
             PHASE_RULINGS,
@@ -103,10 +107,28 @@ class PhaseRulingsTests(unittest.TestCase):
             "approved",
         )
         self.assertEqual(rec.returncode, 0, rec.stderr)
+        prior_row = rec.stdout
 
         self.assertEqual(self._run(PHASE_START, "--new-run").returncode, 0)
-        verified = self._run(PHASE_RULINGS, "verify", str(self.root), "--by", "user")
-        self.assertEqual(verified.returncode, 1)
+        self.assertEqual(self._run(PHASE_RULINGS, "verify", str(self.root), "--by", "user").returncode, 1)
+
+        # Even if a prior run's row is present in rulings.jsonl, mismatched run_id is filtered out.
+        rulings_path = self.root / ".git" / "code-phase" / "rulings.jsonl"
+        rulings_path.write_text(prior_row, encoding="utf-8")
+        listed = self._run(PHASE_RULINGS, "list", str(self.root), "--by", "user")
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        self.assertEqual(json.loads(listed.stdout), [])
+
+        # Missing start.json fails closed; malformed start.json fails loudly (exit 2).
+        start_path = self.root / ".git" / "code-phase" / "start.json"
+        start_path.unlink()
+        missing = self._run(PHASE_RULINGS, "list", str(self.root), "--by", "user")
+        self.assertEqual(missing.returncode, 0, missing.stderr)
+        self.assertEqual(json.loads(missing.stdout), [])
+
+        start_path.write_text("{corrupt\n", encoding="utf-8")
+        corrupt = self._run(PHASE_RULINGS, "list", str(self.root), "--by", "user")
+        self.assertEqual(corrupt.returncode, 2)
 
     def test_malformed_rulings_file_fails_loudly(self):
         self.assertEqual(self._run(PHASE_START, "--new-run").returncode, 0)

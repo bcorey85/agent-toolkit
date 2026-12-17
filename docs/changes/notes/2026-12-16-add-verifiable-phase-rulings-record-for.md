@@ -10,7 +10,7 @@ kind: "fix"
 components: ["skill/code", "script/phase-start"]
 evidence: ["tests"]
 watches: []
-test: "tests/scripts/test_phase_rulings.py::PhaseRulingsTests.test_record_and_verify_user_ruling_for_current_run"
+test: "tests/scripts/test_phase_rulings.py::PhaseRulingsTests.test_record_list_and_verify_user_ruling_for_current_run"
 queue: "66"
 ---
 

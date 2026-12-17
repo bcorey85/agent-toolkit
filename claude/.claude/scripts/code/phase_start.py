@@ -508,10 +508,6 @@ def prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, plan_path):
     )
     if not is_resume:
         resume_review_gate.clear_resume(run_folder)
-        if is_new_run:
-            script_utils.move_aside(
-                run_folder, code_run_names.RULINGS_FILE, code_run_names.PREVIOUS_RULINGS_FILE, CALLER
-            )
         kept = read_kept_record(repo)
     return run_folder, record, had_stop, kept, stale_reason
 
@@ -684,6 +680,8 @@ def main():
         stamped_kept = _record_with_meta(kept, run_id, preserved_launch, record_plan)
         write_record(repo, stamped_kept)
     set_aside_foreign_notes(run_folder, run_id, had_stop)
+    if kept_id is None:
+        script_utils.move_aside(run_folder, code_run_names.RULINGS_FILE, code_run_names.PREVIOUS_RULINGS_FILE, CALLER)
     if is_resume:
         record_resume_or_exit(run_folder, repo)
     _write_phase_binding(run_folder, args.phase, base)
