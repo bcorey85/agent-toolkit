@@ -12,9 +12,10 @@ Because the diff is taken against `merge-base(base_ref, HEAD)`:
 
 State: `~/.claude/state/review-gate/credits.json` (`reviewed_tree.review_gate_dir()`).
 
-CLI (neither command writes credit records):
+CLI (no command writes credit records):
   review_credit.py check  <repo> [--base REF] [--worktree]
   review_credit.py standalone-base <repo>   -> {"base": "<commit>", "reason": "..."}
+  review_credit.py explicit-base <repo> <ref> -> {"base": "<commit>", "scope": "..."}
 """
 
 import argparse
@@ -33,7 +34,7 @@ import merge_free_base
 import notes_paths
 import reviewed_tree
 import script_utils
-from review_scope_names import SCOPE_BRANCH_EXIT
+from review_scope_names import SCOPE_ADDENDUM, SCOPE_BRANCH_EXIT
 
 CREDIT_FILE_NAME = "credits.json"
 CREDIT_LIMIT = 50
@@ -337,16 +338,36 @@ def whole_branch_base_ref(top, base_ref, timeout=GIT_TIMEOUT_SECONDS, default_re
         default_ref = default_base_ref(top, timeout=timeout)
     if not base_ref or not default_ref:
         return base_ref or default_ref
-    # A folded base with a later merge of the default ref has several best merge bases; every one must predate
-    # the branch start, or the review is narrower than the branch.
+    if _covers_whole_branch(top, base_ref, default_ref, timeout):
+        return default_ref
+    return base_ref
+
+
+def _covers_whole_branch(top, base_ref, default_ref, timeout):
+    # Diverged or folded bases can have several best merge bases. All must be at or before the branch start.
     reviewed_from = script_utils.git_output(top, "merge-base", "--all", base_ref, "HEAD", timeout=timeout)
     branch_start = compute_merge_base(top, default_ref, timeout=timeout)
     if not reviewed_from or branch_start is None:
-        return base_ref
-    for commit in reviewed_from.split():
-        if not script_utils.is_ancestor(top, commit, branch_start, timeout=timeout):
-            return base_ref
-    return default_ref
+        return False
+    return all(script_utils.is_ancestor(top, commit, branch_start, timeout=timeout) for commit in reviewed_from.split())
+
+
+def explicit_base(repo_dir, ref):
+    """Return the pinned diff base and scope for an explicit review base."""
+    top = script_utils.repo_root(repo_dir, timeout=GIT_TIMEOUT_SECONDS)
+    if top is None:
+        raise ReviewCreditError(f"{repo_dir} is not a git work tree")
+    commit = script_utils.git_output(
+        top, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}", timeout=GIT_TIMEOUT_SECONDS
+    )
+    if commit is None:
+        raise ReviewCreditError(f"review base {ref!r} names no commit in {top}")
+    resolved = merge_free_base.resolve_base(top, commit, name=ref)
+    default_ref = default_base_ref(top)
+    scope = SCOPE_ADDENDUM
+    if default_ref and _covers_whole_branch(top, resolved.commit, default_ref, GIT_TIMEOUT_SECONDS):
+        scope = SCOPE_BRANCH_EXIT
+    return {"base": resolved.used, "scope": scope}
 
 
 def is_credit_label(row):
@@ -517,20 +538,36 @@ def _build_parser():
     chk.add_argument("--worktree", action="store_true", help="Fingerprint the working tree instead of HEAD.")
     base = sub.add_parser("standalone-base", help="Print the diff base for a new standalone review as JSON.")
     base.add_argument("repo", help="Path inside the git repository.")
+    explicit = sub.add_parser("explicit-base", help="Print the effective diff base and scope for an explicit ref.")
+    explicit.add_argument("repo", help="Path inside the git repository.")
+    explicit.add_argument("ref", help="Commit or ref supplied as base=.")
     return parser
+
+
+def _base_payload(args):
+    if args.command == "explicit-base":
+        return explicit_base(args.repo, args.ref)
+    base, reason = standalone_base(args.repo)
+    if base is None:
+        raise ReviewCreditError(f"{reason}; pass an explicit base=<ref> to /review")
+    return {"base": base, "reason": reason}
 
 
 def main(argv=None):
     parser = _build_parser()
     args = parser.parse_args(argv)
-    if args.command == "standalone-base":
+    if args.command != "check":
         try:
-            base, reason = standalone_base(args.repo)
-        except (merge_free_base.MergeConflictError, merge_free_base.MergeBaseGitError, OSError) as error:
+            payload = _base_payload(args)
+        except (
+            ReviewCreditError,
+            merge_free_base.MergeConflictError,
+            merge_free_base.MergeBaseGitError,
+            merge_free_base.NoMergeBaseError,
+            OSError,
+        ) as error:
             parser.error(str(error))
-        if base is None:
-            parser.error(f"{reason}; pass an explicit base=<ref> to /review")
-        print(json.dumps({"base": base, "reason": reason}))
+        print(json.dumps(payload))
         return 0
 
     target = None if args.worktree else "HEAD"
