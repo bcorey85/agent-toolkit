@@ -76,6 +76,30 @@ function resolveNewTarget(target: string): string {
 	}
 }
 
+type HashlineTargetRole = "content-source" | "entry-source" | "move-destination";
+
+function compileProtectedPattern(pattern: string, home: string): (filePath: string) => boolean {
+	const recursive = pattern.startsWith("**/");
+	const atHome = pattern.startsWith("~/");
+	const path = pattern.replace(/^(?:\*\*|~)\//, "");
+	if (!/^(?:[\w.-]+\/)*[\w.*-]+$/.test(path) || path.includes("**") ||
+		path.split("/").some((part) => part === "." || part === "..") ||
+		(atHome && path.includes("*")) ||
+		(!recursive && !atHome && (path.includes("/") || !path.includes("*")))) {
+		throw new Error(`Unsupported protected path rule: ${pattern}`);
+	}
+	if (atHome) {
+		const target = `${home}/${path}`;
+		return (filePath) => filePath === target;
+	}
+
+	const glob = path.replaceAll(".", "\\.").replaceAll("*", "[^/]*");
+	const matcher = new RegExp(`(?:^|/)${glob}$`);
+	// Keep historical literal-prefix and directory-descendant denials alongside the glob.
+	const prefix = recursive ? `/${path.replace(/\/?\*$/, "")}` : undefined;
+	return (filePath) => matcher.test(filePath) || (prefix !== undefined && `/${filePath}`.includes(prefix));
+}
+
 export default function (pi: ExtensionAPI) {
 	// Tagged edits check resolved targets; ordinary tools check the supplied path.
 	const protectedPatterns: { pattern: string; label: string }[] = [
@@ -151,59 +175,14 @@ export default function (pi: ExtensionAPI) {
 		{ pattern: "~/.config/opencode/opencode.jsonc", label: "OpenCode config" },
 	];
 
-	function matchPattern(filePath: string, pattern: string): boolean {
-		const home = process.env.HOME || "";
-		const resolved = filePath.replace(/^~/, home);
-		const normPattern = pattern.replace(/^~/, home);
-
-		// **/.ssh/* — match any path containing .ssh/ and anything after
-		if (normPattern.startsWith("**/")) {
-			const suffix = normPattern.slice(3); // e.g. ".ssh/*"
-			if (suffix.endsWith("/*")) {
-				const dir = suffix.slice(0, -2);
-				return resolved.includes("/" + dir);
-			}
-			if (suffix.endsWith("*")) {
-				const prefix = suffix.slice(0, -1);
-				return resolved.includes("/" + prefix);
-			}
-			return resolved.includes("/" + suffix);
-		}
-
-		// Wildcard extension match
-		if (normPattern.includes("*.")) {
-			const [prefix, ext] = normPattern.split("*.");
-			if (prefix.endsWith("/")) {
-				return resolved.startsWith(prefix) && resolved.endsWith("." + ext);
-			}
-			return resolved.includes(prefix) && resolved.endsWith("." + ext);
-		}
-
-		// Directory prefix
-		if (normPattern.endsWith("/")) {
-			return resolved.startsWith(normPattern);
-		}
-
-		// Exact match
-		return resolved === normPattern;
-	}
-
-	function isProtected(filePath: string): string | null {
-		for (const { pattern, label } of protectedPatterns) {
-			if (matchPattern(filePath, pattern)) {
-				return label;
-			}
-		}
-		return null;
-	}
-
-	function checkProtected(filePath: string): void {
-		const label = isProtected(filePath);
-		if (label) throw new Error(`"${filePath}" is protected (${label}). Use a terminal directly.`);
-	}
-
-	function checkHashlineTarget(filePath: string, cwd: string, mustExist: boolean, changesEntry: boolean): void {
+	function checkHashlineTarget(
+		filePath: string,
+		cwd: string,
+		role: HashlineTargetRole,
+		checkProtected: (path: string) => void,
+	): void {
 		if (!filePath) throw new Error("Empty normalized Hashline target");
+		const mustExist = role !== "move-destination";
 
 		// Hashline parses with ctx.cwd but its filesystem opens relative paths from process.cwd().
 		const canonicalTargets = new Set<string>();
@@ -215,7 +194,7 @@ export default function (pi: ExtensionAPI) {
 			checkProtected(resolve(target));
 			const canonical = mustExist ? realpathSync.native(target) : resolveNewTarget(target);
 			checkProtected(canonical);
-			if (changesEntry) {
+			if (role !== "content-source") {
 				// Removal and moves can affect the directory entry without following its final symlink.
 				const parent = resolveNewTarget(dirname(target));
 				const entry = join(parent, basename(target));
@@ -233,6 +212,23 @@ export default function (pi: ExtensionAPI) {
 	pi.on("tool_call", async ({ toolName, input }, ctx) => {
 		if (toolName !== "read" && toolName !== "write" && toolName !== "edit") return;
 		try {
+			const home = process.env.HOME;
+			if (!home || !isAbsolute(home)) throw new Error("Protected path rules require an absolute home directory");
+			if (!Array.isArray(protectedPatterns) || !protectedPatterns.length) throw new Error("No protected path rules available");
+			const rules = Array.from(protectedPatterns, ({ pattern, label }) => {
+				if (typeof pattern !== "string" || typeof label !== "string" || !label.trim()) {
+					throw new Error("Invalid protected path rule");
+				}
+				return { matcher: compileProtectedPattern(pattern, home), label };
+			});
+
+			const checkProtected = (filePath: string): void => {
+				if (filePath.includes("\0")) throw new Error("Invalid file path");
+				const path = filePath.replace(/^~/, () => home);
+				const rule = rules.find(({ matcher }) => matcher(path));
+				if (rule) throw new Error(`"${filePath}" is protected (${rule.label}). Use a terminal directly.`);
+			};
+
 			if ("input" in input && Object.hasOwn(input, "input")) {
 				const rawPatch = input.input;
 				if (toolName !== "edit" || typeof rawPatch !== "string" || Object.keys(input).some((key) => key !== "input")) {
@@ -245,8 +241,8 @@ export default function (pi: ExtensionAPI) {
 					const { edits, fileOp } = section.parse();
 					if (!section.fileHash || (!fileOp && edits.length === 0)) throw new Error("Invalid tagged Hashline section");
 					// A missing source can redirect via Hashline's private snapshot store.
-					checkHashlineTarget(section.path, ctx.cwd, true, fileOp !== undefined);
-					if (fileOp?.kind === "move") checkHashlineTarget(fileOp.dest, ctx.cwd, false, true);
+					checkHashlineTarget(section.path, ctx.cwd, fileOp ? "entry-source" : "content-source", checkProtected);
+					if (fileOp?.kind === "move") checkHashlineTarget(fileOp.dest, ctx.cwd, "move-destination", checkProtected);
 				}
 				return;
 			}
