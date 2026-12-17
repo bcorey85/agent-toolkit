@@ -400,11 +400,15 @@ For a nonempty planned phase that ends done with no blocker, open finding, unres
 <reason>`. This enables the phase tick without granting branch credit. A nonzero exit is a blocker; report its
 output.
 
+After the close check and any criteria check finish without a blocker, failure or open finding, run `python3
+~/.claude/scripts/lib/worktree_snapshot.py` from `<repo>` and keep the returned tree ID as `reviewed_tree`.
+A failed or empty snapshot is a blocker; do not resnapshot after handing back.
+
 After a successful close check, if the loop ends `action: done` with no blocker and no open finding, run `python3
 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --reason <reason> --scope <scope> --reviewers <names>`.
 Use the space-separated reviewer names sent across all rounds from `<state>` (one name per role),
 or `none` if no reviewer ran. Add `--criteria-run` in `branch-exit` scope with criteria. It checks the full-check receipt and CI for the final tree and records the credit.
-`credit` is the value of the `credit` key it prints. Keep the exact record command with the close result for the caller's post-CI attempt on the reviewed work. A credit refusal alone does not make a clean close loop fail; leave its explanation in the credit field, not in user-facing next steps. On a clean ending outside close, report `credit: reserved for
+`credit` is the value of the `credit` key it prints. Return the exact invocation as `credit_command` for the caller's post-CI attempt on the reviewed work. A credit refusal alone does not make a clean close loop fail; leave its explanation in the credit field, not in user-facing next steps. On a clean ending outside close, report `credit: reserved for
 /close-branch`; on a blocked ending, give the reason the loop stopped.
 
 On either result, combine `HELPER TRIAL:` observations into one line: each distinct effect once, both sites and why,
@@ -425,6 +429,8 @@ open: <unresolved fixes and, on action done, outstanding asks with id, file:line
 blocker: <the guard or setup text, or none>
 failed_check: <the last failing check line, or none>
 credit: <recorded, or why not>
+credit_command: <exact record command, only when invoked for close>
+reviewed_tree: <tree ID, only on a clean close>
 HELPER TRIAL: <combined line; omit without new reports>
 strays: <one line each: file, and the diff path; none when no pass left one>
 asks: <action ask only: id, file:line, title, detail>

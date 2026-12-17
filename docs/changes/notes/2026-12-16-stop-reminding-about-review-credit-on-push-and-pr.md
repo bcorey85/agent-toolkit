@@ -16,11 +16,15 @@ queue: "772"
 
 ## Change
 
-Deleted rule 8 at `gates/git_discipline_gate.py` HEAD lines 30–36, advisory imports at 95–101 (kept the rule 7 refspec import), its dispatch and fail-open wrapper at 489–499, and only the advisory emission at 622–624. Deleted its helper from `lib/git_push_checks.py` HEAD lines 2–3, 6, 10–169; the refspec-expansion functions beginning at 172 are unchanged. Removed push advisory output and its credit lookup in `tools/push_branch.py` HEAD lines 87–127 and 232–233.
+Removed the following ranges from base commit `58792499b08d4c6e6307d0043f8c3f9b64096f26`: rule 8 at `claude/.claude/scripts/gates/git_discipline_gate.py` lines 30–36, advisory imports at 95–101 (kept the rule 7 refspec import), dispatch and fail-open wrapper at 489–499, and only the advisory emission at 622–624; the advisory helper in `claude/.claude/scripts/lib/git_push_checks.py` lines 2–3, 6, 10–169; and advisory output and lookup in `claude/.claude/scripts/tools/push_branch.py` lines 87–127 and 232–233. Ref-spec expansion is unchanged.
+
+Removed the stale push reminder from `claude/.claude/skills/review-run/SKILL.md` and `claude/.claude/skills/review-findings/SKILL.md`. `README.md` distinguishes publishing from the lane landing credit check.
 
 ## Evidence
 
 Draft linked-worktree run /tmp/close772-proof.log: push preview and push and PR hook events passed with both missing and stale credit, without a reminder. Scoped git-discipline and push tests cover the surviving guards.
+
+Round-one scoped publishing-hook tests passed. A procedure read of the `review-run` and `review-findings` stop contracts confirmed that they no longer instruct appending a push reminder; the lane landing gate was not edited.
 
 ## Result
 

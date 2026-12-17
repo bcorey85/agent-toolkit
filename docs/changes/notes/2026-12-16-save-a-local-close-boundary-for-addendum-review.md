@@ -10,7 +10,7 @@ kind: "procedure-rule"
 components: ["skill/close-branch", "shared/review-loop", "script/close-state", "skill/code", "shared/closing-phases"]
 evidence: ["procedure run"]
 watches: []
-proof: ["Disposable linked-worktree procedure walk /tmp/close772-review-proof.log: an already-open PR and queued CI were simulated with a local gh fixture; the full check deferred to CI and the credit command did not record credit. The user path ran guarded ADR cleanup and saved done without waiting; unchanged selected done, dirty work was refused, and the committed correction selected /review base=<saved SHA> with only the correction commit in range. A separate autonomous path recorded credit after simulated green CI, ran the real tick, continued Step 7 through guarded deletion, and saved the cleanup commit as done. The walk did not dispatch either reviewer loop or the criteria verifier."]
+proof: ["Disposable linked-worktree procedure walk /tmp/close772-review-proof.log: an already-open PR and queued CI were simulated with a local gh fixture; the full check deferred to CI and the credit command did not record credit. The user path ran guarded ADR cleanup and saved done without waiting; unchanged selected done, dirty work was refused, and the committed correction selected /review base=<saved SHA> with only the correction commit in range. A separate autonomous path recorded credit after simulated green CI, ran the real tick, continued Step 7 through guarded deletion, and saved the cleanup commit as done. The walk did not dispatch either reviewer loop or the criteria verifier.", "Round-one draft command walk /tmp/buro772-round1-walk.log: captured the review-end tree, refused an edit after review without writing a marker, then saved done after guarded cleanup; unchanged selected done and one later commit selected addendum. The handoff through the result, stop, and main session was checked by reading the procedures, not by dispatching agents."]
 queue: "772"
 ---
 
@@ -20,6 +20,8 @@ In `claude/.claude/skills/close-branch/SKILL.md`, check the saved branch boundar
 
 For an autonomous Close pass, `claude/.claude/skills/code/SKILL.md` now continues `/close-branch` Step 7 at `prepare-cleanup` after the tick and reports done only after the cleanup boundary is saved. The closing-phase guide in `claude/.claude/skills/_shared/closing-phases.md` points to the same handoff. No plan reread or second tick follows deletion.
 
+`claude/.claude/skills/_shared/review-loop.md` returns `reviewed_tree` and the exact `credit_command`. `claude/.claude/skills/review-run/SKILL.md` relays both to `claude/.claude/skills/close-branch/SKILL.md`. `claude/.claude/scripts/lib/close_state.py` requires the pre-approval tree at cleanup, isolates branch state by encoded branch name, and refuses malformed boundaries. `claude/.claude/skills/code/SKILL.md` sends interactive close from the recap to the main session for Step 7 instead of ticking. The autonomous path still records the saved verdict against a newly committed reviewed tree before retrying credit and ticks before cleanup. After the tick, only evidence and tick edits in the selected plan file may differ from the reviewed tree.
+
 Correct the four script owner lines under the inline owner exception: `push_branch.py` does not check or remind about review credit; the git discipline hook no longer invokes `unreviewed_push`; `local_check.py` owns the ADR default; and `git_push_checks.py` owns only refspec expansion for the hook.
 
 ## Evidence
@@ -27,6 +29,8 @@ Correct the four script owner lines under the inline owner exception: `push_bran
 - User close: `/tmp/close772-review-proof.log` used a local `gh` fixture for an already-open PR and queued CI on the reviewed SHA. The real full check deferred to CI; the real credit command did not record credit. The Step 7 CI query still returned `queued` before guarded ADR cleanup and `done`. The save created no credit store. Unchanged returned `done`; a dirty correction was refused.
 - Addendum selection: after one correction commit, the walk selected `/review base=<saved SHA>` using the SHA returned by `status`, traced that to `review-run` inputs `repo`, `base`, and `scope=branch-exit` (no close check or criteria), and verified that only the correction commit and `app.py` were in range. The walk stopped at dispatch: it did not run the full-close reviewers, criteria verifier, or addendum reviewers.
 - Autonomous close: with simulated green CI, the existing credit command recorded branch-exit credit. The real `plan_edit.py tick` succeeded with a fixture recap, then the walk continued Step 7 at `prepare-cleanup`. `done` refused while the plan folder remained; guarded deletion and its fixture commit preceded saved `done`, without a plan reread or second tick after deletion.
+
+- Round-one draft command walk: `/tmp/buro772-round1-walk.log` refused a post-review tree edit, `{}` and a symbolic `done`; clean cleanup saved done, an unchanged branch returned done, one later commit selected addendum, and a slash/underscore branch pair kept separate state. A simulated tick in a tracked plan allowed preparation only when that plan was the sole post-review edit. The interactive and autonomous handoffs were traced in the changed procedure text; no agents or live CI were dispatched.
 
 ## Result
 

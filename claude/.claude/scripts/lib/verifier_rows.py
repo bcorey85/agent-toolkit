@@ -506,7 +506,8 @@ def open_close_pass_rows(rows, plan_lines, plan_rel):
 
 
 def checked_rows(reply, inputs, plan_lines):
-    """(rows, deferred) from a plan-verifier reply, or ([], []) when it says no criteria are in scope.
+    """(rows, deferred) from a plan-verifier reply. A headingless manual-only ticket still needs its declared IDs
+    covered when a reply says no criteria are in scope; other runs take that reply as ([], []).
 
     An id or ticket label with no row becomes a `missing` row. A `done` row for the plan's open close pass moves from
     `rows` to `deferred`. Raises CriteriaError for a malformed reply, rows beside `not_applicable`, or rows that
@@ -514,9 +515,10 @@ def checked_rows(reply, inputs, plan_lines):
     rows, not_applicable = reply_rows(reply, set(inputs.ids))
     if not_applicable and rows:
         raise CriteriaError("the plan-verifier sent `not_applicable` with rows: the gate had nothing to check")
-    if not_applicable:
+    # Only headingless manual-only tickets have file IDs and no ordinary labels.
+    if not_applicable and not (inputs.ticket and inputs.ids and not inputs.labels):
         return [], []
-    if not rows:
+    if not rows and not not_applicable:
         raise CriteriaError("the plan-verifier sent no rows and did not say no criteria are in scope")
     rows = normalized(rows, inputs.plan_rel)
     fallback_ids = set(inputs.ids).intersection(inputs.labels) if inputs.ticket else set()

@@ -4,13 +4,24 @@
 import argparse
 import json
 import pathlib
+import urllib.parse
 
+import format_files
 import gate_env
 import local_check
 import plan_format
 import pre_commit_format
 import script_utils
 import worktree_snapshot
+
+ACTION_CLOSE = "close"
+ACTION_CLEANUP = "cleanup"
+ACTION_ADDENDUM = "addendum"
+ACTION_DONE = "done"
+PREFLIGHT_READY = "ready"
+ADR_YES = "yes"
+ADR_NO = "no"
+RUFF_REPOS = {"https://github.com/astral-sh/ruff-pre-commit", "https://github.com/charliermarsh/ruff-pre-commit"}
 
 
 class CloseError(Exception):
@@ -29,23 +40,63 @@ def branch_state_path(repo):
     if not branch:
         raise CloseError("check out a branch before closing it")
     common = require_git_output(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    return script_utils.state_file_path(pathlib.Path(common) / "close-state", branch, ".json")
+    name = urllib.parse.quote(branch, safe="")
+    return pathlib.Path(common) / "close-state" / f"{name}.json"
+
+
+def pending_cleanup(repo, state, path):
+    task = state.get("task_dir")
+    if (
+        state.keys() != {"reviewed_tree", "task_dir", "adr"}
+        or not isinstance(state["reviewed_tree"], str)
+        or not isinstance(state["adr"], bool)
+        or (task is not None and (not isinstance(task, str) or pathlib.Path(task).parent != repo / "docs/plans"))
+    ):
+        raise CloseError(f"{path}: invalid pending cleanup; resolve the boundary")
+    tree = state["reviewed_tree"]
+    if script_utils.git_output(repo, "rev-parse", "--verify", "--end-of-options", f"{tree}^{{tree}}") != tree:
+        raise CloseError(f"{path}: invalid reviewed tree; resolve the boundary")
+    return state
 
 
 def status(repo, path):
-    state = script_utils.read_json_object(path, strict=True) if path.exists() else {}
-    if not state:
-        return {"action": "close"}
+    if not path.exists() and not path.is_symlink():
+        return {"action": ACTION_CLOSE}
+    state = script_utils.read_json_object(path, strict=True)
     if "reviewed_tree" in state:
+        pending_cleanup(repo, state, path)
         raise CloseError("close cleanup is pending; complete guarded cleanup and run close_state.py done")
     base = state.get("done")
-    if not isinstance(base, str) or not script_utils.is_ancestor(repo, base, "HEAD"):
-        raise CloseError(f"{path}: the done commit is invalid or not an ancestor of HEAD; resolve the boundary")
+    if (
+        state.keys() != {"done"}
+        or not isinstance(base, str)
+        or script_utils.git_output(repo, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}") != base
+        or not script_utils.is_ancestor(repo, base, "HEAD")
+    ):
+        raise CloseError(f"{path}: expected a full done commit ID that is an ancestor of HEAD; resolve the boundary")
     if require_git_output(repo, "status", "--porcelain", "--untracked-files=all"):
         raise CloseError("commit or set aside uncommitted changes before selecting an addendum")
     if require_git_output(repo, "rev-parse", "HEAD") == base:
-        return {"action": "done", "commit": base}
-    return {"action": "addendum", "base": base}
+        return {"action": ACTION_DONE, "commit": base}
+    return {"action": ACTION_ADDENDUM, "base": base}
+
+
+def has_ruff_only_fallback(repo):
+    config = pre_commit_format.read_pre_commit_config(repo)
+    ruff_repo = False
+    for raw in config.text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or line in {"repos:", "hooks:"}:
+            continue
+        match = pre_commit_format.PRE_COMMIT_REPO_LINE.fullmatch(raw)
+        if match:
+            if pre_commit_format.strip_yaml_scalar(match[1]) not in RUFF_REPOS:
+                return False
+            ruff_repo = True
+        elif not (line.startswith("rev: ") or pre_commit_format.PRE_COMMIT_RUFF_HOOK.fullmatch(raw)):
+            # Unknown hooks or options still need the configured runner.
+            return False
+    return bool(ruff_repo and config.ruff_hooks and format_files.ruff_binary(repo, config.ruff_revisions(), fix=False))
 
 
 def close_preflight(repo, args):
@@ -53,25 +104,50 @@ def close_preflight(repo, args):
     config = repo / pre_commit_format.PRE_COMMIT_CONFIG
     paths = script_utils.changed_files(repo, base, with_deleted=True)
     if config.is_file() and any((repo / path).is_file() for path in paths):
-        env = gate_env.repo_check_env(repo, args.plan)
-        if not pre_commit_format.pre_commit_runner(repo, env):
+        env = gate_env.repo_check_env(repo)
+        if not pre_commit_format.pre_commit_runner(repo, env) and not has_ruff_only_fallback(repo):
             raise CloseError(f"{config}: pre-commit unavailable in the check environment")
-    return {"preflight": "ready"}
+    return {"preflight": PREFLIGHT_READY}
+
+
+def refuse_unmatched_task(repo):
+    git_plans = require_git_output(repo, "rev-parse", "--path-format=absolute", "--git-path", "claude-plans")
+    for root in (repo / "docs/plans", repo / "docs/eng-specs", pathlib.Path(git_plans)):
+        if root.is_symlink():
+            raise CloseError(f"{root}: cannot resolve a deletable task folder through a symlink")
+        if root.exists():
+            for candidate in root.iterdir():
+                if candidate.is_dir() or candidate.is_symlink() or candidate.suffix == ".md":
+                    raise CloseError(f"unmatched plan or task candidate at {candidate}; pass the exact --task-dir")
 
 
 def existing_task(repo, explicit):
-    resolver = script_utils.toolkit_script("ADR_RESOLVE_SCRIPT", "scripts/tools/resolve-task-dir.sh")
-    command = ["bash", resolver]
-    if explicit:
-        command.append(explicit)
-    result = script_utils.run_or_raise(command, CloseError, cwd=repo)
-    if result.returncode == 4 and not explicit:
-        home = script_utils.run_or_raise(["bash", resolver, "--branch-home"], CloseError, cwd=repo, check=True)
-        path = pathlib.Path(str(home.stdout).strip())
-        return path if path.exists() or path.is_symlink() else None
-    if result.returncode != 0:
-        raise CloseError(f"cannot resolve a deletable task folder: {result.stdout.strip()} {result.stderr.strip()}")
-    return repo / str(result.stdout).strip()
+    if explicit is not None:
+        task = repo / explicit
+    else:
+        resolver = script_utils.toolkit_script("ADR_RESOLVE_SCRIPT", "scripts/tools/resolve-task-dir.sh")
+        result = script_utils.run_or_raise(["bash", resolver], CloseError, cwd=repo)
+        if result.returncode == 4:
+            refuse_unmatched_task(repo)
+            return None
+        if result.returncode != 0:
+            raise CloseError(f"cannot resolve a deletable task folder: {result.stdout.strip()} {result.stderr.strip()}")
+        task = repo / str(result.stdout).strip()
+    if task.parent != repo / "docs/plans" or task.resolve() != task or not task.is_dir():
+        raise CloseError(f"{task}: pass an existing task folder directly under docs/plans")
+    return task
+
+
+def close_sources(repo, args):
+    task = existing_task(repo, args.task_dir)
+    plan = repo / args.plan if args.plan else None
+    if plan is not None and (task is None or plan.parent != task or not plan.is_file()):
+        raise CloseError("pass the existing plan file and its exact task folder")
+    if plan is None and task is not None:
+        candidate = plan_format.PlanFolder.of(task).plan
+        if candidate.is_file():
+            plan = candidate
+    return {"task_dir": str(task) if task else None, "plan": str(plan) if plan else None}
 
 
 def adr_required(repo, plan):
@@ -82,22 +158,22 @@ def adr_required(repo, plan):
 def prepare_cleanup(repo, path, args):
     if path.exists():
         raise CloseError("this branch already has a close boundary or pending cleanup; run close_state.py status")
-    task = existing_task(repo, args.task_dir)
-    if task is not None and task.parent != repo / "docs/plans":
-        raise CloseError(f"{task}: a deletable close task must be a single folder under docs/plans")
-    plan = repo / args.plan if args.plan else None
-    if plan is not None and (task is None or plan.parent != task):
-        raise CloseError("pass the plan file and its exact task folder")
-    if plan is None and task is not None:
-        candidate = plan_format.PlanFolder.of(task).plan
-        if candidate.is_file():
-            plan = candidate
-    reviewed = worktree_snapshot.work_tree_tree(repo)
+    current = worktree_snapshot.work_tree_tree(repo)
+    sources = close_sources(repo, args)
+    task = sources["task_dir"]
+    if task is not None and args.task_dir is None:
+        raise CloseError(f"{task}: cleanup requires the exact --task-dir selected before review")
+    plan = pathlib.Path(sources["plan"]) if sources["plan"] else None
     required = adr_required(repo, plan)
-    if not reviewed:
-        raise CloseError("cannot identify the reviewed tree")
-    write_state(path, {"reviewed_tree": reviewed, "task_dir": str(task) if task else None, "adr": required})
-    return {"action": "cleanup", "adr": "yes" if required else "no", "task_dir": str(task) if task else None}
+    state = pending_cleanup(repo, {"reviewed_tree": args.reviewed_tree, "task_dir": task, "adr": required}, path)
+    if current != args.reviewed_tree:
+        if not args.after_tick or not args.plan or plan is None or not current:
+            raise CloseError("the work tree changed after review; review the current work before preparing cleanup")
+        excluded = f":(exclude,literal){plan.relative_to(repo)}"
+        if require_git_output(repo, "diff", "--name-only", args.reviewed_tree, current, "--", ".", excluded):
+            raise CloseError("work outside the ticked plan changed after review; review it before cleanup")
+    write_state(path, state)
+    return {"action": ACTION_CLEANUP, "adr": ADR_YES if required else ADR_NO, "task_dir": task}
 
 
 def write_state(path, state):
@@ -109,8 +185,6 @@ def require_cleanup(repo, state, adr):
     task = state["task_dir"]
     if task is not None and (pathlib.Path(task).exists() or pathlib.Path(task).is_symlink()):
         raise CloseError(f"task folder remains: {task}; run guarded close cleanup")
-    if remaining := existing_task(repo, None):
-        raise CloseError(f"task folder remains: {remaining}; resolve it explicitly")
     allowed = [f":(exclude,literal){pathlib.Path(task).relative_to(repo)}"] if task else []
     if state["adr"]:
         if not adr:
@@ -137,9 +211,7 @@ def require_cleanup(repo, state, adr):
 def record_done(repo, path, args):
     if not path.is_file():
         raise CloseError("prepare close cleanup before recording done")
-    state = script_utils.read_json_object(path, strict=True)
-    if not state.get("reviewed_tree") or not isinstance(state.get("adr"), bool) or "task_dir" not in state:
-        raise CloseError("no prepared close cleanup for this branch")
+    state = pending_cleanup(repo, script_utils.read_json_object(path, strict=True), path)
     head = require_git_output(repo, "rev-parse", "HEAD")
     require_cleanup(repo, state, args.adr)
     if require_git_output(repo, "status", "--porcelain", "--untracked-files=all"):
@@ -147,21 +219,25 @@ def record_done(repo, path, args):
     if require_git_output(repo, "rev-parse", "HEAD") != head:
         raise CloseError("HEAD moved during close; check the committed cleanup again")
     write_state(path, {"done": head})
-    return {"action": "done", "commit": head}
+    return {"action": ACTION_DONE, "commit": head}
 
 
 def arguments(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     verbs = parser.add_subparsers(dest="verb", required=True)
-    for verb in ("status", "preflight", "adr-default", "prepare-cleanup", "done"):
+    for verb in ("status", "resolve-task", "preflight", "adr-default", "check-plan", "prepare-cleanup", "done"):
         command = verbs.add_parser(verb)
         command.add_argument("repo")
         if verb == "preflight":
             command.add_argument("--base", required=True)
-            command.add_argument("--plan")
-        elif verb == "prepare-cleanup":
+        elif verb in {"resolve-task", "prepare-cleanup"}:
             command.add_argument("--plan")
             command.add_argument("--task-dir")
+            if verb == "prepare-cleanup":
+                command.add_argument("--reviewed-tree", required=True)
+                command.add_argument("--after-tick", action="store_true")
+        elif verb == "check-plan":
+            command.add_argument("--plan", required=True)
         elif verb == "done":
             command.add_argument("--adr")
     return parser.parse_args(argv)
@@ -172,7 +248,15 @@ def run(args):
     if repo is None:
         raise CloseError(f"not a Git checkout: {args.repo}")
     if args.verb == "adr-default":
-        return {"adr": "yes" if local_check.local_adr_default(repo) else "no"}
+        return {"adr": ADR_YES if local_check.local_adr_default(repo) else ADR_NO}
+    if args.verb == "check-plan":
+        plan = repo / args.plan
+        required = plan_format.adr_required_in_plan(plan)
+        if required is None:
+            raise CloseError(f"{plan}: write a single ADR: yes or ADR: no line before the first section")
+        return {"adr": ADR_YES if required else ADR_NO}
+    if args.verb == "resolve-task":
+        return close_sources(repo, args)
     if args.verb == "preflight":
         return close_preflight(repo, args)
     path = branch_state_path(repo)

@@ -561,6 +561,17 @@ class RecordVerbTest(RowsBase):
             [(row["item"], row["verdict"]) for row in rows], [("AC1", "needs-manual"), ("AC2", "missing")]
         )
 
+    def test_record_cannot_skip_headingless_manual_criteria_as_not_applicable(self):
+        self.task_dir(
+            ticket="# Ticket\n\n## Background\nReview the export manually.\n",
+            criteria="## Manual only\n\n- **AC1** — Check the header.\n",
+        )
+
+        code, output = self.record(text=json.dumps({"rows": [], "not_applicable": True}))
+
+        self.assertEqual(code, 0, output)
+        self.assertEqual(json.loads(output)["gaps"], 1)
+
     def test_record_retry_does_not_append_the_run_twice(self):
         self.task_dir()
         with mock.patch.dict(os.environ, {"CLAUDE_TOOLKIT_TELEMETRY": "0"}):

@@ -2,8 +2,9 @@
 """Fixed steps of the /adr skill in one call each.
 
   adr_flow.py prep [<path-or-ticket>]
-  adr_flow.py prep-close [<absolute-task-dir>]
+  adr_flow.py prep-close [<absolute-plan-or-task-dir>]
   adr_flow.py finish-close <adr-path> [--task-dir <absolute-task-dir>] [--draft-is-current]
+  adr_flow.py cleanup-close --task-dir <absolute-task-dir>
   adr_flow.py check <adr-path>
   adr_flow.py finish <adr-path> [--task-dir <absolute-task-dir>] [--draft-is-current] [--keep-task-dir]
   adr_flow.py finish --no-adr --task-dir <absolute-task-dir>
@@ -66,6 +67,7 @@ PLAN_FILE_PATTERN = re.compile(
     r"|[0-9]+-(?:backend|frontend)-plan|review-round[0-9]+-shard-[A-Za-z]+)\.md$"
 )
 SOURCE_FILES = ("spec.md", "03-decisions.md", "02-research.md")
+PRIOR_WORK_FILE = "prior-work.md"
 DEFAULT_BRANCHES = ("main", "master")
 
 SECTION_CAPS = {"Problem": 8, "Decision": 8, "Alternatives rejected": 12, "Assumptions": 6, "Watch out for": 10}
@@ -255,14 +257,17 @@ def split_keep_trigger(argument):
     return " ".join(remaining), len(remaining) != len(words)
 
 
-def _prep_source_lines(kind, task_path, resolve_error):
+def _prep_source_lines(kind, task_path, resolve_error, *, close_folder=None):
     if kind == "task-dir":
         url = ticket_url(task_path)
+        sources = [task_path / name for name in SOURCE_FILES]
+        if close_folder is not None:
+            sources[0] = close_folder.plan
         return [
             f"ticket url: {url or '(none recorded; use the key as plain text)'}",
             f"task dir: {task_path} (pass exactly this to finish --task-dir)",
             SOURCES_HEADING,
-            *(source_line(task_path / name) for name in SOURCE_FILES),
+            *(source_line(path) for path in sources),
         ]
     if kind == "old-style-dir":
         return [
@@ -278,9 +283,20 @@ def _prep_source_lines(kind, task_path, resolve_error):
 
 def prep_target_slug(key, task_name, branch, closing):
     slug = target_slug(key, task_name, branch)
-    if not slug and closing:
-        return branch.replace("/", "-")
+    if closing:
+        return (slug or branch).replace("/", "-") or None
     return slug
+
+
+def _close_plan_folder(root, argument):
+    if not argument:
+        return None
+    candidate = Path(argument)
+    folder = plan_format.PlanFolder.of(candidate)
+    _check_task_dir_path(root, folder.folder)
+    if candidate != folder.folder and not candidate.is_file():
+        raise RefusedError(f"{candidate}: expected the existing plan file or its exact folder")
+    return folder
 
 
 def prep(raw_argument, *, closing=False):
@@ -300,7 +316,13 @@ def prep(raw_argument, *, closing=False):
         return 1
 
     branch = script_utils.current_branch(root) or ""
-    kind, resolved_lines, resolve_error = resolve_task_dir(root, argument)
+    close_folder = None
+    if closing:
+        close_folder = _close_plan_folder(root, argument)
+        kind, resolved_lines = ("task-dir", [str(close_folder.folder)]) if close_folder else ("none", [])
+        resolve_error = "no task folder supplied"
+    else:
+        kind, resolved_lines, resolve_error = resolve_task_dir(root, argument)
     kind, task_path, task_problem = classify_task_dir(root, kind, resolved_lines)
     if task_problem:
         print(f"not a task dir: {task_problem}", file=sys.stderr)
@@ -330,7 +352,7 @@ def prep(raw_argument, *, closing=False):
 
     report_lines.append(f"date: {date.today().isoformat()}")
     report_lines.append(f"PR: {detect_pr(root, branch)}")
-    report_lines.extend(_prep_source_lines(kind, task_path, resolve_error))
+    report_lines.extend(_prep_source_lines(kind, task_path, resolve_error, close_folder=close_folder))
 
     report_lines.append("\n## Template")
     template_file = Path(TEMPLATE_PATH)
@@ -539,22 +561,28 @@ def refuse_hidden_edits(root, relative):
         )
 
 
-def is_plan_file(name):
-    return bool(PLAN_FILE_PATTERN.match(name))
+def is_plan_file(name, *, closing=False):
+    return bool(PLAN_FILE_PATTERN.match(name)) or (closing and name == PRIOR_WORK_FILE)
 
 
-def non_plan_entries(root, task_dir, status_entries):
+def non_plan_entries(root, task_dir, status_entries, *, closing=False):
     """Paths in the task dir (on disk or deleted from a tracked set) that are not top-level plan files."""
     relative = task_dir.relative_to(root).as_posix()
     offenders = []
     for path in sorted(task_dir.rglob("*")):
-        if path.parent != task_dir or path.is_dir() or not is_plan_file(path.name):
+        unsafe_prior_work = closing and path.name == PRIOR_WORK_FILE and (path.is_symlink() or not path.is_file())
+        if (
+            path.parent != task_dir
+            or path.is_dir()
+            or not is_plan_file(path.name, closing=closing)
+            or unsafe_prior_work
+        ):
             offenders.append(path.relative_to(root).as_posix())
     for status, path in status_entries:
         if status == "!!" and (relative + "/").startswith(path):
             continue
         inside = path[len(relative) + 1 :] if path.startswith(relative + "/") else path
-        if "/" in inside or not is_plan_file(inside):
+        if "/" in inside or not is_plan_file(inside, closing=closing):
             offenders.append(path)
     return list(dict.fromkeys(offenders))
 
@@ -675,7 +703,7 @@ def _check_task_dir_path(root, given):
         )
 
 
-def validate_task_dir(root, task_dir_argument):
+def validate_task_dir(root, task_dir_argument, *, closing=False):
     """Return (the Path to delete, its git status entries), or raise Refused."""
     if not task_dir_argument:
         raise RefusedError("--task-dir is empty; pass the absolute task dir printed by prep, or omit the flag")
@@ -695,7 +723,7 @@ def validate_task_dir(root, task_dir_argument):
             "The user must commit or unstage them, then run finish again. Nothing was unstaged."
         )
 
-    offenders = non_plan_entries(root, given, status_entries)
+    offenders = non_plan_entries(root, given, status_entries, closing=closing)
     if offenders:
         raise RefusedError(f"the task dir holds files that are not plan files: {', '.join(offenders[:10])}")
     return given, status_entries
@@ -734,7 +762,7 @@ def _finish_delete_task_dir(
         print(f"The draft passed the checks and stays at {adr_path}. Task dir kept.")
         return 2
     try:
-        task_dir, status_entries = validate_task_dir(root, task_dir_argument)
+        task_dir, status_entries = validate_task_dir(root, task_dir_argument, closing=closing)
         refuse_other_ticket(adr_file, task_dir)
         refuse_unproven_draft(root, adr_file, task_dir, status_entries, draft_is_current)
     except RefusedError as refusal:
@@ -795,13 +823,13 @@ def finish(adr_path, task_dir_argument, draft_is_current, keep_task_dir, *, clos
     return 0
 
 
-def finish_no_adr(task_dir_argument):
+def finish_no_adr(task_dir_argument, *, closing=False):
     root = script_utils.repo_root(None)
     if root is None:
         print("adr-flow: not inside a git repository", file=sys.stderr)
         return 1
     try:
-        task_dir, _ = validate_task_dir(root, task_dir_argument)
+        task_dir, _ = validate_task_dir(root, task_dir_argument, closing=closing)
     except RefusedError as refusal:
         print(f"REFUSED delete: {refusal}")
         print("Nothing was deleted.")
@@ -843,7 +871,7 @@ def _run_finish_cli(rest, *, closing=False):
 
 
 def main(argv):
-    if len(argv) < 2 or argv[1] not in ("prep", "prep-close", "check", "finish", "finish-close"):
+    if len(argv) < 2 or argv[1] not in ("prep", "prep-close", "check", "finish", "finish-close", "cleanup-close"):
         print(__doc__, file=sys.stderr)
         return 1
 
@@ -854,7 +882,7 @@ def main(argv):
             return 1
         try:
             return prep(rest[0] if rest else "", closing=verb == "prep-close")
-        except RefusedError as refusal:
+        except (RefusedError, plan_format.PlanFormatError) as refusal:
             print(f"adr-flow: {refusal}", file=sys.stderr)
             return 1
 
@@ -863,6 +891,12 @@ def main(argv):
             print("usage: adr_flow.py check <adr-path>", file=sys.stderr)
             return 1
         return command_check(rest[0])
+
+    if verb == "cleanup-close":
+        if len(rest) != 2 or rest[0] != "--task-dir":
+            print("usage: adr_flow.py cleanup-close --task-dir <absolute-task-dir>", file=sys.stderr)
+            return 1
+        return finish_no_adr(rest[1], closing=True)
 
     return _run_finish_cli(rest, closing=verb == "finish-close")
 
