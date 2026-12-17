@@ -17,7 +17,7 @@ queue: "66"
 ## Change
 
 - Added `claude/.claude/scripts/code/phase_rulings.py` (`record`, `list`, `verify`) storing JSONL rulings in `<run folder>/rulings.jsonl` stamped with the current run's `run_id` from `start.json`, failing loudly (exit 2) on malformed rows and rejecting session-only or stale-run records when verifying `--by user`.
-- Added `RULINGS_FILE` and `PREVIOUS_RULINGS_FILE` to `claude/.claude/scripts/lib/code_run_names.py` and rotated `rulings.jsonl` aside on `--new-run` in `claude/.claude/scripts/code/phase_start.py`.
+- Added `RULINGS_FILE` and `PREVIOUS_RULINGS_FILE` to `claude/.claude/scripts/lib/code_run_names.py`, rotated `rulings.jsonl` aside on any new `run_id` in `claude/.claude/scripts/code/phase_start.py`, and documented `code/phase_rulings.py` in `claude/.claude/scripts/CLAUDE.md`.
 - Updated `claude/.claude/skills/code/SKILL.md` (**Resume**, **Tradeoff decisions**, **Plan impacts**) and `claude/.claude/skills/_shared/review-loop.md` (Step 6) so a `/code` fork accepts a relayed user approval when verified via `phase_rulings.py list <repo> --by user`, while still rejecting unrecorded proposals from other sessions.
 
 ## Evidence
