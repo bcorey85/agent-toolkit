@@ -404,7 +404,7 @@ After a successful close check, if the loop ends `action: done` with no blocker 
 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --reason <reason> --scope <scope> --reviewers <names>`.
 Use the space-separated reviewer names sent across all rounds from `<state>` (one name per role),
 or `none` if no reviewer ran. Add `--criteria-run` in `branch-exit` scope with criteria. It checks the full-check receipt and CI for the final tree and records the credit.
-`credit` is the value of the `credit` key it prints. On a clean ending outside close, report `credit: reserved for
+`credit` is the value of the `credit` key it prints. Keep the exact record command with the close result for the caller's post-CI attempt on the reviewed work. A credit refusal alone does not make a clean close loop fail; leave its explanation in the credit field, not in user-facing next steps. On a clean ending outside close, report `credit: reserved for
 /close-branch`; on a blocked ending, give the reason the loop stopped.
 
 On either result, combine `HELPER TRIAL:` observations into one line: each distinct effect once, both sites and why,

@@ -14,7 +14,7 @@ When the skill reports no open finding, a coder writes one line of evidence unde
 
 A plan written with the older four closing phases (Refactor pass, Test audit, Verify pass, Recap) runs them as written, except its Recap phase runs `/close-branch`, and that run also covers the Verify pass: the Verify pass is ticked with the evidence line `covered by the Recap phase's /close-branch`.
 
-Nothing after this is a phase. After the Step 6 recap, `/close-branch` prompts the user to commit, push, open the PR (if none exists), and run `/adr` to record any decision and delete the plan folder.
+Nothing after this is a phase. After the recap, follow `/close-branch` Step 7 for guarded cleanup and saved done. For an autonomous Close pass under `/code`, continue at `prepare-cleanup` after the caller ticks the phase.
 
 ## Phase Status line (copy verbatim, renumbering)
 

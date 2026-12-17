@@ -31,6 +31,8 @@
     - Slice fullstack work vertically by verifiable user behavior. Reserve
       single-layer phases for single-layer work.
 
+    Run `python3 ~/.claude/scripts/lib/close_state.py adr-default .` from the repo. Write its `adr` value in the plan's `> ADR: yes|no` line unless a plan decision already names the value.
+
     Save without asking. After each write run `python3 ~/.claude/scripts/code/plan_check.py check <task dir>/spec.md`,
     then `python3 ~/.claude/scripts/code/spec_surfaces.py research <task dir>` and
     `python3 ~/.claude/scripts/code/spec_surfaces.py census <task dir>`

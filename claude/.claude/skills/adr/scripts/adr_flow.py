@@ -2,6 +2,8 @@
 """Fixed steps of the /adr skill in one call each.
 
   adr_flow.py prep [<path-or-ticket>]
+  adr_flow.py prep-close [<absolute-task-dir>]
+  adr_flow.py finish-close <adr-path> [--task-dir <absolute-task-dir>] [--draft-is-current]
   adr_flow.py check <adr-path>
   adr_flow.py finish <adr-path> [--task-dir <absolute-task-dir>] [--draft-is-current] [--keep-task-dir]
   adr_flow.py finish --no-adr --task-dir <absolute-task-dir>
@@ -112,10 +114,10 @@ def run(command, cwd=None, timeout=30):
 
 
 def default_branches(root):
-    names = set(DEFAULT_BRANCHES)
+    names: set[str] = set(DEFAULT_BRANCHES)
     origin_head = script_utils.remote_default_branch(root, RefusedError)
     if origin_head:
-        names.add(origin_head.removeprefix("origin/"))
+        names.add(str(origin_head).removeprefix("origin/"))
     return names
 
 
@@ -274,8 +276,15 @@ def _prep_source_lines(kind, task_path, resolve_error):
     return [f"no spec ({resolve_error}): use the conversation, the branch diff and the ticket"]
 
 
-def prep(raw_argument):
-    argument, keep_requested = split_keep_trigger(raw_argument)
+def prep_target_slug(key, task_name, branch, closing):
+    slug = target_slug(key, task_name, branch)
+    if not slug and closing:
+        return branch.replace("/", "-")
+    return slug
+
+
+def prep(raw_argument, *, closing=False):
+    argument, keep_requested = (raw_argument, False) if closing else split_keep_trigger(raw_argument)
     keep_flag = " --keep-task-dir" if keep_requested else ""
     root = script_utils.repo_root(None)
     if root is None:
@@ -309,7 +318,7 @@ def prep(raw_argument):
         print("\n".join(report_lines))
         return 0
 
-    slug = target_slug(key, task_name, branch)
+    slug = prep_target_slug(key, task_name, branch, closing)
 
     if slug is None:
         report_lines.append("target: (no ticket key or feature/<slug> branch: ask the user for a name)")
@@ -328,7 +337,8 @@ def prep(raw_argument):
     report_lines.append(
         template_file.read_text().rstrip() if template_file.is_file() else f"(template missing: {TEMPLATE_PATH})"
     )
-    report_lines.extend(["", MODEL_STEPS_PREP.format(keep_flag=keep_flag)])
+    if not closing:
+        report_lines.extend(["", MODEL_STEPS_PREP.format(keep_flag=keep_flag)])
     print("\n".join(report_lines))
     return 0
 
@@ -716,7 +726,9 @@ def _finish_keep_task_dir(kept, task_dir_argument, draft_inside_task_dir):
     return 0
 
 
-def _finish_delete_task_dir(root, adr_file, adr_path, task_dir_argument, draft_is_current, kept, draft_inside_task_dir):
+def _finish_delete_task_dir(
+    root, adr_file, adr_path, task_dir_argument, draft_is_current, kept, draft_inside_task_dir, *, closing=False
+):
     if draft_inside_task_dir:
         print("REFUSED delete: the draft lives inside the task dir; move it to the prep target")
         print(f"The draft passed the checks and stays at {adr_path}. Task dir kept.")
@@ -729,18 +741,19 @@ def _finish_delete_task_dir(root, adr_file, adr_path, task_dir_argument, draft_i
         outcome = "Task dir kept." if kept is not None else "Nothing was deleted."
         print(f"REFUSED delete: {refusal}")
         print(f"The draft passed the checks and stays at {adr_path}. {outcome}")
-        print(
-            "To finish without deleting the task dir, rerun finish with --keep-task-dir."
-            if kept is not None
-            else "Pass the absolute task dir printed by prep, or omit --task-dir."
-        )
+        if not closing:
+            print(
+                "To finish without deleting the task dir, rerun finish with --keep-task-dir."
+                if kept is not None
+                else "Pass the absolute task dir printed by prep, or omit --task-dir."
+            )
         return 2
     shutil.rmtree(task_dir)
     print(f"deleted task dir: {task_dir.relative_to(root)}")
     return 0
 
 
-def finish(adr_path, task_dir_argument, draft_is_current, keep_task_dir):
+def finish(adr_path, task_dir_argument, draft_is_current, keep_task_dir, *, closing=False):
     adr_file = Path(adr_path)
     if not adr_file.is_file():
         print(f"adr-flow: no such file: {adr_path}", file=sys.stderr)
@@ -766,7 +779,7 @@ def finish(adr_path, task_dir_argument, draft_is_current, keep_task_dir):
         rc = _finish_keep_task_dir(kept, task_dir_argument, draft_inside_task_dir)
     elif task_dir_argument is not None:
         rc = _finish_delete_task_dir(
-            root, adr_file, adr_path, task_dir_argument, draft_is_current, kept, draft_inside_task_dir
+            root, adr_file, adr_path, task_dir_argument, draft_is_current, kept, draft_inside_task_dir, closing=closing
         )
     else:
         print("no task dir deleted (none passed)")
@@ -774,8 +787,11 @@ def finish(adr_path, task_dir_argument, draft_is_current, keep_task_dir):
     if rc != 0:
         return rc
 
-    print(f"Drafted to {adr_path}. Adjust?")
-    print(MODEL_STEPS_FINISH)
+    if closing:
+        print(f"Checked close ADR: {adr_file.resolve()}")
+    else:
+        print(f"Drafted to {adr_path}. Adjust?")
+        print(MODEL_STEPS_FINISH)
     return 0
 
 
@@ -795,7 +811,7 @@ def finish_no_adr(task_dir_argument):
     return 0
 
 
-def _run_finish_cli(rest):
+def _run_finish_cli(rest, *, closing=False):
     task_dir_argument = None
     if "--task-dir" in rest:
         position = rest.index("--task-dir")
@@ -808,6 +824,9 @@ def _run_finish_cli(rest):
     draft_is_current = "--draft-is-current" in rest
     keep_task_dir = "--keep-task-dir" in rest
     rest = [argument for argument in rest if argument not in ("--no-adr", "--draft-is-current", "--keep-task-dir")]
+    if closing and (keep_task_dir or no_adr):
+        print("adr-flow: finish-close requires a draft and cannot keep the task dir", file=sys.stderr)
+        return 1
     if no_adr:
         if rest or draft_is_current or keep_task_dir or task_dir_argument is None:
             print("usage: adr_flow.py finish --no-adr --task-dir <absolute-task-dir>", file=sys.stderr)
@@ -820,21 +839,21 @@ def _run_finish_cli(rest):
             file=sys.stderr,
         )
         return 1
-    return finish(rest[0], task_dir_argument, draft_is_current, keep_task_dir)
+    return finish(rest[0], task_dir_argument, draft_is_current, keep_task_dir, closing=closing)
 
 
 def main(argv):
-    if len(argv) < 2 or argv[1] not in ("prep", "check", "finish"):
+    if len(argv) < 2 or argv[1] not in ("prep", "prep-close", "check", "finish", "finish-close"):
         print(__doc__, file=sys.stderr)
         return 1
 
     verb, rest = argv[1], argv[2:]
-    if verb == "prep":
+    if verb in ("prep", "prep-close"):
         if len(rest) > 1:
             print("adr-flow: prep takes one optional argument; quote it", file=sys.stderr)
             return 1
         try:
-            return prep(rest[0] if rest else "")
+            return prep(rest[0] if rest else "", closing=verb == "prep-close")
         except RefusedError as refusal:
             print(f"adr-flow: {refusal}", file=sys.stderr)
             return 1
@@ -845,7 +864,7 @@ def main(argv):
             return 1
         return command_check(rest[0])
 
-    return _run_finish_cli(rest)
+    return _run_finish_cli(rest, closing=verb == "finish-close")
 
 
 if __name__ == "__main__":

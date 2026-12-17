@@ -579,7 +579,7 @@ def checklist_lines(inputs, rows, hotspot_paths):
         criteria_entries, manual_entries = plan_format.parse_criteria_file(criteria_text, inputs.criteria_path)
     ticket_text = None if inputs.ticket is None else read_source(inputs.ticket, "ticket")
     ticket_entries = plan_format.run_criteria_entries(
-        ticket_text, inputs.ticket, criteria_entries, inputs.criteria_path
+        ticket_text, inputs.ticket, criteria_entries, inputs.criteria_path, manual_entries=manual_entries
     )
     lines = ["## Smoke-test checklist (fill each steps: with concrete steps)"]
     for entry in ticket_entries:
@@ -595,8 +595,9 @@ def checklist_lines(inputs, rows, hotspot_paths):
             if item["humanOnly"]
         )
         moved_notes = moved_phase_notes(plan_text, inputs.plan)
+    manual_ids = {entry["id"] for entry in manual_entries}
     for row in rows:
-        if row["verdict"] == "needs-manual":
+        if row["verdict"] == "needs-manual" and not row_labels(row["item"], manual_ids):
             lines.append(f"- [ ] (needs-manual) {log_text(row['item'], 300)}\n      steps: <model>")
     if moved_notes:
         lines.append("")

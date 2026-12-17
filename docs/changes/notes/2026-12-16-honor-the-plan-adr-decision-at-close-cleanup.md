@@ -1,0 +1,35 @@
+---
+type: "Change"
+change_type: "fixed"
+title: "Honor the plan ADR decision at close cleanup"
+description: "Write an explicit ADR decision during spec finalization and always use guarded plan cleanup before saving done."
+generated: {"by": "claude-code/gpt-6.3-astra", "at": "2026-12-16T23:02:07-06:00"}
+seq: 8
+origin: "user"
+kind: "procedure-rule"
+components: ["skill/eng-spec", "skill/adr", "skill/close-branch", "script/adr-flow", "script/close-state", "script/local-check"]
+evidence: ["procedure run"]
+watches: []
+proof: ["Draft linked-worktree run /tmp/close772-proof.log: ADR yes refused done with the plan directory present and again with an uncommitted ADR; it accepted committed cleanup. Plan ADR no also refused a remaining folder. No-plan runs used both linked repository defaults. Standalone ADR safety tests passed."]
+queue: "772"
+---
+
+## Change
+
+Resolve the repo default from the main checkout name and record it in the plan, allowing an explicit plan decision. If yes, validate the draft before guarded deletion. If no, still run guarded deletion. The done command checks the plan is gone and the required ADR is committed. Standalone ADR options do not change.
+
+## Evidence
+
+Draft linked-worktree run /tmp/close772-proof.log: ADR yes refused done with the plan directory present and again with an uncommitted ADR; it accepted committed cleanup. Plan ADR no also refused a remaining folder. No-plan runs used both linked repository defaults. Standalone ADR safety tests passed.
+
+## Result
+
+Local done always confirms cleanup and follows the plan’s ADR decision or the repo default.
+
+## Watch
+
+-
+
+## Back-out
+
+Revert the change with its linked procedures and tests.

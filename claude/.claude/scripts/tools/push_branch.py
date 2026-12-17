@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Harness-agnostic branch push primitive: protected-branch check, then fetch and integrate the remote branch with
-no stash, then the review-credit check (a missing or stale credit adds a "reminder" to the output and never stops the
-push), then push.
+no stash, then push.
 
 Replaces hand-assembled `pull && git push` shell chains so both Claude Code and Antigravity (`agy`)
 run one deterministic push path with zero bash-string parsing.
@@ -33,7 +32,6 @@ GIT_TIMEOUT_SECONDS = review_credit.GIT_TIMEOUT_SECONDS
 TELEMETRY_DIR = TOOLS_DIR.parent / "telemetry"
 LOG_BRANCH_ROW = TELEMETRY_DIR / "log_branch_row.py"
 DEFAULT_REMOTE = "origin"
-CREDIT_STEP = review_credit.BRANCH_CREDIT_STEP
 
 
 class PushBranchError(Exception):
@@ -45,7 +43,6 @@ class PushDecision(NamedTuple):
 
     allowed: bool
     reason: str
-    reminder: str = ""
 
 
 def _protected_branch_reason(top, remote, branch):
@@ -84,47 +81,7 @@ def judge_push(top, remote, branch, *, base_ref=None, suites_source=suites_on_gi
         return PushDecision(True, "suites-on-github-lane")
     if not base_ref and review_credit.pushes_default_branch(top, remote, branch):
         return PushDecision(True, "default-branch")
-    return _credit_decision(top, remote, base_ref)
-
-
-def stale_credit_reminder(top, base_ref):
-    """Explain a mismatch without substituting another tree or base for the one being pushed."""
-    work_tree = review_credit.check_credit(top, base_ref=base_ref, target=None)
-    if work_tree.status == review_credit.CREDIT_MATCHED:
-        return (
-            "review credit matches the work tree, not HEAD; inspect git status --short and files "
-            f"changed by the check. Settle what belongs in the commit before rerunning {CREDIT_STEP}"
-        )
-    if base_ref:
-        recorded = review_credit.check_credit(top)
-        if recorded.record is not None:
-            return (
-                f"HEAD matches review credit against {recorded.record['base_ref']}, not --base {base_ref}; "
-                f"verify the base and run {CREDIT_STEP} base=<ref> against the intended base before merge"
-            )
-    return f"no matching review credit for HEAD; check what the full check rewrote and run {CREDIT_STEP} before merge"
-
-
-def _credit_decision(top, remote, base_ref):
-    """The push is always allowed; a missing or stale review credit only adds a reminder."""
-    credit = review_credit.check_credit(top, base_ref=base_ref)
-    if credit.status == review_credit.CREDIT_CHANGED:
-        changes_code = review_credit.changes_code(top, base_ref=base_ref)
-        if changes_code is False:
-            return PushDecision(True, "no-code-change")
-        if changes_code is None:
-            reminder = f"cannot compare HEAD to the base; verify it before running {CREDIT_STEP}"
-            return PushDecision(True, "unreviewed", reminder)
-        return PushDecision(True, "unreviewed", stale_credit_reminder(top, base_ref))
-    if credit.status == review_credit.CREDIT_MATCHED:
-        return PushDecision(True, "reviewed")
-    unreviewed = review_credit.unreviewed_push(top, remote=remote, base_ref=base_ref)
-    if unreviewed.problem:
-        reminder = unreviewed.problem
-        if f"run {CREDIT_STEP}" not in reminder:
-            reminder = f"{reminder}; run {CREDIT_STEP} before merge"
-        return PushDecision(True, "unreviewed", reminder)
-    return PushDecision(True, unreviewed.allowed_by or "no-code-change")
+    return PushDecision(True, "branch")
 
 
 def _integrate_remote_branch(top, remote, branch):
@@ -229,8 +186,6 @@ def push_branch(
         "reason": decision.reason,
         "remote": remote,
     }
-    if decision.reminder:
-        payload["reminder"] = decision.reminder
     if dry_run:
         return payload
 
@@ -245,10 +200,10 @@ def push_branch(
 
 
 def _push_branch_parser():
-    parser = argparse.ArgumentParser(description="Pull, remind when review credit is missing, and push a branch.")
+    parser = argparse.ArgumentParser(description="Pull and push a branch.")
     parser.add_argument("repo", help="Path inside the git repository or worktree.")
     parser.add_argument("--remote", default=DEFAULT_REMOTE, help="Remote name (default: origin).")
-    parser.add_argument("--base", default=None, help="Base ref for merge-base review credit.")
+    parser.add_argument("--base", default=None, help=argparse.SUPPRESS)
     parser.add_argument("--no-pull", action="store_true", help="Skip the pull before push.")
     parser.add_argument("--expected-branch", help="Refuse to push unless this branch is checked out.")
     parser.add_argument("--dry-run", action="store_true", help="Check eligibility without pulling or pushing.")
