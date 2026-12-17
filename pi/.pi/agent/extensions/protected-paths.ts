@@ -229,7 +229,7 @@ export default function (pi: ExtensionAPI) {
 			const checkProtected = (filePath: string): void => {
 				if (filePath.includes("\0")) throw new Error("Invalid file path");
 				const path = filePath.replace(/^~/, () => home);
-				const rule = rules.find(({ matcher }) => matcher(path));
+				const rule = rules.find(({ matcher }) => matcher(path) || (sep !== "/" && matcher(path.split(sep).join("/"))));
 				if (rule) throw new Error(`"${filePath}" is protected (${rule.label}). Use a terminal directly.`);
 			};
 
@@ -254,7 +254,7 @@ export default function (pi: ExtensionAPI) {
 			if (typeof input.path !== "string" || !input.path) throw new Error("A file path is required");
 			checkProtected(input.path);
 
-			// Mirror Pi's ordinary tool path normalization without following symlinks.
+			// Also check the lexical absolute path, without resolving symlinks or trying read-time filename variants.
 			let target = input.path.replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, " ").replace(/^@/, "");
 			if (process.platform === "win32" && !target.includes("\\")) {
 				const drivePath = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i.exec(target);
@@ -268,7 +268,7 @@ export default function (pi: ExtensionAPI) {
 				target = fileURLToPath(target);
 			}
 			const absolute = isAbsolute(target) ? resolve(target) : resolve(ctx.cwd, target);
-			checkProtected(absolute.split(sep).join("/"));
+			checkProtected(absolute);
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : String(error);
 			return { block: true, reason: `[${toolName}] Blocked: ${reason}` };
