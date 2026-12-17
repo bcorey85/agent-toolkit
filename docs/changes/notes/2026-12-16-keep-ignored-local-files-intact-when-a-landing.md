@@ -18,6 +18,8 @@ queue: "767"
 
 The landing commands now fast-forward to a single fetched commit without autostash or overwriting ignored files. Confirmed PRs recheck branch, repository, tracking and status after the fetch. The gate gives guarded recovery instructions, indexes notes by component and derives history recording from the landing type.
 
+Malformed `FETCH_HEAD` entries report the line number and the expected tab-separated fields: commit SHA, merge marker (empty or `not-for-merge`), and description. If the finish lock times out, the gate says the main checkout sync did not run.
+
 ## Evidence
 
 Existing landing and gate tests plus disposable Git checkouts with incoming tracked files, an excluded upstream, multiple candidates, a failed fetch and checkout changes during fetch.

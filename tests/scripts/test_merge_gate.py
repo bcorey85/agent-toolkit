@@ -250,9 +250,11 @@ class MergeGateTest(MergeGateFixture):
         main_git = f"git -C {self.main}"
         self.assertRegex(
             finished.stdout,
-            re.escape(f"`{main_git} fetch`")
+            r"(?m)"
+            + re.escape(f"`{main_git} fetch`")
             + r".*FETCH_HEAD.*"
-            + re.escape(f'{main_git} merge --ff-only --no-autostash --no-overwrite-ignore "$upstream_sha"'),
+            + re.escape(f'{main_git} merge --ff-only --no-autostash --no-overwrite-ignore "$upstream_sha"')
+            + r"$",
         )
         self.assertNotIn("rerun:", finished.stdout)
         self.assertEqual(pushed, git(self.lane, "rev-parse", "HEAD"))

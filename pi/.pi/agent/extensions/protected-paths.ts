@@ -31,7 +31,8 @@ async function loadHashlineParser(pi: ExtensionAPI): Promise<HashlineParser> {
 		throw new Error("The active edit tool is not the trusted user Hashline package");
 	}
 
-	const modules = realpathSync.native(join(getAgentDir(), "npm", "node_modules"));
+	const agentDir = getAgentDir();
+	const modules = realpathSync.native(join(agentDir, "npm", "node_modules"));
 	const extensionRoot = join(modules, HASHLINE_EXTENSION);
 	const extensionEntry = realpathSync.native(source.path);
 	if (!source.baseDir || realpathSync.native(source.baseDir) !== extensionRoot ||
@@ -76,7 +77,7 @@ function resolveNewTarget(target: string): string {
 }
 
 export default function (pi: ExtensionAPI) {
-	// Path patterns — checked against resolved absolute paths
+	// Tagged edits check resolved targets; ordinary tools check the supplied path.
 	const protectedPatterns: { pattern: string; label: string }[] = [
 		// === SSH & TLS ===
 		{ pattern: "**/.ssh/*", label: "SSH" },
@@ -202,6 +203,8 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	function checkHashlineTarget(filePath: string, cwd: string, mustExist: boolean): void {
+		if (!filePath) throw new Error("Empty normalized Hashline target");
+
 		// Hashline parses with ctx.cwd but its filesystem opens relative paths from process.cwd().
 		const canonicalTargets = new Set<string>();
 		for (const base of new Set([cwd, process.cwd()])) {

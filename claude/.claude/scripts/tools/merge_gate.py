@@ -591,6 +591,7 @@ def hold_gate_lock():
 def finish_landing(landed, main, args):
     """Print the landing and sync the main checkout; record direct pushes here and return the exit code."""
     landing = land_lane.landing_summary(landed, args.remote, args.base)
+    sync_status = "main checkout sync failed"
     try:
         with merge_gate_state.hold_lock():
             if not landed.pr:
@@ -603,6 +604,7 @@ def finish_landing(landed, main, args):
         say(landing)
         say(str(error))
         sync_code = 1
+        sync_status = "main checkout sync did not run"
     if sync_code == 0:
         return EXIT_LANDED
     git = ["git", "-C", str(main)]
@@ -610,7 +612,7 @@ def finish_landing(landed, main, args):
     merge = shlex.join([*git, *land_lane.MAIN_MERGE])
     label = f"{args.base} landed" if landed.pr else f"{args.base} pushed"
     say(
-        f"{label} {landed.commit[:7]}; main checkout sync failed. Verify {args.base} is checked out and tracks "
+        f"{label} {landed.commit[:7]}; {sync_status}. Verify {args.base} is checked out and tracks "
         f"the intended upstream, and resolve the sync problem. After a successful `{fetch}`, verify that exactly "
         "one FETCH_HEAD entry has an empty second tab-separated field. Set upstream_sha to its SHA before running: "
         f'{merge} "$upstream_sha"'

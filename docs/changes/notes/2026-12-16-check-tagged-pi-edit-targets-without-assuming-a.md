@@ -22,6 +22,8 @@ The protected-paths extension checks each tagged source and move destination wit
 
 A coder and its parent reproduced the undefined path error. An isolated Pi SDK replay exercised relative and absolute paths, protected later sections, moves, removals, symlinks, differing working directories and unavailable parser metadata.
 
+The Pi SDK replay also confirmed that `MV Move:` and `MV ***` normalize to empty destinations and are blocked, leaving the dummy files unchanged.
+
 ## Result
 
 Permitted tagged edits reach the applier instead of crashing the guard. Protected or ambiguous targets stop the entire call. Stock Hashline on Node still fails downstream because its Bun.hash polyfill is not callable. No runtime workaround ships.

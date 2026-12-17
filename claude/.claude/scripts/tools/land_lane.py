@@ -700,10 +700,13 @@ def fetched_upstream(checkout):
     except OSError as error:
         raise FetchedUpstreamError(f"cannot read {fetch_head}: {error}") from error
     candidates = []
-    for line in lines:
+    for line_number, line in enumerate(lines, start=1):
         fields = line.split(b"\t", 2)
         if len(fields) != 3 or not GIT_OBJECT_ID.fullmatch(fields[0]) or fields[1] not in (b"", b"not-for-merge"):
-            raise FetchedUpstreamError(f"invalid fetch entry in {fetch_head}")
+            raise FetchedUpstreamError(
+                f"{fetch_head}:{line_number}: expected tab-separated commit SHA, "
+                "merge marker (empty or not-for-merge), and description"
+            )
         if not fields[1]:
             candidates.append(fields[0])
     if not candidates:
@@ -714,7 +717,7 @@ def fetched_upstream(checkout):
 
 
 def pull_main(main_checkout):
-    """Sync <main> with its configured upstream; return the Git exit code, or 0 without an upstream."""
+    """Sync main with its upstream; return the Git or fetch validation exit code, or 0 without an upstream."""
     sys.stdout.flush()
     if not checkout_has_upstream(main_checkout):
         return 0
