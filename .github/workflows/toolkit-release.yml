@@ -280,3 +280,19 @@ jobs:
             gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$tip" --jq .ref
           fi
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$tag" -F "$body_file"
+
+      - name: Create the dotfiles notification token
+        id: pin-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.TOOLKIT_PIN_APP_ID }}
+          private-key: ${{ secrets.TOOLKIT_PIN_APP_KEY }}
+          owner: bcorey85
+          repositories: dotfiles
+          permission-contents: write
+
+      - name: Notify dotfiles of the published release
+        env:
+          GH_TOKEN: ${{ steps.pin-token.outputs.token }}
+        shell: bash
+        run: gh api --method POST repos/bcorey85/dotfiles/dispatches -f event_type=toolkit-release

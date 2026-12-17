@@ -2,7 +2,8 @@
 machine-local `CLAUDE.local.md`, never in the repo.
 
 One entry per line: ``Quality check (<repo name>): `<command>` ``, `Full suite (<repo name>): CI` or
-`Push without review (<repo name>): <branch>[, <branch>]`, as a bare line or a list item. The repo name is the folder
+`Push without review (<repo name>): <branch>[, <branch>]`, or `ADR default (<repo name>): no`, as a bare
+line or a list item. The repo name is the folder
 name of the repo's main checkout, found through the git common dir, so a linked worktree with another folder
 name matches the same entry. HOME comes from the environment."""
 
@@ -22,6 +23,13 @@ LOCAL_CHECK_LINE = re.compile(r"^\s*[-*]?\s*Quality check \(([^)]+)\):\s*`([^`]+
 LOCAL_SUITE_IN_CI_LINE = re.compile(r"^\s*[-*]?\s*Full suite \(([^)]+)\):\s*`?CI`?\s*$", re.I | re.M)
 # group 1 is the repo name, group 2 the comma-separated branch names.
 LOCAL_UNREVIEWED_PUSH_LINE = re.compile(r"^\s*[-*]?\s*Push without review \(([^)]+)\):[ \t]*(.*)$", re.I | re.M)
+
+LOCAL_ADR_DEFAULT_NO_LINE = re.compile(r"^[ \t]*[-*]?[ \t]*ADR default \(([^)]+)\):[ \t]*no[ \t]*$", re.I | re.M)
+
+
+def local_adr_default(repo):
+    """Require an ADR unless the local file opts this repo out."""
+    return not _has_local_entry(repo, LOCAL_ADR_DEFAULT_NO_LINE)
 
 
 def main_checkout_name(repo):
@@ -46,6 +54,13 @@ def _local_file_text(repo):
     return local_file.read_text(errors="replace"), main_checkout_name(repo)
 
 
+def _has_local_entry(repo, pattern):
+    text, repo_name = _local_file_text(repo)
+    if text is None:
+        return False
+    return any(match.group(1).strip() == repo_name for match in pattern.finditer(text))
+
+
 def local_check_command(repo):
     """The command of the repo's entry in the home folder's CLAUDE.local.md, or None when the file or the entry is
     missing."""
@@ -61,11 +76,7 @@ def local_check_command(repo):
 
 def local_full_suite_in_ci(repo):
     """True when the home folder's CLAUDE.local.md holds the repo's `Full suite (<repo name>): CI` entry."""
-    text, repo_name = _local_file_text(repo)
-    if text is None:
-        return False
-
-    return any(match.group(1).strip() == repo_name for match in LOCAL_SUITE_IN_CI_LINE.finditer(text))
+    return _has_local_entry(repo, LOCAL_SUITE_IN_CI_LINE)
 
 
 def local_unreviewed_push_branches(repo):

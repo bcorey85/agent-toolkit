@@ -1487,6 +1487,29 @@ class AdrFlowTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("note:", result.stdout)
 
+    def test_finish_close_checks_draft_before_deleting_generated_plan_files(self):
+        task_dir = self.make_task_dir()
+        self.write(f"{task_dir}/prior-work.md", "# Prior work\n")
+        adr = self.write(f"{DECISIONS}/bad.md", GOOD_ADR.replace("- valid while single-region\n", ""))
+        command = ("finish-close", str(adr), "--task-dir", self.absolute(task_dir))
+
+        rejected = self.run_flow(*command)
+        self.assertEqual(rejected.returncode, 1, rejected.stdout + rejected.stderr)
+        self.assertTrue((self.repo / task_dir / "spec.md").is_file())
+
+        self.write(f"{DECISIONS}/bad.md", GOOD_ADR)
+        finished = self.run_flow(*command)
+        self.assertEqual(finished.returncode, 0, finished.stdout + finished.stderr)
+        self.assertFalse((self.repo / task_dir).exists())
+
+    def test_finish_close_does_not_accept_the_standalone_no_adr_flag(self):
+        task_dir = self.make_task_dir()
+
+        result = self.run_flow("finish-close", "--no-adr", "--task-dir", self.absolute(task_dir))
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue((self.repo / task_dir / "spec.md").is_file())
+
     def test_finish_no_adr_deletes_valid_task_dir_without_adr_file(self):
         task_dir = self.make_task_dir()
 
