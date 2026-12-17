@@ -16,7 +16,7 @@ queue: "771"
 
 ## Change
 
-Both plain and seeded `/review` resolve an explicit base once. Use the effective shared commit for the diff and the run row. If every best merge base is at or before the branch start, use `branch-exit`; if that cannot be proved, use `addendum`. Stop on invalid or unrelated refs. Keep the pinned range on resume and report addendum coverage separately from credit.
+Both plain and seeded `/review` resolve an explicit base once. Use the effective shared commit for the diff and the run row. If every best merge base is at or before the branch start, use `branch-exit`; if that cannot be proved, use `addendum`. Stop on invalid or unrelated refs. Keep the pinned range on resume and report addendum coverage separately from credit. The edited rules are `claude/.claude/skills/_shared/review-loop.md`, `claude/.claude/skills/review-findings/SKILL.md`, `claude/.claude/skills/review-run/SKILL.md`, and `claude/.claude/skills/review/SKILL.md`.
 
 ## Evidence
 
