@@ -87,6 +87,8 @@ def report_failure(mode, error, repo=None, branch=None, *, directory=None):
     entry = {"at": now_text(), "mode": mode, "reason": reason}
     if branch:
         entry["branch"] = branch
+    else:
+        entry["checkout"] = script_utils.work_tree_top(repo)
     try:
         if directory is not None:
             if not pathlib.Path(directory).parent.is_dir():

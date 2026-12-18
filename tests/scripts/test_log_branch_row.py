@@ -167,6 +167,30 @@ class LogBranchRowTest(unittest.TestCase):
         self.assertEqual(row["branch"], BRANCH)
         self.assertIn("session", row["failed"])
 
+    def test_an_overlapping_unnamed_hook_failure_from_a_sibling_worktree_is_not_attributed(self):
+        sibling = self.temp_root / "sibling"
+        self.git("branch", "tied-ref")
+        self.git("worktree", "add", "--detach", str(sibling), "HEAD")
+        nested = sibling / "nested"
+        nested.mkdir()
+        subprocess.run(
+            [sys.executable, str(toolkit_paths.TELEMETRY_DIR / "branch_facts.py"), "turn"],
+            cwd=self.repo,
+            env=self.environment(),
+            input=json.dumps({"cwd": str(nested), "session_id": SESSION}),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        failure_log = self.repo / ".git" / "branch-facts" / "_failed.jsonl"
+        failure = json.loads(failure_log.read_text())
+        self.write_facts(BRANCH, [{**self.turn_fact(), "at": failure["at"]}])
+
+        self.run_writer()
+
+        (row,) = self.branch_rows()
+        self.assertNotIn("hook", row.get("failed", []))
+
     def test_a_moving_base_ref_is_resolved_to_the_merge_base(self):
         common = self.base
         self.git("checkout", "-qb", "trunk")
