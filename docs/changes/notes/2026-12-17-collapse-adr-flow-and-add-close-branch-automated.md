@@ -11,6 +11,7 @@ components: ["script/adr-flow", "script/close-state", "script/git-discipline-gat
 evidence: ["tests/scripts/test_adr_flow.py", "tests/scripts/test_close_state.py", "tests/scripts/test_git_discipline_publishing.py"]
 watches: []
 test: "tests/scripts/test_close_state.py::CloseStateTest.test_done_refused_before_cleanup_for_adr_yes"
+asked: "2026-12-17: The user chose option A on #772: add automated checks for close-branch AC3, AC13 and AC14 in the next release, as recorded in agent-evals #785."
 queue: ["786", "787", "785"]
 ---
 
