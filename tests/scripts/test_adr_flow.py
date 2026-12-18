@@ -292,6 +292,15 @@ class AdrFlowTest(unittest.TestCase):
 
         self.assertIn(f"- {self.absolute(task_dir)}/02-research.md (missing)", result.stdout)
 
+    def test_prep_empty_ticket_url_does_not_consume_next_line(self):
+        task_dir = self.make_task_dir()
+        self.write(f"{task_dir}/00-ticket.md", "# t\n**URL:**\nnotalink description text\n")
+
+        result = self.run_flow("prep", "LED-5")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("notalink", result.stdout)
+
     def test_prep_pr_from_list_when_view_fails(self):
         self.make_task_dir()
         self.gh = self.fake_gh(FAKE_GH_FOUND)

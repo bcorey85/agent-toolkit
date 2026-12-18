@@ -147,8 +147,11 @@ def ticket_url(task_dir):
     ticket_file = Path(task_dir) / "00-ticket.md"
     if not ticket_file.is_file():
         return None
-    match = re.search(r"\*\*URL:\*\*\s*(\S+)", ticket_file.read_text(errors="replace"))
-    return match.group(1) if match else None
+    for line in ticket_file.read_text(errors="replace").splitlines():
+        match = re.search(r"\*\*URL:\*\*\s*(\S+)", line)
+        if match:
+            return match.group(1)
+    return None
 
 
 def detect_pr(root, branch):
