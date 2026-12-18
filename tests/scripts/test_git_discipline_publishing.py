@@ -441,6 +441,11 @@ class PushChainedAndExpansionTest(GateCaseBase):
         self.assert_allowed("diff <(git show HEAD:tools/merge_gate.py) y", cwd=self.repo)
         self.assert_allowed('echo "$(cat land_lane.py)"', cwd=self.repo)
 
+    def test_pr_create_and_push_on_unreviewed_branch_are_quiet(self):
+        write_and_commit(self.repo, "app.py", "v = 2\n", "unreviewed change")
+        self.assert_allowed('gh pr create --title "t" --body "b"', cwd=self.repo)
+        self.assert_allowed("git push origin feature", cwd=self.repo)
+
 
 if __name__ == "__main__":
     unittest.main()
