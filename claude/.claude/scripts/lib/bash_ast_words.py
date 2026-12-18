@@ -80,6 +80,8 @@ def unquote_word(node, substitution_as=None):
         return substitution_as
     if node.kind == "raw_string" and len(node.text) >= 2 and node.text[0] == "'" and node.text[-1] == "'":
         return node.text[1:-1]
+    if node.kind == "translated_string" and node.text.startswith('$"') and node.text.endswith('"'):
+        return node.text[2:-1].replace('\\"', '"').replace("\\\\", "\\")
     if node.kind == "string" and len(node.text) >= 2 and node.text[0] == '"' and node.text[-1] == '"':
         text = node.text if substitution_as is None else _text_with_substitutions(node, substitution_as)
         return text[1:-1].replace('\\"', '"').replace("\\\\", "\\")

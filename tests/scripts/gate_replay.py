@@ -40,6 +40,7 @@ CORPUS = pathlib.Path(
 # reads the PreToolUse JSON and denies with decision JSON on stdout; `command` reads the bare command and denies with
 # exit 1; `stop` reads the Stop or SubagentStop JSON and blocks with `decision: block` on stdout.
 GATES = {
+    "bash-safety-gate": (("bash_safety_gate.py",), "hook"),
     "git-discipline-gate": (("git_discipline_gate.py",), "hook"),
     "inline-interpreter-hint": (("inline_interpreter_hint.py",), "hook"),
     "pipe-shell-check": (("pipe_shell_check.py",), "command"),
