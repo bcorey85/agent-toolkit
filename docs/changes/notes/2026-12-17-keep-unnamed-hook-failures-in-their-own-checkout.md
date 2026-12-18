@@ -16,7 +16,7 @@ queue: "444"
 
 ## Change
 
-An unnamed hook failure now carries the checkout root in the local failure log only. The recap excludes it when the two checkout roots are known and differ. Named failures still match by branch, and unresolved or older unnamed records still match by time window.
+The local failure log records the checkout root for an unnamed failure, or `null` if unknown. The recap matches unnamed failures within its fact window and excludes them only when both checkout roots are known and differ. Named failures still match by branch.
 
 ## Evidence
 

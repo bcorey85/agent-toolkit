@@ -4,15 +4,17 @@
 usage: log_escape.py --findings <file> [--loop-end <file>] [--lane L] [--check]
        log_escape.py --retract --file F --line N --reason R [--branch B]
 
---findings reads the escape findings JSON through lib/escape_findings.py. For each `user_reported` item not
-already held by a live escape (same repo, branch, file and line), it attempts to write:
-  - a review_escape row and an escape_text row (the same row plus `desc`) when a review credit qualifies.
-    If credit attribution fails, it still attempts an escape and records the failure in `failed`.
-  - a pre-credit finding via log-review-finding when no review credit qualifies or the same ID was stored as pre-credit,
-    followed by an escape_text row with `pre_credit: true` and the title in `desc`. The finding's `gate`
-    is its stage. `actioned` is `fixed` if the prior finding or --loop-end file recorded it as fixed,
-    else `none`.
-An identifiable retry can restore a missing title even if a live escape now holds that location.
+--findings reads the escape findings JSON through lib/escape_findings.py. For each `user_reported` item:
+  - A pre-credit ID confirmed by the findings index stays pre-credit even if credit now qualifies or attribution fails.
+    If the index is unreadable for an identifiable item, report `dedupe` and use the credit result, subject to the
+    live-escape rule below. Without an index match, confirmed absence of qualifying credit leads to a pre-credit
+    finding via log-review-finding. Its `gate` is its stage. `actioned` is `fixed` if the prior finding or --loop-end
+    file recorded it as fixed, else `none`. Once stored, append its linked escape_text row only if missing, with
+    `pre_credit: true` and the title in `desc`.
+  - Otherwise, qualifying credit or failed attribution leads to a review_escape and escape_text write attempt.
+    Escape text adds `desc` to the primary row. An attribution failure is recorded in `failed`.
+A live escape at the same repo, branch, file and line blocks new writes except for restoring a missing title
+for an existing pre-credit finding.
 Lookup failures appear in `failed`, sometimes only in the summary. A prod finding without a branch in the JSON
 is written without a branch or credit, never attributed to the current checkout.
 
@@ -284,11 +286,11 @@ class EscapeWriter:
 
         finding_id = self.pre_credit_id(item, stage, branch)
         prior = self.review_rows.findings_by_id.get((branch, finding_id)) if finding_id else None
+        finding_lookup_problem = self.report_finding_lookup_problem(finding_id, failed)
         if key in self.live_escapes:
             self.summary.already += 1
-            problem = self.report_finding_lookup_problem(finding_id, failed)
-            if problem:
-                self.record_failure(item, unique(failed), problem)
+            if finding_lookup_problem:
+                self.record_failure(item, unique(failed), finding_lookup_problem)
             elif prior is not None:
                 self.ensure_pre_credit_text(item, branch, finding_id, failed, check_existing=True)
                 self.seen.add(key)
@@ -297,10 +299,10 @@ class EscapeWriter:
         line_commit = self.line_commit_for(item, failed)
         credit = self.find_credit(item, stage, branch, line_commit, failed)
         if prior is not None or credit.get("pre_credit"):
-            self.report_finding_lookup_problem(finding_id, failed)
             self.report_dedupe_problem()
             ctx = ItemContext(item, stage, branch, None, line_commit, credit, None, unique(failed))
-            if self.write_pre_credit(ctx, finding_id, prior):
+            check_existing = prior is not None or finding_lookup_problem is not None
+            if self.write_pre_credit(ctx, finding_id, prior, check_existing=check_existing):
                 self.seen.add(key)
             return
 
@@ -381,7 +383,7 @@ class EscapeWriter:
         key = (source, self.repo_name, branch, stage, item["file"], item["line"])
         return hashlib.sha256(json.dumps(key).encode()).hexdigest()[:32]
 
-    def write_pre_credit(self, ctx, finding_id, prior):
+    def write_pre_credit(self, ctx, finding_id, prior, *, check_existing):
         item = ctx.item
         finding_id = finding_id or secrets.token_hex(8)
         action = FIXED if (item["file"], item["line"]) in self.fixed_lines else OPEN
@@ -392,7 +394,7 @@ class EscapeWriter:
         elif not self.append_finding(ctx, action, finding_id):
             return False
 
-        self.ensure_pre_credit_text(item, ctx.branch, finding_id, ctx.failed, check_existing=prior is not None)
+        self.ensure_pre_credit_text(item, ctx.branch, finding_id, ctx.failed, check_existing=check_existing)
         return True
 
     def append_finding(self, ctx, action, finding_id):
@@ -406,7 +408,7 @@ class EscapeWriter:
         return True
 
     def ensure_pre_credit_text(self, item, branch, finding_id, failed, *, check_existing):
-        """Append the linked title, checking for an existing row when retrying a finding."""
+        """Append the linked title unless a required lookup finds one or fails."""
         try:
             key = (self.repo_name, branch, finding_id)
             has_text = check_existing and key in self.pre_credit_text_ids
