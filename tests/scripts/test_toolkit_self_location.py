@@ -48,8 +48,7 @@ ALLOWED_HITS = [
     (
         "scripts/gates/bash_safety_gate.py",
         'return pathlib.Path.home() / ".claude"',
-        "names the user's Claude home, which holds the gate's logs, off switch and settings; no code is "
-        "loaded from it",
+        "names the user's Claude home, which holds the gate's logs, off switch and settings; no code is loaded from it",
     ),
     (
         "scripts/lib/launched_command.py",
