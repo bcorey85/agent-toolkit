@@ -1,11 +1,4 @@
-"""Checks for log_escape.py: it writes one escape row and one escape-text row per user-reported defect, tied to the
-review credit the defect got past, or a pre-credit finding row when no credit qualifies.
-
-Every case runs in a temp git repo with HOME set to a temp dir and the row files and the credit store in it, so
-nothing reaches a real log.
-
-Script location: LOG_ESCAPE_SCRIPT, defaulting to ~/.claude/scripts/telemetry/log_escape.py.
-"""
+"""CLI checks for escape pairs, linked pre-credit titles, duplicates and failures."""
 
 import datetime
 import importlib.util
@@ -415,13 +408,22 @@ class LogEscapeTest(unittest.TestCase):
         done = self.run_writer("--findings", self.write_findings([finding_item()], stage="pr-human"))
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout)["pre_credit"], 1)
-        self.assertEqual((self.escape_rows(), self.text_rows()), ([], []))
+        escape_text = [row for row in self.text_rows() if row.get("pre_credit") is not True]
+        self.assertEqual((self.escape_rows(), escape_text), ([], []))
         (row,) = row_files.local_rows(self.row_env, "review_finding")
         self.assertEqual(
             (row["gate"], row["scope"], row["iter"], row["disposition"], row["actioned"]),
             ("pr-human", "standalone", 0, "fix", "none"),
         )
         self.assertEqual((row["file"], row["line"], row["branch"]), ("src/a.py", 7, BRANCH))
+
+    def test_pre_credit_title_links_to_the_finding(self):
+        done = self.run_writer("--findings", self.write_findings([finding_item()]))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        (finding,) = row_files.local_rows(self.row_env, "review_finding")
+        (text,) = self.text_rows()
+        self.assertIs(text["pre_credit"], True)
+        self.assertEqual((text["finding_id"], text["desc"]), (finding["finding_id"], TITLE))
 
     def test_a_credit_with_no_run_rows_writes_the_row_with_failed_and_exits_4(self):
         credits = [
