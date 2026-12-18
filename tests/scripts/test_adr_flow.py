@@ -177,8 +177,7 @@ class AdrFlowTest(unittest.TestCase):
         self.repo.mkdir()
         self.git("init", "-q", "-b", "feature/yield-view")
         self.write("README.md", "hello\n")
-        self.git("add", "README.md")
-        self.git("commit", "-q", "-m", "init")
+        self.commit_paths("init", "README.md")
         self.gh = self.fake_gh(FAKE_GH_FAILS)
 
     def git(self, *args, cwd=None):
@@ -199,6 +198,18 @@ class AdrFlowTest(unittest.TestCase):
         path.chmod(0o755)
         return path
 
+    def use_logging_gh(self):
+        log_path = self.temp_root / "gh-calls.log"
+        self.gh = self.fake_gh(FAKE_GH_LOGS_AND_FINDS.format(log_path=str(log_path)))
+        return log_path
+
+    def commit_paths(self, message, *paths, at=None):
+        self.git("add", *paths)
+        if at:
+            self.commit_at(message, at)
+        else:
+            self.git("commit", "-q", "-m", message)
+
     def make_task_dir(self, name="LED-5-yield-view", commit=True):
         for file_name in ("00-ticket.md", "01-questions.md", "02-research.md", "03-decisions.md", "spec.md"):
             body = (
@@ -208,9 +219,13 @@ class AdrFlowTest(unittest.TestCase):
             )
             self.write(f"{PLANS}/{name}/{file_name}", body)
         if commit:
-            self.git("add", PLANS)
-            self.git("commit", "-q", "-m", "plan")
+            self.commit_paths("plan", PLANS)
         return f"{PLANS}/{name}"
+
+    def make_task_dir_and_draft(self, draft_name="LED-5-yield-view.md"):
+        task_dir = self.make_task_dir()
+        adr = self.write(f"{DECISIONS}/{draft_name}", GOOD_ADR)
+        return task_dir, adr
 
     def commit_at(self, message, iso_time):
         env = {**os.environ, **GIT_ENV, "GIT_COMMITTER_DATE": iso_time, "GIT_AUTHOR_DATE": iso_time}
@@ -277,6 +292,15 @@ class AdrFlowTest(unittest.TestCase):
 
         self.assertIn(f"- {self.absolute(task_dir)}/02-research.md (missing)", result.stdout)
 
+    def test_prep_empty_ticket_url_does_not_consume_next_line(self):
+        task_dir = self.make_task_dir()
+        self.write(f"{task_dir}/00-ticket.md", "# t\n**URL:**\nnotalink description text\n")
+
+        result = self.run_flow("prep", "LED-5")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("notalink", result.stdout)
+
     def test_prep_pr_from_list_when_view_fails(self):
         self.make_task_dir()
         self.gh = self.fake_gh(FAKE_GH_FOUND)
@@ -287,8 +311,7 @@ class AdrFlowTest(unittest.TestCase):
 
     def test_prep_pr_list_asks_for_the_branch_head_in_any_state(self):
         self.make_task_dir()
-        log_path = self.temp_root / "gh-calls.log"
-        self.gh = self.fake_gh(FAKE_GH_LOGS_AND_FINDS.format(log_path=str(log_path)))
+        log_path = self.use_logging_gh()
 
         self.run_flow("prep", "LED-5")
 
@@ -301,8 +324,7 @@ class AdrFlowTest(unittest.TestCase):
     def test_prep_pr_on_default_branch_is_pending_without_asking_gh(self):
         self.make_task_dir()
         self.git("branch", "-m", "main")
-        log_path = self.temp_root / "gh-calls.log"
-        self.gh = self.fake_gh(FAKE_GH_LOGS_AND_FINDS.format(log_path=str(log_path)))
+        log_path = self.use_logging_gh()
 
         result = self.run_flow("prep", "LED-5")
 
@@ -763,8 +785,7 @@ class AdrFlowTest(unittest.TestCase):
     # finish: delete and refusals
 
     def test_finish_deletes_exact_task_dir(self):
-        task_dir = self.make_task_dir()
-        adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
+        task_dir, adr = self.make_task_dir_and_draft()
 
         result = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir))
 
@@ -804,8 +825,7 @@ class AdrFlowTest(unittest.TestCase):
         self.write(".gitignore", "05-plan-review-r*.md\n")
         task_dir = self.make_task_dir()
         adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
-        self.git("add", ".gitignore", DECISIONS)
-        self.git("commit", "-q", "-m", "adr")
+        self.commit_paths("adr", ".gitignore", DECISIONS)
         review = self.write(f"{task_dir}/05-plan-review-r2.md", "ignored review\n")
 
         refused = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir))
@@ -822,14 +842,12 @@ class AdrFlowTest(unittest.TestCase):
         self.write(".gitignore", "05-plan-review-r*.md\n")
         task_dir = self.make_task_dir()
         adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
-        self.git("add", ".gitignore", DECISIONS)
-        self.commit_at("adr", "2020-01-01T00:00:00Z")
+        self.commit_paths("adr", ".gitignore", DECISIONS, at="2020-01-01T00:00:00Z")
         review = self.write(f"{task_dir}/05-plan-review-r2.md", "ignored review\n")
         self.git("branch", "main", "HEAD~2")
         self.git("checkout", "-q", "main")
         self.write("other.txt", "moved main\n")
-        self.git("add", "other.txt")
-        self.git("commit", "-q", "-m", "main moved")
+        self.commit_paths("main moved", "other.txt")
         self.git("checkout", "-q", "feature/yield-view")
         self.git("rebase", "-q", "main")
         self.assertGreater(adr.stat().st_mtime_ns, review.stat().st_mtime_ns)
@@ -866,10 +884,8 @@ class AdrFlowTest(unittest.TestCase):
         self.assertFalse((self.repo / task_dir).exists())
 
     def test_refuses_untracked_plan_file_when_git_hides_untracked_files(self):
-        task_dir = self.make_task_dir()
-        adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
-        self.git("add", DECISIONS)
-        self.git("commit", "-q", "-m", "adr")
+        task_dir, adr = self.make_task_dir_and_draft()
+        self.commit_paths("adr", DECISIONS)
         self.git("config", "status.showUntrackedFiles", "no")
         review = self.write(f"{task_dir}/05-plan-review-r2.md", "new review\n")
 
@@ -912,8 +928,7 @@ class AdrFlowTest(unittest.TestCase):
 
     def test_finish_deletes_git_ignored_plan_folder(self):
         self.write(".gitignore", "/docs/plans/\n")
-        self.git("add", ".gitignore")
-        self.git("commit", "-q", "-m", "ignore plans")
+        self.commit_paths("ignore plans", ".gitignore")
         task_dir = f"{PLANS}/LED-5-ignored"
         self.write(f"{task_dir}/plan.md", "# Plan\n")
         adr = self.write(f"{DECISIONS}/LED-5-ignored.md", GOOD_ADR)
@@ -962,8 +977,7 @@ class AdrFlowTest(unittest.TestCase):
 
     def test_refuses_an_old_committed_draft_as_proof_of_a_new_one(self):
         adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
-        self.git("add", DECISIONS)
-        self.commit_at("old adr", "2020-01-01T00:00:00Z")
+        self.commit_paths("old adr", DECISIONS, at="2020-01-01T00:00:00Z")
         task_dir = self.make_task_dir()
 
         result = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir))
@@ -974,11 +988,9 @@ class AdrFlowTest(unittest.TestCase):
 
     def test_refuses_a_draft_committed_in_the_same_second_before_the_task_dir(self):
         adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
-        self.git("add", DECISIONS)
-        self.commit_at("old adr", "2030-01-01T00:00:00Z")
+        self.commit_paths("old adr", DECISIONS, at="2030-01-01T00:00:00Z")
         task_dir = self.make_task_dir(commit=False)
-        self.git("add", PLANS)
-        self.commit_at("plan", "2030-01-01T00:00:00Z")
+        self.commit_paths("plan", PLANS, at="2030-01-01T00:00:00Z")
 
         result = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir))
 
@@ -989,8 +1001,7 @@ class AdrFlowTest(unittest.TestCase):
     def test_refuses_an_older_draft_after_a_rebase_put_the_task_dir_commit_on_top(self):
         self.git("checkout", "-q", "-b", "other")
         adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
-        self.git("add", DECISIONS)
-        self.commit_at("old adr", "2099-01-01T00:00:00Z")
+        self.commit_paths("old adr", DECISIONS, at="2099-01-01T00:00:00Z")
         self.git("checkout", "-q", "feature/yield-view")
         task_dir = self.make_task_dir()
         self.git("rebase", "-q", "other")
@@ -1002,10 +1013,8 @@ class AdrFlowTest(unittest.TestCase):
         self.assertTrue((self.repo / task_dir / "spec.md").exists())
 
     def test_refuses_a_committed_draft_when_the_task_dir_has_uncommitted_changes(self):
-        task_dir = self.make_task_dir()
-        adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
-        self.git("add", DECISIONS)
-        self.git("commit", "-q", "-m", "adr")
+        task_dir, adr = self.make_task_dir_and_draft()
+        self.commit_paths("adr", DECISIONS)
         review = self.write(f"{task_dir}/05-plan-review-r2.md", "new review\n")
         spec = self.write(f"{task_dir}/spec.md", "edited spec\n")
 
@@ -1017,10 +1026,8 @@ class AdrFlowTest(unittest.TestCase):
         self.assertEqual(spec.read_text(), "edited spec\n")
 
     def test_draft_is_current_never_skips_the_dirty_task_dir_check(self):
-        task_dir = self.make_task_dir()
-        adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
-        self.git("add", DECISIONS)
-        self.git("commit", "-q", "-m", "adr")
+        task_dir, adr = self.make_task_dir_and_draft()
+        self.commit_paths("adr", DECISIONS)
         review = self.write(f"{task_dir}/05-plan-review-r2.md", "new review\n")
 
         result = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir), "--draft-is-current")
@@ -1029,8 +1036,7 @@ class AdrFlowTest(unittest.TestCase):
         self.assertTrue(review.exists())
 
     def test_keep_task_dir_deletes_nothing_on_a_clean_task_dir_and_names_it(self):
-        task_dir = self.make_task_dir()
-        adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
+        task_dir, adr = self.make_task_dir_and_draft()
 
         result = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir), "--keep-task-dir")
 
@@ -1039,8 +1045,7 @@ class AdrFlowTest(unittest.TestCase):
         self.assertTrue((self.repo / task_dir / "spec.md").exists())
 
     def test_keep_task_dir_does_not_claim_a_missing_relative_or_non_task_dir_path_was_kept(self):
-        task_dir = self.make_task_dir()
-        adr = self.write(f"{DECISIONS}/a.md", GOOD_ADR)
+        task_dir, adr = self.make_task_dir_and_draft("a.md")
         for argument in (self.absolute(f"{PLANS}/LED-5-gone"), task_dir, self.absolute(PLANS)):
             with self.subTest(argument=argument):
                 result = self.run_flow("finish", str(adr), "--task-dir", argument, "--keep-task-dir")
@@ -1091,8 +1096,7 @@ class AdrFlowTest(unittest.TestCase):
         self.assertTrue((self.repo / task_dir / "spec.md").exists())
 
     def test_both_flags_on_a_clean_deletable_dir_leave_it_in_place(self):
-        task_dir = self.make_task_dir()
-        adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
+        task_dir, adr = self.make_task_dir_and_draft()
 
         result = self.run_flow(
             "finish", str(adr), "--task-dir", self.absolute(task_dir), "--draft-is-current", "--keep-task-dir"
@@ -1120,8 +1124,7 @@ class AdrFlowTest(unittest.TestCase):
 
     def test_keep_task_dir_skips_the_committed_draft_order_refusal(self):
         adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
-        self.git("add", DECISIONS)
-        self.commit_at("old adr", "2020-01-01T00:00:00Z")
+        self.commit_paths("old adr", DECISIONS, at="2020-01-01T00:00:00Z")
         task_dir = self.make_task_dir()
 
         result = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir), "--keep-task-dir")
@@ -1141,8 +1144,7 @@ class AdrFlowTest(unittest.TestCase):
 
     def test_draft_is_current_deletes_when_the_new_draft_was_committed_before_the_task_dir(self):
         adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
-        self.git("add", DECISIONS)
-        self.git("commit", "-q", "-m", "adr")
+        self.commit_paths("adr", DECISIONS)
         task_dir = self.make_task_dir()
 
         refused = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir))
@@ -1163,8 +1165,7 @@ class AdrFlowTest(unittest.TestCase):
         staged = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir))
         self.assertEqual(staged.returncode, 2, staged.stdout)
         self.assertIn("STOP: staged entries", staged.stdout)
-        self.git("add", DECISIONS)
-        self.git("commit", "-q", "-m", "plan and adr")
+        self.commit_paths("plan and adr", DECISIONS)
 
         result = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir))
 
@@ -1172,20 +1173,16 @@ class AdrFlowTest(unittest.TestCase):
         self.assertFalse((self.repo / task_dir).exists())
 
     def test_deletes_when_the_committed_draft_is_newer_than_the_task_dir(self):
-        task_dir = self.make_task_dir()
-        adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
-        self.git("add", DECISIONS)
-        self.commit_at("adr", "2099-01-01T00:00:00Z")
+        task_dir, adr = self.make_task_dir_and_draft()
+        self.commit_paths("adr", DECISIONS, at="2099-01-01T00:00:00Z")
 
         result = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir))
 
         self.assertEqual(result.returncode, 0, result.stdout)
 
     def test_deletes_when_the_committed_draft_has_new_edits(self):
-        task_dir = self.make_task_dir()
-        adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
-        self.git("add", DECISIONS)
-        self.git("commit", "-q", "-m", "old adr")
+        task_dir, adr = self.make_task_dir_and_draft()
+        self.commit_paths("old adr", DECISIONS)
         self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR + "\n- edited\n")
 
         result = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir))
@@ -1212,8 +1209,7 @@ class AdrFlowTest(unittest.TestCase):
         self.assertIn("rerun finish with --keep-task-dir", result.stdout)
 
     def test_a_path_refusal_asks_for_the_prep_path_and_does_not_offer_the_keep_flag(self):
-        task_dir = self.make_task_dir()
-        adr = self.write(f"{DECISIONS}/a.md", GOOD_ADR)
+        task_dir, adr = self.make_task_dir_and_draft("a.md")
         for argument in (task_dir, "", self.absolute(DECISIONS), self.absolute(f"{PLANS}/LED-5-gone")):
             with self.subTest(argument=argument):
                 result = self.run_flow("finish", str(adr), "--task-dir", argument)
@@ -1230,8 +1226,7 @@ class AdrFlowTest(unittest.TestCase):
         self.assertIn("adr_flow.py check <path>", result.stdout)
 
     def test_finish_without_task_dir_deletes_nothing(self):
-        task_dir = self.make_task_dir()
-        adr = self.write(f"{DECISIONS}/a.md", GOOD_ADR)
+        task_dir, adr = self.make_task_dir_and_draft("a.md")
 
         result = self.run_flow("finish", str(adr))
 
@@ -1356,8 +1351,7 @@ class AdrFlowTest(unittest.TestCase):
     def test_refuses_committed_clean_non_plan_file(self):
         task_dir = self.make_task_dir()
         self.write(f"{task_dir}/diagram.png", "v1\n")
-        self.git("add", PLANS)
-        self.git("commit", "-q", "-m", "diagram")
+        self.commit_paths("diagram", PLANS)
 
         self.assert_refused(task_dir, "diagram.png")
         self.assertTrue((self.repo / task_dir / "diagram.png").exists())
@@ -1365,8 +1359,7 @@ class AdrFlowTest(unittest.TestCase):
     def test_refuses_deleted_committed_non_plan_file(self):
         task_dir = self.make_task_dir()
         self.write(f"{task_dir}/diagram.png", "v1\n")
-        self.git("add", PLANS)
-        self.git("commit", "-q", "-m", "diagram")
+        self.commit_paths("diagram", PLANS)
         (self.repo / task_dir / "diagram.png").unlink()
 
         self.assert_refused(task_dir, "diagram.png")
@@ -1381,8 +1374,7 @@ class AdrFlowTest(unittest.TestCase):
     def test_refuses_modified_tracked_non_plan_file(self):
         self.write(f"{PLANS}/LED-5-x/diagram.png", "v1\n")
         self.write(f"{PLANS}/LED-5-x/spec.md", "s\n")
-        self.git("add", PLANS)
-        self.git("commit", "-q", "-m", "plan")
+        self.commit_paths("plan", PLANS)
         self.write(f"{PLANS}/LED-5-x/diagram.png", "v2\n")
 
         self.assert_refused(f"{PLANS}/LED-5-x", "diagram.png")
@@ -1390,8 +1382,7 @@ class AdrFlowTest(unittest.TestCase):
     def test_refuses_ignored_file(self):
         task_dir = self.make_task_dir()
         self.write(".gitignore", "*.log\n")
-        self.git("add", ".gitignore")
-        self.git("commit", "-q", "-m", "ignore")
+        self.commit_paths("ignore", ".gitignore")
         self.write(f"{task_dir}/run.log", "log\n")
 
         self.assert_refused(task_dir, "run.log")
