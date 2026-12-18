@@ -46,6 +46,12 @@ PRINTED = "command or message printed to a person, not a lookup"
 DATA_FILE = "data file under the home folder"
 ALLOWED_HITS = [
     (
+        "scripts/gates/bash_safety_gate.py",
+        'return pathlib.Path.home() / ".claude"',
+        "names the user's Claude home, which holds the gate's logs, off switch and settings; no code is "
+        "loaded from it",
+    ),
+    (
         "scripts/lib/launched_command.py",
         'toolkit_dir = os.path.join(os.path.expanduser("~"), ".claude")',
         "names the live install folders that scripts are run from: a command's path is judged against them",

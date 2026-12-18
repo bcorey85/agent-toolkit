@@ -4,10 +4,10 @@
 The command is read through tree-sitter-bash (`../lib/bash_calls.py`), so a rule fires on the words of a real call and
 never on text inside quotes, heredoc bodies or comments. A command the parser cannot read is blocked.
 
-Gate pilot build 2: under auto mode a rule in `MOVED_RULES` writes a row to `~/.claude/security-hook-shadow-log.jsonl`
-and does not block. It blocks as before when the shadow row cannot be written, when `~/.claude/security-pilot-off`
-exists, and, for a rule in `COMMAND_RULES`, when a `permissions.deny` entry it stands on is missing from
-`~/.claude/settings.json` or the command runs another command handed to it.
+Gate pilot build 2 (`../lib/bash_gate_pilot.py`): under auto mode a moved rule writes a shadow row and does not block.
+It blocks as before when the row cannot be written, when the off switch file exists, and, for a command rule, when a
+deny entry it stands on is missing from the user's settings or the command runs another command handed to it. The
+logs, the off switch and the settings live in the user's Claude home folder, not beside the toolkit code.
 """
 
 import datetime
@@ -21,6 +21,7 @@ import import_guard
 
 import_guard.guard("bash-safety-gate", __name__)
 import bash_calls
+import bash_gate_pilot
 import bash_safety_rules
 
 HOOK = "bash-safety-gate"
@@ -95,14 +96,14 @@ def deny_entries_hold():
     have = permissions.get("deny") if isinstance(permissions, dict) else None
     if not isinstance(have, list):
         return False
-    return all(entry in have for entry in bash_safety_rules.PERMISSION_DENY_ENTRIES)
+    return all(entry in have for entry in bash_gate_pilot.PERMISSION_DENY_ENTRIES)
 
 
 def passes_under_pilot(rule, reading, event):
-    if rule.rule_id not in bash_safety_rules.MOVED_RULES:
+    if rule.rule_id not in bash_gate_pilot.MOVED_RULES:
         return False
-    stands_on_deny_entries = rule.rule_id in bash_safety_rules.COMMAND_RULES
-    if stands_on_deny_entries and (bash_safety_rules.runs_handed_command(reading) or not deny_entries_hold()):
+    stands_on_deny_entries = rule.rule_id in bash_gate_pilot.COMMAND_RULES
+    if stands_on_deny_entries and (bash_gate_pilot.runs_handed_command(reading) or not deny_entries_hold()):
         return False
     return write_shadow_row(event, rule.message)
 
