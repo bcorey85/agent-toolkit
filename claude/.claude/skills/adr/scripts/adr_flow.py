@@ -56,6 +56,7 @@ LINK_TARGET_MARKS = ("://", "/", ".", "#")
 TEMPLATE_TOKENS = ("ABC-XXX", "ABC-YYY", "repo#NNN")
 CODE_SAFE_TEMPLATE_TOKENS = ("[subsystem]",)
 ABBREVIATION_PATTERN = re.compile(r"\b(e\.g|i\.e)\.")
+INLINE_CODE_PATTERN = re.compile(r"`[^`]*`")
 ISO_DATE_PATTERN = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}\b")
 
 PENDING_PR = "(pending)"
@@ -337,7 +338,7 @@ def parse_adr(text):
 def has_placeholder(line):
     if any(token in line for token in CODE_SAFE_TEMPLATE_TOKENS):
         return True
-    outside_code = script_utils.without_backticked_spans(line)
+    outside_code = INLINE_CODE_PATTERN.sub("", line)
     if any(token in outside_code for token in TEMPLATE_TOKENS):
         return True
     for match in BRACKET_PATTERN.finditer(outside_code):
