@@ -28,7 +28,7 @@ gh_queue claim lets a second repo claim an in-progress item when another repo ho
 
 ## Alternatives rejected
 
-- **One claim comment listing every repo, edited in place**: two lanes race on the edit. It would also change the comment id that `land_lane.wait_for_pr_head` compares.
+- **One claim comment listing every repo, edited in place**: two lanes race on the edit. It would also change the comment id that `land_lane.LandingAttempt.prepare_pr` compares.
 - **Accept any PR whose body `Tracks` an in-progress issue**: this loosens the landing check, because any PR in any repo would land.
 - **Auto-split a cross-repo item into child issues**: this keeps the manual workaround the ticket set out to delete.
 - **A copy of the parser in each repo, or agent-evals as owner**: copies drift, as the three existing ones had. With agent-evals as owner, landing would need an agent-evals checkout, and the work machine may not have one.
