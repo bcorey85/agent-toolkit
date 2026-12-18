@@ -2,8 +2,10 @@
 
 The 12 bypass guards and 32 target rules hand over to auto mode's classifier; the 4 command rules hand over to the
 `permissions.deny` entries below, so they keep blocking when an entry is missing or the command runs a command handed
-to it, which a deny entry cannot read.
+to it, which a deny entry cannot read, or when no entry matches the call as written.
 """
+
+import re
 
 from bash_safety_patterns import RUNNERS_OF_HANDED_COMMANDS
 
@@ -96,4 +98,28 @@ PERMISSION_DENY_ENTRIES = (
 def runs_handed_command(reading):
     """True when the command starts a program that runs another command handed to it: a permission rule cannot
     read inside one."""
-    return any(call.name in RUNNERS_OF_HANDED_COMMANDS for call in reading.calls)
+    return any(
+        call.name in RUNNERS_OF_HANDED_COMMANDS or call.handed_by in RUNNERS_OF_HANDED_COMMANDS
+        for call in reading.calls
+    )
+
+
+def deny_entry_stands_in(calls, reading):
+    """True when a `permissions.deny` entry matches each of `calls` as written and no part of the command hands a
+    command on. A spelling no entry matches (`git push -uf`), a command word taken from a variable, or a call a shell,
+    alias or other runner of handed commands runs keeps the gate's block."""
+    if not calls or runs_handed_command(reading):
+        return False
+    return all(call.handed_by != "$" and _matches_an_entry(" ".join(call.raw)) for call in calls)
+
+
+def _entry_pattern(entry):
+    body = entry[len("Bash(") : -1]
+    return re.compile("^" + ".*".join(re.escape(part) for part in body.split("*")) + "$", re.DOTALL)
+
+
+def _matches_an_entry(text):
+    return any(pattern.match(text) for pattern in ENTRY_PATTERNS)
+
+
+ENTRY_PATTERNS = tuple(_entry_pattern(entry) for entry in PERMISSION_DENY_ENTRIES)

@@ -40,27 +40,30 @@ def timestamp_now():
 
 
 def append_log_row(path, row):
-    """Append one JSON row; False when the file cannot be written."""
+    """Append one JSON row, non-ASCII text escaped; False when the file cannot be written."""
     try:
         with path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-    except OSError:
+            handle.write(json.dumps(row) + "\n")
+    except (OSError, ValueError):
         return False
     return True
 
 
+DENIED = []
+
+
 def deny(reason, command):
-    print(
-        json.dumps(
-            {
-                "hookSpecificOutput": {
-                    "hookEventName": "PreToolUse",
-                    "permissionDecision": "deny",
-                    "permissionDecisionReason": reason,
-                }
+    """Print the one deny decision this run gives, then log it; a log that fails changes nothing."""
+    if not DENIED:
+        DENIED.append(reason)
+        decision = {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": reason,
             }
-        )
-    )
+        }
+        print(json.dumps(decision), flush=True)
     row = {"ts": timestamp_now(), "hook": HOOK, "reason": reason, "value": command}
     append_log_row(claude_home() / "security-hook-block-log.jsonl", row)
     return 0
@@ -99,11 +102,11 @@ def deny_entries_hold():
     return all(entry in have for entry in bash_gate_pilot.PERMISSION_DENY_ENTRIES)
 
 
-def passes_under_pilot(rule, reading, event):
+def passes_under_pilot(rule, calls, reading, event):
     if rule.rule_id not in bash_gate_pilot.MOVED_RULES:
         return False
     stands_on_deny_entries = rule.rule_id in bash_gate_pilot.COMMAND_RULES
-    if stands_on_deny_entries and (bash_gate_pilot.runs_handed_command(reading) or not deny_entries_hold()):
+    if stands_on_deny_entries and not (bash_gate_pilot.deny_entry_stands_in(calls, reading) and deny_entries_hold()):
         return False
     return write_shadow_row(event, rule.message)
 
@@ -115,8 +118,8 @@ def judge(event):
     reading = bash_calls.read_calls(command)
     if reading.unreadable:
         return deny(UNREADABLE_MESSAGE.format(reason=reading.unreadable), command)
-    for rule in bash_safety_rules.matching_rules(reading):
-        if passes_under_pilot(rule, reading, event):
+    for rule, calls in bash_safety_rules.matching_rules(reading):
+        if passes_under_pilot(rule, calls, reading, event):
             continue
         return deny(rule.message, command)
     return 0

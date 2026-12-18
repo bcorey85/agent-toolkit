@@ -3,7 +3,7 @@ programs and files, for searchers, awk, sed, jq and git."""
 
 import re
 
-from bash_calls import first_operand_index
+from bash_calls import first_operand_index, split_cluster
 from bash_safety_patterns import AWKS, FLAGS, SEARCHERS, SEDS
 
 SEARCH_VALUE_OPTIONS = frozenset(
@@ -16,8 +16,6 @@ SEARCH_VALUE_OPTIONS = frozenset(
         "--exclude",
         "--exclude-dir",
         "--exclude-from",
-        "--color",
-        "--colour",
         "--label",
         "--max-count",
         "--context",
@@ -56,6 +54,7 @@ SEARCHER_VALUE_OPTIONS = {
             "--sort",
             "--sortr",
             "--colors",
+            "--color",
             "--path-separator",
             "--pre",
             "--pre-glob",
@@ -95,10 +94,10 @@ COMMIT_VALUE_OPTIONS = frozenset(
         "--fixup",
         "--squash",
         "--trailer",
-        "-S",
-        "--gpg-sign",
     }
 )
+# Value-taking short letters of a commit; `-S` takes its key only in the same word.
+COMMIT_VALUE_LETTERS = "mFCct"
 
 
 def operands(args):
@@ -140,27 +139,25 @@ def values_of_options(args, options):
 def search_parts(call):
     """(patterns, files) of a grep, rg, ack or ag call."""
     args = list(call.args)
+    value_options = SEARCH_VALUE_OPTIONS | SEARCHER_VALUE_OPTIONS.get(call.name, frozenset())
+    value_letters = "ef" + "".join(option[1] for option in value_options if len(option) == 2)
     patterns, files, rest = [], [], []
     index = 0
     ended = False
     while index < len(args):
         word = args[index]
+        following = args[index + 1] if index + 1 < len(args) else ""
         if ended or not word.startswith("-") or word == "-":
             rest.append(word)
         elif word == "--":
             ended = True
-        elif word in PATTERN_OPTIONS and index + 1 < len(args):
-            patterns.append(args[index + 1])
-            index += 1
-        elif word in PATTERN_FILE_OPTIONS and index + 1 < len(args):
-            files.append(args[index + 1])
-            index += 1
-        elif word.startswith("--regexp="):
-            patterns.append(word.split("=", 1)[1])
-        elif word.startswith("--file="):
-            files.append(word.split("=", 1)[1])
-        elif word in SEARCH_VALUE_OPTIONS or word in SEARCHER_VALUE_OPTIONS.get(call.name, ()):
-            index += 1
+        else:
+            kind, value, takes_next = _search_option(word, following, value_options, value_letters)
+            index += takes_next
+            if kind == "pattern":
+                patterns.append(value)
+            elif kind == "file":
+                files.append(value)
         index += 1
     lists_files = "--files" in args
     if patterns or files or lists_files:
@@ -168,39 +165,92 @@ def search_parts(call):
     return rest[:1], files + rest[1:]
 
 
+# Per program family: {short letter: what its value is}, the letters whose value only ever sits in the same word
+# (`sed -i.bak`), and {long option: what its value is}. A value is a "script", a program "file", or a plain "value".
+PROGRAM_OPTIONS = {
+    "sed": (
+        {"e": "script", "f": "file", "l": "value"},
+        "i",
+        {"--expression": "script", "--file": "file", "--line-length": "value"},
+    ),
+    "awk": (
+        {"v": "value", "F": "value", "f": "file"},
+        "",
+        {"--assign": "value", "--field-separator": "value", "--file": "file"},
+    ),
+    "jq": ({"f": "file", "L": "value"}, "", {"--from-file": "file", "--indent": "value"}),
+}
+JQ_NAMED_VALUES = {"--arg": "value", "--argjson": "value", "--slurpfile": "file", "--rawfile": "file"}
+
+
+def _search_option(word, following, value_options, value_letters):
+    """(what the option's value is: "pattern", "file" or "", the value, 1 when it takes the next word) of one option
+    word of a searcher."""
+    if word in PATTERN_OPTIONS:
+        return "pattern", following, 1
+    if word in PATTERN_FILE_OPTIONS:
+        return "file", following, 1
+    if word.startswith("--regexp="):
+        return "pattern", word.split("=", 1)[1], 0
+    if word.startswith("--file="):
+        return "file", word.split("=", 1)[1], 0
+    if word.startswith("--"):
+        return "", "", int(word in value_options)
+    _flags, letter, value = split_cluster(word, value_letters)
+    takes_next = int(bool(letter) and not value)
+    value = value or (following if takes_next else "")
+    kind = {"e": "pattern", "f": "file"}.get(letter, "")
+    return kind, value, takes_next
+
+
 def program_parts(call):
-    """(program texts, files) of an awk, sed or jq call: the first operand is the program unless `-f` or `-e` give
-    it."""
+    """(program texts, files read) of an awk, sed or jq call: the first operand is the program unless `-e` or `-f`
+    give it. A program file and a jq `--rawfile`/`--slurpfile` file count as files read."""
+    family = "sed" if call.name in SEDS else "awk" if call.name in AWKS else "jq"
+    short, attached_only, long = PROGRAM_OPTIONS[family]
     args = list(call.args)
-    if call.name in SEDS:
-        scripts = values_of_options(args, ("-e", "--expression"))
-        value_options = ("-e", "--expression", "-f", "--file", "-l", "--line-length")
-    elif call.name in AWKS:
-        scripts = []
-        value_options = ("-v", "-F", "-f", "--assign", "--field-separator", "--file")
-    else:
-        scripts = []
-        value_options = ("-f", "--from-file", "--indent", "-L")
-    has_file_program = bool(values_of_options(args, ("-f", "--file", "--from-file")))
-    rest = []
+    scripts, program_files, rest = [], [], []
+    has_program_file = False
     index = 0
     while index < len(args):
         word = args[index]
-        if word in ("--arg", "--argjson", "--slurpfile", "--rawfile") and call.name == "jq":
+        following = args[index + 1] if index + 1 < len(args) else ""
+        if family == "jq" and word in JQ_NAMED_VALUES:
+            if JQ_NAMED_VALUES[word] == "file" and index + 2 < len(args):
+                program_files.append(args[index + 2])
             index += 3
-            continue
-        if word in value_options:
-            index += 2
             continue
         if word == "--":
             rest.extend(args[index + 1 :])
             break
-        if not word.startswith("-") or word == "-":
+        kind, value = "", ""
+        if word.startswith("-") and word != "-":
+            kind, value, takes_next = _program_option(word, following, short, attached_only, long)
+            index += takes_next
+        else:
             rest.append(word)
+        if kind == "script":
+            scripts.append(value)
+        elif kind == "file":
+            program_files.append(value)
+            has_program_file = True
         index += 1
-    if scripts or has_file_program:
-        return scripts, rest
-    return rest[:1], rest[1:]
+    if scripts or has_program_file:
+        return scripts, program_files + rest
+    return rest[:1], program_files + rest[1:]
+
+
+def _program_option(word, following, short, attached_only, long):
+    """(what the option's value is: "script", "file", "value" or "", the value, 1 when it takes the next word)."""
+    if word.startswith("--"):
+        name, equals, attached = word.partition("=")
+        kind = long.get(name, "")
+        takes_next = int(bool(kind) and not equals)
+        return kind, following if takes_next else attached, takes_next
+    _flags, letter, value = split_cluster(word, "".join(short) + attached_only)
+    kind = short.get(letter, "")
+    takes_next = int(bool(kind) and not value)
+    return kind, following if takes_next else value, takes_next
 
 
 def read_files(call):

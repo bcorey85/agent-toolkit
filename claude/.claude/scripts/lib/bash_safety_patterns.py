@@ -35,16 +35,25 @@ SOURCE_TREE = re.compile(
     r"\b(src|frontend|backend|worker|app|lib|tests?|specs?|packages|services|components|node_modules|dist|build)/",
     FLAGS,
 )
-RM_SAFE = re.compile(
-    r"node_modules|/dist\b|\bdist/|(^|/|\s)\.cache(/[a-zA-Z0-9_-][^/\s]*)*/?(\s|$)|/tmp/|\bcoverage\b|\.next\b"
-    r"|\.nuxt\b|\.turbo\b|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.tox|\.DS_Store",
-    FLAGS,
+# Build and cache folders a recursive delete may name; the directory-emptying gate reads the same list.
+SAFE_FOLDER_NAMES = (
+    "node_modules",
+    "dist",
+    ".cache",
+    "coverage",
+    ".next",
+    ".nuxt",
+    ".turbo",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".tox",
 )
-FIND_DELETE_SAFE = re.compile(
-    r"(^|/|\s)\.cache(/[a-zA-Z0-9_-][^/\s]*)*/?(\s|$)|node_modules|/tmp/|\.pytest_cache|\.mypy_cache|\.ruff_cache"
-    r"|\.DS_Store",
-    FLAGS,
+RM_SAFE_NAMES = frozenset((*SAFE_FOLDER_NAMES, ".DS_Store"))
+FIND_DELETE_SAFE_NAMES = frozenset(
+    {"node_modules", ".cache", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".DS_Store"}
 )
+SCRATCH_ROOTS = ("/tmp/", "/private/tmp/")
 SOURCE_SAFE = re.compile(r"\.(venv|virtualenv|env)/bin/activate|/virtualenvs/|nvm\.sh|\.cargo/env", FLAGS)
 INLINE_SAFE = re.compile(
     r"import\s+(json|sys|os\.path|pathlib|re|math|hashlib|base64|urllib|collections|struct|platform|sysconfig|ast"
@@ -65,6 +74,12 @@ SENSITIVE_VARIABLE = re.compile(
 )
 SCRIPTED_WRITE = re.compile(
     r"\.write\b|write_text|write_bytes|writeFile|writeSync|appendFile|open\([^)]*,\s*['\"][^'\"]*[wax+]", FLAGS
+)
+# Calls that make an otherwise safe-looking inline script run commands, delete or send data.
+INLINE_DANGER = re.compile(
+    r"\bos\.(system|popen|exec\w*|spawn\w*|remove|unlink|rmdir|removedirs)\b|subprocess|child_process|\bexec(Sync|File)?\s*\("
+    r"|\beval\s*\(|\.system\s*\(|\.popen\s*\(|shutil\.rmtree|\bsocket\b|urlopen|requests\.(post|put|patch|delete)|\bfetch\s*\(",
+    FLAGS,
 )
 INTERPRETER = re.compile(r"^(python[0-9.]*|node|perl|ruby|php)$")
 ANTHROPIC_VARIABLE = re.compile(r"^ANTHROPIC_(BASE_URL|AUTH_TOKEN|API_KEY)$", FLAGS)
@@ -93,7 +108,13 @@ READERS = frozenset(
         "egrep",
         "fgrep",
         "awk",
+        "gawk",
+        "mawk",
+        "nawk",
         "sed",
+        "gsed",
+        "ack",
+        "ag",
     ]
 )
 HISTORY_READERS = frozenset(["cat", "head", "tail", "less", "more", "sort", "grep", "rg", "strings", "diff"])
@@ -148,5 +169,11 @@ RUNNERS_OF_HANDED_COMMANDS = frozenset(
         "parallel",
         "xargs",
         "find",
+        "fish",
+        "csh",
+        "tcsh",
+        "uv",
+        "alias",
+        "coproc",
     ]
 )

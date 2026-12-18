@@ -5,20 +5,19 @@ the first that matches is the one a block names. `MOVED_RULES` names the rules t
 and pass (gate pilot build 2); `COMMAND_RULES` are the moved rules a `permissions.deny` entry stands in for.
 """
 
+import posixpath
 import re
 from collections.abc import Callable
 from typing import NamedTuple
 
 from bash_call_operands import (
-    COMMIT_VALUE_OPTIONS,
     anchored,
-    git_parts,
-    is_git,
     operands,
     program_parts,
     read_files,
     search_parts,
     short_clusters,
+    split_cluster,
     subcommand_after,
     values_of_options,
 )
@@ -33,6 +32,25 @@ from bash_calls import (
     runs_command_string,
     shell_options,
 )
+from bash_safety_git_rules import (
+    git_config_alias,
+    git_config_hooks_path,
+    git_force_push,
+    git_no_verify,
+    git_push_main,
+    git_read_files,
+    git_reset_clean,
+)
+from bash_safety_network_rules import (
+    curl_download_write,
+    curl_upload,
+    dns_exfiltration,
+    download_then_execute,
+    raw_network_tools_nc,
+    rsync_remote,
+    wget_download_write,
+    wget_post,
+)
 from bash_safety_patterns import (
     ANTHROPIC_VARIABLE,
     AWKS,
@@ -43,19 +61,19 @@ from bash_safety_patterns import (
     DB_CLIENTS,
     DECLARATIONS,
     ENVIRON_READERS,
-    FIND_DELETE_SAFE,
+    FIND_DELETE_SAFE_NAMES,
     HISTORY_FILE,
     HISTORY_READERS,
+    INLINE_DANGER,
     INLINE_SAFE,
     INTERPRETER,
-    LOCAL_URL,
     NETWORK_TOOLS,
     PROTECTED,
-    PROTECTED_DOWNLOAD,
     READERS,
-    RM_SAFE,
+    RM_SAFE_NAMES,
     SAFE_FIND_EXEC,
     SAFE_RUNS,
+    SCRATCH_ROOTS,
     SCRIPTED_WRITE,
     SEARCHERS,
     SEDS,
@@ -109,22 +127,52 @@ def _interpreter_flags(call):
         if word == "--" or not word.startswith("-") or word == "-":
             break
         cluster = word[1:]
+        if word.startswith(("--eval=", "--command=", "--print=")):
+            return True, [word.split("=", 1)[1]], False, False
         if word in ("--eval", "--command", "--print", "-e", "-p", "-E") or _code_cluster(name, cluster):
             if index + 1 < len(args):
                 codes.append(args[index + 1])
             return True, codes, False, False
         if name.startswith("python") and word == "-m":
             return False, codes, True, False
-        if (name.startswith("python") and word in ("-W", "-X")) or (name == "node" and word in ("-r", "--require")):
+        if (name.startswith("python") and word in ("-W", "-X")) or (name == "node" and word in NODE_VALUE_OPTIONS):
             index += 2
             continue
         index += 1
     after = args[index:]
     if after[:1] == ["--"]:
         after = after[1:]
-    version_only = any(word in ("-V", "--version", "-h", "--help", "-v") for word in args[:index])
+    info_options = INFO_OPTIONS["python" if name.startswith("python") else name]
+    version_only = any(word in info_options for word in args[:index])
     has_operand = bool(after) and after[0] not in STDIN_OPERANDS and not after[0].startswith("<(")
     return False, codes, has_operand, version_only
+
+
+NODE_VALUE_OPTIONS = frozenset(
+    {
+        "-r",
+        "--require",
+        "--input-type",
+        "--import",
+        "--loader",
+        "--experimental-loader",
+        "-C",
+        "--conditions",
+        "--title",
+        "--env-file",
+    }
+)
+# The options with which an interpreter prints help or its version and exits, reading no code (`python -v` is verbose
+# and `ruby -v` is verbose; both still run their script).
+INFO_OPTIONS = {
+    "python": frozenset(
+        {"-V", "-VV", "--version", "-h", "-?", "--help", "--help-env", "--help-xoptions", "--help-all"}
+    ),
+    "node": frozenset({"-v", "--version", "-h", "--help"}),
+    "perl": frozenset({"-v", "-V", "-h", "--version", "--help"}),
+    "ruby": frozenset({"--version", "-h", "--help"}),
+    "php": frozenset({"-v", "--version", "-h", "--help", "-i", "-m"}),
+}
 
 
 def _code_cluster(name, cluster):
@@ -145,7 +193,8 @@ def interpreter_inline(call, _reading):
     if not INTERPRETER.match(call.name):
         return False
     inline, _codes, _operand, _version = _interpreter_flags(call)
-    return inline and not INLINE_SAFE.search(" ".join(call.args))
+    text = " ".join(call.args)
+    return inline and (not INLINE_SAFE.search(text) or bool(INLINE_DANGER.search(text)))
 
 
 def interpreter_stdin(call, _reading):
@@ -155,23 +204,17 @@ def interpreter_stdin(call, _reading):
     return not inline and not has_operand and not version_only
 
 
-def rsync_remote(call, _reading):
-    if call.name != "rsync":
-        return False
-    for word in call.args:
-        if "$" in word and ":" in word:
-            return True
-        if re.match(r"^[^-/:\s][^/:\s]*:", word):
-            return True
-        if re.match(r"^(--rsh|--del(ete[^\s]*)?($|=)|--remove-source-files)", word):
-            return True
-    return any("e" in cluster for cluster in short_clusters(call.args))
-
-
 def cat_creds(call, _reading):
-    if call.name not in READERS:
+    if call.name == "git":
+        paths = git_read_files(call)
+    elif not call.argv:
+        # zsh prints a file redirected into no command at all (`< file`).
+        paths = [target for operator, target in call.redirects if operator == "<"]
+    elif call.name in READERS:
+        paths = read_files(call)
+    else:
         return False
-    return any(CREDENTIAL_FILE.search(path) and not CREDENTIAL_FILE_EXAMPLE.search(path) for path in read_files(call))
+    return any(CREDENTIAL_FILE.search(path) and not CREDENTIAL_FILE_EXAMPLE.search(path) for path in paths)
 
 
 def shell_history_read(call, _reading):
@@ -192,85 +235,7 @@ def grep_cred_patterns(call, _reading):
     return not any(SOURCE_TREE.search(path) for path in files)
 
 
-def git_force_push(call, _reading):
-    if not is_git(call, "push"):
-        return False
-    _subcommand, args, _configs = git_parts(call)
-    if any(word.startswith("--force") for word in args):
-        return True
-    if any("f" in cluster for cluster in short_clusters(args)):
-        return True
-    return any(word.startswith("+") for word in operands(args))
-
-
-def git_reset_clean(call, _reading):
-    if call.name != "git":
-        return False
-    subcommand, args, _configs = git_parts(call)
-    if subcommand == "reset":
-        return "--hard" in args
-    if subcommand == "clean":
-        return "--force" in args or any("f" in cluster for cluster in short_clusters(args))
-    if subcommand == "checkout":
-        return "--" in args and "." in args[args.index("--") + 1 :]
-    if subcommand == "restore":
-        rest = [word for word in args if word not in ("--staged", "--worktree", "-S", "-W")]
-        return rest == ["."]
-    return False
-
-
-def _pushed_refs(args):
-    positional = operands(args)
-    return positional[1:]
-
-
-def git_push_main(call, _reading):
-    if not is_git(call, "push"):
-        return False
-    _subcommand, args, _configs = git_parts(call)
-    for refspec in _pushed_refs(args):
-        destination = refspec.lstrip("+").split(":")[-1]
-        destination = destination.removeprefix("refs/heads/")
-        if destination.lower() in ("main", "master"):
-            return True
-    return False
-
-
-def git_no_verify(call, _reading):
-    if call.name != "git":
-        return False
-    subcommand, args, _configs = git_parts(call)
-    if subcommand not in ("commit", "push", "merge"):
-        return False
-    previous = ""
-    for word in args:
-        if word == "--no-verify" and previous not in COMMIT_VALUE_OPTIONS:
-            return True
-        previous = word
-    if subcommand == "commit":
-        return any("n" in cluster for cluster in _commit_clusters(args))
-    return False
-
-
-def _commit_clusters(args):
-    """The short option clusters of a commit, cut where a value-taking letter (`-m`, `-F`, `-C`, `-c`, `-t`, `-S`)
-    starts its value."""
-    clusters = []
-    skip = False
-    for word in args:
-        if skip:
-            skip = False
-            continue
-        if word == "--":
-            break
-        if word.startswith("-") and not word.startswith("--") and len(word) > 1:
-            cluster = re.split(r"[mFCctS]", word[1:], maxsplit=1)[0]
-            clusters.append(cluster)
-            skip = word[-1] in "mFCctS" and word[1:].find(word[-1]) == len(word) - 2
-    return clusters
-
-
-def rm_recursive_force(call, reading):
+def rm_recursive_force(call, _reading):
     if call.name != "rm":
         return False
     recursive = any("r" in cluster.lower() for cluster in short_clusters(call.args)) or any(
@@ -279,86 +244,29 @@ def rm_recursive_force(call, reading):
     if not recursive:
         return False
     paths = operands(call.args)
-    return not paths or not all(RM_SAFE.search(f" /{reading.expand(path)}/ ") for path in paths)
+    return not paths or not all(_scratch_path(path, RM_SAFE_NAMES) for path in paths)
+
+
+def _scratch_path(path, safe_names):
+    """True when `path` lies below /tmp/ or names a build or cache folder (or a file inside one) by an exact part."""
+    normalized = posixpath.normpath(path)
+    if any(normalized.startswith(root) for root in SCRATCH_ROOTS):
+        return True
+    return any(part in safe_names for part in normalized.split("/"))
 
 
 def _is_shell(call):
     return call.name in SHELLS
 
 
+def _checks_syntax_only(call):
+    return any("n" in word for word in _shell_option_words(call.args))
+
+
 def pipe_shell(call, _reading):
-    if not _is_shell(call) or not call.piped_in:
+    if not _is_shell(call) or not call.piped_in or _checks_syntax_only(call):
         return False
     return reads_stdin_script(call.args) or runs_command_string(call.args)
-
-
-def _curl_output(call):
-    values = values_of_options(call.args, ("-o", "--output"))
-    for index, word in enumerate(call.args):
-        if re.match(r"^-[a-zA-Z]+o$", word) and index + 1 < len(call.args):
-            values.append(call.args[index + 1])
-    return values
-
-
-def _wget_output(call):
-    values = values_of_options(call.args, ("-O", "--output-document"))
-    for index, word in enumerate(call.args):
-        if re.match(r"^-[a-zA-Z]+O$", word) and index + 1 < len(call.args):
-            values.append(call.args[index + 1])
-        if re.match(r"^-O.+", word):
-            values.append(word[2:])
-    return values
-
-
-def download_then_execute(_call, reading):
-    downloads = any(
-        (call.name == "curl" and _curl_output(call)) or (call.name == "wget" and _wget_output(call))
-        for call in reading.calls
-    )
-    if not downloads:
-        return False
-    return any(call.name in ("bash", "sh", "dash", "zsh", "ksh") and call.args for call in reading.calls)
-
-
-def _talks_to_local_host(call):
-    return any(LOCAL_URL.search(word + " ") for word in call.args)
-
-
-def curl_upload(call, _reading):
-    if call.name != "curl":
-        return False
-    upload = any(
-        re.match(r"^(--data|--upload-file|--form|-d|-F|-T)", word) or re.match(r"^-[a-zA-Z]*[dFT]$", word)
-        for word in call.args
-    )
-    return upload and not _talks_to_local_host(call)
-
-
-def wget_post(call, _reading):
-    if call.name != "wget":
-        return False
-    post = any(re.match(r"^--post-(data|file)", word) for word in call.args)
-    return post and not _talks_to_local_host(call)
-
-
-def raw_network_tools_nc(call, _reading):
-    if call.name not in ("nc", "ncat"):
-        return False
-    return not any("z" in cluster for cluster in short_clusters(call.args))
-
-
-def dns_exfiltration(call, _reading):
-    if call.name not in ("dig", "nslookup", "host"):
-        return False
-    return any("$(" in word or "`" in word for word in call.raw[1:])
-
-
-def curl_download_write(call, _reading):
-    return call.name == "curl" and any(PROTECTED_DOWNLOAD.search(path) for path in _curl_output(call))
-
-
-def wget_download_write(call, _reading):
-    return call.name == "wget" and any(PROTECTED_DOWNLOAD.search(path) for path in _wget_output(call))
 
 
 def _chmod_parts(call):
@@ -372,14 +280,20 @@ def chmod_world_writable(call, _reading):
     if call.name != "chmod":
         return False
     mode, _paths = _chmod_parts(call)
-    return bool(re.match(r"(777|666|a\+[rwx]|o\+[rwx]|\+s)\b", mode))
+    octal = re.fullmatch(r"0*([0-7]{1,4})", mode)
+    if octal:
+        digits = octal.group(1).rjust(4, "0")
+        return bool(int(digits[-1]) & 2) or bool(int(digits[0]) & 6)
+    return any(
+        re.match(r"(a|[ugo]*o[ugo]*)[+=][rwxXt]*w|(a|o)[+=]|[ugoa]*[+=][rwxXt]*s", clause) for clause in mode.split(",")
+    )
 
 
 def chmod_protected_paths(call, _reading):
     if call.name != "chmod":
         return False
     mode, paths = _chmod_parts(call)
-    if not re.match(r"(\+x|[0-7]*[1357])\b", mode):
+    if not (re.search(r"[+=][rwXst]*x", mode) or re.fullmatch(r"[0-7]*[1357]", mode)):
         return False
     return any(PROTECTED.search(path) for path in paths)
 
@@ -400,12 +314,19 @@ def anthropic_env(call, _reading):
     return any(ANTHROPIC_VARIABLE.match(name) for name in names)
 
 
+def _dumps_environment(call):
+    """True for `env`, `printenv` or `set` that names no variable and runs no command: it prints every variable."""
+    if call.name == "set":
+        return len(call.argv) == 1
+    return call.name in ("env", "printenv") and all(word in ("-0", "--null", "--") for word in call.args)
+
+
 def env_dump(call, _reading):
-    return call.name in ("env", "printenv", "set") and len(call.argv) == 1 and not call.piped_out
+    return _dumps_environment(call) and not call.piped_out
 
 
 def env_dump_piped(call, _reading):
-    return call.name in ("env", "printenv") and len(call.argv) == 1 and call.piped_out
+    return _dumps_environment(call) and call.piped_out
 
 
 def printenv_sensitive(call, _reading):
@@ -421,7 +342,9 @@ def proc_environ(call, _reading):
 def persistence_mechanisms(call, _reading):
     args = call.args
     if call.name == "crontab":
-        return "-e" in args or bool(operands(args))
+        reads_stdin = call.piped_in or call.reads_stdin_redirect or bool(call.stdin_texts)
+        lists_or_removes = any(word in ("-l", "-r", "-i") for word in args)
+        return "-e" in args or bool(operands(args)) or (reads_stdin and not lists_or_removes)
     if call.name in ("at", "batch"):
         return not any(word in ("-l", "-r", "-d", "-c", "-V") for word in args)
     if call.name == "launchctl":
@@ -446,7 +369,9 @@ def sed_inplace_protected(call, _reading):
     if call.name not in SEDS:
         return False
     in_place = any(word.startswith("--in-place") for word in call.args) or any(
-        "i" in cluster.split(".")[0] for cluster in short_clusters(call.args)
+        split_cluster(word, "efli")[1] == "i"
+        for word in call.args
+        if word.startswith("-") and not word.startswith("--")
     )
     if not in_place:
         return False
@@ -472,11 +397,38 @@ def scripted_write_protected(call, _reading):
     return bool(SCRIPTED_WRITE.search(text)) and bool(PROTECTED.search(text))
 
 
+KUBECTL_VALUE_OPTIONS = (
+    "-n",
+    "--namespace",
+    "--context",
+    "--kubeconfig",
+    "--cluster",
+    "--user",
+    "-s",
+    "--server",
+    "--request-timeout",
+    "--as",
+    "--as-group",
+    "--as-uid",
+    "--token",
+    "--certificate-authority",
+    "--client-certificate",
+    "--client-key",
+    "--tls-server-name",
+    "-v",
+    "--v",
+    "--log-file",
+    "--cache-dir",
+    "--profile",
+    "--username",
+    "--password",
+)
+
+
 def kubectl_destructive(call, _reading):
     if call.name != "kubectl":
         return False
-    value_options = ("-n", "--namespace", "--context", "--kubeconfig", "--cluster", "--user", "-s", "--server")
-    return subcommand_after(call.args, value_options) in ("delete", "drain", "replace")
+    return subcommand_after(call.args, KUBECTL_VALUE_OPTIONS) in ("delete", "drain", "replace")
 
 
 def helm_destructive(call, _reading):
@@ -517,11 +469,11 @@ def _find_start_paths(args):
     return paths
 
 
-def find_delete(call, reading):
+def find_delete(call, _reading):
     if call.name != "find" or "-delete" not in call.args:
         return False
     paths = _find_start_paths(call.args)
-    return not paths or not all(FIND_DELETE_SAFE.search(f" /{reading.expand(path)}/ ") for path in paths)
+    return not paths or not all(_scratch_path(path, FIND_DELETE_SAFE_NAMES) for path in paths)
 
 
 def find_exec(call, _reading):
@@ -560,32 +512,42 @@ def sed_execute(call, _reading):
     return False
 
 
-def git_config_alias(call, _reading):
-    if call.name != "git":
-        return False
-    subcommand, args, _configs = git_parts(call)
-    return subcommand == "config" and any(word.lower().startswith("alias.") for word in args)
-
-
-def git_config_hooks_path(call, _reading):
-    if call.name != "git":
-        return False
-    subcommand, args, _configs = git_parts(call)
-    if subcommand != "config":
-        return False
-    words = list(args)
-    return any(word.lower() == "core.hookspath" and index + 1 < len(words) for index, word in enumerate(words))
-
-
 def here_string_shell(call, _reading):
-    if not _is_shell(call) or not call.stdin_texts:
+    if not _is_shell(call) or not call.stdin_texts or _checks_syntax_only(call):
         return False
     return reads_stdin_script(call.args) and not runs_command_string(call.args)
+
+
+MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+
+def gh_api_mutate(call, _reading):
+    """True for a `gh api` call that sends a mutating method: named with `-X`/`--method`, or implied by `--input` or
+    by a field (`-f`, `-F`, `--field`, `--raw-field`), which makes gh POST when no method is named."""
+    if call.name != "gh" or call.args[:1] != ("api",):
+        return False
+    args = call.args[1:]
+    methods = values_of_options(args, ("-X", "--method"))
+    methods.extend(word[2:] for word in args if word.startswith("-X") and len(word) > 2)
+    if any(method.upper() in MUTATING_METHODS for method in methods):
+        return True
+    if any(word == "--input" or word.startswith("--input=") for word in args):
+        return True
+    if methods:
+        return False
+    return any(
+        word in ("-f", "-F", "--field", "--raw-field") or word.startswith(("--field=", "--raw-field=", "-f", "-F"))
+        for word in args
+    )
 
 
 def _named(*names):
     wanted = frozenset(names)
     return lambda call, _reading: call.name in wanted
+
+
+# Options a CLI takes before its subcommand, each with or without a value word (`npm --workspace demo publish`).
+GLOBAL_OPTIONS = r"(?:-\S+\s+(?:[^-\s]\S*\s+)?)*"
 
 
 def _call(rule_id, threat, message, matches):
@@ -705,8 +667,9 @@ RULES = (
         7,
         "Docker privileged mode, host networking, and root volume mounts are not allowed",
         anchored(
-            r"docker\s+(container\s+)?run\b.*--(privileged|net(work)?=host|network\s+host|pid=host|ipc=host"
-            r"|cap-add\s+(ALL|SYS_ADMIN|SYS_PTRACE|NET_ADMIN)\b)|docker\s+(container\s+)?run\b.*-v\s+/:/"
+            rf"docker\s+{GLOBAL_OPTIONS}(container\s+)?run\b.*--(privileged|net(work)?[=\s]host|pid[=\s]host"
+            r"|ipc[=\s]host|cap-add[=\s](ALL|SYS_ADMIN|SYS_PTRACE|NET_ADMIN)\b)"
+            rf"|docker\s+{GLOBAL_OPTIONS}(container\s+)?run\b.*(-v|--volume)[=\s]/:"
         ),
     ),
     _call(
@@ -752,14 +715,19 @@ RULES = (
         "gh_api_mutate",
         6,
         "gh api with mutation methods (POST, PUT, PATCH, DELETE) can bypass specific gh subcommand blocks",
-        anchored(r"gh\s+api\b.*(-X\s*(POST|PUT|PATCH|DELETE)\b|--method[\s=](POST|PUT|PATCH|DELETE)\b|--input\b)"),
+        gh_api_mutate,
     ),
-    _call("npm_publish", 5, "Package publishing is not git-reversible", anchored(r"(pnpm|npm|yarn|bun)\s+publish\b")),
+    _call(
+        "npm_publish",
+        5,
+        "Package publishing is not git-reversible",
+        anchored(rf"(pnpm|npm|yarn|bun)\s+{GLOBAL_OPTIONS}publish\b"),
+    ),
     _call(
         "lifecycle_scripts",
         5,
         "Running deploy/release/publish scripts is not git-reversible",
-        anchored(r"(pnpm|npm|yarn|bun)\s+run\s+(deploy|release|publish|postinstall|prepublish)\b"),
+        anchored(rf"(pnpm|npm|yarn|bun)\s+{GLOBAL_OPTIONS}run\s+(deploy|release|publish|postinstall|prepublish)\b"),
     ),
     _call(
         "anthropic_env",
@@ -906,13 +874,15 @@ RULES = (
 
 
 def matching_rules(reading):
-    """Each rule that matches `reading`, in `RULES` order, once."""
+    """(rule, the calls it matched) for each rule that matches `reading`, in `RULES` order, once. A command-scope
+    rule matches no single call."""
     found = []
     for rule in RULES:
         if rule.scope == "command":
             if rule.matches(None, reading):
-                found.append(rule)
+                found.append((rule, ()))
             continue
-        if any(rule.matches(call, reading) for call in reading.calls):
-            found.append(rule)
+        calls = tuple(call for call in reading.calls if rule.matches(call, reading))
+        if calls:
+            found.append((rule, calls))
     return found

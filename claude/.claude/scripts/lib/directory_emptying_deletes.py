@@ -20,6 +20,7 @@ import pathlib
 import re
 
 import bash_ast
+import bash_safety_patterns
 import command_words
 import hook_input
 import launched_command
@@ -27,19 +28,7 @@ import script_utils
 
 RM_COMMAND = "rm"
 # Build and cache folders: emptying one is routine cleanup, as the recursive-delete gate allows.
-SAFE_FOLDER_NAMES = (
-    "node_modules",
-    "dist",
-    ".cache",
-    "coverage",
-    ".next",
-    ".nuxt",
-    ".turbo",
-    ".pytest_cache",
-    ".mypy_cache",
-    ".ruff_cache",
-    ".tox",
-)
+SAFE_FOLDER_NAMES = bash_safety_patterns.SAFE_FOLDER_NAMES
 GLOB_CHARACTERS = re.compile(r"[*?\[]")
 RECURSIVE_LETTERS = re.compile(r"[rR]")
 PLAN_ROOT_PARTS = ("docs", "plans")
