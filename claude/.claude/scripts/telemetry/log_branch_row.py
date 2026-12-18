@@ -199,9 +199,13 @@ def fact_window(facts):
     return min(moments), max(moments)
 
 
-def failure_marks_branch(entry, names, window):
+def failure_marks_branch(entry, names, window, checkout):
     if entry.get("branch"):
         return entry["branch"] in names
+
+    origin = entry.get("checkout")
+    if origin and checkout and origin != checkout:
+        return False
 
     moment = parse_moment(entry.get("at"))
     if window is None or moment is None:
@@ -213,7 +217,8 @@ def failure_marks_branch(entry, names, window):
 def latest_hook_failure(repo, names, facts):
     failures = branch_facts.facts_in_file(branch_facts.facts_dir(repo) / branch_facts.FAILED_NAME)
     window = fact_window(facts)
-    return next((entry for entry in reversed(failures) if failure_marks_branch(entry, names, window)), None)
+    checkout = script_utils.work_tree_top(repo)
+    return next((entry for entry in reversed(failures) if failure_marks_branch(entry, names, window, checkout)), None)
 
 
 # ---- session facts
