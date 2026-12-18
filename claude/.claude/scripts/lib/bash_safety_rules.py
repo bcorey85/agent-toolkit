@@ -209,12 +209,16 @@ def cat_creds(call, _reading):
         paths = git_read_files(call)
     elif not call.argv:
         # zsh prints a file redirected into no command at all (`< file`).
-        paths = [target for operator, target in call.redirects if operator == "<"]
+        paths = _read_redirects(call)
     elif call.name in READERS:
         paths = read_files(call)
     else:
         return False
     return any(CREDENTIAL_FILE.search(path) and not CREDENTIAL_FILE_EXAMPLE.search(path) for path in paths)
+
+
+def _read_redirects(call):
+    return [target for operator, target in call.redirects if operator == "<"]
 
 
 def shell_history_read(call, _reading):
@@ -248,7 +252,10 @@ def rm_recursive_force(call, _reading):
 
 
 def _scratch_path(path, safe_names):
-    """True when `path` lies below /tmp/ or names a build or cache folder (or a file inside one) by an exact part."""
+    """True when `path` lies below /tmp/ or names a build or cache folder (or a file inside one) by an exact part. A
+    path the shell still expands (`$X`, a substitution, `{a,..}`) is never scratch: it may climb out."""
+    if re.search(r"[$`{]", path):
+        return False
     normalized = posixpath.normpath(path)
     if any(normalized.startswith(root) for root in SCRATCH_ROOTS):
         return True
@@ -260,7 +267,13 @@ def _is_shell(call):
 
 
 def _checks_syntax_only(call):
-    return any("n" in word for word in _shell_option_words(call.args))
+    """True when the shell's last noexec option (`-n` on, `+n` off) leaves it reading without running."""
+    options, _start = shell_options(call.args)
+    noexec = False
+    for word in options:
+        if not word.startswith("--") and "n" in word[1:]:
+            noexec = word.startswith("-")
+    return noexec
 
 
 def pipe_shell(call, _reading):
@@ -304,7 +317,7 @@ def db_drop_truncate(call, _reading):
     )
     if not runs_a_client:
         return False
-    return any(SQL_DESTRUCTIVE.search(text) for text in (*call.args, *call.stdin_texts))
+    return any(SQL_DESTRUCTIVE.search(text) for text in (*call.args, *call.input_texts))
 
 
 def anthropic_env(call, _reading):
@@ -342,7 +355,7 @@ def proc_environ(call, _reading):
 def persistence_mechanisms(call, _reading):
     args = call.args
     if call.name == "crontab":
-        reads_stdin = call.piped_in or call.reads_stdin_redirect or bool(call.stdin_texts)
+        reads_stdin = call.piped_in or call.reads_stdin_redirect or bool(call.input_texts)
         lists_or_removes = any(word in ("-l", "-r", "-i") for word in args)
         return "-e" in args or bool(operands(args)) or (reads_stdin and not lists_or_removes)
     if call.name in ("at", "batch"):

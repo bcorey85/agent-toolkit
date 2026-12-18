@@ -8,11 +8,12 @@ quotes, heredoc bodies and comments is never a call unless a shell runs it.
 
 import os
 import re
-import shlex
 from typing import NamedTuple
 
 import bash_ast
+import bash_known_values
 from bash_ast_nodes import _offset_converter, _walk
+from bash_ast_words import decode_ansi_c
 
 SHELLS = frozenset({"bash", "sh", "dash", "zsh", "ksh", "csh", "tcsh", "fish"})
 STDIN_OPERANDS = frozenset({"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"})
@@ -22,8 +23,6 @@ UNREADABLE_SKIPPED = "call-not-read"
 # The tree nodes that run or assign something; each must come back from bash_ast as a statement.
 CALL_NODE_KINDS = frozenset({"command", "declaration_command", "test_command", "unset_command", "variable_assignment"})
 DECLARATION_NAMES = frozenset({"export", "local", "declare", "typeset", "readonly"})
-# Programs that bind a variable to a value the reader cannot know.
-VALUE_BINDERS = frozenset({"read", "mapfile", "readarray", "getopts", "select", "vared"})
 # A backslash-newline inside a word: the shell drops both, joining the two halves into one word.
 MIDWORD_CONTINUATION = re.compile(r"(?<=[^\s\\])\\\r?\n(?=\S)")
 
@@ -52,10 +51,8 @@ def _move_redirects(match):
     return f"{leading}{stripped} {operator}"
 
 
-# `$NAME`, `${NAME}`, and zsh's word-splitting `${=NAME}`.
-VARIABLE = re.compile(r"\$(?:\{=?([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
-# mktemp with no template makes its file or folder under $TMPDIR or /tmp; a template places it elsewhere.
-MKTEMP = re.compile(r"^\$\(\s*mktemp(\s+-[dqu]+)*\s*\)$")
+# `$NAME` and `${NAME}`.
+VARIABLE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 
 
 class Call(NamedTuple):
@@ -70,11 +67,16 @@ class Call(NamedTuple):
     substitution: str
     handed_by: str
     kind: str
-    top_level: bool = False
+    fed_texts: tuple = ()
 
     @property
     def args(self):
         return self.argv[1:]
+
+    @property
+    def input_texts(self):
+        """Every text known to reach the call's stdin: its heredocs and here-strings, and literal piped output."""
+        return self.stdin_texts + self.fed_texts
 
     @property
     def has_heredoc_input(self):
@@ -101,24 +103,69 @@ def command_name(word):
 
 
 def read_calls(text):
-    """Every call `text` runs, the target of every write redirect, and why it cannot be read ("" when it can). A
-    word split by a backslash-newline is read both ways."""
+    """Every call `text` runs, the target of every write redirect, and why it cannot be read ("" when it can).
+
+    A word split by a backslash-newline is read both ways. Each plain value the command assigns a variable is read
+    too: the text is read again with the variable replaced by that value, and each call that differs from every call
+    of the first reading is added as handed on by `$`. A value only adds calls, so a variable never makes a command
+    read safer than it reads unexpanded."""
     reader = _CallReader()
     reader.read_text(text, depth=0, handed_by="")
     joined = MIDWORD_CONTINUATION.sub("", text)
     if joined != text:
         reader.read_text(joined, depth=0, handed_by="")
+    if not reader.unreadable:
+        _add_expanded_readings(reader, text)
     return Reading(tuple(reader.calls), tuple(reader.write_targets), reader.unreadable)
 
 
-def assigned_value(value):
-    """The value a plain assignment gives, or None when it runs or reads something: `$(mktemp ...)` with no template
-    reads as a path under /tmp/."""
-    if MKTEMP.match(value):
-        return "/tmp/mktemp"
-    if "$" in value or "`" in value:
-        return None
-    return value
+def _add_expanded_readings(reader, text):
+    seen = {_call_key(call) for call in reader.calls}
+    for variant in _variable_variants(text, reader.calls):
+        extra = _CallReader()
+        extra.read_text(variant, depth=0, handed_by="")
+        if extra.unreadable:
+            continue
+        for call in extra.calls:
+            if _call_key(call) not in seen:
+                seen.add(_call_key(call))
+                reader.calls.append(call._replace(handed_by="$"))
+        reader.write_targets.extend(target for target in extra.write_targets if target not in reader.write_targets)
+
+
+def _call_key(call):
+    return call.argv, call.redirects, call.input_texts
+
+
+def _variable_variants(text, calls, limit=16):
+    """`text` with one variable replaced by one of the plain values the calls assign it, for each such pair the text
+    uses (`$NAME`, `${NAME}`, zsh's `${=NAME}`)."""
+    variants = []
+    for name, value in _assigned_values(calls):
+        pattern = re.compile(rf"\$(?:\{{=?{name}\}}|{name}(?![A-Za-z0-9_]))")
+        variant = pattern.sub(lambda _match, value=value: value, text)
+        if variant != text and variant not in variants:
+            variants.append(variant)
+        if len(variants) >= limit:
+            break
+    return variants
+
+
+def _assigned_values(calls):
+    """(name, value) for every plain value any call assigns, at any depth; an array `(a b)` reads as `a b`."""
+    pairs = []
+    for call in calls:
+        assigned = list(call.assignments)
+        if call.name in DECLARATION_NAMES:
+            assigned.extend(tuple(word.split("=", 1)) for word in call.args if "=" in word)
+        for name, value in assigned:
+            if value.startswith("(") and value.endswith(")"):
+                value = value[1:-1]
+            if "$" in value or "`" in value or not re.match(r"^[A-Za-z_]\w*$", name):
+                continue
+            if (name, value) not in pairs:
+                pairs.append((name, value))
+    return pairs
 
 
 class _CallReader:
@@ -126,9 +173,6 @@ class _CallReader:
         self.calls = []
         self.write_targets = []
         self.unreadable = ""
-        self.variables = {}
-        self.unknown = set()
-        self.chain = 0
 
     def read_text(self, text, depth, handed_by):
         if depth > MAX_DEPTH:
@@ -144,32 +188,29 @@ class _CallReader:
         if unreadable:
             self.unreadable = self.unreadable or UNREADABLE_SKIPPED
             return
-        self.unknown.update(_unfollowable_names(parsed, depth))
         self.read_statements(parsed, depth, handed_by)
-        self.write_targets.extend(self.expand(target) for target in _write_targets(parsed.root))
+        self.write_targets.extend(_write_targets(parsed.root))
         for script in unread_scripts:
             self.read_text(script, depth + 1, handed_by="")
 
     def read_statements(self, parsed, depth, handed_by):
-        fed = _fed_statements(parsed)
-        produced = {}
+        known = {} if depth or handed_by else bash_known_values.known_values(parsed)
+        calls = {}
         for statement in parsed.statements:
-            call = _statement_call(parsed, statement, handed_by, depth)
-            if call is None:
-                continue
-            if not depth and statement.operator not in ("&&", "|", "|&"):
-                self.chain += 1
-            call = _with_input(call, fed.get(statement.index), produced.get(statement.index, ()))
-            call = self.expanded(call)
-            self.remember(call, conditional=statement.operator == "&&")
+            call = _statement_call(parsed, statement, handed_by)
+            if call is not None:
+                calls[statement.index] = _expanded(call, _known_at(known, statement.span.start))
+        fed = _fed_statements(parsed)
+        produced = _process_substitution_texts(parsed, calls)
+        for index, call in calls.items():
+            call = _with_input(call, fed.get(index), produced.get(index, ()))
             self.add(call, depth)
-            following = bash_ast.next_in_pipeline(parsed, statement.index)
-            if following is not None:
-                produced[following.index] = _literal_output(call)
-            if statement.words and call.argv[0] != statement.words[0]:
-                # The command word came from a variable: read what it expands to, split into words as the shell does.
-                expanded = " ".join([call.argv[0], *(shlex.quote(word) for word in call.argv[1:])])
-                self.read_text(expanded, depth + 1, handed_by="$")
+            output = _literal_output(call)
+            following = bash_ast.next_in_pipeline(parsed, index)
+            if following is None or not output:
+                continue
+            for receiver in (following.index, *_group_members(parsed, following.index)):
+                produced[receiver] = produced.get(receiver, ()) + output
 
     def add(self, call, depth):
         self.calls.append(call)
@@ -178,51 +219,39 @@ class _CallReader:
         for script in _shell_scripts(call):
             self.read_text(script, depth + 1, handed_by=call.name)
 
-    def expand(self, word):
-        """`word` with each variable the command has set to a plain value, before this point, replaced by it. A value
-        set after `&&` holds only within the same `&&` chain: past a `;` the assignment may not have run."""
-        return VARIABLE.sub(lambda match: self.value_of(match.group(1) or match.group(2)) or match.group(0), word)
 
-    def value_of(self, name):
-        value, chain = self.variables.get(name, (None, None))
-        return value if chain in (None, self.chain) else None
+def _expanded(call, known):
+    """`call` with each known variable replaced by its value in every word that holds no single quote."""
+    if not known or len(call.raw) != len(call.argv):
+        return call
+    argv = tuple(
+        word if "'" in raw else _expand_known(word, known) for word, raw in zip(call.argv, call.raw, strict=True)
+    )
+    if argv == call.argv:
+        return call
+    return call._replace(name=command_name(argv[0]), argv=argv)
 
-    def expanded(self, call):
-        """`call` with its known variables expanded in every word that is not single-quoted."""
-        if not self.variables or len(call.raw) != len(call.argv):
-            return call
-        argv = tuple(word if "'" in raw else self.expand(word) for word, raw in zip(call.argv, call.raw, strict=True))
-        if argv == call.argv:
-            return call
-        return call._replace(name=command_name(argv[0]), argv=argv)
 
-    def remember(self, call, conditional):
-        """Record the plain values a top-level assignment gives; any other binding makes its name unknown."""
-        pairs = [] if call.argv else list(call.assignments)
-        if call.name in DECLARATION_NAMES:
-            pairs.extend(tuple(word.split("=", 1)) for word in call.args if "=" in word)
-        for name, value in pairs:
-            known = assigned_value(self.expand(value)) if call.top_level and name not in self.unknown else None
-            if known is None:
-                self.variables.pop(name, None)
-            else:
-                self.variables[name] = (known, self.chain if conditional else None)
+def _known_at(known, offset):
+    return {name: value for name, (value, start, end) in known.items() if start <= offset < end}
+
+
+def _expand_known(word, known):
+    return VARIABLE.sub(lambda match: known.get(match.group(1) or match.group(2), match.group(0)), word)
 
 
 def _unread_parts(parsed):
     """(texts to read on their own, True when a call is left that cannot be read) for the calls and assignments
-    bash_ast gave no statement: each assignment of an assignment list (`a=1 b=$(cmd)`), a group or subshell given to a
-    command (`time (cmd)`) and a substitution bash_ast did not walk (`(( n = $(cmd) ))`) is read as its own text. Any
-    other makes the command unreadable: the gate cannot judge what it does not read."""
+    bash_ast gave no statement: each assignment of an assignment list (`a=1 b=$(cmd)`) or of a C-style `for` header,
+    a group or subshell given to a command (`time (cmd) <<EOF`, read with the command's redirects) and a substitution
+    bash_ast did not walk (`(( n = $(cmd) ))`) is read as its own text. Any other makes the command unreadable: the
+    gate cannot judge what it does not read."""
     scripts = []
     for node, ancestors in _walk_with_ancestors(parsed.root, ()):
         if node.kind not in CALL_NODE_KINDS or (node.start, node.end) in parsed.node_statements:
             continue
-        if (
-            node.kind == "variable_assignment"
-            and ancestors
-            and ancestors[-1].kind in ("command", "declaration_command")
-        ):
+        parent = ancestors[-1].kind if ancestors else ""
+        if node.kind == "variable_assignment" and parent in ("command", "declaration_command"):
             continue
         script = _readable_holder(node, ancestors)
         if script is None:
@@ -234,15 +263,25 @@ def _unread_parts(parsed):
 
 def _readable_holder(node, ancestors):
     chain = (*ancestors, node)
+    if node.kind == "variable_assignment" and any(a.kind == "c_style_for_statement" for a in ancestors):
+        return node.text
     for index in range(len(chain) - 2, -1, -1):
         holder = chain[index]
         if holder.kind == "variable_assignments":
             return chain[index + 1].text
         if holder.kind in ("subshell", "compound_statement") and index and chain[index - 1].kind == "command":
-            return holder.text
+            return _with_outer_redirects(holder.text, chain[: index - 1])
         if holder.kind in ("command_substitution", "process_substitution"):
             return _substitution_inner_text(holder.text)
     return None
+
+
+def _with_outer_redirects(text, outer):
+    """`text` followed by the redirects of the statement that holds it, so the group read alone keeps its input."""
+    if not outer or outer[-1].kind != "redirected_statement":
+        return text
+    redirects = [child.text for child in outer[-1].children if child.field == "redirect"]
+    return " ".join([text, *redirects])
 
 
 def _substitution_inner_text(text):
@@ -258,36 +297,44 @@ def _walk_with_ancestors(node, ancestors):
         yield from _walk_with_ancestors(child, (*ancestors, node))
 
 
-def _unfollowable_names(parsed, depth):
-    """The variables this text binds in a way the reader cannot follow in order: assigned inside a function, loop,
-    condition, subshell or pipe, assigned twice, or bound by `for`, `read` and the like."""
-    names = set()
-    seen = set()
-    for statement in parsed.statements:
-        assigned = [a.name for a in statement.assignments] if not statement.words else []
-        words = statement.words
-        if words and command_name(words[0]) in DECLARATION_NAMES:
-            assigned.extend(word.split("=", 1)[0] for word in words[1:] if "=" in word)
-        if words and command_name(words[0]) in VALUE_BINDERS:
-            names.update(word for word in words[1:] if re.match(r"^[A-Za-z_]\w*$", word))
-        top = _is_top_level(parsed, statement, depth)
-        for name in assigned:
-            if not top or name in seen:
-                names.add(name)
-            seen.add(name)
-    for node in _walk(parsed.root):
-        if node.kind in ("for_statement", "select_statement"):
-            names.update(child.text for child in node.children if child.field == "variable")
-    return names
+def _group_members(parsed, first):
+    """The other statements of a group or subshell whose first statement `first` a pipe feeds: each may read the
+    piped input."""
+    for compound in parsed.compounds:
+        kind, _span, _values, start, last = compound[0], compound[1], compound[2], compound[3], compound[4]
+        if kind not in ("command_substitution", "process_substitution") and start == first:
+            return tuple(range(first + 1, last + 1))
+    return ()
 
 
-def _is_top_level(parsed, statement, depth):
-    """True when the statement runs once, in the shell itself, in the order it is written."""
-    if depth or statement.compound or statement.background or statement.negated:
-        return False
-    if statement.operator in ("||", "|", "|&"):
-        return False
-    return bash_ast.next_in_pipeline(parsed, statement.index) is None
+def _process_substitution_texts(parsed, calls):
+    """{statement index: texts} that literal output reaches through a process substitution: from `<(printf ...)`
+    to the command that holds it, and from a command into its `>(...)`."""
+    texts = {}
+    for compound in parsed.compounds:
+        kind, span, first, last = compound[0], compound[1], compound[3], compound[4]
+        if kind != "process_substitution" or first < 0:
+            continue
+        owner = _owner_of(parsed, span, first)
+        if owner is None or owner not in calls:
+            continue
+        if parsed.text[span.start : span.start + 1] == "<":
+            inner = tuple(
+                text for index in range(first, last + 1) if index in calls for text in _literal_output(calls[index])
+            )
+            texts[owner] = texts.get(owner, ()) + inner
+        else:
+            texts[first] = texts.get(first, ()) + _literal_output(calls[owner])
+    return texts
+
+
+def _owner_of(parsed, span, first):
+    owners = [
+        statement
+        for statement in parsed.statements[:first]
+        if statement.span.start <= span.start and span.end <= statement.span.end
+    ]
+    return max(owners, key=lambda statement: statement.span.start).index if owners else None
 
 
 def _fed_statements(parsed):
@@ -295,23 +342,38 @@ def _fed_statements(parsed):
     that a redirect or a pipe feeds as a whole: `echo hi | cat < .env`, `(bash) <<EOF`, `printf x | ( :; bash )`."""
     char = _offset_converter(parsed.text)
     fed = {}
-    for body, redirects, texts, piped in _whole_inputs(parsed.root):
+
+    def feed(indexes, redirects=(), texts=(), piped=False):
+        for index in indexes:
+            old = fed.get(index, ((), (), False))
+            fed[index] = (old[0] + redirects, old[1] + texts, old[2] or piped)
+
+    for body, redirects, texts in _redirected_groups(parsed.root):
         low, high = char(body.start), char(body.end)
-        for statement in parsed.statements:
-            if low <= statement.span.start and statement.span.end <= high:
-                old = fed.get(statement.index, ((), (), False))
-                fed[statement.index] = (old[0] + redirects, old[1] + texts, old[2] or piped)
+        inside = [s.index for s in parsed.statements if low <= s.span.start and s.span.end <= high]
+        feed(inside, redirects, texts)
+    for body in _piped_bodies(parsed.root):
+        low, high = char(body.start), char(body.end)
+        feed([s.index for s in parsed.statements if low <= s.span.start and s.span.end <= high], piped=True)
+    for statement in parsed.statements:
+        if bash_ast.is_piped(statement):
+            feed(_group_members(parsed, statement.index), piped=True)
     return fed
 
 
-def _whole_inputs(root):
-    """(body, `<` redirects, stdin texts, piped) for each group, subshell or pipeline fed as a whole."""
+def _piped_bodies(root):
+    """Each group, loop or other compound a pipe feeds whole."""
     for node in _walk(root):
-        if node.kind == "pipeline":
-            for child in node.children[1:]:
-                if child.kind not in CALL_NODE_KINDS and child.kind != "comment":
-                    yield child, (), (), True
+        if node.kind != "pipeline":
             continue
+        for child in node.children[1:]:
+            if child.kind not in CALL_NODE_KINDS and child.kind != "comment":
+                yield child
+
+
+def _redirected_groups(root):
+    """(body, `<` redirects, stdin texts) for each group, subshell or pipeline a redirect feeds as a whole."""
+    for node in _walk(root):
         if node.kind != "redirected_statement":
             continue
         body = next((child for child in node.children if child.field == "body"), None)
@@ -319,7 +381,7 @@ def _whole_inputs(root):
             continue
         redirects, texts = _input_redirects(node)
         if redirects or texts:
-            yield body, redirects, texts, False
+            yield body, redirects, texts
 
 
 def _input_redirects(node):
@@ -345,37 +407,62 @@ def _input_redirects(node):
 
 
 def _with_input(call, fed, produced):
+    """`call` with the input its group gets (`fed`) and the literal text piped or substituted into it (`produced`)."""
     if fed is None and not produced:
         return call
     redirects, texts, piped = fed or ((), (), False)
     return call._replace(
         redirects=call.redirects + redirects,
-        stdin_texts=call.stdin_texts + texts + tuple(produced),
+        stdin_texts=call.stdin_texts + texts,
+        fed_texts=call.fed_texts + tuple(produced),
         piped_in=call.piped_in or piped,
     )
 
 
 def _literal_output(call):
-    """What `call` writes to a pipe when its words say it: an echo or printf, or a cat of its heredoc."""
-    if call.substitution:
+    """What `call` writes when its words say it: an echo or printf (read both with and without backslash escapes, as
+    zsh and bash differ), or a cat of its stdin."""
+    if call.substitution in ("$(", "`"):
         return ()
-    args = list(call.args)
-    if call.name == "echo":
+    name, args = call.name, list(call.args)
+    while name in ("command", "builtin") and args:
+        name, args = command_name(args[0]), args[1:]
+    if name == "echo":
         while args and re.match(r"^-[neE]+$", args[0]):
             args.pop(0)
-        return (" ".join(args),)
-    if call.name == "printf":
+        text = " ".join(args)
+    elif name == "printf":
         if args[:1] == ["--"]:
             args.pop(0)
         if not args:
             return ()
-        return ("\n".join([args[0].replace("\\n", "\n"), *args[1:]]),)
-    if call.name == "cat" and all(word.startswith("-") and word != "-" for word in args):
-        return call.stdin_texts
-    return ()
+        text = _render_printf(args[0], args[1:])
+    elif name == "cat" and all(word.startswith("-") for word in args):
+        return call.input_texts
+    else:
+        return ()
+    decoded = decode_ansi_c(text)
+    return (text,) if decoded == text else (text, decoded)
 
 
-def _statement_call(parsed, statement, handed_by, depth):
+PRINTF_DIRECTIVE = re.compile(r"%[-+ #0-9.]*[sbdiouxXcfgeE]")
+
+
+def _render_printf(form, values, rounds=16):
+    """The text `printf form values...` prints: the form repeats until the values run out."""
+    form = form.replace("%%", "\x00")
+    if not PRINTF_DIRECTIVE.search(form):
+        return form.replace("\x00", "%")
+    remaining = list(values)
+    pieces = []
+    for _round in range(rounds):
+        pieces.append(PRINTF_DIRECTIVE.sub(lambda _match: remaining.pop(0) if remaining else "", form))
+        if not remaining:
+            break
+    return "".join(pieces).replace("\x00", "%")
+
+
+def _statement_call(parsed, statement, handed_by):
     words = statement.words
     if not words and not statement.assignments and not statement.redirects:
         return None
@@ -398,7 +485,6 @@ def _statement_call(parsed, statement, handed_by, depth):
         substitution=_substitution_kind(parsed, statement),
         handed_by=handed_by,
         kind=statement.kind,
-        top_level=_is_top_level(parsed, statement, depth) and not handed_by,
     )
 
 
@@ -433,16 +519,17 @@ def _inner(call, argv, handed_by=None, keep_stdin=True):
     """A call that `call` hands on: same pipes and redirects, the given argv."""
     if not argv:
         return None
+    raw = call.raw[len(call.raw) - len(argv) :] if len(call.raw) == len(call.argv) else tuple(argv)
     return call._replace(
         name=command_name(argv[0]),
         argv=tuple(argv),
-        raw=tuple(argv),
+        raw=tuple(raw),
         assignments=(),
         handed_by=handed_by or call.name,
         redirects=call.redirects if keep_stdin else (),
         stdin_texts=call.stdin_texts if keep_stdin else (),
         kind="command",
-        top_level=False,
+        fed_texts=call.fed_texts if keep_stdin else (),
     )
 
 
@@ -746,12 +833,36 @@ def _shell_scripts(call):
         return list(_env_split(args)[1])
     if name in ("coproc", "alias", "parallel"):
         return _written_scripts(name, args)
+    if name == "git":
+        return _git_alias_scripts(args)
     if name in ("eval", "watch"):
         rest = args[first_operand_index(args, WATCH_VALUE_OPTIONS) :] if name == "watch" else args
         return [" ".join(rest)] if rest else []
     if name == "ssh":
         remote = args[first_operand_index(args, SSH_VALUE_OPTIONS) + 1 :]
-        return [" ".join(remote)] if remote else list(call.stdin_texts)
+        return [" ".join(remote)] if remote else list(call.input_texts)
+    return []
+
+
+def _git_alias_scripts(args):
+    """The shell command a `git -c alias.NAME='!cmd' NAME` runs."""
+    configs = []
+    index = 0
+    while index < len(args) and args[index].startswith("-"):
+        word = args[index]
+        if word == "-c" and index + 1 < len(args):
+            configs.append(args[index + 1])
+            index += 1
+        elif word.startswith("-c"):
+            configs.append(word[2:])
+        index += 1
+    if index >= len(args):
+        return []
+    subcommand, rest = args[index], args[index + 1 :]
+    for config in configs:
+        key, _equals, value = config.partition("=")
+        if key.lower() == f"alias.{subcommand}".lower() and value.startswith("!"):
+            return [" ".join([value[1:], *rest])]
     return []
 
 
@@ -832,5 +943,5 @@ def _shell_strings(call):
         _options, start = shell_options(args)
         return [args[start]] if start < len(args) else []
     if reads_stdin_script(args):
-        return list(call.stdin_texts)
+        return list(call.input_texts)
     return []

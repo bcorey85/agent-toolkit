@@ -7,7 +7,7 @@ to it, which a deny entry cannot read, or when no entry matches the call as writ
 
 import re
 
-from bash_safety_patterns import RUNNERS_OF_HANDED_COMMANDS
+from bash_safety_patterns import RUNNERS_OF_HANDED_COMMANDS, RUNNERS_WHEN_HANDING
 
 BYPASS_GUARD_RULES = frozenset(
     [
@@ -98,10 +98,8 @@ PERMISSION_DENY_ENTRIES = (
 def runs_handed_command(reading):
     """True when the command starts a program that runs another command handed to it: a permission rule cannot
     read inside one."""
-    return any(
-        call.name in RUNNERS_OF_HANDED_COMMANDS or call.handed_by in RUNNERS_OF_HANDED_COMMANDS
-        for call in reading.calls
-    )
+    runners = RUNNERS_OF_HANDED_COMMANDS | RUNNERS_WHEN_HANDING
+    return any(call.name in RUNNERS_OF_HANDED_COMMANDS or call.handed_by in runners for call in reading.calls)
 
 
 def deny_entry_stands_in(calls, reading):

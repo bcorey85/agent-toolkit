@@ -4,21 +4,21 @@ runs code."""
 import posixpath
 import re
 
-from bash_call_operands import COMMIT_VALUE_LETTERS, COMMIT_VALUE_OPTIONS, git_parts, is_git, operands, short_clusters
+from bash_call_operands import COMMIT_VALUE_LETTERS, COMMIT_VALUE_OPTIONS, git_parts, is_git, operands
 from bash_calls import first_operand_index, split_cluster
 
-PUSH_VALUE_OPTIONS = frozenset({"-o", "--push-option", "--repo", "--receive-pack", "--exec", "--signed"})
+PUSH_VALUE_OPTIONS = frozenset({"-o", "--push-option", "--repo", "--receive-pack", "--exec"})
 
 
 def git_force_push(call, _reading):
     if not is_git(call, "push"):
         return False
     _subcommand, args, _configs = git_parts(call)
-    if any(word.startswith("--force") or word == "--mirror" for word in args):
-        return True
     clusters = [split_cluster(word, "o")[0] for word in args if word.startswith("-") and not word.startswith("--")]
-    if any("f" in cluster for cluster in clusters):
+    if any(word.startswith("--force") for word in args) or any("f" in cluster for cluster in clusters):
         return True
+    if "--mirror" in args:
+        return "--dry-run" not in args and not any("n" in cluster for cluster in clusters)
     return any(word.startswith("+") for word in _pushed_refs(args))
 
 
@@ -29,13 +29,28 @@ def git_reset_clean(call, _reading):
     if subcommand == "reset":
         return "--hard" in args
     if subcommand == "clean":
-        clusters = short_clusters(args)
+        clusters = _clean_clusters(args)
         if "--dry-run" in args or any("n" in cluster for cluster in clusters):
             return False
         return "--force" in args or any("f" in cluster for cluster in clusters)
     if subcommand in ("checkout", "restore"):
         return any(_is_whole_tree(path) for path in _pathspecs(subcommand, args))
     return False
+
+
+def _clean_clusters(args):
+    """The flag letters of each short option word of a clean, cut where `-e` starts its exclude pattern."""
+    clusters = []
+    skip = False
+    for word in args:
+        if skip:
+            skip = False
+            continue
+        if word.startswith("-") and not word.startswith("--") and len(word) > 1:
+            flags, letter, value = split_cluster(word, "e")
+            clusters.append(flags)
+            skip = bool(letter) and not value
+    return clusters
 
 
 def _is_whole_tree(path):
@@ -127,7 +142,7 @@ def _commit_clusters(args):
         if word.startswith("-") and not word.startswith("--") and len(word) > 1:
             flags, letter, value = split_cluster(word, COMMIT_VALUE_LETTERS + "S")
             clusters.append(flags)
-            skip = letter in COMMIT_VALUE_LETTERS and not value
+            skip = bool(letter) and letter in COMMIT_VALUE_LETTERS and not value
     return clusters
 
 
@@ -160,4 +175,7 @@ def git_read_files(call):
     paths = operands(args)
     if subcommand == "diff":
         return paths
-    return paths[1:] if subcommand == "grep" else []
+    if subcommand != "grep":
+        return []
+    pattern_given = any(re.match(r"^(-[^-]*[ef]|--regexp|--file)", word) for word in args)
+    return paths if pattern_given else paths[1:]

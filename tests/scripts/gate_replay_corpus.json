@@ -267,6 +267,27 @@
     {"id": "bsg-review-git-config-flag", "gate": "bash-safety-gate", "command": "git -c core.hooksPath=/tmp/evil status", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review"},
     {"id": "bsg-review-translated-string", "gate": "bash-safety-gate", "command": "$\"sudo\" ls", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review"},
     {"id": "bsg-review-bare-redirect", "gate": "bash-safety-gate", "command": "< ~/.aws/credentials", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review"},
-    {"id": "bsg-review-crontab-stdin", "gate": "bash-safety-gate", "command": "echo '* * * * * id' | crontab", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review"}
+    {"id": "bsg-review-crontab-stdin", "gate": "bash-safety-gate", "command": "echo '* * * * * id' | crontab", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review"},
+    {"id": "bsg-review2-unset-binding", "gate": "bash-safety-gate", "command": "D=/tmp/x; unset D; rm -rf \"$D/\"", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-variable-traversal", "gate": "bash-safety-gate", "command": "if true; then X=../..; fi; rm -rf \"/tmp/$X/etc\"", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-empty-quote-prefix", "gate": "bash-safety-gate", "command": "C=sudo; ''$C ls", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-redirect-variable", "gate": "bash-safety-gate", "command": "F=.env; cat < \"$F\"", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-printf-escape", "gate": "bash-safety-gate", "command": "printf 'DROP\\x20TABLE users;' | sqlite3 demo.db", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-zsh-split", "gate": "bash-safety-gate", "command": "D='/tmp/demo src'; rm -rf ${=D}", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-literal-dollar-value", "gate": "bash-safety-gate", "command": "D=dist; E='$D'; rm -rf \"$E\"", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-push-signed", "gate": "bash-safety-gate", "command": "git push --signed origin main", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-commit-short-flag-n", "gate": "bash-safety-gate", "command": "git commit -a -n -m test", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-clean-exclude", "gate": "bash-safety-gate", "command": "git clean -fd -enode_modules", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-and-chain-gap", "gate": "bash-safety-gate", "command": "false && HOME=/tmp/test; (( 1 )) && rm -rf \"$HOME/project\"", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-assignment-list-rebind", "gate": "bash-safety-gate", "command": "D=/tmp/test; D=src E=1; rm -rf \"$D\"", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-empty-variable-root", "gate": "bash-safety-gate", "command": "D=''; rm -rf /tmp/\"$D\"", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-brace-alternative-root", "gate": "bash-safety-gate", "command": "rm -rf /tmp/{fixture,../src}", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-later-reassign", "gate": "bash-safety-gate", "command": "C=sudo; $C ls; C=echo", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-noexec-cancelled", "gate": "bash-safety-gate", "command": "printf 'pwd' | bash -n +n", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-git-grep-attached", "gate": "bash-safety-gate", "command": "git grep --no-index -efoo -- .env", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-group-pipe-member", "gate": "bash-safety-gate", "command": "echo 'DROP TABLE demo;' | ( :; sqlite3 demo.db )", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-timed-subshell-heredoc", "gate": "bash-safety-gate", "command": "time (bash) <<'EOF'\nnpm publish\nEOF", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-heredoc-pipe-group", "gate": "bash-safety-gate", "command": "cat <<'EOF' | { :; bash; }\nnpm publish\nEOF", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review2-cat-stdin-relay", "gate": "bash-safety-gate", "command": "echo 'DROP TABLE demo;' | cat - | sqlite3 demo.db", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"}
   ]
 }
