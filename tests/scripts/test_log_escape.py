@@ -1,11 +1,4 @@
-"""Checks for log_escape.py: it writes one escape row and one escape-text row per user-reported defect, tied to the
-review credit the defect got past, or a pre-credit finding row when no credit qualifies.
-
-Every case runs in a temp git repo with HOME set to a temp dir and the row files and the credit store in it, so
-nothing reaches a real log.
-
-Script location: LOG_ESCAPE_SCRIPT, defaulting to ~/.claude/scripts/telemetry/log_escape.py.
-"""
+"""CLI checks for escape pairs, linked pre-credit titles, duplicates and failures."""
 
 import datetime
 import importlib.util
