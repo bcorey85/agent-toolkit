@@ -288,6 +288,15 @@
     {"id": "bsg-review2-group-pipe-member", "gate": "bash-safety-gate", "command": "echo 'DROP TABLE demo;' | ( :; sqlite3 demo.db )", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
     {"id": "bsg-review2-timed-subshell-heredoc", "gate": "bash-safety-gate", "command": "time (bash) <<'EOF'\nnpm publish\nEOF", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
     {"id": "bsg-review2-heredoc-pipe-group", "gate": "bash-safety-gate", "command": "cat <<'EOF' | { :; bash; }\nnpm publish\nEOF", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
-    {"id": "bsg-review2-cat-stdin-relay", "gate": "bash-safety-gate", "command": "echo 'DROP TABLE demo;' | cat - | sqlite3 demo.db", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"}
+    {"id": "bsg-review2-cat-stdin-relay", "gate": "bash-safety-gate", "command": "echo 'DROP TABLE demo;' | cat - | sqlite3 demo.db", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 2"},
+    {"id": "bsg-review3-unreadable-variant", "gate": "bash-safety-gate", "command": "c='sudo ls'; false && (( $c )); $c", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 3"},
+    {"id": "bsg-review3-variant-cap", "gate": "bash-safety-gate", "command": "v1=1; v2=1; v3=1; v4=1; v5=1; v6=1; v7=1; v8=1; v9=1; v10=1; v11=1; v12=1; v13=1; v14=1; v15=1; v16=1; c='npm publish'; : $v1 $v2 $v3 $v4 $v5 $v6 $v7 $v8 $v9 $v10 $v11 $v12 $v13 $v14 $v15 $v16; ${=c}", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 3"},
+    {"id": "bsg-review3-chained-variable", "gate": "bash-safety-gate", "command": "if true; then a=sudo; b=$a; fi; $b ls", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 3"},
+    {"id": "bsg-review3-two-variable-command", "gate": "bash-safety-gate", "command": "if true; then a=npm; b=publish; fi; $a $b", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 3"},
+    {"id": "bsg-review3-parameter-operator", "gate": "bash-safety-gate", "command": "c=sudo; ${c:-x} ls", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 3"},
+    {"id": "bsg-review3-loop-variable-command", "gate": "bash-safety-gate", "command": "for c in sudo; do $c ls; done", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 3"},
+    {"id": "bsg-review3-encoded-unset", "gate": "bash-safety-gate", "command": "D=/tmp/x; unset $'\\x44'; rm -rf \"$D/\"", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 3"},
+    {"id": "bsg-review3-escaped-dollar", "gate": "bash-safety-gate", "command": "D=/node_modules; rm -rf \"/etc/\\$D\"", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 3"},
+    {"id": "bsg-review3-tmpdir-mktemp", "gate": "bash-safety-gate", "command": "export TMPDIR=/etc; S=$(mktemp -d); rm -rf \"$S\"", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784 security review round 3"}
   ]
 }

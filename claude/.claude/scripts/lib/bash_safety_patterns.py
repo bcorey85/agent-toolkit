@@ -176,5 +176,8 @@ RUNNERS_OF_HANDED_COMMANDS = frozenset(
     ]
 )
 # Programs that count as runners only when the reader saw them hand a command on: `uv run`, an alias definition, a
-# git shell alias, and zsh's precommands, none of which a permission rule written for the bare command matches.
-RUNNERS_WHEN_HANDING = frozenset({"uv", "alias", "git", "nocorrect", "repeat", "-", "noglob", "builtin"})
+# git shell alias, zsh's precommands, nice, nohup, command and stdbuf: a permission rule written for the bare command
+# matches none of them.
+RUNNERS_WHEN_HANDING = frozenset(
+    {"uv", "alias", "git", "nocorrect", "repeat", "-", "noglob", "builtin", "nice", "nohup", "command", "stdbuf"}
+)

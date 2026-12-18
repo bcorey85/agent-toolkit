@@ -20,6 +20,8 @@ STDIN_OPERANDS = frozenset({"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"})
 MAX_DEPTH = 4
 UNREADABLE_DEPTH = "nested-too-deep"
 UNREADABLE_SKIPPED = "call-not-read"
+UNREADABLE_VARIABLE = "variable-not-read"
+MAX_VARIANTS = 16
 # The tree nodes that run or assign something; each must come back from bash_ast as a statement.
 CALL_NODE_KINDS = frozenset({"command", "declaration_command", "test_command", "unset_command", "variable_assignment"})
 DECLARATION_NAMES = frozenset({"export", "local", "declare", "typeset", "readonly"})
@@ -53,6 +55,10 @@ def _move_redirects(match):
 
 # `$NAME` and `${NAME}`.
 VARIABLE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
+
+
+# A variable not escaped with a backslash (`"\$D"` stays literal).
+KNOWN_VARIABLE = re.compile(r"(?<!\\)" + VARIABLE.pattern)
 
 
 class Call(NamedTuple):
@@ -106,9 +112,11 @@ def read_calls(text):
     """Every call `text` runs, the target of every write redirect, and why it cannot be read ("" when it can).
 
     A word split by a backslash-newline is read both ways. Each plain value the command assigns a variable is read
-    too: the text is read again with the variable replaced by that value, and each call that differs from every call
-    of the first reading is added as handed on by `$`. A value only adds calls, so a variable never makes a command
-    read safer than it reads unexpanded."""
+    too: the text is read again with the variable replaced by that value, and once more with every variable replaced
+    by its last value, and each call that differs from every call of the first reading is added as handed on by `$`.
+    A value only adds calls, so a variable never makes a command read safer than it reads unexpanded. The command is
+    unreadable when a variant cannot be read, when there are too many to read, or when a program's name comes from a
+    variable the command gives no plain value."""
     reader = _CallReader()
     reader.read_text(text, depth=0, handed_by="")
     joined = MIDWORD_CONTINUATION.sub("", text)
@@ -116,16 +124,23 @@ def read_calls(text):
         reader.read_text(joined, depth=0, handed_by="")
     if not reader.unreadable:
         _add_expanded_readings(reader, text)
+    if not reader.unreadable and any(_unresolved_program(call, reader.calls) for call in reader.calls):
+        reader.unreadable = UNREADABLE_VARIABLE
     return Reading(tuple(reader.calls), tuple(reader.write_targets), reader.unreadable)
 
 
 def _add_expanded_readings(reader, text):
     seen = {_call_key(call) for call in reader.calls}
-    for variant in _variable_variants(text, reader.calls):
+    variants = _variable_variants(text, reader.calls)
+    if len(variants) > MAX_VARIANTS:
+        reader.unreadable = UNREADABLE_VARIABLE
+        return
+    for variant in variants:
         extra = _CallReader()
         extra.read_text(variant, depth=0, handed_by="")
         if extra.unreadable:
-            continue
+            reader.unreadable = UNREADABLE_VARIABLE
+            return
         for call in extra.calls:
             if _call_key(call) not in seen:
                 seen.add(_call_key(call))
@@ -137,22 +152,48 @@ def _call_key(call):
     return call.argv, call.redirects, call.input_texts
 
 
-def _variable_variants(text, calls, limit=16):
+def _variable_variants(text, calls):
     """`text` with one variable replaced by one of the plain values the calls assign it, for each such pair the text
-    uses (`$NAME`, `${NAME}`, zsh's `${=NAME}`)."""
+    uses (`$NAME`, `${NAME}`, zsh's `${=NAME}`), then with every variable replaced by its last value at once."""
     variants = []
-    for name, value in _assigned_values(calls):
-        pattern = re.compile(rf"\$(?:\{{=?{name}\}}|{name}(?![A-Za-z0-9_]))")
-        variant = pattern.sub(lambda _match, value=value: value, text)
-        if variant != text and variant not in variants:
-            variants.append(variant)
-        if len(variants) >= limit:
-            break
+    pairs = _assigned_values(calls)
+    for name, value in pairs:
+        if _is_plain(value):
+            _add_variant(variants, text, {name: value})
+    _add_variant(variants, text, _last_values(pairs))
     return variants
 
 
+def _add_variant(variants, text, values):
+    variant = text
+    for name, value in values.items():
+        variant = _variable_pattern(name).sub(lambda _match, value=value: value, variant)
+    if variant != text and variant not in variants:
+        variants.append(variant)
+
+
+def _variable_pattern(name):
+    return re.compile(rf"\$(?:\{{=?{name}\}}|{name}(?![A-Za-z0-9_]))")
+
+
+def _is_plain(value):
+    return "$" not in value and "`" not in value
+
+
+def _last_values(pairs):
+    """{name: value} with each name's last assigned value, a value built from other variables (`b=$a`) resolved."""
+    values = dict(pairs)
+    for _round in range(4):
+        for name, value in values.items():
+            for other, other_value in values.items():
+                if other != name and _is_plain(other_value):
+                    value = _variable_pattern(other).sub(lambda _match, v=other_value: v, value)
+            values[name] = value
+    return {name: value for name, value in values.items() if _is_plain(value)}
+
+
 def _assigned_values(calls):
-    """(name, value) for every plain value any call assigns, at any depth; an array `(a b)` reads as `a b`."""
+    """(name, value) for every value any call assigns, at any depth, in order; an array `(a b)` reads as `a b`."""
     pairs = []
     for call in calls:
         assigned = list(call.assignments)
@@ -161,11 +202,22 @@ def _assigned_values(calls):
         for name, value in assigned:
             if value.startswith("(") and value.endswith(")"):
                 value = value[1:-1]
-            if "$" in value or "`" in value or not re.match(r"^[A-Za-z_]\w*$", name):
-                continue
-            if (name, value) not in pairs:
+            if re.match(r"^[A-Za-z_]\w*$", name) and (name, value) not in pairs:
                 pairs.append((name, value))
     return pairs
+
+
+def _unresolved_program(call, calls):
+    """True when the program a call runs comes from a variable the command gives no plain value (`$EDITOR`, `$1`,
+    `${c:-x}`, a `for` or `read` variable), so no reading shows what it runs."""
+    if call.handed_by == "$" or not call.argv or not re.search(r"[$`]", call.argv[0]):
+        return False
+    assigned = {name for name, value in _assigned_values(calls)}
+    words = re.fullmatch(r"(?:\$(?:\{=?([A-Za-z_]\w*)\}|([A-Za-z_]\w*)))+", call.argv[0])
+    if words is None:
+        return True
+    names = re.findall(r"\$\{?=?([A-Za-z_]\w*)", call.argv[0])
+    return any(name not in assigned for name in names)
 
 
 class _CallReader:
@@ -237,7 +289,7 @@ def _known_at(known, offset):
 
 
 def _expand_known(word, known):
-    return VARIABLE.sub(lambda match: known.get(match.group(1) or match.group(2), match.group(0)), word)
+    return KNOWN_VARIABLE.sub(lambda match: known.get(match.group(1) or match.group(2), match.group(0)), word)
 
 
 def _unread_parts(parsed):
