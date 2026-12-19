@@ -212,41 +212,27 @@ def _load_stop_text(repo, folder, stop_path, origin):
     return text, top
 
 
-def relay_bounced_stop(repo, folder, previous_stop, stamp, origin):
-    """Relay a stop that was bounced and then moved aside by the resume's phase_start (stop.md) or review_launch
-    (review-stop.md), which wrote no new stop. The user still gets the unreviewed note when the tree is still edited.
-    Only a stop.md origin gets the resume path and the session record, as in the main path."""
-    text, top = _load_stop_text(repo, folder, previous_stop, origin)
-    script_utils.write_text_atomically(folder / RELAYED_FILE, stamp + "\n")
-    if top is not None:
-        code_stop_record.record_stop(os.environ.get("CLAUDE_CODE_SESSION_ID"), folder, top, go_on_line(text))
-    return user_text_reply(repo, text, add_unreviewed_note=True)
-
-
 def relay(repo):
     """(exit code, text) for the newest stop file of the run folder of `repo`."""
     folder = code_wait.phase_dir(repo)
     stop = newest_stop(folder)
     if stop is None:
         return 1, f"code_relay: no stop file in {folder}. {NO_STOP_RULE}"
-    if stop.name in MOVED_ASIDE_STOPS:
-        origin, mover = MOVED_ASIDE_STOPS[stop.name]
-        bounced_stamp = f"{origin} {stop.stat().st_mtime_ns}"
-        if is_stamped(folder / BOUNCED_FILE, bounced_stamp) and not is_stamped(folder / RELAYED_FILE, bounced_stamp):
-            return relay_bounced_stop(repo, folder, stop, bounced_stamp, origin)
-        return 1, (f"code_relay: {stop} is the stop {mover} moved aside, so this run wrote no new stop. {NO_STOP_RULE}")
-
-    stamp = f"{stop.name} {stop.stat().st_mtime_ns}"
+    origin, mover = MOVED_ASIDE_STOPS.get(stop.name, (stop.name, None))
+    stamp = f"{origin} {stop.stat().st_mtime_ns}"
     relayed = folder / RELAYED_FILE
-    if is_stamped(relayed, stamp):
-        return 1, f"code_relay: {stop} was relayed already, so this run wrote no new stop. {NO_STOP_RULE}"
-
-    text, top = _load_stop_text(repo, folder, stop, stop.name)
-    go_on = go_on_line(text)
-    waits = go_on is not None
     bounced = folder / BOUNCED_FILE
     already_bounced = is_stamped(bounced, stamp)
-    if stop.name == STOP_FILE and not already_bounced:
+    already_relayed = is_stamped(relayed, stamp)
+    if mover and (not already_bounced or already_relayed):
+        return 1, f"code_relay: {stop} is the stop {mover} moved aside, so this run wrote no new stop. {NO_STOP_RULE}"
+    if already_relayed:
+        return 1, f"code_relay: {stop} was relayed already, so this run wrote no new stop. {NO_STOP_RULE}"
+
+    text, top = _load_stop_text(repo, folder, stop, origin)
+    go_on = go_on_line(text)
+    waits = go_on is not None
+    if origin == STOP_FILE and not already_bounced:
         marker = stop_older_than_phase_start(folder, stop)
         if marker is not None:
             return 1, (

@@ -26,6 +26,7 @@ import json
 import pathlib
 import re
 import sys
+from dataclasses import dataclass, field
 from typing import NamedTuple
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
@@ -71,29 +72,19 @@ class Call(NamedTuple):
     is_call: bool
 
 
-class LiveRow(NamedTuple):
-    """One transcript call: its Call, stamped at the request's end, and the second the request started."""
-
-    call: Call
-    start_seconds: float
-
-
-class TranscriptCall(NamedTuple):
-    """One assistant call from a transcript, with its message id, source file, transcript row numbers and tool ids."""
-
+@dataclass
+class TranscriptCall:
     message_id: str
     file: pathlib.Path
-    row: LiveRow
-    rows: frozenset
-    tool_ids: frozenset
+    call: Call
+    start_seconds: float
+    rows: set[int] = field(default_factory=set)
+    tool_ids: set[str] = field(default_factory=set)
 
 
 class LiveRead(NamedTuple):
-    """The LiveRows of a session, the seconds of each compaction, and the indexed TranscriptCall records."""
-
-    rows: list
+    rows: list[TranscriptCall]
     compactions: list
-    transcript_calls: tuple = ()
 
 
 class Price(NamedTuple):
@@ -269,19 +260,19 @@ def assistant_call(row, seconds, where):
     return message_id, Call(0, seconds, model, tokens[0] + tokens[1], tokens[2], tokens[3], True)
 
 
-def _record_tool_links(kind, row, number, message_id, tool_owner, call_rows, call_tools):
+def _record_tool_links(kind, row, number, entry, tool_owner):
     """Link assistant tool_use ids and user tool_result rows back to their assistant message id."""
-    if kind == "assistant" and message_id is not None:
+    if kind == "assistant" and entry is not None:
         for block in script_utils.record_blocks(row, "tool_use"):
             tool_id = block.get("id")
             if isinstance(tool_id, str):
-                call_tools[message_id].add(tool_id)
-                tool_owner[tool_id] = message_id
+                entry.tool_ids.add(tool_id)
+                tool_owner[tool_id] = entry
     elif kind == "user":
         for block in script_utils.record_blocks(row, "tool_result"):
             owner = tool_owner.get(block.get("tool_use_id"))
             if owner is not None:
-                call_rows[owner].add(number)
+                owner.rows.add(number)
 
 
 def _agy_assistant_call(row, seconds, number, file):
@@ -299,41 +290,41 @@ def _agy_assistant_call(row, seconds, number, file):
     return f"agy-{file}-step-{step}", Call(0, seconds, model, fresh, cached, output, True)
 
 
-def _record_call(made, seconds, previous_seconds, file, number, starts, calls, call_file, call_rows):
-    """Store one parsed assistant call into the per-message maps and return its message_id."""
+def _record_call(made, previous_seconds, file, number, calls):
+    """The first row owns position and start time; the last supplies usage and end time."""
     message_id, call = made
-    start = seconds if previous_seconds is None else min(previous_seconds, seconds)
-    starts.setdefault(message_id, start)
-    calls[message_id] = call
-    call_file.setdefault(message_id, file)
-    call_rows[message_id].add(number)
-    return message_id
+    entry = calls.get(message_id)
+    if entry is None:
+        start = call.seconds if previous_seconds is None else min(previous_seconds, call.seconds)
+        entry = TranscriptCall(message_id, file, call._replace(index=len(calls) + 1), start)
+        calls[message_id] = entry
+    else:
+        entry.call = call._replace(index=entry.call.index)
+    entry.rows.add(number)
+    return entry
 
 
 def _max_seconds(previous_seconds, seconds):
     return seconds if previous_seconds is None else max(previous_seconds, seconds)
 
 
-def _handle_agy_row(
-    kind, row, seconds, previous_seconds, file, number, last_agy_message_id, starts, calls, call_file, call_rows
-):
-    """Process one agy conversation row and return the updated `last_agy_message_id`."""
+def _handle_agy_row(kind, row, seconds, previous_seconds, file, number, last_call, calls):
     if kind == "PLANNER_RESPONSE":
         made = _agy_assistant_call(row, seconds, number, file)
         if made is not None:
-            return _record_call(made, seconds, previous_seconds, file, number, starts, calls, call_file, call_rows)
-        return last_agy_message_id
-    if kind == "GENERIC" and last_agy_message_id is not None:
-        call_rows[last_agy_message_id].add(number)
-        return last_agy_message_id
+            return _record_call(made, previous_seconds, file, number, calls)
+        return last_call
+    if kind == "GENERIC" and last_call is not None:
+        last_call.rows.add(number)
+        return last_call
     return None
 
 
-def _read_transcript_file(file, starts, calls, call_file, call_rows, call_tools, compactions):
-    """Parse one transcript file into the shared per-message maps and `compactions` list."""
+def _read_transcript_file(file, calls, compactions):
+    """Collect calls by message ID across files, but resolve tool references within each file."""
     previous_seconds = None
     tool_owner = {}
-    last_agy_message_id = None
+    last_agy_call = None
     try:
         file_rows = transcript_lines.strict_rows(file)
     except transcript_lines.TranscriptReadError as error:
@@ -345,65 +336,31 @@ def _read_transcript_file(file, starts, calls, call_file, call_rows, call_tools,
             compactions.append(row_seconds(row, where))
         if kind == "CHECKPOINT":
             compactions.append(row_seconds(row, where))
-            last_agy_message_id = None
+            last_agy_call = None
             continue
         if kind in ("USER_INPUT", "PLANNER_RESPONSE", "GENERIC"):
             seconds = row_seconds(row, where)
-            last_agy_message_id = _handle_agy_row(
-                kind,
-                row,
-                seconds,
-                previous_seconds,
-                file,
-                number,
-                last_agy_message_id,
-                starts,
-                calls,
-                call_file,
-                call_rows,
-            )
+            last_agy_call = _handle_agy_row(kind, row, seconds, previous_seconds, file, number, last_agy_call, calls)
             previous_seconds = _max_seconds(previous_seconds, seconds)
             continue
         if kind not in script_utils.CONVERSATION_RECORD_TYPES:
             continue
         seconds = row_seconds(row, where)
         made = assistant_call(row, seconds, where) if kind == "assistant" else None
-        message_id = (
-            _record_call(made, seconds, previous_seconds, file, number, starts, calls, call_file, call_rows)
-            if made is not None
-            else None
-        )
-        _record_tool_links(kind, row, number, message_id, tool_owner, call_rows, call_tools)
+        entry = _record_call(made, previous_seconds, file, number, calls) if made is not None else None
+        _record_tool_links(kind, row, number, entry, tool_owner)
         previous_seconds = _max_seconds(previous_seconds, seconds)
 
 
 def read_transcripts(files):
-    """The LiveRow list of the calls in the transcript files, each message id once with the tokens of its last row,
+    """The list of the calls in the transcript files, each message id once with the tokens of its last row,
     and the seconds of every compaction. A call starts at the latest time of any earlier user or assistant row of its
     file, or at its own time when there is none or that time is later."""
-    starts = {}
     calls = {}
-    call_file = {}
-    call_rows = collections.defaultdict(set)
-    call_tools = collections.defaultdict(set)
     compactions = []
     for file in files:
-        _read_transcript_file(file, starts, calls, call_file, call_rows, call_tools, compactions)
-    rows = []
-    indexed = []
-    for number, (message_id, call) in enumerate(calls.items(), start=1):
-        live_row = LiveRow(call._replace(index=number), starts[message_id])
-        rows.append(live_row)
-        indexed.append(
-            TranscriptCall(
-                message_id,
-                call_file[message_id],
-                live_row,
-                frozenset(call_rows[message_id]),
-                frozenset(call_tools[message_id]),
-            )
-        )
-    return LiveRead(rows, compactions, tuple(indexed))
+        _read_transcript_file(file, calls, compactions)
+    return LiveRead(list(calls.values()), compactions)
 
 
 def read_session(session):
@@ -494,7 +451,7 @@ def calls_selection(session, row_specs, call_specs, file_filter):
     read = read_transcripts(files)
     if row_specs:
         wanted_rows, labels = parse_row_specs(row_specs)
-        matched = [tc for tc in read.transcript_calls if tc.rows & wanted_rows]
+        matched = [tc for tc in read.rows if tc.rows & wanted_rows]
         if not matched:
             raise StopError(f"no transcript calls match rows {', '.join(labels)} in session {session}")
         matched_files = sorted({tc.file.name for tc in matched})
@@ -509,7 +466,7 @@ def calls_selection(session, row_specs, call_specs, file_filter):
         if not wanted_ids:
             raise StopError("--call needs at least one message id or tool_use id")
         wanted_set = set(wanted_ids)
-        matched = [tc for tc in read.transcript_calls if tc.message_id in wanted_set or (tc.tool_ids & wanted_set)]
+        matched = [tc for tc in read.rows if tc.message_id in wanted_set or (tc.tool_ids & wanted_set)]
         found_ids = set()
         for tc in matched:
             found_ids.add(tc.message_id)
@@ -518,10 +475,10 @@ def calls_selection(session, row_specs, call_specs, file_filter):
         if missing:
             raise StopError(f"call ids not found in session {session}: {', '.join(missing)}")
         label = "calls " + ", ".join(wanted_ids)
-    spans = [(tc.row.start_seconds, tc.row.call.seconds) for tc in matched]
+    spans = [(tc.start_seconds, tc.call.seconds) for tc in matched]
     merged = merged_ranges(spans)
     span_seconds = sum(max(0.0, end - start) for start, end in merged)
-    return Selection([tc.row.call for tc in matched], label, span_seconds)
+    return Selection([tc.call for tc in matched], label, span_seconds)
 
 
 def export_selection(export, range_texts):

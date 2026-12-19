@@ -143,12 +143,6 @@ class DenyError(Exception):
     pass
 
 
-class ExitError(Exception):
-    def __init__(self, rc=0):
-        Exception.__init__(self)
-        self.rc = rc
-
-
 def touch(path):
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT, 0o666)
     os.close(descriptor)
@@ -366,7 +360,7 @@ def record_runs(checks, parsed, succeeded, state_dir, has_formatter, failure_tex
             script_utils.write_text_atomically(check.run_file, "\n".join(record))
             touch_after(check.run_file, state_dir + "/edits")
         except OSError:
-            raise ExitError(0) from None
+            return
 
 
 def changed_since_run(cwd, run_file):
@@ -473,17 +467,6 @@ def run_file_for(state_dir, key, agent_id):
         return state_dir + "/run-" + key
     agent_digest = hashlib.sha256(agent_id.encode("utf-8", "surrogateescape")).hexdigest()
     return state_dir + "/run-" + key + "-" + agent_digest[:16]
-
-
-def parse_run_payload(raw, state):
-    if raw.strip() == "":
-        return EMPTY_INPUT
-    try:
-        root_json = json.loads(raw)
-        state["tool"] = jq_field(root_json, "tool_name")
-        return root_json
-    except (ValueError, JqError):
-        raise ExitError(0) from None
 
 
 def should_skip_failure(root_json):
@@ -614,8 +597,11 @@ def check_pre_tool_use(command, cwd, checks, parsed, format_indexes, state_dir, 
 
 
 def run(raw, state):
-    root_json = parse_run_payload(raw, state)
-    tool = state["tool"]
+    try:
+        root_json = json.loads(raw) if raw.strip() else EMPTY_INPUT
+        tool = state["tool"] = jq_field(root_json, "tool_name")
+    except (ValueError, JqError):
+        return
     event = jq_field(root_json, "hook_event_name")
     state["event"] = event
     session = jq_field(root_json, "session_id", default="unknown")
@@ -628,7 +614,7 @@ def run(raw, state):
     try:
         os.makedirs(state_dir, exist_ok=True)
     except OSError:
-        raise ExitError(0) from None
+        return
     prune_old_state_tree(root)
 
     if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
@@ -670,8 +656,6 @@ def main():
         run(sys.stdin.buffer.read().decode("utf-8", "replace"), state)
     except DenyError as denied:
         hook_input.emit_decision("deny", str(denied))
-    except ExitError as done:
-        return done.rc
     except JqError as error:
         internal = error.rc
     except Exception as error:

@@ -19,6 +19,7 @@ RUFF_CHECK_HOOK_IDS = (RUFF_HOOK_ID, RUFF_CHECK_HOOK_ID)
 RUFF_HOOK_IDS = (*RUFF_CHECK_HOOK_IDS, RUFF_FORMAT_HOOK_ID)
 PRE_COMMIT_CONFIG = ".pre-commit-config.yaml"
 INSTALL_PYTHON_LINE = re.compile(r"^[ \t]*INSTALL_PYTHON=(.+?)[ \t]*$", re.MULTILINE)
+RUFF_REPOS = {"https://github.com/astral-sh/ruff-pre-commit", "https://github.com/charliermarsh/ruff-pre-commit"}
 PRE_COMMIT_REPO_LINE = re.compile(r"^[ \t]*-[ \t]+repo:[ \t]*(.*)$")
 _RUFF_HOOK_ID_ALTERNATION = "|".join(re.escape(hook_id) for hook_id in RUFF_HOOK_IDS)
 PRE_COMMIT_RUFF_HOOK = re.compile(
@@ -60,6 +61,11 @@ class RuffHook:
         return not self.excludes(path)
 
 
+def repo_url(line):
+    match = PRE_COMMIT_REPO_LINE.fullmatch(line)
+    return strip_yaml_scalar(match[1]).rstrip("/").removesuffix(".git") if match else None
+
+
 class PreCommitConfig:
     """What the repo's .pre-commit-config.yaml says about ruff and about files no hook reads: its full text, its
     ruff hooks, and its top-level `exclude:` regex (None: no file)."""
@@ -72,15 +78,33 @@ class PreCommitConfig:
     def hook_ids(self):
         return {hook.hook_id for hook in self.ruff_hooks}
 
+    def is_ruff_only(self):
+        if not self.ruff_hooks:
+            return False
+        saw_repo = False
+        for raw in self.text.splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or line in {"repos:", "hooks:"}:
+                continue
+            url = repo_url(raw)
+            if url is not None:
+                if url not in RUFF_REPOS:
+                    return False
+                saw_repo = True
+            elif line.startswith("files:") and files_value(raw) is not None:
+                continue
+            elif not (line.startswith("rev: ") or PRE_COMMIT_RUFF_HOOK.fullmatch(raw)):
+                return False
+        return saw_repo
+
     def ruff_revisions(self):
         """The revs of ruff-pre-commit entries, without a release tag's `v`. Keep opaque revs: a commit hash
         cannot be matched by version, but it is not permission to use an arbitrary release."""
         revisions = set()
         in_ruff = False
         for line in self.text.splitlines():
-            repo = PRE_COMMIT_REPO_LINE.match(line)
-            if repo:
-                name = strip_yaml_scalar(repo[1]).rstrip("/").removesuffix(".git")
+            name = repo_url(line)
+            if name is not None:
                 in_ruff = name.endswith("/ruff-pre-commit")
             elif in_ruff and line.lstrip().startswith("rev:"):
                 revisions.add(strip_yaml_scalar(line.partition(":")[2]).removeprefix("v"))
