@@ -1,5 +1,6 @@
 """Checks for directory_emptying_deletes.py: which directories a command's plain `rm` calls would empty."""
 
+import json
 import os
 import pathlib
 import shutil
@@ -215,12 +216,22 @@ class EmptiedDirectoriesTest(unittest.TestCase):
         self.assertEqual(self.emptied("rm s/a\\ b s/c"), [])
 
     def test_every_safe_folder_name_is_allowed_by_the_recursive_delete_gate(self):
-        gate_text = (toolkit_paths.SCRIPTS_DIR / "bash-safety-gate.sh").read_text()
-        allow_lines = [line for line in gate_text.splitlines() if "git(\\s+-C" in line and "node_modules" in line]
-        self.assertEqual(len(allow_lines), 1)
+        gate = toolkit_paths.SCRIPTS_DIR / "gates" / "bash_safety_gate.py"
         for name in directory_emptying_deletes.SAFE_FOLDER_NAMES:
             with self.subTest(name=name):
-                self.assertIn(name.replace(".", "\\."), allow_lines[0])
+                event = {"tool_name": "Bash", "tool_input": {"command": f"rm -rf {name}"}, "permission_mode": "default"}
+                with tempfile.TemporaryDirectory() as home:
+                    env = {**os.environ, "HOME": home}
+                    env.pop("CLAUDE_SKIP_HOOKS", None)
+                    done = subprocess.run(
+                        [sys.executable, str(gate)],
+                        input=json.dumps(event),
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                self.assertNotIn('"deny"', done.stdout)
                 self.make_folder(name, ("a", "b"))
                 self.assertEqual(self.emptied(f"rm {name}/a {name}/b"), [])
 
