@@ -8,6 +8,7 @@ seq: 1
 origin: "work-count"
 kind: "structured"
 components: ["skill/coder-core", "agent/coder"]
+asked: "2026-12-18T22:02-06:00: The user approved raising the coder-core word cap from 1310 to 1386 to fit this measured rule; a rule with measured lift raises the cap by its own size and every removal lowers it."
 evidence: ["rule-meter", "work-count"]
 watches: []
 proof: ["2026-12-18-a-coder-core-failure-branch-rule-lifts-sonnet-s"]
