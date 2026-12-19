@@ -17,7 +17,6 @@ The public CLI exposes them as follows:
   schema
 """
 
-import argparse
 import hashlib
 import json
 import os
@@ -612,16 +611,6 @@ def round_prior_findings(findings, round_num):
     return entries
 
 
-def read_skips(skips_path):
-    """{finding id: the coder's SKIPPED line} from the --skipped JSON file; {} with none given."""
-    if not skips_path:
-        return {}
-    with open(skips_path, encoding="utf-8") as handle:
-        payload = json.load(handle)
-    skips = payload.get("skipped") if isinstance(payload, dict) else None
-    return checked_skips(skips, f"{skips_path}: expected a JSON object with a 'skipped' object of finding id to reason")
-
-
 def checked_skips(skips, error):
     if not isinstance(skips, dict):
         raise ValueError(error)
@@ -766,86 +755,9 @@ def set_notes(state_path, notes):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    sub = parser.add_subparsers(dest="command", required=True)
+    import review_core_cli
 
-    p_start = sub.add_parser("start", help="initialize review state from git diff")
-    p_start.add_argument("--repo", default=".")
-    p_start.add_argument("--base", default="HEAD")
-    p_start.add_argument("--state", required=True)
-    p_start.add_argument("--check", default=None, help="optional repo test/lint check command")
-    p_start.add_argument("--notes", default=None, help="optional caller run notes passed to reviewers and fixers")
-    p_start.add_argument(
-        "--protected-files",
-        nargs="*",
-        default=(),
-        help="harness-supplied basenames or paths whose fix findings downgrade to ask",
-    )
-    p_start.add_argument("--max-rounds", type=int, default=DEFAULT_MAX_ROUNDS)
-    p_start.add_argument("--plan", default=None, help="repo-relative plan path: reviewers get its brief and rulings")
-    p_start.add_argument("--phase", default=None, help="the plan phase under review")
-    p_start.add_argument(
-        "--lane",
-        default=None,
-        choices=review_row_vocab.LANES,
-        help="the lane this loop's rows are written for; with --scope, opts the loop in to rows",
-    )
-    p_start.add_argument("--scope", default=None, choices=review_row_vocab.SCOPES, help="the scope of the rows")
-    p_start.add_argument(
-        "--seeded-findings-follow",
-        action="store_true",
-        help="a `record --seeded` follows: write no metrics row at an empty-diff start",
-    )
-    p_start.set_defaults(func=start_review_loop)
-
-    p_notes = sub.add_parser("set-notes", help="replace the run notes the reviewers and fixers read")
-    p_notes.add_argument("--state", required=True)
-    p_notes.add_argument("--notes", required=True)
-    p_notes.set_defaults(func=set_notes)
-
-    p_record = sub.add_parser("record", help="validate and record reviewer findings JSON")
-    p_record.add_argument("--state", required=True)
-    p_record.add_argument("--in", dest="input", required=True)
-    p_record.add_argument("--seeded", action="store_true", help="the findings came from outside the loop")
-    p_record.set_defaults(func=record_findings)
-
-    p_rule = sub.add_parser("rule", help="record accept/reject ruling on an ask finding")
-    p_rule.add_argument("--state", required=True)
-    p_rule.add_argument("--id", dest="finding_id", metavar="ID", required=True)
-    p_rule.add_argument("--ruling", required=True, choices=VALID_RULINGS)
-    p_rule.add_argument("--reason", default=None)
-    p_rule.add_argument("--ruled-by", default=RULED_BY_USER, choices=RULERS)
-    p_rule.set_defaults(func=rule_on_finding)
-
-    p_verify = sub.add_parser("verify", help="verify fix pass, run check command, advance round")
-    p_verify.add_argument("--state", required=True)
-    p_verify.add_argument("--skipped", default=None, help='JSON file: {"skipped": {finding id: coder\'s reason}}')
-    p_verify.set_defaults(func=verify)
-
-    p_final = sub.add_parser("check-final", help="run the final check a rule marked due, then clear the mark")
-    p_final.add_argument("--check", help="replace the check command of a scoped run on resume")
-    p_final.add_argument("--state", required=True)
-    p_final.set_defaults(func=check_final)
-
-    sub.add_parser("schema", help="print strict findings JSON Schema")
-
-    options = vars(parser.parse_args(argv))
-    if options.pop("command") == "schema":
-        print(json.dumps(FINDINGS_SCHEMA, indent=2))
-        return 0
-    operation = options.pop("func")
-    try:
-        if operation is record_findings:
-            with open(options.pop("input"), encoding="utf-8") as handle:
-                options["payload"] = json.load(handle)
-        elif operation is verify:
-            options["skipped"] = read_skips(options["skipped"])
-        status, response = operation(options.pop("state"), **options)
-    except (OSError, ValueError) as error:
-        print(error, file=sys.stderr)
-        return 2 if isinstance(error, StartError) else 1
-    print(json.dumps(response, indent=2))
-    return status
+    return review_core_cli.main(sys.modules[__name__], argv)
 
 
 if __name__ == "__main__":

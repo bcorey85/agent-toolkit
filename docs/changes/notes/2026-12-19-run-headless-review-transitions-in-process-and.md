@@ -19,6 +19,8 @@ queue: "806"
 
 Start or resume before dispatch. Pass findings and skips directly to the same operations as the CLI. Choose the response action once before writing rows and the checkpoint. Share the completion decision without giving a phase the direct wait's exemption from PID freshness.
 
+Keep review_core.py as the public command. Only command-line callers load review_core_cli.py to parse arguments, decode files and print results.
+
 ## Evidence
 
 Before the change, a seeded ask paused review_driver.py. Rejecting it with review_core.py rule left the check for --resume. The driver rebuilt CLI arguments and sent each operation through a new process. A phase without a result checked again while reporting failure.
