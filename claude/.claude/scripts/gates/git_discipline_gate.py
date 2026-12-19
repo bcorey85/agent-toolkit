@@ -398,8 +398,8 @@ def check_autostash(calls):
     raise DenyError(
         "[git-discipline-gate] git autostash is blocked: it runs a git stash, which every worktree "
         "shares and which resets staged files. Pass --no-autostash to the command, or do not set the "
-        f"autostash config. To pull right before a push, run `{push_command}`: it pulls with no stash, "
-        f"checks review credit and pushes. {MERGE_WITH_WORK_UNCOMMITTED}"
+        f"autostash config. To pull right before a push, run `{push_command}`: it pulls with no stash "
+        f"and pushes. {MERGE_WITH_WORK_UNCOMMITTED}"
     )
 
 

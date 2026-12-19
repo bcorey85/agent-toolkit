@@ -19,7 +19,7 @@ Run once from the repo being staged:
 node <skill-base-dir>/scripts/stage.mjs --run
 ```
 
-Add `--no-stage` when the argument `no-stage` was given. The call prints the finished `## Stage` report plus a `jump-queue` block.
+Add `--no-stage` when the argument `no-stage` was given or the user only asked what to read. The call prints the finished `## Stage` report plus a `jump-queue` block.
 
 The classifier is the single source of truth for tier + risk — never reclassify, promote to SAFE, or soften ESCALATE (disagreements go in the report). A non-zero exit means nothing was staged by this run: report the message and stop.
 

@@ -34,6 +34,7 @@ claude/.claude/skills/.trash/
 !claude/.claude/CLAUDE.md
 !claude/.claude/README.md
 !claude/.claude/orchestration.md
+!claude/.claude/display.md
 !claude/.claude/settings.json
 !claude/.claude/keybindings.json
 # Custom themes: only the authored dredge theme, not other local ones.
