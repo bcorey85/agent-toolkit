@@ -63,7 +63,6 @@ from full_check_base import (
     PASSED,
     SETUP_FAULT,
     SOURCE_DISCOVERED,
-    SUMMARY_SEPARATOR,
     TAIL_LINES,
     UNFILLED_LOG_NAME,
     UNVERIFIED,
@@ -71,15 +70,21 @@ from full_check_base import (
     changed_paths_since,
     configured_check_command,
     declared_missing_modules,
+    empty_details,
     existed_at_base,
     failing_step_lines,
-    fault_note,
     full_suite_runs_in_ci,
-    is_environment_gap_result,
     is_setup_fault_result,
     not_run_wrong_part_result,
+    print_result,
     pyproject_names,  # noqa: F401
     resolved_check,
+)
+from full_check_base import (
+    fault_note as fault_note,
+)
+from full_check_base import (
+    is_unverified as is_unverified,
 )
 from full_check_targeted import targeted_setup_failed  # noqa: F401
 from test_run_output import MAX_RUNNER_SUMMARIES, passed_test_count, runner_summaries
@@ -132,10 +137,6 @@ def run_check_command_retrying_collision(repo, check_command, log, timeout, env,
 
     collision_retry.wait_out_collision()
     return run_check_command(repo, check_command, log, retry_timeout, env, on_start)
-
-
-def empty_details():
-    return {"summaries": [], **{kind: [] for kind in CHANGE_KINDS}}
 
 
 def record_changes(details, before, log):
@@ -458,21 +459,6 @@ def is_failure(result):
     return result.startswith("failed")
 
 
-def is_unverified(result):
-    return result.startswith("unverified")
-
-
-def summary_text(result, summaries):
-    """The summary line's text for a passed or unverified result: the runner's summary lines joined, or `not found`
-    when there are none. An environment gap carries the summary lines of the parts that did run, and none when no part
-    printed one. None for any other result, which carries no summary."""
-    if is_environment_gap_result(result):
-        return SUMMARY_SEPARATOR.join(summaries) or None
-    if result != PASSED and not is_unverified(result):
-        return None
-    return SUMMARY_SEPARATOR.join(summaries) or "not found"
-
-
 def phase_check(repo, check_command, plan, phase, base=None):
     """(the command the phase's full check runs, None when the phase's Expected red lines leave out all of it; the
     Expected red entries left out). `plan` is the plan path, relative to the repo or absolute. With no plan or phase
@@ -521,30 +507,6 @@ def checked_tree_fingerprint(repo, log):
         return None
 
 
-def print_result(result, details, left_out, tree=None, command=None, *, label="full check"):
-    """The result lines: the result, the tree the check covered, the command run, each Expected red entry left out,
-    the summary and the files the check touched."""
-    print(f"{label}: {result}")
-    if details.get("base_failure"):
-        print(f"pre-existing failure: {details['base_failure']['commit']}")
-    if tree:
-        print(f"tree: {tree}")
-    print(f"command: {command or 'none'}")
-    if fault_note(result):
-        print(f"note: {fault_note(result)}")
-    for entry in left_out:
-        print("expected red: " + expected_red.entry_text(entry))
-    summary = summary_text(result, details["summaries"])
-    if summary is not None:
-        print("summary: " + summary)
-    if details["changed"]:
-        print("changed by the check: " + ", ".join(details["changed"]))
-    if details["rewrote_edited"]:
-        print("rewrote edited files: " + ", ".join(details["rewrote_edited"]))
-    if details["created"]:
-        print("created by the check: " + ", ".join(details["created"]))
-
-
 def main(argv, source=suites_on_github.DEFAULT_SOURCE):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("repo")
@@ -568,9 +530,7 @@ def main(argv, source=suites_on_github.DEFAULT_SOURCE):
     if args.targeted:
         if args.ci_gate or separator < len(argv):
             parser.error("--targeted does not take a CI gate or a handed command")
-        return full_check_targeted.run_targeted(
-            args, parser, source, run_fn=run, print_result_fn=print_result, empty_details_fn=empty_details
-        )
+        return full_check_targeted.run_targeted(args, parser, source, run_fn=run)
 
     declared = configured_check_command(args.repo, args.base)
     command_words = argv[separator + 1 :]

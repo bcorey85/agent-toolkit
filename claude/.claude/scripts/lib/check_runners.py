@@ -55,7 +55,6 @@ CHECK_RUN_PREFIXES = [
         "vitest",
         "jest",
         "pytest",
-        "python -m pytest",
         "npm run lint",
         "yarn lint",
         "yarn run lint",
@@ -66,8 +65,6 @@ CHECK_RUN_PREFIXES = [
         "ruff check",
     )
 ]
-# These are the only prefixes after which naming a test root folder is no scope.
-PYTEST_RUN_PREFIXES = [["pytest"], ["python", *PYTEST_MODULE_WORDS]]
 UNITTEST_PREFIX = ["python", "-m", "unittest"]
 UNITTEST_NAME_FILTER_OPTIONS = ("-k",)
 UNITTEST_PATTERN_OPTIONS = ("-p", "--pattern")
@@ -164,8 +161,9 @@ MAX_MAKE_DEPTH = 5
 CHANGED_FILES_FLAGS = ("--changed", "--onlyChanged")
 WHOLE_PACKAGE_PATHS = {".", "./"}
 
-# What runs tests. A word that is one of these runs tests wherever it stands in a step.
-TEST_RUNNER_WORDS = ("pytest", "vitest", "jest", "mocha")
+# The memory cap and check detection count even a runner word in argument position.
+JS_RUNNER_WORDS = ("vitest", "jest", "mocha")
+TEST_RUNNER_WORDS = ("pytest", *JS_RUNNER_WORDS)
 # A repo's own runner script, which takes the names of the test files to run (`python3 tests/parallel_tests.py x.py`).
 TEST_RUNNER_SCRIPT = "parallel_tests.py"
 # The wide text reading of a test runner: a runner word, `cargo test`, `go test`, `bun test`, or a package manager
@@ -193,7 +191,7 @@ DJANGO_TEST_RUN = re.compile(r"\bmanage\.py\s+test\b")
 # The runner families a test command can run, read from its text.
 RUNNER_FAMILY_PATTERNS = {
     "js": re.compile(r"\b(?:vitest|jest|mocha)\b|\b(?:npm|pnpm|yarn|bun|npx)\b.*\btest\b"),
-    "python": re.compile(rf"\bpytest\b|{DJANGO_TEST_RUN.pattern}"),
+    "python": DJANGO_TEST_RUN,
     "cargo": re.compile(r"\bcargo\s+(?:test|nextest)\b"),
 }
 
@@ -233,14 +231,14 @@ CARGO_CRATE_VALUE_FLAGS = {"-p", "--package", "--exclude"}
 CARGO_CRATE_WIDE_FLAGS = CARGO_CRATE_VALUE_FLAGS | {"--tests", "--bins", "--benches", "--examples", "--ignored"}
 
 
-def step_runs_tests(words):
+def step_runs_tests(words, runner_words=TEST_RUNNER_WORDS):
     # True when one step (assignments already removed) runs tests, by a runner word, a `-m unittest` module run or a
     # script runner's test word.
     if not words or words[0] in NON_TEST_PROGRAMS:
         return False
 
     return (
-        any(word in TEST_RUNNER_WORDS for word in words)
+        any(word in runner_words for word in words)
         or contains_word_run(words, UNITTEST_MODULE_WORDS)
         or step_runs_test_script(words)
         or step_runs_test_runner_script(words)
@@ -383,12 +381,6 @@ def names_test_runner(command):
 def names_django_test_run(command):
     # True when the command text names `manage.py test`, a command that only names it included.
     return bool(DJANGO_TEST_RUN.search(command))
-
-
-def runner_family(command):
-    # The runner families the command runs, as a set of "js", "python" and "cargo", read from its text. Empty when it
-    # names none of them, such as `make test-consistency` or `just test`.
-    return {family for family, runs_family in RUNNER_FAMILY_PATTERNS.items() if runs_family.search(command)}
 
 
 def cargo_test_arguments(words):

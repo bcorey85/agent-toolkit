@@ -1,4 +1,4 @@
-"""Base constants, check-command discovery, and command resolution helpers for review/full_check.py."""
+"""Shared result reporting, constants and command resolution for review/full_check.py."""
 
 import collections
 import configparser
@@ -10,12 +10,14 @@ import sys
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib", "../code")]
 
 import check_parts
+import expected_red
 import full_check_receipt
 import local_check
 import script_utils
 from ansi_text import strip_ansi
 from check_output import FAILING_TEST_LINE
 from toml_file import read_toml
+from worktree_snapshot import CHANGE_KINDS
 
 # The marker line in any of its markdown forms: bare, a list item, a heading, bold or in backticks, in any case.
 FULL_SUITE_IN_CI_LINE = re.compile(r"^\s*(?:[-*]\s+)?(?:#{1,6}\s+)?[*`]*full suite[*`]*:[*`]*\s*[*`]*ci[*`]*\s*$", re.I)
@@ -91,6 +93,49 @@ def fault_note(result):
             "Update the Quality check entry or run its tests directly."
         )
     return FAULT_NOTES.get(result, "")
+
+
+def empty_details():
+    return {"summaries": [], **{kind: [] for kind in CHANGE_KINDS}}
+
+
+def is_unverified(result):
+    return result.startswith("unverified")
+
+
+def summary_text(result, summaries):
+    """The summary line's text for a passed or unverified result: the runner's summary lines joined, or `not found`
+    when there are none. An environment gap carries the summary lines of the parts that did run, and none when no part
+    printed one. None for any other result, which carries no summary."""
+    if is_environment_gap_result(result):
+        return SUMMARY_SEPARATOR.join(summaries) or None
+    if result != PASSED and not is_unverified(result):
+        return None
+    return SUMMARY_SEPARATOR.join(summaries) or "not found"
+
+
+def print_result(result, details, left_out, tree=None, command=None, *, label="full check"):
+    """The result lines: the result, the tree the check covered, the command run, each Expected red entry left out,
+    the summary and the files the check touched."""
+    print(f"{label}: {result}")
+    if details.get("base_failure"):
+        print(f"pre-existing failure: {details['base_failure']['commit']}")
+    if tree:
+        print(f"tree: {tree}")
+    print(f"command: {command or 'none'}")
+    if fault_note(result):
+        print(f"note: {fault_note(result)}")
+    for entry in left_out:
+        print("expected red: " + expected_red.entry_text(entry))
+    summary = summary_text(result, details["summaries"])
+    if summary is not None:
+        print("summary: " + summary)
+    if details["changed"]:
+        print("changed by the check: " + ", ".join(details["changed"]))
+    if details["rewrote_edited"]:
+        print("rewrote edited files: " + ", ".join(details["rewrote_edited"]))
+    if details["created"]:
+        print("created by the check: " + ", ".join(details["created"]))
 
 
 # Where the command came from, kept in the receipt's started row.
