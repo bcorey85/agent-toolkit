@@ -73,14 +73,18 @@ from full_check_base import (
     empty_details,
     existed_at_base,
     failing_step_lines,
-    fault_note,  # noqa: F401
     full_suite_runs_in_ci,
     is_setup_fault_result,
-    is_unverified,  # noqa: F401
     not_run_wrong_part_result,
     print_result,
     pyproject_names,  # noqa: F401
     resolved_check,
+)
+from full_check_base import (
+    fault_note as fault_note,
+)
+from full_check_base import (
+    is_unverified as is_unverified,
 )
 from full_check_targeted import targeted_setup_failed  # noqa: F401
 from test_run_output import MAX_RUNNER_SUMMARIES, passed_test_count, runner_summaries

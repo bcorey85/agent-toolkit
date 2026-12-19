@@ -253,8 +253,9 @@ def _run_pre_commit_fallback(repo, changed_paths, left_out, output):
 
 
 def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn):
-    """Judge each command separately under one deadline and keep a single combined log. A failing unittest-format step
-    whose every failure block also fails the same way on the base commit is excused and recorded on the evidence."""
+    """Check the deadline before each step and give executable steps the remaining time. Base comparisons and
+    fallback lint use separate timeouts. Keep one log and judge commands separately, excusing a unittest-format
+    failure only if every failure block also fails the same way on the base commit."""
     deadline = time.monotonic() + args.timeout
     log = pathlib.Path(args.log).resolve()
     log.parent.mkdir(parents=True, exist_ok=True)

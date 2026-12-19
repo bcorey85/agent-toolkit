@@ -11,13 +11,13 @@ components: ["script/gate-commands", "script/check-scope", "script/launched-comm
 evidence: ["gate_commands.py phase.txt 1", "full_check.py --targeted"]
 watches: []
 test: ""
-asked: "2026-12-19: The user selected both the pytest invocation fix and the shared targeted execution path from the audit. Review policy and skip rules stay unchanged."
+asked: "2026-12-19: The user selected both the pytest invocation fix and the shared targeted execution path from the audit. Review policy and CI deferral settings stay unchanged."
 queue: "805"
 ---
 
 ## Change
 
-Use the invoked program or Python module in each shell step to decide whether a phase runs pytest. Reuse the prefix only when no earlier step is needed. Recognize `pdm run` alongside the other Python launchers.
+Use the invoked program or Python module in each shell step to decide whether a phase runs pytest. Reuse a prefix only from the first program step; earlier shell declarations are not replayed. Recognize `systemd-run`, `uv --project . run` and `pdm run`. Eligible wrapped checks now follow the same local-run rules as unwrapped checks. Recognize `coverage run -m pytest` without using coverage to launch Ruff.
 
 Run the final pre-commit command in the same loop as the changed-path checks, with the same deadline, combined log and result reporting. Restore hook edits even on error. Only ordinary checks can earn test credit or compare failures with the base commit.
 

@@ -9,7 +9,7 @@ RUNNER_VALUE_FLAGS reads none, not whole. A make target or a docker exec or run 
 runs (make is read from the Makefile text; a NAME=value argument, a missing Makefile or a missing target makes the
 scope "unresolved", which the coder gate refuses; make -n, -q, -t or -h runs no
 recipe line except one marked `+` or one that names `$(MAKE)`, which is not judged). Runner wrappers (poetry,
-pipenv or uv run, env, timeout and the like) are peeled first, so the command they run is the one judged."""
+pdm, pipenv or uv run, env, timeout and the like) are peeled first, so the command they run is the one judged."""
 
 import os
 import pathlib
@@ -80,11 +80,20 @@ from check_runners import (  # noqa: F401  (re-exported: callers import these fr
     without_crate_wide_flags,
 )
 from command_words import (
+    command_options,
+    is_short_cluster,
     options_before_separator,
     without_assignments,
     without_flag_values,
+    word_set,
 )
-from launched_command import command_after_wrappers, docker_forwarded_variables, docker_set_variables, unwrap_docker
+from launched_command import (
+    command_after_wrappers,
+    docker_forwarded_variables,
+    docker_set_variables,
+    program_words,
+    unwrap_docker,
+)
 
 
 def matches_prefix(words, prefix):
@@ -103,6 +112,18 @@ def test_root_directories(repo_dir):
     return configured_test_roots(repo_dir)
 
 
+def check_program_words(words):
+    """Normalize pytest and Python invocations for the scope tables."""
+    pytest = pytest_invocation(words)
+    if pytest:
+        return pytest.words
+    if words and PYTHON_PROGRAM.fullmatch(os.path.basename(words[0])):
+        return ["python", *words[1:]]
+    if words and os.path.basename(words[0]) == "manage.py":
+        return ["python", *words]
+    return words
+
+
 def direct_check_scope(words, cwd=None):
     # "whole" for a build or a test or lint run with no path, test name, changed-files flag or exclude flag,
     # "targeted" for one with, "none" for any other command and for a whole run of a runner in RUNNER_VALUE_FLAGS.
@@ -115,12 +136,7 @@ def direct_check_scope(words, cwd=None):
         # A package manager's exec step runs the binary as `npx` would.
         words = ["npx", *exec_runner]
 
-    if words and PYTHON_PROGRAM.fullmatch(os.path.basename(words[0])):
-        module = pytest_index(words)
-        words = words[module:] if module is not None else ["python", *words[1:]]
-    elif words and os.path.basename(words[0]) == "manage.py":
-        words = ["python", *words]
-
+    words = check_program_words(words)
     if any(matches_prefix(words, prefix) for prefix in BUILD_PREFIXES):
         return "whole"
 
@@ -561,30 +577,52 @@ def runs_cargo_clippy(command):
     return False
 
 
-def pytest_index(words):
-    """Index of the pytest program or module in a step after peeling wrappers, not a mention in arguments."""
-    if words[:1] == ["pytest"]:
-        return 0
-    if words and PYTHON_PROGRAM.fullmatch(os.path.basename(words[0])):
+PytestInvocation = namedtuple("PytestInvocation", ["words", "prefix"])
+COVERAGE_RUN_VALUES = word_set(
+    "--concurrency --context --data-file --include --omit --save-signal --source --debug --rcfile"
+)
+
+
+def coverage_pytest(run):
+    """Coverage's -m is a switch. Only the first operand of `run` can be the selected module."""
+    options, start = command_options(run, COVERAGE_RUN_VALUES)
+    flags = [flag for flag, _ in options]
+    short = "".join(flag[1:] for flag in flags if is_short_cluster(flag))
+    if "--" in flags[:-1] or "-" in flags or "--help" in flags or "h" in short:
+        return None
+    if ("--module" in flags or "m" in short) and run[start : start + 1] == ["pytest"]:
+        return PytestInvocation(run[start:], None)
+    return None
+
+
+def pytest_invocation(words):
+    """Match bare `pytest` or a pytest module run by Python or `coverage run`.
+    Coverage can itself be a Python module, but is not a launcher for Ruff."""
+    called = program_words(words)
+    if called and PYTHON_PROGRAM.fullmatch(os.path.basename(called[0])):
         from inline_python_writes import module_position
 
-        module = module_position(words[1:])
-        if module is not None and words[module + 1] == "pytest":
-            return module + 1
+        module = module_position(called[1:])
+        if module is None:
+            return None
+        called = called[module + 1 :]
+    if called[:1] == ["pytest"]:
+        return PytestInvocation(called, words[: len(words) - len(called)])
+    if called[:2] == ["coverage", "run"]:
+        return coverage_pytest(called[1:])
     return None
 
 
 def listed_pytest(commands):
-    """Whether any step runs pytest, and the first prefix reusable without replaying a cd or other earlier step."""
+    """Whether any step runs pytest, and a prefix from a first program step. Declarations are not replayed."""
     found = False
     for command in commands:
         for index, words in enumerate(simple_command_words(command) or ()):
-            called = command_after_wrappers(words)
-            position = pytest_index(called)
-            if position is None:
+            invocation = pytest_invocation(words)
+            if not invocation:
                 continue
-            if index == 0:
-                return True, words[: len(words) - len(called) + position]
+            if index == 0 and invocation.prefix is not None:
+                return True, invocation.prefix
             found = True
     return found, None
 
@@ -601,12 +639,13 @@ def test_steps(command):
     return [
         words
         for words in step_words_after_wrappers(command)
-        if pytest_index(words) is not None or step_runs_tests(words, JS_RUNNER_WORDS)
+        if pytest_invocation(words) or step_runs_tests(words, JS_RUNNER_WORDS)
     ]
 
 
 def runs_tests(command):
-    """True when a step of the shell command runs tests: a pytest invocation, a `vitest`, `jest` or `mocha` word, or
+    """True for test steps: pytest, `-m unittest`, this repo's `parallel_tests.py` runner,
+    a `vitest`, `jest` or `mocha` word, or
     `test`, `nextest` or a script or target name that starts `test:` or `test-`, given to a script runner (`npm test`,
     `make test-unit`, `pnpm --filter api test`, `python manage.py test`, `cargo nextest run`). A search, a file
     check, a `cd`, a tool whose argument merely names a test folder, or a package-verb step whose `test-` word names

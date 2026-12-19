@@ -89,6 +89,43 @@ RUNNER_WRAPPERS = {
     "pdm": set(),
     "pipenv": {"--python", "--pypi-mirror"},
 }
+# Every systemd-run option that takes its value as the next word (`systemd-run --help`); the program starts after them.
+SYSTEMD_RUN_VALUE_OPTIONS = {
+    "-p",
+    "--property",
+    "-u",
+    "--unit",
+    "--slice",
+    "-E",
+    "--setenv",
+    "--description",
+    "--working-directory",
+    "--root-directory",
+    "--uid",
+    "--gid",
+    "--nice",
+    "-M",
+    "--machine",
+    "-H",
+    "--host",
+    "-C",
+    "--capsule",
+    "--service-type",
+    "--expand-environment",
+    "--output",
+    "--json",
+    "--job-mode",
+    "--background",
+    "--path-property",
+    "--socket-property",
+    "--on-active",
+    "--on-boot",
+    "--on-startup",
+    "--on-unit-active",
+    "--on-unit-inactive",
+    "--on-calendar",
+    "--timer-property",
+}
 # By interpreter family: the name pattern, the flags after which it runs no program from stdin or a script (a module,
 # a version, help), the options that take the next word as their value, the letters that end a short-flag cluster
 # whose next word is code (`-c`, `-Bc`, `-le`), the letters whose attached value ends the walk with no code
@@ -209,7 +246,7 @@ def interpreter_family(word):
 def command_after_wrappers(words, peel_containers=True):
     """The words of the command that a simple command finally runs, with the wrapper words, their flags and their
     values dropped: each WRAPPER_VALUE_OPTIONS word (env, sudo, timeout, setsid, detach, ...) with its flags and
-    values (but not `command -v`/`-V`, which is the command itself), NAME=value assignments, uv/poetry/pipenv run,
+    values (but not `command -v`/`-V`, which is the command itself), NAME=value assignments, uv/poetry/pdm/pipenv run,
     a leading group word (GROUP_WORDS) and, unless peel_containers is False, a docker exec or run call. Words that
     name no wrapper come back as they are; an empty list when the wrappers name no command."""
     word_lists = list(_peeled_word_lists(words, peel_containers))
@@ -256,9 +293,10 @@ def _peel_wrapper_once(words, peel_containers):
 
 def _peel_runner_wrapper(words, name):
     # The words after the runner's `run` and its options, or None for any other subcommand.
-    if len(words) < 2 or words[1] != "run":
+    verb = command_words.skip_options(words, 1, RUNNER_WRAPPERS[name])
+    if words[verb : verb + 1] != ["run"]:
         return None
-    command_start = command_words.skip_options(words, 2, RUNNER_WRAPPERS[name])
+    command_start = command_words.skip_options(words, verb + 1, RUNNER_WRAPPERS[name])
     return words[command_start:]
 
 
@@ -270,6 +308,33 @@ def _peel_option_wrapper(words, name):
     if name in WRAPPERS_WITH_A_LEADING_VALUE:
         return rest[1:]
     return rest
+
+
+def is_systemd_run(words):
+    """True when the step's program word is `systemd-run`, bare or by a path. False for no words."""
+    return bool(words) and os.path.basename(words[0]) == "systemd-run"
+
+
+def systemd_run_options_end(words):
+    """The index of the first word after the options of a `systemd-run` step."""
+    _options, index = command_words.command_options(words, SYSTEMD_RUN_VALUE_OPTIONS)
+    return index
+
+
+def program_after_systemd_run(words):
+    """The words of the program a `systemd-run` step runs, or the words unchanged for any other step."""
+    if not is_systemd_run(words):
+        return words
+
+    return words[systemd_run_options_end(words) :]
+
+
+def program_words(words):
+    """The words of the program a step runs, with wrappers and a `systemd-run` front peeled off."""
+    wrapped = command_after_wrappers(words)
+    if not is_systemd_run(wrapped):
+        return wrapped
+    return command_after_wrappers(program_after_systemd_run(wrapped))
 
 
 def resolved_command_words(command):
