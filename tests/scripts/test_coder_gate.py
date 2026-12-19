@@ -255,6 +255,27 @@ class CoderGateEnvironmentTests(unittest.TestCase):
 
         self.assertEqual(0, accepted.returncode, accepted.stderr)
 
+    def test_set_accepts_the_local_declared_quality_check_and_still_refuses_other_whole_commands(self):
+        chain = "python3 -m pytest && python3 -m pytest tests"
+        (self.home / ".claude").mkdir()
+        (self.home / ".claude/CLAUDE.local.md").write_text(f"Quality check ({self.repo.name}): `{chain}`\n")
+
+        refused = self.gate_set("python3 -m pytest")
+        accepted = self.gate_set(f"  {chain}  ")
+
+        self.assertEqual(1, refused.returncode, refused.stderr)
+        self.assertEqual(0, accepted.returncode, accepted.stderr)
+        self.assertEqual([f"  {chain}  "], self.stored_gate()["commands"])
+
+    def test_set_accepts_the_quality_check_the_repo_claude_md_declares(self):
+        chain = "python3 -m pytest && python3 -m pytest tests"
+        (self.repo / "CLAUDE.md").write_text(f"Quality check: `{chain}`\n")
+
+        accepted = self.gate_set(chain)
+
+        self.assertEqual(0, accepted.returncode, accepted.stderr)
+        self.assertEqual([chain], self.stored_gate()["commands"])
+
     def test_set_names_the_target_and_recipe_command_the_bash_hook_names(self):
         (self.repo / "Makefile").write_text("test:\n\t@PYTHONPATH=. pytest\n")
         event = {"agent_type": "coder", "cwd": str(self.repo), "tool_input": {"command": "make test"}}

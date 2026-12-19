@@ -40,8 +40,11 @@ failed.
 set and a coder's bash-hook block whole test suites, whole-package lint or builds, including through a make target
 or a docker exec or run call (make is read from the Makefile text; a NAME=value argument, a
 missing Makefile or a missing target lets the call through, and make -n, -q, -t or -h runs no recipe line except one
-marked `+` or one that names `$(MAKE)`, which is not judged). The gate runs at every hand-back and a coder runs its
-checks after every edit, and the review loop runs the full check command once, at its end.
+marked `+` or one that names `$(MAKE)`, which is not judged). The one exception is `set`: a command whose text, with
+outer whitespace trimmed, equals the repo's declared quality check (CLAUDE.local.md entry, else the CLAUDE.md
+`Quality check:` line; lib/local_check.py) is stored as written, and a refusal names that check. The gate runs at
+every hand-back and a coder runs its checks after every edit, and the review loop runs the full check command
+once, at its end.
 
 The hook runs the stored commands when a coder calls SubagentHandback. If any command fails, it blocks the call
 and returns the output tail of each failed command to the coder, at most 3 times per coder. A command that hits the
@@ -303,6 +306,24 @@ def whole_package_reason(command, cwd):
     )
 
 
+def judge_set_commands(commands, repo_root, declared_text):
+    # The (refused, unreadable) report lines for the commands a `set` call stores. The repo's declared quality check
+    # passes even when it runs a whole suite.
+    refused_lines = []
+    unreadable_lines = []
+    for command in commands:
+        scan = scanned_command(command, repo_root)
+        kind = refusal_kind(command, scan)
+        if kind == "unreadable":
+            unreadable_lines.append(f"  {command}")
+            continue
+        if kind != "whole" or command.strip() == declared_text:
+            continue
+        refused_lines.append(f"  {command}")
+        refused_lines.extend(f"    {recipe_line}" for recipe_line in whole_recipe_lines(scan))
+    return refused_lines, unreadable_lines
+
+
 def set_gate(commands, gate_assignments=()):
     gate_file = gate_path(".")
     if gate_file is None:
@@ -314,27 +335,28 @@ def set_gate(commands, gate_assignments=()):
     repo_root = script_utils.git_output(".", "rev-parse", "--show-toplevel")
     if repo_root is None:
         sys.exit("coder-gate: set must run inside a git work tree")
-    refused_lines = []
-    unreadable_lines = []
-    for command in commands:
-        scan = scanned_command(command, repo_root)
-        kind = refusal_kind(command, scan)
-        if kind == "unreadable":
-            unreadable_lines.append(f"  {command}")
-        elif kind == "whole":
-            refused_lines.append(f"  {command}")
-            refused_lines.extend(f"    {recipe_line}" for recipe_line in whole_recipe_lines(scan))
+    # Imported here: the Bash hook loads this module on every call and never reads a declaration.
+    import local_check
+
+    declared = local_check.declared_quality_check(repo_root)
+    declared_text = declared.command.strip() if declared else None
+    refused_lines, unreadable_lines = judge_set_commands(commands, repo_root, declared_text)
     if unreadable_lines:
         sys.exit(
             "coder-gate: refused. These command texts cannot be read as bash; rewrite them in plain bash "
             "syntax:\n" + "\n".join(unreadable_lines)
         )
     if refused_lines:
+        declared_line = ""
+        if declared:
+            declared_line = (
+                f"\nThe repo's declared quality check is accepted when passed as written: {declared.command}"
+            )
         sys.exit(
             "coder-gate: refused. These commands run a whole test suite, lint a whole package or run a build:\n"
             + "\n".join(refused_lines)
             + "\nName the test files, test names or lint paths that the phase "
-            "changes, or use {files} or {tests}. The full check runs at /close-branch."
+            "changes, or use {files} or {tests}. The full check runs at /close-branch." + declared_line
         )
 
     try:

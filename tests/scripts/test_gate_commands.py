@@ -575,15 +575,33 @@ class RootFilesTest(GateCommandsTestCase):
 
 
 class GateCommandsCliTest(GateCommandsTestCase):
-    def run_cli(self, repo, *args):
+    def run_cli(self, repo, *args, env=None):
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
         return subprocess.run(
             [sys.executable, str(toolkit_paths.CODE_DIR / "gate_commands.py"), *args],
             cwd=repo,
+            env=env,
             capture_output=True,
             text=True,
             check=False,
         )
+
+    def test_a_listed_command_equal_to_the_declared_quality_check_is_printed(self):
+        chain = "python3 -m pytest && python3 -m pytest tests"
+        repo = self.new_repo(
+            {
+                "docs/plans/p/spec.md": (
+                    "## Phase 1: First\n\n**File**: `app/models.py`\n\n#### Automated Verification:\n\n"
+                    f"- [ ] **Tests**: all pass - `{chain}`\n"
+                ),
+            }
+        )
+        home = self.new_repo({".claude/CLAUDE.local.md": f"Quality check ({repo.name}): `{chain}`\n"})
+
+        done = self.run_cli(repo, "docs/plans/p/spec.md", "1", env={**os.environ, "HOME": str(home)})
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn(chain, done.stdout.splitlines())
 
     def test_the_plan_phase_prints_one_gate_command_per_line(self):
         repo = self.new_repo(

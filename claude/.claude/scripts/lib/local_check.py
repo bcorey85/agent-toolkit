@@ -7,6 +7,7 @@ line or a list item. The repo name is the folder
 name of the repo's main checkout, found through the git common dir, so a linked worktree with another folder
 name matches the same entry. HOME comes from the environment."""
 
+import collections
 import os
 import pathlib
 import re
@@ -23,6 +24,13 @@ LOCAL_CHECK_LINE = re.compile(r"^\s*[-*]?\s*Quality check \(([^)]+)\):\s*`([^`]+
 LOCAL_SUITE_IN_CI_LINE = re.compile(r"^\s*[-*]?\s*Full suite \(([^)]+)\):\s*`?CI`?\s*$", re.I | re.M)
 # group 1 is the repo name, group 2 the comma-separated branch names.
 LOCAL_UNREVIEWED_PUSH_LINE = re.compile(r"^\s*[-*]?\s*Push without review \(([^)]+)\):[ \t]*(.*)$", re.I | re.M)
+
+# The CLAUDE.md line that names the repo's full check; group 1 is the command.
+QUALITY_CHECK_LINE = re.compile(r"^\s*[-*]?\s*Quality check:\s*`([^`]+)`", re.I | re.M)
+# Where a declared check was read: the home folder's CLAUDE.local.md or the repo's CLAUDE.md.
+SOURCE_LOCAL_FILE = "local"
+SOURCE_REPO_FILE = "repo"
+DeclaredCheck = collections.namedtuple("DeclaredCheck", "command source")
 
 LOCAL_ADR_DEFAULT_NO_LINE = re.compile(r"^[ \t]*[-*]?[ \t]*ADR default \(([^)]+)\):[ \t]*no[ \t]*$", re.I | re.M)
 
@@ -71,6 +79,32 @@ def local_check_command(repo):
     for match in LOCAL_CHECK_LINE.finditer(text):
         if match.group(1).strip() == repo_name:
             return match.group(2)
+    return None
+
+
+def declared_check_command(repo):
+    """The command of the repo's CLAUDE.md `Quality check:` line, or None when the file or the line is missing."""
+    claude_md = pathlib.Path(repo) / "CLAUDE.md"
+    if not claude_md.is_file():
+        return None
+
+    match = QUALITY_CHECK_LINE.search(claude_md.read_text(errors="replace"))
+    if not match:
+        return None
+
+    return match.group(1)
+
+
+def declared_quality_check(repo):
+    """The repo's declared quality check as a DeclaredCheck: the entry in the home folder's CLAUDE.local.md, else the
+    repo's CLAUDE.md `Quality check:` line. None when neither declares one."""
+    local = local_check_command(repo)
+    if local:
+        return DeclaredCheck(local, SOURCE_LOCAL_FILE)
+
+    declared = declared_check_command(repo)
+    if declared:
+        return DeclaredCheck(declared, SOURCE_REPO_FILE)
     return None
 
 
