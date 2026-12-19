@@ -20,10 +20,15 @@ queue: ["794", "796"]
 
 Four edits, measured together as arm VTRH:
 
-- `claude/.claude/rules/backend.md` line 1: validate each request field that comes from outside the code once, at the boundary; a field an existing form, schema or framework converter already checks is validated, and is never checked again there or below (+18 words).
+- `claude/.claude/rules/backend.md` line 11: validate each request field that comes from outside the code once, at the boundary; a field an existing form, schema or framework converter already checks is validated, and is never checked again there or below; this drops the old new-handler-only scope (+18 words).
 - `claude/.claude/skills/coder-core/SKILL.md` § Verify before you report: before hand-back, read the diff as its reviewer will and delete every line the ticket, its tests and the rules do not need, then rerun the checks (+56 words).
 - `claude/.claude/skills/coder-core/SKILL.md` § Readability comes first, the failure-branch bullet: check the shape of an error payload from outside your code; inside code you control, add no guard, catch or check that repeats one upstream (+27 words).
 - `claude/.claude/agents/coder.md` placement rule: the shared-module rule covers a function of more than a few lines; a one- or two-line expression stays inline until a second caller needs it (+16 words).
+
+Two lines follow the helper edit, so no rule contradicts it (user ruling, 2026-12-19; not metered on their own):
+
+- `claude/.claude/agents/code-reviewer.md` § Step 3 helper placement: the check covers each new inline block of more than two lines; a one- or two-line expression stays inline until a second caller needs it.
+- `claude/.claude/CLAUDE.md` § Engineering Judgment, the build-the-design bullet: the same one- and two-line exception.
 
 `MAX_CODER_CORE_WORDS` rises from 1386 to 1469, by the 83 words added to coder-core.
 
@@ -41,4 +46,4 @@ Changed lines per code-reviewer round-one run of /code and /eng-spec loops, and 
 
 ## Back-out
 
-Restore `rules/backend.md` line 1, drop the trim paragraph and D1's trust-upstream sub-item and outside qualifier from `coder-core`, restore `coder.md`'s "a function or inline block" wording and drop its inline sentence, and set `MAX_CODER_CORE_WORDS` back to 1386.
+Restore `rules/backend.md` line 11, drop the trim paragraph and D1's trust-upstream sub-item and outside qualifier from `coder-core`, restore `coder.md`'s "a function or inline block" wording and drop its inline sentence, and set `MAX_CODER_CORE_WORDS` back to 1386.
