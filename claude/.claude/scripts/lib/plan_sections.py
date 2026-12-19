@@ -223,7 +223,8 @@ def required_structure(plan_lines):
 
 
 def phase_status_rows(lines):
-    """Yield (line index, match) for every Phase Status checkbox, including duplicates and malformed rows (None)."""
+    """Yield (line index, match) for unfenced Phase Status checkbox candidates at the start of a line.
+    Keep duplicates and use None for malformed candidates."""
     fenced = script_utils.fenced_line_indexes(lines)
     in_status = False
     for index, line in enumerate(lines):

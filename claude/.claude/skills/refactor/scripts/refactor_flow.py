@@ -237,10 +237,11 @@ def ignored_branch_plans(root):
     full = candidate if candidate.is_absolute() else Path(root) / candidate
     if resolved.returncode == 5 and full.is_file():
         return [lines[0]]
-    if resolved.returncode == 0 and full.is_dir():
-        plan_file = plan_format.find_plan_in_dir(full)
-        if plan_file is not None:
-            return [plan_file.relative_to(root).as_posix() if plan_file.is_relative_to(root) else str(plan_file)]
+    if resolved.returncode != 0 or not full.is_dir():
+        return []
+    plan_file = plan_format.find_plan_in_dir(full)
+    if plan_file is not None:
+        return [plan_file.relative_to(root).as_posix() if plan_file.is_relative_to(root) else str(plan_file)]
     return []
 
 

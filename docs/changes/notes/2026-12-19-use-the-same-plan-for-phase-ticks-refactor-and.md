@@ -1,8 +1,8 @@
 ---
 type: "Change"
 change_type: "fixed"
-title: "Use the same plan for phase ticks, refactor and verification"
-description: "Tick ignores fenced examples and branch-prep reads the plan selected by folder validation."
+title: "Ignore fenced phase examples and align refactor’s ignored-plan fallback with validation"
+description: "Tick ignores fenced examples, and branch-prep uses folder validation's selector when it falls back to an ignored task folder."
 generated: {"by": "pi/gpt-6.3-astra", "at": "2026-12-19T11:45:48-06:00"}
 seq: 3
 origin: "user"
@@ -24,7 +24,7 @@ On a valid plan with a fenced copy of Phase 1, tick reported two occurrences. Wi
 
 ## Result
 
-Tick changes only the real checkbox. Branch-prep reads spec.md first and finds a lone legacy plan. Existing recaps need no migration.
+Tick changes only the real checkbox. When branch-prep falls back to an ignored task folder, it uses folder validation's selector: `spec.md`, then `plan.md`, then a lone `*-05-plan.md`. Existing recaps need no migration.
 
 ## Watch
 

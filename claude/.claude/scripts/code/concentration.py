@@ -11,10 +11,10 @@ finished phase before running the gate.
 A second line splits the same committed diff's added lines into docs, tests and code:
 `Diff split: docs <n> (<p>%), tests <n> (<p>%), code <n> (<p>%) of <total> added lines.` A test file is tests, any other
 Markdown file or file under a docs folder is docs, every other file is code; lockfiles, generated files and binary files
-count nowhere. When the split's total is at least 300 added lines and the docs or the tests lines in files the branch
-adds are over 40% of that total, the line ends with `OVERSIZED: new <part> files <p>% (limit 40%): ...` for each such
-part, docs first; otherwise with `No part over 40%.` Lines added to a file that already exists never make a part
-oversized.
+count nowhere. At 300 or more added lines, a docs or tests share from new files is oversized only if its rounded
+whole percentage of that total exceeds 40%. The line ends with `OVERSIZED: new <part> files <p>% (limit 40%): ...`
+for each oversized part, docs first; otherwise with `No part over 40%.` Lines added to an existing file do not count
+toward the new-file share.
 
 Then the churn lines of `fix_churn.py` for the files the branch touches: fix commits per file in the last 90 days since
 the file's last collapse pass, for the files the gate counts.
@@ -42,6 +42,7 @@ SPLIT_SHARE_LIMIT = 40
 RUST_MOD_COMMON = re.compile(r"\bmod\s+common\s*;")
 SPLIT_PARTS = ("docs", "tests", "code")
 OVERSIZED_PARTS = ("docs", "tests")
+ADDED_LINES_EVIDENCE = "added lines"
 USAGE = "usage: concentration.py <base-sha>\n       concentration.py churn [<path>...]"
 
 
@@ -56,7 +57,7 @@ class RecapLine:
         return (
             text.startswith(self.label)
             and all(token in text for token in self.counts)
-            and "added lines" in text
+            and ADDED_LINES_EVIDENCE in text
             and (self.clear in text or self.flagged in text)
         )
 
@@ -105,6 +106,7 @@ def concentration_gate(repo_dir, base):
     new_paths = set(changed_lines_by_path(new_files_numstat))
     split = split_counts(numstat_text)
     new_split = split_counts(new_files_numstat)
+    split_total = sum(split.values())
     return {
         "module": module,
         "largest": largest,
@@ -112,7 +114,7 @@ def concentration_gate(repo_dir, base):
         "trigger": trigger,
         "split": split,
         "new_split": new_split,
-        "oversized": oversized_parts(sum(split.values()), new_split),
+        "oversized": oversized_parts(split_total, new_split),
         "test_fanout": rust_test_fanout_warnings(repo_dir, new_paths),
         "numstat": numstat_text,
     }
@@ -166,7 +168,7 @@ def split_line(gate):
     total = sum(split.values())
     shares = {part: rounded_percent(split[part], total) for part in SPLIT_PARTS}
     counts = ", ".join(f"{part} {split[part]} ({shares[part]}%)" for part in SPLIT_PARTS)
-    line = f"{SPLIT.label} {counts} of {total} added lines."
+    line = f"{SPLIT.label} {counts} of {total} {ADDED_LINES_EVIDENCE}."
     if not gate["oversized"]:
         return f"{line} {SPLIT.clear} {SPLIT_SHARE_LIMIT}%."
 
@@ -180,8 +182,8 @@ def split_line(gate):
 
 def gate_line(gate):
     counts = (
-        f"largest module {gate['module']} {gate['largest']} added lines (trigger {MODULE_TRIGGER_LINES}), "
-        f"branch {gate['branch']} added lines (trigger {BRANCH_TRIGGER_LINES}), moved lines left out"
+        f"largest module {gate['module']} {gate['largest']} {ADDED_LINES_EVIDENCE} (trigger {MODULE_TRIGGER_LINES}), "
+        f"branch {gate['branch']} {ADDED_LINES_EVIDENCE} (trigger {BRANCH_TRIGGER_LINES}), moved lines left out"
     )
     if gate["trigger"] is None:
         return f"{GATE.label} {counts}. {GATE.clear}: no simplify run needed."

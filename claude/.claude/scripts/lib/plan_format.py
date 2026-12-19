@@ -499,10 +499,10 @@ def missing_criteria_failure(spec_path):
 
 def spec_ac_failures(spec_path, rewords_ruled=False):
     """The finalization rows for a file named spec.md: the ac_reference_failures rows read against the
-    acceptance-criteria.md beside it (a missing file is None) and the ac_drift_failures rows against the ticket beside
+    acceptance-criteria.md beside it (a missing file is None) and the drift_from_entries rows against the ticket beside
     it (checked only when both the ticket and the criteria file exist). Any other file name gives []. A criteria file
     with a repeated id gives its one error row. A ticket with no criteria heading is not checked for drift.
-    `rewords_ruled` is passed on to ac_drift_failures."""
+    `drift_from_entries` receives the cached ticket entries and `rewords_ruled`."""
     if spec_path.name != SPEC_FILE_NAME:
         return []
     spec_text = read_utf8(spec_path)

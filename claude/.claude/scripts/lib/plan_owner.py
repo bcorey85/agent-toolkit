@@ -96,7 +96,8 @@ def criteria_owner(ticket_path, ticket_text=None):
     the `hitl` label; other tickets belong to the user. None for `ticket_text` reads the file."""
     if ticket_text is None:
         ticket_text = read_utf8(pathlib.Path(ticket_path))
-    return _ticket_owner(ticket_path, ticket_text, ticket_entries(ticket_text, str(ticket_path)))
+    parsed_entries = ticket_entries(ticket_text, str(ticket_path))
+    return _ticket_owner(ticket_path, ticket_text, parsed_entries)
 
 
 def lane_reports_to_for(folder):

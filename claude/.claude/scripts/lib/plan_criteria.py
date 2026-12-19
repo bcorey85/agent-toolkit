@@ -499,7 +499,8 @@ def criteria_entries_as_labelled(criteria_entries):
 
 
 def ticket_entries(ticket_text, ticket_name):
-    """None without a ticket, [] without a heading, otherwise nonempty. Malformed and empty sections still fail."""
+    """Return None without a ticket, [] without a recognized criteria heading, or nonempty entries.
+    Raise on a malformed criteria heading or when no recognized section supplies criteria."""
     if ticket_text is None:
         return None
     try:
@@ -618,7 +619,8 @@ class PlanFolder:
         return ticket_entries(self.ticket_text, str(self.ticket))
 
     def labelled_criteria(self):
-        """Ordinary labels from `run_criteria_entries`; a headingless manual-only ticket returns none."""
+        """Ordinary labelled criteria from cached ticket entries, falling back to criteria-file entries.
+        A headingless ticket with only manual entries returns []."""
         entries, manual = self.criteria_entries
         return _select_criteria(self.ticket_entries, str(self.ticket), entries, str(self.criteria_path), manual)
 
