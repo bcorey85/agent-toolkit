@@ -11,6 +11,7 @@ components: ["agent/code-reviewer"]
 evidence: ["census"]
 watches: []
 test: ""
+asked: "2026-12-18T22:02-06:00: The user approved the code-reviewer short rubric grading a protected-existence exposure as must-fix, matching severity-core."
 queue: "790"
 ---
 
