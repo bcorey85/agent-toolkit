@@ -22,7 +22,7 @@ def held_by_rows(header_lines):
 
 
 class PhaseStartTest(PhaseStartFixture):
-    def write_lane(self, reports_to):
+    def write_lane(self, reports_to, orchestrator=None, session_id=""):
         """A lane file whose worktree is the repo, reporting to `reports_to`, under a temp XDG state folder."""
         lanes = self.home / "state" / "herdr-lanes"
         lanes.mkdir(parents=True, exist_ok=True)
@@ -32,10 +32,12 @@ class PhaseStartTest(PhaseStartFixture):
             "main_checkout": str(self.repo),
             "branch": "b",
             "brief": "x",
-            "session_id": "",
+            "session_id": session_id,
             "reports_to": reports_to,
             "started_at": "2026-11-24T00:00:00+00:00",
         }
+        if orchestrator is not None:
+            entry["orchestrator"] = orchestrator
         (lanes / "lane.json").write_text(json.dumps(entry))
 
     def write_live_session(self, name):
@@ -73,6 +75,14 @@ class PhaseStartTest(PhaseStartFixture):
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("ghost-orchestrator", result.stderr)
         self.assertIn("real-orchestrator", result.stderr)
+        self.assertFalse((self.repo / ".git/code-phase/start.json").exists())
+
+    def test_a_new_run_whose_orchestrator_has_ended_names_the_re_point_command_for_the_lane(self):
+        self.write_lane("ghost-orchestrator", orchestrator="s-ghost")
+        self.write_live_session("real-orchestrator")
+        result = self.phase_start_with("--new-run")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("set-orchestrator lane", result.stderr)
         self.assertFalse((self.repo / ".git/code-phase/start.json").exists())
 
     def test_a_resume_whose_report_to_session_is_not_live_stops_and_lists_the_live_names(self):

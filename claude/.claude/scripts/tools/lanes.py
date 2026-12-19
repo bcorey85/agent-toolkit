@@ -16,7 +16,8 @@ set-orchestrator prints {"changed": bool, "orchestrator": "<new id>", "reports_t
 "<id>"|null, "previous_name": "<name or id>"|null}. previous_name is null when the lane had no owner and when its
 recorded owner is gone (previous then holds that owner's id).
 Exit 1: a live entry exists on add; no entry on set-session, set-orchestrator or remove; a set-orchestrator session
-that is not live, has no name, or is named by several sessions. Exit 2: a bad lane file, a
+that is not live, has no name, or is named by several sessions; a set-orchestrator session that is the lane's own
+session_id (nothing is written). Exit 2: a bad lane file, a
 lock held too long, an unwritable state folder, a file that cannot be written or a usage error, named on stderr."""
 
 import argparse
@@ -119,10 +120,16 @@ def previous_owner_name(change, new_id):
 
 
 def run_set_orchestrator(args):
-    if lane_entries.entry(args.name) is None:
+    lane = lane_entries.entry(args.name)
+    if lane is None:
         raise lane_entries.LaneNotFoundError(args.name)
     row = session_registry.live_row(args.session)
     session_id = row["sessionId"]
+    if lane["session_id"] and lane["session_id"] == session_id:
+        names_text = session_registry.live_names_text(session_registry.identified_session_rows())
+        raise session_registry.SessionLookupError(
+            f"lane {args.name} cannot report to its own session; pick another live session: {names_text}"
+        )
     name = session_registry.session_display_name(session_id)
     if not name:
         names_text = session_registry.live_names_text(session_registry.identified_session_rows())
