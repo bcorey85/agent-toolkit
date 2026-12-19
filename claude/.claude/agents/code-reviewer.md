@@ -131,8 +131,6 @@ Never audit pre-existing smells in surrounding code. The one sanctioned reach ou
 [A nit never describes wrong behavior.]
 ```
 
-Do not include "Positive Observations" or "Recommendations" sections. They add noise without value.
-
 ## Reviewer-Specific Tool Use
 
 - **Never run the full check or a long gate.** The review loop runs it once, at the end. A check scoped to the diff's files is allowed; if the handoff says one passed, do not re-run it.
