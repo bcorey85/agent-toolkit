@@ -164,34 +164,26 @@ def ticket_label(ticket):
     return ticket if ticket else "none (plan-only)"
 
 
+def partition_manual_items(plan_text, name):
+    """Unchecked items owed here and (phase, unchecked count) for every moved phase in Phase Status order."""
+    parsed = plan_format.manual_verification(plan_text, name)
+    moved = plan_format.moved_phases(plan_text, name)
+    counts = dict.fromkeys((entry["number"] for entry in moved), 0)
+    retained = []
+    for item in parsed:
+        if item["checked"]:
+            continue
+        if item["phase"] in counts:
+            counts[item["phase"]] += 1
+        else:
+            retained.append({"text": item["text"], "humanOnly": item["humanOnly"]})
+    return retained, [(entry, counts[entry["number"]]) for entry in moved]
+
+
 def manual_items(plan_text, name):
-    """Unchecked Manual Verification items in a plan, tagged human-only from the heading or the item.
-
-    The items of a phase moved to another ticket (`[-]` in Phase Status) are not listed: this branch does not owe them.
-    Raises plan_format.PlanFormatError with `name:line` for a line the section grammar does not parse, and for a moved
-    line with no ticket key or no Plan Deviations line."""
-    parsed = plan_format.manual_verification(plan_text, name)
-    moved_ids = {entry["number"] for entry in plan_format.moved_phases(plan_text, name)}
-    return [
-        {"text": item["text"], "humanOnly": item["humanOnly"]}
-        for item in parsed
-        if not item["checked"] and item["phase"] not in moved_ids
-    ]
-
-
-def moved_phase_notes(plan_text, name):
-    """One line per phase moved to another ticket: `Phase <id> moved to <KEY>`, with the count of its unchecked Manual
-    Verification items, which move with it. [] when no phase is moved."""
-    parsed = plan_format.manual_verification(plan_text, name)
-    moved_entries = plan_format.moved_phases(plan_text, name)
-    notes = []
-    for entry in moved_entries:
-        unchecked = sum(1 for item in parsed if item["phase"] == entry["number"] and not item["checked"])
-        notes.append(
-            f"Phase {entry['number']} moved to {entry['movedTo']}: {unchecked} unchecked Manual Verification "
-            "item(s) go with it"
-        )
-    return notes
+    """Unchecked Manual Verification items this branch owes, tagged human-only from the heading or the item."""
+    retained, _ = partition_manual_items(plan_text, name)
+    return retained
 
 
 # ---------- inputs ----------
@@ -588,23 +580,25 @@ def checklist_lines(inputs, rows, hotspot_paths):
         lines.append(f"- [ ] {entry['label']}: {entry['text']}\n      steps: <model>")
     for entry in manual_entries:
         lines.append(f"- [ ] (manual-only) {entry['id']}: {entry['text']}\n      steps: <model>")
-    moved_notes = []
+    moved = []
     if inputs.plan:
         plan_text = read_source(inputs.plan, "plan")
+        retained, moved = partition_manual_items(plan_text, inputs.plan)
         lines.extend(
-            f"- [ ] (human-only) {item['text']}\n      steps: <model>"
-            for item in manual_items(plan_text, inputs.plan)
-            if item["humanOnly"]
+            f"- [ ] (human-only) {item['text']}\n      steps: <model>" for item in retained if item["humanOnly"]
         )
-        moved_notes = moved_phase_notes(plan_text, inputs.plan)
     manual_ids = {entry["id"] for entry in manual_entries}
     for row in rows:
         if row["verdict"] == "needs-manual" and not row_labels(row["item"], manual_ids):
             lines.append(f"- [ ] (needs-manual) {log_text(row['item'], 300)}\n      steps: <model>")
-    if moved_notes:
+    if moved:
         lines.append("")
         lines.append("## Moved phases (another ticket owns them; not checked on this branch)")
-        lines.extend(f"- {note}" for note in moved_notes)
+        for entry, unchecked in moved:
+            lines.append(
+                f"- Phase {entry['number']} moved to {entry['movedTo']}: {unchecked} unchecked Manual Verification "
+                "item(s) go with it"
+            )
     lines.append("")
     lines.append("## Diff hotspots (read these first, skim the rest)")
     lines.extend(f"- {name}" for name in hotspot_paths or ["none"])
