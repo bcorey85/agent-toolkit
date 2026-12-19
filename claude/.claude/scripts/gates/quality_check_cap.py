@@ -16,7 +16,7 @@ error stopped before any step ran (check_output.shell_parse_error_line), nor a f
 summary whose output shows the tool could not start or an environment fault
 (check_output.failed_without_a_result). The key is the check's words after the wrappers are peeled. Leading
 `NAME=value` words stay in the key, so a rerun that changes them is allowed. `env`, `time`, `timeout`, `nice` and
-the other `command_after_wrappers` option wrappers, `uv run`, `poetry run`, `pipenv run`, `npx`, `bunx`,
+the other `command_after_wrappers` option wrappers, `uv run`, `poetry run`, `pdm run`, `pipenv run`, `npx`, `bunx`,
 `pnpm exec`, `yarn dlx` and `systemd-run` are peeled, so a run under one of them shares the plain run's key;
 `docker exec` and `docker run` stay in the key.
 A run record keeps the run's start in a line, so an edit made while the

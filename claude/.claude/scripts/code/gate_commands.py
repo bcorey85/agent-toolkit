@@ -197,25 +197,6 @@ def chains_a_command(words):
     return any(word in SHELL_OPERATORS or word == "cd" for word in words)
 
 
-def listed_python_runner(listed):
-    # The words before `pytest` in the first listed pytest command, such as ["uv", "run"] or
-    # ["DJANGO_SETTINGS_MODULE=app.test", ".venv/bin/python", "-m"], or None when it lists none. A command that
-    # changes directory or chains another command before pytest gives no runner.
-    for words in listed_words(listed):
-        if "pytest" not in words:
-            continue
-
-        runner = words[: words.index("pytest")]
-        if not chains_a_command(runner):
-            return runner
-    return None
-
-
-def lists_pytest(listed):
-    # True when any listed command runs pytest, with or without a usable runner.
-    return any("pytest" in words for words in listed_words(listed))
-
-
 def listed_django_test(listed):
     # (runner, options, manage script) of the first listed `<python> [<dir>/]manage.py test` command, or None when the
     # phase lists none. The runner is in the form of a pytest runner: ["uv", "run", "python", "-m"] for
@@ -607,9 +588,8 @@ def derive_gate_commands_for(repo_dir, paths, listed, env=None, *, include_chang
         commands += listed_cargo
     else:
         commands += scoped_clippy_commands(repo_dir, paths) + listed_cargo
-    listed_runner = listed_python_runner(listed)
+    phase_lists_pytest, listed_runner = check_scope.listed_pytest(listed)
     listed_django = listed_django_test(listed)
-    phase_lists_pytest = lists_pytest(listed)
     commands += python_commands(
         repo_dir, paths, listed_runner, listed_django, phase_lists_pytest, derives_tests=derives_python_tests, env=env
     )
