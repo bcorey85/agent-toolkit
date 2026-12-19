@@ -134,9 +134,13 @@ def _parse_failed_checks(lines):
     return rows
 
 
+def has_signoff(row):
+    return bool(str(row.get("signoff") or "").strip())
+
+
 def _collapse_rank(row):
     verdict = row["verdict"]
-    if verdict == "overridden" and not row.get("signoff"):
+    if verdict == "overridden" and not has_signoff(row):
         return VERDICT_SEVERITY["missing"]
     return VERDICT_SEVERITY[verdict]
 
@@ -160,7 +164,7 @@ def _merge_split_rows(group, base_label):
     for key in (LEVEL_KEY, RULE_ID_KEY):
         if worst.get(key):
             merged[key] = worst[key]
-    if worst["verdict"] == "overridden" and all(r.get("signoff") for r in group if r["verdict"] == "overridden"):
+    if worst["verdict"] == "overridden" and has_signoff(worst):
         merged["signoff"] = worst["signoff"]
     return merged
 

@@ -544,6 +544,16 @@ class RecordVerbTest(RowsBase):
         )
         return str(wrapper)
 
+    def test_record_requires_nonblank_signoff_on_every_split_override(self):
+        self.task_dir(ticket="# Ticket\n\n## Acceptance\n\n- Export works\n", spec=None, criteria=None)
+        signed = {**done_row("Ticket #1a"), "verdict": "overridden", "signoff": "user, 2026-12-06"}
+        blank = {**done_row("Ticket #1b"), "verdict": "overridden", "signoff": "   "}
+
+        for rows in ([signed, blank], [blank, signed]):
+            code, output = self.record(text=json.dumps({"rows": rows}))
+            self.assertEqual(code, 0, output)
+            self.assertEqual(json.loads(output)["gaps"], 1)
+
     def test_record_reports_a_missing_item_in_headingless_manual_criteria(self):
         self.task_dir(
             ticket="# Ticket\n\n## Background\nReview the export manually.\n",
