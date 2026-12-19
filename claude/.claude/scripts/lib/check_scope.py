@@ -29,6 +29,7 @@ from check_runners import (  # noqa: F401  (re-exported: callers import these fr
     CHECK_SUBCOMMANDS,
     DISCOVER_VALUE_OPTIONS,
     FULL_SUITE_PATTERNS,
+    JS_RUNNER_WORDS,
     LEAVES_OUT_FLAGS,
     LOOKUP_PROGRAMS,
     MAKE_PROGRAMS,
@@ -45,8 +46,8 @@ from check_runners import (  # noqa: F401  (re-exported: callers import these fr
     PACKAGE_SCRIPT_RUNNERS,
     PACKAGE_VERBS_AND_LOOKUPS,
     PYTEST_MODULE_WORDS,
-    PYTEST_RUN_PREFIXES,
     PYTHON_PROGRAM,
+    RUNNER_FAMILY_PATTERNS,
     RUNNER_LAUNCHERS,
     RUNNER_SELECTOR_SWITCHES,
     RUNNER_SELECTOR_VALUE_FLAGS,
@@ -71,7 +72,6 @@ from check_runners import (  # noqa: F401  (re-exported: callers import these fr
     names_test_runner,
     path_program_runs_tests,
     program_runs_tests,
-    runner_family,
     runner_script_arguments,
     step_installs_or_looks_up,
     step_runs_test_runner_script,
@@ -116,7 +116,8 @@ def direct_check_scope(words, cwd=None):
         words = ["npx", *exec_runner]
 
     if words and PYTHON_PROGRAM.fullmatch(os.path.basename(words[0])):
-        words = ["python", *words[1:]]
+        module = pytest_index(words)
+        words = words[module:] if module is not None else ["python", *words[1:]]
     elif words and os.path.basename(words[0]) == "manage.py":
         words = ["python", *words]
 
@@ -144,7 +145,7 @@ def direct_check_scope(words, cwd=None):
 def check_run_scope(words, prefix, cwd):
     # "targeted" or "whole" for a command that starts with one of CHECK_RUN_PREFIXES, as direct_check_scope reads it.
     leave_out_flags = LEAVES_OUT_FLAGS["ruff"] if prefix == ["ruff", "check"] else CHECK_RUN_LEAVES_OUT_FLAGS
-    pytest_run = prefix in PYTEST_RUN_PREFIXES
+    pytest_run = prefix == ["pytest"]
     args = words[len(prefix) :]
     if pytest_run:
         from pytest_config import pytest_scope_args
@@ -560,17 +561,57 @@ def runs_cargo_clippy(command):
     return False
 
 
+def pytest_index(words):
+    """Index of the pytest program or module in a step after peeling wrappers, not a mention in arguments."""
+    if words[:1] == ["pytest"]:
+        return 0
+    if words and PYTHON_PROGRAM.fullmatch(os.path.basename(words[0])):
+        from inline_python_writes import module_position
+
+        module = module_position(words[1:])
+        if module is not None and words[module + 1] == "pytest":
+            return module + 1
+    return None
+
+
+def listed_pytest(commands):
+    """Whether any step runs pytest, and the first prefix reusable without replaying a cd or other earlier step."""
+    found = False
+    for command in commands:
+        for index, words in enumerate(simple_command_words(command) or ()):
+            called = command_after_wrappers(words)
+            position = pytest_index(called)
+            if position is None:
+                continue
+            if index == 0:
+                return True, words[: len(words) - len(called) + position]
+            found = True
+    return found, None
+
+
+def runner_family(command):
+    families = {family for family, pattern in RUNNER_FAMILY_PATTERNS.items() if pattern.search(command)}
+    if listed_pytest([command])[0]:
+        families.add("python")
+    return families
+
+
+def test_steps(command):
+    """Test-running steps, excluding arguments that merely name pytest."""
+    return [
+        words
+        for words in step_words_after_wrappers(command)
+        if pytest_index(words) is not None or step_runs_tests(words, JS_RUNNER_WORDS)
+    ]
+
+
 def runs_tests(command):
-    """True when a step of the shell command runs tests: a word that is `pytest`, `vitest`, `jest` or `mocha`, or
+    """True when a step of the shell command runs tests: a pytest invocation, a `vitest`, `jest` or `mocha` word, or
     `test`, `nextest` or a script or target name that starts `test:` or `test-`, given to a script runner (`npm test`,
     `make test-unit`, `pnpm --filter api test`, `python manage.py test`, `cargo nextest run`). A search, a file
     check, a `cd`, a tool whose argument merely names a test folder, or a package-verb step whose `test-` word names
     a package (`npm install test-x`) is not. False for text that cannot be read."""
-    simple_command_list = simple_command_words(command)
-    if simple_command_list is None:
-        return False
-
-    return any(step_runs_tests(without_assignments(words)) for words in simple_command_list)
+    return bool(test_steps(command))
 
 
 NODE_SEPARATOR = "::"
@@ -579,9 +620,7 @@ NODE_SEPARATOR = "::"
 def named_test_targets(command):
     """The words of the command's test-running steps that name a test file or a `file::name` node id, in order."""
     targets = []
-    for words in step_words_after_wrappers(command):
-        if not step_runs_tests(without_assignments(words)):
-            continue
+    for words in test_steps(command):
         for word in words:
             path = word.split(NODE_SEPARATOR, 1)[0]
             if not word.startswith("-") and source_paths.is_test_path(path):

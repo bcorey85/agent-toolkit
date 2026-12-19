@@ -80,12 +80,13 @@ WRAPPER_VALUE_OPTIONS = {
 # The wrappers whose first word after their options is a value, not the command: timeout's duration, taskset's CPU
 # mask or list.
 WRAPPERS_WITH_A_LEADING_VALUE = {"timeout", "taskset"}
-# `uv run`, `poetry run` and `pipenv run` run the command after their options.
+# `uv run`, `poetry run`, `pdm run` and `pipenv run` run the command after their options.
 RUNNER_WRAPPERS = {
     "uv": command_words.word_set(
         "--with --with-requirements --python -p --directory --project --env-file --group --extra --package --index"
     ),
     "poetry": {"-C", "--directory", "-P", "--project"},
+    "pdm": set(),
     "pipenv": {"--python", "--pypi-mirror"},
 }
 # By interpreter family: the name pattern, the flags after which it runs no program from stdin or a script (a module,
@@ -254,7 +255,7 @@ def _peel_wrapper_once(words, peel_containers):
 
 
 def _peel_runner_wrapper(words, name):
-    # The words after `uv run`, `poetry run` or `pipenv run` and its options, or None for any other subcommand.
+    # The words after the runner's `run` and its options, or None for any other subcommand.
     if len(words) < 2 or words[1] != "run":
         return None
     command_start = command_words.skip_options(words, 2, RUNNER_WRAPPERS[name])

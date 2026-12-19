@@ -28,7 +28,8 @@ def _is_module_option(word, rules):
 
 def _python_mode(operands):
     # ("inline", code) for `-c`, ("stdin", None) for `-` or bare stdin, ("script", index) for a script file,
-    # ("none", None) for `-m`, version/help flags, or an incomplete `-c`.
+    # ("module", index) for `-m name` (no separate index for `-mname`), ("none", None) for version/help flags
+    # or an incomplete `-c`.
     rules = launched_command.INTERPRETER_FAMILIES["python"]
     position = 0
     while position < len(operands):
@@ -37,7 +38,9 @@ def _python_mode(operands):
             return "stdin", None
         if not word.startswith("-"):
             return "script", position
-        if word in rules["no_stdin_code_flags"] or _is_module_option(word, rules) or word.startswith("--help"):
+        if _is_module_option(word, rules):
+            return "module", None if word.partition("m")[2] else position + 1
+        if word in rules["no_stdin_code_flags"] or word.startswith("--help"):
             return "none", None
         if launched_command.is_inline_code_option(word, rules):
             attached = launched_command.attached_inline_code(word, rules)
@@ -67,6 +70,12 @@ def script_file_position(operands):
     only."""
     mode, value = _python_mode(operands)
     return value if mode == "script" else None
+
+
+def module_position(operands):
+    """Index of the separate module name in the words after Python, or None for any other invocation."""
+    mode, value = _python_mode(operands)
+    return value if mode == "module" and value is not None and value < len(operands) else None
 
 
 def reads_stdin_program(operands):
