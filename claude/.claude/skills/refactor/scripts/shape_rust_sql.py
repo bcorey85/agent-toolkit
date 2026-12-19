@@ -514,7 +514,7 @@ def _rust_body_open(tokens, after_params_idx):
 
 
 def rust_functions(path, source_text):
-    """Extract every Rust `fn` with a body from `source_text`."""
+    """Return shapes for Rust function definitions recognized by this scanner."""
     tokens = _tokenize_rust(source_text)
     shapes = []
     idx = 0
@@ -666,7 +666,7 @@ def _parse_cte_entry(tokens, cursor):
 
 
 def sql_ctes(path, source_text):
-    """Extract every `WITH [RECURSIVE] <cte> AS (...)` block from `source_text`."""
+    """Return shapes for CTEs in recognized WITH clauses without descending into CTE bodies."""
     tokens = _tokenize_sql(source_text)
     shapes = []
     idx = 0

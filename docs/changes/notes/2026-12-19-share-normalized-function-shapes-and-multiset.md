@@ -24,7 +24,7 @@ The catalog and helper hints calculated the same multiset ratio separately. Two 
 
 ## Result
 
-`sequence_similarity.py` applies one scoring rule to pairs and indexed queries. The catalog still indexes bigrams once and ranks by shared operations after applying its own score floor. Before and after, `refactor_flow.py helpers` printed the same four renamed copies, five near matches and eight listings. Python and TypeScript Write hints also matched byte for byte.
+`sequence_similarity.py` applies one scoring rule to pairs and indexed queries. The catalog still indexes bigrams once, applies its shape-score floor, then ranks by shape similarity with a bonus for two or more shared operations. Before and after, `refactor_flow.py helpers` printed the same four renamed copies, five near matches and eight listings. Python and TypeScript Write hints also matched byte for byte.
 
 ## Watch
 
