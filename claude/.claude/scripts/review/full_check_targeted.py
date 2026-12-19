@@ -196,10 +196,17 @@ def _tree_changed(repo, log, tree, head):
     )
 
 
-def _run_pre_commit_step(
+class PreCommitPlan(NamedTuple):
+    paths: list[str]
+    command: str | None
+
+
+def _run_pre_commit_check(
     repo,
-    pre_commit_cmd,
-    changed_paths,
+    log,
+    tree,
+    head,
+    plan,
     deadline,
     env,
     base,
@@ -211,6 +218,19 @@ def _run_pre_commit_step(
     print_result_fn,
     empty_details_fn,
 ):
+    if plan is None:
+        return 0
+    changed_paths, pre_commit_cmd = plan
+    if pre_commit_cmd is None:
+        return _run_pre_commit_fallback(
+            repo,
+            changed_paths,
+            deadline,
+            left_out,
+            output,
+            print_result_fn=print_result_fn,
+            empty_details_fn=empty_details_fn,
+        )
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         print_result_fn(NOT_RUN_TIMEOUT, empty_details_fn(), left_out, command=pre_commit_cmd, label="targeted check")
@@ -241,6 +261,9 @@ def _run_pre_commit_step(
         print("targeted check: pre-commit hooks modified files (restored for check): " + ", ".join(modified))
     if status:
         print(tail)
+    elif _tree_changed(repo, log, tree, head):
+        print("targeted check: the command changed the checked tree")
+        return 1
     return status
 
 
@@ -264,59 +287,6 @@ def _run_pre_commit_fallback(repo, changed_paths, deadline, left_out, output, *,
     return 1
 
 
-def _run_pre_commit_check(
-    repo,
-    log,
-    tree,
-    head,
-    pre_commit_cmd,
-    pre_commit_fallback,
-    changed_paths,
-    deadline,
-    env,
-    base,
-    left_out,
-    scratch_path,
-    output,
-    *,
-    run_fn,
-    print_result_fn,
-    empty_details_fn,
-):
-    if pre_commit_cmd:
-        status = _run_pre_commit_step(
-            repo,
-            pre_commit_cmd,
-            changed_paths,
-            deadline,
-            env,
-            base,
-            left_out,
-            scratch_path,
-            output,
-            run_fn=run_fn,
-            print_result_fn=print_result_fn,
-            empty_details_fn=empty_details_fn,
-        )
-        if status:
-            return status
-        if _tree_changed(repo, log, tree, head):
-            print("targeted check: the command changed the checked tree")
-            return 1
-        return 0
-    if pre_commit_fallback:
-        return _run_pre_commit_fallback(
-            repo,
-            changed_paths,
-            deadline,
-            left_out,
-            output,
-            print_result_fn=print_result_fn,
-            empty_details_fn=empty_details_fn,
-        )
-    return 0
-
-
 def run_targeted_steps(
     repo,
     commands,
@@ -329,9 +299,7 @@ def run_targeted_steps(
     run_fn,
     print_result_fn,
     empty_details_fn,
-    pre_commit_cmd=None,
-    pre_commit_fallback=False,
-    changed_paths=(),
+    pre_commit=None,
 ):
     """Judge each command separately under one deadline and keep a single combined log. A failing unittest-format step
     whose every failure block also fails the same way on the base commit is excused and recorded on the evidence."""
@@ -382,9 +350,7 @@ def run_targeted_steps(
             log,
             tree,
             head,
-            pre_commit_cmd,
-            pre_commit_fallback,
-            changed_paths,
+            pre_commit,
             deadline,
             env,
             base,
@@ -407,11 +373,10 @@ def _pre_commit_plan(repo, base, env):
     changed = script_utils.changed_files(repo, base, with_deleted=True)
     changed_paths = [path for path in changed if (repo / path).is_file()]
     if not changed_paths or not (repo / pre_commit_format.PRE_COMMIT_CONFIG).is_file():
-        return None, False, changed_paths
+        return None
     runner = pre_commit_format.pre_commit_runner(repo, env)
-    if runner:
-        return shlex.join([*runner, "run", "--files", *changed_paths]), False, changed_paths
-    return None, True, changed_paths
+    command = shlex.join([*runner, "run", "--files", *changed_paths]) if runner else None
+    return PreCommitPlan(changed_paths, command)
 
 
 def run_targeted(args, parser, source, *, run_fn, print_result_fn, empty_details_fn):
@@ -428,10 +393,10 @@ def run_targeted(args, parser, source, *, run_fn, print_result_fn, empty_details
         commands = gate_commands.changed_gate_commands(repo, base, args.plan or gate_commands.NO_PLAN, args.phase, env)
         commands, left_out = targeted_phase_steps(repo, commands, args.plan, args.phase)
         commands = local_targeted_commands(repo, commands, source)
-        pre_commit_cmd, pre_commit_fallback, changed_paths = _pre_commit_plan(repo, base, env)
+        pre_commit = _pre_commit_plan(repo, base, env)
     except (OSError, ValueError) as error:
         parser.error(f"targeted check configuration ({args.plan or repo}): {error}")
-    if not commands and not pre_commit_cmd and not pre_commit_fallback:
+    if not commands and pre_commit is None:
         print("targeted check: not run (no changed-path test or lint command resolved)")
         for entry in left_out:
             print("expected red: " + expected_red.entry_text(entry))
@@ -456,7 +421,5 @@ def run_targeted(args, parser, source, *, run_fn, print_result_fn, empty_details
         run_fn=run_fn,
         print_result_fn=print_result_fn,
         empty_details_fn=empty_details_fn,
-        pre_commit_cmd=pre_commit_cmd,
-        pre_commit_fallback=pre_commit_fallback,
-        changed_paths=changed_paths,
+        pre_commit=pre_commit,
     )

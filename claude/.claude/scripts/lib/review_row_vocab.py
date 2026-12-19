@@ -150,21 +150,26 @@ ROUTE_LEVEL_ERROR = "Keep asks as ask; for other findings, use advisory for nits
 NIT_LIMIT_ERROR = "return at most two nits, and none alongside a fix"
 
 
+def _route_problems(indexed_findings, fixes_by):
+    nit_counts = {}
+    for index, finding in indexed_findings:
+        author = finding["reviewer"]
+        severity = finding["severity"]
+        is_nit = finding[LEVEL_KEY] == NIT
+        if severity != ASK and is_nit != (severity == ADVISORY):
+            yield index, ROUTE_LEVEL_ERROR
+        elif severity == ADVISORY and author:
+            nit_counts[author] = nit_counts.get(author, 0) + 1
+            if author in fixes_by or nit_counts[author] > 2:
+                yield index, NIT_LIMIT_ERROR
+
+
 def validate_routes(findings):
     fixes_by = {finding["reviewer"] for finding in findings if finding["severity"] == FIX}
-    nit_counts = {}
+    for index, problem in _route_problems(enumerate(findings), fixes_by):
+        raise ValueError(f"{findings[index]['reviewer'] or 'reviewer'}: {problem}")
     for finding in findings:
-        author = finding["reviewer"]
-        finding["reviewer"] = author or "reviewer"
-        severity = finding["severity"]
-        is_nit = finding["level"] == NIT
-        if severity != ASK and is_nit != (severity == ADVISORY):
-            raise ValueError(f"{finding['reviewer']}: {ROUTE_LEVEL_ERROR}")
-        if severity != ADVISORY or not author:
-            continue
-        nit_counts[author] = nit_counts.get(author, 0) + 1
-        if author in fixes_by or nit_counts[author] > 2:
-            raise ValueError(f"{author}: {NIT_LIMIT_ERROR}")
+        finding["reviewer"] = finding["reviewer"] or "reviewer"
 
 
 def _check_one_finding(index, severity, rule_id, category):
@@ -177,24 +182,6 @@ def _check_one_finding(index, severity, rule_id, category):
     except ValueError as error:
         return None, str(error)
     return {"reviewer": "reviewer", **raw}, None
-
-
-def _route_problems(raw_entries, checked):
-    has_fix = any(severity == FIX for severity, _, _ in raw_entries)
-    nit_count = 0
-    problems = []
-    for index, finding in checked:
-        severity = finding["severity"]
-        is_nit = finding[LEVEL_KEY] == NIT
-        if severity != ASK and is_nit != (severity == ADVISORY):
-            problems.append(f"findings[{index}]: {ROUTE_LEVEL_ERROR}")
-            continue
-        if severity != ADVISORY:
-            continue
-        nit_count += 1
-        if has_fix or nit_count > 2:
-            problems.append(f"findings[{index}]: {NIT_LIMIT_ERROR}")
-    return problems
 
 
 def check_labels(words):
@@ -223,8 +210,8 @@ def check_labels(words):
             errors.append(error)
         else:
             checked.append((index, finding))
-    route_errors = _route_problems(args.finding, checked)
-    errors.extend(route_errors)
+    fixes_by = {"reviewer" for severity, _, _ in args.finding if severity == FIX}
+    errors.extend(f"findings[{index}]: {problem}" for index, problem in _route_problems(checked, fixes_by))
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return CHECK_FAILED

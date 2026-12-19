@@ -398,34 +398,14 @@ After completing a step, include a [DONE:n] tag in your response.`;
         planModeEntry.data.toolsBeforePlanMode ?? toolsBeforePlanMode;
     }
 
-    // On resume: re-scan messages to rebuild completion state
-    // Only scan messages AFTER the last "plan-mode-execute" to avoid picking up [DONE:n] from previous plans
-    const isResume = planModeEntry !== undefined;
-    if (isResume && executionMode && todoItems.length > 0) {
-      // Find the index of the last plan-mode-execute entry (marks when current execution started)
-      let executeIndex = -1;
+    if (planModeEntry && executionMode && todoItems.length > 0) {
       for (let i = entries.length - 1; i >= 0; i--) {
-        const entry = entries[i] as { type: string; customType?: string };
-        if (entry.customType === "plan-mode-execute") {
-          executeIndex = i;
-          break;
-        }
-      }
-
-      // Only scan messages after the execute marker
-      const messages: AssistantMessage[] = [];
-      for (let i = executeIndex + 1; i < entries.length; i++) {
         const entry = entries[i];
-        if (
-          entry.type === "message" &&
-          "message" in entry &&
-          isAssistantMessage(entry.message as AgentMessage)
-        ) {
-          messages.push(entry.message as AssistantMessage);
+        if ("customType" in entry && entry.customType === "plan-mode-execute") break;
+        if (entry.type === "message" && isAssistantMessage(entry.message)) {
+          markCompletedSteps(getTextContent(entry.message), todoItems);
         }
       }
-      const allText = messages.map(getTextContent).join("\n");
-      markCompletedSteps(allText, todoItems);
     }
 
     if (planModeEnabled) {

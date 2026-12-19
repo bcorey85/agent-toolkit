@@ -87,12 +87,20 @@ class BuiltRow(NamedTuple):
     problems: list
 
 
-def attempt(label, failed, problems, source, *arguments):
+class Failure(NamedTuple):
+    message: str
+    sources: tuple[str, ...]
+
+
+def failed_sources(failures):
+    return {source for failure in failures for source in failure.sources}
+
+
+def attempt(label, failures, source, *arguments):
     try:
         return source(*arguments)
     except (SourceProblemError, OSError, ValueError, plan_criteria.PlanFormatError) as error:
-        failed.append(label)
-        problems.append(f"{label}: {error}")
+        failures.append(Failure(f"{label}: {error}", (label,)))
         return {}
 
 
@@ -137,7 +145,7 @@ def size_fields(repo, base):
     }
 
 
-def full_check_fields(repo, failed, problems):
+def full_check_fields(repo, failures):
     try:
         problem, finished = full_check_receipt.latest_receipt(repo, accepts_skipped=True)
         if finished and finished.get("result") and recorded_check_result(finished, problem):
@@ -145,8 +153,7 @@ def full_check_fields(repo, failed, problems):
         reason = problem or "the finished receipt recorded no result"
     except (OSError, ValueError) as error:
         reason = str(error)
-    failed.append("full_check")
-    problems.append(f"full check: {reason}")
+    failures.append(Failure(f"full check: {reason}", ("full_check",)))
     return {"full_check": None}
 
 
@@ -172,14 +179,13 @@ def earlier_names(repo, branch):
     return names
 
 
-def read_all_facts(repo, names, failed, problems):
+def read_all_facts(repo, names, failures):
     facts = []
     for name in names:
         try:
             facts.extend(branch_facts.read_facts(repo, name))
         except (branch_facts.BranchFactsError, OSError, ValueError) as error:
-            failed.append("session")
-            problems.append(f"facts for {name}: {error}")
+            failures.append(Failure(f"facts for {name}: {error}", ("session",)))
 
     return sorted(facts, key=lambda fact: fact.get("at") or "")
 
@@ -351,12 +357,11 @@ def is_open(finding):
     return finding.get("actioned") in OPEN_ACTIONED and finding.get("disposition") in OPEN_DISPOSITIONS
 
 
-def review_fields(repo, names, failed, problems):
+def review_fields(repo, names, failures):
     try:
         rows = branch_review_rows(script_utils.repo_name(repo), names)
     except OSError as error:
-        failed.append("review_rows")
-        problems.append(f"review rows: {error}")
+        failures.append(Failure(f"review rows: {error}", ("review_rows",)))
         return {}
 
     runs = [row for row in rows if row.get("kind") == "run"]
@@ -374,7 +379,7 @@ def review_fields(repo, names, failed, problems):
 # ---- criteria, plan and ticket
 
 
-def criteria_fields(repo, branch, plan_folder, failed, problems):
+def criteria_fields(repo, branch, plan_folder, failures):
     """The verifier verdict when the recorded head is HEAD or its ancestor."""
     path = verifier_rows.state_path(script_utils.repo_name(repo), branch)
     try:
@@ -389,11 +394,9 @@ def criteria_fields(repo, branch, plan_folder, failed, problems):
                 "criteria_head": head,
             }
         if plan_folder is not None and plan_folder.criteria:
-            failed.append("criteria_state")
-            problems.append(f"criteria: no verdict for the current ancestry in {path}")
+            failures.append(Failure(f"criteria: no verdict for the current ancestry in {path}", ("criteria_state",)))
     except (SourceProblemError, OSError, ValueError) as error:
-        failed.append("criteria_state")
-        problems.append(f"criteria: {path}: {error}")
+        failures.append(Failure(f"criteria: {path}: {error}", ("criteria_state",)))
     return {"criteria": NO_CRITERIA, "criteria_gaps": 0, "criteria_head": None}
 
 
@@ -458,92 +461,86 @@ def ticket_kind(plan_folder, branch):
 # ---- the row
 
 
-def session_and_commit_fields(repo, names, base, failed, problems):
-    facts = read_all_facts(repo, names, failed, problems)
+def session_and_commit_fields(repo, names, base, failures):
+    facts = read_all_facts(repo, names, failures)
     fields = session_fields(facts)
-    if not any(fact.get("kind") == "turn" for fact in facts) and "session" not in failed:
-        failed.append("session")
-        problems.append(f"session: no turn facts for {', '.join(names)}")
+    if not any(fact.get("kind") == "turn" for fact in facts) and "session" not in failed_sources(failures):
+        failures.append(Failure(f"session: no turn facts for {', '.join(names)}", ("session",)))
 
     if base:
-        fields.update(attempt("commits", failed, problems, commit_split, repo, names[0], base, facts))
+        fields.update(attempt("commits", failures, commit_split, repo, names[0], base, facts))
     try:
         hook_failure = latest_hook_failure(repo, names, facts)
         if hook_failure:
-            failed.append("hook")
             failure_log = branch_facts.facts_dir(repo) / branch_facts.FAILED_NAME
-            problems.append(f"hook: {hook_failure.get('mode')}: {hook_failure.get('reason')} (see {failure_log})")
+            failures.append(
+                Failure(
+                    f"hook: {hook_failure.get('mode')}: {hook_failure.get('reason')} (see {failure_log})", ("hook",)
+                )
+            )
     except (branch_facts.BranchFactsError, OSError, ValueError) as error:
-        failed.append("hook")
-        problems.append(f"hook failures: {error}")
+        failures.append(Failure(f"hook failures: {error}", ("hook",)))
     return fields
 
 
-def branch_fields(repo, branch, base, plan_folder, failed, problems):
+def branch_fields(repo, branch, base, plan_folder, failures):
     names = earlier_names(repo, branch)
-    fields = session_and_commit_fields(repo, names, base, failed, problems)
-    fields.update(review_fields(repo, names, failed, problems))
-    fields.update(criteria_fields(repo, branch, plan_folder, failed, problems))
+    fields = session_and_commit_fields(repo, names, base, failures)
+    fields.update(review_fields(repo, names, failures))
+    fields.update(criteria_fields(repo, branch, plan_folder, failures))
     if plan_folder is None:
-        prior_fields = attempt(
-            "prior_recap", failed, problems, plan_fields_of_prior_row, repo, branch, fields, failed, problems
-        )
+        prior_fields = attempt("prior_recap", failures, plan_fields_of_prior_row, repo, branch, fields, failures)
         fields.update(prior_fields)
     else:
-        fields.update(attempt("plan", failed, problems, phase_fields, plan_folder))
+        fields.update(attempt("plan", failures, phase_fields, plan_folder))
         try:
             fields["ticket_kind"] = ticket_kind(plan_folder, branch)
         except (OSError, ValueError, plan_criteria.PlanFormatError) as error:
-            failed.append("ticket")
-            problems.append(f"ticket: {error}")
+            failures.append(Failure(f"ticket: {error}", ("ticket",)))
             fields["ticket_kind"] = ticket_kind(None, branch)
     return fields
 
 
-def plan_fields_of_prior_row(repo, branch, fields, failed, problems):
+def plan_fields_of_prior_row(repo, branch, fields, failures):
     """Carry plan facts from the branch's newest row when a refresh did not pass --task-dir."""
     prior = branch_row_store.newest_row(repo, branch) or {}
-    missing_criteria = fields.get("criteria_head") is None and "criteria_state" not in failed
+    missing_criteria = fields.get("criteria_head") is None and "criteria_state" not in failed_sources(failures)
     prior_failures = prior.get("failed") or []
     if missing_criteria and "criteria_state" in prior_failures:
-        failed.append("criteria_state")
-        problems.append("criteria: the previous recap had no current verifier verdict")
+        failures.append(Failure("criteria: the previous recap had no current verifier verdict", ("criteria_state",)))
     for source in ("plan", "ticket"):
         if source in prior_failures:
-            failed.append(source)
-            problems.append(f"{source}: the previous recap could not read this source; rerun with --task-dir")
+            failures.append(
+                Failure(f"{source}: the previous recap could not read this source; rerun with --task-dir", (source,))
+            )
     return {"phases": prior.get("phases"), "ticket_kind": prior.get("ticket_kind") or ticket_kind(None, branch)}
 
 
-def failed_in_order(failed):
-    return [name for name in FAILED_ORDER if name in failed]
-
-
 def build_row(repo, base_ref, plan_folder):
-    problems = []
-    failed = []
+    failures = []
     head = script_utils.head_commit(repo)
     base = script_utils.git_output(repo, "merge-base", "--", "HEAD", base_ref)
     row: dict = {"base": base, "head": head}
     if base:
-        row.update(attempt("size", failed, problems, size_fields, repo, base))
+        row.update(attempt("size", failures, size_fields, repo, base))
     else:
-        failed.extend(("size", "commits"))
-        problems.append(f"git merge-base HEAD {base_ref} failed; cannot measure size or count commits")
-    row.update(full_check_fields(repo, failed, problems))
+        failures.append(
+            Failure(f"git merge-base HEAD {base_ref} failed; cannot measure size or count commits", ("size", "commits"))
+        )
+    row.update(full_check_fields(repo, failures))
     try:
         branch = branch_identity.branch_of(repo)
     except (branch_identity.BranchUnresolvedError, OSError, ValueError) as error:
-        failed.append("branch")
-        problems.append(f"branch: {error}")
+        failures.append(Failure(f"branch: {error}", ("branch",)))
         branch = None
 
     if branch is not None:
         row["branch"] = branch
-        row.update(branch_fields(repo, branch, base, plan_folder, failed, problems))
-    if failed:
-        row["failed"] = failed_in_order(failed)
-    return BuiltRow(row, problems)
+        row.update(branch_fields(repo, branch, base, plan_folder, failures))
+    if failures:
+        sources = failed_sources(failures)
+        row["failed"] = [name for name in FAILED_ORDER if name in sources]
+    return BuiltRow(row, [failure.message for failure in failures])
 
 
 def print_outcome(appended, problems):

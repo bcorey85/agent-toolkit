@@ -395,11 +395,7 @@ def validate_finding_payload(payload, reviewer=None):
     return findings
 
 
-def resolve_finding_status(item, ruling, protected_files):
-    if ruling == REJECT:
-        return REJECTED
-    if ruling == ACCEPT:
-        return FIX
+def resolve_finding_status(item, protected_files):
     if item["severity"] == FIX and is_protected_file(item["file"], protected_files):
         return ASK
     return item["severity"]
@@ -446,7 +442,7 @@ def command_record(args):
         fid = finding_id(item)
         if fid in existing_ids:
             continue
-        status = resolve_finding_status(item, state["rulings"].get(fid), state.get("protected_files", ()))
+        status = resolve_finding_status(item, state.get("protected_files", ()))
         entry = {"id": fid, "round": state["round"], "status": status, **item}
         if args.seeded:
             entry["seeded"] = True

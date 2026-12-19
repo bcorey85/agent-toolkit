@@ -159,22 +159,26 @@ def declared_names(line, suffix):
     return names
 
 
-def declared_in(hunks, side, suffix, comment_numbers):
-    """{name: [declaration lines]} for the names declared on the `removed` or `added` lines of a file's hunks. A
-    comment line of its file, or a string line of a Python file (its number is in comment_numbers), declares
-    nothing."""
-    declarations = {}
-    for hunk in hunks:
-        code_lines = [text for number, text in getattr(hunk, side) if number not in comment_numbers]
-        for text in code_lines:
-            add_declared(declarations, text, suffix)
-    return declarations
+class Declarations(NamedTuple):
+    names: set[str]
+    first_indent: int
+    code: dict[str, list[str]]
 
 
-def add_declared(declarations, text, suffix):
-    """Add the line to the declaration lines of each name it declares."""
-    for name in declared_names(text, suffix):
-        declarations.setdefault(name, []).append(text)
+def declarations_of(lines, suffix, comment_numbers):
+    """Movement uses the raw hunk. Only code, not comments or strings, contributes edited symbols."""
+    names = set()
+    first_indent = 0
+    code = {}
+    for number, text in lines:
+        declared = declared_names(text, suffix)
+        if declared and not names:
+            first_indent = source_text.indent_of(text)
+        names.update(declared)
+        if number not in comment_numbers:
+            for name in declared:
+                code.setdefault(name, []).append(text)
+    return Declarations(names, first_indent, code)
 
 
 def merge_declarations(pooled, declarations):
@@ -215,7 +219,7 @@ def side_runs(diff_files, side):
     return runs
 
 
-def only_moved(side_lines, suffix, other_side_runs):
+def only_moved(side_lines, names, other_side_runs):
     """True when one side of a hunk edited nothing: it has no text, or it declares a name and all its text, doc lines
     included, appears in order with no line between on the other side of one hunk. A side that declares nothing is no
     moved symbol, so a lone `return` that reappears elsewhere stays an edit."""
@@ -223,36 +227,10 @@ def only_moved(side_lines, suffix, other_side_runs):
     if run == "\n":
         return True
 
-    if not any(declared_names(text, suffix) for _, text in side_lines):
+    if not names:
         return False
 
     return any(run in other_run for other_run in other_side_runs)
-
-
-def side_names(side_lines, suffix):
-    """The names declared on the lines of one hunk side."""
-    names = set()
-    for _, text in side_lines:
-        names.update(declared_names(text, suffix))
-    return names
-
-
-def renames_in_place(hunk, suffix):
-    """True when both sides of a hunk declare and the names differ: two functions that swap names over their bodies
-    show as such hunks, whose lines each reappear in the other."""
-    removed_names = side_names(hunk.removed, suffix)
-    added_names = side_names(hunk.added, suffix)
-    return bool(removed_names and added_names and removed_names != added_names)
-
-
-def declares_no_deeper(side_lines, suffix, header_indent):
-    """True when the first declaring line of the side sits at or above the hunk header's indent, or the side declares
-    nothing. A whole moved symbol starts there, whatever it nests; a body reorder starts deeper, in the header's own
-    symbol."""
-    for _, text in side_lines:
-        if declared_names(text, suffix):
-            return source_text.indent_of(text) <= header_indent
-    return True
 
 
 def comment_numbers_of_text(text, path):
@@ -281,28 +259,24 @@ def comment_lines_of_side(root, base, path, side):
     return comment_numbers_of_text(text, path)
 
 
-def classify_hunk(hunk, suffix, comments, side_runs_of_diff):
-    """(the names a hunk edited, the names of its header that count as body changed). `comments` and
-    `side_runs_of_diff` are (removed, added) pairs. A side that only moved edits nothing; the header's names are
-    left out when both sides only moved and start at or above the header's indent."""
-    removed_comments, added_comments = comments
-    removed_runs, added_runs = side_runs_of_diff
-    renamed = renames_in_place(hunk, suffix)
-    removal_moved = not renamed and only_moved(hunk.removed, suffix, added_runs)
-    addition_moved = not renamed and only_moved(hunk.added, suffix, removed_runs)
+def classify_hunk(hunk, suffix, before, after, removed_runs, added_runs):
+    """A moved declaration nested inside the header still changes the enclosing body."""
+    renamed = before.names and after.names and before.names != after.names
+    removal_moved = not renamed and only_moved(hunk.removed, before.names, added_runs)
+    addition_moved = not renamed and only_moved(hunk.added, after.names, removed_runs)
 
     edited = set()
     if not removal_moved:
-        edited.update(declared_in([hunk], "removed", suffix, removed_comments))
+        edited.update(before.code)
     if not addition_moved:
-        edited.update(declared_in([hunk], "added", suffix, added_comments))
+        edited.update(after.code)
 
     header_indent = source_text.indent_of(hunk.context)
     moved_beside_header = (
         removal_moved
         and addition_moved
-        and declares_no_deeper(hunk.removed, suffix, header_indent)
-        and declares_no_deeper(hunk.added, suffix, header_indent)
+        and before.first_indent <= header_indent
+        and after.first_indent <= header_indent
     )
     header_names = [] if moved_beside_header else declared_names(hunk.context, suffix)
 
@@ -330,12 +304,12 @@ def changed_symbols(diff_files, root, base):
 
         removed_comments = comment_lines_of_side(root, base, file_diff.path, "removed")
         added_comments = comment_lines_of_side(root, base, file_diff.path, "added")
-        merge_declarations(removed, declared_in(file_diff.hunks, "removed", suffix, removed_comments))
-        merge_declarations(added, declared_in(file_diff.hunks, "added", suffix, added_comments))
         for hunk in file_diff.hunks:
-            hunk_edited, header_names = classify_hunk(
-                hunk, suffix, (removed_comments, added_comments), (removed_runs, added_runs)
-            )
+            before = declarations_of(hunk.removed, suffix, removed_comments)
+            after = declarations_of(hunk.added, suffix, added_comments)
+            merge_declarations(removed, before.code)
+            merge_declarations(added, after.code)
+            hunk_edited, header_names = classify_hunk(hunk, suffix, before, after, removed_runs, added_runs)
             edited.update(hunk_edited)
             body_changed.update(header_names)
 
