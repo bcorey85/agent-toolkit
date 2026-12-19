@@ -11,7 +11,7 @@ components: ["rule/orchestration", "agent/code-reviewer"]
 evidence: ["rule-meter", "user rule"]
 watches: []
 test: ""
-asked: "2026-12-19: the user ruled both lines cut after trials T1 and R1"
+asked: "2026-12-19T16:58-06:00: the user ruled both lines cut after trials T1 and R1 (2026-12-19-the-orchestration-trust-framework-line-shows-no, 2026-12-19-code-reviewer-s-no-praise-sections-line-refuses)"
 proof: []
 unmeasured: "none: both cuts follow measured trials; no watch, since the lines showed no lift to lose"
 queue: "794"
@@ -35,7 +35,7 @@ agent-evals bench/794-796-engineering-rules at 95f252e6:
 
 Rule meter, on (with the line) vs off: T1 tune 4/8 vs 6/8, held-out 7/9 vs 7/9. R1 item 2 tune 6/8 vs 8/8, held-out 9/12 vs 12/12.
 
-The main session's always-loaded orchestration file and the code-reviewer prompt are one line shorter each. A reviewer asked for a Recommendations or Positive Observations section now gives it.
+The always-loaded orchestration file is one line shorter and the code-reviewer prompt is two lines shorter. A reviewer asked for a Recommendations or Positive Observations section now gives it.
 
 ## Watch
 
