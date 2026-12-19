@@ -73,7 +73,7 @@ RULINGS_SCHEMA = {
 
 
 def run_core(repo, state_path, operation, **inputs):
-    """Format before each transition that can run a check, including a resumed final check."""
+    """Format before recording reviewer replies, verifying fixes or running a resumed final check."""
     format_review_files(repo, state_path)
     return operation(state_path, **inputs)
 
@@ -669,7 +669,7 @@ def main(argv=None):
     saved = review_core.load_state(state_path) if resume else {}
     scope = saved.get("review_scope") if resume else args.scope
     check_cmd = review_check(args, repo, state_path, base, plan, scope, saved)
-    if resume and notes:
+    if resume and notes and notes != saved.get("notes"):
         review_core.set_notes(state_path, notes)
     exit_if_checkout_held(repo)
     if resume:

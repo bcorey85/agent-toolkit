@@ -10,7 +10,7 @@ kind: "fix"
 components: ["skill/review", "skill/code"]
 evidence: ["review_driver.py --findings and --resume", "review_core.py rule and check-final"]
 watches: []
-test: "tests/scripts/test_review_driver_resume.py::ReviewDriverResumeTest.test_rejecting_the_last_ask_runs_the_check_on_resume_not_in_the_rule_call_and_records_credit"
+test: "tests/scripts/test_review_driver_resume.py::ReviewDriverResumeTest.test_resuming_after_the_last_ask_is_rejected_keeps_the_ruled_run_when_findings_are_passed_again"
 asked: "2026-12-19: The user selected the headless review refactor, accepting the loss of per-command isolation and keeping the public CLI and the live review workflow."
 queue: "806"
 ---
@@ -25,7 +25,7 @@ Before the change, a seeded ask paused review_driver.py. Rejecting it with revie
 
 ## Result
 
-The same commands returned byte-identical JSON and saved the same final state. An unchanged check-final left its modification time intact. Claude, agy and Pi retained their protected file lists. A stale result can no longer get a second reading during failure reporting.
+In a separate before-and-after CLI comparison, the same commands returned byte-identical JSON and saved the same final state. An unchanged check-final left its modification time intact. Claude, agy and Pi retained their protected file lists. Completion reads an eligible result at most once; failure reporting never rereads it.
 
 ## Watch
 

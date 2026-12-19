@@ -2,7 +2,8 @@
 """Deterministic, harness-agnostic review-loop state machine (Core of Core-plus-Shell).
 
 Zero LLM calls, zero Claude Code or agy dependencies. Round one's lens text, the lens kind and the plan's standing
-rulings come from the live review loop's modules in this tree. Both harnesses call this plain CLI:
+rulings come from the live review loop's modules in this tree. The headless driver calls the operations directly.
+The public CLI exposes them as follows:
 
   start   --repo DIR --base REF --state FILE [--check CMD] [--max-rounds 2] [--notes TEXT] [--protected-files F ...]
           [--plan PATH --phase N] [--lane LANE --scope SCOPE]   a lane opts the loop in to writing its rows
@@ -316,10 +317,16 @@ class StartError(ValueError):
 
 
 def validate_start(max_rounds, lane, scope):
+    if type(max_rounds) is not int:
+        raise StartError("--max-rounds must be an integer")
     if max_rounds < MIN_ROUNDS:
         raise StartError(f"--max-rounds must be at least {MIN_ROUNDS}")
     if (lane is None) != (scope is None):
         raise StartError("--lane and --scope go together: give both or neither")
+    if lane is not None and lane not in review_row_vocab.LANES:
+        raise StartError(f"invalid lane: {lane!r}")
+    if scope is not None and scope not in review_row_vocab.SCOPES:
+        raise StartError(f"invalid scope: {scope!r}")
 
 
 def start_review_loop(
@@ -483,6 +490,10 @@ def record_findings(state_path, payload, *, seeded=False):
 
 
 def rule_on_finding(state_path, finding_id, ruling, *, reason=None, ruled_by=RULED_BY_USER):
+    if ruling not in VALID_RULINGS:
+        raise ValueError(f"invalid ruling: {ruling!r}")
+    if ruled_by not in RULERS:
+        raise ValueError(f"invalid ruled_by: {ruled_by!r}")
     state = load_state(state_path)
     matched = next((item for item in state["findings"] if item["id"] == finding_id), None)
     if matched is None:
@@ -608,8 +619,12 @@ def read_skips(skips_path):
     with open(skips_path, encoding="utf-8") as handle:
         payload = json.load(handle)
     skips = payload.get("skipped") if isinstance(payload, dict) else None
+    return checked_skips(skips, f"{skips_path}: expected a JSON object with a 'skipped' object of finding id to reason")
+
+
+def checked_skips(skips, error):
     if not isinstance(skips, dict):
-        raise ValueError(f"{skips_path}: expected a JSON object with a 'skipped' object of finding id to reason")
+        raise ValueError(error)
     return skips
 
 
@@ -637,8 +652,7 @@ def settle_fixes(state, skips):
 
 
 def failed_check_step(state, check_result, unrunnable):
-    """The next action after a failing check: a stop naming the result when the check could not run, else a fix pass
-    for it."""
+    """Return a fix_checks retry or stop the loop and leave action selection to finish_transition."""
     import full_check
 
     if full_check.targeted_setup_failed(check_result):
@@ -688,10 +702,10 @@ def accept_changed_pass(state, state_path, summary, grown, new_fp):
     state["phase"] = "review"
 
 
-def verify(state_path, skipped=None):
+def verify(state_path, skipped):
     state = load_state(state_path)
     pending_skips = state.setdefault("pending_skips", {})
-    pending_skips.update(skipped or {})
+    pending_skips.update(checked_skips(skipped, "verify: expected a dictionary of finding ids to skip reasons"))
     repo = state["repo"]
     base_commit = state["base_commit"]
     targets = accepted_targets(state)
