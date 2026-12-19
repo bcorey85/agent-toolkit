@@ -7,6 +7,7 @@ generated: {"by": "pi/gpt-6.3-astra", "at": "2026-12-19T09:22:25-06:00"}
 seq: 1
 origin: "session-report"
 kind: "fix"
+asked: "2026-12-19: After the review identified #803, the user asked to do all the work now yourself. This fixes split-row recording only; the 2026-12-09 decision to keep the verifier on Sonnet stands."
 components: ["agent/plan-verifier"]
 evidence: ["verifier_rows.py record"]
 watches: []
@@ -24,7 +25,7 @@ Before the change, verifier_rows.py record returned PASS with the signed part fi
 
 ## Result
 
-Both orders now give one gap. The verifier row tests pass.
+The record command reports NEEDS CHANGES with one gap in both orders and PASS with zero gaps when both parts are signed.
 
 ## Watch
 
