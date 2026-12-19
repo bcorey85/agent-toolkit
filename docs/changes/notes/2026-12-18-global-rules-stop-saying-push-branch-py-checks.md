@@ -16,7 +16,7 @@ queue: ["790", "792"]
 
 ## Change
 
-In `claude/.claude/CLAUDE.md` Safety Rails, the push sentence now reads that `push_branch.py` pulls first, then pushes. The words "checks review credit and" are gone. The user ruled the edit yes on 2026-12-18.
+In `claude/.claude/CLAUDE.md` Safety Rails, the push sentence now reads that `push_branch.py` pulls first, then pushes. The words "checks review credit and" are gone. The user ruled the edit yes on 2026-12-18. The autostash deny message in `claude/.claude/scripts/gates/git_discipline_gate.py` made the same claim; it now says the script pulls with no stash and pushes, and `tests/scripts/test_git_discipline_gate.py` expects that text. No check logic changed.
 
 ## Evidence
 
@@ -24,7 +24,7 @@ In `claude/.claude/CLAUDE.md` Safety Rails, the push sentence now reads that `pu
 
 ## Result
 
-The global push line matches what the script does.
+The global push line and the gate's deny message match what the script does.
 
 ## Watch
 
