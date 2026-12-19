@@ -10,7 +10,7 @@ kind: "procedure-rule"
 components: ["rule/claude-md", "rule/display", "skill/eng-spec"]
 evidence: ["user rule", "procedure run", "rule meter"]
 watches: []
-asked: "2026-12-18: The user ruled that the asks-to-the-user format moves out of the global rules into a display-only file loaded from them, and that the eng-spec decision walk points to that file while keeping its own decision marker."
+asked: "2026-12-18T20:13-06:00: The user ruled that the asks-to-the-user format moves out of the global rules into a display-only file loaded from them, and that the eng-spec decision walk points to that file while keeping its own decision marker."
 proof: ["2026-12-18: headless claude -p run (Opus 5.5) on a private config dir holding this branch's CLAUDE.md, display.md and skills/eng-spec, transcript ~/dev/evals/790-meter/display-proof/display-proof-3.jsonl (runner display_proof.py beside it): asked for two asks in one reply and one decision walk block, the session read 5-decisions.md and display.md, then wrote ❓ 1 and ❓ 2 each with a ➡ recommendation and a --- line between them, and the decision block headed 🔷 D1 with ➡ Rec:."]
 queue: "790"
 ---

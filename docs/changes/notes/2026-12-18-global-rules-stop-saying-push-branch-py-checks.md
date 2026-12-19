@@ -11,6 +11,7 @@ components: ["rule/claude-md"]
 evidence: ["census"]
 watches: []
 test: ""
+asked: "2026-12-18T20:13-06:00: The user approved deleting checks review credit and from global CLAUDE.md:11 and closing #792."
 queue: ["790", "792"]
 ---
 
