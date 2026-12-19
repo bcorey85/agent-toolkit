@@ -28,7 +28,7 @@ Rule meter, Sonnet coder, competing level, independent scorer, seven tasks grade
 
 ## Result
 
-No measured change in delivered function size, nesting or terse-neighbor copying without the two items. Cost and output tokens flat or lower without the items.
+No measured change without the two items. Readability-first paragraph: on 4/6 vs off 4/6 (tune), on 3/3 vs off 3/3 (held-out). One job per function: on 8/8 vs off 8/8 (tune), on 6/8 vs off 7/7 (held-out). Cost USD 3.18 on vs 3.49 off over 17 runs each.
 
 ## Watch
 
