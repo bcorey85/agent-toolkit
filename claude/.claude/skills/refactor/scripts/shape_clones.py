@@ -26,6 +26,7 @@ import sequence_similarity
 import shape_rust_sql
 import source_paths
 import tree_sitter_xml
+from shape_contract import ATTRIBUTE_TOKEN, ID_TOKEN, LIST_END_TOKEN, LITERAL_TOKEN, FunctionShape
 
 MIN_BODY_TOKENS = 16
 # A near match is within one token edit per this many tokens, and at least one edit.
@@ -44,10 +45,6 @@ TYPESCRIPT_GRAMMARS = ((".tsx", "tsx", "tsx"), (".ts", "typescript", "typescript
 # One tree-sitter run per this many files: the XML of a whole large tree passes the 6G script memory cap.
 TREE_SITTER_BATCH_FILES = 200
 
-ID_TOKEN = "ID"
-ATTRIBUTE_TOKEN = "ATTR"
-LITERAL_TOKEN = "LIT"
-LIST_END_TOKEN = "END"
 TS_PLACEHOLDERS = {
     "identifier": ID_TOKEN,
     "shorthand_property_identifier": ID_TOKEN,
@@ -76,16 +73,6 @@ TS_FUNCTION_TAGS = {
     "generator_function",
 }
 PY_DROPPED_FIELDS = {"annotation", "returns", "type_comment"}
-
-
-class FunctionShape(NamedTuple):
-    path: str
-    name: str
-    signature: str
-    first_line: int
-    last_line: int
-    tokens: tuple
-    operations: frozenset = frozenset()
 
 
 class ShapePair(NamedTuple):
@@ -324,13 +311,13 @@ def read_python_files(root_dir, paths):
 
 
 def read_text_shapes(root_dir, paths, extractor, language_label):
-    """(shapes, notes) for text files read with `extractor(path, text, FunctionShape)`."""
+    """(shapes, notes) for text files read with `extractor(path, text)`."""
     shapes = []
     skipped = []
     for path in paths:
         try:
             source_text = (Path(root_dir) / path).read_bytes().decode("utf-8", errors="replace")
-            shapes.extend(extractor(path, source_text, FunctionShape))
+            shapes.extend(extractor(path, source_text))
         except OSError:
             skipped.append(path)
     if not skipped:
@@ -430,7 +417,7 @@ def calculation_operators(tokens):
         return 0
     operators = sum(token in OPERATORS for token in tokens)
     literal_call = ("Call" in tokens and "Constant" in tokens and "Assign" not in tokens) or (
-        "ATTR" in tokens and "LIT" in tokens
+        ATTRIBUTE_TOKEN in tokens and LITERAL_TOKEN in tokens
     )
     if operators >= 2 or (operators == 1 and literal_call):
         return operators
@@ -537,20 +524,14 @@ def neighbour_priority(added, neighbour):
     return score + 2 * shared / (len(added.operations) + len(other.operations) + 6)
 
 
-def nearest_helpers(added, catalog, postings):
-    """Accumulate the multiset intersection only where a bigram occurs, not by scanning every other body."""
+def nearest_helpers(added, catalog, index):
+    """Admit neighbours by shape, then rank them by shared operations and shape."""
     counts = sequence_similarity.ngram_counts(added.tokens, NGRAM_SIZE)
-    shared = [0] * len(catalog)
-    for gram, count in counts.items():
-        for index, occurrences in postings.get(gram, ()):
-            shared[index] += min(count, occurrences)
-
-    total = sum(counts.values())
-    scored = []
-    for overlap, (other, size) in zip(shared, catalog, strict=True):
-        score = 2 * overlap / (total + size)
-        if score >= NEIGHBOUR_FLOOR and not same_place(added, other):
-            scored.append((other, score))
+    scored = [
+        (other, score)
+        for other, score in zip(catalog, index.scores(counts), strict=True)
+        if score >= NEIGHBOUR_FLOOR and not same_place(added, other)
+    ]
     scored.sort(key=lambda entry: (-neighbour_priority(added, entry), function_key(entry[0])))
     return scored[:MAX_NEIGHBOURS]
 
@@ -559,23 +540,20 @@ def catalog_listings(added_functions, functions, branch_added_keys):
     """Rank every eligible addition against pre-existing helpers before limiting the report."""
     if not added_functions:
         return []
-    catalog = []
-    postings = {}
-    for function in functions:
-        if (
-            not is_comparable(function)
-            or source_paths.is_test_path(function.path)
-            or function_key(function) in branch_added_keys
-        ):
-            continue
-        counts = sequence_similarity.ngram_counts(function.tokens, NGRAM_SIZE)
-        for gram, count in counts.items():
-            postings.setdefault(gram, []).append((len(catalog), count))
-        catalog.append((function, sum(counts.values())))
+    catalog = [
+        function
+        for function in functions
+        if is_comparable(function)
+        and not source_paths.is_test_path(function.path)
+        and function_key(function) not in branch_added_keys
+    ]
+    index = sequence_similarity.MultisetIndex(
+        sequence_similarity.ngram_counts(function.tokens, NGRAM_SIZE) for function in catalog
+    )
 
     listings = []
     for added in added_functions:
-        neighbours = nearest_helpers(added, catalog, postings)
+        neighbours = nearest_helpers(added, catalog, index)
         if neighbours:
             listings.append(CatalogListing(added, neighbours))
     return sorted(

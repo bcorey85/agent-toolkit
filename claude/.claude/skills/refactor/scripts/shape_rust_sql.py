@@ -6,9 +6,7 @@ requiring external parser grammars.
 
 from typing import NamedTuple
 
-ID_TOKEN = "ID"
-ATTRIBUTE_TOKEN = "ATTR"
-LITERAL_TOKEN = "LIT"
+from shape_contract import ATTRIBUTE_TOKEN, ID_TOKEN, LITERAL_TOKEN, FunctionShape
 
 RUST_KEYWORDS = frozenset(
     {
@@ -515,8 +513,8 @@ def _rust_body_open(tokens, after_params_idx):
     return None
 
 
-def rust_functions(path, source_text, shape_factory):
-    """Extract every Rust `fn` with a body from `source_text` as `shape_factory(...)` entries."""
+def rust_functions(path, source_text):
+    """Return shapes for Rust function definitions recognized by this scanner."""
     tokens = _tokenize_rust(source_text)
     shapes = []
     idx = 0
@@ -566,7 +564,7 @@ def rust_functions(path, source_text, shape_factory):
             and tokens[i].text not in RUST_KEYWORDS
             and (tokens[i + 1].text in ("(", "!") or tokens[i - 1].text == "::")
         )
-        shapes.append(shape_factory(path, name, signature, fn_line, tokens[body_close].line, norm_tokens, operations))
+        shapes.append(FunctionShape(path, name, signature, fn_line, tokens[body_close].line, norm_tokens, operations))
         idx = body_open + 1
     return shapes
 
@@ -667,8 +665,8 @@ def _parse_cte_entry(tokens, cursor):
     return name_tok.text, name_tok.line, cursor, close_body
 
 
-def sql_ctes(path, source_text, shape_factory):
-    """Extract every `WITH [RECURSIVE] <cte> AS (...)` block from `source_text` as `shape_factory(...)` entries."""
+def sql_ctes(path, source_text):
+    """Return shapes for CTEs in recognized WITH clauses without descending into CTE bodies."""
     tokens = _tokenize_sql(source_text)
     shapes = []
     idx = 0
@@ -688,7 +686,7 @@ def sql_ctes(path, source_text, shape_factory):
             parsed_any = True
             name, first_line, open_idx, close_idx = entry
             norm_tokens = _normalize_sql_body(tokens, open_idx, close_idx)
-            shapes.append(shape_factory(path, name, f"CTE {name}", first_line, tokens[close_idx].line, norm_tokens))
+            shapes.append(FunctionShape(path, name, f"CTE {name}", first_line, tokens[close_idx].line, norm_tokens))
             cursor = close_idx + 1
             if cursor < total and tokens[cursor].text == ",":
                 cursor += 1
