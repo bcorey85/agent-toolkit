@@ -8,6 +8,7 @@ seq: 3
 origin: "user"
 kind: "fix"
 components: ["skill/code", "skill/refactor", "agent/plan-verifier"]
+asked: "2026-12-19: User selected plan-reader unification and verification handoff consolidation in the toolkit refactor"
 evidence: ["user request"]
 watches: []
 test: ""
