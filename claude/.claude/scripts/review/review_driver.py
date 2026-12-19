@@ -322,9 +322,13 @@ def moved_credit_paths(repo, saved_tree, now_tree):
 
 
 def read_seed(findings_path):
+    """Use normalized identities for resume, but never revalidate a default reviewer as a named author."""
+    if findings_path is None:
+        return None, []
     try:
         with open(findings_path, encoding="utf-8") as handle:
-            return review_core.validate_finding_payload(json.load(handle))
+            payload = json.load(handle)
+        return payload, review_core.validate_finding_payload(payload)
     except (OSError, ValueError) as error:
         raise LaunchError(f"--findings {findings_path}: {error}") from error
 
@@ -651,7 +655,7 @@ def main(argv=None):
     try:
         plan = launch_plan(pathlib.Path(repo), args.plan) or None
         resume = args.resume and os.path.isfile(state_path)
-        incoming = read_seed(args.findings) if args.findings is not None else []
+        seed, incoming = read_seed(args.findings)
         refusal = resume_refusal(repo, state_path, incoming) if resume else None
         if refusal:
             print(f"review_driver: the saved run {refusal}; starting a new run: {state_path}", file=sys.stderr)
@@ -683,10 +687,10 @@ def main(argv=None):
             lane=args.lane,
             scope=scope,
             protected_files=harness_call.HARNESS_PROTECTED_FILES[args.harness],
-            seeded_findings_follow=args.findings is not None,
+            seeded_findings_follow=seed is not None,
         )
-        if args.findings is not None:
-            _, step = review_core.record_findings(state_path, {"findings": incoming}, seeded=True)
+        if seed is not None:
+            _, step = review_core.record_findings(state_path, seed, seeded=True)
     opts = {
         "model": args.model,
         "review_model": args.review_model,
