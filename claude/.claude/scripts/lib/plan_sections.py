@@ -222,6 +222,20 @@ def required_structure(plan_lines):
     return {"files": sorted(files), "deviations": deviations}
 
 
+def phase_status_rows(lines):
+    """Yield (line index, match) for every Phase Status checkbox, including duplicates and malformed rows (None)."""
+    fenced = script_utils.fenced_line_indexes(lines)
+    in_status = False
+    for index, line in enumerate(lines):
+        if index in fenced:
+            continue
+        heading = script_utils.MARKDOWN_HEADING.match(line)
+        if heading:
+            in_status = heading.group(2).strip() == "Phase Status"
+        elif in_status and STATUS_ITEM_START.match(line):
+            yield index, PHASE_STATUS_LINE.match(line)
+
+
 def phase_status_entries(lines, closing_skill):
     """The `- [ ] Phase <id>: <title>` lines under the `Phase Status` heading, in file order, and the failures for a
     list line that does not parse or an id listed twice. `closing_skill(title)` names the skill a closing phase runs,
@@ -230,29 +244,17 @@ def phase_status_entries(lines, closing_skill):
     and "movedTo" is the ticket key its `moved to <KEY>` names, or None; a moved phase is not "done". "open" is True
     for a phase that is neither done nor moved: the phases a run can still start. A `[-]` line with no
     `moved to <KEY>` is a failure and still returns its entry."""
-    fenced = script_utils.fenced_line_indexes(lines)
     entries = []
     failures = []
     first_lines = {}
-    in_status = False
 
-    for index, line in enumerate(lines):
-        if index in fenced:
-            continue
-        heading = script_utils.MARKDOWN_HEADING.match(line)
-        if heading:
-            in_status = heading.group(2).strip() == "Phase Status"
-            continue
-        if not in_status or not STATUS_ITEM_START.match(line):
-            continue
-
-        match = PHASE_STATUS_LINE.match(line)
+    for index, match in phase_status_rows(lines):
         if not match:
             failures.append(
                 {
                     "line": index + 1,
                     "kind": "unparsed-line",
-                    "detail": f"{line.strip()!r}. Rewrite it as "
+                    "detail": f"{lines[index].strip()!r}. Rewrite it as "
                     "`- [ ] Phase <id>: <title>`, or move it out of the section.",
                 }
             )

@@ -71,6 +71,7 @@ from plan_criteria import (
     criterion_id_order,
     criterion_ids_in,
     draft_criteria_step,
+    drift_from_entries,
     find_plan_in_dir,
     heading_level,
     labelled_ticket_criteria,
@@ -182,6 +183,7 @@ from plan_sections import (
     phase_section,
     phase_spans,
     phase_status_entries,
+    phase_status_rows,
     plain_verification_item_warnings,
     required_structure,
     runs_no_command,
@@ -465,8 +467,7 @@ def plan_ac_quotes(plan_path):
         criteria_text = plan_folder.criteria_text
         criteria = criteria_by_id(criteria_text, name=str(plan_folder.criteria))
         labelled += list(criteria.items())
-    if plan_folder.ticket is not None:
-        labelled += _ticket_labelled_texts(plan_folder)
+    labelled.extend((item["label"], item["text"]) for item in plan_folder.ticket_entries or ())
     quotes = {}
     for label, text in labelled:
         for span in ac_quotes(text):
@@ -474,16 +475,6 @@ def plan_ac_quotes(plan_path):
             if label not in quotes[span]:
                 quotes[span].append(label)
     return quotes
-
-
-def _ticket_labelled_texts(plan_folder):
-    """[(label, text)] of the ticket's criteria, or [] for a ticket with no criteria heading."""
-    ticket_text = plan_folder.ticket_text
-    try:
-        items = ticket_criteria(ticket_text, name=str(plan_folder.ticket))
-    except NoCriteriaHeadingError:
-        return []
-    return [(item["label"], item["text"]) for item in items]
 
 
 def missing_criteria_failure(spec_path):
@@ -524,14 +515,8 @@ def spec_ac_failures(spec_path, rewords_ruled=False):
         failures += ac_reference_failures(spec_text, criteria_text, str(spec_path), str(criteria_path))
         if criteria_text is not None and ticket_path is not None:
             owner = plan_folder.owner()["owner"]
-            failures += ac_drift_failures(
-                plan_folder.ticket_text,
-                criteria_text,
-                spec_text,
-                str(ticket_path),
-                str(criteria_path),
-                owner,
-                rewords_ruled,
+            failures += drift_from_entries(
+                plan_folder.ticket_entries, criteria_text, spec_text, str(criteria_path), owner, rewords_ruled
             )
     except PlanFormatError as error:
         failures.append(str(error))
@@ -703,6 +688,7 @@ __all__ = [
     "phase_section",
     "phase_spans",
     "phase_status_entries",
+    "phase_status_rows",
     "plain_verification_item_warnings",
     "plan_author_criteria_missing",
     "plan_criteria_owner",

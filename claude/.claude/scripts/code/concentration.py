@@ -23,6 +23,7 @@ the file's last collapse pass, for the files the gate counts.
                                        with 5 or more fix commits. Prints that no file qualifies when none does.
 """
 
+import dataclasses
 import pathlib
 import re
 import sys
@@ -44,11 +45,47 @@ OVERSIZED_PARTS = ("docs", "tests")
 USAGE = "usage: concentration.py <base-sha>\n       concentration.py churn [<path>...]"
 
 
+@dataclasses.dataclass(frozen=True)
+class RecapLine:
+    label: str
+    counts: tuple[str, ...]
+    clear: str
+    flagged: str
+
+    def present(self, text):
+        return (
+            text.startswith(self.label)
+            and all(token in text for token in self.counts)
+            and "added lines" in text
+            and (self.clear in text or self.flagged in text)
+        )
+
+
+GATE = RecapLine("Concentration gate:", ("largest module", "branch"), "Not triggered", "TRIGGERED")
+SPLIT = RecapLine("Diff split:", SPLIT_PARTS, "No part over", "OVERSIZED:")
+
+
+def require_recap_lines(recap_file, lines):
+    """Check the evidence in a saved recap, not a new diff that may have changed since the gate ran."""
+    texts = []
+    for line in lines:
+        text = line.strip()
+        if text.startswith(("- ", "* ")):
+            text = text[2:]
+        texts.append(text.replace("*", "").replace("`", "").strip())
+    for required in (GATE, SPLIT):
+        if not any(required.present(text) for text in texts):
+            raise ValueError(
+                f"{recap_file}: `### Concentration` lacks a `{required.label}` line with "
+                f"counts and a verdict (`{required.clear}` or `{required.flagged}`)"
+            )
+
+
 def concentration_gate(repo_dir, base):
-    """{"module", "largest", "branch", "trigger", "split", "new_split"} for the diff `base...HEAD`, or None when git
+    """Counts and both verdicts for the diff `base...HEAD`, or None when git
     cannot read it. `largest` and `branch` leave out the added lines git marks as moved. `trigger` is "concentrated",
     "distributed" or None. `split` is the added-line counts
-    {"docs": n, "tests": n, "code": n}; `new_split` counts only the files the branch adds."""
+    {"docs": n, "tests": n, "code": n}; `new_split` counts only new files, `oversized` lists their excess shares."""
     numstat_text = git_output(repo_dir, "diff", "--numstat", "-z", "--no-renames", f"{base}...HEAD")
     new_files_numstat = git_output(
         repo_dir, "diff", "--numstat", "-z", "--no-renames", "--diff-filter=A", f"{base}...HEAD"
@@ -66,13 +103,16 @@ def concentration_gate(repo_dir, base):
     elif branch >= BRANCH_TRIGGER_LINES:
         trigger = "distributed"
     new_paths = set(changed_lines_by_path(new_files_numstat))
+    split = split_counts(numstat_text)
+    new_split = split_counts(new_files_numstat)
     return {
         "module": module,
         "largest": largest,
         "branch": branch,
         "trigger": trigger,
-        "split": split_counts(numstat_text),
-        "new_split": split_counts(new_files_numstat),
+        "split": split,
+        "new_split": new_split,
+        "oversized": oversized_parts(sum(split.values()), new_split),
         "test_fanout": rust_test_fanout_warnings(repo_dir, new_paths),
         "numstat": numstat_text,
     }
@@ -114,24 +154,26 @@ def part_of(path):
     return "code"
 
 
-def split_line(split, new_split):
-    """The `Diff split:` line for the {"docs": n, "tests": n, "code": n} counts of every file and of new files only."""
+def oversized_parts(total, new_split):
+    if total < BRANCH_TRIGGER_LINES:
+        return []
+    shares = {part: rounded_percent(new_split[part], total) for part in OVERSIZED_PARTS}
+    return [(part, share) for part, share in shares.items() if share > SPLIT_SHARE_LIMIT]
+
+
+def split_line(gate):
+    split = gate["split"]
     total = sum(split.values())
     shares = {part: rounded_percent(split[part], total) for part in SPLIT_PARTS}
     counts = ", ".join(f"{part} {split[part]} ({shares[part]}%)" for part in SPLIT_PARTS)
-    line = f"Diff split: {counts} of {total} added lines."
-
-    oversized = []
-    if total >= BRANCH_TRIGGER_LINES:
-        new_shares = {part: rounded_percent(new_split[part], total) for part in OVERSIZED_PARTS}
-        oversized = [(part, new_shares[part]) for part in OVERSIZED_PARTS if new_shares[part] > SPLIT_SHARE_LIMIT]
-    if not oversized:
-        return f"{line} No part over {SPLIT_SHARE_LIMIT}%."
+    line = f"{SPLIT.label} {counts} of {total} added lines."
+    if not gate["oversized"]:
+        return f"{line} {SPLIT.clear} {SPLIT_SHARE_LIMIT}%."
 
     verdicts = [
-        f"OVERSIZED: new {part} files {share}% (limit {SPLIT_SHARE_LIMIT}%): check each new {part} file against a "
+        f"{SPLIT.flagged} new {part} files {share}% (limit {SPLIT_SHARE_LIMIT}%): check each new {part} file against a "
         "phase, AC or finding, and cut the rest."
-        for part, share in oversized
+        for part, share in gate["oversized"]
     ]
     return f"{line} {' '.join(verdicts)}"
 
@@ -142,9 +184,9 @@ def gate_line(gate):
         f"branch {gate['branch']} added lines (trigger {BRANCH_TRIGGER_LINES}), moved lines left out"
     )
     if gate["trigger"] is None:
-        return f"Concentration gate: {counts}. Not triggered: no simplify run needed."
+        return f"{GATE.label} {counts}. {GATE.clear}: no simplify run needed."
     return (
-        f"Concentration gate: {counts}. TRIGGERED ({gate['trigger']}): run `/refactor simplify {gate['module']}` "
+        f"{GATE.label} {counts}. {GATE.flagged} ({gate['trigger']}): run `/refactor simplify {gate['module']}` "
         "on that one module."
     )
 
@@ -174,7 +216,7 @@ def main(argv):
         )
 
     print(gate_line(gate))
-    print(split_line(gate["split"], gate["new_split"]))
+    print(split_line(gate))
     for warning in gate["test_fanout"]:
         print(warning)
     touched = sorted(changed_lines_by_path(gate["numstat"]))
