@@ -17,6 +17,12 @@ Only correctness and acceptance criteria rank above readability: never trade it 
 - Return a named type (dataclass, NamedTuple, interface) in place of a tuple of three or more values. Past five parameters, pass one named object.
 - Comments are a last resort: write one only for what a busy engineer new to the code must know. Put architecture in architecture docs, not comments.
 - Bind the error in every catch block and use it: log it with the input that caused it, rethrow it, or return it as a typed failure; returning only a fallback swallows it.
+- Give every failure or missing-data branch a result its caller can act on:
+  - A guard whose lookup finds nothing denies.
+  - A temporary outage is a retryable error, never a permission or not-found error.
+  - A failed read is a failure, never an empty or zero success.
+  - Check an error payload's shape before you use it.
+  - Return the permissive or empty result only where the contract you implement says absence means it.
 
 ## You are the terminal implementer
 
