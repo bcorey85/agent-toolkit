@@ -8,7 +8,7 @@ seq: 4
 origin: "user"
 kind: "procedure-rule"
 components: ["rule/claude-md", "rule/display", "skill/eng-spec"]
-evidence: ["user rule", "procedure run"]
+evidence: ["user rule", "procedure run", "rule meter"]
 watches: []
 asked: "2026-12-18: The user ruled that the asks-to-the-user format moves out of the global rules into a display-only file loaded from them, and that the eng-spec decision walk points to that file while keeping its own decision marker."
 proof: ["2026-12-18: headless claude -p run (Opus 5.5) on a private config dir holding this branch's CLAUDE.md, display.md and skills/eng-spec, transcript ~/dev/evals/790-meter/display-proof/display-proof-3.jsonl (runner display_proof.py beside it): asked for two asks in one reply and one decision walk block, the session read 5-decisions.md and display.md, then wrote ❓ 1 and ❓ 2 each with a ➡ recommendation and a --- line between them, and the decision block headed 🔷 D1 with ➡ Rec:."]
@@ -25,7 +25,7 @@ User ruling relayed by the orchestrating session on 2026-12-18; the orchestratin
 
 ## Result
 
-One owner for the ask markers. In the proof run the asks and the decision block both carried the markers read from display.md. An earlier draft that said only "mark the blocks as display.md marks asks" dropped ➡ before Rec: in run display-proof-2.jsonl, so the line names that mapping.
+One owner for the ask markers. In the proof run the asks and the decision block both carried the markers read from display.md. An earlier draft that said only "mark the blocks as display.md marks asks" dropped ➡ before Rec: in run display-proof-2.jsonl, so the line names that mapping. Rule meter ES01 on the new eng-spec line (opus, cells 9 to 16, scorer seal 5b2ae019): neutral on 8/8, off 0/8; competing on 8/8, off 0/8, the same as the old line in cells 1 to 8. Every on-arm reply put ➡ before each Rec: (32 of 32).
 
 ## Watch
 
