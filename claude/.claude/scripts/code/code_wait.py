@@ -273,11 +273,6 @@ def written_since_last_driver(folder, name, when_no_pid):
     return file_written >= driver_recorded
 
 
-def result_is_from_last_driver(folder):
-    """Whether the result file is at least as new as the pid file the last driver wrote."""
-    return written_since_last_driver(folder, REVIEW_RESULT_FILE, when_no_pid=False)
-
-
 def exit_record_is_from_last_driver(folder):
     """Whether the exit record is at least as new as the pid file the last driver wrote. A driver killed before it
     wrote its pid file still leaves a record that counts. A driver this script did not start leaves an older record
@@ -298,14 +293,19 @@ def driver_end_text(folder):
     return process_group.returncode_text(returncode)
 
 
-def print_review_end(repo, started_here):
-    folder = phase_dir(repo)
+def completed_review(repo, folder, *, started_here=False):
+    """Return the driver's result or print why it is unavailable. Only a wait that started the driver knows
+    it truncated the result file; a joined driver may have sent its output elsewhere."""
+    if started_here or written_since_last_driver(folder, REVIEW_RESULT_FILE, when_no_pid=False):
+        result = review_result(folder)
+        if result is not None:
+            return result
+    print_review_failure(repo, folder)
+    return None
+
+
+def print_review_failure(repo, folder):
     result_file = folder / REVIEW_RESULT_FILE
-    # A driver this call did not start may have sent its output elsewhere, leaving an earlier run's result.
-    has_own_result = started_here or result_is_from_last_driver(folder)
-    if has_own_result and review_result(folder) is not None:
-        print(f"The review driver exited 0. Read {result_file}.")
-        return 0
     log_file = folder / REVIEW_LOG_FILE
     try:
         log_lines = log_file.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -317,11 +317,10 @@ def print_review_end(repo, started_here):
     print(f"The review driver {driver_end_text(folder)}, and left no result in {result_file}.")
     if not log_lines:
         print(f"{log_file} is empty.")
-        return 1
+        return
     print(f"Last lines of {log_file}:")
     for line in log_lines[-LOG_TAIL_LINES:]:
         print(line)
-    return 1
 
 
 def record_result_folder(repo):
@@ -379,7 +378,11 @@ def wait_review(repo, flags):
         )
         print(f"Still working. Run `{wait_command}` again.")
         return 0
-    return print_review_end(repo, started_here=started is not None)
+    folder = phase_dir(repo)
+    if completed_review(repo, folder, started_here=started is not None) is None:
+        return 1
+    print(f"The review driver exited 0. Read {folder / REVIEW_RESULT_FILE}.")
+    return 0
 
 
 def checked_driver_flags(flags):

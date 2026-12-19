@@ -13,6 +13,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+from typing import TypeGuard
 
 sys.path[:0] = [
     str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib", "../code", "../tools")
@@ -43,7 +44,6 @@ class LaunchError(ValueError):
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CORE = os.path.join(HERE, "review_core.py")
 FULL_CHECK = os.path.join(HERE, "full_check.py")
 FULL_CHECK_LOG_NAME = "review-full-check.log"
 DEFAULT_AGENTS_DIR = str(pathlib.Path(__file__).resolve().parents[2] / "agents")
@@ -72,11 +72,10 @@ RULINGS_SCHEMA = {
 }
 
 
-def run_core(*args):
-    proc = subprocess.run([sys.executable, CORE, *args], capture_output=True, text=True)
-    if proc.returncode != 0 and not proc.stdout.strip():
-        raise RuntimeError(f"review_core.py {' '.join(args)} failed: {proc.stderr.strip()}")
-    return proc.returncode, json.loads(proc.stdout)
+def run_core(repo, state_path, operation, **inputs):
+    """Format before each transition that can run a check, including a resumed final check."""
+    format_review_files(repo, state_path)
+    return operation(state_path, **inputs)
 
 
 def skipped_fixes(report, fixes):
@@ -88,8 +87,7 @@ def skipped_fixes(report, fixes):
 def format_review_files(repo, state_path):
     """Run the repo's configured formatters on the files changed since the review base, so the check sees the tree
     already formatted, as the old loop did before each check."""
-    with open(state_path, encoding="utf-8") as state_file:
-        state = json.load(state_file)
+    state = review_core.load_state(state_path)
     paths = script_utils.changed_files(repo, state["base_commit"])
     format_files.run_formatters(
         repo, paths, include_python=True, configured_only=True, check_command=state.get("check_cmd") or ""
@@ -133,10 +131,7 @@ def run_fix_step(harness, repo, action, opts, tmpdir, state_path):
     )
     exit_if_checkout_held(repo)
     report_text = report if isinstance(report, str) else json.dumps(report)
-    skips_file = os.path.join(list_dir, "skipped.json")
-    script_utils.write_text_atomically(skips_file, json.dumps({"skipped": skipped_fixes(report_text, fixes)}))
-    format_review_files(repo, state_path)
-    _, ver = run_core("verify", "--state", state_path, "--skipped", skips_file)
+    _, ver = run_core(repo, state_path, review_core.verify, skipped=skipped_fixes(report_text, fixes))
     return ver["next"]
 
 
@@ -195,17 +190,12 @@ def run_review_step(harness, repo, action, schema_json, opts, tmpdir, state_path
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(len(roles), 1)) as pool:
         futures = [pool.submit(reviewer_findings, harness, repo, role, action, schema_json, opts) for role in roles]
         results = [future.result() for future in futures]
-    combined = []
-    for findings in results:
-        combined.extend(findings)
-    findings_file = os.path.join(tmpdir, f"round-{action['round']}.json")
-    script_utils.write_text_atomically(findings_file, json.dumps({"findings": combined}))
-    format_review_files(repo, state_path)
-    _, rec = run_core("record", "--state", state_path, "--in", findings_file)
+    combined = [finding for findings in results for finding in findings]
+    _, rec = run_core(repo, state_path, review_core.record_findings, payload={"findings": combined})
     return rec["next"]
 
 
-def valid_rulings(reply):
+def valid_rulings(reply) -> TypeGuard[dict[str, list[dict[str, str]]]]:
     if not isinstance(reply, dict) or reply.keys() != RULINGS_SCHEMA["properties"].keys():
         return False
     if not isinstance(reply["rulings"], list):
@@ -253,110 +243,22 @@ def run_rule_asks_step(harness, repo, action, opts, state_path, user_asks):
         if not ruling or ruling.get("ruling") not in review_core.VALID_RULINGS:
             user_asks.add(ask["id"])
             continue
-        verdict = ruling["ruling"]
-        reason = ruling["reason"]
-        _, res = run_core(
-            "rule",
-            "--state",
+        _, res = review_core.rule_on_finding(
             state_path,
-            "--id",
             ask["id"],
-            "--ruling",
-            verdict,
-            "--reason",
-            reason,
-            "--ruled-by",
-            review_core.RULED_BY_SESSION,
+            ruling["ruling"],
+            reason=ruling["reason"],
+            ruled_by=review_core.RULED_BY_SESSION,
         )
         last_next = res["next"]
     return last_next
 
 
-def start_action(
-    harness,
-    repo,
-    base_ref,
-    state_path,
-    max_rounds,
-    check_cmd,
-    notes,
-    plan,
-    phase,
-    resume,
-    findings_path=None,
-    lane=None,
-    scope=None,
-):
-    """The first action of the run: the saved run's next action on a resume (its lane and scope stay as saved), else
-    a new run's (seeded with `findings_path` as round-one findings when given, and writing rows when `lane` and
-    `scope` are given). Refuses a checkout another live session holds: its edits would
-    join the scope, and a fix pass or a put-back would revert them."""
-    exit_if_checkout_held(repo)
-    if resume and os.path.isfile(state_path):
-        format_review_files(repo, state_path)
-        resume_args = ["check-final", "--state", state_path]
-        if scope and check_cmd:
-            resume_args += ["--check", check_cmd]
-        _, step = run_core(*resume_args)
-        return step["next"]
-    start_args = ["start", "--repo", repo, "--base", base_ref, "--state", state_path, "--max-rounds", str(max_rounds)]
-    optional = (("--check", check_cmd), ("--notes", notes), ("--plan", plan), ("--phase", phase))
-    for flag, value in optional:
-        if value:
-            start_args += [flag, value]
-    if lane:
-        start_args += ["--lane", lane, "--scope", scope]
-    if findings_path:
-        start_args.append("--seeded-findings-follow")
-    protected = harness_call.HARNESS_PROTECTED_FILES.get(harness, ())
-    if protected:
-        start_args += ["--protected-files", *protected]
-    _, step = run_core(*start_args)
-    if findings_path:
-        _, rec = run_core("record", "--state", state_path, "--in", os.path.abspath(findings_path), "--seeded")
-        return rec["next"]
-    return step["next"]
-
-
-def drive_review(
-    harness,
-    repo,
-    base_ref,
-    state_path,
-    opts,
-    check_cmd=None,
-    notes=None,
-    plan=None,
-    phase=None,
-    max_rounds=review_core.DEFAULT_MAX_ROUNDS,
-    rule_asks=False,
-    resume=False,
-    findings_path=None,
-    lane=None,
-    scope=None,
-):
-    if resume and notes and os.path.exists(state_path):
-        run_core("set-notes", "--state", state_path, "--notes", notes)
-    action = start_action(
-        harness,
-        repo,
-        base_ref,
-        state_path,
-        max_rounds,
-        check_cmd,
-        notes,
-        plan,
-        phase,
-        resume,
-        findings_path,
-        lane,
-        scope,
-    )
+def drive_review(harness, repo, state_path, opts, action, rule_asks=False):
     user_asks = set()
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        _, schema_obj = run_core("schema")
-        schema_json = json.dumps(schema_obj, separators=(",", ":"))
+        schema_json = json.dumps(review_core.FINDINGS_SCHEMA, separators=(",", ":"))
 
         while action["action"] != "done":
             kind = action["action"]
@@ -688,10 +590,10 @@ def parse_args(argv):
     args = parser.parse_args(argv)
     if args.harness == "pi" and not args.model:
         parser.error("--harness pi requires --model (for example openai-codex/gpt-6.2-astra)")
-    if (args.lane is None) != (args.scope is None):
-        parser.error("--lane and --scope go together: give both or neither")
-    if args.max_rounds < review_core.MIN_ROUNDS:
-        parser.error(f"--max-rounds must be at least {review_core.MIN_ROUNDS}")
+    try:
+        review_core.validate_start(args.max_rounds, args.lane, args.scope)
+    except review_core.StartError as error:
+        parser.error(str(error))
     if args.ci_gate and not args.full_check:
         parser.error("--ci-gate needs --full-check")
     return args
@@ -716,6 +618,25 @@ def record_phase_result(payload, repo, scope, plan, phase, base, saved):
         return
     if not full_check_receipt.record_phase_completion(repo, plan, phase, base):
         payload["blocker"] = "phase review has no current targeted check evidence"
+
+
+def review_check(args, repo, state_path, base, plan, scope, saved):
+    if scope:
+        if args.check:
+            sys.exit("review_driver: scoped reviews derive their targeted check; omit --check")
+        return full_check_command(
+            repo,
+            state_path,
+            saved.get("base_commit", base),
+            saved.get("plan", plan),
+            saved.get("phase_name", args.phase),
+            None,
+            targeted=True,
+        )
+    if args.full_check:
+        folded_base = base if args.base else None
+        return full_check_command(repo, state_path, folded_base, plan, args.phase, args.ci_gate)
+    return args.check or None
 
 
 def main(argv=None):
@@ -743,22 +664,29 @@ def main(argv=None):
         return 2
     saved = review_core.load_state(state_path) if resume else {}
     scope = saved.get("review_scope") if resume else args.scope
-    check_cmd = args.check
-    if scope:
-        if args.check:
-            sys.exit("review_driver: scoped reviews derive their targeted check; omit --check")
-        check_cmd = full_check_command(
-            repo,
+    check_cmd = review_check(args, repo, state_path, base, plan, scope, saved)
+    if resume and notes:
+        review_core.set_notes(state_path, notes)
+    exit_if_checkout_held(repo)
+    if resume:
+        _, step = run_core(repo, state_path, review_core.check_final, check=check_cmd if scope else None)
+    else:
+        _, step = review_core.start_review_loop(
             state_path,
-            saved.get("base_commit", base),
-            saved.get("plan", plan),
-            saved.get("phase_name", args.phase),
-            None,
-            targeted=True,
+            repo,
+            base,
+            check=check_cmd,
+            notes=notes or None,
+            plan=plan,
+            phase=args.phase or None,
+            max_rounds=args.max_rounds,
+            lane=args.lane,
+            scope=scope,
+            protected_files=harness_call.HARNESS_PROTECTED_FILES[args.harness],
+            seeded_findings_follow=args.findings is not None,
         )
-    elif args.full_check:
-        folded_base = base if args.base else None
-        check_cmd = full_check_command(repo, state_path, folded_base, plan, args.phase, args.ci_gate)
+        if args.findings is not None:
+            _, step = review_core.record_findings(state_path, {"findings": incoming}, seeded=True)
     opts = {
         "model": args.model,
         "review_model": args.review_model,
@@ -767,23 +695,7 @@ def main(argv=None):
         "agents_dir": args.agents_dir,
         "skip_permissions": args.skip_permissions,
     }
-    result = drive_review(
-        args.harness,
-        repo,
-        base,
-        state_path,
-        opts,
-        check_cmd=check_cmd,
-        notes=notes,
-        plan=plan,
-        phase=args.phase,
-        max_rounds=args.max_rounds,
-        rule_asks=args.rule_asks,
-        resume=resume,
-        findings_path=args.findings,
-        lane=args.lane,
-        scope=scope,
-    )
+    result = drive_review(args.harness, repo, state_path, opts, step["next"], args.rule_asks)
     reviewed_base = state_base_commit(state_path)
     payload = dict(result)
     if criteria is not None and not scope:
