@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Where the review-row logger scripts are, and one call of a logger script."""
 
+import subprocess
+
 import script_utils
 
 FAILURE_DETAIL_CHARACTERS = 400
@@ -16,8 +18,8 @@ def metrics_logger():
 
 def finding_failure_stderr(arguments, cwd):
     """Escape summaries need the full stderr on failure (even empty), without stdout."""
-    result = script_utils.run_process(["bash", finding_logger(), *arguments], cwd)
-    return None if result.code == 0 else result.stderr
+    result = subprocess.run(["bash", finding_logger(), *arguments], cwd=cwd, capture_output=True, text=True)
+    return None if result.returncode == 0 else result.stderr
 
 
 def call_logger(argv, cwd, timeout=None):

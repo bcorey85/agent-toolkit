@@ -8,9 +8,9 @@ usage: log_escape.py --findings <file> [--loop-end <file>] [--lane L] [--check]
   - A pre-credit ID confirmed by the findings index stays pre-credit even if credit now qualifies or attribution fails.
     If the index is unreadable for an identifiable item, report `dedupe` and use the credit result, subject to the
     live-escape rule below. Without an index match, confirmed absence of qualifying credit leads to a pre-credit
-    finding via log-review-finding. Its `gate` is its stage. `actioned` is `fixed` if the prior finding or --loop-end
-    file recorded it as fixed, else `none`. Once stored, append its linked escape_text row only if missing, with
-    `pre_credit: true` and the title in `desc`.
+    finding via the logger configured by `LOG_REVIEW_FINDING_SCRIPT` (default `log-review-finding`). Its `gate` is its
+    stage. `actioned` is `fixed` if the prior finding or --loop-end file recorded it as fixed, else `none`. Once stored,
+    append its linked escape_text row only if missing, with `pre_credit: true` and the title in `desc`.
   - Otherwise, qualifying credit or failed attribution leads to a review_escape and escape_text write attempt.
     Escape text adds `desc` to the primary row. An attribution failure is recorded in `failed`.
 A live escape at the same repo, branch, file and line blocks new writes except for restoring a missing title

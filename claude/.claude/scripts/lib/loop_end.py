@@ -11,11 +11,15 @@ FINDING_KEYS = ("file", "line", "title", "status")
 
 
 class LoopEndError(Exception):
-    """The loop-end file is missing, unreadable or not in the documented shape."""
+    """The file could not be read as JSON or failed a loop-end field check."""
 
 
 def load_loop_end(path):
-    """The loop-end file's object; raises LoopEndError naming the file and the first field out of shape."""
+    """Read a JSON object with a string repo, a truthy reason, and a findings list.
+
+    Each finding must have file, line, title, and status keys, with a string file,
+    an integer line, and a status in STATUSES.
+    """
     try:
         with open(path, encoding="utf-8") as handle:
             loop_end = json.load(handle)
