@@ -8,9 +8,8 @@ import re
 import shlex
 
 import check_scope
-from check_parts import step_directory_flag_folder
-from command_words import has_substitution_or_tilde, option_words, unquoted_expanding_word
-from launched_command import wrapper_chain, wrapper_moves_directory
+from command_words import has_substitution_or_tilde, unquoted_expanding_word
+from launched_command import wrapper_cwd_operands
 from script_utils import is_executable_file_inside
 from source_paths import is_runnable_test_file
 
@@ -154,32 +153,33 @@ def _fallback_python_manage(repo_dir, python_paths):
     return subfolders[0] if len(subfolders) == 1 else None
 
 
-def _prefix_moves_directory(words):
-    if wrapper_moves_directory(words):
-        return True
-    wrappers = wrapper_chain(words)[:-1]
-    for index, word in enumerate(words[:-1]):
-        name = os.path.basename(word)
-        if name not in wrappers:
-            continue
-        if name == "uv":
-            # uv --project changes project discovery, not the base for relative launcher paths.
-            if any(option.partition("=")[0] == "--directory" for option in option_words(words[index + 1 :])):
-                return True
-        elif step_directory_flag_folder(words[index:]) is not None:
-            return True
-    return False
+def _literal_word(node):
+    return not (has_substitution_or_tilde(node) or unquoted_expanding_word(node))
+
+
+def _launcher_directory(repo_dir, statement, launcher_index):
+    root = pathlib.Path(repo_dir).resolve()
+    directory = root
+    for index, folder in wrapper_cwd_operands(list(statement.words[: launcher_index + 1])):
+        if not folder or not _literal_word(statement.word_nodes[index]):
+            return None
+        candidate = directory / folder
+        if not candidate.is_dir():
+            return None
+        directory = candidate.resolve()
+        if not directory.is_relative_to(root):
+            return None
+    return directory
 
 
 def _is_repo_launcher(repo_dir, statement, launcher_index):
     launcher = statement.words[launcher_index]
     if "/" not in launcher or launcher.endswith(("/", "/.")):
         return False
-    node = statement.word_nodes[launcher_index]
-    if has_substitution_or_tilde(node) or unquoted_expanding_word(node):
+    if not _literal_word(statement.word_nodes[launcher_index]):
         return False
-    prefix = list(statement.words[: launcher_index + 1])
-    return not _prefix_moves_directory(prefix) and is_executable_file_inside(repo_dir, launcher)
+    directory = _launcher_directory(repo_dir, statement, launcher_index)
+    return directory is not None and is_executable_file_inside(repo_dir, directory / launcher)
 
 
 def repo_django_invocation(repo_dir, command):

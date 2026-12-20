@@ -444,6 +444,50 @@ def wrapper_moves_directory(words):
     return False
 
 
+def _cwd_operand(prefix, wrapper):
+    value_options = WRAPPER_VALUE_OPTIONS[wrapper] if wrapper == "env" else RUNNER_WRAPPERS[wrapper]
+    directory_flags = {"-C", "--chdir"} if wrapper == "env" else {"--directory"}
+    if wrapper == "poetry":
+        directory_flags.add("-C")
+    value_letters = command_words.one_letter_options(value_options)
+    operand = None
+    index = 1
+    while index < len(prefix):
+        word = prefix[index]
+        if wrapper != "env" and word == "run":
+            index += 1
+            continue
+        if word == "--" or not word.startswith("-"):
+            break
+        flag, _, attached = word.partition("=")
+        takes_next = word in value_options
+        if wrapper == "env" and command_words.is_short_cluster(word):
+            start = 1 + len(command_words.flags_before_value(word, value_letters))
+            flag = "-" + word[start : start + 1]
+            attached = word[start + 1 :]
+            takes_next = flag in value_options and not attached
+        if flag in directory_flags:
+            operand = (index + 1, prefix[index + 1]) if takes_next and index + 1 < len(prefix) else (index, attached)
+        index += 2 if takes_next else 1
+    return operand
+
+
+def wrapper_cwd_operands(words):
+    """Yield (word index, directory) for peeled cwd changes, in order. None means an unsupported move.
+
+    `uv --project` selects a project, not a working directory. Only env and uv directory changes are resolved.
+    """
+    for before, after in itertools.pairwise(_peeled_word_lists(words)):
+        wrapper = os.path.basename(before[0])
+        prefix = before[: len(before) - len(after)]
+        start = len(words) - len(before)
+        if wrapper == "sudo" and any(word_moves_directory(word, "D", wrapper) for word in prefix[1:]):
+            yield start, None
+        elif wrapper in {"env", "uv", "poetry"} and (operand := _cwd_operand(prefix, wrapper)) is not None:
+            index, folder = operand
+            yield start + index, None if wrapper == "poetry" else folder
+
+
 def reads_code_from_stdin(words, redirections, piped):
     """True when the simple command runs a bare interpreter whose program text arrives on stdin: `python3 -`, a
     heredoc or here-string into it, or a pipe into it. An interpreter given a script file (also by `<`), `-m` or a
