@@ -98,11 +98,11 @@ def read_run(repo, run_id):
 
 def _run_result_reason(run_id, fields):
     """One-line reason why a CI run's status or conclusion is not a green finish, or "" when it is."""
-    if fields["status"] != "completed":
+    if fields["status"] != github_run.COMPLETED:
         return f"CI run {run_id} is {fields['status']}, not completed"
     if not fields["conclusion"]:
         return f"CI run {run_id} is completed with no conclusion"
-    if fields["conclusion"] != "success":
+    if fields["conclusion"] != github_run.SUCCESS:
         return f"CI run {run_id} concluded {fields['conclusion']}, not success"
     return ""
 

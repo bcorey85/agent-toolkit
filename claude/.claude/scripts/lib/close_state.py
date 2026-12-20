@@ -21,7 +21,6 @@ ACTION_DONE = "done"
 PREFLIGHT_READY = "ready"
 ADR_YES = "yes"
 ADR_NO = "no"
-RUFF_REPOS = {"https://github.com/astral-sh/ruff-pre-commit", "https://github.com/charliermarsh/ruff-pre-commit"}
 
 
 class CloseError(Exception):
@@ -83,23 +82,7 @@ def status(repo, path):
 
 def has_ruff_only_fallback(repo):
     config = pre_commit_format.read_pre_commit_config(repo)
-    ruff_repo = False
-    for raw in config.text.splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or line in {"repos:", "hooks:"}:
-            continue
-        match = pre_commit_format.PRE_COMMIT_REPO_LINE.fullmatch(raw)
-        if match:
-            url = pre_commit_format.strip_yaml_scalar(match[1]).rstrip("/").removesuffix(".git")
-            if url not in RUFF_REPOS:
-                return False
-            ruff_repo = True
-        elif line.startswith("files:") and pre_commit_format.files_value(raw) is not None:
-            continue
-        elif not (line.startswith("rev: ") or pre_commit_format.PRE_COMMIT_RUFF_HOOK.fullmatch(raw)):
-            # Unknown hooks or options still need the configured runner.
-            return False
-    return bool(ruff_repo and config.ruff_hooks and format_files.ruff_binary(repo, config.ruff_revisions(), fix=False))
+    return config.is_ruff_only() and bool(format_files.ruff_binary(repo, config.ruff_revisions(), fix=False))
 
 
 def close_preflight(repo, args):

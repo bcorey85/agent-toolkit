@@ -29,6 +29,7 @@ import uuid
 import bash_ast
 import command_words
 import launched_command
+from launched_command import SYSTEMD_RUN_VALUE_OPTIONS, is_systemd_run, program_after_systemd_run, program_words
 
 MEMORY_MAX = "8G"
 TEST_SLICE = "tests.slice"
@@ -86,43 +87,6 @@ DENY_TEXT = (
 )
 # systemd appends `.slice` to a slice name that lacks it.
 SHARED_SLICE_NAMES = {TEST_SLICE, TEST_SLICE.removesuffix(".slice")}
-# Every systemd-run option that takes its value as the next word (`systemd-run --help`); the program starts after them.
-SYSTEMD_RUN_VALUE_OPTIONS = {
-    "-p",
-    "--property",
-    "-u",
-    "--unit",
-    "--slice",
-    "-E",
-    "--setenv",
-    "--description",
-    "--working-directory",
-    "--root-directory",
-    "--uid",
-    "--gid",
-    "--nice",
-    "-M",
-    "--machine",
-    "-H",
-    "--host",
-    "-C",
-    "--capsule",
-    "--service-type",
-    "--expand-environment",
-    "--output",
-    "--json",
-    "--job-mode",
-    "--background",
-    "--path-property",
-    "--socket-property",
-    "--on-active",
-    "--on-boot",
-    "--on-startup",
-    "--on-unit-active",
-    "--on-unit-inactive",
-    "--on-calendar",
-    "--timer-property",
-}
 
 
 def systemd_run_path():
@@ -194,11 +158,6 @@ def run_script_word(words):
     return words[0]
 
 
-def is_systemd_run(words):
-    """True when the step's program word is `systemd-run`, bare or by a path. False for no words."""
-    return bool(words) and os.path.basename(words[0]) == "systemd-run"
-
-
 def step_is_uncapped_test_run(words):
     words = command_words.without_assignments(words)
     if not words or HELP_FLAGS.intersection(words):
@@ -208,16 +167,6 @@ def step_is_uncapped_test_run(words):
     if is_systemd_run(wrapped_words) and systemd_run_slice(wrapped_words) in SHARED_SLICE_NAMES:
         return False
     return runs_tests_in(program_words(words))
-
-
-def program_words(words):
-    """The words of the program a step runs, with wrappers and a `systemd-run` front peeled off."""
-    wrapped_words = launched_command.command_after_wrappers(words)
-    if not wrapped_words:
-        return wrapped_words
-
-    after_systemd = program_after_systemd_run(wrapped_words)
-    return launched_command.command_after_wrappers(after_systemd)
 
 
 def runs_tests_in(words):
@@ -355,20 +304,6 @@ def is_rewritable_test_run(command):
     substitution, or one whose capped form still holds an uncapped test run, is False. The caller sends
     the rewritten command back for the normal permission check, so any doubt is False."""
     return capped_command(command) is not None
-
-
-def systemd_run_options_end(words):
-    """The index of the first word after the options of a `systemd-run` step."""
-    _options, index = command_words.command_options(words, SYSTEMD_RUN_VALUE_OPTIONS)
-    return index
-
-
-def program_after_systemd_run(words):
-    """The words of the program a `systemd-run` step runs, or the words unchanged for any other step."""
-    if not is_systemd_run(words):
-        return words
-
-    return words[systemd_run_options_end(words) :]
 
 
 def systemd_run_slice(words):

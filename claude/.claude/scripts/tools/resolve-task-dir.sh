@@ -60,28 +60,25 @@ if [ -n "$git_dir" ]; then
   plans_root="$git_dir/claude-plans"
 fi
 
-# The upper-cased ticket prefix of the current branch; prints nothing when it has none.
-branch_ticket() {
-  git rev-parse --abbrev-ref HEAD 2>/dev/null | grep -oE '^[a-zA-Z]+-[0-9]+' | tr '[:lower:]' '[:upper:]' || true
-}
-
-# The --branch-home slug of the current branch; prints nothing on a detached HEAD or outside a git repo.
-branch_slug() {
-  local branch key
+arg="${1:-}"
+ticket=""
+slug=""
+if [ "$arg" != "--home" ] && [ "$arg" != "--branch-home" ] && [ -d "$arg" ]; then
+  printf '%s\n' "${arg%/}"
+  exit 0
+elif [[ "$arg" =~ ^[a-zA-Z]+-[0-9]+$ ]]; then
+  ticket=$(printf '%s' "$arg" | tr '[:lower:]' '[:upper:]')
+elif [ "$arg" != "--home" ]; then
   branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)
-  if [ -z "$branch" ] || [ "$branch" = "HEAD" ]; then
-    return 0
+  if [[ "$branch" =~ ^[a-zA-Z]+-[0-9]+ ]]; then
+    ticket=$(printf '%s' "${BASH_REMATCH[0]}" | tr '[:lower:]' '[:upper:]')
+  elif [ "$branch" != HEAD ]; then
+    slug="${branch//\//-}"
   fi
-  key=$(branch_ticket)
-  if [ -n "$key" ]; then
-    printf '%s' "$key"
-    return 0
-  fi
-  printf '%s' "${branch//\//-}"
-}
+fi
 
-if [ "${1:-}" = "--branch-home" ]; then
-  slug=$(branch_slug)
+if [ "$arg" = "--branch-home" ]; then
+  slug="${ticket:-$slug}"
   if [ -z "$slug" ]; then
     echo "no branch: --branch-home needs a checked-out branch" >&2
     exit 4
@@ -107,29 +104,12 @@ if [ "${1:-}" = "--home" ]; then
   exit 2
 fi
 
-arg="${1:-}"
-
-if [ -n "$arg" ] && [ -d "$arg" ]; then
-  printf '%s\n' "${arg%/}"
-  exit 0
-fi
-
-ticket=""
-if printf '%s' "$arg" | grep -qE '^[A-Za-z]+-[0-9]+$'; then
-  ticket=$(printf '%s' "$arg" | tr '[:lower:]' '[:upper:]')
-else
-  ticket=$(branch_ticket)
-fi
-
-if [ -z "$ticket" ] && [ -z "$arg" ]; then
-  slug=$(branch_slug)
-  if [ -n "$slug" ]; then
-    branch_globs=("$specs/$slug/")
-    if [ -n "$plans_root" ]; then
-      branch_globs+=("$plans_root/$slug/")
-    fi
-    print_dir_matches "${branch_globs[@]}"
+if [ -z "$ticket" ] && [ -z "$arg" ] && [ -n "$slug" ]; then
+  branch_globs=("$specs/$slug/")
+  if [ -n "$plans_root" ]; then
+    branch_globs+=("$plans_root/$slug/")
   fi
+  print_dir_matches "${branch_globs[@]}"
 fi
 
 if [ -z "$ticket" ]; then

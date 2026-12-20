@@ -23,7 +23,7 @@ import script_utils
 from ask_outcome_words import REJECTED
 from review_row_vocab import LEVEL_KEY, RESULT_NEEDS_CHANGES, RESULT_PASS, RULE_ID_KEY
 from review_scope_names import SCOPE_BRANCH_EXIT
-from verifier_report import NO_REPORTED_EVIDENCE
+from verifier_report import NO_REPORTED_EVIDENCE, has_signoff
 
 STATE_DIR_ENV = "TOOLKIT_STATE_DIR"
 STATE_FOLDER = "verifier-rows"
@@ -76,7 +76,7 @@ def is_gap(row):
     """True for a row that is a plan gap: partial, missing, failed-check, or overridden with no sign-off."""
     if row["verdict"] in ("partial", "missing", "failed-check"):
         return True
-    return row["verdict"] == "overridden" and not str(row.get("signoff") or "").strip()
+    return row["verdict"] == "overridden" and not has_signoff(row)
 
 
 def verdict_result(rows, not_applicable):

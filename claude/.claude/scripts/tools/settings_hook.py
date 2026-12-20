@@ -70,21 +70,16 @@ def load_settings(settings_file):
     return data
 
 
-def hook_groups(settings_file, data, event, create):
-    """The group list of `event`; None when missing and `create` is false."""
+def hook_groups(settings_file, data, event):
     if not isinstance(data, dict):
         fail(settings_file, "top level is not an object")
     hooks = data.get("hooks")
     if hooks is None:
-        if not create:
-            return None
         hooks = data["hooks"] = {}
     if not isinstance(hooks, dict):
         fail(settings_file, '"hooks" is not an object')
     groups = hooks.get(event)
     if groups is None:
-        if not create:
-            return None
         groups = hooks[event] = []
     if not isinstance(groups, list):
         fail(settings_file, f'hooks["{event}"] is not a list')
@@ -130,7 +125,7 @@ def is_target_entry(entry, arguments):
 
 def add_hook_entry(settings_file, data, arguments):
     """Return True when the entry was added, False when already present."""
-    groups = hook_groups(settings_file, data, arguments.event, create=True)
+    groups = hook_groups(settings_file, data, arguments.event)
     matching = find_groups(groups, arguments.matcher)
     requested = new_entry(arguments)
     for group in matching:
@@ -157,9 +152,7 @@ def add_hook_entry(settings_file, data, arguments):
 
 def remove_hook_entry(settings_file, data, arguments):
     """Return True when the entry was removed, False when absent."""
-    groups = hook_groups(settings_file, data, arguments.event, create=False)
-    if groups is None:
-        return False
+    groups = hook_groups(settings_file, data, arguments.event)
     removed = False
     emptied = []
     for group in find_groups(groups, arguments.matcher):
