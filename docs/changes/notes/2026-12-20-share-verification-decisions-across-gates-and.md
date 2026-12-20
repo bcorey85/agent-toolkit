@@ -24,7 +24,7 @@ The existing fingerprint cases compare the whole tree and the tree without the t
 
 ## Result
 
-All 165 focused tests passed, including the two stored digests. A package folder flag still applies only to its command, and a shared integration-test helper still selects one cargo test --tests run for its crate.
+All 165 focused tests passed, including the two stored digests. A package folder flag still applies only to its command. When Cargo tests are derived, a shared integration-test helper replaces narrower derived test commands for that crate with one `cargo test --tests` run.
 
 ## Watch
 

@@ -379,7 +379,7 @@ def cargo_commands(repo_dir, paths, derives_tests, *, targeted=False):
             commands.append(lint)
         if not derives_tests:
             continue
-        # A shared test helper already covers the library, every binary and all integration tests.
+        # When a shared helper selects `--tests`, drop narrower derived test commands for this crate.
         test_runs = [ALL_TESTS] if ALL_TESTS in tests else tests
         for args in test_runs:
             commands.append(shlex.join(["cargo", "test", *args, *manifest]))
