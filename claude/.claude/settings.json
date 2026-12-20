@@ -185,7 +185,12 @@
       "Bash(ssh *)",
       "Bash(scp *)",
       "Bash(sftp *)",
-      "Bash(rsync *)"
+      "Bash(rsync *)",
+      "Bash(*/ssh)",
+      "Bash(*/ssh *)",
+      "Bash(*/scp *)",
+      "Bash(*/sftp *)",
+      "Bash(*/rsync *)"
     ],
     "defaultMode": "auto"
   },
