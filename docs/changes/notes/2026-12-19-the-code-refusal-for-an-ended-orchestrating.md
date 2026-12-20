@@ -12,6 +12,7 @@ evidence: ["tests/scripts/test_phase_start.py", "tests/scripts/test_lanes.py"]
 watches: []
 test: "tests/scripts/test_phase_start.py::PhaseStartTest.test_a_new_run_whose_orchestrator_has_ended_names_the_re_point_command_for_the_lane"
 queue: "812"
+asked: "2026-12-19: user asked for every queued non-bench item fixed, #811 and #812 included, and approved this line directly."
 ---
 
 ## Change

@@ -12,6 +12,7 @@ evidence: ["tests/scripts/test_coder_gate.py", "tests/scripts/test_gate_commands
 watches: []
 test: "tests/scripts/test_coder_gate.py::CoderGateEnvironmentTests.test_set_accepts_the_local_declared_quality_check_and_still_refuses_other_whole_commands"
 queue: "811"
+asked: "2026-12-19: user asked for every queued non-bench item fixed, #811 and #812 included, and approved this line directly."
 ---
 
 ## Change
