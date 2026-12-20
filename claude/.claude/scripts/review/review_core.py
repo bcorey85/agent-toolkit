@@ -121,30 +121,28 @@ def diff_summary(scope, repo):
     }
 
 
-def code_reviewers(summary, round_num):
-    """Round one splits code review into two lensed code-reviewers on a multi-file diff of enough added lines; any
-    other round, or a smaller diff, sends one plain code-reviewer. A mixed UI+backend diff gets the mixed pair."""
+def round_plan(summary, round_num, scope, *, saved_reviewers=None):
+    """Ordered roles and their lenses, from the checkpoint's diff rather than the current work tree."""
     files = summary["files"]
-    if round_num != 1 or len(files) <= 1 or summary["added_lines"] < review_loop_plan.LENS_SPLIT_MIN_LINES:
-        return ["code-reviewer"]
-    kind = review_loop_plan.lens_kind(files)
-    return [f"code-reviewer@{kind}-state", f"code-reviewer@{kind}-inputs"]
-
-
-def select_reviewers(summary, round_num=1, scope=None):
-    """The reviewers for a `diff_summary` result: the code-reviewers, the docs-reviewer, the test-reviewer when a test
-    file changed, and in round one the smell-reviewer on a diff of SMELL_MIN_ADDED_LINES added lines or a new file. A
-    phase-scope loop runs the test-reviewer alone; every other scope adds code and docs review."""
-    has_test = any("test" in os.path.basename(p).lower() or "/tests/" in f"/{p}" for p in summary["files"])
+    if saved_reviewers is not None:
+        return saved_reviewers, review_loop_plan.code_lenses(files, saved_reviewers)
+    has_test = any("test" in os.path.basename(p).lower() or "/tests/" in f"/{p}" for p in files)
+    tests = ["test-reviewer"] if has_test else []
     if scope == review_row_vocab.SCOPE_PHASE:
-        return ["test-reviewer"] if has_test else []
-    reviewers = [*code_reviewers(summary, round_num), "docs-reviewer"]
-    if has_test:
-        reviewers.append("test-reviewer")
+        return tests, {}
+    split = round_num == 1 and len(files) > 1 and summary["added_lines"] >= review_loop_plan.LENS_SPLIT_MIN_LINES
+    lenses = review_loop_plan.code_lenses(files) if split else {}
+    reviewers = list(lenses) or ["code-reviewer"]
+    reviewers.extend(["docs-reviewer", *tests])
     if summary.get("glossary"):
         reviewers.append("domain-language-reviewer")
     if round_num == 1 and (summary["added_lines"] >= SMELL_MIN_ADDED_LINES or summary["new_files"]):
         reviewers.append("smell-reviewer")
+    return reviewers, lenses
+
+
+def select_reviewers(summary, round_num=1, scope=None):
+    reviewers, _ = round_plan(summary, round_num, scope)
     return reviewers
 
 
@@ -204,11 +202,11 @@ def save_state(state_path, state):
     script_utils.write_text_atomically(state_path, json.dumps(state, indent=2) + "\n")
 
 
-def finish_transition(state_path, state, fields=None, *, reviewed_round=None, log_rows=True, retry=None, status=0):
+def finish_transition(state_path, state, fields=None, *, reviewed_roles=None, log_rows=True, retry=None, status=0):
     """The action returned to the caller also determines whether the loop owes a metrics row."""
     action = retry if retry is not None else next_action(state)
     if log_rows:
-        review_rows.write_rows(state, action["action"] == "done", reviewed_round)
+        review_rows.write_rows(state, action["action"] == "done", reviewed_roles)
     save_state(state_path, state)
     return status, {**(fields or {}), "next": action}
 
@@ -235,14 +233,15 @@ def next_action(state):
     if pending_fixes and state["phase"] != "done":
         return {"action": "fix", "round": state["round"], "fixes": pending_fixes, **fix_pass_fields(state)}
     if state["phase"] == "review" and state["round"] <= state["max_rounds"]:
-        state_lens, inputs_lens = review_loop_plan.lenses_for_paths(state["diff"]["files"])
-        lensed = [role for role in state["reviewers"] if "@" in role]
+        reviewers, lenses = round_plan(
+            state["diff"], state["round"], state.get("review_scope"), saved_reviewers=state.get("reviewers")
+        )
         return {
             "action": "review",
             "round": state["round"],
-            "reviewers": state["reviewers"],
-            "lenses": {role: inputs_lens if role.endswith("-inputs") else state_lens for role in lensed},
-            "prior_findings": state.get("prior_findings", []),
+            "reviewers": reviewers,
+            "lenses": lenses,
+            "prior_findings": round_prior_findings(state["findings"], state["round"] - 1),
             "fix_diff": state.get("fix_diff_path"),
             "plan": state.get("plan"),
             "phase": state.get("phase_name"),
@@ -360,7 +359,6 @@ def start_review_loop(
         "notes": notes,
         "plan": plan,
         "phase_name": phase,
-        "prior_findings": [],
         "protected_files": sorted(set(protected_files)),
         "max_rounds": max_rounds,
         "round": 1,
@@ -368,7 +366,6 @@ def start_review_loop(
         "done_reason": None if summary["files"] else EMPTY_DIFF,
         "diff": summary,
         "review_scope": scope,
-        "reviewers": select_reviewers(summary, round_num=1, scope=scope),
         "findings": [],
         "rulings": {},
         "checks": [],
@@ -434,7 +431,7 @@ def apply_standing_ruling(entry, ruling):
     rewords. An ask with no plan_impact record stays an ask."""
     if entry["status"] != ASK or ruling is None or not entry.get("plan_impact"):
         return
-    record = plan_impact.record_from_fields(entry["plan_impact"])
+    record = plan_impact.PlanImpact(**entry["plan_impact"])
     if not standing_rulings.impact_rewords_criterion([record]):
         return
     entry["status"] = FIX
@@ -445,11 +442,15 @@ def apply_standing_ruling(entry, ruling):
     entry["ruling_reason"] = f"covered by the standing ruling by {label}: {ruling['summary']}"
 
 
-def record_findings(state_path, payload, *, seeded=False):
+def known_finding_ids(state):
+    return {fid for item in state["findings"] for fid in (item["id"], *item.get("merged_ids", []))}
+
+
+def record_findings(state_path, incoming, *, seeded=False, reviewers=None):
+    """Record a batch normalized and validated at ingress, resolving each finding's status at record time."""
     state = load_state(state_path)
-    incoming = validate_finding_payload(payload)
     standing = standing_reword_ruling(state)
-    existing_ids = {fid for item in state["findings"] for fid in (item["id"], *item.get("merged_ids", []))}
+    existing_ids = known_finding_ids(state)
     dropped_missing = []
     added = 0
     merged = 0
@@ -480,12 +481,16 @@ def record_findings(state_path, payload, *, seeded=False):
         stop(state, NO_ACTIONABLE_FINDINGS, None)
         check_final_tree(state)
     state["review_tree"] = worktree_snapshot.work_tree_tree(state["repo"])
-    reviewed_round = None if seeded else state["round"]
+    # CLI records have no in-process dispatch. Honor older checkpoints' roster before deriving it.
     if not seeded:
-        ran = {review_loop_plan.base_role(role) for role in state["reviewers"]}
+        if reviewers is None:
+            reviewers = state.get("reviewers")
+        if reviewers is None:
+            reviewers = select_reviewers(state["diff"], state["round"], state.get("review_scope"))
+        ran = {review_loop_plan.base_role(role) for role in reviewers}
         state["reviewers_run"] = sorted(ran.union(state.get("reviewers_run", [])))
     fields = {"added": added, "merged": merged, "dropped_missing_files": dropped_missing}
-    return finish_transition(state_path, state, fields, reviewed_round=reviewed_round)
+    return finish_transition(state_path, state, fields, reviewed_roles=reviewers)
 
 
 def rule_on_finding(state_path, finding_id, ruling, *, reason=None, ruled_by=RULED_BY_USER):
@@ -674,7 +679,8 @@ def accept_changed_pass(state, state_path, summary, grown, new_fp):
     settle_fixes(state, state["pending_skips"])
     state["scope_files"] = sorted(set(state.get("scope_files", [])) | grown)
     state["accepted_tree"] = worktree_snapshot.work_tree_tree(state["repo"])
-    state["prior_findings"] = round_prior_findings(state["findings"], state["round"])
+    state.pop("reviewers", None)  # An older checkpoint's dispatch applies only to its original round.
+    state.pop("prior_findings", None)
     state["last_fingerprint"] = new_fp
     state["diff"] = summary
     resume_reason = state.pop("resume_reason", None)
@@ -682,12 +688,10 @@ def accept_changed_pass(state, state_path, summary, grown, new_fp):
         stop(state, resume_reason, None)
         return
     if state["round"] >= state["max_rounds"]:
-        state["reviewers"] = select_reviewers(summary, round_num=state["round"], scope=state.get("review_scope"))
         stop(state, MAX_ROUNDS_REACHED, None)
         return
     state["fix_diff_path"] = write_fix_diff(state, state_path)
     state["round"] += 1
-    state["reviewers"] = select_reviewers(summary, round_num=state["round"], scope=state.get("review_scope"))
     state["phase"] = "review"
 
 

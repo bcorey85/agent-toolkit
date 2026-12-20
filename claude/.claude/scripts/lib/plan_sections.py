@@ -25,7 +25,9 @@ holds a line that names the phase (`Phase <id>` or `P<id>`) and the ticket key. 
 never who signed it. A moved phase is neither done nor open, and it needs no `## Phase <id>` section: a move may take
 the section to the new ticket.
 """
+import pathlib
 import re
+import shutil
 
 import script_utils
 
@@ -679,16 +681,116 @@ def runs_no_command(line):
     return bool(NO_AUTOMATED_CHECK.match(line) or deferred_verification_tag(line))
 
 
-def gate_env(plan_text):
-    """The `NAME=value` words that the plan's Automated Verification commands start with, one per name, in file order.
-    An item that says N/A or is left to CI, a person, or an agent (Agent-run) is not a command that gets run, so it
-    gives none."""
-    verification_items = automated_verification_rows(plan_text.splitlines())
-    runnable_items = [line for _, line in verification_items if not runs_no_command(line)]
-    spans = []
-    for line in runnable_items:
-        spans += script_utils.backticked_spans(line)
-    return script_utils.leading_env_assignments(spans)
+# `env` may lead the assignments (`env CI=1 cargo test`) or stand alone (`env cargo test`).
+COMMAND_START = re.compile(
+    r"^(?:env\s+)?(?:" + script_utils.ENV_PREFIX.pattern + r")?"
+    r"(cd |npm |npx |pnpm |yarn |git |node |python3? |pytest|ruff |bash |curl |make "
+    r"|cargo |go |deno |bun |uv |poetry |pipenv |pdm |tsc\b|eslint |vitest|jest|mvn |gradle |\./"
+    r"|dotnet |docker |just |rake |bundle |ruby |php |composer |mix |swift |sbt |bazel |tox\b"
+    r"|mypy |pyright|sh )"
+)
+# Exclude these names and `tail` in follow mode from PATH fallback, even for programs that can finish, like `sleep`.
+NOT_A_CHECK_PROGRAMS = ("claude", "yes", "watch", "top", "htop", "less", "more", "vi", "vim", "nano", "sleep")
+TAIL_FOLLOWS = re.compile(r"^(?:-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow(?:=\w+)?)$")
+SHELL_CODE_PROBLEM = (
+    "it hands a shell its code with `-c`, which the plan format forbids (the shell hook also blocks "
+    "it when run by hand); write the command plainly, or put the pipeline in an executable repo "
+    "script and run `path/to/script args`"
+)
+
+
+def never_returns(words):
+    name = pathlib.PurePath(words[0]).name
+    return name in NOT_A_CHECK_PROGRAMS or (name == "tail" and any(TAIL_FOLLOWS.match(word) for word in words[1:]))
+
+
+def starts_like_a_program_here(span, repo_dir, *, allow_path_lookup=True):
+    """Look up a candidate's leading name without validating the span as shell syntax."""
+    program = script_utils.first_command_word(span)
+    if not program:
+        return False
+
+    has_slash = "/" in program
+    if has_slash and repo_dir is not None and script_utils.is_executable_file_inside(repo_dir, program):
+        return True
+    # Relative paths with a slash resolve from the working directory, not PATH.
+    if not allow_path_lookup or (has_slash and not pathlib.PurePath(program).is_absolute()):
+        return False
+    candidate = script_utils.without_leading_env_assignments(span)
+    return candidate != program and shutil.which(program) is not None
+
+
+def _accepts_fallback_command(span, repo_dir):
+    from bash_ast import read_command
+
+    command = script_utils.without_leading_env_assignments(span)
+    parsed = read_command(command)
+    statement = parsed.statements[0] if parsed.readable and parsed.statements else None
+    if statement is None or statement.name_start != 0:
+        return False
+    program = statement.raw_words[0]
+    # Only a plain leading program qualifies for fallback lookup; quoted arguments are fine.
+    if program != statement.words[0] or command[len(program) : len(program) + 1].strip():
+        return False
+
+    allow_path_lookup = len(statement.words) > 1 and not never_returns(statement.words)
+    return starts_like_a_program_here(span, repo_dir, allow_path_lookup=allow_path_lookup)
+
+
+def first_command_span(line, spans, repo_dir):
+    """First recognized prefix, else last eligible span after the em dash, else first eligible span anywhere."""
+    from criteria_verdict import without_negation
+
+    candidates = [without_negation(span) for span in spans]
+    for span in candidates:
+        if COMMAND_START.match(span):
+            return span
+
+    _, _, after_dash = line.partition(" — ")
+    spans_after_dash = [without_negation(span) for span in script_utils.backticked_spans(after_dash)]
+    fallbacks = [*reversed(spans_after_dash), *candidates]
+    return next((span for span in fallbacks if _accepts_fallback_command(span, repo_dir)), None)
+
+
+def verification_item(line, repo_dir):
+    """Return (selected command, validation problem). A deferred or N/A item has neither."""
+    from command_words import words_with_operators
+    from criteria_verdict import without_leading_cd_and_env
+    from launched_command import shell_code_argument
+
+    if runs_no_command(line):
+        return None, None
+
+    spans = script_utils.backticked_spans(line)
+    if not spans:
+        return None, "it has no backticked command and is not marked N/A, CI-verified, human-only or agent-run"
+    span = first_command_span(line, spans, repo_dir)
+    if span is None:
+        start_words = [f"`{script_utils.first_command_word(span) or span}`" for span in spans]
+        return None, (
+            "no backticked span starts with a program on PATH (with an argument) or an executable file in the repo "
+            f"(it starts with {', '.join(start_words)})"
+        )
+    words = words_with_operators(without_leading_cd_and_env(span)) or []
+    return (None, SHELL_CODE_PROBLEM) if shell_code_argument(words) is not None else (span, None)
+
+
+def verification_command(line, repo_dir=None):
+    command, _ = verification_item(line, repo_dir)
+    return command
+
+
+def verification_commands(plan_text, repo_dir, *, for_env=False):
+    """The selected Automated Verification commands, each once in file order."""
+    items = automated_verification_rows(plan_text.splitlines())
+    commands = (verification_command(line, repo_dir) for _, line in items if not for_env or "=" in line)
+    selected = filter(None, commands)
+    return list(dict.fromkeys(selected))
+
+
+def gate_env(plan_text, repo_dir=None):
+    """The first literal leading `NAME=value` per name from selected commands in file order."""
+    return script_utils.leading_env_assignments(verification_commands(plan_text, repo_dir, for_env=True))
 
 
 def gate_env_text(gate_env_assignments):

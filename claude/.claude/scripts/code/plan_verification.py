@@ -3,35 +3,22 @@
 phases whose items cannot run."""
 
 import pathlib
-import re
 import shutil
 import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
 import plan_format
-import script_utils
-from command_words import words_with_operators
-from criteria_verdict import without_leading_cd_and_env, without_negation
-from launched_command import shell_code_argument
+from plan_sections import SHELL_CODE_PROBLEM, starts_like_a_program_here, verification_command, verification_item
 
-# `env` may lead the assignments (`env CI=1 cargo test`) or stand alone (`env cargo test`).
-COMMAND_START = re.compile(
-    r"^(?:env\s+)?(?:" + script_utils.ENV_PREFIX.pattern + r")?"
-    r"(cd |npm |npx |pnpm |yarn |git |node |python3? |pytest|ruff |bash |curl |make "
-    r"|cargo |go |deno |bun |uv |poetry |pipenv |pdm |tsc\b|eslint |vitest|jest|mvn |gradle |\./"
-    r"|dotnet |docker |just |rake |bundle |ruby |php |composer |mix |swift |sbt |bazel |tox\b"
-    r"|mypy |pyright|sh )"
-)
-# Programs that a prose span can start with but that are never a check: they start a session, never end or wait for
-# input. `tail` is one only when it follows a file (see TAIL_FOLLOWS).
-NOT_A_CHECK_PROGRAMS = ("claude", "yes", "watch", "top", "htop", "less", "more", "vi", "vim", "nano", "sleep")
-TAIL_FOLLOWS = re.compile(r"^(?:-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow(?:=\w+)?)$")
-# A shell run on a code string (`sh -c '...'`, `bash -ec '...'`) is not a check command: see hands_a_shell_its_code.
-SHELL_CODE_PROBLEM = (
-    "it hands a shell its code with `-c`, which the plan format forbids (the shell hook also blocks "
-    "it when run by hand); write the command plainly, or put the pipeline in an executable repo "
-    "script and run `path/to/script args`"
-)
+__all__ = [
+    "SHELL_CODE_PROBLEM",
+    "shutil",
+    "starts_like_a_program_here",
+    "verification_command",
+    "verification_format_failure",
+    "verification_item_problem",
+]
+
 VERIFICATION_ITEM_SHAPE = (
     "Each Automated Verification item is one line in one of three shapes. (1) One backticked command that starts with "
     "a program on PATH (with at least one argument) or an executable file in the repo, for example the line "
@@ -44,105 +31,9 @@ VERIFICATION_ITEM_SHAPE = (
 )
 
 
-def never_returns(words):
-    # True when the command in `words` is a program that never ends or waits for input, so it cannot be a check.
-    program_name = pathlib.PurePath(words[0]).name
-    if program_name in NOT_A_CHECK_PROGRAMS:
-        return True
-
-    return program_name == "tail" and any(TAIL_FOLLOWS.match(word) for word in words[1:])
-
-
-def starts_like_a_program_here(span, repo_dir):
-    # A span COMMAND_START does not know is a command when it starts with a path to an executable file of the repo,
-    # or with a program on PATH that has at least one argument after it (a program word alone is how prose names a
-    # tool, and a bare word is looked up on PATH only, never in the repo).
-    words = script_utils.without_leading_env_assignments(span).split()
-    if not words:
-        return False
-
-    program = words[0]
-    has_slash = "/" in program
-    if has_slash and repo_dir is not None and script_utils.is_executable_file_inside(repo_dir, program):
-        return True
-
-    if len(words) < 2 or never_returns(words):
-        return False
-
-    # A relative path with a slash is looked up from the working directory, not PATH: only the repo-file rule above
-    # may accept it, and that rule keeps the path's text inside the repo (a link in the repo may point anywhere).
-    if has_slash and not pathlib.PurePath(program).is_absolute():
-        return False
-
-    return shutil.which(program) is not None
-
-
-def first_command_span(line, repo_dir):
-    # The first backticked span that starts with a known program, after any leading NAME=value assignments, which the
-    # shell passes to the command (or `env`, with or without assignments); when none does, the last span after the
-    # item's em dash that starts with a program of this machine, else the first such span of the line. The line may
-    # continue after it ("`npm run build` exits 0.").
-    spans = [without_negation(span) for span in script_utils.backticked_spans(line)]
-    for span in spans:
-        if COMMAND_START.match(span):
-            return span
-
-    _, _, after_dash = line.partition(" — ")
-    spans_after_dash = [without_negation(span) for span in script_utils.backticked_spans(after_dash)]
-    for span in reversed(spans_after_dash):
-        if starts_like_a_program_here(span, repo_dir):
-            return span
-
-    for span in spans:
-        if starts_like_a_program_here(span, repo_dir):
-            return span
-
-    return None
-
-
-def hands_a_shell_its_code(span):
-    # True when the span runs a shell on a code string, as `sh -c '...'`, `bash -euo pipefail -c '...'` or
-    # `timeout 60 bash -c '...'`.
-    command = without_leading_cd_and_env(span)
-    words = words_with_operators(command) or []
-    code = shell_code_argument(words)
-
-    return code is not None
-
-
-def verification_command(line, repo_dir=None):
-    # The command an Automated Verification item runs, or None when it names none. A command that hands a shell its
-    # code is none: the shell hook blocks the wrapper wherever the command is run by hand.
-    span = first_command_span(line, repo_dir)
-    if span is None or hands_a_shell_its_code(span):
-        return None
-    return span
-
-
 def verification_item_problem(line, repo_dir):
-    # Why an Automated Verification item cannot run, or None when it runs, says there is nothing to run or is left to
-    # CI or a person.
-    if plan_format.runs_no_command(line):
-        return None
-
-    span = first_command_span(line, repo_dir)
-    if span is not None and hands_a_shell_its_code(span):
-        return SHELL_CODE_PROBLEM
-    if span is not None:
-        return None
-
-    spans = script_utils.backticked_spans(line)
-    if not spans:
-        return "it has no backticked command and is not marked N/A, CI-verified, human-only or agent-run"
-
-    start_words = []
-    for span in spans:
-        first_word = script_utils.first_command_word(span) or span
-        start_words.append(f"`{first_word}`")
-    return (
-        "no backticked span starts with a program on PATH (with an argument) or an executable file in the repo "
-        f"(it starts with {', '.join(start_words)})"
-    )
+    _, problem = verification_item(line, repo_dir)
+    return problem
 
 
 def phase_verification_rows(plan_lines, section, closing, plan_name, phase_id):

@@ -13,7 +13,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
-from typing import TypeGuard
+from typing import NamedTuple, TypeGuard
 
 sys.path[:0] = [
     str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib", "../code", "../tools")
@@ -191,7 +191,7 @@ def run_review_step(harness, repo, action, schema_json, opts, tmpdir, state_path
         futures = [pool.submit(reviewer_findings, harness, repo, role, action, schema_json, opts) for role in roles]
         results = [future.result() for future in futures]
     combined = [finding for findings in results for finding in findings]
-    _, rec = run_core(repo, state_path, review_core.record_findings, payload={"findings": combined})
+    _, rec = run_core(repo, state_path, review_core.record_findings, incoming=combined, reviewers=roles)
     return rec["next"]
 
 
@@ -290,16 +290,12 @@ def credit_refusal(action, repo, criteria_run=False, base_ref=None):
     return loop_credit.reason_refusal(repo, action["reason"], criteria_run, base_ref)
 
 
-def state_base_commit(state_path):
-    """The base commit the loop's state file says the review measured from, or None when it holds none."""
-    base = script_utils.read_json_object(state_path).get("base_commit")
-    return base if isinstance(base, str) and base else None
-
-
-def state_review(state_path):
-    """The credit row's `review` entry: the loop's scope and the reviewers that ran, from its state file."""
+def review_evidence(state_path):
+    """Use one final checkpoint for both the criteria base and the reviewers credited against it."""
     state = script_utils.read_json_object(state_path)
-    return {"scope": state.get("review_scope"), "reviewers": state.get("reviewers_run", [])}
+    base = state.get("base_commit")
+    review = {"scope": state.get("review_scope"), "reviewers": state.get("reviewers_run", [])}
+    return (base if isinstance(base, str) and base else None), review
 
 
 def record_review_credit(action, repo, base_ref, harness, criteria=None, review=None):
@@ -324,25 +320,23 @@ def moved_credit_paths(repo, saved_tree, now_tree):
 def read_seed(findings_path):
     """Use normalized identities for resume, but never revalidate a default reviewer as a named author."""
     if findings_path is None:
-        return None, []
+        return None
     try:
         with open(findings_path, encoding="utf-8") as handle:
-            payload = json.load(handle)
-        return payload, review_core.validate_finding_payload(payload)
+            return review_core.validate_finding_payload(json.load(handle))
     except (OSError, ValueError) as error:
         raise LaunchError(f"--findings {findings_path}: {error}") from error
 
 
 def has_new_findings(state, incoming):
-    known_ids = {fid for item in state["findings"] for fid in (item["id"], *item.get("merged_ids", []))}
+    known_ids = review_core.known_finding_ids(state)
     return any(review_core.finding_id(item) not in known_ids for item in incoming)
 
 
-def resume_refusal(repo, state_path, incoming):
+def resume_refusal(repo, state, incoming):
     """None when --resume may continue the saved run, else why it cannot: a done run continues only when it ended on a
     credited reason, the findings file holds nothing the saved run lacks (except a run a `rule` call just ended on
     all_asks_rejected, which this resume finishes), and no path that counts for credit changed since."""
-    state = review_core.load_state(state_path)
     if state["phase"] != "done":
         return None
     reason = state.get("done_reason")
@@ -603,18 +597,15 @@ def parse_args(argv):
     return args
 
 
-def record_phase_result(payload, repo, scope, plan, phase, base, saved):
+def record_phase_result(payload, repo, target, base):
     """Mark the completion only after a clean scoped review; never write publication credit here."""
-    if scope != "phase" or not plan or not phase or payload.get("reason") not in CREDITED_REASONS:
+    if target.scope != review_row_vocab.SCOPE_PHASE or payload.get("reason") not in CREDITED_REASONS:
         return
-    if saved.get("phase") == "done" and not saved.get("final_check_due"):
-        current = full_check_receipt.phase_review_completed(
-            repo,
-            (pathlib.Path(repo) / plan).resolve(),
-            phase,
-            base,
-            0,
-        )
+    plan, phase = target.plan, target.phase
+    if not plan or not phase:
+        return
+    if target.already_checked:
+        current = full_check_receipt.phase_review_completed(repo, (pathlib.Path(repo) / plan).resolve(), phase, base, 0)
         if not current:
             payload["blocker"] = "the previous phase review no longer covers the targeted check; review again"
         return
@@ -624,100 +615,98 @@ def record_phase_result(payload, repo, scope, plan, phase, base, saved):
         payload["blocker"] = "phase review has no current targeted check evidence"
 
 
-def review_check(args, repo, state_path, base, plan, scope, saved):
-    if scope:
+class ReviewTarget(NamedTuple):
+    base: str
+    plan: str | None
+    phase: str | None
+    scope: str | None
+    already_checked: bool = False
+
+
+def review_target(args, plan, seed):
+    """Resolve the source once.
+
+    Before check_final runs, retain whether the saved run was done with no final check due.
+    """
+    if args.resume and os.path.isfile(args.state):
+        saved = review_core.load_state(args.state)
+        refusal = resume_refusal(args.repo, saved, seed or [])
+        if not refusal:
+            return ReviewTarget(
+                saved.get("base_commit", args.base),
+                saved.get("plan", plan),
+                saved.get("phase_name", args.phase),
+                saved.get("review_scope"),
+                saved.get("phase") == "done" and not saved.get("final_check_due"),
+            ), saved
+        print(f"review_driver: the saved run {refusal}; starting a new run: {args.state}", file=sys.stderr)
+    return ReviewTarget(start_base(args.repo, args.base), plan, args.phase, args.scope), None
+
+
+def review_check(args, target):
+    if target.scope:
         if args.check:
             sys.exit("review_driver: scoped reviews derive their targeted check; omit --check")
-        return full_check_command(
-            repo,
-            state_path,
-            saved.get("base_commit", base),
-            saved.get("plan", plan),
-            saved.get("phase_name", args.phase),
-            None,
-            targeted=True,
-        )
+        return full_check_command(args.repo, args.state, target.base, target.plan, target.phase, None, targeted=True)
     if args.full_check:
-        folded_base = base if args.base else None
-        return full_check_command(repo, state_path, folded_base, plan, args.phase, args.ci_gate)
+        folded_base = target.base if args.base else None
+        return full_check_command(args.repo, args.state, folded_base, target.plan, target.phase, args.ci_gate)
     return args.check or None
 
 
-def main(argv=None):
-    args = parse_args(argv)
-    repo = os.path.abspath(args.repo)
-    state_path = os.path.abspath(args.state)
-    record_driver_pid(repo)
-    notes = args.notes
-    if args.notes_file:
-        notes = pathlib.Path(args.notes_file).read_text(encoding="utf-8")
-    base = args.base
-    try:
-        plan = launch_plan(pathlib.Path(repo), args.plan) or None
-        resume = args.resume and os.path.isfile(state_path)
-        seed, incoming = read_seed(args.findings)
-        refusal = resume_refusal(repo, state_path, incoming) if resume else None
-        if refusal:
-            print(f"review_driver: the saved run {refusal}; starting a new run: {state_path}", file=sys.stderr)
-            resume = False
-        if not resume:
-            base = start_base(repo, args.base)
-        criteria = None if args.criteria is None else criteria_inputs(repo, args.criteria)
-    except LaunchError as error:
-        print(f"review_driver: {error}", file=sys.stderr)
-        return 2
-    saved = review_core.load_state(state_path) if resume else {}
-    scope = saved.get("review_scope") if resume else args.scope
-    check_cmd = review_check(args, repo, state_path, base, plan, scope, saved)
-    if resume and notes and notes != saved.get("notes"):
-        review_core.set_notes(state_path, notes)
-    exit_if_checkout_held(repo)
-    if resume:
-        _, step = run_core(repo, state_path, review_core.check_final, check=check_cmd if scope else None)
+def launch_review(args, target, saved, notes, seed):
+    check = None if saved is not None and not target.scope else review_check(args, target)
+    if saved is not None and notes and notes != saved.get("notes"):
+        review_core.set_notes(args.state, notes)
+    exit_if_checkout_held(args.repo)
+    if saved is not None:
+        _, step = run_core(args.repo, args.state, review_core.check_final, check=check)
     else:
         _, step = review_core.start_review_loop(
-            state_path,
-            repo,
-            base,
-            check=check_cmd,
+            args.state,
+            args.repo,
+            target.base,
+            check=check,
             notes=notes or None,
-            plan=plan,
-            phase=args.phase or None,
+            plan=target.plan,
+            phase=target.phase or None,
             max_rounds=args.max_rounds,
             lane=args.lane,
-            scope=scope,
+            scope=target.scope,
             protected_files=harness_call.HARNESS_PROTECTED_FILES[args.harness],
             seeded_findings_follow=seed is not None,
         )
         if seed is not None:
-            _, step = review_core.record_findings(state_path, seed, seeded=True)
-    opts = {
-        "model": args.model,
-        "review_model": args.review_model,
-        "fix_model": args.fix_model,
-        "effort": args.effort,
-        "agents_dir": args.agents_dir,
-        "skip_permissions": args.skip_permissions,
-    }
-    result = drive_review(args.harness, repo, state_path, opts, step["next"], args.rule_asks)
-    reviewed_base = state_base_commit(state_path)
-    payload = dict(result)
-    if criteria is not None and not scope:
-        payload["criteria"] = run_criteria_stage(args.harness, repo, reviewed_base, criteria, opts, result)
-    review = state_review(state_path)
-    record_phase_result(
-        payload, repo, scope, saved.get("plan", plan), saved.get("phase_name", args.phase), reviewed_base, saved
-    )
-    if scope:
+            _, step = review_core.record_findings(args.state, seed, seeded=True)
+    return step["next"]
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    args.repo = os.path.abspath(args.repo)
+    args.state = os.path.abspath(args.state)
+    record_driver_pid(args.repo)
+    notes = pathlib.Path(args.notes_file).read_text(encoding="utf-8") if args.notes_file else args.notes
+    try:
+        plan = launch_plan(pathlib.Path(args.repo), args.plan) or None
+        seed = read_seed(args.findings)
+        target, saved = review_target(args, plan, seed)
+        criteria = None if args.criteria is None else criteria_inputs(args.repo, args.criteria)
+    except LaunchError as error:
+        print(f"review_driver: {error}", file=sys.stderr)
+        return 2
+
+    action = launch_review(args, target, saved, notes, seed)
+    payload = drive_review(args.harness, args.repo, args.state, vars(args), action, args.rule_asks)
+    base, review = review_evidence(args.state)
+    if target.scope:
+        record_phase_result(payload, args.repo, target, base)
         payload["credit"] = loop_credit.CLOSE_CHECK_REQUIRED
     else:
+        if criteria is not None:
+            payload["criteria"] = run_criteria_stage(args.harness, args.repo, base, criteria, vars(args), payload)
         payload["credit"] = record_review_credit(
-            result,
-            repo,
-            reviewed_base,
-            args.harness,
-            payload.get("criteria"),
-            review,
+            payload, args.repo, base, args.harness, payload.get("criteria"), review
         )
     print(json.dumps(payload, indent=2))
     return 0
