@@ -54,6 +54,7 @@ import uuid
 
 import bash_ast
 import check_output
+import local_check
 import notes_paths
 import reviewed_tree
 import script_utils
@@ -70,7 +71,7 @@ SOURCE_OVERRIDDEN = "overridden"
 # The started row's source for a command from the user's own `Quality check (<repo>)` entry in CLAUDE.local.md. The
 # user named it, so a targeted test step in it does not void the receipt; one from a repo CLAUDE.md line or from
 # discovery does.
-SOURCE_LOCAL = "local"
+SOURCE_LOCAL = local_check.SOURCE_LOCAL_FILE
 SCOPE_ACCEPTING_SOURCES = (SOURCE_OVERRIDDEN, SOURCE_LOCAL)
 SKIPPED_PROBLEM = "the caller skipped the full check"
 UNREADABLE_COMMAND_PROBLEM = (

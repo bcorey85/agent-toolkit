@@ -8,7 +8,7 @@
 
 ## TL;DR
 
-The backend rule still makes the coder validate every handler field at the boundary with a 400 that names it. A second sentence now sends params a framework's stock component parses, such as pagination or filter params, to that component. On the rule meter it moved Django REST framework pagination from 0/8 to 8/8 runs using the stock class, with no loss on plain field validation.
+As accepted on 2026-12-14, the backend rule made the coder validate every handler field at the boundary with a 400 that names it; the rule as of 2026-12-19 is in `claude/.claude/rules/backend.md:11` and validates outside-the-code fields once. The stock-component sentence now sends params a framework's stock component parses, such as pagination or filter params, to that component. On the rule meter it moved Django REST framework pagination from 0/8 to 8/8 runs using the stock class, with no loss on plain field validation.
 
 ## Problem
 
@@ -16,7 +16,7 @@ The first rule in `claude/.claude/rules/backend.md` said to validate every field
 
 ## Decision
 
-Keep the line and add: if the framework has a stock component that parses a param, such as its pagination or filter class, use that component instead of validating the param by hand. The sentence tells the coder to reach for the component, not only to skip validation, since the failure was a hand-rolled serializer where the stock class fit.
+Keep the line (as it stood 2026-12-14) and add: if the framework has a stock component that parses a param, such as its pagination or filter class, use that component instead of validating the param by hand. The sentence tells the coder to reach for the component, not only to skip validation, since the failure was a hand-rolled serializer where the stock class fit.
 
 Rule meter, Sonnet coder, reworded line vs old line, scorer sealed by a separate session (agent-evals `9c15dba`): Django REST framework stock pagination, neutral prompt, 8/8 vs 0/8. Under a prompt that asks for a 400 on a bad limit or offset, 0/4 vs 0/4. Django and TypeScript body-field validation, 8/8 vs 8/8 each.
 
