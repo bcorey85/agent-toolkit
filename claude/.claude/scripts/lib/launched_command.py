@@ -34,6 +34,7 @@ from launcher_options import (  # noqa: F401  (re-exported: callers import these
     option_takes_next_word,
     read_launcher_options,
     runs_through_launcher,
+    value_taking_letters,
 )
 
 GROUP_WORDS = {"{", "!", "if", "then", "elif", "else", "while", "until", "do"}
@@ -83,10 +84,17 @@ WRAPPERS_WITH_A_LEADING_VALUE = {"timeout", "taskset"}
 # `uv run`, `poetry run`, `pdm run` and `pipenv run` run the command after their options.
 RUNNER_WRAPPERS = {
     "uv": command_words.word_set(
-        "--with --with-requirements --python -p --directory --project --env-file --group --extra --package --index"
+        "--extra --no-extra --group --no-group --only-group --no-editable-package --env-file "
+        "-w --with --with-editable --with-requirements --package --python-platform "
+        "--index --default-index -i --index-url --extra-index-url -f --find-links --index-strategy --keyring-provider "
+        "-P --upgrade-package --upgrade-group --resolution --prerelease --prerelease-package --fork-strategy "
+        "--exclude-newer --exclude-newer-package --no-sources-package --reinstall-package --link-mode "
+        "-C --config-setting --config-settings-package --no-build-isolation-package --no-build-package "
+        "--no-binary-package --cache-dir --refresh-package -p --python "
+        "--color --allow-insecure-host --directory --project --config-file"
     ),
     "poetry": {"-C", "--directory", "-P", "--project"},
-    "pdm": set(),
+    "pdm": {"--project", "-p"},
     "pipenv": {"--python", "--pypi-mirror"},
 }
 # Every systemd-run option that takes its value as the next word (`systemd-run --help`); the program starts after them.
@@ -371,8 +379,59 @@ def shell_code_argument(words):
             return _code_after_option(words, index)
         # An option takes the next word as its value: a long option named in SHELL_VALUE_OPTIONS, or a short-option
         # cluster ending in `o` or `O` (`-o`, `+o`, `-euo`).
-        takes_value = word in SHELL_VALUE_OPTIONS or (not word.startswith("--") and word[-1] in "oO")
-        index += 2 if takes_value else 1
+        index += 2 if _shell_option_takes_value(word) else 1
+    return None
+
+
+def _shell_option_takes_value(word):
+    return word in SHELL_VALUE_OPTIONS or (not word.startswith("--") and word[-1] in "oO")
+
+
+def _script_option_width(word, rules):
+    # None marks an option that selects something other than a positional script.
+    if rules is None:
+        if word in {"--help", "--version"} or (command_words.is_short_cluster(word) and set(word[1:]) & {"c", "s"}):
+            return None
+        return 2 if _shell_option_takes_value(word) else 1
+
+    value_options = rules["value_options"]
+    attached = set(rules["attached_value_letters"])
+    stop_flags = rules["no_stdin_code_flags"] | rules["inline_code_flags"] | set(COMMAND_VALUE_FLAGS)
+    if word.partition("=")[0] in stop_flags or is_inline_code_option(word, rules):
+        return None
+    if command_words.is_short_cluster(word):
+        value_letters = value_taking_letters(value_options, attached)
+        flags = command_words.flags_before_value(word, value_letters)
+        next_letter = word[1 + len(flags) : 2 + len(flags)]
+        if (next_letter and next_letter in attached) or any(f"-{letter}" in stop_flags for letter in flags):
+            return None
+    return 2 if option_takes_next_word(word, value_options, attached) else 1
+
+
+def script_operand_index(words):
+    """Index of a named script in unwrapped words: 0 for a direct command, None for an interpreter without one."""
+    family = interpreter_family(words[0])
+    program = os.path.basename(words[0]).lower()
+    shell = program in SHELL_INTERPRETERS
+    if family is None and not shell:
+        return 0
+
+    rules = INTERPRETER_FAMILIES[family] if family is not None else None
+    index = 1
+    option_prefixes = ("-", "+") if shell else ("-",)
+    while index < len(words):
+        word = words[index]
+        if word == "--" or (word == "-" and program in {"bash", "sh"}):
+            index += 1
+            break
+        if word in STDIN_PROGRAM_FILES or not word.startswith(option_prefixes):
+            break
+        width = _script_option_width(word, rules)
+        if width is None:
+            return None
+        index += width
+    if index < len(words) and words[index] not in STDIN_PROGRAM_FILES:
+        return index
     return None
 
 
@@ -435,6 +494,50 @@ def wrapper_moves_directory(words):
         if any(word_moves_directory(word, move_letter, wrapper) for word in wrapper_words):
             return True
     return False
+
+
+def _cwd_operand(prefix, wrapper):
+    value_options = WRAPPER_VALUE_OPTIONS[wrapper] if wrapper == "env" else RUNNER_WRAPPERS[wrapper]
+    directory_flags = {"-C", "--chdir"} if wrapper == "env" else {"--directory"}
+    if wrapper == "poetry":
+        directory_flags.add("-C")
+    value_letters = command_words.one_letter_options(value_options)
+    operand = None
+    index = 1
+    while index < len(prefix):
+        word = prefix[index]
+        if wrapper != "env" and word == "run":
+            index += 1
+            continue
+        if word == "--" or not word.startswith("-"):
+            break
+        flag, _, attached = word.partition("=")
+        takes_next = word in value_options
+        if wrapper == "env" and command_words.is_short_cluster(word):
+            start = 1 + len(command_words.flags_before_value(word, value_letters))
+            flag = "-" + word[start : start + 1]
+            attached = word[start + 1 :]
+            takes_next = flag in value_options and not attached
+        if flag in directory_flags:
+            operand = (index + 1, prefix[index + 1]) if takes_next and index + 1 < len(prefix) else (index, attached)
+        index += 2 if takes_next else 1
+    return operand
+
+
+def wrapper_cwd_operands(words):
+    """Yield (word index, directory) for peeled cwd changes, in order. None means an unsupported move.
+
+    `uv --project` selects a project, not a working directory. Only env, uv, and Poetry directory changes are resolved.
+    """
+    for before, after in itertools.pairwise(_peeled_word_lists(words)):
+        wrapper = os.path.basename(before[0])
+        prefix = before[: len(before) - len(after)]
+        start = len(words) - len(before)
+        if wrapper == "sudo" and any(word_moves_directory(word, "D", wrapper) for word in prefix[1:]):
+            yield start, None
+        elif wrapper in {"env", "uv", "poetry"} and (operand := _cwd_operand(prefix, wrapper)) is not None:
+            index, folder = operand
+            yield start + index, folder
 
 
 def reads_code_from_stdin(words, redirections, piped):

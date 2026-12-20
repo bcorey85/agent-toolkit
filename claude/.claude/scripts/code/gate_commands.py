@@ -1,5 +1,6 @@
 """Gate commands derived from a phase section: what to run for the files the phase names."""
 
+import functools
 import json
 import os
 import pathlib
@@ -20,7 +21,6 @@ import pytest_config
 import script_utils
 from command_words import words_with_operators
 from launched_command import resolved_command_words
-from plan_verification import verification_command
 from source_paths import SCRIPT_SUFFIXES, is_runnable_test_file
 
 # The plan argument that stands for a task with no plan file.
@@ -41,7 +41,6 @@ PYTHON_RUNNERS = (
     ("pdm.lock", ["pdm", "run"]),
     ("Pipfile.lock", ["pipenv", "run"]),
 )
-SHELL_OPERATORS = {"&&", "||", ";", "|", "&"}
 ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 # `manage.py test` asks before it deletes a test database a killed run left behind; the gate has no one to answer.
 NO_INPUT_OPTIONS = {"--noinput", "--no-input"}
@@ -172,60 +171,6 @@ def script_package_commands(repo_dir, package_dir, paths, derives_tests):
     return commands
 
 
-def listed_commands(repo_dir, phase_section):
-    # The commands the phase's Automated Verification lists, each once.
-    listed = []
-    for _, line in plan_format.automated_verification_rows(phase_section.splitlines()):
-        if plan_format.runs_no_command(line):
-            continue
-
-        command = verification_command(line, repo_dir)
-        if command and command not in listed:
-            listed.append(command)
-    return listed
-
-
-def listed_words(listed):
-    # The words of each listed command, leaving out one the shell splitter cannot read.
-    for command in listed:
-        words = words_with_operators(command)
-        if words is not None:
-            yield words
-
-
-def chains_a_command(words):
-    return any(word in SHELL_OPERATORS or word == "cd" for word in words)
-
-
-def listed_django_test(listed):
-    # (runner, options, manage script) of the first listed `<python> [<dir>/]manage.py test` command, or None when the
-    # phase lists none. The runner is in the form of a pytest runner: ["uv", "run", "python", "-m"] for
-    # `uv run python manage.py test`, so ruff runs through the same words. The options are the flags after `test` with
-    # their values ("--keepdb", "--settings app.test"); the listed test labels are dropped, because the gate scopes
-    # the run to the changed test modules. The manage script is the word as listed: `backend/manage.py`. A command
-    # that chains another command first gives none.
-    for words in listed_words(listed):
-        manage_index = next(
-            (index for index, word in enumerate(words) if pathlib.PurePosixPath(word).name == "manage.py"), None
-        )
-        if manage_index is None:
-            continue
-
-        is_test_command = words[manage_index + 1 : manage_index + 2] == ["test"]
-        runs_python = manage_index > 0 and pathlib.PurePosixPath(words[manage_index - 1]).name.startswith("python")
-        if not (is_test_command and runs_python) or chains_a_command(words[:manage_index]):
-            continue
-
-        options = []
-        after_test = words[manage_index + 2 :]
-        for position, word in enumerate(after_test):
-            follows_value_option = position and after_test[position - 1] in check_scope.MANAGE_TEST_VALUE_OPTIONS
-            if word.startswith("-") or follows_value_option:
-                options.append(word)
-        return [*words[:manage_index], "-m"], options, words[manage_index]
-    return None
-
-
 wrapper_shell = django_manage.wrapper_shell
 is_python_manage_script = django_manage.is_python_manage_script
 subfolder_python_manage_scripts = django_manage.subfolder_python_manage_scripts
@@ -352,8 +297,9 @@ def python_commands(
 
     django_options = None
     if listed_django:
-        listed_runner, django_options, listed_manage = listed_django
-        manage_script = django_manage.resolve_listed_manage(repo_dir, listed_manage, manage_script)
+        listed_runner = listed_django.runner
+        django_options = listed_django.test.options
+        manage_script = django_manage.resolve_listed_manage(repo_dir, listed_django.test.script, manage_script)
     elif not phase_lists_pytest and manage_script:
         manage_dir = (repo_dir / manage_script).parent
         if not pytest_config.has_django_settings(repo_dir) and not pytest_config.has_django_settings(manage_dir):
@@ -543,13 +489,13 @@ def test_command_families(command):
 
 
 def derive_gate_commands(repo_dir, phase_section, env=None):
-    # The phase's listed test commands that run less than a whole suite are the gate's test commands, verbatim, and no
-    # test command is derived. A listed command equal to the repo's declared quality check is added last, verbatim.
-    # A phase that lists none of those gets the test commands derived from the files it names.
+    # Listed scoped tests suppress derived tests for their runner families; an unknown family suppresses all three.
+    # Listed Django commands may be rewritten to resolve a shell wrapper.
+    # A listed command equal to the repo's declared quality check is added last, verbatim.
     # Listed cargo commands replace the derived ones; when none of them runs clippy, a clippy scoped to the named
     # files' targets runs before them.
     paths = plan_format.named_paths(phase_section, repo_dir)
-    listed = listed_commands(repo_dir, phase_section)
+    listed = plan_format.verification_commands(phase_section, repo_dir)
     return derive_gate_commands_for(repo_dir, paths, listed, env)
 
 
@@ -591,7 +537,9 @@ def derive_gate_commands_for(repo_dir, paths, listed, env=None, *, include_chang
     else:
         commands += scoped_clippy_commands(repo_dir, paths) + listed_cargo
     phase_lists_pytest, listed_runner = check_scope.listed_pytest(listed)
-    listed_django = listed_django_test(listed)
+    read_django = functools.partial(django_manage.repo_django_invocation, repo_dir)
+    django_candidates = map(read_django, listed)
+    listed_django = next(filter(None, django_candidates), None)
     commands += python_commands(
         repo_dir, paths, listed_runner, listed_django, phase_lists_pytest, derives_tests=derives_python_tests, env=env
     )
@@ -639,9 +587,8 @@ def plan_gate_commands(repo_dir, plan, phase, env=None, *, paths=None):
         or (path.endswith(".rs") and "tests" in pathlib.PurePosixPath(path).parts)
     ]
     covered_paths = list(dict.fromkeys([*paths, *tests]))
-    commands = derive_gate_commands_for(
-        repo_dir, covered_paths, listed_commands(repo_dir, phase_section), env, include_changed_tests=True
-    )
+    listed = plan_format.verification_commands(phase_section, repo_dir)
+    commands = derive_gate_commands_for(repo_dir, covered_paths, listed, env, include_changed_tests=True)
     from coder_gate_commands import fill_files
 
     filled = [fill_files(command, str(repo_dir), paths=covered_paths) for command in commands]

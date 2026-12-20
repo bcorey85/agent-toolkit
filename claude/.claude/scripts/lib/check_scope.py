@@ -68,6 +68,7 @@ from check_runners import (  # noqa: F401  (re-exported: callers import these fr
     WHOLE_GO_MODULE,
     WHOLE_PACKAGE_PATHS,
     cargo_test_arguments,
+    django_invocation,
     names_django_test_run,
     names_test_runner,
     path_program_runs_tests,
@@ -140,12 +141,9 @@ def direct_check_scope(words, cwd=None):
     if any(matches_prefix(words, prefix) for prefix in BUILD_PREFIXES):
         return "whole"
 
-    if len(words) >= 3 and words[0] == "python" and os.path.basename(words[1]) == "manage.py" and words[2] == "test":
-        leave_out_words = [word for word in words[3:] if word.split("=", 1)[0] in LEAVES_OUT_FLAGS["manage.py"]]
-        labels = [
-            word for word in without_flag_values(words[3:], MANAGE_TEST_VALUE_OPTIONS) if not word.startswith("-")
-        ]
-        return "targeted" if labels or leave_out_words else "whole"
+    django = django_invocation(words)
+    if django:
+        return "targeted" if django.targeted else "whole"
 
     for prefix in CHECK_RUN_PREFIXES:
         if matches_prefix(words, prefix):
@@ -575,6 +573,35 @@ def runs_cargo_clippy(command):
         if cargo_words[:1] == ["clippy"]:
             return True
     return False
+
+
+ListedDjango = namedtuple("ListedDjango", ["runner", "test", "python_node", "script_node"])
+
+
+def listed_django(command, *, launcher_args=None):
+    """Only a leading invocation can supply a runner or be rewritten at the repo root, never one after `cd`."""
+    parsed = bash_ast.read_command(command)
+    if not parsed.readable or not parsed.statements:
+        return None
+    statement = parsed.statements[0]
+    if not bash_ast.is_outer(statement) or len(statement.word_nodes) != len(statement.words):
+        return None
+    called = program_words(list(statement.words))
+    test = django_invocation(called)
+    if not test:
+        if not called or launcher_args is None or statement.background or statement.compound or statement.negated:
+            return None
+        _, step, _ = bash_ast.sequence_steps(parsed.root, bash_ast.encode_source(parsed.text))[0]
+        if bash_ast.statement_at(parsed, step) is statement:
+            called = program_words(launcher_args(statement, called))
+            test = django_invocation(called)
+        if not test:
+            return None
+    index = len(statement.words) - len(called)
+
+    # Node positions omit assignments; the runner used for Ruff and changed tests must keep them.
+    runner = [*statement.all_words[: len(statement.assignments) + index + 1], "-m"]
+    return ListedDjango(runner, test, statement.word_nodes[index], statement.word_nodes[index + 1])
 
 
 PytestInvocation = namedtuple("PytestInvocation", ["words", "prefix"])
