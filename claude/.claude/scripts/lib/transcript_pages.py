@@ -1,4 +1,6 @@
-"""transcript_pages.py: a transcript as text, and that text as pages. Pure: it reads no file and keeps no state.
+"""transcript_pages.py: a transcript as text, and that text as pages.
+
+Rendering takes transcript bytes; `transcript_rows` also reads and rewinds a caller-supplied seekable binary stream.
 
 `render_transcript` turns the bytes of a transcript into one text stream and its pages (`Rendering`). Apart from image
 data, which prints as its media type and size, the rows of `LEFT_OUT_TRANSPORT_KINDS`, `LEFT_OUT_ATTACHMENTS` and
@@ -360,7 +362,10 @@ class TranscriptRow:
 
 
 def transcript_rows(source):
-    """Number and time the rows of a byte snapshot or a seekable binary transcript, including a torn last row."""
+    """Number and time rows from bytes or a seekable binary stream positioned at byte zero.
+
+    Include an unfinished final row.
+    """
     stream = io.BytesIO(source) if isinstance(source, bytes) else source
     clock = RowClock(first_timestamp(stream))
     stream.seek(0)

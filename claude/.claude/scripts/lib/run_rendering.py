@@ -157,7 +157,10 @@ def render_one(run, entry):
 
 
 def iter_items(run, entries, named=None):
-    """Render in entry order, collecting (session, name) pairs even from transcripts with no pages."""
+    """Render in entry order.
+
+    When supplied, `named` collects (session, name) pairs even from transcripts with no pages.
+    """
     for entry in entries:
         rendering = render_one(run, entry)
         if named is not None and rendering is not None:
@@ -167,7 +170,7 @@ def iter_items(run, entries, named=None):
 
 
 def new_stored_entries(run, named):
-    """Yield only unlisted stored files that no transcript of their session names."""
+    """Yield unlisted stored files whose `(session, name)` pairs are absent from `named`."""
     known = {entry["item"] for entry in run["items"]}
     for stored in sorted(run["stored_files"], key=lambda found: found["path"]):
         item = f"stored:{stored['project']}/{stored['session']}/{stored['name']}"

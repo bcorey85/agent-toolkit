@@ -16,7 +16,10 @@ queue: "816"
 
 ## Change
 
-On an anchor cache miss, waste detection takes every timed row from the same bytes as anchor selection. Rendering still follows selection. Standalone waste detection streams the file. Only `list` adds newly discovered stored results; `check` reports them without changing the item list.
+On an anchor cache miss, waste detection takes every parsed record from the
+same numbered, timed row stream as anchor selection. Rendering still follows
+selection. Standalone waste detection streams the file. Only `list` adds newly
+discovered stored results; `check` reports them without changing the item list.
 
 ## Evidence
 
