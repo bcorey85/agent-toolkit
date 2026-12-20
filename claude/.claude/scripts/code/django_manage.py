@@ -9,7 +9,7 @@ import shlex
 
 import check_scope
 from command_words import has_substitution_or_tilde, unquoted_expanding_word
-from launched_command import wrapper_cwd_operands
+from launched_command import script_operand_index, wrapper_cwd_operands
 from script_utils import is_executable_file_inside
 from source_paths import is_runnable_test_file
 
@@ -172,19 +172,42 @@ def _launcher_directory(repo_dir, statement, launcher_index):
     return directory
 
 
-def _is_repo_launcher(repo_dir, statement, launcher_index):
+def _is_repo_launcher(repo_dir, statement, launcher_index, *, interpreted):
     launcher = statement.words[launcher_index]
-    if "/" not in launcher or launcher.endswith(("/", "/.")):
+    if launcher.endswith(("/", "/.")) or (not interpreted and "/" not in launcher):
         return False
     if not _literal_word(statement.word_nodes[launcher_index]):
         return False
     directory = _launcher_directory(repo_dir, statement, launcher_index)
-    return directory is not None and is_executable_file_inside(repo_dir, directory / launcher)
+    if directory is None:
+        return False
+    path = directory / launcher
+    if not interpreted:
+        return is_executable_file_inside(repo_dir, path)
+
+    given_root = pathlib.Path(repo_dir).absolute()
+    root = given_root.resolve()
+    return (
+        ".." not in path.parts
+        and (path.is_relative_to(given_root) or path.is_relative_to(root))
+        and path.is_file()
+        and path.resolve().is_relative_to(root)
+    )
+
+
+def _repo_launcher_arguments(repo_dir, statement, called):
+    operand = script_operand_index(called)
+    if operand is None:
+        return []
+    index = len(statement.words) - len(called) + operand
+    if not _is_repo_launcher(repo_dir, statement, index, interpreted=operand != 0):
+        return []
+    return called[operand + 1 :]
 
 
 def repo_django_invocation(repo_dir, command):
     """Read a leading Django candidate, with filesystem lookup for an explicitly named repo launcher."""
-    return check_scope.listed_django(command, is_repo_launcher=functools.partial(_is_repo_launcher, repo_dir))
+    return check_scope.listed_django(command, launcher_args=functools.partial(_repo_launcher_arguments, repo_dir))
 
 
 def resolved_listed_manage_command(repo_dir, command, python_paths):

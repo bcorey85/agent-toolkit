@@ -578,7 +578,7 @@ def runs_cargo_clippy(command):
 ListedDjango = namedtuple("ListedDjango", ["runner", "test", "python_node", "script_node"])
 
 
-def listed_django(command, *, is_repo_launcher=None):
+def listed_django(command, *, launcher_args=None):
     """Only a leading invocation can supply a runner or be rewritten at the repo root, never one after `cd`."""
     parsed = bash_ast.read_command(command)
     if not parsed.readable or not parsed.statements:
@@ -589,13 +589,13 @@ def listed_django(command, *, is_repo_launcher=None):
     called = program_words(list(statement.words))
     test = django_invocation(called)
     if not test:
-        if not called or is_repo_launcher is None or statement.background or statement.compound or statement.negated:
+        if not called or launcher_args is None or statement.background or statement.compound or statement.negated:
             return None
-        index = len(statement.words) - len(called)
-        called = program_words(called[1:])
-        test = django_invocation(called)
         _, step, _ = bash_ast.sequence_steps(parsed.root, bash_ast.encode_source(parsed.text))[0]
-        if not test or bash_ast.statement_at(parsed, step) is not statement or not is_repo_launcher(statement, index):
+        if bash_ast.statement_at(parsed, step) is statement:
+            called = program_words(launcher_args(statement, called))
+            test = django_invocation(called)
+        if not test:
             return None
     index = len(statement.words) - len(called)
 
