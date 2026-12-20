@@ -475,7 +475,7 @@ def _cwd_operand(prefix, wrapper):
 def wrapper_cwd_operands(words):
     """Yield (word index, directory) for peeled cwd changes, in order. None means an unsupported move.
 
-    `uv --project` selects a project, not a working directory. Only env and uv directory changes are resolved.
+    `uv --project` selects a project, not a working directory. Only env, uv, and Poetry directory changes are resolved.
     """
     for before, after in itertools.pairwise(_peeled_word_lists(words)):
         wrapper = os.path.basename(before[0])
@@ -485,7 +485,7 @@ def wrapper_cwd_operands(words):
             yield start, None
         elif wrapper in {"env", "uv", "poetry"} and (operand := _cwd_operand(prefix, wrapper)) is not None:
             index, folder = operand
-            yield start + index, None if wrapper == "poetry" else folder
+            yield start + index, folder
 
 
 def reads_code_from_stdin(words, redirections, piped):
