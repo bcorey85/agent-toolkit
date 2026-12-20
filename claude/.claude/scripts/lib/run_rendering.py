@@ -2,8 +2,8 @@
 at a time. A transcript prints only the rows near its anchors (`transcript_anchors`). A pass yields `(entry, rendering
 or None)` and drops the rendering before it makes the next one; each consumer deletes its own name for it. A rendering
 of None means the item's file or text is gone. A transcript last written before the run's window is not opened: it
-renders as an empty text. The page pass keeps the stored names (`PassFacts`) until it ends, and its caller's `fold`
-keeps the `ItemSummary` of each item, which holds no text. Standard library, `number_runs`, `page_groups`,
+renders as an empty text. Only new stored items depend on which files the transcripts name; existing items keep
+their place even when later named. Standard library, `number_runs`, `page_groups`,
 `read_run_store`, `run_transcripts`, `transcript_anchors` and `transcript_pages`."""
 
 import collections
@@ -32,18 +32,7 @@ class ItemSummary(NamedTuple):
     first_time: str | None
     last_time: str | None
     left_out: dict
-    named_stored: frozenset
     opened: bool
-
-
-class PassFacts:
-    """What the transcripts of one pass named: the stored files (session, name)."""
-
-    def __init__(self, named_stored=()):
-        self.named_stored = set(named_stored)
-
-    def take(self, entry, rendering):
-        self.named_stored.update((entry["session"], name) for name in rendering.named_stored)
 
 
 def summarize(run, entry, rendering):
@@ -58,7 +47,6 @@ def summarize(run, entry, rendering):
         rendering.first_time,
         rendering.last_time,
         {kind: list(found) for kind, found in rendering.left_out.items()},
-        frozenset(rendering.named_stored),
         opened,
     )
 
@@ -160,17 +148,6 @@ def _shown_rows(entry, status, raw, window):
     return shown
 
 
-def iter_transcripts(run, entries, facts=None):
-    """Yield `(entry, rendering or None)` for each transcript entry, one rendering alive at a time; `facts` (a
-    PassFacts) takes what each names."""
-    for entry in entries:
-        rendering = render_transcript_entry(run, entry)
-        if rendering is not None and facts is not None:
-            facts.take(entry, rendering)
-        yield entry, rendering
-        del rendering
-
-
 def render_one(run, entry):
     """The Rendering of one item of any kind; None when its file or text is gone."""
     if entry["kind"] == TRANSCRIPT:
@@ -179,54 +156,39 @@ def render_one(run, entry):
     return None if text is None else transcript_pages.plain_rendering(text, undecodable=True)
 
 
-def iter_others(run, entries):
-    """Yield `(entry, rendering or None)` for each stored entry, one rendering alive at a time."""
+def iter_items(run, entries, named=None):
+    """Render in entry order, collecting (session, name) pairs even from transcripts with no pages."""
     for entry in entries:
         rendering = render_one(run, entry)
+        if named is not None and rendering is not None:
+            named.update((entry["session"], name) for name in rendering.named_stored)
         yield entry, rendering
         del rendering
 
 
-def add_unnamed_stored(run, named):
-    """Add an item for each stored file that no row of its session's transcripts names (`named`: (session, name)
-    pairs)."""
+def new_stored_entries(run, named):
+    """Yield only unlisted stored files that no transcript of their session names."""
     known = {entry["item"] for entry in run["items"]}
     for stored in sorted(run["stored_files"], key=lambda found: found["path"]):
         item = f"stored:{stored['project']}/{stored['session']}/{stored['name']}"
         if (stored["session"], stored["name"]) in named or item in known:
             continue
-        run["items"].append(
-            {"item": item, "kind": STORED, "session": stored["session"], "path": stored["path"], "agent_type": STORED}
-        )
         known.add(item)
-
-
-def page_pass(run, fold, named_by_new=(), include=None):
-    """Render the run's items one at a time and call `fold(entry, rendering)` for each that `include` accepts (all
-    when None), the transcripts first, then, after the unnamed stored files are added to the run, the stored items.
-    `fold` keeps no rendering."""
-    set_labels(run)
-    facts = PassFacts(named_by_new)
-    wanted = [entry for entry in transcript_entries(run) if include is None or include(entry)]
-    for entry, rendering in iter_transcripts(run, wanted, facts):
-        fold(entry, rendering)
-        del rendering
-    add_unnamed_stored(run, facts.named_stored)
-    rest = [entry for entry in run["items"] if entry["kind"] != TRANSCRIPT and (include is None or include(entry))]
-    for entry, rendering in iter_others(run, rest):
-        fold(entry, rendering)
-        del rendering
+        yield {"item": item, "kind": STORED, "session": stored["session"], "path": stored["path"], "agent_type": STORED}
 
 
 def settle(run):
     """Render the pages, add the unnamed stored files and give new items their group. Returns {item id: ItemSummary or
     None}; None is a gone item."""
+    set_labels(run)
+    named = set()
     summaries = {}
-
-    def fold(entry, rendering):
+    for entry, rendering in iter_items(run, run["items"], named):
         summaries[entry["item"]] = summarize(run, entry, rendering)
-
-    page_pass(run, fold)
+        del rendering
+    for entry in new_stored_entries(run, named):
+        run["items"].append(entry)
+        summaries[entry["item"]] = summarize(run, entry, render_one(run, entry))
     assign_groups(run, summaries)
     return summaries
 
