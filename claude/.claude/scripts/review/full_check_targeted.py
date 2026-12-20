@@ -84,12 +84,14 @@ def local_targeted_commands(repo, commands, source):
     workflow = repo / github_run.WORKFLOW_DIR / github_run.workflow_for(repo)
     in_ci = full_suite_runs_in_ci(repo)
     kept = []
+    deferred = []
     for command in commands:
         if suites_on_github.skips_check(setting, in_ci, command, repo, workflow.is_file()):
             print(f"targeted check: deferred to CI: {command}")
+            deferred.append(command)
         else:
             kept.append(command)
-    return kept
+    return kept, deferred
 
 
 class BaseJudgment(NamedTuple):
@@ -253,7 +255,7 @@ def _run_pre_commit_fallback(repo, changed_paths, left_out, output):
     return 1
 
 
-def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn):
+def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn, deferred_to_ci=False):
     """Check the deadline before each step and give executable steps the remaining time. Base comparisons and
     fallback lint use separate timeouts. Keep one log and judge commands separately, excusing a unittest-format
     failure only if every failure block also fails the same way on the base commit."""
@@ -309,7 +311,16 @@ def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn
                 print("targeted check: the command changed the checked tree")
                 return 1
     full_check_receipt.write_targeted_evidence(
-        repo, run_id, log, tree, base, args.plan, args.phase, tested, base_failures=base_failures
+        repo,
+        run_id,
+        log,
+        tree,
+        base,
+        args.plan,
+        args.phase,
+        tested,
+        base_failures=base_failures,
+        deferred_to_ci=deferred_to_ci,
     )
     return 0
 
@@ -465,16 +476,21 @@ def run_targeted(args, parser, source, *, run_fn):
         commands = gate_commands.changed_gate_commands(repo, base, args.plan or gate_commands.NO_PLAN, args.phase, env)
         commands = _drop_deleted_targets(repo, base, commands)
         commands, left_out = targeted_phase_steps(repo, commands, args.plan, args.phase)
-        commands = local_targeted_commands(repo, commands, source)
+        commands, deferred = local_targeted_commands(repo, commands, source)
         pre_commit = _pre_commit_plan(repo, base, env)
     except (OSError, ValueError) as error:
         return parser.error(f"targeted check configuration ({args.plan or repo}): {error}")
     if not commands and pre_commit is None:
-        print("targeted check: not run (no changed-path test or lint command resolved)")
+        if deferred:
+            print("targeted check: deferred to CI (no local command ran)")
+        else:
+            print("targeted check: not run (no changed-path test or lint command resolved)")
         for entry in left_out:
             print("expected red: " + expected_red.entry_text(entry))
         tree = full_check_receipt.current_tree(repo, args.log)
-        full_check_receipt.write_targeted_evidence(repo, run_id, args.log, tree, base, args.plan, args.phase, False)
+        full_check_receipt.write_targeted_evidence(
+            repo, run_id, args.log, tree, base, args.plan, args.phase, False, deferred_to_ci=bool(deferred)
+        )
         return 0
     for command in commands:
         parsed = bash_ast.read_command(command)
@@ -485,4 +501,6 @@ def run_targeted(args, parser, source, *, run_fn):
     steps = [TargetedStep(command) for command in commands]
     if pre_commit:
         steps.append(pre_commit)
-    return run_targeted_steps(repo, steps, args, base, env, left_out, run_id, run_fn=run_fn)
+    return run_targeted_steps(
+        repo, steps, args, base, env, left_out, run_id, run_fn=run_fn, deferred_to_ci=bool(deferred)
+    )

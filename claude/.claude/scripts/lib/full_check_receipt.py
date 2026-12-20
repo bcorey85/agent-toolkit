@@ -454,10 +454,13 @@ def plan_digest(plan):
         return None
 
 
-def write_targeted_evidence(repo, run_id, log, tree, base, plan, phase, tested, base_failures=()):
+def write_targeted_evidence(
+    repo, run_id, log, tree, base, plan, phase, tested, base_failures=(), *, deferred_to_ci=False
+):
     """Record completed targeted verification separately from full-check receipts. `base_failures` lists the steps
     excused because every failure also fails on the base commit, each {"command", "base", "base_run", "tests"}; the
-    row carries the field only when it is not empty."""
+    row carries the field only when it is not empty. `deferred_to_ci` marks a run whose targeted commands were
+    deferred by suites-on-github; such a row counts only when GitHub CI on the checked tree is green."""
     log = str(pathlib.Path(log).resolve())
     path = script_utils.git_path(repo, TARGETED_EVIDENCE_GIT_PATH)
     if path and tree:
@@ -477,6 +480,8 @@ def write_targeted_evidence(repo, run_id, log, tree, base, plan, phase, tested, 
         row["at"] = datetime.datetime.now(datetime.timezone.utc).timestamp()
         if base_failures:
             row["base_failures"] = list(base_failures)
+        if deferred_to_ci:
+            row["deferred_to_ci"] = True
         script_utils.append_jsonl(path, row)
 
 
@@ -575,17 +580,23 @@ def review_test_evidence(repo, before, scoped):
 
 
 def current_phase_evidence(repo, plan, phase, base, started=0):
-    """Find the latest check evidence only if it covers the current phase tree."""
+    """Find the latest check evidence only if it covers the current phase tree.
+    A row deferred to CI counts only when GitHub CI on the checked tree is green."""
     row = latest_phase_attempt(repo, plan, phase, base, started)
-    if (
+    if not (
         row
         and row.get("plan_digest")
         and row["plan_digest"] == plan_digest(plan)
         and row.get("notes_tree")
         and row["notes_tree"] == targeted_notes_tree(repo, row)
     ):
-        return row
-    return None
+        return None
+    if row.get("deferred_to_ci"):
+        import ci_run
+
+        if ci_run.head_tree_runs_reason(repo):
+            return None
+    return row
 
 
 def record_phase_completion(repo, plan, phase, base):

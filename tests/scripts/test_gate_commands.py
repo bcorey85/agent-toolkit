@@ -15,6 +15,7 @@ import toolkit_paths
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 sys.path.insert(0, str(toolkit_paths.CODE_DIR))
 import check_discovery
+import coder_gate_commands
 
 module_spec = importlib.util.spec_from_file_location("gate_commands", toolkit_paths.CODE_DIR / "gate_commands.py")
 gate_commands = importlib.util.module_from_spec(module_spec)
@@ -437,6 +438,59 @@ class CoderTestFilesTest(GateCommandsTestCase):
         filled = self.filled_command(repo_files, "**File**: `app/models.py`\n", "pytest")
 
         self.assertEqual("python3 -m pytest app/orders_test.py app/test_models.py", filled)
+
+    def test_directory_changing_django_launchers_resolve_labels_manage_and_ruff_from_runner_cwd(self):
+        in_venv = '#!/usr/bin/env bash\nexec "$@"\n'
+        base_files = {
+            "pyproject.toml": "[tool.ruff]\n",
+            "backend/manage.py": "print('ok')\n",
+            "backend/scripts/in-venv": in_venv,
+            "backend/app/tests/test_api.py": "",
+        }
+        for with_root_shell in (False, True):
+            files = dict(base_files)
+            if with_root_shell:
+                files["manage.py"] = "#!/usr/bin/env bash\nexit 0\n"
+            for launcher in (
+                "env -C backend ./scripts/in-venv",
+                "uv run --directory=backend ./scripts/in-venv",
+            ):
+                listed = f"{launcher} python manage.py test --settings app.test"
+                with self.subTest(with_root_shell=with_root_shell, launcher=launcher):
+                    repo = self.new_repo(files)
+                    (repo / "backend/scripts/in-venv").chmod(0o755)
+                    commands = gate_commands.derive_gate_commands_for(
+                        repo, ["backend/app/tests/test_api.py"], [listed], include_changed_tests=True
+                    )
+                    filled = [
+                        coder_gate_commands.fill_files(cmd, str(repo), paths=["backend/app/tests/test_api.py"])
+                        for cmd in commands
+                    ]
+                    self.assertEqual(
+                        [
+                            f"{launcher} python -m ruff check app/tests/test_api.py",
+                            f"{launcher} python manage.py test app.tests.test_api --settings app.test --noinput",
+                        ],
+                        filled,
+                    )
+
+        repo = self.new_repo(base_files)
+        (repo / "backend/scripts/in-venv").chmod(0o755)
+        project_listed = "uv run --project=backend python backend/manage.py test --settings app.test"
+        commands = gate_commands.derive_gate_commands_for(
+            repo, ["backend/app/tests/test_api.py"], [project_listed], include_changed_tests=True
+        )
+        filled = [
+            coder_gate_commands.fill_files(cmd, str(repo), paths=["backend/app/tests/test_api.py"]) for cmd in commands
+        ]
+        self.assertEqual(
+            [
+                "uv run --project=backend python -m ruff check backend/app/tests/test_api.py",
+                "uv run --project=backend python backend/manage.py test app.tests.test_api "
+                "--settings app.test --noinput",
+            ],
+            filled,
+        )
 
 
 TINY_TEST = (

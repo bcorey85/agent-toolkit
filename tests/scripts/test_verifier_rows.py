@@ -674,6 +674,24 @@ class RecordVerbTest(RowsBase):
         self.assertEqual("NEEDS CHANGES", state["result"])
         self.assertEqual(["AC2: Second thing"], [gap["item"] for gap in state["gaps"]])
 
+    def test_record_accepts_a_planless_headingless_github_issue_without_writing_ticket_file(self):
+        issue = {
+            "number": 866,
+            "title": "Record verifier credit without docs/plans",
+            "body": "Verifier credit should record cleanly when the issue has no criteria heading.",
+            "labels": [{"name": "origin:session"}],
+            "comments": [],
+            "url": "https://github.com/bcorey85/agent-evals/issues/866",
+        }
+        reply = self.reply([done_row("Issue #866", "Verifier credit records without 00-ticket.md")])
+        with mock.patch("queue_ticket_text.fetch_issue", return_value=issue):
+            code, printed = self.record(criteria="bcorey85/agent-evals#866", text=json.dumps(reply))
+
+        self.assertEqual(0, code)
+        self.assertEqual({"criteria": "PASS", "gaps": 0, "deferred": 0}, json.loads(printed))
+        self.assertFalse((self.repo / "docs/plans").exists())
+        self.assertIsNone(verifier_rows.credit_problem(str(self.repo)))
+
 
 @unittest.skipUnless(toolkit_paths.REAL_PLANS_ENABLED, toolkit_paths.REAL_PLANS_SKIP_REASON)
 class RealPlansTest(unittest.TestCase):

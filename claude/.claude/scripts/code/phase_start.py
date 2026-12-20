@@ -573,15 +573,28 @@ def _record_with_meta(base_record, run_id, launch_stamp, plan_path):
     return built
 
 
-def _write_phase_binding(run_folder, phase_args, base):
+def _write_phase_binding(run_folder, phase_args, base, *, run_id=None, preserve_matching=False):
     phase_file = run_folder / "phase.json"
-    phase_file.unlink(missing_ok=True)
     (run_folder / "after-coder.json").unlink(missing_ok=True)
     if not phase_args:
+        phase_file.unlink(missing_ok=True)
         return
     plan, phase = phase_args
     resolved_plan = str(pathlib.Path(plan).resolve())
-    script_utils.write_json_atomically(phase_file, {"plan": resolved_plan, "phase": phase, "base": base})
+    if preserve_matching and phase_file.is_file():
+        existing = script_utils.read_json_object(phase_file)
+        if (
+            existing.get("plan") == resolved_plan
+            and existing.get("phase") == phase
+            and existing.get("base") == base
+            and existing.get("run_id") in (None, run_id)
+        ):
+            return
+    phase_file.unlink(missing_ok=True)
+    binding = {"plan": resolved_plan, "phase": phase, "base": base}
+    if run_id is not None:
+        binding["run_id"] = run_id
+    script_utils.write_json_atomically(phase_file, binding)
 
 
 def _resolve_note(args, launch_note):
@@ -672,7 +685,8 @@ def main():
         script_utils.move_aside(run_folder, code_run_names.RULINGS_FILE, code_run_names.PREVIOUS_RULINGS_FILE, CALLER)
     if is_resume:
         record_resume_or_exit(run_folder, repo)
-    _write_phase_binding(run_folder, args.phase, base)
+    same_run_resume = is_resume and kept_id is not None and snapshot is prior
+    _write_phase_binding(run_folder, args.phase, base, run_id=run_id, preserve_matching=same_run_resume)
     script_utils.write_text_atomically(run_folder / code_run_names.PHASE_BASE_FILE, base + "\n")
     raw_note = _resolve_note(args, launch_note)
     save_run_note(run_folder, raw_note, is_new_run, run_id)

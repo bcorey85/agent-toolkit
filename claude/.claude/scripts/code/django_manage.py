@@ -9,7 +9,7 @@ import shlex
 
 import check_scope
 from command_words import has_substitution_or_tilde, unquoted_expanding_word
-from launched_command import script_operand_index, wrapper_cwd_operands
+from launched_command import script_operand_index, wrapper_cwd_operands, wrapper_directory
 from script_utils import is_executable_file_inside
 from source_paths import is_runnable_test_file
 
@@ -90,17 +90,24 @@ def _runner_environment_words(runner):
     return prefix
 
 
+def _path_from_directory(repo_dir, directory, repo_rel_path):
+    target = (pathlib.Path(repo_dir).resolve() / repo_rel_path).resolve()
+    return pathlib.PurePosixPath(os.path.relpath(target, pathlib.Path(directory).resolve())).as_posix()
+
+
 def manage_py_words(repo_dir, runner, manage_script="manage.py"):
     """The words that run `manage_script` through the project runner: its shell for a shell wrapper (the runner puts
     its environment's python on PATH), else python; None when the script is non-Python with no shell `#!` line."""
     script_path = pathlib.Path(repo_dir) / manage_script
+    runner_dir = wrapper_directory(repo_dir, runner)
+    script_arg = _path_from_directory(repo_dir, runner_dir, manage_script) if runner_dir is not None else manage_script
     shell = wrapper_shell(script_path)
     if shell:
-        return [*_runner_environment_words(runner), shell, manage_script]
+        return [*_runner_environment_words(runner), shell, script_arg]
     if script_path.is_file() and not is_python_manage_script(script_path):
         return None
     python_words = runner[:-1] if runner[-1:] == ["-m"] else [*runner, "python"]
-    return [*python_words, manage_script]
+    return [*python_words, script_arg]
 
 
 def _nearest_manage_above(repo_dir, path, *, require_python):
@@ -131,12 +138,16 @@ def nearest_manage_script(repo_dir, python_paths):
     return None
 
 
-def resolve_listed_manage(repo_dir, listed_manage, fallback):
-    """Prefer `fallback` when `listed_manage` exists on disk and is not a real Python script."""
-    listed_path = pathlib.Path(repo_dir) / listed_manage
+def resolve_listed_manage(repo_dir, listed_manage, fallback, runner=None):
+    """Resolve `listed_manage` from the runner's working directory; prefer `fallback` for a non-Python wrapper."""
+    root = pathlib.Path(repo_dir).resolve()
+    runner_dir = wrapper_directory(repo_dir, runner) if runner else root
+    base_dir = runner_dir if runner_dir is not None else root
+    listed_path = (base_dir / listed_manage).resolve()
+    repo_rel = listed_path.relative_to(root).as_posix() if listed_path.is_relative_to(root) else listed_manage
     if listed_path.is_file() and not is_python_manage_script(listed_path):
-        return fallback or listed_manage
-    return listed_manage
+        return fallback or repo_rel
+    return repo_rel
 
 
 def _splice_word(command, node, replacement):
@@ -229,12 +240,15 @@ def resolved_listed_manage_command(repo_dir, command, python_paths):
     listed = repo_django_invocation(repo_dir, command)
     if not listed:
         return command
-    listed_path = repo_dir / listed.test.script
+    runner_dir = wrapper_directory(repo_dir, listed.runner)
+    if runner_dir is None:
+        return command
+    listed_path = runner_dir / listed.test.script
     if not listed_path.is_file() or is_python_manage_script(listed_path):
         return command
     real_manage = _fallback_python_manage(repo_dir, python_paths)
     if real_manage:
-        return _splice_word(command, listed.script_node, real_manage)
+        return _splice_word(command, listed.script_node, _path_from_directory(repo_dir, runner_dir, real_manage))
     shell = wrapper_shell(listed_path)
     if shell:
         return _splice_word(command, listed.python_node, shell)
