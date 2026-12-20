@@ -115,10 +115,10 @@ def run_script(name, args, repo):
     return script_utils.run_process(command, repo)
 
 
-def print_output(result):
+def print_output(result, *, emit=print):
     for text in (result.stdout, result.stderr):
         if text.strip():
-            print(text.rstrip())
+            emit(text.rstrip())
 
 
 def stop_on_failure(name, result):
@@ -451,8 +451,8 @@ def question_for_user_line(ruling):
     return f"- {ruling['question']} ({ruling['answer']})"
 
 
-def settle_coder_questions(repo, agent_id, progress, phase_record, folder, deadline):
-    """Rule new questions only. An answer requiring edits sends the coder back before the gate."""
+def settle_coder_questions(repo, agent_id, progress, phase_record, folder, deadline, pending_output):
+    """Rule new questions only; edits pause before the gate so the caller can send answers to the coder."""
     questions = unruled_questions(folder, agent_id, progress.get("questions", []))
     if not questions:
         progress.pop("questions", None)
@@ -480,29 +480,24 @@ def settle_coder_questions(repo, agent_id, progress, phase_record, folder, deadl
     progress.pop("questions")
     progress.pop("ruler_tries", None)
     save_question_rulings(folder, agent_id, rulings)
-    for line in question_ruling_lines(rulings):
-        print(line)
+    lines = question_ruling_lines(rulings)
     if any(ruling["needs_edit"] for ruling in rulings):
-        print(
-            f"NEXT: SendMessage agent {agent_id} each settled answer above that calls for an edit, and ask it to "
-            f"make the edit and report again, then run `{after_coder_command(agent_id)}` again."
-        )
+        pending_output.extend(lines)
         return STAGE_CODER
+    for line in lines:
+        print(line)
     return STAGE_GATE
 
 
-def finish_coder_gate(repo, agent_id, deadline):
+def finish_coder_gate(repo, agent_id, deadline, pending_output):
     if deadline - time.monotonic() < GATE_MIN_SECONDS:
         print(f"NEXT: run `{after_coder_command(agent_id)}` again: it runs the coder gate and the review.")
         return 0
     finish = run_script("coder_gate.py", ["finish"], repo)
-    print_output(finish)
     if finish.code != 0:
-        print(
-            f"NEXT: SendMessage agent {agent_id} the gate output above, then run "
-            f"`{after_coder_command(agent_id)}` again."
-        )
+        print_output(finish, emit=pending_output.append)
         return STAGE_CODER
+    print_output(finish)
     return STAGE_REVIEW
 
 
@@ -568,14 +563,17 @@ def advance(repo, progress, saved, phase_record, folder):
     """Each step returns the next stage, or an exit code to pause at this one."""
     agent_id = progress["agent_id"]
     deadline = time.monotonic() + code_wait.WAIT_SECONDS
-    while (stage := progress["stage"]) != STAGE_TICKED:
-        try:
+    pending_output: list[str] = []
+    try:
+        while (stage := progress["stage"]) != STAGE_TICKED:
             if stage == STAGE_CODER:
                 following = wait_coder(agent_id, progress, deadline)
             elif stage == STAGE_QUESTIONS:
-                following = settle_coder_questions(repo, agent_id, progress, phase_record, folder, deadline)
+                following = settle_coder_questions(
+                    repo, agent_id, progress, phase_record, folder, deadline, pending_output
+                )
             elif stage == STAGE_GATE:
-                following = finish_coder_gate(repo, agent_id, deadline)
+                following = finish_coder_gate(repo, agent_id, deadline, pending_output)
             elif stage == STAGE_REVIEW:
                 started = None
                 if not progress.get("review_started"):
@@ -592,10 +590,21 @@ def advance(repo, progress, saved, phase_record, folder):
             if isinstance(following, int):
                 return following
             progress["stage"] = following
-            if following == STAGE_CODER:
-                return 0  # The caller must send the coder its edit request before waiting again.
-        finally:
             saved = save_progress(folder, progress, saved)
+            if following == STAGE_CODER:
+                instruction = (
+                    "each settled answer above that calls for an edit, and ask it to make the edit and report again"
+                    if stage == STAGE_QUESTIONS
+                    else "the gate output above"
+                )
+                next_line = (
+                    f"NEXT: SendMessage agent {agent_id} {instruction}, "
+                    f"then run `{after_coder_command(agent_id)}` again."
+                )
+                print(*pending_output, next_line, sep="\n")
+                return 0
+    finally:
+        save_progress(folder, progress, saved)
     print_ticked(phase_record)
     return 0
 

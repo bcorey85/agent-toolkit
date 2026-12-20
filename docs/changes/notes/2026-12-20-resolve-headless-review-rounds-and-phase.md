@@ -2,7 +2,7 @@
 type: "Change"
 change_type: "changed"
 title: "Resolve headless review rounds and phase checkpoints once"
-description: "Headless reviews plan the roster and lenses from the saved diff, round number and scope, validate findings at entry and use one launch target. Phase handoff checkpoints returned stages and reads one registry snapshot for a refusal."
+description: "Headless reviews use the saved roster on resume when present; otherwise they derive it from the saved diff, round number and scope. Split lens text comes from the saved diff. Reviews validate findings at entry and use one launch target. Phase handoff checkpoints returned stages and reads one registry snapshot for a refusal."
 generated: {"by": "pi/gpt-6.3-astra", "at": "2026-12-20T10:13:49-06:00"}
 seq: 7
 origin: "user"
@@ -17,7 +17,7 @@ queue: "856"
 
 ## Change
 
-Build the ordered roster with its lenses. Derive prior findings from the preceding round. The driver logs the roles it dispatches; non-seeded CLI records use the saved roster or derive it if absent. Validate each seed, CLI batch or reviewer reply once. Resolve the review target before launch and read final evidence separately. Let the phase dispatcher checkpoint each returned stage and use one live session snapshot to explain a stale report-to name.
+Build the ordered roster with its lenses. Derive prior findings from the preceding round. For a recorded driver round, run rows use the dispatched roster; non-seeded CLI records use the saved roster or derive it if absent. Validate each seed, CLI batch or reviewer reply once. Resolve the review target before launch and read final evidence separately. Let the phase dispatcher checkpoint each returned stage and use one live session snapshot to explain a stale report-to name.
 
 ## Evidence
 

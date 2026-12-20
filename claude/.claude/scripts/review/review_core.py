@@ -121,9 +121,11 @@ def diff_summary(scope, repo):
     }
 
 
-def round_plan(summary, round_num, scope):
+def round_plan(summary, round_num, scope, *, saved_reviewers=None):
     """Ordered roles and their lenses, from the checkpoint's diff rather than the current work tree."""
     files = summary["files"]
+    if saved_reviewers is not None:
+        return saved_reviewers, review_loop_plan.code_lenses(files, saved_reviewers)
     has_test = any("test" in os.path.basename(p).lower() or "/tests/" in f"/{p}" for p in files)
     tests = ["test-reviewer"] if has_test else []
     if scope == review_row_vocab.SCOPE_PHASE:
@@ -231,11 +233,13 @@ def next_action(state):
     if pending_fixes and state["phase"] != "done":
         return {"action": "fix", "round": state["round"], "fixes": pending_fixes, **fix_pass_fields(state)}
     if state["phase"] == "review" and state["round"] <= state["max_rounds"]:
-        reviewers, lenses = round_plan(state["diff"], state["round"], state.get("review_scope"))
+        reviewers, lenses = round_plan(
+            state["diff"], state["round"], state.get("review_scope"), saved_reviewers=state.get("reviewers")
+        )
         return {
             "action": "review",
             "round": state["round"],
-            "reviewers": state.get("reviewers", reviewers),
+            "reviewers": reviewers,
             "lenses": lenses,
             "prior_findings": round_prior_findings(state["findings"], state["round"] - 1),
             "fix_diff": state.get("fix_diff_path"),

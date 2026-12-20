@@ -181,8 +181,11 @@ def lens_kind(paths):
     return kinds.pop()
 
 
-def code_lenses(paths):
-    """Round one's split roles, in dispatch order, with the lens each will receive."""
+def code_lenses(paths, saved_reviewers=None):
+    """Lens text by split role, using saved role names when resuming an older checkpoint."""
+    roles = [role for role in saved_reviewers or () if "@" in role]
+    if saved_reviewers is not None and not roles:
+        return {}
     kind = lens_kind(paths)
     if kind == "backend":
         state, inputs = BACKEND_LENS_A, BACKEND_LENS_B
@@ -190,7 +193,9 @@ def code_lenses(paths):
         state, inputs = LENS_A, LENS_B
     else:
         state, inputs = mixed_lenses(paths)
-    return {f"code-reviewer@{kind}-state": state, f"code-reviewer@{kind}-inputs": inputs}
+    if saved_reviewers is None:
+        roles = [f"code-reviewer@{kind}-state", f"code-reviewer@{kind}-inputs"]
+    return {role: inputs if role.endswith("-inputs") else state for role in roles}
 
 
 def mixed_lenses(paths):
