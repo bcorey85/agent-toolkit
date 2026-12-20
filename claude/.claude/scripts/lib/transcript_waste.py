@@ -2,9 +2,9 @@
 call and its retry, a poll, an oversized result, a file read again after a compaction, a report delivered more than
 once, and the rows the harness writes on its own; and the first call that names each collapse file. Knows no run. A
 transcript is streamed line by line; a result's text is kept as a hash and a length. Row numbers and times are the
-ones the pages print (`transcript_pages`). Needs
-`bash_opened_paths`, `code_context`, `hook_input`, `loop_transcript`, `reader_compaction`, `run_transcripts`,
-`script_utils`, `launched_command`, `stored_result` and `transcript_pages`."""
+ones the pages print (`transcript_rows`). Needs
+`bash_opened_paths`, `code_context`, `hook_input`, `loop_transcript`, `page_text`, `reader_compaction`,
+`run_transcripts`, `script_utils`, `launched_command`, `stored_result` and `transcript_rows`."""
 
 import collections
 import dataclasses
@@ -17,11 +17,12 @@ import code_context
 import hook_input
 import launched_command
 import loop_transcript
+import page_text
 import reader_compaction
 import run_transcripts
 import script_utils
 import stored_result
-import transcript_pages
+import transcript_rows
 
 REPEAT = "repeat"
 FAILED = "failed"
@@ -402,7 +403,7 @@ class WasteReader:
         text = content if isinstance(content, str) else ""
         error_text = agy_transcripts.generic_error_text(record)
         call.result_row = row
-        call.result_hash = transcript_pages.text_hash(text)
+        call.result_hash = page_text.text_hash(text)
         call.result_chars = len(text)
         if error_text:
             call.error = classify_error(error_text)
@@ -495,7 +496,7 @@ class WasteReader:
                 continue
             text = _result_text(block)
             call.result_row = row
-            call.result_hash = transcript_pages.text_hash(_result_hash_source(block, text))
+            call.result_hash = page_text.text_hash(_result_hash_source(block, text))
             call.result_chars = len(text)
             if block.get("is_error"):
                 call.error = classify_error(text)
@@ -530,7 +531,7 @@ class WasteReader:
     def _delivery_texts(self, row, text):
         for found in loop_transcript.AGENT_MESSAGE.finditer(text):
             message = found.group(2).strip()
-            delivery = _Message(row, len(message), transcript_pages.text_hash(message))
+            delivery = _Message(row, len(message), page_text.text_hash(message))
             self.messages[found.group(1)].append(delivery)
         for found in loop_transcript.NOTIFIED_TASK.finditer(text):
             notification = _Notification(row, len(text))
@@ -742,7 +743,7 @@ def transcript_moments(transcript_path, window, collapse_files=()):
     reader = WasteReader(window)
     unread = 0
     with open(transcript_path, "rb") as handle:
-        for row in transcript_pages.transcript_rows(handle):
+        for row in transcript_rows.transcript_rows(handle):
             if row.record is None:
                 if not row.unfinished:
                     unread += 1

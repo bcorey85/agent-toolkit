@@ -163,6 +163,8 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
 
       If there is a hold or unresolved gate failure, the phase is incomplete. On a resume that changed files, run d before the STOP; keep held work out of fixes and do not record phase credit. Otherwise STOP now. Name failed checks alongside any outstanding decisions.
 
+      After `finish` passes, from the repo root run `python3 ~/.claude/scripts/code/phase_scope.py <plan> <N>` (no arguments without a plan file). Exit 1 or 2: STOP with its output under the usual single `To go on:` line; on a resume that changed files, run d first, as c already says. Exit 0: pass each file it lists to d as a caller note (files the phase does not name), and list them in the stop or under the phase-end block's "Material surprises or limits".
+
    d. **Review.** Run the review loop in `~/.claude/skills/_shared/review-loop.md` with `<repo>` the repo root, `<base>` the sha in `<run folder>/phase-base`, `<scope>` `phase`, the plan and `<N>`, and the run notes in `<run folder>/run-notes.txt` as notes. Its lane is `eng-spec` for an eng-spec plan, else `code`. Pass any held work and unresolved gate checks as caller notes, not user rulings. Make no edit in the repo until it ends.
 
    e. **Route its result.** Carry implementation holds and unresolved gate results into any STOP below.

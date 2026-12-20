@@ -3,8 +3,8 @@
 import argparse
 import sys
 
+import page_text
 import read_run_store
-import transcript_pages
 
 
 def make_reads_parser(reads):
@@ -57,6 +57,6 @@ def run_cli(reads, verbs, argv=None):
     except reads.UsageError as error:
         parser.error(str(error))
     except (reads.StopError, read_run_store.RunStoreError) as error:
-        message = transcript_pages.escape_text(str(error))
+        message = page_text.escape_text(str(error))
         print(f"{reads.SCRIPT}: {message}", file=sys.stderr)
         return reads.STOPPED

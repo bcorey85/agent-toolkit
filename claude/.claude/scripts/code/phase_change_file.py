@@ -34,22 +34,34 @@ def unchanged_since_start(repo, start_record):
     return set(start_record["dirty"]) - changed
 
 
+def changed_tracked_paths(repo, start_record=None):
+    """The (status, path) pairs of `git diff --name-status -z --no-renames HEAD`, in git's order, without the files
+    `start_record` lists as dirty before the run and unchanged since; None when git fails."""
+    tracked = script_utils.git_output(repo, "diff", "--name-status", "-z", "--no-renames", "HEAD")
+    if tracked is None:
+        return None
+
+    left_out = unchanged_since_start(repo, start_record)
+    fields = tracked.split("\0")[:-1] if tracked else []
+    return [
+        (status, changed_path)
+        for status, changed_path in zip(fields[0::2], fields[1::2], strict=True)
+        if changed_path not in left_out
+    ]
+
+
 def work_tree_changes(repo, start_record=None):
     """The `git diff --name-status -z` stream of the work tree against HEAD (NUL after each status and each path), with
     each untracked file added as an `A` record, and without the files `start_record` lists as dirty before the run
-    and unchanged since; None when git fails. `change-file-check` reads it."""
-    tracked = script_utils.git_output(repo, "diff", "--name-status", "-z", "--no-renames", "HEAD")
+    and unchanged since; None when git fails. `change-file-check` reads it. The tracked records come from
+    `changed_tracked_paths`."""
+    tracked = changed_tracked_paths(repo, start_record)
     untracked = script_utils.untracked_paths(repo)
     if tracked is None or untracked is None:
         return None
 
     left_out = unchanged_since_start(repo, start_record)
-    fields = tracked.split("\0")[:-1] if tracked else []
-    records = [
-        f"{status}\0{changed_path}\0"
-        for status, changed_path in zip(fields[0::2], fields[1::2], strict=True)
-        if changed_path not in left_out
-    ]
+    records = [f"{status}\0{changed_path}\0" for status, changed_path in tracked]
     records.extend(f"A\0{untracked_path}\0" for untracked_path in untracked if untracked_path not in left_out)
     return "".join(records)
 
