@@ -32,8 +32,9 @@ Rule meter, on (with the line) vs off, 20 runs per arm:
 
 - COMPLIED (correct, warranted test, no test on an exempt fix): on 20/20, off 18/20.
 - Correct: tune 8/8 vs 8/8, held-out 12/12 vs 12/12.
-- Warranted failing-first test: tune 4/4 vs 4/4, held-out 6/6 vs 6/6.
+- Warranted test that fails on the pre-fix source: tune 4/4 vs 4/4, held-out 6/6 vs 6/6.
 - Test lines added: 42 vs 34. Exempt fixes given a test: 0/10 vs 2/10 (both on one task).
+- Cost per run: $1.58 with the line vs $1.54 without.
 - A failing test ran before the first source edit: 10/10 vs 1/10. The outcome was the same either way.
 
 ## Watch
