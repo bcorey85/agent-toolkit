@@ -2,9 +2,17 @@
 
 A fix commit is one whose subject has fix wording anywhere: fix or fixes, bug, wrong, false positive, refuses or stops.
 Only these noun uses of fix are left out, and any other counts: after a, the, 's, review, "-" or "_", or before coder,
-pass, diff, induced, finding, only or churn. A collapse pass resets a file's count: a collapse lane works on a
-`collapse/<name>` branch and merges master into it before it lands, and git names that merge
-`Merge ... into collapse/<name>`. Only fix commits newer than the newest such merge whose branch changed the file count.
+pass, diff, induced, finding, only or churn. A collapse pass resets a file's count, and git shows it in two ways:
+
+- A merge: a collapse lane works on a `collapse/<name>` branch and merges master into it before it lands, and git names
+  that merge `Merge ... into collapse/<name>`. It resets every file its branch changed.
+- A commit: a non-merge commit whose subject starts with the word `Collapse` resets every file it touches and every
+  file path its subject names (punctuation stripped from both ends of each word). A collapse that lands as a single
+  commit resets the files it touches. A collapse that needs no change, because the file is already under the line
+  limit, records itself as an empty commit:
+  `git commit --allow-empty -m "Collapse bin/x.py: already under the line limit"`.
+
+Only fix commits newer than the newest reset of the file count.
 """
 
 import pathlib
@@ -26,14 +34,37 @@ FIX_SUBJECT = re.compile(
     re.IGNORECASE,
 )
 COLLAPSE_MERGE_SUBJECT = re.compile(r"^Merge .* into collapse/\S+$")
+COLLAPSE_COMMIT_SUBJECT = re.compile(r"^Collapse\b")
+SUBJECT_WORD_PUNCTUATION = ".,;:()[]\"'`"
 COMMIT_START = "\x1e"
 
 
+def parse_commits(log_text):
+    """[(commit time, subject, touched paths)] of the text of `git log --format=COMMIT_START%ct %s --name-only`."""
+    commits = []
+    for commit in log_text.split(COMMIT_START):
+        lines = [line.strip() for line in commit.splitlines() if line.strip()]
+        if not lines:
+            continue
+        commit_time, _, subject = lines[0].partition(" ")
+        commits.append((int(commit_time), subject, set(lines[1:])))
+    return commits
+
+
 def collapse_times(repo_dir):
-    """{path: commit time of the newest collapse merge in the window whose branch changed the path}, or None when git
-    cannot read the log."""
+    """{path: newest collapse time that reset the path}, or None when git cannot read the log."""
     merges_text = git_output(repo_dir, "log", "--merges", f"--since={DEFAULT_SINCE}", "--format=%H %ct %s")
-    if merges_text is None:
+    commits_text = git_output(
+        repo_dir,
+        "log",
+        "--no-merges",
+        "-E",
+        "--grep=^Collapse",
+        f"--since={DEFAULT_SINCE}",
+        f"--format={COMMIT_START}%ct %s",
+        "--name-only",
+    )
+    if merges_text is None or commits_text is None:
         return None
 
     times = {}
@@ -46,11 +77,18 @@ def collapse_times(repo_dir):
             return None
         for file_path in branch_paths.splitlines():
             times[file_path] = max(times.get(file_path, 0), int(commit_time))
+
+    for commit_time, subject, touched_paths in parse_commits(commits_text):
+        if not COLLAPSE_COMMIT_SUBJECT.match(subject):
+            continue
+        named_paths = {word.strip(SUBJECT_WORD_PUNCTUATION) for word in subject.split()}
+        for file_path in touched_paths | named_paths:
+            times[file_path] = max(times.get(file_path, 0), commit_time)
     return times
 
 
 def fix_commit_counts(repo_dir, paths=()):
-    """{path: fix commits in the default window newer than the file's last collapse merge} for the gate-counted files
+    """{path: fix commits in the default window newer than the file's last collapse} for the gate-counted files
     under `paths` (the whole repo when empty) that still exist, or None when git cannot read the log."""
     args = ["log", "--no-merges", f"--since={DEFAULT_SINCE}", f"--format={COMMIT_START}%ct %s", "--name-only"]
     if paths:
@@ -62,15 +100,11 @@ def fix_commit_counts(repo_dir, paths=()):
         return None
 
     counts = {}
-    for commit in log_text.split(COMMIT_START):
-        lines = [line.strip() for line in commit.splitlines() if line.strip()]
-        if not lines:
-            continue
-        commit_time, _, subject = lines[0].partition(" ")
+    for commit_time, subject, touched_paths in parse_commits(log_text):
         if not FIX_SUBJECT.search(subject):
             continue
-        for file_path in set(lines[1:]):
-            if int(commit_time) <= reset_times.get(file_path, 0):
+        for file_path in touched_paths:
+            if commit_time <= reset_times.get(file_path, 0):
                 continue
             if is_gate_counted(file_path) and (work_tree / file_path).exists():
                 counts[file_path] = counts.get(file_path, 0) + 1
