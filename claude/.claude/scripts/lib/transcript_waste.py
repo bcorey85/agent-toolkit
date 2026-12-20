@@ -177,10 +177,8 @@ class _Call:
     result_chars: int = 0
     error: ErrorKind | None = None
     reread: tuple | None = None  # (compaction row, requests after it, re-opened paths)
-    # Where the call stood when it was made: the request count after the last compaction, the compactions so far, and
-    # that compaction's row.
+    # The result can arrive several requests or even another compaction after the call.
     requests_after: int = 0
-    compactions_at: int = 0
     compaction_row_at: int | None = None
     acted_on: tuple = ()
 
@@ -301,14 +299,12 @@ class WasteReader:
         self.writes = 0
         self.usage = {}
         self.requests = set()
-        self.request_index = 0
         self.opened = set()
-        self.compactions = 0
         self.compaction_row = None
         self.compaction_base = 0
         self.unread_after = set()
         self.reread_calls = []
-        self.file_references = []
+        self.file_references = collections.defaultdict(list)
         self.messages = collections.defaultdict(list)
         self.notifications = collections.defaultdict(list)
         self.queue_rows = collections.defaultdict(list)
@@ -341,18 +337,14 @@ class WasteReader:
 
     def _agy_row(self, row, epoch, record):
         kind = record.get("type")
-        if kind == "CHECKPOINT":
-            self._compaction(row)
-        elif kind == "PLANNER_RESPONSE":
+        if kind == "PLANNER_RESPONSE":
             self._agy_planner(row, epoch, record)
         elif kind == "GENERIC":
             self._agy_generic(row, record)
 
     def _agy_planner(self, row, epoch, record):
         key = f"agy-step-{record.get('step_index', row.number)}"
-        if key not in self.requests:
-            self.requests.add(key)
-            self.request_index += 1
+        self.requests.add(key)
         self._agy_record_usage(key, record)
         for tool_call in record.get("tool_calls") or []:
             if not isinstance(tool_call, dict):
@@ -375,11 +367,7 @@ class WasteReader:
                 key,
                 self.writes,
             )
-            self.writes += is_write
-            call.requests_after = self.request_index - self.compaction_base
-            call.compactions_at = self.compactions
-            call.compaction_row_at = self.compaction_row
-            self.calls.append(call)
+            self._track_call(call)
             self.pending_agy_calls.append(call)
 
     def _agy_record_usage(self, key, record):
@@ -411,21 +399,24 @@ class WasteReader:
             self.oversized.append(call)
 
     def _compaction(self, row):
-        if self.compactions and self.request_index == self.compaction_base:
+        if self.compaction_row is not None and len(self.requests) == self.compaction_base:
             return
-        self.compactions += 1
         self.compaction_row = row.number
-        self.compaction_base = self.request_index
+        self.compaction_base = len(self.requests)
         self.unread_after = set(self.opened)
+
+    def _track_call(self, call):
+        self.writes += call.is_write
+        call.requests_after = len(self.requests) - self.compaction_base
+        call.compaction_row_at = self.compaction_row
+        self.calls.append(call)
 
     def _request(self, row, record):
         message = record.get("message") if isinstance(record.get("message"), dict) else {}
         key = record.get("requestId") or message.get("id") or record.get("uuid") or f"row {row.number}"
         if message.get("model") == code_context.SYNTHETIC_MODEL:
             return key
-        if key not in self.requests:
-            self.requests.add(key)
-            self.request_index += 1
+        self.requests.add(key)
         usage = message.get("usage")
         if not isinstance(usage, dict):
             return key
@@ -466,11 +457,7 @@ class WasteReader:
                 self.writes,
             )
             call.acted_on = acted_on_texts(name, tool_input)
-            self.writes += is_write
-            call.requests_after = self.request_index - self.compaction_base
-            call.compactions_at = self.compactions
-            call.compaction_row_at = self.compaction_row
-            self.calls.append(call)
+            self._track_call(call)
             if isinstance(block.get("id"), str):
                 self.by_id[block["id"]] = call
 
@@ -478,7 +465,7 @@ class WasteReader:
         """Record the files a call opened, when its result is taken. A call made before the latest compaction opens
         its files without a re-read check."""
         in_bound = 1 <= call.requests_after <= REREAD_REQUESTS
-        checked = call.compactions_at == self.compactions and call.compactions_at > 0 and in_bound
+        checked = self.compaction_row is not None and call.compaction_row_at == self.compaction_row and in_bound
         reopened = []
         for path in call.paths:
             if checked and path in self.unread_after:
@@ -522,11 +509,7 @@ class WasteReader:
         filename = str(attachment.get("filename"))
         display_path = str(attachment.get("displayPath"))
         chars = len(filename) + len(display_path)
-        group_key = self.compactions
-        if self.file_references and self.file_references[-1][0] == group_key:
-            self.file_references[-1][1].append((row, chars))
-            return
-        self.file_references.append((group_key, [(row, chars)]))
+        self.file_references[self.compaction_row].append((row, chars))
 
     def _delivery_texts(self, row, text):
         for found in loop_transcript.AGENT_MESSAGE.finditer(text):
@@ -677,7 +660,7 @@ class WasteReader:
 
     def _file_reference_moments(self):
         found = []
-        for _key, references in self.file_references:
+        for references in self.file_references.values():
             detail = f"{len(references)} files listed again after a compaction"
             found.append(self._moment(COMPACT_FILE_REFERENCE, True, references, "", f"{len(references)} files", detail))
         return found

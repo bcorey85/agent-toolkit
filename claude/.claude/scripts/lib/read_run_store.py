@@ -11,6 +11,8 @@ line numbers, and no transcript text. Standard library, `file_lock`, `page_text`
 import json
 import re
 import uuid
+from collections.abc import Set as AbstractSet
+from typing import NamedTuple
 
 import file_lock
 import script_utils
@@ -56,10 +58,6 @@ def run_dir(run_id):
 
 def _reads_file(run_id):
     return run_dir(run_id) / "reads.jsonl"
-
-
-def _is_print_of(row, body_hash):
-    return row.get("kind") == PRINT_ROW and row.get("hash") == body_hash
 
 
 def _is_quote_of(row, body_hash):
@@ -238,69 +236,55 @@ def unlost_prints(rows):
     ]
 
 
-def live_prints(rows, item, page, body, not_held=frozenset()):
-    """[(position, row)] of the print rows of the page `body` as it renders now whose reader did not compact after
-    them and whose print id is not in `not_held` (the prints that no transcript holds), each with its position among
-    the rows of the page, in order. `rows` is `index_rows`."""
+class PageEvidence(NamedTuple):
+    """Live prints in log order and the prefix followed by a valid quote. Only that prefix counts."""
+
+    unread_reason: str | None
+    live_prints: list
+    counted_prints: list
+
+
+def page_evidence(rows, item, page, body, not_held: AbstractSet = frozenset()):
+    """Judge the current page against its indexed rows. A lost row cancels even an earlier quoted print."""
     page_rows = rows.get((item, page), [])
-    lost_ids = lost_print_ids(page_rows)
+    if not page_rows:
+        return PageEvidence(NOT_PRINTED, [], [])
+    lost = lost_print_ids(page_rows)
     body_hash = text_hash(body)
-    found = []
-    for position, row in enumerate(page_rows):
-        if not _is_print_of(row, body_hash):
-            continue
-        if row.get("print_id") in lost_ids or row.get("print_id") in not_held:
-            continue
-        found.append((position, row))
-    return found
+    live = []
+    counted = 0
+    quote_problem = NO_QUOTE
+    rejected = set()
+    for row in page_rows:
+        if row.get("kind") == PRINT_ROW:
+            if row.get("hash") != body_hash:
+                rejected.add(CHANGED)
+            elif row.get("print_id") in lost:
+                rejected.add(LOST)
+            elif row.get("print_id") in not_held:
+                rejected.add(NO_TRANSCRIPT)
+            else:
+                live.append(row)
+        elif live and _is_quote_of(row, body_hash):
+            if _quote_holds(row, body):
+                counted = len(live)
+            else:
+                quote_problem = CHANGED
+    if live:
+        return PageEvidence(None if counted else quote_problem, live, live[:counted])
+    # Report the print that came closest to counting: matching and unlost beats matching but lost.
+    reason = next((why for why in (NO_TRANSCRIPT, LOST, CHANGED) if why in rejected), NOT_PRINTED)
+    return PageEvidence(reason, [], [])
 
 
-def unread_reason(rows, item, page, body, not_held=frozenset()):
-    """None when a print AND a quote hold the hash of the page `body` as it renders now and the quote's offset, length
-    and hash still match; else why the page is unread: NOT_PRINTED, CHANGED, LOST, NO_TRANSCRIPT or NO_QUOTE. `rows`
-    is `index_rows`. A print whose reader compacted after it (a `lost` row) or that no transcript holds (`not_held`)
-    does not count, and a quote counts only when it follows a print that does: such a page is read again by a new
-    print and quote. A quote of an older text of the page does not count: the page then needs a new quote
-    (NO_QUOTE)."""
-    page_rows = rows.get((item, page), [])
-    if not any(row.get("kind") == PRINT_ROW for row in page_rows):
-        return NOT_PRINTED
-    body_hash = text_hash(body)
-    if not any(_is_print_of(row, body_hash) for row in page_rows):
-        return CHANGED
-    live = live_prints(rows, item, page, body, not_held)
-    if not live:
-        if live_prints(rows, item, page, body):
-            return NO_TRANSCRIPT
-        return LOST
-    if counted_prints(rows, item, page, body, not_held):
-        return None
-    first_live = live[0][0]
-    quotes = [row for position, row in enumerate(page_rows) if _is_quote_of(row, body_hash) and position > first_live]
-    if not quotes:
-        return NO_QUOTE
-    return CHANGED
+def unread_reason(rows, item, page, body, not_held: AbstractSet = frozenset()):
+    """None when a live print has a valid later quote; otherwise why the page is unread."""
+    return page_evidence(rows, item, page, body, not_held).unread_reason
 
 
-def counted_prints(rows, item, page, body, not_held=frozenset()):
-    """[(position, row)] of the live prints of the page `body` (`live_prints`) that a valid quote follows: a quote of
-    the page as it renders now whose offset, length and hash still match. `rows` is `index_rows`."""
-    page_rows = rows.get((item, page), [])
-    body_hash = text_hash(body)
-    holding_positions = [
-        position for position, row in enumerate(page_rows) if _is_quote_of(row, body_hash) and _quote_holds(row, body)
-    ]
-    if not holding_positions:
-        return []
-    last_holding = max(holding_positions)
-    live = live_prints(rows, item, page, body, not_held)
-    return [(position, row) for position, row in live if position < last_holding]
-
-
-def is_printed(rows, item, page, body, not_held=frozenset()):
-    """Whether a print row of the page `body` as it renders now has no `lost` row and is not in `not_held`. `rows` is
-    `index_rows`."""
-    return bool(live_prints(rows, item, page, body, not_held))
+def is_printed(rows, item, page, body, not_held: AbstractSet = frozenset()):
+    """Whether a print of the current text is live, quoted or not."""
+    return bool(page_evidence(rows, item, page, body, not_held).live_prints)
 
 
 def _quote_holds(row, body):
