@@ -80,7 +80,7 @@ def main(core, argv):
     try:
         if command == "record":
             with open(options.pop("input"), encoding="utf-8") as handle:
-                options["payload"] = json.load(handle)
+                options["incoming"] = core.validate_finding_payload(json.load(handle))
         elif command == "verify":
             path = options["skipped"]
             options["skipped"] = {}
