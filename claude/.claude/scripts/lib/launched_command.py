@@ -94,7 +94,7 @@ RUNNER_WRAPPERS = {
         "--color --allow-insecure-host --directory --project --config-file"
     ),
     "poetry": {"-C", "--directory", "-P", "--project"},
-    "pdm": set(),
+    "pdm": {"--project", "-p"},
     "pipenv": {"--python", "--pypi-mirror"},
 }
 # Every systemd-run option that takes its value as the next word (`systemd-run --help`); the program starts after them.
