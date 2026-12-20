@@ -35,8 +35,8 @@ def config_dir_override():
 
 def sessions_dir():
     """The live-session registry folder: `$CLAUDE_CONFIG_DIR/sessions`, else `~/.claude/sessions`."""
-    base = config_dir_override() or (pathlib.Path.home() / ".claude")
-    return base / "sessions"
+    override = config_dir_override()
+    return override / "sessions" if override is not None else pathlib.Path.home() / ".claude" / "sessions"
 
 
 def config_dir():
