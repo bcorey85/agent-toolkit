@@ -188,12 +188,13 @@ def write_finding_rows(state):
             entry["row_logged"] = fields
 
 
-def write_run_rows(state, reviewed_round):
+def write_run_rows(state, roles):
     rows = state["rows"]
+    reviewed_round = state["round"]
     if reviewed_round in rows["run_rounds_logged"]:
         return
     outcomes = []
-    for role in state["reviewers"]:
+    for role in roles:
         argv = ["bash", review_row_logger.finding_logger(), *run_row_args(state, role), STRICT_WORD]
         outcomes.append(send_row(argv, state["repo"], "run"))
     if all(outcomes):
@@ -206,13 +207,13 @@ def write_metrics_row(state):
         state["rows"]["metrics_logged"] = True
 
 
-def write_rows(state, done, reviewed_round):
+def write_rows(state, done, reviewed_roles):
     """Writes the rows the state has not logged yet: a row per finding whose fields changed, the run rows of
-    `reviewed_round` (None for a save that reviewed nothing), and at the first `done` the metrics row."""
+    `reviewed_roles` (None for a save that reviewed nothing), and at the first `done` the metrics row."""
     if not state.get("rows"):
         return
     write_finding_rows(state)
-    if reviewed_round is not None:
-        write_run_rows(state, reviewed_round)
+    if reviewed_roles is not None:
+        write_run_rows(state, reviewed_roles)
     if done and not state["rows"]["metrics_logged"]:
         write_metrics_row(state)

@@ -181,14 +181,20 @@ def lens_kind(paths):
     return kinds.pop()
 
 
-def lenses_for_paths(paths):
-    """The two code-reviewer lenses for `paths`, by their `lens_kind`. On a mixed diff each lens names the files of
-    the smaller kind once, so every file gets its own kind's lens."""
+def code_lenses(paths):
+    """Round one's split roles, in dispatch order, with the lens each will receive."""
     kind = lens_kind(paths)
     if kind == "backend":
-        return BACKEND_LENS_A, BACKEND_LENS_B
-    if kind == "ui":
-        return LENS_A, LENS_B
+        state, inputs = BACKEND_LENS_A, BACKEND_LENS_B
+    elif kind == "ui":
+        state, inputs = LENS_A, LENS_B
+    else:
+        state, inputs = mixed_lenses(paths)
+    return {f"code-reviewer@{kind}-state": state, f"code-reviewer@{kind}-inputs": inputs}
+
+
+def mixed_lenses(paths):
+    """Name the files of the smaller kind once, so every file gets its own kind's lens."""
     ui_paths = [path for path in paths if source_paths.is_ui_path(path)]
     other_paths = [path for path in paths if not source_paths.is_ui_path(path)]
     pairs = ((LENS_A, BACKEND_LENS_A), (LENS_B, BACKEND_LENS_B))
