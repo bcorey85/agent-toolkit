@@ -47,7 +47,6 @@ viewer cap is read from `hunk-review-pane --viewers`, which takes it from HUNK_R
 Exit, default and --changes modes: 0 with nothing printed, 1 when something is printed, 2 on a bad lane file, a bad
 threshold, or a failed herdr-api, df or du call (the message is on stderr)."""
 
-import functools
 import json
 import math
 import os
@@ -117,7 +116,6 @@ def memory_lines(minimum):
     available = system_resources.memory_available_gb()
     if available is None:
         return ["memory: cannot read"]
-
     if available >= minimum:
         return []
     return [f"memory: {available:.1f} GB available, under {minimum:g} GB"]
@@ -126,18 +124,15 @@ def memory_lines(minimum):
 def scratch_lines(minimum, cap):
     root = hook_input.claude_code_temp_root()
     lines = []
-
     folder = script_utils.nearest_existing_folder(root)
     free = system_resources.free_gb(folder)
     if free < minimum:
         lines.append(f"scratch: {free:.1f} GB free on {folder}, under {minimum:g} GB")
 
-    if not os.path.isdir(root):
-        return lines
-
-    held = system_resources.tree_gb(root)
-    if held > cap:
-        lines.append(f"scratch: {root} holds {held:.1f} GB, over {cap:g} GB")
+    if os.path.isdir(root):
+        held = system_resources.tree_gb(root)
+        if held > cap:
+            lines.append(f"scratch: {root} holds {held:.1f} GB, over {cap:g} GB")
     return lines
 
 
@@ -175,24 +170,20 @@ def read_viewers():
 
 def viewer_name(row):
     """The lane that holds the viewer's root, else the root, else the pane."""
-    if row["root"]:
-        try:
-            lane = lane_entries.entry_containing(row["root"])
-        except lane_entries.LaneFileError as error:
-            raise StatusError(str(error)) from error
-        if lane is not None:
-            return lane["name"]
-        return row["root"]
-    return row["pane"]
+    if not row["root"]:
+        return row["pane"]
+    try:
+        lane = lane_entries.entry_containing(row["root"])
+    except lane_entries.LaneFileError as error:
+        raise StatusError(str(error)) from error
+    return lane["name"] if lane is not None else row["root"]
 
 
 def oversized_viewer(row, cap):
     """{line, pane, pid} for one viewer row, or None when its process is gone, is another program, or is within the
     cap. The line carries the live size; `pane` and `pid` say which viewer it is."""
     pid = row["pid"]
-    if not process_group.pid_is_alive(pid):
-        return None
-    if process_group.program_name(pid) != VIEWER_PROGRAM:
+    if not process_group.pid_is_alive(pid) or process_group.program_name(pid) != VIEWER_PROGRAM:
         return None
     size = process_group.resident_bytes(pid)
     if size is None or size <= cap:
@@ -245,9 +236,7 @@ def idle_line(name, agent):
         return f"{name}: dead ({api_error_stop.error_reason(error_record)})"
 
     jobs = open_background_jobs(transcript)
-    if jobs:
-        return f"{name}: waiting on {jobs} background job(s)"
-    return f"{name}: {status}"
+    return f"{name}: waiting on {jobs} background job(s)" if jobs else f"{name}: {status}"
 
 
 def lane_line(lane, agents):
@@ -260,15 +249,9 @@ def lane_line(lane, agents):
     if not inside:
         return f"{name}: dead (no agent)"
 
-    statuses = [agent.get("agent_status") or "unknown" for agent in inside]
-    if WORKING_STATUS in statuses:
+    if any((agent.get("agent_status") or "unknown") == WORKING_STATUS for agent in inside):
         return None
     return idle_line(name, inside[0])
-
-
-def lane_report(lanes, agents):
-    """{lane name: its line, or None when its agent is working}."""
-    return {lane["name"]: lane_line(lane, agents) for lane in lanes}
 
 
 def read_lanes():
@@ -286,122 +269,121 @@ def git_or_raise(folder, *arguments):
     return finished.stdout.strip()
 
 
-@functools.cache
-def default_branch_ref(main_checkout):
-    """`origin/HEAD` as `origin/<name>` when set, else `origin/master`, else `origin/main`; read once per main
-    checkout. Raises GitStateError when git fails, and when none of the three exists."""
-    head = script_utils.remote_default_branch(main_checkout, GitStateError)
-    if head:
-        return head
-
-    for candidate in ("origin/master", "origin/main"):
-        argv = ["git", "-C", str(main_checkout), "rev-parse", "--verify", "--quiet", candidate]
-        found = script_utils.run_or_raise(argv, GitStateError, check=True, ok_codes=(0, 1))
-        if found.returncode == 0:
-            return candidate
-    raise GitStateError("no origin/HEAD, origin/master or origin/main")
+def git_mode_agents():
+    """The claude agents, or [] with the reason on stderr when herdr cannot be asked: --git still prints each lane's
+    git state, without a finished-idle mark."""
+    try:
+        return herdr_agents.claude_agents()
+    except herdr_agents.PaneCallError as error:
+        print(f"lane_status: no finished-idle marks: {error}", file=sys.stderr)
+        return []
 
 
-def merge_state(lane):
-    """`N ahead / M behind` when the lane's branch holds commits origin's default branch lacks. Otherwise `no commits`
-    when the branch tip is older than the lane's started_at (the lane never committed), else `merged`."""
-    base = default_branch_ref(lane["main_checkout"])
-    counts = git_or_raise(lane["main_checkout"], "rev-list", "--left-right", "--count", f"{base}...{lane['branch']}")
-    behind, ahead = (int(count) for count in counts.split())
-    if ahead != 0:
-        return f"{ahead} ahead / {behind} behind"
+class LaneGitView:
+    """Shared per-run context for `--git`: one live session snapshot, one herdr agent list, lazy process table and
+    cached default-branch refs per main checkout."""
 
-    tip_time = int(git_or_raise(lane["main_checkout"], "log", "-1", "--format=%ct", lane["branch"]))
-    started_at = iso_time.parse_iso_timestamp(lane["started_at"]).timestamp()
-    if tip_time < started_at:
-        return "no commits"
-    return "merged"
+    def __init__(self, agents, registry):
+        self.agents = agents
+        self.registry = registry
+        self._default_branches = {}
+        self._process_rows_read = False
+        self._process_rows = None
 
-
-def dirty_count(worktree):
-    """The number of `git status --porcelain` lines of the worktree."""
-    status = git_or_raise(worktree, "status", "--porcelain")
-    return len(status.splitlines())
-
-
-class ProcessRows:
-    """The process table, read on the first `get` and kept for the run. A read that fails prints its reason to
-    stderr once and then reads as None."""
-
-    def __init__(self):
-        self.read_done = False
-        self.rows = None
-
-    def get(self):
-        if self.read_done:
-            return self.rows
-        self.read_done = True
+    def _get_process_rows(self):
+        if self._process_rows_read:
+            return self._process_rows
+        self._process_rows_read = True
         try:
-            self.rows = process_table.read_table()
+            self._process_rows = process_table.read_table()
         except process_table.ProcessTableError as error:
             print(f"lane_status: {error}", file=sys.stderr)
-        return self.rows
+        return self._process_rows
 
+    def default_branch_ref(self, main_checkout):
+        """`origin/HEAD` as `origin/<name>` when set, else `origin/master`, else `origin/main`; read once per main
+        checkout. Raises GitStateError when git fails, and when none of the three exists."""
+        if main_checkout in self._default_branches:
+            return self._default_branches[main_checkout]
+        head = script_utils.remote_default_branch(main_checkout, GitStateError)
+        if head:
+            self._default_branches[main_checkout] = head
+            return head
+        for candidate in ("origin/master", "origin/main"):
+            argv = ["git", "-C", str(main_checkout), "rev-parse", "--verify", "--quiet", candidate]
+            found = script_utils.run_or_raise(argv, GitStateError, check=True, ok_codes=(0, 1))
+            if found.returncode == 0:
+                self._default_branches[main_checkout] = candidate
+                return candidate
+        raise GitStateError("no origin/HEAD, origin/master or origin/main")
 
-def claude_rss_text(worktree, process_rows):
-    """The summed RSS of the claude processes working inside `worktree`, as text; `unreadable` when the process
-    table cannot be read (the reason went to stderr), `unknown` when it holds no working folders (macOS)."""
-    rows = process_rows.get()
-    if rows is None:
-        return "unreadable"
-    if all(row.cwd is None for row in rows):
-        return "unknown"
+    def merge_state(self, lane):
+        """`N ahead / M behind` when the lane's branch holds commits origin's default branch lacks. Otherwise
+        `no commits` when the branch tip is older than the lane's started_at, else `merged`."""
+        base = self.default_branch_ref(lane["main_checkout"])
+        counts = git_or_raise(
+            lane["main_checkout"], "rev-list", "--left-right", "--count", f"{base}...{lane['branch']}"
+        )
+        behind, ahead = (int(count) for count in counts.split())
+        if ahead != 0:
+            return f"{ahead} ahead / {behind} behind"
+        tip_time = int(git_or_raise(lane["main_checkout"], "log", "-1", "--format=%ct", lane["branch"]))
+        started_at = iso_time.parse_iso_timestamp(lane["started_at"]).timestamp()
+        return "no commits" if tip_time < started_at else "merged"
 
-    real_worktree = os.path.realpath(worktree)
-    total = 0
-    for row in rows:
-        if row.command != CLAUDE_COMMAND or row.cwd is None:
-            continue
-        if script_utils.path_is_under(os.path.realpath(row.cwd), real_worktree):
-            total += row.rss_bytes
-    return system_resources.size_text(total)
+    def claude_rss_text(self, worktree):
+        """Summed RSS of claude processes working inside `worktree`, as text; `unreadable` when the process table
+        cannot be read (the reason went to stderr), `unknown` when it holds no working folders (macOS)."""
+        rows = self._get_process_rows()
+        if rows is None:
+            return "unreadable"
+        if all(row.cwd is None for row in rows):
+            return "unknown"
+        real_worktree = os.path.realpath(worktree)
+        total = sum(
+            row.rss_bytes
+            for row in rows
+            if row.command == CLAUDE_COMMAND
+            and row.cwd is not None
+            and script_utils.path_is_under(os.path.realpath(row.cwd), real_worktree)
+        )
+        return system_resources.size_text(total)
 
+    def finished_idle_text(self, lane, state):
+        """`, finished idle (Claude RSS <size>)` for a merged lane whose claude agents are all idle or done, else ``."""
+        if state != "merged":
+            return ""
+        inside = herdr_agents.agents_in(lane["worktree"], self.agents)
+        if not inside or not all(herdr_agents.is_waiting(agent) for agent in inside):
+            return ""
+        return f", finished idle (Claude RSS {self.claude_rss_text(lane['worktree'])})"
 
-def finished_idle_text(lane, state, agents, process_rows):
-    """`, finished idle (Claude RSS <size>)` for a merged lane whose claude agents are all idle or done, else ``."""
-    if state != "merged":
-        return ""
-    inside = herdr_agents.agents_in(lane["worktree"], agents)
-    if not inside:
-        return ""
-    if not all(herdr_agents.is_waiting(agent) for agent in inside):
-        return ""
-    return f", finished idle (Claude RSS {claude_rss_text(lane['worktree'], process_rows)})"
+    def owner_text(self, lane):
+        """Who owns the lane: `owner <live name or id> (live)`, `orchestrating session gone (<id>)` when no live
+        session holds the recorded id, or `reports_to <name or ->` when the entry records no session id."""
+        orchestrator = lane.get("orchestrator")
+        if orchestrator is None:
+            return f"reports_to {lane['reports_to'] or '-'}"
+        label = self.registry.owner_label(orchestrator)
+        if label is None:
+            return f"orchestrating session gone ({orchestrator})"
+        return f"owner {label} (live)"
 
-
-def owner_text(lane):
-    """Who owns the lane: `owner <live name or id> (live)`, `orchestrating session gone (<id>)` when no live session
-    holds the recorded id, or `reports_to <name or ->` when the entry records no session id."""
-    orchestrator = lane.get("orchestrator")
-    if orchestrator is None:
-        return f"reports_to {lane['reports_to'] or '-'}"
-    label = session_registry.live_owner_label(orchestrator)
-    if label is None:
-        return f"orchestrating session gone ({orchestrator})"
-    return f"owner {label} (live)"
-
-
-def lane_git_line(lane, agents, process_rows):
-    """One line for an open lane: name, branch, merge state, dirty count, the finished-idle mark and the owner; the
-    reason in place of the state and count when the worktree is gone or a git call fails."""
-    owner = owner_text(lane)
-    head = f"{lane['name']}: {lane['branch']}"
-    if not os.path.isdir(lane["worktree"]):
-        return f"{head}, worktree gone, {owner}"
-
-    try:
-        state = merge_state(lane)
-        dirty = dirty_count(lane["worktree"])
-    except GitStateError as error:
-        reason = str(error).replace("\n", " ")
-        return f"{head}, git failed ({reason}), {owner}"
-    finished = finished_idle_text(lane, state, agents, process_rows)
-    return f"{head}, {state}, {dirty} dirty{finished}, {owner}"
+    def lane_line(self, lane):
+        """One line for an open lane: name, branch, merge state, dirty count, the finished-idle mark and the owner;
+        the reason in place of the state and count when the worktree is gone or a git call fails."""
+        owner = self.owner_text(lane)
+        head = f"{lane['name']}: {lane['branch']}"
+        if not os.path.isdir(lane["worktree"]):
+            return f"{head}, worktree gone, {owner}"
+        try:
+            state = self.merge_state(lane)
+            dirty = len(git_or_raise(lane["worktree"], "status", "--porcelain").splitlines())
+        except GitStateError as error:
+            reason = str(error).replace("\n", " ")
+            return f"{head}, git failed ({reason}), {owner}"
+        finished = self.finished_idle_text(lane, state)
+        return f"{head}, {state}, {dirty} dirty{finished}, {owner}"
 
 
 def seen_file():
@@ -424,65 +406,45 @@ def read_seen():
 
 def line_text(value):
     """The text a report value prints: a viewer value is {line, pane, pid}, every other value is the line itself."""
-    if isinstance(value, dict):
-        return value["line"]
-    return value
+    return value["line"] if isinstance(value, dict) else value
 
 
 def change_identity(value):
     """What --changes compares: a viewer is its pane and pid, so its growing size does not read as a change."""
-    if isinstance(value, dict):
-        return {"pane": value["pane"], "pid": value["pid"]}
-    return value
+    return (value["pane"], value["pid"]) if isinstance(value, dict) else value
 
 
 def changed_lines(current, seen):
-    """The lines of `current` whose `change_identity` differs from `seen`, plus
-    `<name>: working` for a lane `seen` held a line for and whose agent now works. A lane absent from `current`
-    (closed) prints nothing."""
+    """The lines of `current` whose `change_identity` differs from `seen`, plus `<name>: working` for a lane `seen`
+    held a line for and whose agent now works. A lane absent from `current` (closed) prints nothing."""
     lines = []
     for key, value in current.items():
         before = seen.get(key)
         if change_identity(value) == change_identity(before):
             continue
         if value is None and before is not None:
-            label = key.removesuffix(":")
-            lines.append(f"{label}: working")
+            lines.append(f"{key.removesuffix(':')}: working")
         elif value is not None:
             lines.append(line_text(value))
     return lines
-
-
-def machine_report(minimum_memory, minimum_scratch, scratch_cap):
-    """{`memory:` or `scratch:`: the joined lines, or None when that resource is fine}."""
-    memory = memory_lines(minimum_memory)
-    scratch = scratch_lines(minimum_scratch, scratch_cap)
-    return {MEMORY_KEY: "\n".join(memory) or None, SCRATCH_KEY: "\n".join(scratch) or None}
 
 
 def current_report():
     minimum_memory = threshold_gb("LANE_STATUS_MIN_MEMORY_GB")
     minimum_scratch = threshold_gb("LANE_STATUS_MIN_SCRATCH_GB")
     scratch_cap = threshold_gb("LANE_STATUS_SCRATCH_CAP_GB")
-    report = machine_report(minimum_memory, minimum_scratch, scratch_cap)
+    report = {
+        MEMORY_KEY: "\n".join(memory_lines(minimum_memory)) or None,
+        SCRATCH_KEY: "\n".join(scratch_lines(minimum_scratch, scratch_cap)) or None,
+    }
     report.update(viewer_report())
 
     lanes = read_lanes()
     if not lanes:
         return report
     agents = herdr_agents.claude_agents()
-    report.update(lane_report(lanes, agents))
+    report.update({lane["name"]: lane_line(lane, agents) for lane in lanes})
     return report
-
-
-def git_mode_agents():
-    """The claude agents, or [] with the reason on stderr when herdr cannot be asked: --git still prints each lane's
-    git state, without a finished-idle mark."""
-    try:
-        return herdr_agents.claude_agents()
-    except herdr_agents.PaneCallError as error:
-        print(f"lane_status: no finished-idle marks: {error}", file=sys.stderr)
-        return []
 
 
 def print_git_lines():
@@ -491,11 +453,11 @@ def print_git_lines():
     except StatusError as error:
         print(f"lane_status: {error}", file=sys.stderr)
         return EXIT_FAILED
-    agents = git_mode_agents() if lanes else []
-    process_rows = ProcessRows()
-    lines = [lane_git_line(lane, agents, process_rows) for lane in lanes]
-    for line in lines:
-        print(line)
+    if not lanes:
+        return 0
+    view = LaneGitView(git_mode_agents(), session_registry.LiveRegistry.load())
+    for lane in lanes:
+        print(view.lane_line(lane))
     return 0
 
 
@@ -504,7 +466,6 @@ def main(argv):
     if arguments not in ([], [CHANGES_FLAG], [GIT_FLAG]):
         print(__doc__, file=sys.stderr)
         return EXIT_FAILED
-
     if arguments == [GIT_FLAG]:
         return print_git_lines()
 
