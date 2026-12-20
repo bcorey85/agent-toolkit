@@ -82,6 +82,7 @@ from check_runners import (  # noqa: F401  (re-exported: callers import these fr
 from command_words import (
     command_options,
     is_short_cluster,
+    operand_positions,
     options_before_separator,
     without_assignments,
     without_flag_values,
@@ -140,12 +141,9 @@ def direct_check_scope(words, cwd=None):
     if any(matches_prefix(words, prefix) for prefix in BUILD_PREFIXES):
         return "whole"
 
-    if len(words) >= 3 and words[0] == "python" and os.path.basename(words[1]) == "manage.py" and words[2] == "test":
-        leave_out_words = [word for word in words[3:] if word.split("=", 1)[0] in LEAVES_OUT_FLAGS["manage.py"]]
-        labels = [
-            word for word in without_flag_values(words[3:], MANAGE_TEST_VALUE_OPTIONS) if not word.startswith("-")
-        ]
-        return "targeted" if labels or leave_out_words else "whole"
+    django = django_invocation(words)
+    if django:
+        return "targeted" if django.targeted else "whole"
 
     for prefix in CHECK_RUN_PREFIXES:
         if matches_prefix(words, prefix):
@@ -575,6 +573,43 @@ def runs_cargo_clippy(command):
         if cargo_words[:1] == ["clippy"]:
             return True
     return False
+
+
+DjangoInvocation = namedtuple("DjangoInvocation", ["script", "options", "targeted"])
+ListedDjango = namedtuple("ListedDjango", ["runner", "test", "python_node", "script_node"])
+
+
+def django_invocation(words):
+    """Read one unwrapped Python step. Keep option values, not labels, when retargeting it."""
+    if len(words) < 3 or not PYTHON_PROGRAM.fullmatch(os.path.basename(words[0])):
+        return None
+    if os.path.basename(words[1]) != "manage.py" or words[2] != "test":
+        return None
+
+    args = words[3:]
+    labels = set(operand_positions(args, MANAGE_TEST_VALUE_OPTIONS.__contains__))
+    options = [word for index, word in enumerate(args) if index not in labels]
+    excludes = any(word.split("=", 1)[0] in LEAVES_OUT_FLAGS["manage.py"] for word in options)
+    return DjangoInvocation(words[1], options, bool(labels) or excludes)
+
+
+def listed_django(command):
+    """Only a leading invocation can supply a runner or be rewritten at the repo root, never one after `cd`."""
+    parsed = bash_ast.read_command(command)
+    if not parsed.readable or not parsed.statements:
+        return None
+    statement = parsed.statements[0]
+    if not bash_ast.is_outer(statement) or len(statement.word_nodes) != len(statement.words):
+        return None
+    called = program_words(list(statement.words))
+    test = django_invocation(called)
+    if not test:
+        return None
+
+    # Node positions omit assignments; the runner used for Ruff and changed tests must keep them.
+    index = len(statement.words) - len(called)
+    runner = [*statement.all_words[: len(statement.assignments) + index + 1], "-m"]
+    return ListedDjango(runner, test, statement.word_nodes[index], statement.word_nodes[index + 1])
 
 
 PytestInvocation = namedtuple("PytestInvocation", ["words", "prefix"])

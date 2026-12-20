@@ -25,7 +25,9 @@ holds a line that names the phase (`Phase <id>` or `P<id>`) and the ticket key. 
 never who signed it. A moved phase is neither done nor open, and it needs no `## Phase <id>` section: a move may take
 the section to the new ticket.
 """
+import pathlib
 import re
+import shutil
 
 import script_utils
 
@@ -668,16 +670,118 @@ def runs_no_command(line):
     return bool(NO_AUTOMATED_CHECK.match(line) or deferred_verification_tag(line))
 
 
-def gate_env(plan_text):
-    """The `NAME=value` words that the plan's Automated Verification commands start with, one per name, in file order.
-    An item that says N/A or is left to CI, a person, or an agent (Agent-run) is not a command that gets run, so it
-    gives none."""
-    verification_items = automated_verification_rows(plan_text.splitlines())
-    runnable_items = [line for _, line in verification_items if not runs_no_command(line)]
-    spans = []
-    for line in runnable_items:
-        spans += script_utils.backticked_spans(line)
-    return script_utils.leading_env_assignments(spans)
+# `env` may lead the assignments (`env CI=1 cargo test`) or stand alone (`env cargo test`).
+COMMAND_START = re.compile(
+    r"^(?:env\s+)?(?:" + script_utils.ENV_PREFIX.pattern + r")?"
+    r"(cd |npm |npx |pnpm |yarn |git |node |python3? |pytest|ruff |bash |curl |make "
+    r"|cargo |go |deno |bun |uv |poetry |pipenv |pdm |tsc\b|eslint |vitest|jest|mvn |gradle |\./"
+    r"|dotnet |docker |just |rake |bundle |ruby |php |composer |mix |swift |sbt |bazel |tox\b"
+    r"|mypy |pyright|sh )"
+)
+# Programs that a prose span can start with but that are never a check: they start a session, never end or wait for
+# input. `tail` is one only when it follows a file (see TAIL_FOLLOWS).
+NOT_A_CHECK_PROGRAMS = ("claude", "yes", "watch", "top", "htop", "less", "more", "vi", "vim", "nano", "sleep")
+TAIL_FOLLOWS = re.compile(r"^(?:-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow(?:=\w+)?)$")
+SHELL_CODE_PROBLEM = (
+    "it hands a shell its code with `-c`, which the plan format forbids (the shell hook also blocks "
+    "it when run by hand); write the command plainly, or put the pipeline in an executable repo "
+    "script and run `path/to/script args`"
+)
+
+
+def never_returns(words):
+    # True when the command in `words` is a program that never ends or waits for input, so it cannot be a check.
+    program_name = pathlib.PurePath(words[0]).name
+    if program_name in NOT_A_CHECK_PROGRAMS:
+        return True
+
+    return program_name == "tail" and any(TAIL_FOLLOWS.match(word) for word in words[1:])
+
+
+def starts_like_a_program_here(span, repo_dir):
+    # A span COMMAND_START does not know is a command when it starts with a path to an executable file of the repo,
+    # or with a program on PATH that has at least one argument after it (a program word alone is how prose names a
+    # tool, and a bare word is looked up on PATH only, never in the repo).
+    words = script_utils.without_leading_env_assignments(span).split()
+    if not words:
+        return False
+
+    program = words[0]
+    has_slash = "/" in program
+    if has_slash and repo_dir is not None and script_utils.is_executable_file_inside(repo_dir, program):
+        return True
+
+    if len(words) < 2 or never_returns(words):
+        return False
+
+    # A relative path with a slash is looked up from the working directory, not PATH: only the repo-file rule above
+    # may accept it, and that rule keeps the path's text inside the repo (a link in the repo may point anywhere).
+    if has_slash and not pathlib.PurePath(program).is_absolute():
+        return False
+
+    return shutil.which(program) is not None
+
+
+def first_command_span(line, repo_dir):
+    """Prefer a known command, then the last executable after the em dash, then the first executable anywhere."""
+    from criteria_verdict import without_negation
+
+    spans = [without_negation(span) for span in script_utils.backticked_spans(line)]
+    for span in spans:
+        if COMMAND_START.match(span):
+            return span
+
+    _, _, after_dash = line.partition(" — ")
+    spans_after_dash = [without_negation(span) for span in script_utils.backticked_spans(after_dash)]
+    for span in reversed(spans_after_dash):
+        if starts_like_a_program_here(span, repo_dir):
+            return span
+
+    return next((span for span in spans if starts_like_a_program_here(span, repo_dir)), None)
+
+
+def verification_item(line, repo_dir):
+    """Return (executable span, validation problem). A deferred or N/A item has neither."""
+    from command_words import words_with_operators
+    from criteria_verdict import without_leading_cd_and_env
+    from launched_command import shell_code_argument
+
+    if runs_no_command(line):
+        return None, None
+
+    span = first_command_span(line, repo_dir)
+    if span is not None:
+        words = words_with_operators(without_leading_cd_and_env(span)) or []
+        if shell_code_argument(words) is not None:
+            return None, SHELL_CODE_PROBLEM
+        return span, None
+
+    spans = script_utils.backticked_spans(line)
+    if not spans:
+        return None, "it has no backticked command and is not marked N/A, CI-verified, human-only or agent-run"
+
+    start_words = [f"`{script_utils.first_command_word(span) or span}`" for span in spans]
+    return None, (
+        "no backticked span starts with a program on PATH (with an argument) or an executable file in the repo "
+        f"(it starts with {', '.join(start_words)})"
+    )
+
+
+def verification_command(line, repo_dir=None):
+    command, _ = verification_item(line, repo_dir)
+    return command
+
+
+def verification_commands(plan_text, repo_dir):
+    """The plan's runnable Automated Verification commands, each once in file order."""
+    items = automated_verification_rows(plan_text.splitlines())
+    commands = (verification_command(line, repo_dir) for _, line in items)
+    return list(dict.fromkeys(filter(None, commands)))
+
+
+def gate_env(plan_text, repo_dir=None):
+    """The leading `NAME=value` words of the selected commands, one per name in file order."""
+    return script_utils.leading_env_assignments(verification_commands(plan_text, repo_dir))
 
 
 def gate_env_text(gate_env_assignments):

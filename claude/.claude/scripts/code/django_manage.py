@@ -6,7 +6,7 @@ import pathlib
 import re
 import shlex
 
-import bash_ast
+import check_scope
 from source_paths import is_runnable_test_file
 
 ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -141,19 +141,6 @@ def _splice_word(command, node, replacement):
     return spliced.decode("utf-8", errors="replace")
 
 
-def _listed_manage_index(statement):
-    if not bash_ast.is_outer(statement) or len(statement.word_nodes) != len(statement.words):
-        return None
-    words = statement.words
-    for index, word in enumerate(words):
-        if pathlib.PurePosixPath(word).name != "manage.py":
-            continue
-        if index > 0 and words[index + 1 : index + 2] == ("test",):
-            return index if pathlib.PurePosixPath(words[index - 1]).name.startswith("python") else None
-        return None
-    return None
-
-
 def _fallback_python_manage(repo_dir, python_paths):
     real_manage = nearest_manage_script(repo_dir, python_paths)
     if real_manage and is_python_manage_script(repo_dir / real_manage):
@@ -164,20 +151,16 @@ def _fallback_python_manage(repo_dir, python_paths):
 
 def resolved_listed_manage_command(repo_dir, command, python_paths):
     """Rewrite a listed `<python> <non-python manage.py> test ...` to use the real subfolder manage.py or its shell."""
-    parsed = bash_ast.read_command(command)
-    if not parsed.readable or not parsed.statements:
+    listed = check_scope.listed_django(command)
+    if not listed:
         return command
-    statement = parsed.statements[0]
-    manage_index = _listed_manage_index(statement)
-    if manage_index is None:
-        return command
-    listed_path = repo_dir / statement.words[manage_index]
+    listed_path = repo_dir / listed.test.script
     if not listed_path.is_file() or is_python_manage_script(listed_path):
         return command
     real_manage = _fallback_python_manage(repo_dir, python_paths)
     if real_manage:
-        return _splice_word(command, statement.word_nodes[manage_index], real_manage)
+        return _splice_word(command, listed.script_node, real_manage)
     shell = wrapper_shell(listed_path)
     if shell:
-        return _splice_word(command, statement.word_nodes[manage_index - 1], shell)
+        return _splice_word(command, listed.python_node, shell)
     return command

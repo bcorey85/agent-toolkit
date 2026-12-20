@@ -187,6 +187,7 @@ from plan_sections import (
     plain_verification_item_warnings,
     required_structure,
     runs_no_command,
+    verification_commands,
     verification_list_items,
 )
 
@@ -219,7 +220,7 @@ def own_plan_gate_env(root, plan_rel):
     except OSError:
         return None
 
-    return script_utils.last_per_name(gate_env(own_text))
+    return script_utils.last_per_name(gate_env(own_text, root))
 
 
 def agreed_gate_env(root, plan_rel):
@@ -229,7 +230,7 @@ def agreed_gate_env(root, plan_rel):
         if plan_rel and plan_path.resolve() == (root / plan_rel).resolve():
             continue
         try:
-            assignments = gate_env(plan_path.read_text())
+            assignments = gate_env(plan_path.read_text(), root)
         except OSError:
             continue
         for assignment in assignments:
@@ -705,5 +706,6 @@ __all__ = [
     "ticket_label_pattern",
     "top_level_items",
     "unread_criterion_tokens",
+    "verification_commands",
     "verification_list_items",
 ]
