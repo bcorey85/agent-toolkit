@@ -192,10 +192,12 @@ def later_phase_paths(plan_lines, phase_id):
 
 
 class PhasePaths(NamedTuple):
-    """The files a plan names for the phases before a phase and for the phase itself, each sorted."""
+    """The files a plan names for the phases before a phase and for the phase itself, and the folders either names,
+    each sorted."""
 
     earlier: list
     own: list
+    folders: list
 
 
 def plan_phase_paths(plan_lines, phase_id):
@@ -204,17 +206,35 @@ def plan_phase_paths(plan_lines, phase_id):
     plan written as numbered steps names its files in backticks, with no `**File**:` entry. `own` is every backticked
     path of this phase's own section, which later_phase_paths leaves out; a path an earlier phase also names is in
     `earlier` too. `earlier` is []
-    when the phase is not in Phase Status."""
+    when the phase is not in Phase Status. `folders` is every backticked folder (`docs/research/`) of this phase's
+    section and of every earlier phase's section."""
     plan = plan_format.parse_plan_with_closing_phases(plan_lines)
-    own_paths = section_paths(plan_lines, plan["sections"].get(str(phase_id)))
+    own_section = plan["sections"].get(str(phase_id))
+    own_paths = section_paths(plan_lines, own_section)
+    folders = section_folders(plan_lines, own_section)
     order = [entry["number"] for entry in plan["entries"]]
     if str(phase_id) not in order:
-        return PhasePaths([], sorted(own_paths))
+        return PhasePaths([], sorted(own_paths), sorted(folders))
 
     earlier_paths = set()
     for earlier_id in order[: order.index(str(phase_id))]:
-        earlier_paths |= section_paths(plan_lines, plan["sections"].get(earlier_id))
-    return PhasePaths(sorted(earlier_paths), sorted(own_paths))
+        earlier_section = plan["sections"].get(earlier_id)
+        earlier_paths |= section_paths(plan_lines, earlier_section)
+        folders |= section_folders(plan_lines, earlier_section)
+    return PhasePaths(sorted(earlier_paths), sorted(own_paths), sorted(folders))
+
+
+def section_folders(plan_lines, section):
+    """Every backticked folder of the section, outside fenced lines."""
+    if section is None:
+        return set()
+    fenced = script_utils.fenced_line_indexes(plan_lines)
+    return {
+        folder
+        for index in range(section["start"], section["end"])
+        if index not in fenced
+        for folder in plan_format.named_folders(plan_lines[index])
+    }
 
 
 def section_paths(plan_lines, section):
