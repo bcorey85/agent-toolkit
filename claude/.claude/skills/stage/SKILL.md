@@ -1,6 +1,6 @@
 ---
 name: stage
-description: Mechanically stage the invariant-verifiable slice of a working-tree diff and tier the rest into an ordered reading queue. A deterministic classifier (no model verdicts) auto-stages only the SAFE tier — mechanical changes with a checkable invariant (re-export barrels, lockfile+manifest drift) — and orders everything else by blast radius. Use when the user says "stage", "/stage", "what should I read", or is facing a large agent-written diff. Sizing triage (`/triage`) belongs to the triage skill. Nothing semantic is ever auto-staged; there is no reviewer pass here.
+description: Mechanically stage the invariant-verifiable slice of a working-tree diff and tier the rest into an ordered reading queue. A deterministic classifier (no model verdicts) auto-stages only the SAFE tier — mechanical changes with a checkable invariant (re-export barrels) — and orders everything else by blast radius. Use when the user says "stage", "/stage", "what should I read", or is facing a large agent-written diff. Sizing triage (`/triage`) belongs to the triage skill. Nothing semantic is ever auto-staged; there is no reviewer pass here.
 ---
 
 # Stage
@@ -19,7 +19,7 @@ Run once from the repo being staged:
 node <skill-base-dir>/scripts/stage.mjs --run
 ```
 
-Add `--no-stage` when the argument `no-stage` was given. The call prints the finished `## Stage` report plus a `jump-queue` block.
+Add `--no-stage` when the argument `no-stage` was given or the user only asked what to read. The call prints the finished `## Stage` report plus a `jump-queue` block.
 
 The classifier is the single source of truth for tier + risk — never reclassify, promote to SAFE, or soften ESCALATE (disagreements go in the report). A non-zero exit means nothing was staged by this run: report the message and stop.
 

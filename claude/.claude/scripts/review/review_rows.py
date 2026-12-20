@@ -181,6 +181,8 @@ def write_finding_rows(state):
         if fields == entry.get("row_logged"):
             continue
         words = [f"{name}={value}" for name, value in fields.items()]
+        if not entry.get("row_logged"):
+            words.append(review_row_logger.desc_word(entry["title"], entry["detail"]))
         argv = ["bash", review_row_logger.finding_logger(), "kind=finding", *words, STRICT_WORD]
         if send_row(argv, state["repo"], "finding"):
             entry["row_logged"] = fields

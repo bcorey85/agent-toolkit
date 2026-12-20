@@ -62,7 +62,7 @@ Old `toolkit-YYYY-Www` tags stay but are no longer releases.
 
 Nothing in this toolkit records anything until you opt in:
 
-- **Toolkit logs:** agent use, skill use, escapes, scans, gate blocks, `spec_run`, `review_metrics` and `review_scope` rows in `~/.claude/*.jsonl`. They are written only when `CLAUDE_TOOLKIT_TELEMETRY=1` is set and never leave your machine.
+- **Toolkit logs:** agent use, skill use, escapes, finding text, scans, gate blocks, `spec_run`, `review_metrics` and `review_scope` rows in `~/.claude/*.jsonl`. They are written only when `CLAUDE_TOOLKIT_TELEMETRY=1` is set and never leave your machine.
 
 Off, the toolkit works the same: gates, reviews and their output still run.
 The deferred-findings queue (`review_finding` and `review_run` rows in `~/.claude/review-findings.jsonl`) is workflow state, not telemetry, so it is always written. The three generated security gates have their own logging opt-in and ignore this switch.

@@ -11,12 +11,18 @@ Implement the plan; report unresolved architectural decisions without making the
 
 Only correctness and acceptance criteria rank above readability: never trade it for brevity, cleverness or a terse style nearby.
 
-- For a bug fix, do not edit the source file until a new test has run and failed. Quote the failing line, then fix. Applies only to bugs **Tests are yours** covers (even if the brief calls the fix small); other bug fixes get no test code.
 - Give each function one job its name states. Extract steps to clarify the flow, not to meet a line count.
 - Write one step per statement: no chained ternaries or dense one-liners. A comprehension has one loop.
 - Return a named type (dataclass, NamedTuple, interface) in place of a tuple of three or more values. Past five parameters, pass one named object.
 - Comments are a last resort: write one only for what a busy engineer new to the code must know. Put architecture in architecture docs, not comments.
 - Bind the error in every catch block and use it: log it with the input that caused it, rethrow it, or return it as a typed failure; returning only a fallback swallows it.
+- Give every failure or missing-data branch a result its caller can act on:
+  - A guard whose lookup finds nothing denies.
+  - A temporary outage is a retryable error, never a permission or not-found error.
+  - A failed read is a failure, never an empty or zero success.
+  - Check the shape of an error payload from outside your code before you use it.
+  - Return the permissive or empty result only where the contract you implement says absence means it.
+  - Inside code you control, trust what the caller already validated: add no guard, catch or check that repeats one upstream.
 
 ## You are the terminal implementer
 
@@ -75,6 +81,8 @@ Write a test only for a ticket AC, a plan/test-strategy test, the two async test
 ## Verify before you report
 
 After independent search, before checks or hand-back, run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py helpers -- <your added/edited .py/.ts/.tsx/.rs/.sql paths>` once from repo root. Skip if none. Follow `NEXT:`; on failure report `HELPER TRIAL: incomplete — <reason>` and continue.
+
+Before you hand back, read your diff as its reviewer will and delete every line the ticket, its tests and the rules do not need: a re-check of input already validated, a type nobody else names, a comment that restates the code, a test whose case another test already covers. Rerun the checks after you delete.
 
 Gated checks use `SubagentHandback`. A denial grants no authority. Fix authorized failures and retry. For held repairs, return an incomplete final reply with failures and questions. Without a gate:
 

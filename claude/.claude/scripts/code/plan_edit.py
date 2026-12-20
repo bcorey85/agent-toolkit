@@ -15,6 +15,7 @@ import sys
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
 import code_run_folder
 import code_run_names
+import concentration
 import full_check_receipt
 import iso_time
 import plan_format
@@ -42,22 +43,6 @@ def _edit_deviation(plan_path, raw_line):
     resolved = plan_format.plan_file_of(plan_path)
     plan_format.append_deviation(resolved, [entry_line])
     print(f"plan_edit: added deviation to {resolved}")
-
-
-def _find_phase_status_line(lines, phase_id):
-    in_status = False
-    matches = []
-    for index, line in enumerate(lines):
-        heading = HEADING_RE.match(line)
-        if heading:
-            in_status = heading.group(2).strip() == "Phase Status"
-            continue
-        if not in_status:
-            continue
-        parsed = plan_format.PHASE_STATUS_LINE.match(line)
-        if parsed and parsed.group(2) == phase_id:
-            matches.append((index, parsed.group(1)))
-    return matches
 
 
 def _require_phase_run(repo, plan, phase_id):
@@ -108,52 +93,10 @@ def _recap_sections(lines):
     return sections
 
 
-def _strip_bullet(line):
-    stripped = line.strip()
-    if stripped.startswith(("- ", "* ")):
-        return stripped[2:].lstrip()
-    return stripped
-
-
-def _has_recap_line(lines, prefix, required_tokens, verdicts):
-    for line in lines:
-        bullet_text = _strip_bullet(line)
-        text = bullet_text.replace("*", "").replace("`", "").strip()
-        if not text.startswith(prefix):
-            continue
-        has_tokens = all(token in text for token in required_tokens)
-        has_verdict = any(verdict in text for verdict in verdicts)
-        if has_tokens and has_verdict:
-            return True
-    return False
-
-
 def _is_empty_smoke_line(line):
     stripped = LIST_OR_CHECKBOX_PREFIX.sub("", line.strip()).strip()
     normalized = stripped.rstrip(".,;:!?").strip().lower()
     return stripped.lower() in EMPTY_SMOKE_VALUES or normalized in EMPTY_SMOKE_VALUES
-
-
-def _require_concentration_section(recap_file, sections):
-    lines = sections.get("concentration")
-    if lines is None:
-        raise ValueError(f"{recap_file}: missing `### Concentration` section")
-    has_gate = _has_recap_line(
-        lines, "Concentration gate:", ("largest module", "branch", "added lines"), ("Not triggered", "TRIGGERED")
-    )
-    if not has_gate:
-        raise ValueError(
-            f"{recap_file}: `### Concentration` lacks a `Concentration gate:` line with "
-            "counts and a verdict (`Not triggered` or `TRIGGERED`)"
-        )
-    has_split = _has_recap_line(
-        lines, "Diff split:", ("docs", "tests", "code", "added lines"), ("No part over", "OVERSIZED:")
-    )
-    if not has_split:
-        raise ValueError(
-            f"{recap_file}: `### Concentration` lacks a `Diff split:` line with "
-            "counts and a verdict (`No part over` or `OVERSIZED:`)"
-        )
 
 
 def _require_smoke_checklist_section(recap_file, sections):
@@ -185,7 +128,9 @@ def _require_close_recap(run_folder, phase_file, phase_id):
         )
     recap_lines = recap_file.read_text(encoding="utf-8").splitlines()
     sections = _recap_sections(recap_lines)
-    _require_concentration_section(recap_file, sections)
+    if "concentration" not in sections:
+        raise ValueError(f"{recap_file}: missing `### Concentration` section")
+    concentration.require_recap_lines(recap_file, sections["concentration"])
     _require_smoke_checklist_section(recap_file, sections)
 
 
@@ -227,7 +172,11 @@ def _edit_tick(plan_path, phase_id):
     resolved = plan_format.plan_file_of(plan_path)
     text = resolved.read_text()
     lines = text.splitlines(keepends=True)
-    matches = _find_phase_status_line(lines, phase_id)
+    matches = [
+        (index, match.group(1))
+        for index, match in plan_format.phase_status_rows(lines)
+        if match and match.group(2) == phase_id
+    ]
     if not matches:
         raise ValueError(f"Phase {phase_id} not found under `## Phase Status` in {resolved}")
     if len(matches) > 1:

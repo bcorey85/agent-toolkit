@@ -384,12 +384,20 @@ Use the saved scope and base in the applicable rows below. A seeded finding gets
 - Each reviewer dispatch of each round: `~/.claude/skills/review/log-review-finding kind=run 'root=<repo>' lane=<lane>
   scope=<scope> iter=<round> gate=<reviewer> source=round diff_base=<base> n_findings=<n> result=<PASS|PASS WITH
   WARNINGS|NEEDS CHANGES>`.
-- Each finding: `~/.claude/skills/review/log-review-finding kind=finding 'root=<repo>' lane=<lane> scope=<scope>
-  iter=<round> gate=<reviewer> disposition=<fix|ask|nit> class=<class> 'file=<path>' line=<n>
-  actioned=<fixed|skipped_fp|ask|none> level=<must-fix|should-fix|nit> rule_id=<rule_id>`, plus `source=round` on a fix
-  (omit `level=` and `rule_id=`, and use `class=other` if its class was invalid or missing, on any finding whose label
-  stayed unvalidated after Step 4's retry).
-- Each ruled ask: the same call again with `finding_id=<the id its ask row printed> actioned=ask
+- Each finding, on its first row (the heredoc carries the reviewer's text, title then a blank line then the body exactly as written, never a summary):
+
+  ```bash
+  ~/.claude/skills/review/log-review-finding kind=finding 'root=<repo>' lane=<lane> scope=<scope> \
+    iter=<round> gate=<reviewer> disposition=<fix|ask|nit> class=<class> 'file=<path>' line=<n> \
+    actioned=<fixed|skipped_fp|ask|none> level=<must-fix|should-fix|nit> rule_id=<rule_id> desc=- <<'DESC'
+  <finding title>
+
+  <finding body>
+  DESC
+  ```
+
+  Add `source=round` on a fix. Omit `level=` and `rule_id=`, and use `class=other` if its class was invalid or missing, on any finding whose label stayed unvalidated after Step 4's retry.
+- Each ruled ask: the same call again, without the `desc=-` heredoc, with `finding_id=<the id its ask row printed> actioned=ask
   ask_outcome=<accepted|rejected> ask_decided_by=<session|user>`.
 
 A row the writer refuses: fix that row and rerun only it.

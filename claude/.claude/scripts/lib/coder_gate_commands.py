@@ -1,4 +1,4 @@
-"""Recovery of direct test commands that fail before executing any tests."""
+"""Command-scope refusal, placeholder expansion, and stale-vitest recovery for coder_gate.py."""
 
 import os
 import pathlib
@@ -9,6 +9,8 @@ import check_output
 import check_scope
 import memory_cap_scope
 import script_utils
+from bash_ast import read_command
+from check_scope import is_readable, scanned_command
 from command_words import options_before_separator, without_assignments, words_with_operators
 from source_paths import is_runnable_test_file
 from test_run_output import vitest_test_counts
@@ -17,6 +19,14 @@ from test_run_output import vitest_test_counts
 LITERAL_COMMAND = re.compile(r"""(?:[\w./:=,@%+ \t-]|'[^']*'|"[^"$`\\]*")*""")
 CACHE_FLAG = "--experimental.fsModuleCache"
 FILES_PLACEHOLDER = re.compile(r"\{(files|tests|jest-tests)(?::([^{}]*))?\}")
+WHOLE_PACKAGE_REASON = (
+    "This command runs a whole test suite, lints a whole package or runs a build. Run the "
+    "typecheck, and lint and tests for only the files you changed. The review loop runs the full "
+    "check once, at its end."
+)
+UNREADABLE_REASON = (
+    "This command text cannot be read as bash, so the gate cannot tell what it runs. Rewrite it in plain bash syntax."
+)
 
 
 def vitest_run_without_module_cache(command):
@@ -79,7 +89,7 @@ def scoped_file_names(command, repo_root, directory, paths):
     names = []
     for name in paths:
         path = root / name
-        if not path.is_relative_to(folder):
+        if not path.is_file() or not path.is_relative_to(folder):
             continue
         if package and script_utils.nearest_file_upward(path.parent, "package.json", root) != package:
             continue
@@ -94,7 +104,7 @@ def fill_files(command, repo_root, *, base="HEAD", paths=None):
 
     directory = command_directory(command, repo_root)
     changed_file_list = (
-        script_utils.changed_files(directory, base)
+        [name for name in script_utils.changed_files(directory, base) if (pathlib.Path(directory) / name).is_file()]
         if paths is None
         else scoped_file_names(command, repo_root, directory, paths)
     )
@@ -115,3 +125,42 @@ def fill_files(command, repo_root, *, base="HEAD", paths=None):
         quoted_files = " ".join(shlex.quote(name) for name in kept_files)
         filled_command = filled_command.replace(match.group(0), quoted_files, 1)
     return filled_command
+
+
+def whole_recipe_lines(scan):
+    # One line for each make recipe command that runs a whole suite: the make call, the recipe command and its target.
+    return [
+        f"`{make_call}` runs `{recipe_command}` in target `{target}`."
+        for make_call, target, recipe_command in dict.fromkeys(scan.whole_recipes)
+    ]
+
+
+def refusal_kind(command, scan):
+    # "unreadable" for text that does not parse as bash, "whole" for a whole suite, lint or build, else None.
+    if not is_readable(command):
+        return "unreadable"
+    if scan.runs_whole():
+        return "whole"
+    return None
+
+
+def unreadable_text(command):
+    detail = read_command(command).unreadable_reason
+    return f"{UNREADABLE_REASON} ({detail})"
+
+
+def whole_package_reason(command, cwd):
+    # The refusal text for a command that runs a whole suite or cannot be read, else None.
+    scan = scanned_command(command, cwd)
+    kind = refusal_kind(command, scan)
+    if kind is None:
+        return None
+    if kind == "unreadable":
+        return unreadable_text(command)
+
+    recipe_lines = whole_recipe_lines(scan)
+    if not recipe_lines:
+        return WHOLE_PACKAGE_REASON
+    return "\n".join(
+        [WHOLE_PACKAGE_REASON, *recipe_lines, "Run the targeted command from the recipe directly on the changed files."]
+    )

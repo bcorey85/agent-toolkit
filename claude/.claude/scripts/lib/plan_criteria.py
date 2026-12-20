@@ -376,16 +376,20 @@ def _fold_item_line(items, match, line):
         items[-1] += " " + line.strip()
 
 
+def _missing_criteria_heading(name):
+    return NoCriteriaHeadingError(
+        f"{name}: no criteria heading ({CRITERIA_HEADING_NAMES}) in "
+        "the ticket; refusing to treat zero criteria as a pass"
+    )
+
+
 def criteria_sections(lines, name):
     """[(heading index, items)] of the sections a ticket's criteria are read from, in document order: each criteria
     heading that holds items, at the highest heading level where any does. A lower-level section is not read. Raises
     NoCriteriaHeadingError when there is no criteria heading and PlanFormatError when none holds items."""
     candidates = [i for i, line in enumerate(lines) if AC_HEADING.match(line)]
     if not candidates:
-        raise NoCriteriaHeadingError(
-            f"{name}: no criteria heading ({CRITERIA_HEADING_NAMES}) in "
-            "the ticket; refusing to treat zero criteria as a pass"
-        )
+        raise _missing_criteria_heading(name)
 
     candidates.sort(key=lambda i: (heading_level(lines[i]), i))
     for level in sorted({heading_level(lines[i]) for i in candidates}):
@@ -494,32 +498,42 @@ def criteria_entries_as_labelled(criteria_entries):
     ]
 
 
+def ticket_entries(ticket_text, ticket_name):
+    """Return None without a ticket, [] without a recognized criteria heading, or nonempty entries.
+    Raise on a malformed criteria heading or when no recognized section supplies criteria."""
+    if ticket_text is None:
+        return None
+    try:
+        return ticket_criteria(ticket_text, ticket_name)
+    except NoCriteriaHeadingError:
+        return []
+
+
+def _select_criteria(ticket, ticket_name, entries, criteria_name, manual):
+    if ticket:
+        return ticket
+    if entries:
+        return criteria_entries_as_labelled(entries)
+    if ticket is None:
+        raise PlanFormatError(f"{criteria_name} holds no AC outside its manual-only section")
+    if manual:
+        return []
+    raise _missing_criteria_heading(ticket_name)
+
+
 def labelled_ticket_criteria(ticket_text, ticket_name="ticket", criteria_entries=None):
     """The ticket's criteria, labelled `Ticket #n`. A ticket with no Acceptance, Requirements or Done when heading
     (criteria under topical headings) takes `criteria_entries` instead (the non-manual entries parsed from
     acceptance-criteria.md), each labelled by its id; with no entries it raises the missing-heading error."""
-    try:
-        return ticket_criteria(ticket_text, ticket_name)
-    except NoCriteriaHeadingError:
-        if not criteria_entries:
-            raise
-        return criteria_entries_as_labelled(criteria_entries)
+    return run_criteria_entries(ticket_text, ticket_name, criteria_entries, None)
 
 
 def run_criteria_entries(ticket_text, ticket_name, criteria_entries, criteria_name, *, manual_entries=()):
     """The labelled criteria of a run. `ticket_text` None (no ticket) takes the criteria file's non-manual entries,
     each labelled by its id, and raises when there are none. A headingless ticket with only manual file entries
     returns no ordinary labels; the manual IDs remain in scope for the verifier."""
-    if ticket_text is None:
-        if not criteria_entries:
-            raise PlanFormatError(f"{criteria_name} holds no AC outside its manual-only section")
-        return criteria_entries_as_labelled(criteria_entries)
-    try:
-        return labelled_ticket_criteria(ticket_text, ticket_name, criteria_entries)
-    except NoCriteriaHeadingError:
-        if manual_entries:
-            return []
-        raise
+    ticket = ticket_entries(ticket_text, ticket_name)
+    return _select_criteria(ticket, ticket_name, criteria_entries, criteria_name, manual_entries)
 
 
 def read_utf8(path):
@@ -600,12 +614,15 @@ class PlanFolder:
             return None
         return read_utf8(self.ticket)
 
+    @functools.cached_property
+    def ticket_entries(self):
+        return ticket_entries(self.ticket_text, str(self.ticket))
+
     def labelled_criteria(self):
-        """Ordinary labels from `run_criteria_entries`; a headingless manual-only ticket returns none."""
+        """Ordinary labelled criteria from cached ticket entries, falling back to criteria-file entries.
+        A headingless ticket with only manual entries returns []."""
         entries, manual = self.criteria_entries
-        return run_criteria_entries(
-            self.ticket_text, str(self.ticket), entries, str(self.criteria_path), manual_entries=manual
-        )
+        return _select_criteria(self.ticket_entries, str(self.ticket), entries, str(self.criteria_path), manual)
 
     def owner(self):
         """`plan_owner.folder_owner` of this folder."""
@@ -664,9 +681,13 @@ def ac_drift_failures(
     too: the change is a reword, not a cut. A criterion no AC names still fails. A ticket with no criteria heading
     has nothing to drift from and gives []; any other ticket the reader cannot parse raises
     PlanFormatError (`ticket_name:line:`)."""
-    try:
-        ticket_entries = ticket_criteria(ticket_text, ticket_name)
-    except NoCriteriaHeadingError:
+    return drift_from_entries(
+        ticket_entries(ticket_text, ticket_name), criteria_text, spec_text, criteria_name, owner, rewords_ruled
+    )
+
+
+def drift_from_entries(ticket_entries, criteria_text, spec_text, criteria_name, owner, rewords_ruled):
+    if not ticket_entries:
         return []
     ac_texts = list(criteria_by_id(criteria_text, criteria_name).values())
     criteria_texts = {normalized_words(text) for text in ac_texts}

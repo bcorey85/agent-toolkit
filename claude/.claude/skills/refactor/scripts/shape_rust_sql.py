@@ -6,9 +6,7 @@ requiring external parser grammars.
 
 from typing import NamedTuple
 
-ID_TOKEN = "ID"
-ATTRIBUTE_TOKEN = "ATTR"
-LITERAL_TOKEN = "LIT"
+from shape_contract import ATTRIBUTE_TOKEN, ID_TOKEN, LITERAL_TOKEN, FunctionShape
 
 RUST_KEYWORDS = frozenset(
     {
@@ -450,12 +448,27 @@ def _rust_attr_end(tokens, idx, end_idx):
     return None
 
 
-def _normalize_rust_body(tokens, start_idx, end_idx):
-    """Normalized body tokens: keywords/operators kept, `.field` -> `. ATTR`, other idents -> `ID`, literals -> `LIT`,
-    lifetimes and `#[...]` attributes dropped."""
+def _normalized_body(tokens, keywords, booleans, *, uppercase=False):
     out = []
+    for tok in tokens:
+        if tok.kind == "lit":
+            out.append(LITERAL_TOKEN)
+        elif tok.kind == "ident":
+            name = tok.text.upper() if uppercase else tok.text
+            if name in booleans:
+                out.append(LITERAL_TOKEN)
+            elif out and out[-1] == ".":
+                out.append(ATTRIBUTE_TOKEN)
+            else:
+                out.append(name if name in keywords else ID_TOKEN)
+        else:
+            out.append(tok.text)
+    return tuple(out)
+
+
+def _rust_body_tokens(tokens, start_idx, end_idx):
+    """Skip lifetimes and attributes without changing member access context."""
     idx = start_idx
-    prev_dot = False
     while idx <= end_idx:
         tok = tokens[idx]
         if tok.kind == "lifetime":
@@ -465,24 +478,8 @@ def _normalize_rust_body(tokens, start_idx, end_idx):
         if attr_end is not None:
             idx = attr_end
             continue
-        if tok.kind == "lit":
-            out.append(LITERAL_TOKEN)
-            prev_dot = False
-        elif tok.kind == "ident":
-            if tok.text in RUST_BOOLS:
-                out.append(LITERAL_TOKEN)
-            elif prev_dot:
-                out.append(ATTRIBUTE_TOKEN)
-            elif tok.text in RUST_KEYWORDS:
-                out.append(tok.text)
-            else:
-                out.append(ID_TOKEN)
-            prev_dot = False
-        else:
-            out.append(tok.text)
-            prev_dot = tok.text == "."
+        yield tok
         idx += 1
-    return out
 
 
 def _compact_signature(source_text, name, open_paren_tok, close_paren_tok):
@@ -516,8 +513,8 @@ def _rust_body_open(tokens, after_params_idx):
     return None
 
 
-def rust_functions(path, source_text, shape_factory):
-    """Extract every Rust `fn` with a body from `source_text` as `shape_factory(...)` entries."""
+def rust_functions(path, source_text):
+    """Return shapes for Rust function definitions recognized by this scanner."""
     tokens = _tokenize_rust(source_text)
     shapes = []
     idx = 0
@@ -557,7 +554,7 @@ def rust_functions(path, source_text, shape_factory):
         norm_tokens = (
             "fn",
             *_normalize_rust_params(tokens, cursor, close_params),
-            *_normalize_rust_body(tokens, body_open, body_close),
+            *_normalized_body(_rust_body_tokens(tokens, body_open, body_close), RUST_KEYWORDS, RUST_BOOLS),
         )
         # Keep calls, macros and qualified names separate from the normalized clone tokens.
         operations = frozenset(
@@ -567,7 +564,7 @@ def rust_functions(path, source_text, shape_factory):
             and tokens[i].text not in RUST_KEYWORDS
             and (tokens[i + 1].text in ("(", "!") or tokens[i - 1].text == "::")
         )
-        shapes.append(shape_factory(path, name, signature, fn_line, tokens[body_close].line, norm_tokens, operations))
+        shapes.append(FunctionShape(path, name, signature, fn_line, tokens[body_close].line, norm_tokens, operations))
         idx = body_open + 1
     return shapes
 
@@ -637,28 +634,7 @@ def _tokenize_sql(text):
 def _normalize_sql_body(tokens, start_idx, end_idx):
     """Normalized tokens of a CTE's `( ... )` body: SQL keywords uppercased, `.col` -> `. ATTR`, other idents ->
     `ID`, literals and bind parameters -> `LIT`."""
-    out = []
-    prev_dot = False
-    for idx in range(start_idx + 1, end_idx):
-        tok = tokens[idx]
-        if tok.kind == "lit":
-            out.append(LITERAL_TOKEN)
-            prev_dot = False
-        elif tok.kind == "ident":
-            upper = tok.text.upper()
-            if upper in SQL_BOOLS:
-                out.append(LITERAL_TOKEN)
-            elif prev_dot:
-                out.append(ATTRIBUTE_TOKEN)
-            elif upper in SQL_KEYWORDS:
-                out.append(upper)
-            else:
-                out.append(ID_TOKEN)
-            prev_dot = False
-        else:
-            out.append(tok.text)
-            prev_dot = tok.text == "."
-    return tuple(out)
+    return _normalized_body(tokens[start_idx + 1 : end_idx], SQL_KEYWORDS, SQL_BOOLS, uppercase=True)
 
 
 def _parse_cte_entry(tokens, cursor):
@@ -689,8 +665,8 @@ def _parse_cte_entry(tokens, cursor):
     return name_tok.text, name_tok.line, cursor, close_body
 
 
-def sql_ctes(path, source_text, shape_factory):
-    """Extract every `WITH [RECURSIVE] <cte> AS (...)` block from `source_text` as `shape_factory(...)` entries."""
+def sql_ctes(path, source_text):
+    """Return shapes for CTEs in recognized WITH clauses without descending into CTE bodies."""
     tokens = _tokenize_sql(source_text)
     shapes = []
     idx = 0
@@ -710,7 +686,7 @@ def sql_ctes(path, source_text, shape_factory):
             parsed_any = True
             name, first_line, open_idx, close_idx = entry
             norm_tokens = _normalize_sql_body(tokens, open_idx, close_idx)
-            shapes.append(shape_factory(path, name, f"CTE {name}", first_line, tokens[close_idx].line, norm_tokens))
+            shapes.append(FunctionShape(path, name, f"CTE {name}", first_line, tokens[close_idx].line, norm_tokens))
             cursor = close_idx + 1
             if cursor < total and tokens[cursor].text == ",":
                 cursor += 1

@@ -87,7 +87,7 @@ class GitDisciplineGateTest(GateCaseBase):
                     "--no-autostash to the command, or do not set the autostash config. "
                     "To pull right before a push, run "
                     "`python3 ~/.claude/scripts/tools/push_branch.py <repo>`: it pulls with "
-                    "no stash, checks review credit and pushes. "
+                    "no stash and pushes. "
                     "To bring a base into unfinished work, run `git merge <base>` with the work "
                     "uncommitted: git stops and changes nothing when the merge touches an "
                     "edited file. If it stops, commit the work once the review run ends "

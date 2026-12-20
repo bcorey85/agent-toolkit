@@ -1,4 +1,4 @@
-"""Base constants, check-command discovery, and command resolution helpers for review/full_check.py."""
+"""Shared result reporting, constants and command resolution for review/full_check.py."""
 
 import collections
 import configparser
@@ -10,12 +10,14 @@ import sys
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib", "../code")]
 
 import check_parts
+import expected_red
 import full_check_receipt
 import local_check
 import script_utils
 from ansi_text import strip_ansi
 from check_output import FAILING_TEST_LINE
 from toml_file import read_toml
+from worktree_snapshot import CHANGE_KINDS
 
 # The marker line in any of its markdown forms: bare, a list item, a heading, bold or in backticks, in any case.
 FULL_SUITE_IN_CI_LINE = re.compile(r"^\s*(?:[-*]\s+)?(?:#{1,6}\s+)?[*`]*full suite[*`]*:[*`]*\s*[*`]*ci[*`]*\s*$", re.I)
@@ -23,8 +25,6 @@ FULL_SUITE_IN_CI_LINE = re.compile(r"^\s*(?:[-*]\s+)?(?:#{1,6}\s+)?[*`]*full sui
 FULL_SUITE_HEADING = re.compile(r"^\s*#{1,6}\s+.*\bfull(?:\s+test)?\s+suite\b", re.I)
 ANY_HEADING = re.compile(r"^\s*#{1,6}\s")
 CI_WORD = re.compile(r"\bCI\b")
-# The CLAUDE.md line that names the repo's full check; group 1 is the command.
-QUALITY_CHECK_LINE = re.compile(r"^\s*[-*]?\s*Quality check:\s*`([^`]+)`", re.I | re.M)
 # A log name that still holds a template placeholder: `...`, or a `<branch>` never filled in.
 UNFILLED_LOG_NAME = re.compile(r"\.\.\.|[<>]")
 SUMMARY_SEPARATOR = " | "
@@ -93,10 +93,51 @@ def fault_note(result):
     return FAULT_NOTES.get(result, "")
 
 
+def empty_details():
+    return {"summaries": [], **{kind: [] for kind in CHANGE_KINDS}}
+
+
+def is_unverified(result):
+    return result.startswith("unverified")
+
+
+def summary_text(result, summaries):
+    """The summary line's text for a passed or unverified result: the runner's summary lines joined, or `not found`
+    when there are none. An environment gap carries the summary lines of the parts that did run, and none when no part
+    printed one. None for any other result, which carries no summary."""
+    if is_environment_gap_result(result):
+        return SUMMARY_SEPARATOR.join(summaries) or None
+    if result != PASSED and not is_unverified(result):
+        return None
+    return SUMMARY_SEPARATOR.join(summaries) or "not found"
+
+
+def print_result(result, details, left_out, tree=None, command=None, *, label="full check"):
+    """The result lines: the result, the tree the check covered, the command run, each Expected red entry left out,
+    the summary and the files the check touched."""
+    print(f"{label}: {result}")
+    if details.get("base_failure"):
+        print(f"pre-existing failure: {details['base_failure']['commit']}")
+    if tree:
+        print(f"tree: {tree}")
+    print(f"command: {command or 'none'}")
+    if fault_note(result):
+        print(f"note: {fault_note(result)}")
+    for entry in left_out:
+        print("expected red: " + expected_red.entry_text(entry))
+    summary = summary_text(result, details["summaries"])
+    if summary is not None:
+        print("summary: " + summary)
+    if details["changed"]:
+        print("changed by the check: " + ", ".join(details["changed"]))
+    if details["rewrote_edited"]:
+        print("rewrote edited files: " + ", ".join(details["rewrote_edited"]))
+    if details["created"]:
+        print("created by the check: " + ", ".join(details["created"]))
+
+
 # Where the command came from, kept in the receipt's started row.
 ResolvedCheck = collections.namedtuple("ResolvedCheck", "command source")
-SOURCE_LOCAL = full_check_receipt.SOURCE_LOCAL
-SOURCE_REPO = "repo"
 SOURCE_DISCOVERED = "discovered"
 MISSING_MODULE = re.compile(r"No module named '?([A-Za-z_][\w.]*)'?")
 REQUIREMENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -144,19 +185,6 @@ def full_suite_runs_in_ci(repo):
     return documents_full_suite_section_in_ci(lines)
 
 
-def declared_check_command(repo):
-    """The command of the repo's CLAUDE.md `Quality check:` line, or None when the file or the line is missing."""
-    claude_md = pathlib.Path(repo) / "CLAUDE.md"
-    if not claude_md.is_file():
-        return None
-
-    match = QUALITY_CHECK_LINE.search(claude_md.read_text(errors="replace"))
-    if not match:
-        return None
-
-    return match.group(1)
-
-
 def resolved_check(repo, base=None, left_out_steps=()):
     """(the full check command, where it came from) for the repo: the repo's entry in the machine-local
     CLAUDE.local.md, else the CLAUDE.md `Quality check:` line, else what the repo's own files give
@@ -164,13 +192,9 @@ def resolved_check(repo, base=None, left_out_steps=()):
     discovered check runs only the parts the paths changed against that revision touch; with none it runs every part.
     `left_out_steps` are taken out of each part of a discovered check. A local or CLAUDE.md command is run as
     written."""
-    local = local_check.local_check_command(repo)
-    if local:
-        return ResolvedCheck(local, SOURCE_LOCAL)
-
-    declared = declared_check_command(repo)
+    declared = local_check.declared_quality_check(repo)
     if declared:
-        return ResolvedCheck(declared, SOURCE_REPO)
+        return ResolvedCheck(declared.command, declared.source)
 
     if full_suite_runs_in_ci(repo):
         return ResolvedCheck(None, None)

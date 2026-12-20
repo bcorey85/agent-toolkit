@@ -19,11 +19,11 @@ import sys
 from typing import NamedTuple
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
+import page_text
 import read_run_store
 import reader_moments
 import run_rendering
 import script_utils
-import transcript_pages
 import transcript_waste
 
 SCRIPT = "hillclimb_waste.py"
@@ -38,7 +38,7 @@ CHARS_PER_TOKEN = 4
 def moment_line(label, moment):
     """The printed line of one moment."""
     rows = f"#{moment.rows[0]},#{moment.rows[-1]}"
-    escaped_target = transcript_pages.escape_text(moment.target)
+    escaped_target = page_text.escape_text(moment.target)
     target = script_utils.one_line(escaped_target, TARGET_CHARS)
     what = f"{moment.tool}: {target}" if moment.tool else target
     if moment.request_usage is None:
@@ -122,7 +122,7 @@ def mechanical_rows(scanned):
     toolkit, harness = split_by_harness(scanned)
     rows = []
     for label, moment in [*ordered(toolkit), *ordered(harness)]:
-        line = transcript_pages.escape_text(moment_line(label, moment))
+        line = page_text.escape_text(moment_line(label, moment))
         rows.append(reader_moments.mechanical_row(moment.kind, moment.harness, line))
     return rows
 
@@ -132,7 +132,7 @@ def save_moments(run_id, scanned):
     try:
         written, already_saved = reader_moments.save_mechanical(run_id, mechanical_rows(scanned))
     except (read_run_store.RunStoreError, OSError) as error:
-        return None, transcript_pages.escape_text(str(error))
+        return None, page_text.escape_text(str(error))
     moments_path = reader_moments.moments_file(run_id)
     return f"moments file: {moments_path} ({written} new, {already_saved} already saved)", None
 
@@ -147,17 +147,17 @@ def main(argv=None):
     try:
         run = read_run_store.load_run(args.run)
     except read_run_store.RunStoreError as error:
-        error_text = transcript_pages.escape_text(str(error))
+        error_text = page_text.escape_text(str(error))
         print(f"{SCRIPT}: {error_text}", file=sys.stderr)
         return STOPPED
     scanned = scan_run(run, args.collapse_files)
     saved_line, save_problem = save_moments(args.run, scanned)
     report = "\n".join(waste_report_lines(scanned))
-    print(transcript_pages.escape_text(report))
+    print(page_text.escape_text(report))
     if saved_line:
         print(saved_line)
     for problem in scanned.unreadable:
-        print(f"{SCRIPT}: cannot read {transcript_pages.escape_text(problem)}", file=sys.stderr)
+        print(f"{SCRIPT}: cannot read {page_text.escape_text(problem)}", file=sys.stderr)
     if save_problem:
         print(f"{SCRIPT}: the moments were not saved: {save_problem}", file=sys.stderr)
     return STOPPED if scanned.unreadable or save_problem else DONE

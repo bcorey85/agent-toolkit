@@ -557,48 +557,30 @@ def unkept_comment_lines(file_path, file_lines, comment_lines, added, edited_num
     blocks = source_text.contiguous_runs(comment_lines.numbers)
     header = leading_block(file_lines, blocks)
     charged = charged_comment_numbers(comment_lines, edited_numbers)
-    unkept = []
-    bridges = set()
+    blocked = []
+    at_cap = []
     for block in blocks:
         kept_last = kept_through_line(file_path, file_lines, block, header, comment_lines)
-        for number in range(block[0], block[1] + 1):
+        counted = 0
+        new_rows = []
+        for number in range(kept_last + 1, block[1] + 1):
             line = file_lines[number - 1]
             if not NONBLANK.search(line) or DELIMITER_LINE.match(line):
-                if number > kept_last:
-                    bridges.add(number)
                 continue
             if number == 1 and line.startswith(SHEBANG):
                 continue
-            if number <= kept_last:
-                continue
             if SUPPRESSION.search(line) or DIRECTIVE.search(line) or URL.search(line):
-                bridges.add(number)
                 continue
-            unkept.append((number, line.strip()))
-    long_numbers, at_cap_numbers = numbers_by_run_size(unkept, bridges, counting)
-    new_rows = [(number, text) for number, text in unkept if number in charged and text in added]
-    return UnkeptLines(
-        blocked=[row for row in new_rows if row[0] in long_numbers],
-        at_cap=[row for row in new_rows if row[0] in at_cap_numbers],
-    )
-
-
-def numbers_by_run_size(unkept, bridges, counting):
-    """(over, at_cap): the numbers of the `unkept` lines that sit in a run of consecutive line numbers holding more
-    than MAX_FREE_BLOCK_LINES lines whose text is in `counting`, and in a run holding exactly that many. A line
-    outside `counting` stays in the run without counting; a bridge number (a blank, delimiter, suppression, directive
-    or URL line) joins the runs on either side without counting."""
-    over = set()
-    at_cap = set()
-    run_numbers = sorted({number for number, _ in unkept} | bridges)
-    for first, last in source_text.contiguous_runs(run_numbers):
-        run = [number for number, text in unkept if first <= number <= last]
-        counted = [number for number, text in unkept if first <= number <= last and text in counting]
-        if len(counted) > MAX_FREE_BLOCK_LINES:
-            over.update(run)
-        elif len(counted) == MAX_FREE_BLOCK_LINES:
-            at_cap.update(run)
-    return over, at_cap
+            text = line.strip()
+            if text in counting:
+                counted += 1
+            if number in charged and text in added:
+                new_rows.append((number, text))
+        if counted > MAX_FREE_BLOCK_LINES:
+            blocked.extend(new_rows)
+        elif counted == MAX_FREE_BLOCK_LINES:
+            at_cap.extend(new_rows)
+    return UnkeptLines(blocked, at_cap)
 
 
 def counting_texts(file_lines, added, committed):

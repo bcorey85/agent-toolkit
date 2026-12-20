@@ -128,7 +128,9 @@
 # through `append-jsonl-row review_run|review_finding` to ~/.claude/review-findings.jsonl
 # (REVIEW_FINDINGS_FILE), which adds the date, repo and session. A later row with the same finding_id supersedes the earlier one for readers that
 # take the newest row per id. desc, date, schema_version, repo, session, kind, strict and out are
-# accepted and never stored. A caller's out=<path> redirect is a metrics write: it happens only
+# accepted and never stored on the row. A finding's desc, with the metrics switch on, becomes the
+# `text` of one finding_text row (~/.claude/finding-text.jsonl, FINDING_TEXT_FILE) with the same
+# finding_id; a failed text row prints the writer's line and does not change the exit code. A caller's out=<path> redirect is a metrics write: it happens only
 # while the metrics switch is on (CLAUDE_TOOLKIT_TELEMETRY=1).
 #
 # Prints finding_id=<id> (run_id=<id> for a run row). The id is minted here unless
@@ -230,7 +232,14 @@ fold_writer_special_values() {
     local desc_text
     desc_text=$(cat)
     [ -n "$desc_text" ] || { echo "refusing to log: desc=- read nothing from stdin." >&2; exit 1; }
-    json=$(jq -c --arg v "$desc_text" '.desc = $v' <<< "$json")
+    # The text stays out of argv: a text over the 128 KB word limit would fail jq's exec and
+    # lose the finding row. If the fold still fails, the row is logged without its text.
+    local with_desc
+    if with_desc=$(jq -c --rawfile v <(printf '%s' "$desc_text") '.desc = $v' <<< "$json"); then
+      json=$with_desc
+    else
+      echo "log-review-finding: desc could not be folded; the finding is logged without its text" >&2
+    fi
     return 0
   fi
   if [ "$1" = source_failed ]; then
@@ -471,5 +480,16 @@ send_row "$payload" || write_rc=$?
 
 [ -z "$writer_stderr" ] || printf '%s\n' "$writer_stderr" >&2
 [ "$write_rc" -eq 0 ] || exit "$write_rc"
+
+# The finding's text rides on its own finding_text row, joined by finding_id. It is written
+# after the finding row and never with --strict: a lost text row must not fail the finding.
+has_desc=$(jq -r '(.desc // "") != ""' <<< "$json")
+if [ "$kind" = finding ] && [ "$has_desc" = true ] \
+  && "$script_dir/../../scripts/telemetry/telemetry_enabled.sh" 2>/dev/null; then
+  text_row=$(jq -c '
+    {finding_id, gate, class, level, rule_id, file, line, branch, run_id, text: .desc}
+    | with_entries(select(.value != null))' <<< "$json")
+  printf '%s\n' "$text_row" | bash "$append_jsonl_row" finding_text >/dev/null || true
+fi
 
 echo "$id_key=$id"

@@ -8,7 +8,7 @@ Never add a `Claude-Session:` line, a session link, or any other attribution lin
 
 Private workflows never place demands on work repos: never require a repo to add toolkit-specific config files, manifests, scripts, or hooks to work with `~/.claude`, and never commit private workflow artifacts or references into repo files. One exception: a branch's plan folder, `docs/plans/<slug>/`, is committed on that branch, and `/adr`'s finish step deletes it before the branch ends unless the user keeps it.
 
-When the user must run git or shell commands, give one `!` line that chains them all with `&&`, never a series of lines to run one by one. Before handing the user any `git apply`, `git commit`, or `git push` command, run `python3 ~/.claude/scripts/tools/git_preflight.py --repo <repo>` with the matching flags (`--patch`, `--commit`, `--push`, `--no-direct-trunk`) and fix every failure it reports first. Every push runs `python3 ~/.claude/scripts/tools/push_branch.py <repo>`: it pulls first, because another machine pushes to the same branch, then checks review credit and pushes.
+When the user must run git or shell commands, give one `!` line that chains them all with `&&`, never a series of lines to run one by one. Before handing the user any `git apply`, `git commit`, or `git push` command, run `python3 ~/.claude/scripts/tools/git_preflight.py --repo <repo>` with the matching flags (`--patch`, `--commit`, `--push`, `--no-direct-trunk`) and fix every failure it reports first. Every push runs `python3 ~/.claude/scripts/tools/push_branch.py <repo>`: it pulls first, because another machine pushes to the same branch, then pushes.
 
 Only the main session hands the user a command. A subagent never writes a command for the user to run: it names the step it could not do, and why, in its report to its caller, and the caller runs it or hands it on. A lane session that another session started is not the main session: it sends every command for the user to that session with SendMessage and never shows one in its own pane. Before writing a lane brief, read this session's name from ListAgents and put it in the brief.
 
@@ -19,7 +19,6 @@ Clone new repos with `git-bare-clone <url> [dir]` so worktrees live inside `<dir
 ## Quality Checks
 
 - The user never waits on tests or lint. Before you hand the user an install command, run the full suite and lint yourself on the files it installs, and do not say done until they pass. The install command only writes files: it never runs tests or lint.
-- Any failing approach: max 3 attempts, then stop and ask.
 
 ## Bugs and Inefficiencies You Notice
 
@@ -39,10 +38,6 @@ When the repo's CLAUDE.md names an orchestrating session — or, for a herdr-wor
 
 Any edit to `claude/.claude/scripts/CLAUDE.md` is the exception: the orchestrating session's go-ahead covers the whole file.
 
-## Asks to the User
-
-When one message puts two or more asks to the user, start each on its own line with ❓ and its number, put ➡ before your recommendation, and put a `---` line between them.
-
 ## Compact instructions
 
 When you compact, keep decisions with their reasons, every measured number, open items in order, commit hashes, file paths, and the rules that bind the next step. Drop tool output and narrative.
@@ -51,8 +46,10 @@ When you compact, keep decisions with their reasons, every measured number, open
 
 - **Lay out code for the person who debugs it.** Keep a lookup next to the guard that checks it. Return early in place of a nested `if`. Never pass a call's result straight into a call that is itself an argument. Put the inner result in a named variable first. Follow this even when the surrounding code is denser.
 - **Comments are a last resort.** Each one costs a reader's time and goes stale. Write one only where a busy developer would stop to add it, and keep it to a few lines on why. How a flow crosses modules, who calls what, and why each branch refuses go in the repo's architecture docs or a README, not a comment.
-- **Build the design the code needs now.** Never defer a helper, a type, a module split or a folder layout to a later caller or a bigger codebase. Small size today is no reason to wait: a structure change costs more each week it waits. Place logic by what it knows, not by its caller count. Cut only features that nobody asked for.
+- **Build the design the code needs now.** Never defer a helper, a type, a module split or a folder layout to a later caller or a bigger codebase. Small size today is no reason to wait: a structure change costs more each week it waits. Place logic by what it knows, not by its caller count. One exception: a one- or two-line expression stays inline until a second caller needs it. Cut only features that nobody asked for.
 - **Dependency approval.** Before changing production or development dependencies, get explicit user approval for the specific change: addition, removal, replacement or version change (including ranges and lockfile-only updates). Ticket scope, delegation and “accept the rest” don't count. Reuse matching user approval. Using existing dependencies unchanged needs no ask.
 - **Prefer a maintained package** to writing a general-purpose helper. Test real edge cases; propose the package with its license and results. Get approval first if testing requires a dependency change. Write your own only if no package passes.
+
+@~/.claude/display.md
 
 @~/.claude/CLAUDE.local.md

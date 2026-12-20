@@ -21,9 +21,7 @@ not named `loop-end-*` pairs with `<state stem>-seeded-findings.json`).
 """
 
 import argparse
-import contextlib
 import datetime
-import io
 import json
 import os
 import pathlib
@@ -35,16 +33,10 @@ import credited_review
 import escape_findings
 import iso_time
 import log_escape
+import loop_end
 import script_utils
 import worktree_snapshot
 
-DEFAULT_ESCAPE_LANE = "code"
-NO_BLOCKER = "none"
-FIXED = "fixed"
-SKIPPED = "skipped"
-REJECTED = "rejected"
-STATUSES = (FIXED, SKIPPED, REJECTED, "open", "advisory")
-FINDING_KEYS = ("file", "line", "title", "status")
 EXIT_BAD_INPUT = 2
 SEED_REF_PREFIX = "refs/review-snapshots/seed-"
 STAGE_CC = "cc"
@@ -56,41 +48,8 @@ SEEDED_PREFIX = "seeded-findings-"
 SEEDED_STEM_SUFFIX = "-seeded-findings.json"
 
 
-class LoopEndError(Exception):
-    """The loop-end file is missing, unreadable or not in the documented shape."""
-
-
 class SeedError(Exception):
     """The PR comments file does not hold what a finding names."""
-
-
-def load_loop_end(path):
-    """The loop-end file's object; raises LoopEndError naming the file and the first field out of shape."""
-    try:
-        with open(path, encoding="utf-8") as handle:
-            loop_end = json.load(handle)
-    except (OSError, ValueError) as error:
-        raise LoopEndError(f"{path}: {error}") from error
-    if not isinstance(loop_end, dict) or not isinstance(loop_end.get("repo"), str) or not loop_end.get("reason"):
-        raise LoopEndError(f'{path}: expected an object with "repo" and "reason"')
-    blocker = loop_end.get("blocker")
-    if isinstance(blocker, str) and blocker.strip().lower() == NO_BLOCKER:
-        loop_end["blocker"] = None
-    findings = loop_end.get("findings")
-    if not isinstance(findings, list):
-        raise LoopEndError(f'{path}: "findings" must be a list')
-    for index, item in enumerate(findings):
-        missing = [key for key in FINDING_KEYS if not isinstance(item, dict) or key not in item]
-        if missing:
-            raise LoopEndError(f"{path}: findings[{index}] lacks {', '.join(missing)}")
-        if item["status"] not in STATUSES:
-            allowed = ", ".join(STATUSES)
-            raise LoopEndError(f"{path}: findings[{index}] status {item['status']!r} is not one of {allowed}")
-        if not isinstance(item["file"], str):
-            raise LoopEndError(f"{path}: findings[{index}] file must be a string")
-        if not isinstance(item["line"], int):
-            raise LoopEndError(f"{path}: findings[{index}] line must be a number")
-    return loop_end
 
 
 def aikido_target(spec):
@@ -241,14 +200,6 @@ def seeded_findings_path(state_path):
     return state.with_name(state.stem + SEEDED_STEM_SUFFIX)
 
 
-def writer_summary(text):
-    """The writer's JSON summary, or its plain text when it printed none."""
-    try:
-        return json.loads(text)
-    except ValueError:
-        return text
-
-
 def command_escape(args):
     """Runs the escape writer on the seeded file and returns its exit code, 4 included."""
     seeded = seeded_findings_path(args.state)
@@ -256,12 +207,8 @@ def command_escape(args):
         print(f"fix_loop_end escape: no seeded findings file at {seeded}", file=sys.stderr)
         return EXIT_BAD_INPUT
 
-    writer_output = io.StringIO()
-    writer_argv = ["--findings", str(seeded), "--loop-end", args.state, "--lane", args.lane]
-    with contextlib.redirect_stdout(writer_output):
-        code = log_escape.main(writer_argv)
-
-    report = {"exit": code, "writer": writer_summary(writer_output.getvalue().strip())}
+    code, result = log_escape.log_findings(seeded, args.state, args.lane)
+    report = {"exit": code, "writer": result}
     if code == log_escape.EXIT_FAILED:
         note = "A source or append failed; report the reason and continue."
         report["notes"] = [note]
@@ -271,17 +218,17 @@ def command_escape(args):
 
 def aikido_reply(state, target):
     """The reply text for one Aikido comment: fixed, ignored with the skip or ruling reason, or not fixed."""
-    loop_end = state["reason"]
+    end_reason = state["reason"]
     for item in state["findings"]:
         if (script_utils.normalize_path(item["file"]), item["line"]) != (target["path"], target["line"]):
             continue
-        if item["status"] == FIXED:
+        if item["status"] == loop_end.FIXED:
             return f"Fixed — {script_utils.one_line(item['title'], 160)}"
-        if item["status"] in (REJECTED, SKIPPED):
+        if item["status"] in (loop_end.REJECTED, loop_end.SKIPPED):
             reason = item.get("reason") or f"{item['status']} in review"
             return f"@AikidoSec ignore: {script_utils.one_line(reason, 200)}"
-        return f"Not fixed in this pass: {loop_end} — {script_utils.one_line(item['title'], 160)}"
-    return f"Not fixed in this pass: {loop_end} — no matching finding"
+        return f"Not fixed in this pass: {end_reason} — {script_utils.one_line(item['title'], 160)}"
+    return f"Not fixed in this pass: {end_reason} — no matching finding"
 
 
 def pr_number_arg(value):
@@ -307,8 +254,8 @@ def pr_slug_and_number(gh, repo, pr_number):
 
 def run_reply(args):
     try:
-        state = load_loop_end(args.state)
-    except LoopEndError as error:
+        state = loop_end.load_loop_end(args.state)
+    except loop_end.LoopEndError as error:
         print(f"fix_loop_end: {error}", file=sys.stderr)
         return EXIT_BAD_INPUT
     payload = command_reply(state, args)
@@ -350,7 +297,7 @@ def main(argv=None):
 
     p_escape = sub.add_parser("escape", help="/review findings=: log the seeded findings the user reported")
     p_escape.add_argument("--state", required=True)
-    p_escape.add_argument("--lane", default=DEFAULT_ESCAPE_LANE)
+    p_escape.add_argument("--lane", default=log_escape.DEFAULT_LANE)
     p_escape.set_defaults(func=command_escape)
 
     p_seed = sub.add_parser("seed", help="/review findings=: stamp the escape findings file")
