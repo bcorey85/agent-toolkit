@@ -38,7 +38,7 @@ LOCAL_ADR_DEFAULT_NO_LINE = re.compile(r"^[ \t]*[-*]?[ \t]*ADR default \(([^)]+)
 
 def local_adr_default(repo):
     """Require an ADR unless the local file opts this repo out."""
-    return not _has_local_entry(repo, LOCAL_ADR_DEFAULT_NO_LINE)
+    return not any(_local_entries(repo, LOCAL_ADR_DEFAULT_NO_LINE))
 
 
 def main_checkout_name(repo):
@@ -53,34 +53,24 @@ def main_checkout_name(repo):
     return main_dir.folder.name
 
 
-def _local_file_text(repo):
-    """(the text of the home folder's CLAUDE.local.md, the repo's entry name), or (None, None) with no such file."""
+def _local_entries(repo, pattern):
+    """Yield entries matching `main_checkout_name(repo)`, in file order."""
     home = pathlib.Path(os.environ.get("HOME") or pathlib.Path.home())
     local_file = home / LOCAL_FILE
     if not local_file.is_file():
-        return None, None
+        return
 
-    return local_file.read_text(errors="replace"), main_checkout_name(repo)
-
-
-def _has_local_entry(repo, pattern):
-    text, repo_name = _local_file_text(repo)
-    if text is None:
-        return False
-    return any(match.group(1).strip() == repo_name for match in pattern.finditer(text))
+    repo_name = main_checkout_name(repo)
+    for match in pattern.finditer(local_file.read_text(errors="replace")):
+        if match.group(1).strip() == repo_name:
+            yield match
 
 
 def local_check_command(repo):
     """The command of the repo's entry in the home folder's CLAUDE.local.md, or None when the file or the entry is
     missing."""
-    text, repo_name = _local_file_text(repo)
-    if text is None:
-        return None
-
-    for match in LOCAL_CHECK_LINE.finditer(text):
-        if match.group(1).strip() == repo_name:
-            return match.group(2)
-    return None
+    match = next(_local_entries(repo, LOCAL_CHECK_LINE), None)
+    return match.group(2) if match else None
 
 
 def declared_check_command(repo):
@@ -111,20 +101,14 @@ def declared_quality_check(repo):
 
 def local_full_suite_in_ci(repo):
     """True when the home folder's CLAUDE.local.md holds the repo's `Full suite (<repo name>): CI` entry."""
-    return _has_local_entry(repo, LOCAL_SUITE_IN_CI_LINE)
+    return any(_local_entries(repo, LOCAL_SUITE_IN_CI_LINE))
 
 
 def local_unreviewed_push_branches(repo):
     """The branch names the repo's `Push without review (<repo name>): <branch>[, <branch>]` entries in the home
     folder's CLAUDE.local.md list; empty when the file or the entry is missing."""
-    text, repo_name = _local_file_text(repo)
-    if text is None:
-        return frozenset()
-
     branches = set()
-    for match in LOCAL_UNREVIEWED_PUSH_LINE.finditer(text):
-        if match.group(1).strip() != repo_name:
-            continue
+    for match in _local_entries(repo, LOCAL_UNREVIEWED_PUSH_LINE):
         names = (name.strip().strip("`") for name in match.group(2).split(","))
         branches.update(name for name in names if name)
     return frozenset(branches)
