@@ -7,6 +7,7 @@ import json
 import pathlib
 import re
 import sys
+from typing import NamedTuple
 from urllib.parse import quote
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
@@ -117,26 +118,54 @@ def reuse_pr(lane, repo, pr, link):
     return url
 
 
-def landing_pr(lane, remote, base, branch, head):
+class LocalRemote(NamedTuple):
+    repo: None = None
+
+
+class MissingPR(NamedTuple):
+    repo: str
+
+
+class OpenPR(NamedTuple):
+    repo: str
+    url: str
+    head: str
+    body: str
+
+
+class MergedPR(NamedTuple):
+    repo: str
+    url: str
+    commit: str
+
+
+def landing_pr(lane, remote, base, branch, head) -> LocalRemote | MissingPR | OpenPR | MergedPR:
+    """Observe the PR without authorizing publication. Only an open PR may lag the lane head."""
     remote_url = verified_remote_url(lane, remote)
     repo = github_repo(remote_url)
     if not repo:
         if remote_url.startswith(("/", "./", "../", "file://")):
-            return None, None
+            return LocalRemote()
         raise LanePRError(f"cannot verify the PR host for {remote}; use a canonical GitHub URL or a local file remote")
     if not branch or branch == base:
         raise LanePRError(f"check out the PR branch, not {base} or detached HEAD")
     prs = prs_for_branch(lane, repo, branch)
-    pr = next((item for item in prs if item["state"] == "OPEN"), None)
     if not prs:
-        return repo, None
+        return MissingPR(repo)
     if len(prs) > 1:
         raise LanePRError(f"multiple PRs in {repo} for {branch} into {base}; refusing to choose one")
-    if not pr:
-        pr = next((item for item in prs if item["state"] == "MERGED" and item["headRefOid"] == head), None)
-    if not pr or pr["isDraft"] or pr["baseRefName"] != base:
+    pr = prs[0]
+    merged = pr["state"] == "MERGED" and pr["headRefOid"] == head
+    if not (merged or pr["state"] == "OPEN") or pr["isDraft"] or pr["baseRefName"] != base:
         raise LanePRError(f"no regular PR in {repo} for {branch} into {base}; open or reclaim the issue PR")
-    return repo, pr
+    url = pr["url"]
+    if not issue_claims.PULL_REQUEST_LINE.fullmatch(f"{issue_claims.PULL_REQUEST_LABEL} {url}"):
+        raise LanePRError(f"GitHub returned {url!r}, which is not a pull request URL")
+    require_pr_in_repo(url, repo)
+    if merged:
+        commit = (pr.get("mergeCommit") or {}).get("oid", head)
+        return MergedPR(repo, url, commit)
+    return OpenPR(repo, url, pr["headRefOid"], pr["body"])
 
 
 def verified_remote_url(lane, remote):
@@ -177,7 +206,7 @@ def github_default_branch(lane, repo):
 
 
 def active_pr_claim(lane, pr):
-    for line in pr["body"].splitlines():
+    for line in pr.body.splitlines():
         match = re.fullmatch(r"Tracks ([\w.-]+/[\w.-]+)#(\d+)\.", line)
         if not match:
             continue
@@ -186,7 +215,7 @@ def active_pr_claim(lane, pr):
             github(lane, f"github.com/{repo}", "issue", "view", number, "--json", "state,labels,comments")
         )
         labels = {label["name"] for label in issue["labels"]}
-        claim_id = issue_claim_id(f"{repo}#{number}", issue, pr["url"])
+        claim_id = issue_claim_id(f"{repo}#{number}", issue, pr.url)
         if issue["state"] == "OPEN" and "in-progress" in labels and claim_id:
             return f"{repo}#{number}", "hotfix" in labels, claim_id
     return None

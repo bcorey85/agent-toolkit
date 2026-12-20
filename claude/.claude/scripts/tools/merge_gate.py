@@ -67,6 +67,7 @@ import pathlib
 import re
 import shlex
 import sys
+from functools import partial
 from typing import NamedTuple
 
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
@@ -681,33 +682,34 @@ def print_stop(stop, lane, main, args):
 
 @contextlib.contextmanager
 def hold_gate_lock():
-    """Hold the merge gate's lock, turning a timeout into a LandError."""
+    """Check for a pause under lock on every publication attempt, including retries."""
     try:
         with merge_gate_state.hold_lock():
+            stop_if_paused()
             yield
     except file_lock.LockTimeoutError as error:
         raise land_lane.LandError(str(error)) from error
 
 
-def finish_landing(landed, main, args):
-    """Print the landing and sync the main checkout; record direct pushes here and return the exit code."""
+def finish_landing(landed, main, args, record_merge):
+    """Direct pushes become revertible only after the CI watch, even when the finish lock times out."""
     landing = land_lane.landing_summary(landed, args.remote, args.base)
-    sync_status = "main checkout sync failed"
-    try:
-        with merge_gate_state.hold_lock():
-            if not landed.pr:
-                merge_gate_state.record_merge(landed.commit, args.base, main)
-            say(landing)
-            sync_code = land_lane.sync_main_after_landing(str(main), args.remote, args.base, landed, say)
-    except file_lock.LockTimeoutError as error:
+    with contextlib.ExitStack() as stack:
+        lock_error = None
+        try:
+            stack.enter_context(merge_gate_state.hold_lock())
+        except file_lock.LockTimeoutError as error:
+            lock_error = error
         if not landed.pr:
-            merge_gate_state.record_merge(landed.commit, args.base, main)
+            record_merge(landed.commit)
         say(landing)
-        say(str(error))
-        sync_code = 1
-        sync_status = "main checkout sync did not run"
-    if sync_code == 0:
-        return EXIT_LANDED
+        if lock_error:
+            say(str(lock_error))
+            sync_status = "main checkout sync did not run"
+        elif land_lane.sync_main_after_landing(str(main), args.remote, args.base, landed, say) == 0:
+            return EXIT_LANDED
+        else:
+            sync_status = "main checkout sync failed"
     git = ["git", "-C", str(main)]
     fetch = shlex.join([*git, "fetch"])
     merge = shlex.join([*git, *land_lane.MAIN_MERGE])
@@ -743,25 +745,23 @@ def land_with_checks(lane, args):
         gate_checkout = trusted_gate_checkout()
         lane, main = lane_top_and_main(lane)
         land_lane.stop_on_dirty_lane(lane)
+        record_merge = partial(merge_gate_state.record_merge, base=args.base, main=main)
         state = land_lane.read_lane_state(lane)
-        resumed = land_lane.resume_pr_landing(lane, main, args.remote, args.base, state)
-        if resumed is not None:
-            return finish_landing(resumed, main, args)
+        attempt = land_lane.LandingAttempt(lane, str(main), args.remote, args.base)
+        target = attempt.start(state)
+        if isinstance(target, land_lane.LandedPass):
+            return finish_landing(target, main, args, record_merge)
         pull_lane(lane)
         credited_head = land_lane.land_git_text(lane, "rev-parse", "HEAD")
         credit = read_branch_credit(lane)
         checks = static_checks(credit, credited_head, gate_checkout)
         test_source = land_lane.test_source_for(args.local_tests)
         landed = land_lane.land(
-            lane,
-            str(main),
-            args.remote,
-            args.base,
+            *attempt,
             check_pass=checks,
-            before_push=stop_if_paused,
             push_guard=hold_gate_lock,
             test_source=test_source,
-            on_pr_publish=lambda commit: merge_gate_state.record_merge(commit, args.base, main),
+            on_pr_publish=record_merge,
             suite_command=args.suite,
         )
     except NothingToLandError as nothing:
@@ -769,7 +769,7 @@ def land_with_checks(lane, args):
         return EXIT_LANDED
     except land_lane.LandError as stop:
         return print_stop(stop, lane, main, args)
-    return finish_landing(landed, main, args)
+    return finish_landing(landed, main, args, record_merge)
 
 
 def main(argv):
