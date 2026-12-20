@@ -94,8 +94,10 @@ def typed_launches(mapped):
 def newest_launch(transcript, eligible=lambda launch: True):
     """Compare only the first eligible launch in each newest-first stream. Skill wins ties."""
     with transcript_lines.mapped_file(transcript) as mapped:
-        skill = next(filter(eligible, skill_launches(mapped)), None)
-        typed = next(filter(eligible, typed_launches(mapped)), None)
+        eligible_skill_launches = filter(eligible, skill_launches(mapped))
+        eligible_typed_launches = filter(eligible, typed_launches(mapped))
+        skill = next(eligible_skill_launches, None)
+        typed = next(eligible_typed_launches, None)
     candidates = (launch for launch in (skill, typed) if launch is not None)
     return max(candidates, key=lambda launch: launch.end, default=None)
 

@@ -17,24 +17,26 @@ not this repo's; a launch with no notes span writes nothing.
 
 Run from the repo root before the phase's coder dispatch. Refuses when another live session holds the checkout
 (session_registry.checkout_holder_refusal; linked worktrees are their own checkouts). Writes
-<git dir>/code-phase/start.json, once per call:
+`<git dir>/code-phase/start.json` only for a fresh snapshot or to backfill a missing run id or newly supplied plan:
 {"head": <sha>, "dirty": {<path>: <sha-256 of its bytes, or null when gone>}, "run_id": <hex>
+[, "plan": <canonical plan path>] [, "launch": {"session_id": <id>, "end": <transcript offset>}]
 [, "plan_done": {<plan path>: [done phase numbers]}]}.
-`dirty` lists every file dirty or untracked at the run start; `run_id` names the run; `plan_done` is present only
-when docs/plans is git-ignored.
-The record is of the run's start, not of each phase: `--new-run` replaces it. Without the flag an existing record
-whose head is the current HEAD is kept, so the files an earlier phase of the run left dirty stay the run's own. A
-missing record, or one for another HEAD, is replaced either way. Prints the HEAD sha, except under --resume (below).
-`--resume` is for a run that went on after a stop, where the user may have committed the phase since: when the
-kept record's head is an ancestor of HEAD, the record is kept and its head is printed as the phase base. When a
-commit since that head ticked
-a phase in the `## Phase Status` of a `.md` file (done at HEAD, not done at the kept head), the phase was finished: a
-stderr line names the file and the phase number, a new record is written at HEAD, and HEAD is printed. Only the
-branch's own commits count (lib/merge_free_base.py leaves out what a merge brought in; on a notes page on which a
-merged-in parent conflicts with the base folded so far, a tick from an earlier parent can
-count). A changed file whose Phase Status does not parse is named on stderr with its line and the expected form, and
-the record is kept. With no record, or a head that is not an ancestor, it prints HEAD as without the flag and says
-so on stderr. `--resume` also writes
+`dirty` lists files dirty or untracked at snapshot time; `plan_done` is present only when docs/plans is git-ignored.
+`--new-run` or a stale resume takes a fresh snapshot at HEAD and starts a new run id. A saved start record is
+stale on resume if both plan paths are known and differ, or if a fresh launch exists and the record has no launch
+stamp, an older stamp, or a stamp from another session. Otherwise a saved run id survives even when the snapshot
+is replaced.
+An eligible snapshot at the same HEAD is kept, so files an earlier phase left dirty stay the run's own. Otherwise
+HEAD is printed and a fresh snapshot is written, except when `--resume` can keep an ancestor snapshot with no
+phase tick since it. A tick (newly done in `## Phase Status` since the saved head or ignored-plan status) is
+reported on stderr with its `.md` file and phase number. It selects a fresh snapshot unless the same-HEAD fallback
+keeps the prior one. The committed-tick check normally folds merged-in changes into the base (lib/merge_free_base.py)
+so they do not count. If the fold fails, the check warns and compares against the saved head instead, so merged-in
+ticks can count. On a notes page where a merged-in parent conflicts with the folded base, a tick from an earlier
+parent can count.
+A Phase Status parse error reports the file, line and expected form and suppresses ticks from that source.
+With no saved snapshot or a non-ancestor head, `--resume` reports the fallback to HEAD on stderr.
+`--resume` also writes
 <run folder>/resume.json (resume_review_gate.record_resume), which the code-fork's stop.md Write reads; a start
 without `--resume` removes it.
 `--new-run` and `--resume` first check the lane file of the worktree they run in (lib/lane_entries.py): when the
@@ -45,10 +47,10 @@ names. No lane file, an empty `reports_to`, a name that fits a live auto-named s
 Before anything is moved, `--resume` exits non-zero when this repo's run folder holds no stop.md and no stop.prev.md
 newer than the session's last relayed stop (lib/code_stop_record.py), and that stop is in another run folder: it
 names both and the stop's recorded `To go on:` line (`/code resume <repo top>` for a finished stop).
-`--resume` also exits 3 (REPEAT_STOP_EXIT), before anything is moved or written, when stop.md carries a `Repeat stop:`
-line and nothing changed since the last resume record (same HEAD, same full work tree, and no feedback added to
-run-notes.txt, or the same feedback as that resume got): it prints stop.md, leaves it in place, and the run ends with
-that stop. A record that lacks the fields for this check, or a read error, lets the resume go on.
+`--resume` checks for staleness before the repeat-stop check; a stale resume skips it. Otherwise, before anything
+is moved or written, it exits 3 (REPEAT_STOP_EXIT) when stop.md carries a `Repeat stop:` line and nothing changed
+since the last resume record (same HEAD, same full work tree, and no new feedback in run-notes.txt or the same
+feedback as that resume got). It prints stop.md and leaves it in place. Missing fields or a read error let it go on.
 An existing <git dir>/code-phase/stop.md is renamed to stop.prev.md first (review-stop.md stays: review_launch
 moves it), and an existing handoff.txt to handoff.prev.txt, so a review start never reads an earlier phase's
 hand-off as this phase's; loop-dir goes to loop-dir.prev, so a wait never returns an earlier phase's packet before
