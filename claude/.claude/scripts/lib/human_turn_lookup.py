@@ -16,7 +16,7 @@ from typing import NamedTuple
 import cut_off_turn
 import user_prompts
 from script_utils import transcript_record
-from session_registry import live_session_rows, projects_dir, row_for_session_id, session_transcripts, sessions_dir
+from session_registry import LiveRegistry, non_empty_text, projects_dir, session_transcripts, sessions_dir
 from transcript_time import epoch_of_timestamp
 
 HUMAN_ORIGIN = {"kind": "human"}
@@ -43,15 +43,17 @@ class RelayingSession(NamedTuple):
 def relaying_row(word):
     """The RelayingSession that `word` names: the live row whose session id is `word`, else the one live row named
     `word`. Raises HumanTurnRefusedError for a row with no name, for none, or for several rows of one name."""
-    id_row = row_for_session_id(word)
+    registry = LiveRegistry.load()
+    id_row = registry.row_for_id(word)
     if id_row is not None:
-        name = id_row.get("name")
-        if not isinstance(name, str) or not name:
+        name = non_empty_text(id_row.get("name"))
+        if not name:
             raise HumanTurnRefusedError(
                 f"the live row of session id {word} holds no name; name the session, then relay"
             )
         return RelayingSession(word, name)
-    matches = [row for row in live_session_rows() if row.get("name") == word]
+
+    matches = registry.rows_for_name(word)
     if not matches:
         raise HumanTurnRefusedError(f"no live session has the id or the name {word!r} in {sessions_dir()}")
     if len(matches) > 1:
@@ -59,8 +61,8 @@ def relaying_row(word):
             f"{len(matches)} live sessions are named {word!r} in {sessions_dir()}; relay "
             "by the session id of one of them instead: --relayed-by <sessionId>"
         )
-    session_id = matches[0].get("sessionId")
-    if not isinstance(session_id, str) or not session_id:
+    session_id = non_empty_text(matches[0].get("sessionId"))
+    if not session_id:
         raise HumanTurnRefusedError(f"the registry row of {word!r} holds no sessionId")
     return RelayingSession(session_id, word)
 
@@ -71,9 +73,9 @@ def transcript_of_session(session_id):
     if not found:
         raise HumanTurnRefusedError(f"no transcript {session_id}.jsonl under {projects_dir()}")
     if len(found) > 1:
+        listed = ", ".join(str(transcript) for transcript in found)
         raise HumanTurnRefusedError(
-            f"{len(found)} transcripts named {session_id}.jsonl under {projects_dir()}: "
-            f"{', '.join(str(transcript) for transcript in found)}"
+            f"{len(found)} transcripts named {session_id}.jsonl under {projects_dir()}: {listed}"
         )
     return found[0]
 
@@ -85,27 +87,9 @@ def human_text(row):
     if row.get("origin") != HUMAN_ORIGIN:
         return None
     prompt = user_prompts.prompt_text(row)
-    if prompt is None:
-        return None
-    if cut_off_turn.is_own_prompt_text(prompt):
+    if prompt is None or cut_off_turn.is_own_prompt_text(prompt):
         return None
     return user_prompts.user_words(prompt)
-
-
-def human_turns(transcript):
-    """(HumanTurn, text) of each real user turn in `transcript`, in file order. A line that is not JSON, or a user
-    turn with no readable timestamp, is not a turn. Raises HumanTurnRefusedError when the file cannot be read."""
-    turns = []
-    try:
-        # A byte that is not UTF-8 is replaced: it can only spoil its own line, never hide a turn on another.
-        with open(transcript, encoding="utf-8", errors="replace") as handle:
-            for line in handle:
-                turn = human_turn_of_line(line)
-                if turn is not None:
-                    turns.append(turn)
-    except OSError as error:
-        raise HumanTurnRefusedError(f"cannot read the transcript {transcript}: {error}") from error
-    return turns
 
 
 def human_turn_of_line(line):
@@ -124,6 +108,17 @@ def human_turn_of_line(line):
     except (AttributeError, ValueError):
         return None
     return HumanTurn(timestamp, epoch), text
+
+
+def human_turns(transcript):
+    """(HumanTurn, text) of each real user turn in `transcript`, in file order. A line that is not JSON, or a user
+    turn with no readable timestamp, is not a turn. Raises HumanTurnRefusedError when the file cannot be read."""
+    try:
+        # A byte that is not UTF-8 is replaced: it can only spoil its own line, never hide a turn on another.
+        with open(transcript, encoding="utf-8", errors="replace") as handle:
+            return [turn for line in handle if (turn := human_turn_of_line(line)) is not None]
+    except OSError as error:
+        raise HumanTurnRefusedError(f"cannot read the transcript {transcript}: {error}") from error
 
 
 def verified_human_turn(word, after_epoch):

@@ -4,20 +4,13 @@ In order: the Makefile `check` target (`make check`), the package.json `check` s
 manager), then the repo's lint, type check and tests, built from what gate_commands.py already reads:
 a package's lint and type-check scripts, ruff, and the repo's own test command (the Makefile `test` target, else the
 package.json `test` script). Only a repo that names no test command gets a guessed runner: its vitest or jest
-dependency, Django's `manage.py test` or pytest. The steps of one part join with `&&`. With changed paths, only the
-part whose path kind a changed path has runs (the package part owns JS/TS/CSS paths and package.json, the Python part
-.py and Python config paths; an HTML or JSON file counts as both), and a kind with no part runs none; a notes path
-(as defined by `notes_paths.py`) is skipped; any other changed path of neither
-kind (other Markdown, an ordinary `.txt` file under docs/, such as `docs/results.txt`), no changed paths, or notes
-paths only runs every part.
-Any other changed path under a folder that holds its own package.json (a `frontend/` package: its locale JSON, lock
-file, tsconfig or HTML) belongs to the package part alone, unless it is a Python path. A repo whose root has no
-package.json steps gets that package part from each such changed folder, in sorted order: its lint script (else
-eslint), type-check script (else tsc with a tsconfig) and tests (its `test` script, else the runner its dependencies
-name; none when the repo names a test command of its own), run with the folder's own lock file's manager, else the
-root's. An npm package's binary in a subfolder runs as `(cd <folder> && npm exec -- <tool>)`. A notes path, a Python
-path and a docs path that is not package source select no folder.
-Several parts run each on its own (lib/check_parts.py) and the run fails when any failed.
+dependency, Django's `manage.py test` or pytest. The steps of one part join with `&&`. With changed paths, one pass
+(`classify_changed_paths`) classifies each non-notes path into touched part kinds and nested package step folders:
+a path under a nested package folder (not Python or notes) belongs to the package part alone (and selects that folder's
+steps unless it is a non-package doc path), a shared HTML/JSON path belongs to both package and Python parts, a package
+or Python path belongs to its own part, and any other path (or no changed paths, or notes paths only) runs every part.
+A repo whose root has no package.json steps gets that package part from each selected nested package folder in sorted
+order. Several parts run each on its own (lib/check_parts.py) and the run fails when any failed.
 None when the repo's files give no command."""
 
 import json
@@ -25,15 +18,16 @@ import pathlib
 import shlex
 import sys
 from collections import namedtuple
+from typing import NamedTuple
 
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "code")]
 
+import django_manage
 import gate_commands
 import makefile_text
 import notes_paths
 import pytest_config
-import script_utils
 import source_paths
 from check_parts import join_parts
 
@@ -44,6 +38,14 @@ TESTS_PART = "tests"
 CheckPart = namedtuple("CheckPart", ["name", "commands"])
 CHECK_TARGET = "check"
 TEST_TARGET = "test"
+
+
+class ChangeScope(NamedTuple):
+    """What one pass over `changed_paths` finds: the part kinds touched (None means every part) and the sorted
+    nested package folders (ending in `/`) with non-doc package changes."""
+
+    part_kinds: frozenset | None
+    step_package_folders: tuple
 
 
 def read_package_json(package_dir):
@@ -59,35 +61,19 @@ def read_package_json(package_dir):
     return package if isinstance(package, dict) else {}
 
 
-def makefile_target_command(repo_dir, target):
+def repo_target_command(repo_dir, target, *, use_run=False):
+    """`make <target>`, else the root package.json `<target>` script run with the package manager, else None."""
     makefile = makefile_text.load_makefile(repo_dir)
-    if makefile is None or not makefile.has_rule(target):
-        return None
-    return f"make {target}"
+    if makefile is not None and makefile.has_rule(target):
+        return f"make {target}"
 
-
-def package_check_command(repo_dir):
     scripts = read_package_json(repo_dir).get("scripts", {})
-    if CHECK_TARGET not in scripts:
+    if target not in scripts:
         return None
 
     program = gate_commands.package_manager(repo_dir)
-    return f"{program} run {CHECK_TARGET}"
-
-
-def own_test_command(repo_dir):
-    """The test command the repo names itself: `make test` for a Makefile `test` target, else the package.json `test`
-    script run with the package manager. None when it names neither."""
-    make_test = makefile_target_command(repo_dir, TEST_TARGET)
-    if make_test:
-        return make_test
-
-    scripts = read_package_json(repo_dir).get("scripts", {})
-    if TEST_TARGET not in scripts:
-        return None
-
-    program = gate_commands.package_manager(repo_dir)
-    return f"{program} {TEST_TARGET}"
+    action = f"run {target}" if use_run else target
+    return f"{program} {action}"
 
 
 def package_steps(package_dir, package_rel, program, guesses_tests):
@@ -128,36 +114,24 @@ def package_steps(package_dir, package_rel, program, guesses_tests):
     return [*steps, runner_step]
 
 
-def package_part_commands(repo_dir, guesses_tests):
-    """The lint, type check and, when `guesses_tests`, the test runner its dependencies name, of the repo's root
-    package, in that order."""
-    program = gate_commands.package_manager(repo_dir)
-    return package_steps(repo_dir, "", program, guesses_tests)
-
-
-def nested_package_part_commands(repo_dir, package_folders, guesses_tests):
-    """The steps of each folder in `package_folders` (each ending in `/`), in sorted folder order, as package_steps
-    gives them for a package in a subfolder."""
+def resolved_package_commands(repo_dir, step_folders, guesses_tests):
+    """The root package's steps, else the steps of each selected nested package folder in sorted order."""
+    root_steps = package_steps(repo_dir, "", gate_commands.package_manager(repo_dir), guesses_tests)
+    if root_steps:
+        return root_steps
     commands = []
-    for folder in sorted(package_folders):
+    for folder in step_folders:
         package_dir = repo_dir / folder
         program = gate_commands.nested_package_manager(repo_dir, package_dir)
-        package_rel = folder.rstrip("/")
-        commands.extend(package_steps(package_dir, package_rel, program, guesses_tests))
+        commands.extend(package_steps(package_dir, folder.rstrip("/"), program, guesses_tests))
     return commands
 
 
-wrapper_shell = gate_commands.wrapper_shell
-manage_py_words = gate_commands.manage_py_words
-
-
-def _discovered_manage_words(repo_dir, runner):
-    if gate_commands.is_python_manage_script(repo_dir / "manage.py"):
-        return manage_py_words(repo_dir, runner, "manage.py")
-    subfolders = gate_commands.subfolder_python_manage_scripts(repo_dir)
-    if len(subfolders) == 1:
-        return manage_py_words(repo_dir, runner, subfolders[0])
-    return manage_py_words(repo_dir, runner, "manage.py")
+def _discovered_manage_script(repo_dir):
+    if django_manage.is_python_manage_script(repo_dir / "manage.py"):
+        return "manage.py"
+    subfolders = django_manage.subfolder_python_manage_scripts(repo_dir)
+    return subfolders[0] if len(subfolders) == 1 else "manage.py"
 
 
 def python_part_commands(repo_dir, guesses_tests, env=None):
@@ -182,7 +156,8 @@ def python_part_commands(repo_dir, guesses_tests, env=None):
         return commands
 
     if runs_django:
-        manage_words = _discovered_manage_words(repo_dir, runner)
+        manage_script = _discovered_manage_script(repo_dir)
+        manage_words = django_manage.manage_py_words(repo_dir, runner, manage_script)
         if manage_words is not None:
             commands.append(shlex.join([*manage_words, "test", "--noinput"]))
     else:
@@ -190,75 +165,60 @@ def python_part_commands(repo_dir, guesses_tests, env=None):
     return commands
 
 
-def nested_package_folders(repo_dir, changed_paths):
-    """The nearest folder, ending in `/`, above each changed path that holds a package.json. Not the repo root."""
-    folders = set()
-    for path in changed_paths:
-        package_dir = gate_commands.nearest_directory_with(repo_dir, path, "package.json")
-        if package_dir in (None, repo_dir):
-            continue
-        folders.add(f"{package_dir.relative_to(repo_dir)}/")
-    return folders
+def _classify_path(repo_dir, path):
+    """(part kinds touched by `path`, nested package folder for step discovery or None).
+    Returns None for part kinds when `path` widens the check to every part."""
+    if source_paths.is_python_path(path):
+        return (PYTHON_PART,), None
+    package_dir = gate_commands.nearest_directory_with(repo_dir, path, "package.json")
+    if package_dir not in (None, repo_dir):
+        selects_steps = not source_paths.is_doc_path(path) or source_paths.is_package_path(path)
+        folder = f"{package_dir.relative_to(repo_dir)}/" if selects_steps else None
+        return (PACKAGE_PART,), folder
+    if source_paths.is_shared_path(path):
+        return (PACKAGE_PART, PYTHON_PART), None
+    if source_paths.is_package_path(path):
+        return (PACKAGE_PART,), None
+    return None, None
 
 
-def parts_to_run(parts, changed_paths, declared_notes=(), package_folders=()):
-    """The CheckParts a change touches. A path under one of `package_folders` that is not a notes or Python path
-    counts as the package part alone. A shared path (a template or a JSON file, read by both kinds of code) counts as
-    both kinds. A notes path (as defined by `notes_paths.is_notes_path`) is skipped. A path of neither kind
-    (root config, lock file, CI, or a text file under docs/ that is not a notes path), no changed path, or a
-    change of notes paths only runs every part. A change of source kinds that match no existing part runs none of
-    them."""
+def classify_changed_paths(repo_dir, changed_paths):
+    """Classify each non-notes changed path once into touched part kinds and nested package step folders."""
     if not changed_paths:
-        return parts
+        return ChangeScope(None, ())
 
+    declared_notes = notes_paths.reported_notes_list(repo_dir, "check-discovery")
     kinds = set()
+    step_folders = set()
+    widens_to_all = False
     for path in changed_paths:
         if notes_paths.is_notes_path(path, declared_notes):
             continue
-        in_package_folder = any(script_utils.path_is_under(path, folder) for folder in package_folders)
-        if in_package_folder and not source_paths.is_python_path(path):
-            kinds.add(PACKAGE_PART)
-        elif source_paths.is_shared_path(path):
-            kinds.update((PACKAGE_PART, PYTHON_PART))
-        elif source_paths.is_package_path(path):
-            kinds.add(PACKAGE_PART)
-        elif source_paths.is_python_path(path):
-            kinds.add(PYTHON_PART)
+        path_kinds, folder = _classify_path(repo_dir, path)
+        if folder is not None:
+            step_folders.add(folder)
+        if path_kinds is None:
+            widens_to_all = True
         else:
-            return parts
+            kinds.update(path_kinds)
 
-    if not kinds:
-        return parts
-    return [part for part in parts if part.name in kinds]
+    part_kinds = None if (widens_to_all or not kinds) else frozenset(kinds)
+    return ChangeScope(part_kinds, tuple(sorted(step_folders)))
 
 
 def discovered_parts(repo_dir, changed_paths=None):
     """The CheckParts for the parts `changed_paths` touch (every part when None or empty). The repo's own test command
-    is a part of its own, run after the others, even when no guessed part is touched. A root package with no steps
-    gives the package part from the nested package folders that a changed path lies in, unless it is a notes path, a
-    Python path or a docs path that is not package source."""
-    own_tests = own_test_command(repo_dir)
+    is a part of its own, run after the others, even when no guessed part is touched."""
+    own_tests = repo_target_command(repo_dir, TEST_TARGET)
     guesses_tests = own_tests is None
-    declared_notes = notes_paths.reported_notes_list(repo_dir, "check-discovery") if changed_paths else ()
-    code_paths = [
-        path
-        for path in changed_paths or ()
-        if not notes_paths.is_notes_path(path, declared_notes) and not source_paths.is_python_path(path)
-    ]
-    package_folders = nested_package_folders(repo_dir, code_paths)
-    package_commands = package_part_commands(repo_dir, guesses_tests)
-    if not package_commands:
-        step_source_paths = [
-            path for path in code_paths if not source_paths.is_doc_path(path) or source_paths.is_package_path(path)
-        ]
-        step_package_folders = nested_package_folders(repo_dir, step_source_paths)
-        package_commands = nested_package_part_commands(repo_dir, step_package_folders, guesses_tests)
-    parts = [
-        CheckPart(PACKAGE_PART, package_commands),
+    scope = classify_changed_paths(repo_dir, changed_paths)
+    candidates = [
+        CheckPart(PACKAGE_PART, resolved_package_commands(repo_dir, scope.step_package_folders, guesses_tests)),
         CheckPart(PYTHON_PART, python_part_commands(repo_dir, guesses_tests)),
     ]
-    parts = [part for part in parts if part.commands]
-    parts = parts_to_run(parts, changed_paths, declared_notes, package_folders)
+    parts = [
+        part for part in candidates if part.commands and (scope.part_kinds is None or part.name in scope.part_kinds)
+    ]
     if own_tests:
         parts.append(CheckPart(TESTS_PART, [own_tests]))
     return parts
@@ -266,10 +226,7 @@ def discovered_parts(repo_dir, changed_paths=None):
 
 def part_commands_check(repo_dir, changed_paths=None, left_out_steps=()):
     """The discovered parts' commands, joined by join_parts, with each part's steps in `left_out_steps` taken out of
-    that part first. A part left with no step is dropped; None when no part is left. A change that touches no guessed
-    part, in a repo that names no test command of its own, gives None too. When the repo's suite does not run in CI
-    and no Expected red step is left out, full_check.py reads that as `not run (the change touches no part of the
-    discovered check)`, not as a repo with no check."""
+    that part first. A part left with no step is dropped; None when no part is left."""
     kept = []
     for part in discovered_parts(repo_dir, changed_paths):
         commands = [command for command in part.commands if command not in left_out_steps]
@@ -284,7 +241,7 @@ def discovered_check_steps(repo, changed_paths=None):
     """The steps of the discovered parts, in run order; empty when a Makefile or package `check` target runs as one
     command."""
     repo_dir = pathlib.Path(repo)
-    if makefile_target_command(repo_dir, CHECK_TARGET) or package_check_command(repo_dir):
+    if repo_target_command(repo_dir, CHECK_TARGET, use_run=True):
         return []
     return [command for part in discovered_parts(repo_dir, changed_paths) for command in part.commands]
 
@@ -294,5 +251,5 @@ def discovered_check_command(repo, changed_paths=None, left_out_steps=()):
     guessed parts to the ones the change touches; the Makefile and package `check` targets run as they are.
     `left_out_steps` are taken out of each guessed part."""
     repo_dir = pathlib.Path(repo)
-    make_check = makefile_target_command(repo_dir, CHECK_TARGET)
-    return make_check or package_check_command(repo_dir) or part_commands_check(repo_dir, changed_paths, left_out_steps)
+    explicit = repo_target_command(repo_dir, CHECK_TARGET, use_run=True)
+    return explicit or part_commands_check(repo_dir, changed_paths, left_out_steps)
