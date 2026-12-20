@@ -32,10 +32,11 @@ import script_utils
 # A `path/to/file.ext` or a repo-root `file.ext` in backticks, with an optional :line or :start-end suffix inside the
 # ticks. Prose holds many bare names that name no file (`os.path`, `row.ts`), so most readers take a bare name only from
 # a `**File**:` entry or when the repo holds it (named_paths). The one reader that takes every backticked name is
-# expected_red.section_paths (own-path exclusion).
-PATH_IN_BACKTICKS = re.compile(
-    rf"`([{script_utils.PATH_CHARS}]+(?:/[{script_utils.PATH_CHARS}\[\]()]+)*\.\w+)(?::\d+(?:-\d+)?)?`"
-)
+# expected_red.section_paths (own-path exclusion). A folder is one or more such segments ending in `/` in backticks
+# (`docs/research/`, `src/`); the two patterns are disjoint, since a path ends in `.ext` and a folder in `/`.
+PATH_SEGMENT = rf"[{script_utils.PATH_CHARS}]+"
+PATH_IN_BACKTICKS = re.compile(rf"`({PATH_SEGMENT}(?:/[{script_utils.PATH_CHARS}\[\]()]+)*\.\w+)(?::\d+(?:-\d+)?)?`")
+FOLDER_IN_BACKTICKS = re.compile(rf"`((?:{PATH_SEGMENT}/)+)`")
 FILE_ENTRY = re.compile(r"^\s*(?:[-*]\s+)?\*\*Files?\*\*:?")
 TOP_LEVEL_BULLET = re.compile(r"^[-*]\s+")
 PHASE_ID = r"(?=[A-Za-z0-9.-]*\d)[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*"
@@ -175,6 +176,16 @@ def named_paths(text, repo_dir):
     return paths
 
 
+def named_folders(text):
+    """The folders the text names in backticks (`docs/research/`), in order, once each."""
+    folders = []
+    for match in FOLDER_IN_BACKTICKS.finditer(text):
+        folder = match.group(1)
+        if folder not in folders:
+            folders.append(folder)
+    return folders
+
+
 def file_entry_paths(plan_lines, section):
     """The paths a section's Changes Required entries name: every backticked path on a `**File**:` or `**Files**:`
     line, and the first one of each top-level bullet in the list under a `**Files**:` line that names none. A
@@ -222,6 +233,21 @@ def required_structure(plan_lines):
     return {"files": sorted(files), "deviations": deviations}
 
 
+def phase_status_rows(lines):
+    """Yield (line index, match) for unfenced Phase Status checkbox candidates at the start of a line.
+    Keep duplicates and use None for malformed candidates."""
+    fenced = script_utils.fenced_line_indexes(lines)
+    in_status = False
+    for index, line in enumerate(lines):
+        if index in fenced:
+            continue
+        heading = script_utils.MARKDOWN_HEADING.match(line)
+        if heading:
+            in_status = heading.group(2).strip() == "Phase Status"
+        elif in_status and STATUS_ITEM_START.match(line):
+            yield index, PHASE_STATUS_LINE.match(line)
+
+
 def phase_status_entries(lines, closing_skill):
     """The `- [ ] Phase <id>: <title>` lines under the `Phase Status` heading, in file order, and the failures for a
     list line that does not parse or an id listed twice. `closing_skill(title)` names the skill a closing phase runs,
@@ -230,29 +256,17 @@ def phase_status_entries(lines, closing_skill):
     and "movedTo" is the ticket key its `moved to <KEY>` names, or None; a moved phase is not "done". "open" is True
     for a phase that is neither done nor moved: the phases a run can still start. A `[-]` line with no
     `moved to <KEY>` is a failure and still returns its entry."""
-    fenced = script_utils.fenced_line_indexes(lines)
     entries = []
     failures = []
     first_lines = {}
-    in_status = False
 
-    for index, line in enumerate(lines):
-        if index in fenced:
-            continue
-        heading = script_utils.MARKDOWN_HEADING.match(line)
-        if heading:
-            in_status = heading.group(2).strip() == "Phase Status"
-            continue
-        if not in_status or not STATUS_ITEM_START.match(line):
-            continue
-
-        match = PHASE_STATUS_LINE.match(line)
+    for index, match in phase_status_rows(lines):
         if not match:
             failures.append(
                 {
                     "line": index + 1,
                     "kind": "unparsed-line",
-                    "detail": f"{line.strip()!r}. Rewrite it as "
+                    "detail": f"{lines[index].strip()!r}. Rewrite it as "
                     "`- [ ] Phase <id>: <title>`, or move it out of the section.",
                 }
             )

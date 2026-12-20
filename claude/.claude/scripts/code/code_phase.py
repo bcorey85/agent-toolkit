@@ -611,11 +611,8 @@ def advance(repo, agent_id, progress, phase_record, folder, deadline):
         print(f"{STILL_WORKING} The review runs. Run `{after_coder_command(agent_id)}` again.")
         return 0
     if progress["stage"] == STAGE_RESULT:
-        # A joined driver may have sent its output elsewhere, leaving an earlier phase's result in the file.
-        is_fresh = code_wait.result_is_from_last_driver(folder)
-        result = code_wait.review_result(folder) if is_fresh else None
+        result = code_wait.completed_review(repo, folder)
         if result is None:
-            code_wait.print_review_end(repo, started_here=is_fresh)
             print("STOP: the review driver left no result; the log lines above say why.")
             return 1
         if not route_result(result, folder / code_wait.REVIEW_RESULT_FILE):

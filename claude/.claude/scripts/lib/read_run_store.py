@@ -6,7 +6,7 @@ hashes, agent types (a worker's holds its custom title's bracket), labels, time 
 shown row ranges and
 the process id and start time of a print's Bash call, and no transcript text. `moments.jsonl`
 (`reader_moments`) holds quotes. `steering.json` and `steering-answers.json` (`steering_answers`) hold file paths and
-line numbers, and no transcript text. Standard library, `file_lock`, `script_utils` and `transcript_pages`."""
+line numbers, and no transcript text. Standard library, `file_lock`, `page_text` and `script_utils`."""
 
 import json
 import re
@@ -14,7 +14,7 @@ import uuid
 
 import file_lock
 import script_utils
-from transcript_pages import text_hash
+from page_text import text_hash
 
 RUN_ID_LENGTH = 12
 RUN_ID_PATTERN = re.compile(f"[0-9a-f]{{{RUN_ID_LENGTH}}}")

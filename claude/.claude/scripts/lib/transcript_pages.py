@@ -1,38 +1,85 @@
-"""transcript_pages.py: a transcript as text, and that text as pages. Pure: it reads no file and keeps no state.
-
-`render_transcript` turns the bytes of a transcript into one text stream and its pages (`Rendering`). Apart from image
-data, which prints as its media type and size, the rows of `LEFT_OUT_TRANSPORT_KINDS`, `LEFT_OUT_ATTACHMENTS` and
-silent hook successes (exit 0, nothing shown to the model), which print a header line only and are counted in
-`left_out` (the system prompt and tool schemas included), and the rows a caller leaves out of `shown_rows`, which
-print as one gap line per run, nothing a model saw or wrote is cut: a repeat of a block of 400 characters or more
-prints as a pointer that `Rendering.blocks` can print whole. `check_quote` is the one test of a reader's quote against
-a page body. Standard library, `api_error_stop`, `script_utils`, `steering_files`, `stored_result` and
-`transcript_lines`. It owns `escape_text`, `text_hash` and `utf8_size`."""
+"""Render selected transcript rows as paged text. Summarize base64 image data and retain repeated blocks for lookup."""
 
 import bisect
-import dataclasses
 import hashlib
 import json
 import re
 
 import agy_transcripts
-import api_error_stop
 import script_utils
 import steering_files
 import stored_result
-import transcript_lines
+from page_text import (
+    OPEN_WINDOW as OPEN_WINDOW,
+)
+from page_text import (
+    PAGE_BYTES as PAGE_BYTES,
+)
+from page_text import (
+    PAGE_CHARS as PAGE_CHARS,
+)
+from page_text import (
+    QUOTE_MIN_CHARS as QUOTE_MIN_CHARS,
+)
+from page_text import (
+    QUOTE_TAIL_CHARS as QUOTE_TAIL_CHARS,
+)
+from page_text import (
+    Rendering as Rendering,
+)
+from page_text import (
+    Window as Window,
+)
+from page_text import (
+    check_quote as check_quote,
+)
+from page_text import (
+    escape_text as escape_text,
+)
+from page_text import (
+    first_line,
+    image_note,
+    json_text,
+    walk_strings,
+)
+from page_text import (
+    page_spans as page_spans,
+)
+from page_text import (
+    plain_rendering as plain_rendering,
+)
+from page_text import (
+    ref_of as ref_of,
+)
+from page_text import (
+    scrub_base64_text as scrub_base64_text,
+)
+from page_text import (
+    text_hash as text_hash,
+)
+from page_text import (
+    utf8_size as utf8_size,
+)
+from transcript_rows import (
+    RowClock as RowClock,
+)
+from transcript_rows import (
+    TranscriptRow as TranscriptRow,
+)
+from transcript_rows import (
+    first_timestamp as first_timestamp,
+)
+from transcript_rows import (
+    is_silent_hook as is_silent_hook,
+)
+from transcript_rows import (
+    transcript_rows as transcript_rows,
+)
 
-UNSAFE_CHARACTER = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\ud800-\udfff]")
-PAGE_CHARS = 24000
-PAGE_BYTES = 27000
 REPEAT_MIN_CHARS = 400
 TRANSPORT_STRING_MIN = 60
 FULL_LENGTH_FIELDS = ("wireToolInputs", "planContent")
-QUOTE_MIN_CHARS = 30
-QUOTE_TAIL_CHARS = 2000
 PAGE_SLOT_WIDTH = 5
-FIRST_LINE_CAP = 200
-REF_LENGTH = 12
 
 TEXT_FIELD_KINDS = ("system", "queue-operation")
 PRINTING_TRANSPORT_KINDS = (
@@ -60,7 +107,6 @@ LEFT_OUT_TRANSPORT_KINDS = (
 )
 LEFT_OUT_ATTACHMENTS = ("prompt_snapshot", "deferred_tools_record")
 SILENT_HOOK_KIND = "silent hook_success"
-SILENT_HOOK_STDOUTS = ("", "{}")
 NO_ANCHOR_KIND = "no anchor near"
 HEADER_META_KEYS = ("type", "timestamp", "isSidechain", "isMeta", "isCompactSummary")
 UNSHOWN_META_KEYS = ("cwd", "version", "gitBranch", "userType", "entrypoint", "slug")
@@ -71,236 +117,8 @@ IDS_KIND = "ids"
 NON_TEXT_KIND = "non-text fields"
 DIGEST_PATH = re.compile(r"(?:hash|digest)(?:\[\d+\])*$", re.IGNORECASE)
 HEX_STRING = re.compile(r"[0-9a-fA-F]{32,}")
-BASE64_MIN_CHARS = 512
-BASE64_MIN_DISTINCT = 16
-DATA_URI_BASE64 = re.compile(r"data:([A-Za-z0-9.+/-]+);base64,([A-Za-z0-9+/_-]{512,}={0,2})")
-BASE64_BLOB = re.compile(r"(?<![A-Za-z0-9+/=_-])([A-Za-z0-9+/]{512,}={0,2})(?![A-Za-z0-9+/=_-])")
 CHUNK_JOIN_CHARS = 200000
 CHUNK_SEPARATOR = "\x00"
-ID_KEY = re.compile(r"id|uuid|signature|.*_id|.*_uuid|.*(Id|ID|Uuid|UUID)")
-
-
-def escape_text(text, undecodable=False):
-    """`text` with each control character other than newline and tab and each lone surrogate as `\\xNN` or `\\uNNNN`.
-    With `undecodable` (text decoded with surrogateescape), a surrogate from `\\udc80` to `\\udcff` is an undecodable
-    byte and prints as `\\xNN`. Nothing else changes."""
-    return UNSAFE_CHARACTER.sub(lambda match: _escaped_character(match, undecodable), text)
-
-
-def _escaped_character(match, undecodable):
-    code = ord(match.group())
-    if undecodable and 0xDC80 <= code <= 0xDCFF:
-        return f"\\x{code - 0xDC00:02x}"
-    if code >= 0xD800:
-        return f"\\u{code:04x}"
-    return f"\\x{code:02x}"
-
-
-def text_hash(text):
-    """The hex SHA-256 of the text, lone surrogates kept."""
-    return hashlib.sha256(text.encode("utf-8", errors="surrogatepass")).hexdigest()
-
-
-def utf8_size(text):
-    """The number of UTF-8 bytes of the text, lone surrogates kept."""
-    return len(text.encode("utf-8", errors="surrogatepass"))
-
-
-def ref_of(digest):
-    """The short name of a block or a row: the first characters of its hash."""
-    return digest[:REF_LENGTH]
-
-
-def page_spans(text):
-    """The (start, end) character offsets of each page of `text`. A page is at most PAGE_CHARS characters and PAGE_BYTES
-    UTF-8 bytes, cut after the last newline that fits, else at the limit. The spans join to the whole text."""
-    spans = []
-    start = 0
-    while start < len(text):
-        end = min(start + PAGE_CHARS, len(text))
-        encoded = text[start:end].encode("utf-8")
-        if len(encoded) > PAGE_BYTES:
-            end = start + len(encoded[:PAGE_BYTES].decode("utf-8", errors="ignore"))
-        if end < len(text):
-            newline = text.rfind("\n", start, end)
-            if newline >= start:
-                end = newline + 1
-        spans.append((start, end))
-        start = end
-    return spans
-
-
-def check_quote(body, quote):
-    """None when `quote` is an exact substring of the last QUOTE_TAIL_CHARS characters of the page `body`, of at least
-    QUOTE_MIN_CHARS characters (the whole body, less its final newline, when the body is shorter), else the reason it
-    is refused."""
-    if quote is None:
-        return "no quote given"
-    if len(body) < QUOTE_MIN_CHARS:
-        if quote in (body, body.removesuffix("\n")):
-            return None
-        return f"the page body is {len(body)} characters, so the quote must be the whole body"
-    if not quote:
-        return "no quote given"
-    if len(quote) < QUOTE_MIN_CHARS:
-        return f"the quote is {len(quote)} characters; at least {QUOTE_MIN_CHARS} are needed"
-    if quote not in body:
-        return "the quote is not an exact substring of the page body (headers and footers are not body)"
-    if quote not in body[-QUOTE_TAIL_CHARS:]:
-        return f"the quote must come from the last {QUOTE_TAIL_CHARS:,} characters of the page"
-    return None
-
-
-def _base64_note(media_type, data):
-    """How unprinted base64 data is described: its media type and decoded size."""
-    return f"{media_type or 'unknown media type'}, {len(data) * 3 // 4} bytes, not printed"
-
-
-def _looks_like_base64_blob(payload):
-    """Whether a long contiguous base64-alphabet string has the character mix of binary base64 rather than filler."""
-    if len(set(payload)) < BASE64_MIN_DISTINCT:
-        return False
-    has_upper = any("A" <= ch <= "Z" for ch in payload)
-    has_lower = any("a" <= ch <= "z" for ch in payload)
-    has_digit = any("0" <= ch <= "9" for ch in payload)
-    return has_upper and has_lower and has_digit
-
-
-def _replace_data_uri(match):
-    return f"[{_base64_note('base64 ' + match.group(1), match.group(2))}]"
-
-
-def _replace_base64_blob(match):
-    payload = match.group(1)
-    if not _looks_like_base64_blob(payload):
-        return payload
-    return f"[{_base64_note('base64 payload', payload)}]"
-
-
-def scrub_base64_text(text):
-    """Replace large base64 data URIs and bare base64 binary payloads in text with a short quotable placeholder."""
-    if len(text) < BASE64_MIN_CHARS:
-        return text
-    text = DATA_URI_BASE64.sub(_replace_data_uri, text)
-    return BASE64_BLOB.sub(_replace_base64_blob, text)
-
-
-def _scrub_images(value, inside_image=False):
-    """The JSON value with each base64 payload inside an image (a dict whose `type` is `image`) replaced by its media
-    type and size. A base64 key outside an image is text and stays."""
-    if isinstance(value, list):
-        return [_scrub_images(item, inside_image) for item in value]
-    if not isinstance(value, dict):
-        return value
-    in_image = inside_image or value.get("type") == "image"
-    scrubbed = {}
-    for key, item in value.items():
-        is_payload = isinstance(item, str) and (key == "base64" or (key == "data" and value.get("type") == "base64"))
-        if in_image and is_payload:
-            media = value.get("media_type") or (value.get("type") if key == "base64" else None)
-            scrubbed[key] = f"[{_base64_note(media, item)}]"
-        else:
-            scrubbed[key] = _scrub_images(item, in_image)
-    return scrubbed
-
-
-def _json(value, scrub_images=True):
-    """The value as one JSON text. A tool_use input is printed with `scrub_images=False`: it is never an image."""
-    if scrub_images:
-        value = _scrub_images(value)
-    return json.dumps(value, ensure_ascii=False)
-
-
-def _strings(value, path="", ids=None, others=None):
-    """Each (path, string) of a JSON value. A string under an id key is left out and, when `ids` is a list, added to
-    it; a value that is no string, list or object is left out and, when `others` is a list, added to it."""
-    if isinstance(value, str):
-        yield path, value
-    elif isinstance(value, dict):
-        for key, item in value.items():
-            if ID_KEY.fullmatch(key) and isinstance(item, str):
-                if ids is not None:
-                    ids.append(item)
-                continue
-            yield from _strings(item, f"{path}.{key}" if path else str(key), ids, others)
-    elif isinstance(value, list):
-        for index, item in enumerate(value):
-            yield from _strings(item, f"{path}[{index}]", ids, others)
-    elif others is not None:
-        others.append(value)
-
-
-def _first_line(text):
-    line = text.split("\n", 1)[0]
-    if len(line) > FIRST_LINE_CAP:
-        return line[:FIRST_LINE_CAP] + "…"
-    return line
-
-
-@dataclasses.dataclass(frozen=True)
-class Window:
-    """The `--since` and `--until` epoch seconds of a run; None is open."""
-
-    since: float | None = None
-    until: float | None = None
-
-    def holds(self, epoch):
-        """Whether a row at `epoch` (None: no time known) is inside. With no time, a row is inside only when the
-        window is open."""
-        if epoch is None:
-            return self.since is None and self.until is None
-        if self.since is not None and epoch < self.since:
-            return False
-        return not self.is_after(epoch)
-
-    def is_after(self, epoch):
-        """Whether `epoch` is known, the window has an end, and `epoch` is past it."""
-        return self.until is not None and epoch is not None and epoch > self.until
-
-
-OPEN_WINDOW = Window()
-
-
-@dataclasses.dataclass
-class Rendering:
-    """One transcript as text. `row_starts` is (stream offset, line number) per row in the window; `left_out` maps a
-    kind to [rows, bytes]; `blocks` maps a ref to the whole text a pointer names (a row's text has its own pointers
-    written out); `named_stored` holds the stored files its rows name, in the window or out of it; `steering_named`
-    holds the steering file names its rows load, rows after the window's `until` left out."""
-
-    text: str
-    spans: list
-    row_starts: list
-    left_out: dict
-    blocks: dict
-    named_stored: set
-    steering_named: set
-    first_time: str | None
-    last_time: str | None
-    body_cache: list | None = None
-
-    def bodies(self):
-        """The page bodies, built once."""
-        if self.body_cache is None:
-            self.body_cache = [self.text[start:end] for start, end in self.spans]
-        return self.body_cache
-
-    def row_span(self, page_index):
-        """The first and last line number of the rows on page `page_index` (0-based), the row that holds the page's
-        first character included; None when no row is on it."""
-        start, end = self.spans[page_index]
-        first = max(bisect.bisect_right(self.row_starts, start, key=lambda row: row[0]) - 1, 0)
-        last = bisect.bisect_left(self.row_starts, end, key=lambda row: row[0]) - 1
-        if last < first:
-            return None
-        return self.row_starts[first][1], self.row_starts[last][1]
-
-
-def plain_rendering(text, undecodable=False):
-    """A Rendering of text that has no rows: a stored file or a repeat printed in parts. `undecodable`
-    is escape_text's."""
-    text = escape_text(text, undecodable)
-    return Rendering(text, page_spans(text), [], {}, {}, set(), set(), None, None)
 
 
 def no_stored_files(name):
@@ -343,33 +161,6 @@ class _PageSlot:
 
     def __init__(self, offset):
         self.offset = offset
-
-
-@dataclasses.dataclass(frozen=True)
-class TranscriptRow:
-    """One line of a transcript: its 1-based number, bytes, parsed record (None when malformed or unfinished), time
-    text and epoch, and whether it is the unfinished last line."""
-
-    number: int
-    line: bytes
-    record: object
-    time_text: object
-    epoch: object
-    unfinished: bool
-
-
-def transcript_rows(raw):
-    """Each row of a transcript's bytes, numbered as the pages print them; an unfinished last line is never parsed."""
-    lines = raw.split(b"\n")
-    unfinished = lines[-1] != b""
-    if not unfinished:
-        lines.pop()
-    clock = RowClock(first_timestamp(lines))
-    for number, line in enumerate(lines, 1):
-        is_unfinished = unfinished and number == len(lines)
-        record = None if is_unfinished else transcript_lines.parse_object(line)
-        time_text, epoch = clock.time_of(record)
-        yield TranscriptRow(number, line, record, time_text, epoch, is_unfinished)
 
 
 class _Renderer:
@@ -482,13 +273,13 @@ class _Renderer:
         if self.length == body_start:
             return
         row_text = "".join(self.expanded)
-        self.seen_rows[row_hash] = (number, kind, _first_line(row_text), len(row_text), body_start)
+        self.seen_rows[row_hash] = (number, kind, first_line(row_text), len(row_text), body_start)
         self.row_texts[ref_of(row_hash)] = row_text
 
     def _row_pointer(self, row_hash):
-        first_number, first_kind, first_line, size, body_start = self.seen_rows[row_hash]
+        first_number, first_kind, preview, size, body_start = self.seen_rows[row_hash]
         self._emit(
-            f"[repeat row: same bytes as #{first_number} · {first_kind} · first line: {first_line!r} · "
+            f"[repeat row: same bytes as #{first_number} · {first_kind} · first line: {preview!r} · "
             f"{size} characters · ref {ref_of(row_hash)} · first printed on page "
         )
         self._emit_page_slot(body_start)
@@ -506,12 +297,12 @@ class _Renderer:
         elif kind in PRINTING_TRANSPORT_KINDS:
             self._printed_strings(kind, line, record, TRANSPORT_STRING_MIN)
         else:
-            self._emit_block("json", _json(record))
+            self._emit_block("json", json_text(record))
 
     def _agy_row(self, kind, record):
         usage_fields = {k: record[k] for k in ("input_tokens", "cache_read_tokens", "output_tokens") if k in record}
         if usage_fields:
-            usage_size = utf8_size(_json(usage_fields))
+            usage_size = utf8_size(json_text(usage_fields))
             self._count_left_out("usage", usage_size)
         if kind == "PLANNER_RESPONSE":
             self._agy_planner(record)
@@ -522,7 +313,7 @@ class _Renderer:
             if isinstance(content, str) and content:
                 self._emit_block("text", content)
             elif content is not None:
-                self._emit_block("json", _json(content))
+                self._emit_block("json", json_text(content))
 
     def _agy_planner(self, record):
         thinking = record.get("thinking")
@@ -534,7 +325,7 @@ class _Renderer:
             self._emit_block("text", content)
         for tool_call in record.get("tool_calls") or []:
             if not isinstance(tool_call, dict):
-                self._emit_block("json", _json(tool_call))
+                self._emit_block("json", json_text(tool_call))
                 continue
             name = tool_call.get("name", "")
             args = agy_transcripts.decode_tool_args(tool_call.get("args"))
@@ -547,9 +338,9 @@ class _Renderer:
         if isinstance(content, str) and content:
             self._emit_block("tool_result", content)
         elif content is not None:
-            self._emit_block("tool_result", _json(content))
+            self._emit_block("tool_result", json_text(content))
         if error:
-            self._emit_block("tool_result", error if isinstance(error, str) else _json(error))
+            self._emit_block("tool_result", error if isinstance(error, str) else json_text(error))
 
     def _printed_strings(self, kind, line, record, minimum):
         """Print each string of the row that is at least `minimum` characters and, for a transport row, equals no
@@ -558,7 +349,7 @@ class _Renderer:
         ids = []
         others = []
         printed_bytes = 0
-        for path, text in _strings(fields, ids=ids, others=others):
+        for path, text in walk_strings(fields, ids=ids, others=others):
             escaped = escape_text(text)
             held_elsewhere = bool(minimum) and self._is_printed(escaped)
             if len(text) < minimum or not text or held_elsewhere or (minimum and _is_digest(path, text)):
@@ -597,11 +388,11 @@ class _Renderer:
     def _conversation(self, record):
         message = record.get("message")
         if not isinstance(message, dict):
-            self._emit_block("json", _json(record))
+            self._emit_block("json", json_text(record))
             self._print_stored_files(record)
             return
         if "usage" in message:
-            usage_size = utf8_size(_json(message["usage"]))
+            usage_size = utf8_size(json_text(message["usage"]))
             self._count_left_out("usage", usage_size)
         self._unprinted_fields(message, ("content", "usage"))
         content = message.get("content")
@@ -611,7 +402,7 @@ class _Renderer:
             for item in content:
                 self._content_item(item)
         elif content is not None:
-            self._emit_block("json", _json(content))
+            self._emit_block("json", json_text(content))
         self._tool_use_result(record)
         self._unprinted_fields(record, (*ROW_META_KEYS, "message", "toolUseResult"))
         self._count_row_metadata(record)
@@ -627,7 +418,7 @@ class _Renderer:
         others = []
         copy_bytes = 0
         short_bytes = 0
-        for path, text in _strings(fields, ids=ids, others=others):
+        for path, text in walk_strings(fields, ids=ids, others=others):
             must_print = len(text) >= TRANSPORT_STRING_MIN or _prints_at_any_length(path)
             if must_print and self._held_elsewhere(text):
                 copy_bytes += utf8_size(text)
@@ -663,20 +454,22 @@ class _Renderer:
             self._tool_result(item)
             self._unprinted_fields(item, ("type", "content", "is_error"))
         elif kind == "image":
-            self._emit(f"[image {_image_note(item)}]\n")
+            self._emit(f"[image {image_note(item)}]\n")
             self._unprinted_fields(item, ("type", "source"))
         else:
-            self._emit_block("json", _json(item))
+            self._emit_block("json", json_text(item))
 
     def _tool_use(self, item):
         self._emit(f"[tool_use {item.get('name', '')}]\n")
         tool_input = item.get("input")
         if not isinstance(tool_input, dict):
-            self._emit_block("tool_use input", _json(tool_input, scrub_images=False))
+            self._emit_block("tool_use input", json_text(tool_input, scrub_images=False))
             return
         for key, value in tool_input.items():
             self._emit(f"{key}: ")
-            self._emit_block("tool_use input", value if isinstance(value, str) else _json(value, scrub_images=False))
+            self._emit_block(
+                "tool_use input", value if isinstance(value, str) else json_text(value, scrub_images=False)
+            )
 
     def _tool_result(self, item):
         self._emit("[tool_result is_error]\n" if item.get("is_error") else "[tool_result]\n")
@@ -687,7 +480,7 @@ class _Renderer:
             for part in content:
                 self._tool_result_part(part)
         elif content is not None:
-            self._emit_block("tool_result", _json(content))
+            self._emit_block("tool_result", json_text(content))
 
     def _tool_result_part(self, part):
         text = stored_result.result_part_text(part)
@@ -696,10 +489,10 @@ class _Renderer:
             if isinstance(part, dict):
                 self._unprinted_fields(part, ("type", "text"))
         elif isinstance(part, dict) and part.get("type") == "image":
-            self._emit(f"[image {_image_note(part)}]\n")
+            self._emit(f"[image {image_note(part)}]\n")
             self._unprinted_fields(part, ("type", "source"))
         else:
-            self._emit_block("tool_result", _json(part))
+            self._emit_block("tool_result", json_text(part))
 
     def _print_stored_files(self, record):
         """Print the stored files the row names. Returns (names, names of the files that are missing)."""
@@ -716,11 +509,11 @@ class _Renderer:
             text.strip() and not stored_result.is_stored_text(text) for text in stored_result.result_texts(record)
         )
         if not missing and (names or has_plain_text):
-            copy_size = utf8_size(_json(record["toolUseResult"]))
+            copy_size = utf8_size(json_text(record["toolUseResult"]))
             self._count_left_out("toolUseResult copy", copy_size)
             return
         self._emit("[toolUseResult]\n")
-        self._emit_block("toolUseResult", _json(record["toolUseResult"]))
+        self._emit_block("toolUseResult", json_text(record["toolUseResult"]))
 
     def _stored_file(self, name):
         text = self.stored_text(name)
@@ -735,12 +528,12 @@ class _Renderer:
         attachment = record.get("attachment")
         rendered = _rendered_texts(record)
         if attachment is None and not rendered:
-            self._emit_block("attachment", _json(record))
+            self._emit_block("attachment", json_text(record))
             return
         if rendered:
             self._rendered_attachment(attachment, rendered)
         else:
-            self._emit_block("attachment", _json(attachment))
+            self._emit_block("attachment", json_text(attachment))
         self._unprinted_fields(record, (*ROW_META_KEYS, "attachment", *RENDERED_KEYS))
         self._count_row_metadata(record)
 
@@ -749,7 +542,7 @@ class _Renderer:
             self._emit_block("attachment", text)
         ids = []
         others = []
-        for path, text in _strings(attachment, ids=ids, others=others):
+        for path, text in walk_strings(attachment, ids=ids, others=others):
             if self._held_elsewhere(text):
                 self._count_left_out("attachment copy", utf8_size(text))
                 continue
@@ -779,7 +572,7 @@ class _Renderer:
             return
         digest = text_hash(text)
         ref = ref_of(digest)
-        description = f"first line: {_first_line(text)!r} · {len(text)} characters · {kind} · ref {ref}"
+        description = f"first line: {first_line(text)!r} · {len(text)} characters · {kind} · ref {ref}"
         if digest in self.first_offsets:
             self._emit(f"[repeat: {description} · first printed on page ", expanded=text + "\n")
             self._emit_page_slot(self.first_offsets[digest])
@@ -800,41 +593,6 @@ class _Renderer:
             self.pending_chars = 0
 
 
-def first_timestamp(lines):
-    """The first timestamp that any row of the file holds; None when none does."""
-    for line in lines:
-        record = transcript_lines.parse_object(line)
-        stamp = _usable_timestamp(record) if record is not None else None
-        if stamp:
-            return stamp
-    return None
-
-
-def _usable_timestamp(record):
-    """The record's timestamp text when `api_error_stop.record_epoch` reads it; else None, and the row then takes the
-    time of the row before it."""
-    if api_error_stop.record_epoch(record) is None:
-        return None
-    return agy_transcripts.record_timestamp(record)
-
-
-class RowClock:
-    """The time a row prints: its own usable stamp, else the row before it, else the head of the file."""
-
-    def __init__(self, head_time):
-        self.head_time = head_time
-        self.previous_time = None
-
-    def time_of(self, record):
-        """(time text, epoch) of a row; `record` is None for a row that did not parse."""
-        stamp = _usable_timestamp(record) if record is not None else None
-        if stamp:
-            self.previous_time = stamp
-        time_text = stamp or self.previous_time or self.head_time
-        epoch = api_error_stop.record_epoch({"timestamp": time_text})
-        return time_text, epoch
-
-
 def _left_out_attachment_type(record):
     """The attachment type of a row whose type is in LEFT_OUT_ATTACHMENTS; None for any other row."""
     if record is None:
@@ -848,14 +606,6 @@ def _left_out_attachment_type(record):
     if attachment_type == "hook_success" and is_silent_hook(attachment):
         return SILENT_HOOK_KIND
     return None
-
-
-def is_silent_hook(attachment):
-    """Whether a hook_success attachment told the model nothing: exit 0, no content, no stderr, and a stdout that is
-    empty or an empty JSON object."""
-    if attachment.get("exitCode") != 0 or attachment.get("content") or attachment.get("stderr"):
-        return False
-    return str(attachment.get("stdout") or "").strip() in SILENT_HOOK_STDOUTS
 
 
 def _prints_at_any_length(path):
@@ -899,13 +649,3 @@ def _flags(record):
     if isinstance(message, dict) and isinstance(message.get("model"), str):
         flags += f" model={message['model']}"
     return flags
-
-
-def _image_note(item):
-    source = item.get("source")
-    if not isinstance(source, dict):
-        return "block, no source"
-    if source.get("type") != "base64":
-        return _json(source)
-    data = source.get("data")
-    return _base64_note(source.get("media_type"), data if isinstance(data, str) else "")

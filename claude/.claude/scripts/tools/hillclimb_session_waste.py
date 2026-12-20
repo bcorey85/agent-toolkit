@@ -34,14 +34,6 @@ GATE_NAME_RE = re.compile(r"\b([a-z0-9]+(?:[-_][a-z0-9]+)*[-_]gate)\b", re.IGNOR
 HOOK_ATTACHMENTS = ("hook_additional_context", "hook_system_message", "hook_blocking_error", "hook_success")
 
 
-class SourceEntry(NamedTuple):
-    """One context entry active in a transcript segment until compaction."""
-
-    source: str
-    tokens: int
-    cached: bool = False
-
-
 class ToolCallMeta(NamedTuple):
     """Metadata of an assistant tool_use block until its tool_result arrives."""
 
@@ -205,32 +197,25 @@ class TranscriptScanner:
     def __init__(self, totals, sessions_by_source):
         self.totals = totals
         self.sessions_by_source = sessions_by_source
-        self.active = []
-        self.seen_calls = set()
-        self.pending_tools = {}
+        self.reset_segment()
         self.seen_messages = set()
 
     def reset_segment(self):
         self.active = []
+        self.cached_count = 0
         self.seen_calls = set()
         self.pending_tools = {}
 
     def add_source(self, source, tokens):
         if tokens > 0:
-            self.active.append(SourceEntry(source, tokens, False))
+            self.active.append((source, tokens))
 
     def charge_request(self, model, session_id):
-        updated = []
-        for entry in self.active:
-            bucket = self.totals[entry.source][model]
-            if entry.cached:
-                bucket["cache_read"] += entry.tokens
-                updated.append(entry)
-            else:
-                bucket["fresh"] += entry.tokens
-                updated.append(SourceEntry(entry.source, entry.tokens, True))
-            self.sessions_by_source[entry.source].add(session_id)
-        self.active = updated
+        for index, (source, tokens) in enumerate(self.active):
+            kind = "cache_read" if index < self.cached_count else "fresh"
+            self.totals[source][model][kind] += tokens
+            self.sessions_by_source[source].add(session_id)
+        self.cached_count = len(self.active)
 
     def handle_assistant(self, row, session_id):
         message = row.get("message")

@@ -11,9 +11,9 @@ from plan_criteria import (
     PlanFolder,
     plan_author_criteria_missing,
     read_utf8,
-    ticket_criteria,
+    ticket_entries,
 )
-from plan_sections import NoCriteriaHeadingError, PlanFormatError
+from plan_sections import PlanFormatError
 
 PLAN_OWNER_RULE_CONDITION = "the ticket's own words, or with no ticket the user's own request, stay met"
 
@@ -76,15 +76,13 @@ def owner_record(ticket_path, owner, source):
     }
 
 
-def issue_sources_owner(ticket_path, ticket_text, issue_sources):
-    """The owner record for a ticket with GitHub issue `Source:` lines: `plan` when the ticket holds no criteria
-    heading, else `user` (with `source` the first issue that carries the `hitl` label) when any issue carries it,
-    else `session` (with `source` the first issue)."""
-    try:
-        ticket_criteria(ticket_text, str(ticket_path))
-    except NoCriteriaHeadingError:
+def _ticket_owner(ticket_path, ticket_text, entries):
+    if not entries:
         return owner_record(ticket_path, CRITERIA_OWNER_PLAN, None)
 
+    issue_sources = issue_source_lines(ticket_text.splitlines())
+    if not issue_sources:
+        return owner_record(ticket_path, CRITERIA_OWNER_USER, None)
     for _number, url, labels in issue_sources:
         if ISSUE_HITL_LABEL in labels:
             return owner_record(ticket_path, CRITERIA_OWNER_USER, url)
@@ -94,24 +92,12 @@ def issue_sources_owner(ticket_path, ticket_text, issue_sources):
 
 
 def criteria_owner(ticket_path, ticket_text=None):
-    """{"owner", "ticket", "source", "rule"} for the ticket's criteria. A ticket with GitHub issue `Source:` lines is
-    read by issue_sources_owner. Without one, a ticket with no criteria heading is `plan`, and any other ticket is
-    `user`. A `Source:` line that is not an ISSUE_SOURCE_FORM url never changes the owner.
-    Raises PlanFormatError on a ticket the criteria reader cannot parse.
-    `ticket_text` is the ticket's text when the caller already holds it; None reads the file."""
-    ticket_name = str(ticket_path)
+    """A headingless ticket belongs to the plan. Otherwise GitHub issues belong to the session unless any has
+    the `hitl` label; other tickets belong to the user. None for `ticket_text` reads the file."""
     if ticket_text is None:
         ticket_text = read_utf8(pathlib.Path(ticket_path))
-
-    issue_sources = issue_source_lines(ticket_text.splitlines())
-    if issue_sources:
-        return issue_sources_owner(ticket_path, ticket_text, issue_sources)
-
-    try:
-        ticket_criteria(ticket_text, ticket_name)
-    except NoCriteriaHeadingError:
-        return owner_record(ticket_path, CRITERIA_OWNER_PLAN, None)
-    return owner_record(ticket_path, CRITERIA_OWNER_USER, None)
+    parsed_entries = ticket_entries(ticket_text, str(ticket_path))
+    return _ticket_owner(ticket_path, ticket_text, parsed_entries)
 
 
 def lane_reports_to_for(folder):
@@ -135,7 +121,7 @@ def folder_owner(plan_folder):
     criteria), else `user`. Adds `lane_reports_to` (the lane's `reports_to` session name, or None) and appends the
     lane rule when the plan sits inside a lane worktree for a `plan` or `session` owner."""
     if plan_folder.ticket is not None:
-        record = criteria_owner(plan_folder.ticket, plan_folder.ticket_text)
+        record = _ticket_owner(plan_folder.ticket, plan_folder.ticket_text, plan_folder.ticket_entries)
     else:
         if not plan_folder.plan_named and not plan_folder.plan.is_file():
             raise PlanFormatError(f"{plan_folder.folder}: no plan file; expected {PLAN_NAMES_TEXT}")

@@ -57,7 +57,6 @@ from review_scope_names import SCOPE_BRANCH_EXIT, SCOPE_STANDALONE
 
 PLAN_STRUCTURE_TAG = "[plan-structure]"
 RESOLVE_TASK_DIR = Path(__file__).resolve().parents[3] / "scripts" / "tools" / "resolve-task-dir.sh"
-IGNORED_PLAN_FILENAMES = ("plan.md", "spec.md")
 
 SMELL_BOUND = "Your review bound for this run is the whole branch diff (`git diff {base}...{head}`), not a phase diff."
 SMELL_BOUND_WORK_TREE = (
@@ -238,17 +237,11 @@ def ignored_branch_plans(root):
     full = candidate if candidate.is_absolute() else Path(root) / candidate
     if resolved.returncode == 5 and full.is_file():
         return [lines[0]]
-    if resolved.returncode == 0 and full.is_dir():
-        root_path = Path(root)
-        for filename in IGNORED_PLAN_FILENAMES:
-            plan_file = full / filename
-            if plan_file.is_file():
-                rel = (
-                    plan_file.relative_to(root_path).as_posix()
-                    if plan_file.is_relative_to(root_path)
-                    else str(plan_file)
-                )
-                return [rel]
+    if resolved.returncode != 0 or not full.is_dir():
+        return []
+    plan_file = plan_format.find_plan_in_dir(full)
+    if plan_file is not None:
+        return [plan_file.relative_to(root).as_posix() if plan_file.is_relative_to(root) else str(plan_file)]
     return []
 
 
@@ -499,7 +492,7 @@ def main():
     }
     try:
         return handlers[opts.verb](opts)
-    except RefactorFlowError as err:
+    except (RefactorFlowError, plan_format.PlanFormatError) as err:
         print(f"refactor-flow: {err}", file=sys.stderr)
         return 1
 

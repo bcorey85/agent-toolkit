@@ -70,6 +70,7 @@ HOOK_INPUT_LIB_MODULES = (
 CODER_GATE_LIB_MODULES = (
     "criteria_verdict.py",
     "coder_gate_commands.py",
+    "coder_gate_outcomes.py",
     "command_words.py",
     "launched_command.py",
     "docker_command.py",
