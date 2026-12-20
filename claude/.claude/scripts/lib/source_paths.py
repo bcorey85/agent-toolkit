@@ -4,7 +4,8 @@ can take it alone as a target). It also owns `is_index_file` (an index filename)
 stylesheet), which simplify slicing leaves out of its counts. It also owns the check-part path kinds
 `is_package_path` (JS/TS/CSS/HTML/JSON), `is_shared_path` (HTML and JSON, which both kinds of code read) and
 `is_python_path` (.py and Python project config), which check discovery narrows the full check by, and
-`is_code_path` (code, not prose or data/config), which the concentration gate, fix churn and the collapse check read."""
+`is_code_path` (code, not prose or data/config), which the concentration gate, fix churn and the collapse check read.
+`is_dependency_file` (a dependency manifest or lockfile at any depth) is read by the phase scope check."""
 
 import pathlib
 
@@ -22,6 +23,7 @@ LOCKFILE_NAMES = {
     "go.sum",
     "bun.lockb",
 }
+DEPENDENCY_MANIFEST_NAMES = {"package.json", "pnpm-workspace.yaml", "pyproject.toml"}
 SCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs")
 INDEX_NAMES = {"index.js", "index.jsx", "index.ts", "index.tsx", "index.mjs", "index.cjs", "__init__.py"}
 STYLE_SUFFIXES = (".css", ".scss", ".sass", ".less", ".styl", ".pcss")
@@ -66,14 +68,22 @@ def is_shared_path(path):
     return lowered.endswith(SHARED_SUFFIXES)
 
 
+def is_requirements_file(name):
+    """Whether a file name is a pip requirements file: `requirements*.txt`."""
+    return name.startswith("requirements") and name.endswith(".txt")
+
+
+def is_dependency_file(path):
+    """Whether a path is a dependency manifest or lockfile, at any depth: a name in LOCKFILE_NAMES or
+    DEPENDENCY_MANIFEST_NAMES, or a requirements file."""
+    name = path.rsplit("/", 1)[-1]
+    return name in LOCKFILE_NAMES or name in DEPENDENCY_MANIFEST_NAMES or is_requirements_file(name)
+
+
 def is_python_path(path):
     """Whether a changed path belongs to a Python part: a .py file or a Python project config file."""
     name = path.rsplit("/", 1)[-1]
-    return (
-        name.endswith(".py")
-        or name in PYTHON_CONFIG_NAMES
-        or (name.startswith("requirements") and name.endswith(".txt"))
-    )
+    return name.endswith(".py") or name in PYTHON_CONFIG_NAMES or is_requirements_file(name)
 
 
 def is_test_path(path):
