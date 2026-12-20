@@ -138,8 +138,6 @@ def print_result(result, details, left_out, tree=None, command=None, *, label="f
 
 # Where the command came from, kept in the receipt's started row.
 ResolvedCheck = collections.namedtuple("ResolvedCheck", "command source")
-SOURCE_LOCAL = full_check_receipt.SOURCE_LOCAL
-SOURCE_REPO = "repo"
 SOURCE_DISCOVERED = "discovered"
 MISSING_MODULE = re.compile(r"No module named '?([A-Za-z_][\w.]*)'?")
 REQUIREMENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -195,10 +193,8 @@ def resolved_check(repo, base=None, left_out_steps=()):
     `left_out_steps` are taken out of each part of a discovered check. A local or CLAUDE.md command is run as
     written."""
     declared = local_check.declared_quality_check(repo)
-    if declared and declared.source == local_check.SOURCE_LOCAL_FILE:
-        return ResolvedCheck(declared.command, SOURCE_LOCAL)
     if declared:
-        return ResolvedCheck(declared.command, SOURCE_REPO)
+        return ResolvedCheck(declared.command, declared.source)
 
     if full_suite_runs_in_ci(repo):
         return ResolvedCheck(None, None)

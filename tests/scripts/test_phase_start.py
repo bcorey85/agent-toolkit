@@ -82,7 +82,9 @@ class PhaseStartTest(PhaseStartFixture):
         self.write_live_session("real-orchestrator")
         result = self.phase_start_with("--new-run")
         self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("has ended", result.stderr)
         self.assertIn("set-orchestrator lane", result.stderr)
+        self.assertNotIn("s-ghost", result.stderr)
         self.assertFalse((self.repo / ".git/code-phase/start.json").exists())
 
     def test_a_resume_whose_report_to_session_is_not_live_stops_and_lists_the_live_names(self):

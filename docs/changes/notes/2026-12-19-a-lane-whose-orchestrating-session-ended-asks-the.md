@@ -16,7 +16,7 @@ queue: "812"
 
 ## Change
 
-In `claude/.claude/skills/_shared/lane-brief.md` § Report only to the orchestrating session, one line: when `phase_start.py` says the orchestrating session has ended, ask the user in your own pane to pick a live session other than this lane, run the printed `lanes.py set-orchestrator` line, and report to that session from then on.
+In `claude/.claude/skills/_shared/lane-brief.md` § Report only to the orchestrating session, one bullet: when `phase_start.py` says the orchestrating session has ended, ask the user in your own pane to pick a live session other than this lane, run the printed `lanes.py set-orchestrator` line, and report to that session from then on; when it says no other live session exists, ask the user to start or resume the orchestrating session and follow the next step it prints.
 
 ## Evidence
 

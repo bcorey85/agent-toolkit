@@ -125,7 +125,8 @@ def run_set_orchestrator(args):
         raise lane_entries.LaneNotFoundError(args.name)
     row = session_registry.live_row(args.session)
     session_id = row["sessionId"]
-    if lane["session_id"] and lane["session_id"] == session_id:
+    own_id = lane["session_id"]
+    if own_id and own_id == session_id:
         names_text = session_registry.live_names_text(session_registry.identified_session_rows())
         raise session_registry.SessionLookupError(
             f"lane {args.name} cannot report to its own session; pick another live session: {names_text}"

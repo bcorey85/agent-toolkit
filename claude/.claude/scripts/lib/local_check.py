@@ -1,5 +1,6 @@
 """A repo's quality check, whether CI runs its full suite, and the branches that push without review, named in the
-machine-local `CLAUDE.local.md`, never in the repo.
+machine-local `CLAUDE.local.md`. The one exception is the quality check, which falls back to the repo's own
+CLAUDE.md `Quality check:` line when the local file has no entry.
 
 One entry per line: ``Quality check (<repo name>): `<command>` ``, `Full suite (<repo name>): CI` or
 `Push without review (<repo name>): <branch>[, <branch>]`, or `ADR default (<repo name>): no`, as a bare
