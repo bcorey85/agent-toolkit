@@ -1,10 +1,11 @@
 """session_registry.py: the live Claude Code session registry and the config folders it sits in.
 
-A live session has one `<pid>.json` row in the sessions folder (fields `name`, `sessionId`, `pid`);
-`row_for_name` and `row_for_session_id` find one live row; `live_row` finds the one session a name or id names.
-The sessions and projects folders are under `$CLAUDE_CONFIG_DIR` when it is set, else under the home config
-folder. Standard library and `process_group`, `script_utils` and `transcript_lines` only (none imports any other
-toolkit module at load time)."""
+A live session has one `<pid>.json` row in the sessions folder (fields `name`, `sessionId`, `pid`).
+`LiveRegistry.load()` snapshots the live rows once so callers can query by id, name or owner label without
+re-scanning the folder; `row_for_name`, `row_for_session_id`, `live_row`, `session_display_name` and
+`live_owner_label` are single-call helpers over it. The sessions and projects folders are under `$CLAUDE_CONFIG_DIR`
+when it is set, else under the home config folder. Standard library and `process_group`, `script_utils` and
+`transcript_lines` only (none imports any other toolkit module at load time)."""
 
 import json
 import os
@@ -17,20 +18,25 @@ from process_group import pid_is_alive
 FILE_WRITE_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
 
 
+class SessionLookupError(Exception):
+    """A session name or id that does not name exactly one live session, or a live session that cannot own a lane.
+    The message says why; the refusals of `live_row` and of a session with no name list the live names."""
+
+
+def non_empty_text(value):
+    return value if isinstance(value, str) and value else None
+
+
 def config_dir_override():
     """`$CLAUDE_CONFIG_DIR` as a path, or None when it is unset or empty."""
     config_dir = os.environ.get("CLAUDE_CONFIG_DIR")
-    if not config_dir:
-        return None
-    return pathlib.Path(config_dir)
+    return pathlib.Path(config_dir) if config_dir else None
 
 
 def sessions_dir():
-    """The live-session registry folder: `$CLAUDE_CONFIG_DIR/sessions`, else the home config's sessions folder."""
-    override = config_dir_override()
-    if override is not None:
-        return override / "sessions"
-    return pathlib.Path.home() / ".claude" / "sessions"
+    """The live-session registry folder: `$CLAUDE_CONFIG_DIR/sessions`, else `~/.claude/sessions`."""
+    base = config_dir_override() or (pathlib.Path.home() / ".claude")
+    return base / "sessions"
 
 
 def config_dir():
@@ -50,55 +56,123 @@ def session_transcripts(session_id):
 
 def session_subagents_dir(session_id):
     """The `subagents` folder of a session's transcripts (first match under any project), None when it has none."""
-    for folder in projects_dir().glob(f"*/{session_id}/subagents"):
-        return folder
-    return None
+    return next(projects_dir().glob(f"*/{session_id}/subagents"), None)
+
+
+def session_transcript(session_id):
+    """First sorted `<session_id>.jsonl` under any project, or None."""
+    if not non_empty_text(session_id):
+        return None
+    found = session_transcripts(session_id)
+    return found[0] if found else None
+
+
+def session_and_subagent_transcripts(session_id):
+    """Main and subagent transcripts of `session_id`; empty when it has no main transcript."""
+    transcript = session_transcript(session_id)
+    if transcript is None:
+        return []
+    subagent_pattern = pathlib.Path(script_utils.subagent_transcript_path(str(transcript), "*"))
+    return [transcript, *sorted(subagent_pattern.parent.glob(subagent_pattern.name))]
 
 
 def live_session_rows():
-    """The readable `<pid>.json` rows of the registry folder whose pid is alive. A row that is not a JSON object with
-    an integer `pid` (not a bool) is not a registry row (the folder also holds `.key` files) and is left out."""
+    """Readable `<pid>.json` objects in `sessions_dir()` whose integer `pid` is alive."""
     rows = []
     for row_file in sorted(sessions_dir().glob("*.json")):
         try:
             row = json.loads(row_file.read_text())
         except (OSError, ValueError):
             continue
-        if not isinstance(row, dict):
-            continue
-        pid = row.get("pid")
-        if isinstance(pid, int) and not isinstance(pid, bool) and pid_is_alive(pid):
+        if isinstance(row, dict) and script_utils.is_int(row.get("pid")) and pid_is_alive(row["pid"]):
             rows.append(row)
     return rows
 
 
-def identified_session_rows():
-    """The live rows (as `live_session_rows`) that hold a non-empty string `sessionId`.
+def live_names(rows):
+    """The sorted, distinct non-empty string names of `rows`."""
+    return sorted({name for row in rows if (name := non_empty_text(row.get("name")))})
 
-    A row without one is no session.
-    """
-    return [row for row in live_session_rows() if isinstance(row.get("sessionId"), str) and row["sessionId"]]
+
+def live_names_text(rows):
+    """The live names of `rows` joined by `, `, or `none`."""
+    return ", ".join(live_names(rows)) or "none"
+
+
+def holder_label(row):
+    """Display label for a registry row: name, else sessionId, else `pid <n>`, else `unknown session`."""
+    pid = row.get("pid")
+    return row.get("name") or row.get("sessionId") or (f"pid {pid}" if pid is not None else "unknown session")
+
+
+class LiveRegistry:
+    """One snapshot of the live session rows in `sessions_dir()`, queried without re-scanning the folder."""
+
+    def __init__(self, rows):
+        self.rows = tuple(rows)
+
+    @classmethod
+    def load(cls):
+        return cls(live_session_rows())
+
+    def identified_rows(self):
+        return [row for row in self.rows if non_empty_text(row.get("sessionId"))]
+
+    def row_for_id(self, session_id):
+        return next((row for row in self.rows if row.get("sessionId") == session_id), None)
+
+    def rows_for_name(self, name):
+        return [row for row in self.rows if row.get("name") == name]
+
+    def display_name(self, session_id):
+        for row in self.rows:
+            if row.get("sessionId") == session_id and (name := non_empty_text(row.get("name"))):
+                return name
+        return None
+
+    def owner_label(self, session_id):
+        name = self.display_name(session_id)
+        if name:
+            return name
+        return session_id if self.row_for_id(session_id) is not None else None
+
+    def resolve_row(self, name_or_id):
+        """The live row of `name_or_id`: exact session id first, else a name one session holds (several rows of one
+        id are one session). Raises SessionLookupError for empty text, no match, or an ambiguous name."""
+        rows = self.identified_rows()
+        names_text = live_names_text(rows)
+        if not name_or_id:
+            raise SessionLookupError(f"a session name or id is needed; live sessions: {names_text}")
+        id_row = next((row for row in rows if row["sessionId"] == name_or_id), None)
+        if id_row is not None:
+            return id_row
+        named = [row for row in rows if row.get("name") == name_or_id]
+        session_ids = sorted({row["sessionId"] for row in named})
+        if len(session_ids) == 1:
+            return named[0]
+        if session_ids:
+            raise SessionLookupError(
+                f"{len(session_ids)} live sessions are named {name_or_id} "
+                f"({', '.join(session_ids)}); give a session id; live sessions: {names_text}"
+            )
+        raise SessionLookupError(f"no live session has the name or id {name_or_id}; live sessions: {names_text}")
+
+
+def identified_session_rows():
+    return LiveRegistry.load().identified_rows()
 
 
 def row_for_name(name):
-    """The first live row (file order, as `live_session_rows`) named `name`; None when none is."""
-    for row in live_session_rows():
-        if row.get("name") == name:
-            return row
-    return None
+    matches = LiveRegistry.load().rows_for_name(name)
+    return matches[0] if matches else None
 
 
 def row_for_session_id(session_id):
-    """The one live row whose `sessionId` equals `session_id`; None when no live row holds it."""
-    for row in live_session_rows():
-        if row.get("sessionId") == session_id:
-            return row
-    return None
+    return LiveRegistry.load().row_for_id(session_id)
 
 
 def process_start_epoch(session_id):
-    """When the live process of `session_id` started, in epoch seconds (the row's `startedAt` is in milliseconds).
-    None when no live row holds the id or `startedAt` is not a number (a bool is not one)."""
+    """Live process start of `session_id` in epoch seconds (`startedAt` is ms), or None."""
     row = row_for_session_id(session_id)
     if row is None:
         return None
@@ -108,111 +182,39 @@ def process_start_epoch(session_id):
     return started_at / 1000
 
 
-class SessionLookupError(Exception):
-    """A session name or id that does not name exactly one live session, or a live session that cannot own a lane.
-    The message says why; the refusals of `live_row` and of a session with no name list the live names."""
-
-
-def live_names(rows):
-    """The sorted, distinct non-empty string names of `rows`."""
-    names = {row["name"] for row in rows if isinstance(row.get("name"), str) and row["name"]}
-    return sorted(names)
-
-
-def live_names_text(rows):
-    """The live names of `rows` joined by `, `, or `none`."""
-    return ", ".join(live_names(rows)) or "none"
-
-
 def live_row(name_or_id):
-    """The live row of the session `name_or_id` names: an exact session id first, else a name that one session holds
-    (several rows of one id are one session). Rows without a non-empty string `sessionId` are not sessions. Raises
-    SessionLookupError for empty text, no match, or a name that several sessions hold."""
-    rows = identified_session_rows()
-    names_text = live_names_text(rows)
-    if not name_or_id:
-        raise SessionLookupError(f"a session name or id is needed; live sessions: {names_text}")
-
-    for row in rows:
-        if row["sessionId"] == name_or_id:
-            return row
-
-    named = [row for row in rows if row.get("name") == name_or_id]
-    session_ids = sorted({row["sessionId"] for row in named})
-    if len(session_ids) == 1:
-        return named[0]
-    if session_ids:
-        raise SessionLookupError(
-            f"{len(session_ids)} live sessions are named {name_or_id} "
-            f"({', '.join(session_ids)}); give a session id; live sessions: {names_text}"
-        )
-    raise SessionLookupError(f"no live session has the name or id {name_or_id}; live sessions: {names_text}")
-
-
-def other_live_sessions_in(folder, own_session_id):
-    """Every live registry row of a session other than `own_session_id` whose `cwd` is `folder` or inside it, in
-    registry order. A row with no string `cwd` is no match."""
-    folder_path = pathlib.Path(folder).resolve()
-    found = []
-    for row in live_session_rows():
-        if row.get("sessionId") == own_session_id:
-            continue
-        cwd = row.get("cwd")
-        if not isinstance(cwd, str) or not cwd:
-            continue
-        if pathlib.Path(cwd).resolve().is_relative_to(folder_path):
-            found.append(row)
-    return found
-
-
-def session_transcript(session_id):
-    """The transcript file of a session (first match in sorted order under any project), None when it has none or
-    `session_id` is not a non-empty string."""
-    if not isinstance(session_id, str) or not session_id:
-        return None
-    found = session_transcripts(session_id)
-    if not found:
-        return None
-    return found[0]
-
-
-def session_and_subagent_transcripts(session_id):
-    """The transcript of a session and the transcripts of its subagents (coder dispatches edit through them); empty
-    when the session has no main transcript."""
-    transcript = session_transcript(session_id)
-    if transcript is None:
-        return []
-    subagent_pattern = pathlib.Path(script_utils.subagent_transcript_path(str(transcript), "*"))
-    subagent_matches = subagent_pattern.parent.glob(subagent_pattern.name)
-    subagent_transcripts = sorted(subagent_matches)
-    return [transcript, *subagent_transcripts]
-
-
-def holder_label(row):
-    """What names the live session of a registry row: its name, else its session id, else its pid, else
-    `unknown session`."""
-    pid = row.get("pid")
-    return row.get("name") or row.get("sessionId") or (f"pid {pid}" if pid is not None else "unknown session")
+    return LiveRegistry.load().resolve_row(name_or_id)
 
 
 def session_display_name(session_id):
-    """The name ListAgents shows for a live Claude Code session, read from the live registry rows. None when no
-    live row holds that session id with a non-empty name."""
-    for row in live_session_rows():
-        if row.get("sessionId") == session_id and row.get("name"):
-            return row["name"]
-    return None
+    return LiveRegistry.load().display_name(session_id)
 
 
 def live_owner_label(session_id):
-    """How a lane's owner prints: the live name of `session_id`, else the id when a live row holds it with no name,
-    else None when no live row holds it."""
-    live_name = session_display_name(session_id)
-    if live_name:
-        return live_name
-    if row_for_session_id(session_id) is not None:
-        return session_id
-    return None
+    return LiveRegistry.load().owner_label(session_id)
+
+
+def other_live_sessions_in(folder, own_session_id):
+    """Live rows other than `own_session_id` whose `cwd` is `folder` or inside it, in registry order."""
+    folder_path = pathlib.Path(folder).resolve()
+    return [
+        row
+        for row in live_session_rows()
+        if row.get("sessionId") != own_session_id
+        and (cwd := non_empty_text(row.get("cwd")))
+        and pathlib.Path(cwd).resolve().is_relative_to(folder_path)
+    ]
+
+
+def _record_wrote_inside(record, folder_path):
+    for block in script_utils.record_blocks(record, "tool_use"):
+        if block.get("name") not in FILE_WRITE_TOOLS:
+            continue
+        tool_input = script_utils.block_input(block)
+        target = tool_input.get("file_path") or tool_input.get("notebook_path")
+        if isinstance(target, str) and pathlib.Path(target).resolve().is_relative_to(folder_path):
+            return True
+    return False
 
 
 def wrote_inside(session_id, folder):
@@ -222,22 +224,13 @@ def wrote_inside(session_id, folder):
     for transcript in session_and_subagent_transcripts(session_id):
         with transcript_lines.mapped_file(transcript) as mapped:
             for found in transcript_lines.records_forward(mapped, b'"tool_use"'):
-                for block in script_utils.record_blocks(found.record, "tool_use"):
-                    if block.get("name") not in FILE_WRITE_TOOLS:
-                        continue
-                    tool_input = script_utils.block_input(block)
-                    target = tool_input.get("file_path") or tool_input.get("notebook_path")
-                    if isinstance(target, str) and pathlib.Path(target).resolve().is_relative_to(folder_path):
-                        return True
+                if _record_wrote_inside(found.record, folder_path):
+                    return True
     return False
 
 
 def checkout_holder_refusal(repo, own_session_id, caller):
-    """The refusal text when another live session holds `repo` (its cwd is `repo` or inside it, and it has written a
-    file inside `repo`), naming each holder; None when no other live session holds `repo` or `own_session_id` is
-    empty. A session that only reads the checkout, such as a peer review working in its own worktree, holds nothing.
-    Linked worktrees are their own checkouts with their own `repo` path, so a session in another worktree never
-    matches."""
+    """Refusal text when another live session holds `repo` (cwd inside `repo` and wrote a file inside it), else None."""
     if not own_session_id:
         return None
     in_checkout = other_live_sessions_in(repo, own_session_id)
