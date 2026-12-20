@@ -46,9 +46,13 @@ When the lane edits files under `claude/.claude/` in dotfiles:
 
 ## Checks under the memory cap
 
+- Before `/eng-spec`, resolve and create the scratch folder from your lane worktree:
+  `scratch=$(git rev-parse --path-format=absolute --git-path code-phase) && mkdir -p -- "$scratch"`.
+- Write your run logs, research log and exit status, and checks list under that absolute path when first created.
+  Use fresh names for each run. Report a path or write failure; do not use the task folder as a fallback.
 - Before a full check or a heavy run, check `free -g`. Under 8 GB available, wait and tell `<orchestrating session>`.
-- Run the suite with a memory cap and in the background:
-  `systemd-run --user --scope --quiet --slice=tests.slice -p MemoryMax=8G -p MemorySwapMax=0 bash tests/run.sh > <log> 2>&1`.
+- Run the suite with a memory cap and in the background. Set `<log>` to a fresh absolute path in the scratch folder:
+  `systemd-run --user --scope --quiet --slice=tests.slice -p MemoryMax=8G -p MemorySwapMax=0 bash tests/run.sh > "<log>" 2>&1`.
 
 ## Suites on GitHub (only when the first line of `/etc/claude-toolkit/suites-on-github` is `on`)
 
