@@ -124,6 +124,23 @@ class StageRunTest(unittest.TestCase):
         self.assertEqual((logged["suppressed"], logged["queue"], logged["result"]), (1, 2, "residue"))
         self.assertIn("Still yours:", result.stdout.strip().splitlines()[-1])
 
+    def test_lockfile_rewritten_with_its_manifest_stays_in_read(self):
+        manifest = {"name": "example", "version": "1.0.0"}
+        lockfile = {**manifest, "lockfileVersion": 3, "packages": {"": manifest}}
+        self.write("package.json", json.dumps(manifest) + "\n")
+        self.write("package-lock.json", json.dumps(lockfile) + "\n")
+        self.git("add", "package.json", "package-lock.json")
+        self.git("commit", "-q", "-m", "add manifest and lockfile")
+        self.write("package.json", json.dumps(manifest, indent=2) + "\n")
+        self.write("package-lock.json", json.dumps(lockfile, indent=2) + "\n")
+
+        result = self.run_stage("--run")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = self.jump_rows(result.stdout)
+        self.assertIn(("package-lock.json", "READ"), [(row["path"], row["tier"]) for row in rows])
+        self.assertNotIn("package-lock.json", self.staged_paths())
+
     def test_jump_queue_block_comes_before_the_tier_report(self):
         self.write("src/service.ts", "export const a = 1;\n")
         result = self.run_stage("--run")
