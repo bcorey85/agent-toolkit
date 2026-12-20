@@ -3,16 +3,16 @@ a mechanical waste moment of `transcript_waste`, a failed, empty or missing resu
 printed output (additional context a hook added is left out), a run of lookup calls, a human or inbound message, the
 assistant text that ends a turn, an agent, message or skill call and its result, and a file write or commit. A reader
 sees each anchor with ROWS_BEFORE rows before it and ROWS_AFTER after it.
-Rows outside the run's window are no anchor. The rows and their numbers come from `transcript_pages.transcript_rows`.
+Rows outside the run's window are no anchor. The rows and their numbers come from `transcript_rows.transcript_rows`.
 Needs `agy_transcripts`, `command_file_writes`, `git_commit_calls`, `loop_transcript`, `command_words`,
-`git_subcommand_options`, `launched_command`, `stored_result`, `transcript_pages` and `transcript_waste`."""
+`git_subcommand_options`, `launched_command`, `stored_result`, `transcript_rows` and `transcript_waste`."""
 
 import agy_transcripts
 import command_file_writes
 import git_commit_calls
 import loop_transcript
 import stored_result
-import transcript_pages
+import transcript_rows
 import transcript_waste
 from command_words import option_words
 from git_subcommand_options import git_subcommand
@@ -79,7 +79,7 @@ def anchor_rows(transcript_path, raw, window):
     """{row number: {reason}} of each anchor, from the same snapshot as the pages, never a reopened file."""
     scanner = _Scanner()
     waste = transcript_waste.WasteReader(window)
-    for row in transcript_pages.transcript_rows(raw):
+    for row in transcript_rows.transcript_rows(raw):
         if row.record is None:
             continue
         waste.take(row)
@@ -128,7 +128,7 @@ def _is_quiet_hook(attachment):
     kind = attachment.get("type", "")
     if kind not in QUIET_HOOK_ATTACHMENTS:
         return False
-    return kind == "hook_additional_context" or transcript_pages.is_silent_hook(attachment)
+    return kind == "hook_additional_context" or transcript_rows.is_silent_hook(attachment)
 
 
 class _Scanner:

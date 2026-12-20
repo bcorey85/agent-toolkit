@@ -3,7 +3,7 @@ at a time. A transcript prints only the rows near its anchors (`transcript_ancho
 or None)` and drops the rendering before it makes the next one; each consumer deletes its own name for it. A rendering
 of None means the item's file or text is gone. A transcript last written before the run's window is not opened: it
 renders as an empty text. Only new stored items depend on which files the transcripts name; existing items keep
-their place even when later named. Standard library, `number_runs`, `page_groups`,
+their place even when later named. Standard library, `number_runs`, `page_groups`, `page_text`,
 `read_run_store`, `run_transcripts`, `transcript_anchors` and `transcript_pages`."""
 
 import collections
@@ -12,6 +12,7 @@ from typing import NamedTuple
 
 import number_runs
 import page_groups
+import page_text
 import read_run_store
 import run_transcripts
 import transcript_anchors
@@ -67,7 +68,7 @@ def transcript_entries(run):
 
 
 def run_window(run):
-    return transcript_pages.Window(run["since_epoch"], run["until_epoch"])
+    return page_text.Window(run["since_epoch"], run["until_epoch"])
 
 
 def counted_transcripts(run, summaries):
@@ -122,7 +123,7 @@ def render_transcript_entry(run, entry):
     """The Rendering of one transcript entry as the run's window reads it; an empty one when the file is stale; None
     when the file cannot be read."""
     if is_stale(run, entry):
-        return transcript_pages.plain_rendering("")
+        return page_text.plain_rendering("")
     window = run_window(run)
     try:
         transcript_path = pathlib.Path(entry["path"])
@@ -153,7 +154,7 @@ def render_one(run, entry):
     if entry["kind"] == TRANSCRIPT:
         return render_transcript_entry(run, entry)
     text = read_stored_text(entry["path"])
-    return None if text is None else transcript_pages.plain_rendering(text, undecodable=True)
+    return None if text is None else page_text.plain_rendering(text, undecodable=True)
 
 
 def iter_items(run, entries, named=None):

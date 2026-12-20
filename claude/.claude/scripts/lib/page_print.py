@@ -1,12 +1,12 @@
 """page_print.py: the text of one page print of a hillclimb run: header, body and footer, and the size limit that keeps
 a print inside one Bash result. Owner of page print text. Import it; never word a header or footer another way.
-Standard library aside, `harness_limits`, `read_run_store`, `run_rendering`, `script_utils` and `transcript_pages`."""
+Standard library aside, `harness_limits`, `page_text`, `read_run_store`, `run_rendering` and `script_utils`."""
 
 import harness_limits
 import read_run_store
 import run_rendering
 import script_utils
-import transcript_pages
+from page_text import QUOTE_MIN_CHARS, QUOTE_TAIL_CHARS, escape_text, utf8_size
 
 SCRIPT = "hillclimb_reads.py"
 # A print stays this far under the size at which the harness stores a Bash result.
@@ -61,8 +61,8 @@ def page_text(run_id, entry, rendering, index, footer, print_id, group_first_pag
             lines.append(summary)
     body = rendering.bodies()[index]
     separator = "" if body.endswith("\n") else "\n"
-    text = transcript_pages.escape_text("\n".join(lines) + "\n" + body + separator + footer + "\n")
-    size = transcript_pages.utf8_size(text)
+    text = escape_text("\n".join(lines) + "\n" + body + separator + footer + "\n")
+    size = utf8_size(text)
     if size > PRINT_BYTES:
         raise PrintTooLarge(
             f"the print of page {index + 1} of {entry['item']} is {size} bytes, above the limit of "
@@ -80,11 +80,11 @@ def repeat_footer(run_id, ref, part, total):
 
 def quote_wanted(body):
     """What a quote of the page `body` must be, as the footers word it."""
-    if len(body) < transcript_pages.QUOTE_MIN_CHARS:
+    if len(body) < QUOTE_MIN_CHARS:
         return "the whole body of this page"
     return (
-        f"an exact quote of at least {transcript_pages.QUOTE_MIN_CHARS} characters from the last "
-        f"{transcript_pages.QUOTE_TAIL_CHARS:,} characters of the body of this page"
+        f"an exact quote of at least {QUOTE_MIN_CHARS} characters from the last "
+        f"{QUOTE_TAIL_CHARS:,} characters of the body of this page"
     )
 
 

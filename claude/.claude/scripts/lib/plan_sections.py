@@ -32,10 +32,11 @@ import script_utils
 # A `path/to/file.ext` or a repo-root `file.ext` in backticks, with an optional :line or :start-end suffix inside the
 # ticks. Prose holds many bare names that name no file (`os.path`, `row.ts`), so most readers take a bare name only from
 # a `**File**:` entry or when the repo holds it (named_paths). The one reader that takes every backticked name is
-# expected_red.section_paths (own-path exclusion).
-PATH_IN_BACKTICKS = re.compile(
-    rf"`([{script_utils.PATH_CHARS}]+(?:/[{script_utils.PATH_CHARS}\[\]()]+)*\.\w+)(?::\d+(?:-\d+)?)?`"
-)
+# expected_red.section_paths (own-path exclusion). A folder is one or more such segments ending in `/` in backticks
+# (`docs/research/`, `src/`); the two patterns are disjoint, since a path ends in `.ext` and a folder in `/`.
+PATH_SEGMENT = rf"[{script_utils.PATH_CHARS}]+"
+PATH_IN_BACKTICKS = re.compile(rf"`({PATH_SEGMENT}(?:/[{script_utils.PATH_CHARS}\[\]()]+)*\.\w+)(?::\d+(?:-\d+)?)?`")
+FOLDER_IN_BACKTICKS = re.compile(rf"`((?:{PATH_SEGMENT}/)+)`")
 FILE_ENTRY = re.compile(r"^\s*(?:[-*]\s+)?\*\*Files?\*\*:?")
 TOP_LEVEL_BULLET = re.compile(r"^[-*]\s+")
 PHASE_ID = r"(?=[A-Za-z0-9.-]*\d)[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*"
@@ -173,6 +174,16 @@ def named_paths(text, repo_dir):
             continue
         paths.append(path)
     return paths
+
+
+def named_folders(text):
+    """The folders the text names in backticks (`docs/research/`), in order, once each."""
+    folders = []
+    for match in FOLDER_IN_BACKTICKS.finditer(text):
+        folder = match.group(1)
+        if folder not in folders:
+            folders.append(folder)
+    return folders
 
 
 def file_entry_paths(plan_lines, section):
