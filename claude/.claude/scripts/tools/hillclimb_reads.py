@@ -491,8 +491,8 @@ def group_pages(run, group):
 
 
 def next_target(pages, rows, not_held):
-    """The next page and its evidence: prefer one waiting for a quote to the first other unread page.
-    Return None when every page is read."""
+    """Return the first page with `NO_QUOTE` and its evidence, otherwise the first unread page and its evidence.
+    Return `None` if all pages are read."""
     first = None
     for page in pages:
         evidence = read_run_store.page_evidence(rows, page.entry["item"], page.page_index + 1, page.body, not_held)
