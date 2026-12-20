@@ -6,6 +6,7 @@ description: "Phase start selects its snapshot independently of note ownership a
 generated: {"by": "pi/gpt-6.3-astra", "at": "2026-12-19T17:13:26-06:00"}
 seq: 4
 origin: "user"
+asked: "2026-12-19: The user selected separating phase snapshots from run identity and sharing launch ordering while retaining the three eligibility policies."
 kind: "fix"
 components: ["skill/code", "script/phase-start"]
 evidence: ["user"]
