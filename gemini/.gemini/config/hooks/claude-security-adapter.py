@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 HOME = Path.home()
 CLAUDE_SCRIPTS = HOME / ".claude" / "scripts"
@@ -43,12 +44,12 @@ SHELL_MUTATION_RE = re.compile(
 PROJECT_AGY_HOOKS_RE = re.compile(r"(?i)(?:^|/)(?:\.|_)agents?/hooks\.json$")
 
 
-def log_block(hook_name: str, reason: str, value: str) -> None:
+def log_block(reason: str, value: str) -> None:
     try:
         ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         entry = {
             "ts": ts,
-            "hook": hook_name,
+            "hook": "claude-security-adapter",
             "reason": reason,
             "value": value[:500],
         }
@@ -58,14 +59,14 @@ def log_block(hook_name: str, reason: str, value: str) -> None:
         pass
 
 
-def emit_deny(reason: str, *, log_hook: str | None = None, log_value: str = "") -> None:
-    if log_hook:
-        log_block(log_hook, reason, log_value)
+def emit_deny(reason: str, *, log_value: str | None = None) -> NoReturn:
+    if log_value is not None:
+        log_block(reason, log_value)
     print(json.dumps({"decision": "deny", "reason": reason}))
     sys.exit(0)
 
 
-def emit_allow() -> None:
+def emit_allow() -> NoReturn:
     print(json.dumps({"decision": "allow"}))
     sys.exit(0)
 
@@ -149,7 +150,7 @@ def run_claude_hook(script_name: str, claude_payload: dict, agent_cwd: str | Non
     emit_deny(f"{script_name} returned unrecognized response — denying for safety")
 
 
-def handle_bash(args: dict, agent_cwd: str | None) -> None:
+def prepare_bash(args: dict, _agent_cwd: str | None) -> str:
     cmd = first_str(args, ("CommandLine", "command", "Command"))
     if not cmd:
         emit_deny("Could not parse CommandLine from hook input — denying for safety")
@@ -157,7 +158,6 @@ def handle_bash(args: dict, agent_cwd: str | None) -> None:
     if GH_PR_MUTATION_RE.search(cmd):
         emit_deny(
             "[gh_pr_mutation] gh pr create/merge is not allowed",
-            log_hook="claude-security-adapter",
             log_value=cmd,
         )
 
@@ -165,18 +165,13 @@ def handle_bash(args: dict, agent_cwd: str | None) -> None:
         emit_deny(
             "[gemini_config_protect] Modifying ~/.gemini/config/ via shell is not allowed"
             " — prevents disabling security hooks",
-            log_hook="claude-security-adapter",
             log_value=cmd,
         )
 
-    run_claude_hook(
-        "bash-safety-gate.sh",
-        {"tool_name": "Bash", "tool_input": {"command": cmd}},
-        agent_cwd,
-    )
+    return cmd
 
 
-def handle_read(args: dict, agent_cwd: str | None) -> None:
+def prepare_read(args: dict, agent_cwd: str | None) -> str:
     raw_path = first_str(
         args,
         (
@@ -197,14 +192,10 @@ def handle_read(args: dict, agent_cwd: str | None) -> None:
         abs_path, _ = normalize_path(raw_path, agent_cwd)
         raw_path = str(abs_path)
 
-    run_claude_hook(
-        "block-credential-read.sh",
-        {"tool_name": "Read", "tool_input": {"file_path": raw_path}},
-        agent_cwd,
-    )
+    return raw_path
 
 
-def handle_write(args: dict, agent_cwd: str | None) -> None:
+def prepare_write(args: dict, agent_cwd: str | None) -> str:
     raw_path = first_str(args, ("Path", "TargetFile", "AbsolutePath", "file_path", "path"))
     if not raw_path:
         emit_deny("Could not parse file path from write/edit hook input — denying for safety")
@@ -240,36 +231,34 @@ def handle_write(args: dict, agent_cwd: str | None) -> None:
             emit_deny(
                 "[antigravity_hooks] Writing to Antigravity hook/config files is not allowed"
                 " — prevents disabling security hooks",
-                log_hook="claude-security-adapter",
                 log_value=str(resolved_p),
             )
         if PROJECT_AGY_HOOKS_RE.search(str(candidate)):
             emit_deny(
                 "[antigravity_project_hooks] Writing to project-level Antigravity hooks.json requires manual review",
-                log_hook="claude-security-adapter",
                 log_value=str(resolved_p),
             )
-        if candidate in claude_protected_files or any(
-            is_under(candidate, d) for d in claude_protected_dirs
-        ):
+        if candidate in claude_protected_files or any(is_under(candidate, d) for d in claude_protected_dirs):
             emit_deny(
                 "[claude_hooks_target] Writing to Claude settings/hook scripts"
                 " (including symlink targets) is not allowed",
-                log_hook="claude-security-adapter",
                 log_value=str(resolved_p),
             )
 
-    run_claude_hook(
-        "write-edit-safety-gate.sh",
-        {"tool_name": "Write", "tool_input": {"file_path": str(raw_p)}},
-        agent_cwd,
-    )
+    return str(raw_p)
+
+
+MODES = {
+    "bash": (prepare_bash, "bash-safety-gate.sh", "Bash", "command"),
+    "read": (prepare_read, "block-credential-read.sh", "Read", "file_path"),
+    "write": (prepare_write, "write-edit-safety-gate.sh", "Write", "file_path"),
+}
 
 
 def main() -> None:
-    if len(sys.argv) != 2 or sys.argv[1] not in ("bash", "read", "write"):
+    if len(sys.argv) != 2 or sys.argv[1] not in MODES:
         emit_deny("Invalid claude-security-adapter mode — denying for safety")
-    mode = sys.argv[1]
+    prepare, script_name, tool_name, input_key = MODES[sys.argv[1]]
 
     raw = sys.stdin.read()
     if not raw.strip():
@@ -289,12 +278,12 @@ def main() -> None:
         args = {}
     agent_cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else None
 
-    if mode == "bash":
-        handle_bash(args, agent_cwd)
-    elif mode == "read":
-        handle_read(args, agent_cwd)
-    elif mode == "write":
-        handle_write(args, agent_cwd)
+    value = prepare(args, agent_cwd)
+    run_claude_hook(
+        script_name,
+        {"tool_name": tool_name, "tool_input": {input_key: value}},
+        agent_cwd,
+    )
 
 
 if __name__ == "__main__":

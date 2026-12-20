@@ -491,17 +491,15 @@ def group_pages(run, group):
 
 
 def next_target(pages, rows, not_held):
-    """The GroupPage that `next` works on: a printed page of the group with no quote, else the first page with no
-    valid print and quote; None when every page is read."""
+    """Return the first page with `NO_QUOTE` and its evidence, otherwise the first unread page and its evidence.
+    Return `None` if all pages are read."""
     first = None
     for page in pages:
-        reason = read_run_store.unread_reason(rows, page.entry["item"], page.page_index + 1, page.body, not_held)
-        if reason is None:
-            continue
-        if reason == read_run_store.NO_QUOTE:
-            return page
-        if first is None:
-            first = page
+        evidence = read_run_store.page_evidence(rows, page.entry["item"], page.page_index + 1, page.body, not_held)
+        if evidence.unread_reason == read_run_store.NO_QUOTE:
+            return page, evidence
+        if first is None and evidence.unread_reason is not None:
+            first = page, evidence
     return first
 
 
@@ -555,10 +553,9 @@ def cmd_next(args):
         target = next_target(pages, rows, not_held)
         if target is None:
             return emit_result(group_read_text(run, args.run, args.group))
-        entry, index, body = target
+        (entry, index, body), evidence = target
         label = run_rendering.entry_label(entry)
-        is_printed = read_run_store.is_printed(rows, entry["item"], index + 1, body, not_held)
-        if quote is not None and not is_printed:
+        if quote is not None and not evidence.live_prints:
             raise StopError("no printed page waits for a quote; run `next` without --quote first")
         if quote is None:
             footer = page_print.next_footer(args.run, args.group, body)
@@ -651,9 +648,10 @@ def require_group_read(run_id, run, group, pages):
     target = next_target(pages, rows, not_held)
     if target is None:
         return
-    label = run_rendering.entry_label(target.entry)
+    page, _evidence = target
+    label = run_rendering.entry_label(page.entry)
     raise StopError(
-        f"group {group} has an unread page: page {target.page_index + 1} of {label}; "
+        f"group {group} has an unread page: page {page.page_index + 1} of {label}; "
         f"run `next {run_id} {group}` before --done"
     )
 
@@ -743,46 +741,17 @@ def cmd_moments(args):
 
 
 def counting_verdict(rows, item, page, body, verdicts, not_held):
-    """The reader look-up verdict of the prints that count for the page `body` (the live ones a valid quote follows):
-    HELD when any print was, else the verdict of the first; None when no print counts."""
-    counted = read_run_store.counted_prints(rows, item, page, body, not_held)
-    if not counted:
-        return None
-    found = [verdicts.get(row.get("print_id")) for _position, row in counted]
+    """The reader verdict for one page of an indexed log."""
+    evidence = read_run_store.page_evidence(rows, item, page, body, not_held)
+    return verdict_for_prints(evidence.counted_prints, verdicts)
+
+
+def verdict_for_prints(prints, verdicts):
+    """HELD when any counted print was held, else the first verdict; None when no print counts."""
+    found = [verdicts.get(row.get("print_id")) for row in prints]
     if reader_compaction.HELD in found:
         return reader_compaction.HELD
-    return found[0]
-
-
-def page_reason(entry, page, body, rows, covered, not_held):
-    """Why page `page` of an item is unread; None when it is read."""
-    item = entry["item"]
-    if page > covered.get(item, 0):
-        return read_run_store.NO_GROUP
-    return read_run_store.unread_reason(rows, item, page, body, not_held)
-
-
-def unread_pages(entry, rendering, rows, covered, not_held):
-    """[(page, reason)] of each unread page of an item."""
-    found = []
-    for index, body in enumerate(rendering.bodies()):
-        reason = page_reason(entry, index + 1, body, rows, covered, not_held)
-        if reason is not None:
-            found.append((index + 1, reason))
-    return found
-
-
-def pages_not_looked_up(entry, rendering, rows, unread, verdicts, not_held):
-    """How many read pages of an item had no look at their reader."""
-    unread_numbers = {page for page, _reason in unread}
-    count = 0
-    for index, body in enumerate(rendering.bodies()):
-        if index + 1 in unread_numbers:
-            continue
-        verdict = counting_verdict(rows, entry["item"], index + 1, body, verdicts, not_held)
-        if verdict == reader_compaction.NOT_LOOKED_UP:
-            count += 1
-    return count
+    return found[0] if found else None
 
 
 def look_up_readers(run):
@@ -815,6 +784,24 @@ class CheckTally:
         self.total_transcripts = 0
         self.steering = steering_files.SteeringFacts()
 
+    def take_pages(self, item, rendering):
+        """Count each page once and return the unread pages in order for the problem line."""
+        unread = []
+        covered = self.covered.get(item, 0)
+        for page, body in enumerate(rendering.bodies(), 1):
+            self.total_pages += 1
+            if page > covered:
+                unread.append((page, read_run_store.NO_GROUP))
+                continue
+            evidence = read_run_store.page_evidence(self.rows, item, page, body, self.not_held)
+            if evidence.unread_reason is not None:
+                unread.append((page, evidence.unread_reason))
+                continue
+            self.read_pages += 1
+            if verdict_for_prints(evidence.counted_prints, self.verdicts) == reader_compaction.NOT_LOOKED_UP:
+                self.not_looked_up += 1
+        return unread
+
     def take(self, run, entry, rendering):
         summary = run_rendering.summarize(run, entry, rendering)
         transcript = entry["kind"] == run_rendering.TRANSCRIPT and run_rendering.counts_as_transcript(summary)
@@ -825,10 +812,7 @@ class CheckTally:
             self.problems.append(f"{label} ({entry['agent_type']}): gone from the disk since it was listed")
             return
         self.steering.take(entry, rendering, summary.opened)
-        unread = unread_pages(entry, rendering, self.rows, self.covered, self.not_held)
-        self.total_pages += len(rendering.spans)
-        self.read_pages += len(rendering.spans) - len(unread)
-        self.not_looked_up += pages_not_looked_up(entry, rendering, self.rows, unread, self.verdicts, self.not_held)
+        unread = self.take_pages(entry["item"], rendering)
         if unread:
             self.problems.append(unread_line(entry, unread, self.groups))
         elif transcript:
