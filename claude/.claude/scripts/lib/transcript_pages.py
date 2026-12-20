@@ -1,17 +1,9 @@
-"""transcript_pages.py: a transcript as text, and that text as pages. Pure: it reads no file and keeps no state.
-
-`render_transcript` turns the bytes of a transcript into one text stream and its pages (`Rendering`). Apart from image
-data, which prints as its media type and size, the rows of `LEFT_OUT_TRANSPORT_KINDS`, `LEFT_OUT_ATTACHMENTS` and
-silent hook successes (exit 0, nothing shown to the model), which print a header line only and are counted in
-`left_out` (the system prompt and tool schemas included), and the rows a caller leaves out of `shown_rows`, which
-print as one gap line per run, nothing a model saw or wrote is cut: a repeat of a block of 400 characters or more
-prints as a pointer that `Rendering.blocks` can print whole. `check_quote` is the one test of a reader's quote against
-a page body. Standard library, `api_error_stop`, `script_utils`, `steering_files`, `stored_result` and
-`transcript_lines`. It owns `escape_text`, `text_hash` and `utf8_size`."""
+"""Render selected transcript rows as paged text. Summarize base64 image data and retain repeated blocks for lookup."""
 
 import bisect
 import dataclasses
 import hashlib
+import io
 import json
 import re
 
@@ -358,18 +350,18 @@ class TranscriptRow:
     unfinished: bool
 
 
-def transcript_rows(raw):
-    """Each row of a transcript's bytes, numbered as the pages print them; an unfinished last line is never parsed."""
-    lines = raw.split(b"\n")
-    unfinished = lines[-1] != b""
-    if not unfinished:
-        lines.pop()
-    clock = RowClock(first_timestamp(lines))
-    for number, line in enumerate(lines, 1):
-        is_unfinished = unfinished and number == len(lines)
-        record = None if is_unfinished else transcript_lines.parse_object(line)
+def transcript_rows(source):
+    """Number and time rows from bytes or a seekable binary stream at byte zero. Rewind after the timestamp scan
+    and include any unfinished final row without a parsed record."""
+    stream = io.BytesIO(source) if isinstance(source, bytes) else source
+    clock = RowClock(first_timestamp(stream))
+    stream.seek(0)
+    for number, raw_line in enumerate(stream, 1):
+        unfinished = not raw_line.endswith(b"\n")
+        line = raw_line.removesuffix(b"\n")
+        record = None if unfinished else transcript_lines.parse_object(line)
         time_text, epoch = clock.time_of(record)
-        yield TranscriptRow(number, line, record, time_text, epoch, is_unfinished)
+        yield TranscriptRow(number, line, record, time_text, epoch, unfinished)
 
 
 class _Renderer:
