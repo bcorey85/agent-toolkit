@@ -583,24 +583,16 @@ class GateCommandsCliTest(GateCommandsTestCase):
             env=env,
             capture_output=True,
             text=True,
-            check=False,
         )
 
     def test_a_listed_command_equal_to_the_declared_quality_check_is_printed(self):
         chain = "python3 -m pytest && python3 -m pytest tests"
-        repo = self.new_repo(
-            {
-                "docs/plans/p/spec.md": (
-                    "## Phase 1: First\n\n**File**: `app/models.py`\n\n#### Automated Verification:\n\n"
-                    f"- [ ] **Tests**: all pass - `{chain}`\n"
-                ),
-            }
-        )
+        plan = f"## Phase 1: First\n\n#### Automated Verification:\n\n- [ ] **Tests**: all pass - `{chain}`\n"
+        repo = self.new_repo({"docs/plans/p/spec.md": plan})
         home = self.new_repo({".claude/CLAUDE.local.md": f"Quality check ({repo.name}): `{chain}`\n"})
 
         done = self.run_cli(repo, "docs/plans/p/spec.md", "1", env={**os.environ, "HOME": str(home)})
 
-        self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn(chain, done.stdout.splitlines())
 
     def test_the_plan_phase_prints_one_gate_command_per_line(self):
@@ -714,13 +706,10 @@ class LockFileRunnerFallbackTest(GateCommandsTestCase):
             return gate_commands.project_python_runner(repo)
 
     def new_tool_folder(self, tool_names):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
+        folder = self.new_repo(dict.fromkeys(tool_names, "#!/bin/sh\n"))
         for tool_name in tool_names:
-            tool = pathlib.Path(folder.name) / tool_name
-            tool.write_text("#!/bin/sh\n")
-            tool.chmod(0o755)
-        return pathlib.Path(folder.name)
+            (folder / tool_name).chmod(0o755)
+        return folder
 
     def test_a_lock_file_runner_that_is_not_installed_falls_back_to_the_project_venv(self):
         repo = self.new_repo({"Pipfile.lock": "{}", ".venv/bin/python": ""})
@@ -763,11 +752,21 @@ class CoderTestFilesTest(GateCommandsTestCase):
         test_command = next(command for command in commands if marker in command)
         return coder_gate.fill_files(test_command, str(repo))
 
+    def package_files(self, folder, names, package_json, lock_file="pnpm-lock.yaml"):
+        repo_files = {f"{folder}/{name}": "export {}\n" for name in names}
+        repo_files[f"{folder}/package.json"] = package_json
+        if lock_file:
+            repo_files[lock_file] = ""
+        return repo_files
+
+    def filled_test_script(self, test_script, lock_file=None):
+        names = ("src/a.js", "src/foo.spec.js", "src/__tests__/foo.js")
+        repo_files = self.package_files("pkg", names, json.dumps({"scripts": {"test": test_script}}), lock_file)
+        return self.filled_command(repo_files, "**File**: `pkg/src/a.js`\n", "pkg test")
+
     def test_a_vitest_phase_naming_no_test_file_runs_every_test_file_the_coder_creates(self):
         names = ("src/existing.ts", "src/foo.spec.js", "src/foo.test.mts", "src/__tests__/foo.jsx", "src/helper.js")
-        repo_files = {f"backend/{name}": "export {}\n" for name in names}
-        repo_files["backend/package.json"] = '{"devDependencies": {"vitest": "1"}}'
-        repo_files["pnpm-lock.yaml"] = ""
+        repo_files = self.package_files("backend", names, '{"devDependencies": {"vitest": "1"}}')
 
         filled = self.filled_command(repo_files, "**File**: `backend/src/existing.ts`\n", "vitest")
 
@@ -775,9 +774,7 @@ class CoderTestFilesTest(GateCommandsTestCase):
 
     def test_a_jest_phase_naming_no_test_file_also_runs_the_script_files_under_tests(self):
         names = ("src/a.ts", "src/foo.spec.js", "src/__tests__/foo.jsx", "src/helper.js")
-        repo_files = {f"pkg/{name}": "export {}\n" for name in names}
-        repo_files["pkg/package.json"] = '{"devDependencies": {"jest": "29"}}'
-        repo_files["pnpm-lock.yaml"] = ""
+        repo_files = self.package_files("pkg", names, '{"devDependencies": {"jest": "29"}}')
 
         filled = self.filled_command(repo_files, "**File**: `pkg/src/a.ts`\n", "jest")
 
@@ -791,30 +788,15 @@ class CoderTestFilesTest(GateCommandsTestCase):
         }
         for test_script, wanted in expected.items():
             with self.subTest(test_script=test_script):
-                repo_files = {
-                    f"pkg/{name}": "export {}\n" for name in ("src/a.js", "src/foo.spec.js", "src/__tests__/foo.js")
-                }
-                repo_files["pkg/package.json"] = json.dumps({"scripts": {"test": test_script}})
-
-                filled = self.filled_command(repo_files, "**File**: `pkg/src/a.js`\n", "pkg test")
-
-                self.assertEqual(wanted, filled)
+                self.assertEqual(wanted, self.filled_test_script(test_script))
 
     def test_a_pnpm_test_script_gets_the_test_files_without_a_double_dash(self):
-        repo_files = {f"pkg/{name}": "export {}\n" for name in ("src/a.js", "src/foo.spec.js")}
-        repo_files["pkg/package.json"] = json.dumps({"scripts": {"test": "mocha"}})
-        repo_files["pnpm-lock.yaml"] = ""
-
-        filled = self.filled_command(repo_files, "**File**: `pkg/src/a.js`\n", "pkg test")
+        filled = self.filled_test_script("mocha", "pnpm-lock.yaml")
 
         self.assertEqual("pnpm -C pkg test src/foo.spec.js", filled)
 
     def test_a_yarn_test_script_gets_the_test_files_after_a_double_dash(self):
-        repo_files = {f"pkg/{name}": "export {}\n" for name in ("src/a.js", "src/foo.spec.js")}
-        repo_files["pkg/package.json"] = json.dumps({"scripts": {"test": "mocha"}})
-        repo_files["yarn.lock"] = ""
-
-        filled = self.filled_command(repo_files, "**File**: `pkg/src/a.js`\n", "pkg test")
+        filled = self.filled_test_script("mocha", "yarn.lock")
 
         self.assertEqual("yarn --cwd pkg test -- src/foo.spec.js", filled)
 

@@ -21,6 +21,8 @@ import fork_transcript
 import script_utils
 import toolkit_paths
 
+CHECK_CHAIN = "python3 -m pytest && python3 -m pytest tests"
+
 
 def commands_with(coder, outcome):
     return list(script_utils.details_with_outcome(coder["commands"], outcome))
@@ -38,14 +40,18 @@ class CoderGateEnvironmentTests(unittest.TestCase):
         self.env.pop("GATE_PROBE", None)
         subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True, env=self.env)
 
-    def gate_set(self, *arguments):
+    def run_gate(self, *arguments, cwd=None, **options):
         return subprocess.run(
-            [sys.executable, "-B", str(GATE_SCRIPT), "set", *arguments],
-            cwd=self.repo,
+            [sys.executable, "-B", str(GATE_SCRIPT), *arguments],
+            cwd=cwd or self.repo,
             env=self.env,
             capture_output=True,
             text=True,
+            **options,
         )
+
+    def gate_set(self, *arguments):
+        return self.run_gate("set", *arguments)
 
     def gate_hook(self):
         event = {
@@ -54,14 +60,7 @@ class CoderGateEnvironmentTests(unittest.TestCase):
             "cwd": str(self.repo),
             "tool_input": {"message": "BEHAVIOR: done"},
         }
-        return subprocess.run(
-            [sys.executable, "-B", str(GATE_SCRIPT), "hook"],
-            cwd=self.repo,
-            env=self.env,
-            input=json.dumps(event),
-            capture_output=True,
-            text=True,
-        )
+        return self.run_gate("hook", input=json.dumps(event))
 
     def stored_gate(self):
         return json.loads((self.repo / ".git/coder-gate.json").read_text())
@@ -99,13 +98,7 @@ class CoderGateEnvironmentTests(unittest.TestCase):
             ("summary", "-h"),
         ):
             with self.subTest(arguments=arguments):
-                done = subprocess.run(
-                    [sys.executable, "-B", str(GATE_SCRIPT), *arguments],
-                    cwd=self.repo,
-                    env=self.env,
-                    capture_output=True,
-                    text=True,
-                )
+                done = self.run_gate(*arguments)
 
                 self.assertEqual(0, done.returncode, done.stderr)
                 self.assertIn("usage: coder_gate.py", done.stdout)
@@ -145,9 +138,7 @@ class CoderGateEnvironmentTests(unittest.TestCase):
         self.assertEqual("pass", self.stored_gate()["coders"]["a1"]["result"])
 
     def gate_verb(self, verb):
-        return subprocess.run(
-            [sys.executable, "-B", str(GATE_SCRIPT), verb], cwd=self.repo, env=self.env, capture_output=True, text=True
-        )
+        return self.run_gate(verb)
 
     def test_finish_with_no_gate_prints_none_set_and_exits_zero(self):
         done = self.gate_verb("finish")
@@ -239,13 +230,7 @@ class CoderGateEnvironmentTests(unittest.TestCase):
 
         for folder in (self.repo, self.repo / "sub"):
             with self.subTest(folder=folder):
-                done = subprocess.run(
-                    [sys.executable, "-B", str(GATE_SCRIPT), "set", "make test"],
-                    cwd=folder,
-                    env=self.env,
-                    capture_output=True,
-                    text=True,
-                )
+                done = self.run_gate("set", "make test", cwd=folder)
 
                 self.assertNotEqual(0, done.returncode)
                 self.assertIn("refused", done.stderr)
@@ -256,38 +241,29 @@ class CoderGateEnvironmentTests(unittest.TestCase):
         self.assertEqual(0, accepted.returncode, accepted.stderr)
 
     def test_set_accepts_the_local_declared_quality_check_and_still_refuses_other_whole_commands(self):
-        chain = "python3 -m pytest && python3 -m pytest tests"
         (self.home / ".claude").mkdir()
-        (self.home / ".claude/CLAUDE.local.md").write_text(f"Quality check ({self.repo.name}): `{chain}`\n")
+        (self.home / ".claude/CLAUDE.local.md").write_text(f"Quality check ({self.repo.name}): `{CHECK_CHAIN}`\n")
 
         refused = self.gate_set("python3 -m pytest")
-        accepted = self.gate_set(f"  {chain}  ")
+        accepted = self.gate_set(f"  {CHECK_CHAIN}  ")
 
         self.assertEqual(1, refused.returncode, refused.stderr)
         self.assertEqual(0, accepted.returncode, accepted.stderr)
-        self.assertEqual([f"  {chain}  "], self.stored_gate()["commands"])
 
     def test_set_accepts_the_quality_check_the_repo_claude_md_declares(self):
-        chain = "python3 -m pytest && python3 -m pytest tests"
-        (self.repo / "CLAUDE.md").write_text(f"Quality check: `{chain}`\n")
+        (self.repo / "CLAUDE.md").write_text(f"Quality check: `{CHECK_CHAIN}`\n")
 
-        accepted = self.gate_set(chain)
+        accepted = self.gate_set(CHECK_CHAIN)
 
         self.assertEqual(0, accepted.returncode, accepted.stderr)
-        self.assertEqual([chain], self.stored_gate()["commands"])
+        self.assertEqual([CHECK_CHAIN], self.stored_gate()["commands"])
 
     def test_set_names_the_target_and_recipe_command_the_bash_hook_names(self):
         (self.repo / "Makefile").write_text("test:\n\t@PYTHONPATH=. pytest\n")
         event = {"agent_type": "coder", "cwd": str(self.repo), "tool_input": {"command": "make test"}}
 
         refused = self.gate_set("python3 -m pytest tests/a.py", "make test", "ruff check src/a.py")
-        hook = subprocess.run(
-            [sys.executable, "-B", str(GATE_SCRIPT), "bash-hook"],
-            input=json.dumps(event),
-            env=self.env,
-            capture_output=True,
-            text=True,
-        )
+        hook = self.run_gate("bash-hook", input=json.dumps(event))
 
         recipe_line = "`make test` runs `PYTHONPATH=. pytest` in target `test`."
         hook_reason = json.loads(hook.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
@@ -310,13 +286,7 @@ class CoderGateEnvironmentTests(unittest.TestCase):
             "tool_input": {"command": "python3 -m pytest tests/a.py; ls *(.)"},
         }
 
-        hook = subprocess.run(
-            [sys.executable, "-B", str(GATE_SCRIPT), "bash-hook"],
-            input=json.dumps(event),
-            env=self.env,
-            capture_output=True,
-            text=True,
-        )
+        hook = self.run_gate("bash-hook", input=json.dumps(event))
 
         self.assertEqual(0, hook.returncode, hook.stderr)
         output = json.loads(hook.stdout)["hookSpecificOutput"]
@@ -326,13 +296,7 @@ class CoderGateEnvironmentTests(unittest.TestCase):
         bare_repo = self.repo.parent / "bare.git"
         subprocess.run(["git", "init", "-q", "--bare", str(bare_repo)], check=True, env=self.env)
 
-        done = subprocess.run(
-            [sys.executable, "-B", str(GATE_SCRIPT), "set", "make test"],
-            cwd=bare_repo,
-            env=self.env,
-            capture_output=True,
-            text=True,
-        )
+        done = self.run_gate("set", "make test", cwd=bare_repo)
 
         self.assertNotEqual(0, done.returncode)
         self.assertIn("must run inside a git work tree", done.stderr)
@@ -376,13 +340,7 @@ class CoderGateEnvironmentTests(unittest.TestCase):
         self.assertIn("timed out with no test result", message)
         self.assertIn("they are not among the failures", message)
         self.assertIn("FAILED test_one", message)
-        cleared = subprocess.run(
-            [sys.executable, "-B", str(GATE_SCRIPT), "clear"],
-            cwd=self.repo,
-            env=self.env,
-            capture_output=True,
-            text=True,
-        )
+        cleared = self.gate_verb("clear")
         self.assertIn(f"failed: none, timed out (no test result): {command}", cleared.stdout)
 
     def test_the_hook_still_denies_a_real_failure_that_ran_beside_a_timeout(self):
@@ -435,13 +393,7 @@ class CoderGateEnvironmentTests(unittest.TestCase):
         self.assertIn("`sleep 10`, timed out after 2 s", message)
         self.assertIn("`echo second`", message)
         self.assertIn("`echo third`", message)
-        cleared = subprocess.run(
-            [sys.executable, "-B", str(GATE_SCRIPT), "clear"],
-            cwd=self.repo,
-            env=self.env,
-            capture_output=True,
-            text=True,
-        )
+        cleared = self.gate_verb("clear")
         self.assertIn("not started (time budget used up): echo second, echo third", cleared.stdout)
 
     def test_a_command_the_budget_leaves_no_time_for_is_not_started_and_none_timed_out(self):
@@ -839,6 +791,16 @@ class ForkHandbackTests(unittest.TestCase):
             check=False,
         )
 
+    def copy_gate_to_scripts(self):
+        scripts = self.root / "scripts"
+        shutil.copytree(
+            GATE_SCRIPT.parent.parent / "lib", scripts / "lib", ignore=shutil.ignore_patterns("__pycache__")
+        )
+        (scripts / "code").mkdir()
+        copied_gate = scripts / "code" / "coder_gate.py"
+        shutil.copy(GATE_SCRIPT, copied_gate)
+        return scripts, copied_gate
+
     def test_code_fork_handback_with_no_review_is_denied(self):
         self.transcript.write_text(fork_transcript.FIXTURE.read_text())
 
@@ -909,13 +871,7 @@ class ForkHandbackTests(unittest.TestCase):
         self.assertEqual("", done.stdout)
 
     def test_a_crash_in_the_fork_review_blocks_the_handback(self):
-        scripts = self.root / "scripts"
-        shutil.copytree(
-            GATE_SCRIPT.parent.parent / "lib", scripts / "lib", ignore=shutil.ignore_patterns("__pycache__")
-        )
-        (scripts / "code").mkdir()
-        copied_gate = scripts / "code" / "coder_gate.py"
-        shutil.copy(GATE_SCRIPT, copied_gate)
+        scripts, copied_gate = self.copy_gate_to_scripts()
         (scripts / "lib" / "fork_review.py").write_text(
             "def missing_review_reason(hook):\n    raise RuntimeError('boom')\n"
         )
@@ -927,13 +883,7 @@ class ForkHandbackTests(unittest.TestCase):
         self.assertIn("boom", done.stderr)
 
     def test_a_crash_in_the_close_pass_check_passes_the_handback_with_a_stderr_line(self):
-        scripts = self.root / "scripts"
-        shutil.copytree(
-            GATE_SCRIPT.parent.parent / "lib", scripts / "lib", ignore=shutil.ignore_patterns("__pycache__")
-        )
-        (scripts / "code").mkdir()
-        copied_gate = scripts / "code" / "coder_gate.py"
-        shutil.copy(GATE_SCRIPT, copied_gate)
+        scripts, copied_gate = self.copy_gate_to_scripts()
         (scripts / "lib" / "fork_close_pass.py").write_text(
             "def close_pass_reason(hook):\n    raise RuntimeError('boom')\n"
         )

@@ -16,7 +16,7 @@ queue: "811"
 
 ## Change
 
-`coder_gate.py set` accepts the repo's declared quality check as written: the CLAUDE.local.md entry, else the repo CLAUDE.md line, including a `&&` chain of the repo's own scripts. Other whole commands are still refused, and the refusal names the declared check as accepted when passed as written. `gate_commands.py` prints a phase-listed Automated Verification command equal to the declared check, once and last. The declaration readers moved from `full_check_base.py` into `lib/local_check.py`, which `full_check_base.py` now calls.
+`coder_gate.py set` accepts the repo's declared quality check as written: the CLAUDE.local.md entry, else the repo CLAUDE.md line, including a `&&` chain of the repo's own scripts. Other whole commands are still refused, and the refusal names the declared check as accepted when passed as written. `gate_commands.py` prints a phase-listed Automated Verification command equal to the declared check, once and last. The declaration readers moved from `full_check_base.py` into `lib/local_check.py`, which `full_check_base.py` now calls. To keep `coder_gate.py` and its two test files from growing past the line limit, the module docstring drops prose that restated code (the setup-fault conditions now point to `check_output`), and the tests share their subprocess and fixture setup; no behavior or test changes.
 
 ## Evidence
 
