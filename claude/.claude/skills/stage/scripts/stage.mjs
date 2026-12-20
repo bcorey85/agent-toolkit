@@ -422,11 +422,6 @@ for (const [path, meta] of changed) {
     tiers.read.push(entry); // failed its invariant → real code hiding in a barrel
     continue;
   }
-  if (LOCKFILE_RE.test(path)) {
-    entry.verified = "manifest changed in the same diff";
-    tiers.safe.push(entry);
-    continue;
-  }
 
   if (skimRes.some((re) => re.test(path))) {
     tiers.skim.push(entry);

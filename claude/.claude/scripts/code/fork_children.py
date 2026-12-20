@@ -59,6 +59,12 @@ DENY_REASON = (
 UNRESOLVED_LAUNCH = "dispatch {launch} (no agent id yet)"
 
 
+STOP_RESULTS = {
+    process_group.GROUP_GONE: (False, LOOP_GONE),
+    process_group.GROUP_STILL_RUNNING: (False, LOOP_SIGNALLED),
+}
+
+
 def is_live_agent(fork_transcript, agent_id):
     """False once the agent's meta file or transcript shows it finished, or its transcript shows it stopped."""
     transcript = script_utils.sibling_transcript_path(fork_transcript, agent_id)
@@ -71,21 +77,14 @@ def is_code_fork(transcript):
 
 
 def child_ids(fork_transcript, fork_id):
-    """(the sorted agent ids of the code-fork's live children, the sorted tool_use_ids of its dispatches that name no
-    agent id yet). A child comes from a dispatch result in the code-fork's transcript or from a meta file that names the
-    code-fork as parent."""
+    """(sorted live child agent ids, sorted unresolved dispatch tool_use_ids) from both dispatch results and meta
+    parent pointers, filtered through one liveness check."""
     launched = open_child_gate.live_children(loop_transcript.LoopTranscript(fork_transcript))
     unresolved = sorted(name for name in launched if not code_wait.AGENT_ID.fullmatch(name))
-    launched_ids = {name for name in launched if code_wait.AGENT_ID.fullmatch(name)}
-    # open_child_gate.live_children already dropped the launched ids that finished, so only the interrupt is read.
-    live_launched = set()
-    for agent_id in launched_ids:
-        agent_transcript = script_utils.sibling_transcript_path(fork_transcript, agent_id)
-        if not loop_transcript.agent_interrupted(agent_transcript):
-            live_launched.add(agent_id)
-    named_by_meta = set(loop_transcript.children_named_by_meta(fork_transcript, fork_id)) - launched_ids
-    live_named = {agent_id for agent_id in named_by_meta if is_live_agent(fork_transcript, agent_id)}
-    return sorted(live_launched | live_named), unresolved
+    candidates = {name for name in launched if code_wait.AGENT_ID.fullmatch(name)}
+    candidates.update(loop_transcript.children_named_by_meta(fork_transcript, fork_id))
+    live = sorted(agent_id for agent_id in candidates if is_live_agent(fork_transcript, agent_id))
+    return live, unresolved
 
 
 def loop_report(pid, stopped, reason):
@@ -112,10 +111,11 @@ def scan_fork_commands(fork_transcript):
                 record = script_utils.transcript_record(line)
                 if record is None or not script_utils.makes_own_calls(record):
                     continue
-                calls = script_utils.record_tool_calls(record)
-                commands = [tool_input.get("command") for name, tool_input in calls if name == "Bash"]
-                commands = [command for command in commands if isinstance(command, str)]
-                starts_review = any(fork_review.starts_review(command) for command in commands)
+                starts_review = any(
+                    isinstance(tool_input.get("command"), str) and fork_review.starts_review(tool_input["command"])
+                    for name, tool_input in script_utils.record_tool_calls(record)
+                    if name == "Bash"
+                )
                 ends_on_review_start = starts_review
                 if starts_review and not ran_review_start:
                     ran_review_start = True
@@ -158,9 +158,7 @@ def started_inside_fork_run(repo, fork_transcript, commands):
         print(f"fork_children: could not stat {pid_file}: {error}", file=sys.stderr)
         return False
     first_start, last_record = window
-    if last_record is None:
-        return first_start <= written
-    return first_start <= written <= last_record
+    return first_start <= written and (last_record is None or written <= last_record)
 
 
 def loop_not_linked_reason(pid, repo, fork_transcript):
@@ -178,19 +176,13 @@ def loop_not_linked_reason(pid, repo, fork_transcript):
         return LOOP_GONE
     if REVIEW_DRIVER_SCRIPT not in command:
         return LOOP_NOT_REVIEW_LOOP
-    if not commands.ran_review_start:
-        return LOOP_NOT_THIS_RUN
-    if not started_inside_fork_run(repo, fork_transcript, commands):
+    if not commands.ran_review_start or not started_inside_fork_run(repo, fork_transcript, commands):
         return LOOP_NOT_THIS_RUN
     return None
 
 
 def stop_fork_loop(repo, fork_transcript):
-    """Stop the repo's detached /code review loop when it is this code-fork's: its pid is alive, its command line holds
-    review_driver.py, the code-fork's own Bash commands ran that script, and the run started inside the
-    code-fork's lifetime. Reports `stopped` once every process of the loop's group exited, `signalled` when one is
-    still alive after process_group.STOP_WAIT_SECONDS.
-    Exits with a named error line when the signal raises OSError."""
+    """Stop the repo's detached /code review loop when it belongs to this code-fork; exits on signal OSError."""
     pid = code_wait.running_review_pid(repo)
     if pid is None:
         return loop_report(None, False, LOOP_NONE)
@@ -202,11 +194,8 @@ def stop_fork_loop(repo, fork_transcript):
         result = process_group.stop_group(pid)
     except OSError as error:
         sys.exit(f"fork_children: could not signal the review loop of {repo}: {type(error).__name__}: {error}")
-    if result == process_group.GROUP_GONE:
-        return loop_report(pid, False, LOOP_GONE)
-    if result == process_group.GROUP_STILL_RUNNING:
-        return loop_report(pid, False, LOOP_SIGNALLED)
-    return loop_report(pid, True, LOOP_STOPPED)
+    stopped, reason = STOP_RESULTS.get(result, (True, LOOP_STOPPED))
+    return loop_report(pid, stopped, reason)
 
 
 def hook_agent_transcript(hook, agent_id):
@@ -259,13 +248,10 @@ def run_hook_verb():
 
 
 def fork_repo(fork_transcript):
-    """The git top level of the cwd the code-fork's transcript last recorded; the current folder's when the transcript
-    records none. None outside a git checkout."""
+    """The git top level of the cwd the code-fork's transcript last recorded, else the current folder's, else None."""
     last_record = script_utils.last_transcript_record(fork_transcript) or {}
     cwd = last_record.get("cwd")
-    if not isinstance(cwd, str) or not cwd:
-        cwd = os.getcwd()
-    return script_utils.work_tree_top(cwd)
+    return script_utils.work_tree_top(cwd if isinstance(cwd, str) and cwd else os.getcwd())
 
 
 def run_report(parser, fork_id, repo):
