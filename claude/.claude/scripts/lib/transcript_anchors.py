@@ -76,14 +76,17 @@ def shown_rows(transcript_path, raw, window):
 
 
 def anchor_rows(transcript_path, raw, window):
-    """{row number: {reason}} of each anchor of a transcript."""
+    """{row number: {reason}} of each anchor, from the same snapshot as the pages, never a reopened file."""
     scanner = _Scanner()
+    waste = transcript_waste.WasteReader(window)
     for row in transcript_pages.transcript_rows(raw):
-        if row.record is None or not window.holds(row.epoch):
+        if row.record is None:
             continue
-        scanner.take(row.number, row.record)
+        waste.take(row)
+        if window.holds(row.epoch):
+            scanner.take(row.number, row.record)
     scanner.finish()
-    for moment in transcript_waste.transcript_moments(transcript_path, window).moments:
+    for moment in waste.moments():
         for row in moment.rows:
             scanner.add(row, MECHANICAL)
     return scanner.anchors

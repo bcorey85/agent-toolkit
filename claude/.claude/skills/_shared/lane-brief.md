@@ -5,10 +5,15 @@ A lane is a session started in its own worktree from a brief. `<orchestrating se
 ## Report only to the orchestrating session
 
 - Send every ask for the user, every ruling you need, every command for the user and your final report to
-  `<orchestrating session>` with SendMessage. Never ask in your own pane.
+  `<orchestrating session>` with SendMessage. Never ask in your own pane, except when `phase_start.py` says the
+  orchestrating session has ended (the last bullet).
 - Build a pick that stays inside the brief's files and acceptance criteria, and list it in the final report. Ask only
   for one that cuts or narrows an AC, leaves those files or needs the user.
 - If the user types in your pane, forward the request to `<orchestrating session>` in your own words and go on.
+- When `phase_start.py` says the orchestrating session has ended and there is a live session to pick, ask the user in
+  your own pane to pick one other than this lane, run the `lanes.py set-orchestrator` line it printed, and report to
+  that session from then on. When it says no live session other than this lane exists, ask the user in your own pane to
+  start or resume the orchestrating session, and follow the next step it prints.
 
 ## Run every phase through
 

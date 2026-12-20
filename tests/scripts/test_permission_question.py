@@ -86,6 +86,60 @@ class PermissionQuestionOutwardTest(unittest.TestCase):
             with self.subTest(message=message):
                 self.assert_sent_back(message)
 
+    def test_tracker_ticket_edits_pass_while_local_modifiers_block(self):
+        for message in (
+            "The acceptance criteria shifted. Want me to update the Jira ticket?",
+            "Should I edit the ticket description?",
+            "Want me to update ticket #814?",
+            "Want me to edit ticket PROJ-123?",
+            "Want me to edit the description of the Jira ticket?",
+            "Should I close issue #42?",
+        ):
+            with self.subTest(message=message):
+                self.assert_passes(message)
+        for message in (
+            "Want me to update the issue template?",
+            "Should I change the ticket parser?",
+        ):
+            with self.subTest(message=message):
+                self.assert_sent_back(message)
+
+    def test_worktree_creation_asks_pass_while_local_worktree_mentions_block(self):
+        for message in (
+            "Want me to create a new git worktree for this?",
+            "Should I create a separate worktree from master?",
+            "Want me to spin up a dedicated worktree instead?",
+            "Want me to create a worktree on a new branch?",
+        ):
+            with self.subTest(message=message):
+                self.assert_passes(message)
+        for message in (
+            "Want me to add worktree support to the script?",
+            "Want me to switch to the new worktree?",
+        ):
+            with self.subTest(message=message):
+                self.assert_sent_back(message)
+
+    def test_closing_another_live_session_passes_while_code_sessions_block(self):
+        for message in (
+            (
+                "code-launch-gate refused because another live session holds this checkout. "
+                "Want me to close the other session?"
+            ),
+            "Another Claude session holds the checkout. Should I close the other live session?",
+            "Want me to close the session holding the checkout?",
+            "Want me to stop the other session's process?",
+            "Want me to kill PID 12345?",
+        ):
+            with self.subTest(message=message):
+                self.assert_passes(message)
+        for message in (
+            "Want me to close the database session in the helper?",
+            "Want me to close the HTTP session after the request?",
+        ):
+            with self.subTest(message=message):
+                self.assert_sent_back(message)
+
 
 if __name__ == "__main__":
     unittest.main()
