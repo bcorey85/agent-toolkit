@@ -11,7 +11,7 @@
 # Appends the row as one JSON line to the file of its type, with date (UTC ISO), schema_version,
 # repo and session added, and prints one stderr line naming the file. Numeric-looking strings are
 # stored as numbers, one object level down too (specialists, fixed_classes). Keys ending in _id, and
-# head, dirty, snapshot, desc, file, commit, branch, ticket, base, line_commit, diff_base, credit_at,
+# head, dirty, snapshot, desc, text, file, commit, branch, ticket, base, line_commit, diff_base, credit_at,
 # patch_id and criteria_head, stay strings. A result is stored with
 # spaces (PASS WITH WARNINGS). A review_scope row is {ts, skill, via, session, repo, caller}, the
 # shape the skill-usage file always held. If the append fails, or HOME is unset, it prints one stderr
@@ -21,7 +21,9 @@
 # Files, each overridden by the variable beside it:
 #   review_finding, review_run  ~/.claude/review-findings.jsonl  REVIEW_FINDINGS_FILE
 #   escape_text                 ~/.claude/escape-text.jsonl      ESCAPE_TEXT_FILE
-#     (log_escape.py writes escape catch text with miss_reason when available, and pre_credit: true titles linked by finding_id)
+#     (log_escape.py writes escape catch text with miss_reason when available)
+#   finding_text                ~/.claude/finding-text.jsonl     FINDING_TEXT_FILE
+#     (log-review-finding writes it when a finding carries desc and the telemetry switch is on)
 #   review_metrics              ~/.claude/review-metrics.jsonl   REVIEW_METRICS_FILE
 #   review_escape               ~/.claude/review-escapes.jsonl   REVIEW_ESCAPES_FILE
 #   spec_run                    ~/.claude/spec-runs.jsonl        SPEC_RUNS_FILE
@@ -85,6 +87,7 @@ case "$row_type" in
   review_metrics) log_file="${REVIEW_METRICS_FILE:-$HOME/.claude/review-metrics.jsonl}"; schema_version=2; kind="" ;;
   review_escape) log_file="${REVIEW_ESCAPES_FILE:-$HOME/.claude/review-escapes.jsonl}"; schema_version=3; kind="" ;;
   escape_text) log_file="${ESCAPE_TEXT_FILE:-$HOME/.claude/escape-text.jsonl}"; schema_version=3; kind="" ;;
+  finding_text) log_file="${FINDING_TEXT_FILE:-$HOME/.claude/finding-text.jsonl}"; schema_version=1; kind="" ;;
   branch_recap) log_file="${BRANCH_RECAP_FILE:-$HOME/.claude/branch-recap-receipts.jsonl}"; schema_version=1; kind="" ;;
   spec_run) log_file="${SPEC_RUNS_FILE:-$HOME/.claude/spec-runs.jsonl}"; schema_version=1; kind="" ;;
   scan_run) log_file="${SCAN_RUNS_FILE:-$HOME/.claude/scan-runs.jsonl}"; schema_version=2; kind="" ;;
@@ -140,7 +143,7 @@ if ! jsonl_row=$(printf '%s\n' "$input_row" | jq -c --argjson sv "$schema_versio
   --arg session "${CLAUDE_CODE_SESSION_ID:-}" --arg row_type "$row_type" '
   def number_like: if type == "string" then (tonumber? // .) else . end;
   def typed($key):
-    if ($key | endswith("_id")) or ($key | IN("head", "dirty", "snapshot", "desc", "file", "commit", "branch", "ticket", "base", "line_commit", "diff_base", "credit_at", "patch_id", "criteria_head")) then .
+    if ($key | endswith("_id")) or ($key | IN("head", "dirty", "snapshot", "desc", "text", "file", "commit", "branch", "ticket", "base", "line_commit", "diff_base", "credit_at", "patch_id", "criteria_head")) then .
     elif type == "object" then map_values(number_like)
     else number_like end;
   def spaced_result:
