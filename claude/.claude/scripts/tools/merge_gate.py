@@ -32,9 +32,11 @@ Steps, in order:
        rule-meter     any rule-prose diff carries rule-meter on/off counts in its change note's Result (or is a
                       kind: fix wiring edit, names a procedure rule's proof run in `proof`, or records a verified
                       move), and the note names each repo path, backticked, in its `## Change` section. A verified
-                      move is the only prose change: one byte-identical regular file renamed within the flat scoped
-                      rules folder, with no imports or runtime filename references. A user-rule note names both
-                      paths and records the exact dated move approval in `asked` and meter limitation in `unmeasured`.
+                      move is the only change under claude/.claude: a byte-identical 100644 file renamed within the
+                      flat rules folder. Its only frontmatter is `paths:` with a two-space-indented list of
+                      double-quoted globs. It has a nonempty body and no `@` anywhere. Neither basename is referenced
+                      by committed runtime files or symlink targets. One user-rule note names both paths and records
+                      the exact dated `asked` and `unmeasured` reason, with no duplicate frontmatter keys.
        rule-anchors   `rule-anchors.sh check` passes in the lane
        collapse       no file the branch grows by net lines is over its line limit or has 5 fix commits in 90 days
                       (file_growth.py, fix_churn.py), unless a queue issue of the lane is a hotfix; a collapse issue
@@ -82,7 +84,7 @@ import review_credit
 import reviewed_tree
 import script_utils
 import settled_ruling
-from change_note import parse_change_note
+from change_note import DuplicateChangeNoteFieldError, parse_change_note
 
 EXIT_LANDED = 0
 EXIT_FAILED = 1
@@ -309,7 +311,9 @@ def changed_note_entries(entries):
 
 def scoped_rule_move_pair(entries, prose):
     """The deleted and added entries of an isolated, same-blob rule move, or None."""
-    if len(prose) != 2 or not all(SCOPED_RULE_PATH.fullmatch(path) for path in prose):
+    paths = diff_entry_paths(entries)
+    runtime_paths = {path for path in paths if path == CLAUDE_RUNTIME or path.startswith(f"{CLAUDE_RUNTIME}/")}
+    if len(prose) != 2 or set(prose) != runtime_paths or not all(SCOPED_RULE_PATH.fullmatch(path) for path in prose):
         return None
     by_status = {entry.status: entry for entry in entries if entry.path in prose}
     if by_status.keys() != {"D", "A"}:
@@ -329,9 +333,8 @@ def note_approves_rule_move(note, old_path, new_path):
         return False
     asked = meta.get("asked")
     match = settled_ruling.ASKED_DATE_PATTERN.match(asked) if isinstance(asked, str) else None
-    if match is None or match.group(2) is not None:
-        return False
-    if asked[match.end() :] != RULE_MOVE_APPROVAL.format(old_path=old_path, new_path=new_path):
+    approval = RULE_MOVE_APPROVAL.format(old_path=old_path, new_path=new_path)
+    if match is None or match.group(2) is not None or asked[match.end() :] != approval:
         return False
     iso_time.parse_iso_timestamp(match.group(1))
     return True
@@ -352,19 +355,17 @@ def runtime_symlink_references_rule_move(lane, head, pattern):
     """Search committed symlink targets, which git grep does not read."""
     tree = land_lane.land_git(lane, "ls-tree", "-rz", head, "--", CLAUDE_RUNTIME)
     if tree.stderr or (tree.stdout and not tree.stdout.endswith("\0")):
-        detail = tree.stderr.strip() or "incomplete listing"
-        raise land_lane.GitStepError(f"cannot list runtime entries at {head}: {detail}")
+        raise land_lane.GitStepError(f"invalid runtime tree at {head}: {tree.stderr.strip() or 'incomplete listing'}")
     for record in tree.stdout.split("\0")[:-1]:
         header, separator, path = record.partition("\t")
         fields = header.split()
         if not separator or not path or len(fields) != 3:
             raise land_lane.GitStepError(f"malformed runtime tree entry at {head}: {record!r}")
         mode, _kind, blob = fields
-        if mode != reviewed_tree.SYMLINK_MODE:
-            continue
-        target = land_lane.land_git(lane, "cat-file", "blob", blob).stdout
-        if re.search(pattern, target, re.IGNORECASE | re.ASCII):
-            return True
+        if mode == reviewed_tree.SYMLINK_MODE:
+            target = land_lane.land_git(lane, "cat-file", "blob", blob).stdout
+            if re.search(pattern, target, re.IGNORECASE | re.ASCII):
+                return True
     return False
 
 
@@ -373,21 +374,10 @@ def runtime_references_rule_move(lane, head, old_path, new_path):
     old_stem = pathlib.PurePosixPath(old_path).stem
     new_stem = pathlib.PurePosixPath(new_path).stem
     pattern = rf"(^|[^a-z0-9_.-])({old_stem}|{new_stem})[.]md($|[^a-z0-9_-])"
-    result = land_lane.land_git(
-        lane,
-        "grep",
-        "-qEi",
-        pattern,
-        head,
-        "--",
-        CLAUDE_RUNTIME,
-        check=False,
-    )
+    result = land_lane.land_git(lane, "grep", "-qEi", pattern, head, "--", CLAUDE_RUNTIME, check=False)
     if result.returncode not in (0, 1) or result.stderr:
-        raise land_lane.GitStepError(
-            f"cannot check runtime rule references at {head} (git grep exited {result.returncode}): "
-            f"{result.stderr.strip()}"
-        )
+        summary = f"git grep exited {result.returncode} at {head}"
+        raise land_lane.GitStepError(f"cannot check runtime rule references ({summary}): {result.stderr.strip()}")
     return result.returncode == 0 or runtime_symlink_references_rule_move(lane, head, pattern)
 
 
@@ -407,9 +397,11 @@ def check_rule_meter(lane, entries, paths, *, head="HEAD"):
         elif pair is not None and not move_approved:
             removed, added = pair
             try:
-                move_approved = note_approves_rule_move(note, removed.path, added.path)
-            except iso_time.IsoTimestampError as error:
-                approval_problems.append(f"{entry.path}: invalid move approval date ({error})")
+                if note_approves_rule_move(note, removed.path, added.path):
+                    parse_change_note(text, reject_duplicate_fields=True)
+                    move_approved = True
+            except (DuplicateChangeNoteFieldError, iso_time.IsoTimestampError) as error:
+                approval_problems.append(f"{entry.path}: invalid move approval ({error})")
     uncovered = [path for path in prose if path not in covered]
     if not uncovered:
         return CheckResult(RULE_METER, [])

@@ -16,9 +16,9 @@ queue: "802"
 
 ## Change
 
-`claude/.claude/scripts/tools/merge_gate.py` recognizes one regular Markdown file renamed within `claude/.claude/rules/`. Only flat lowercase names with optional digits and hyphen-separated words qualify. The committed blob, including the paths list, must match. The check rejects possible imports, runtime references to either filename and other changed rule prose. It does not verify moves between skills or the original `display.md` extraction via an import.
+`claude/.claude/scripts/tools/merge_gate.py` recognizes one byte-identical regular Markdown file (Git mode `100644`) renamed within `claude/.claude/rules/`, with no other changes under `claude/.claude/`. Only flat lowercase names with optional digits and hyphen-separated words qualify. The frontmatter must contain only `paths:` and a two-space-indented list of double-quoted globs. The body must be nonempty and the file must contain no `@`. Neither basename may be referenced in committed runtime files or symlink targets. Moves between skills and the original `display.md` extraction do not qualify.
 
-For this route, one `user-rule` note names both full repo paths in backticks in Change. Substitute the actual date and repo paths in `asked: "YYYY-MM-DD: User approved moving <old repo path> to <new repo path>"`. Use `unmeasured: "The rule meter cannot distinguish identical rule text loaded in the same scope."` The gate checks the move independently. The absence of a field metric is not a reason to skip meter evidence.
+For this route, one `user-rule` note names both full repo paths in backticks in Change. Substitute the actual date and repo paths in `asked: "YYYY-MM-DD: User approved moving <old repo path> to <new repo path>"`. Use `unmeasured: "The rule meter cannot distinguish identical rule text loaded in the same scope."` A duplicate frontmatter key makes the approval ineligible even if its earlier value could not be parsed. The gate checks the move independently. The absence of a field metric is not a reason to skip meter evidence.
 
 ## Evidence
 
