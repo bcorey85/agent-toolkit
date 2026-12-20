@@ -39,8 +39,21 @@ SUBJECT_WORD_PUNCTUATION = ".,;:()[]\"'`"
 COMMIT_START = "\x1e"
 
 
-def parse_commits(log_text):
-    """[(commit time, subject, touched paths)] of the text of `git log --format=COMMIT_START%ct %s --name-only`."""
+def commit_log(repo_dir, *args):
+    """[(commit time, subject, touched paths)] of the non-merge commits in the default window, with `args` added to
+    the `git log` call, or None when git cannot read the log."""
+    log_text = git_output(
+        repo_dir,
+        "log",
+        "--no-merges",
+        f"--since={DEFAULT_SINCE}",
+        f"--format={COMMIT_START}%ct %s",
+        "--name-only",
+        *args,
+    )
+    if log_text is None:
+        return None
+
     commits = []
     for commit in log_text.split(COMMIT_START):
         lines = [line.strip() for line in commit.splitlines() if line.strip()]
@@ -54,17 +67,8 @@ def parse_commits(log_text):
 def collapse_times(repo_dir):
     """{path: newest collapse time that reset the path}, or None when git cannot read the log."""
     merges_text = git_output(repo_dir, "log", "--merges", f"--since={DEFAULT_SINCE}", "--format=%H %ct %s")
-    commits_text = git_output(
-        repo_dir,
-        "log",
-        "--no-merges",
-        "-E",
-        "--grep=^Collapse",
-        f"--since={DEFAULT_SINCE}",
-        f"--format={COMMIT_START}%ct %s",
-        "--name-only",
-    )
-    if merges_text is None or commits_text is None:
+    collapse_commits = commit_log(repo_dir, "-E", "--grep=^Collapse")
+    if merges_text is None or collapse_commits is None:
         return None
 
     times = {}
@@ -78,7 +82,7 @@ def collapse_times(repo_dir):
         for file_path in branch_paths.splitlines():
             times[file_path] = max(times.get(file_path, 0), int(commit_time))
 
-    for commit_time, subject, touched_paths in parse_commits(commits_text):
+    for commit_time, subject, touched_paths in collapse_commits:
         if not COLLAPSE_COMMIT_SUBJECT.match(subject):
             continue
         named_paths = {word.strip(SUBJECT_WORD_PUNCTUATION) for word in subject.split()}
@@ -90,17 +94,15 @@ def collapse_times(repo_dir):
 def fix_commit_counts(repo_dir, paths=()):
     """{path: fix commits in the default window newer than the file's last collapse} for the gate-counted files
     under `paths` (the whole repo when empty) that still exist, or None when git cannot read the log."""
-    args = ["log", "--no-merges", f"--since={DEFAULT_SINCE}", f"--format={COMMIT_START}%ct %s", "--name-only"]
-    if paths:
-        args += ["--", *paths]
-    log_text = git_output(repo_dir, *args)
+    path_args = ["--", *paths] if paths else []
+    commits = commit_log(repo_dir, *path_args)
     work_tree = repo_root(repo_dir)
     reset_times = collapse_times(repo_dir)
-    if log_text is None or work_tree is None or reset_times is None:
+    if commits is None or work_tree is None or reset_times is None:
         return None
 
     counts = {}
-    for commit_time, subject, touched_paths in parse_commits(log_text):
+    for commit_time, subject, touched_paths in commits:
         if not FIX_SUBJECT.search(subject):
             continue
         for file_path in touched_paths:
