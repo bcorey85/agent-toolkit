@@ -1,15 +1,10 @@
-"""transcript_pages.py: a transcript as text, and that text as pages.
+"""Render transcript bytes as paged text with `render_transcript`.
 
-Rendering takes transcript bytes; `transcript_rows` also reads and rewinds a caller-supplied seekable binary stream.
-
-`render_transcript` turns the bytes of a transcript into one text stream and its pages (`Rendering`). Apart from image
-data, which prints as its media type and size, the rows of `LEFT_OUT_TRANSPORT_KINDS`, `LEFT_OUT_ATTACHMENTS` and
-silent hook successes (exit 0, nothing shown to the model), which print a header line only and are counted in
-`left_out` (the system prompt and tool schemas included), and the rows a caller leaves out of `shown_rows`, which
-print as one gap line per run, nothing a model saw or wrote is cut: a repeat of a block of 400 characters or more
-prints as a pointer that `Rendering.blocks` can print whole. `check_quote` is the one test of a reader's quote against
-a page body. Standard library, `api_error_stop`, `script_utils`, `steering_files`, `stored_result` and
-`transcript_lines`. It owns `escape_text`, `text_hash` and `utf8_size`."""
+Images print as media type and size. Rows in `LEFT_OUT_TRANSPORT_KINDS` or `LEFT_OUT_ATTACHMENTS` and silent hook
+successes print only a header and count toward `left_out`. Each run of rows omitted from `shown_rows` prints one
+gap line. Repeated blocks of at least `REPEAT_MIN_CHARS` characters print as pointers to the full text in
+`Rendering.blocks`. Use `check_quote` to validate a quote against its page.
+"""
 
 import bisect
 import dataclasses
@@ -362,10 +357,8 @@ class TranscriptRow:
 
 
 def transcript_rows(source):
-    """Number and time rows from bytes or a seekable binary stream positioned at byte zero.
-
-    Include an unfinished final row.
-    """
+    """Number and time rows from bytes or a seekable binary stream at byte zero. Rewind after the timestamp scan
+    and include any unfinished final row without a parsed record."""
     stream = io.BytesIO(source) if isinstance(source, bytes) else source
     clock = RowClock(first_timestamp(stream))
     stream.seek(0)
