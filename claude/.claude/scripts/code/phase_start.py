@@ -17,24 +17,26 @@ not this repo's; a launch with no notes span writes nothing.
 
 Run from the repo root before the phase's coder dispatch. Refuses when another live session holds the checkout
 (session_registry.checkout_holder_refusal; linked worktrees are their own checkouts). Writes
-<git dir>/code-phase/start.json, once per call:
+`<git dir>/code-phase/start.json` only for a fresh snapshot or to backfill a missing run id or newly supplied plan:
 {"head": <sha>, "dirty": {<path>: <sha-256 of its bytes, or null when gone>}, "run_id": <hex>
+[, "plan": <canonical plan path>] [, "launch": {"session_id": <id>, "end": <transcript offset>}]
 [, "plan_done": {<plan path>: [done phase numbers]}]}.
-`dirty` lists every file dirty or untracked at the run start; `run_id` names the run; `plan_done` is present only
-when docs/plans is git-ignored.
-The record is of the run's start, not of each phase: `--new-run` replaces it. Without the flag an existing record
-whose head is the current HEAD is kept, so the files an earlier phase of the run left dirty stay the run's own. A
-missing record, or one for another HEAD, is replaced either way. Prints the HEAD sha, except under --resume (below).
-`--resume` is for a run that went on after a stop, where the user may have committed the phase since: when the
-kept record's head is an ancestor of HEAD, the record is kept and its head is printed as the phase base. When a
-commit since that head ticked
-a phase in the `## Phase Status` of a `.md` file (done at HEAD, not done at the kept head), the phase was finished: a
-stderr line names the file and the phase number, a new record is written at HEAD, and HEAD is printed. Only the
-branch's own commits count (lib/merge_free_base.py leaves out what a merge brought in; on a notes page on which a
-merged-in parent conflicts with the base folded so far, a tick from an earlier parent can
-count). A changed file whose Phase Status does not parse is named on stderr with its line and the expected form, and
-the record is kept. With no record, or a head that is not an ancestor, it prints HEAD as without the flag and says
-so on stderr. `--resume` also writes
+`dirty` lists files dirty or untracked at snapshot time; `plan_done` is present only when docs/plans is git-ignored.
+`--new-run` or a stale resume takes a fresh snapshot at HEAD and starts a new run id. A saved start record is
+stale on resume if both plan paths are known and differ, or if a fresh launch exists and the record has no launch
+stamp, an older stamp, or a stamp from another session. Otherwise a saved run id survives even when the snapshot
+is replaced.
+An eligible snapshot at the same HEAD is kept, so files an earlier phase left dirty stay the run's own. Otherwise
+HEAD is printed and a fresh snapshot is written, except when `--resume` can keep an ancestor snapshot with no
+phase tick since it. A tick (newly done in `## Phase Status` since the saved head or ignored-plan status) is
+reported on stderr with its `.md` file and phase number. It selects a fresh snapshot unless the same-HEAD fallback
+keeps the prior one. The committed-tick check normally folds merged-in changes into the base (lib/merge_free_base.py)
+so they do not count. If the fold fails, the check warns and compares against the saved head instead, so merged-in
+ticks can count. On a notes page where a merged-in parent conflicts with the folded base, a tick from an earlier
+parent can count.
+A Phase Status parse error reports the file, line and expected form and suppresses ticks from that source.
+With no saved snapshot or a non-ancestor head, `--resume` reports the fallback to HEAD on stderr.
+`--resume` also writes
 <run folder>/resume.json (resume_review_gate.record_resume), which the code-fork's stop.md Write reads; a start
 without `--resume` removes it.
 `--new-run` and `--resume` first check the lane file of the worktree they run in (lib/lane_entries.py): when the
@@ -45,10 +47,10 @@ names. No lane file, an empty `reports_to`, a name that fits a live auto-named s
 Before anything is moved, `--resume` exits non-zero when this repo's run folder holds no stop.md and no stop.prev.md
 newer than the session's last relayed stop (lib/code_stop_record.py), and that stop is in another run folder: it
 names both and the stop's recorded `To go on:` line (`/code resume <repo top>` for a finished stop).
-`--resume` also exits 3 (REPEAT_STOP_EXIT), before anything is moved or written, when stop.md carries a `Repeat stop:`
-line and nothing changed since the last resume record (same HEAD, same full work tree, and no feedback added to
-run-notes.txt, or the same feedback as that resume got): it prints stop.md, leaves it in place, and the run ends with
-that stop. A record that lacks the fields for this check, or a read error, lets the resume go on.
+`--resume` checks for staleness before the repeat-stop check; a stale resume skips it. Otherwise, before anything
+is moved or written, it exits 3 (REPEAT_STOP_EXIT) when stop.md carries a `Repeat stop:` line and nothing changed
+since the last resume record (same HEAD, same full work tree, and no new feedback in run-notes.txt or the same
+feedback as that resume got). It prints stop.md and leaves it in place. Missing fields or a read error let it go on.
 An existing <git dir>/code-phase/stop.md is renamed to stop.prev.md first (review-stop.md stays: review_launch
 moves it), and an existing handoff.txt to handoff.prev.txt, so a review start never reads an earlier phase's
 hand-off as this phase's; loop-dir goes to loop-dir.prev, so a wait never returns an earlier phase's packet before
@@ -500,6 +502,8 @@ def retire_previous_run(folder, new_run, resume):
 
 
 def prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, plan_path):
+    """Return the folder, whether it held a stop, the eligible prior run (empty if none), and the base snapshot.
+    Only a retained snapshot is the prior record itself."""
     if is_new_run or is_resume:
         refusal = report_to_refusal(repo)
         if refusal is not None:
@@ -534,7 +538,15 @@ def prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, plan_path):
     if not is_resume:
         resume_review_gate.clear_resume(run_folder)
         kept = read_kept_record(repo)
-    return run_folder, record, had_stop, kept, stale_reason
+    if stale_reason is not None:
+        print(
+            f"phase_start: {stale_reason}; setting aside the older start record and notes; the phase base is HEAD.",
+            file=sys.stderr,
+        )
+    if is_new_run or stale_reason is not None:
+        return run_folder, had_stop, {}, record
+    snapshot = _select_snapshot(repo, record, kept, is_resume)
+    return run_folder, had_stop, kept or {}, snapshot
 
 
 def read_kept_record(repo):
@@ -551,28 +563,12 @@ def _plan_arg_path(phase_args):
     return _canonical_plan_path(phase_args[0])
 
 
-def _invalidate_stale_kept(kept, is_resume, stale_reason):
-    if not is_resume or stale_reason is None:
-        return kept
-    print(
-        f"phase_start: {stale_reason}; setting aside the older start record and notes; the phase base is HEAD.",
-        file=sys.stderr,
-    )
-    return None
-
-
-def _inherited_record(kept, is_new_run):
-    if is_new_run:
-        return None
-    return kept
-
-
-def _record_metadata(inherited_kept, fresh_stamp, plan_path):
-    kept_launch = inherited_kept.get("launch") if inherited_kept is not None else None
-    kept_plan = inherited_kept.get("plan") if inherited_kept is not None else None
-    launch_stamp = fresh_stamp if fresh_stamp is not None else kept_launch
-    record_plan = plan_path if plan_path is not None else kept_plan
-    return launch_stamp, record_plan
+def _select_snapshot(repo, fresh, prior, is_resume):
+    """A phase tick can replace the snapshot without ending the run."""
+    resumed_base = resume_base(repo, prior) if is_resume else None
+    if prior is not None and (resumed_base is not None or prior["head"] == fresh["head"]):
+        return prior
+    return fresh
 
 
 def _record_with_meta(base_record, run_id, launch_stamp, plan_path):
@@ -582,18 +578,6 @@ def _record_with_meta(base_record, run_id, launch_stamp, plan_path):
     if plan_path is not None:
         built["plan"] = plan_path
     return built
-
-
-def _needs_kept_backfill(kept, kept_id, record_plan):
-    if kept is None:
-        return False
-    return kept_id is None or (kept.get("plan") is None and record_plan is not None)
-
-
-def _resume_base_if_current(repo, kept, is_resume, stale_reason):
-    if not is_resume or stale_reason is not None:
-        return None
-    return resume_base(repo, kept)
 
 
 def _write_phase_binding(run_folder, phase_args, base):
@@ -681,29 +665,15 @@ def main():
 
     plan_path = _plan_arg_path(args.phase)
     fresh_stamp = current_fresh_launch_stamp(own_session_id, repo)
-    run_folder, record, had_stop, kept, stale_reason = prepare_run_folder(
-        repo, is_new_run, is_resume, fresh_stamp, plan_path
-    )
-
-    kept = _invalidate_stale_kept(kept, is_resume, stale_reason)
-    inherited = _inherited_record(kept, is_new_run)
-    kept_id = inherited.get("run_id") if inherited is not None else None
+    run_folder, had_stop, prior, snapshot = prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, plan_path)
+    base = snapshot["head"]
+    kept_id = prior.get("run_id")
     run_id = kept_id or uuid.uuid4().hex
-    launch_stamp, record_plan = _record_metadata(inherited, fresh_stamp, plan_path)
-
-    resumed_base = _resume_base_if_current(repo, kept, is_resume, stale_reason)
-    same_run = inherited is not None and inherited["head"] == record["head"]
-    keeps_record = same_run or resumed_base is not None
-    base = resumed_base
-    if base is None:
-        base = record["head"]
-        if not same_run:
-            next_record = _record_with_meta(record, run_id, launch_stamp, record_plan)
-            write_record(repo, next_record)
-    if keeps_record and _needs_kept_backfill(kept, kept_id, record_plan):
-        preserved_launch = kept.get("launch") or launch_stamp
-        stamped_kept = _record_with_meta(kept, run_id, preserved_launch, record_plan)
-        write_record(repo, stamped_kept)
+    if snapshot is not prior or kept_id is None or (plan_path is not None and "plan" not in prior):
+        # Backfill preserves the snapshot's launch; a replacement prefers the current launch.
+        launch = snapshot.get("launch") or fresh_stamp or prior.get("launch")
+        record = _record_with_meta(snapshot, run_id, launch, plan_path or prior.get("plan"))
+        write_record(repo, record)
     set_aside_foreign_notes(run_folder, run_id, had_stop)
     if kept_id is None:
         script_utils.move_aside(run_folder, code_run_names.RULINGS_FILE, code_run_names.PREVIOUS_RULINGS_FILE, CALLER)
