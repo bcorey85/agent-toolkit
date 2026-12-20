@@ -1,10 +1,4 @@
-"""Render transcript bytes as paged text with `render_transcript`.
-
-Images print as media type and size. Rows in `LEFT_OUT_TRANSPORT_KINDS` or `LEFT_OUT_ATTACHMENTS` and silent hook
-successes print only a header and count toward `left_out`. Each run of rows omitted from `shown_rows` prints one
-gap line. Repeated blocks of at least `REPEAT_MIN_CHARS` characters print as pointers to the full text in
-`Rendering.blocks`. Use `check_quote` to validate a quote against its page.
-"""
+"""Render selected transcript rows as paged text. Summarize base64 image data and retain repeated blocks for lookup."""
 
 import bisect
 import dataclasses
