@@ -83,7 +83,14 @@ WRAPPERS_WITH_A_LEADING_VALUE = {"timeout", "taskset"}
 # `uv run`, `poetry run`, `pdm run` and `pipenv run` run the command after their options.
 RUNNER_WRAPPERS = {
     "uv": command_words.word_set(
-        "--with --with-requirements --python -p --directory --project --env-file --group --extra --package --index"
+        "--extra --no-extra --group --no-group --only-group --no-editable-package --env-file "
+        "-w --with --with-editable --with-requirements --package --python-platform "
+        "--index --default-index -i --index-url --extra-index-url -f --find-links --index-strategy --keyring-provider "
+        "-P --upgrade-package --upgrade-group --resolution --prerelease --prerelease-package --fork-strategy "
+        "--exclude-newer --exclude-newer-package --no-sources-package --reinstall-package --link-mode "
+        "-C --config-setting --config-settings-package --no-build-isolation-package --no-build-package "
+        "--no-binary-package --cache-dir --refresh-package -p --python "
+        "--color --allow-insecure-host --directory --project --config-file"
     ),
     "poetry": {"-C", "--directory", "-P", "--project"},
     "pdm": set(),

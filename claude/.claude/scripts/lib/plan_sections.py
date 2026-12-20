@@ -678,8 +678,7 @@ COMMAND_START = re.compile(
     r"|dotnet |docker |just |rake |bundle |ruby |php |composer |mix |swift |sbt |bazel |tox\b"
     r"|mypy |pyright|sh )"
 )
-# Programs that a prose span can start with but that are never a check: they start a session, never end or wait for
-# input. `tail` is one only when it follows a file (see TAIL_FOLLOWS).
+# Exclude these names and `tail` in follow mode from PATH fallback, even for programs that can finish, like `sleep`.
 NOT_A_CHECK_PROGRAMS = ("claude", "yes", "watch", "top", "htop", "less", "more", "vi", "vim", "nano", "sleep")
 TAIL_FOLLOWS = re.compile(r"^(?:-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow(?:=\w+)?)$")
 SHELL_CODE_PROBLEM = (
@@ -690,7 +689,6 @@ SHELL_CODE_PROBLEM = (
 
 
 def never_returns(words):
-    # True when the command in `words` is a program that never ends or waits for input, so it cannot be a check.
     program_name = pathlib.PurePath(words[0]).name
     if program_name in NOT_A_CHECK_PROGRAMS:
         return True
@@ -698,28 +696,41 @@ def never_returns(words):
     return program_name == "tail" and any(TAIL_FOLLOWS.match(word) for word in words[1:])
 
 
-def starts_like_a_program_here(span, repo_dir):
-    # A span COMMAND_START does not know is a command when it starts with a path to an executable file of the repo,
-    # or with a program on PATH that has at least one argument after it (a program word alone is how prose names a
-    # tool, and a bare word is looked up on PATH only, never in the repo).
-    words = script_utils.without_leading_env_assignments(span).split()
-    if not words:
+def starts_like_a_program_here(span, repo_dir, *, allow_path_lookup=True):
+    """Look up a candidate's leading name without validating the span as shell syntax."""
+    program = script_utils.first_command_word(span)
+    if not program:
         return False
 
-    program = words[0]
     has_slash = "/" in program
     if has_slash and repo_dir is not None and script_utils.is_executable_file_inside(repo_dir, program):
         return True
-
-    if len(words) < 2 or never_returns(words):
+    # Relative paths with a slash resolve from the working directory, not PATH.
+    if not allow_path_lookup or (has_slash and not pathlib.PurePath(program).is_absolute()):
         return False
-
-    # A relative path with a slash is looked up from the working directory, not PATH: only the repo-file rule above
-    # may accept it, and that rule keeps the path's text inside the repo (a link in the repo may point anywhere).
-    if has_slash and not pathlib.PurePath(program).is_absolute():
+    if script_utils.without_leading_env_assignments(span) == program:
         return False
-
     return shutil.which(program) is not None
+
+
+def _accepts_fallback_command(span, repo_dir):
+    from bash_ast import read_command
+
+    command = script_utils.without_leading_env_assignments(span)
+    parsed = read_command(command)
+    if not parsed.readable or not parsed.statements:
+        return False
+    statement = parsed.statements[0]
+    if statement.name_start != 0:
+        return False
+    words = statement.words
+    program = statement.raw_words[0]
+    # Only a plain leading program qualifies for fallback lookup; quoted arguments are fine.
+    if program != words[0] or command[len(program) : len(program) + 1].strip():
+        return False
+
+    allow_path_lookup = len(words) > 1 and not never_returns(words)
+    return starts_like_a_program_here(span, repo_dir, allow_path_lookup=allow_path_lookup)
 
 
 def first_command_span(line, repo_dir):
@@ -734,14 +745,14 @@ def first_command_span(line, repo_dir):
     _, _, after_dash = line.partition(" — ")
     spans_after_dash = [without_negation(span) for span in script_utils.backticked_spans(after_dash)]
     for span in reversed(spans_after_dash):
-        if starts_like_a_program_here(span, repo_dir):
+        if _accepts_fallback_command(span, repo_dir):
             return span
 
-    return next((span for span in spans if starts_like_a_program_here(span, repo_dir)), None)
+    return next((span for span in spans if _accepts_fallback_command(span, repo_dir)), None)
 
 
 def verification_item(line, repo_dir):
-    """Return (executable span, validation problem). A deferred or N/A item has neither."""
+    """Return (selected command, validation problem). A deferred or N/A item has neither."""
     from command_words import words_with_operators
     from criteria_verdict import without_leading_cd_and_env
     from launched_command import shell_code_argument
@@ -772,16 +783,16 @@ def verification_command(line, repo_dir=None):
     return command
 
 
-def verification_commands(plan_text, repo_dir):
-    """The plan's runnable Automated Verification commands, each once in file order."""
+def verification_commands(plan_text, repo_dir, *, for_env=False):
+    """The selected Automated Verification commands, each once in file order."""
     items = automated_verification_rows(plan_text.splitlines())
-    commands = (verification_command(line, repo_dir) for _, line in items)
+    commands = (verification_command(line, repo_dir) for _, line in items if not for_env or "=" in line)
     return list(dict.fromkeys(filter(None, commands)))
 
 
 def gate_env(plan_text, repo_dir=None):
     """The leading `NAME=value` words of the selected commands, one per name in file order."""
-    return script_utils.leading_env_assignments(verification_commands(plan_text, repo_dir))
+    return script_utils.leading_env_assignments(verification_commands(plan_text, repo_dir, for_env=True))
 
 
 def gate_env_text(gate_env_assignments):

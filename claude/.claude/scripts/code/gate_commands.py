@@ -487,8 +487,8 @@ def test_command_families(command):
 
 
 def derive_gate_commands(repo_dir, phase_section, env=None):
-    # The phase's listed test commands that run less than a whole suite are the gate's test commands, verbatim, and no
-    # test command is derived. A phase that lists none of those gets the test commands derived from the files it names.
+    # Listed scoped tests suppress derived tests for their runner families; an unknown family suppresses all three.
+    # Listed Django commands may be rewritten to resolve a shell wrapper.
     # Listed cargo commands replace the derived ones; when none of them runs clippy, a clippy scoped to the named
     # files' targets runs before them.
     paths = plan_format.named_paths(phase_section, repo_dir)

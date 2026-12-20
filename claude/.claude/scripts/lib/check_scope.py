@@ -587,7 +587,13 @@ def django_invocation(words):
         return None
 
     args = words[3:]
-    labels = set(operand_positions(args, MANAGE_TEST_VALUE_OPTIONS.__contains__))
+    # Bare --parallel defaults to auto before another option; keep the original spelling in the output.
+    scope_args = args.copy()
+    for index, next_word in enumerate(args[1:]):
+        looks_like_option = next_word.startswith("-") and next_word != "-" and not next_word[1:].isdigit()
+        if args[index] == "--parallel" and looks_like_option:
+            scope_args[index] = "--parallel=auto"
+    labels = set(operand_positions(scope_args, MANAGE_TEST_VALUE_OPTIONS.__contains__))
     options = [word for index, word in enumerate(args) if index not in labels]
     excludes = any(word.split("=", 1)[0] in LEAVES_OUT_FLAGS["manage.py"] for word in options)
     return DjangoInvocation(words[1], options, bool(labels) or excludes)

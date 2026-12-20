@@ -2,7 +2,7 @@
 type: "Change"
 change_type: "fixed"
 title: "Derive gate variables and Django options from the selected command"
-description: "Only the selected verification command supplies gate variables. Changed-test Django runs keep options from the test step, not from later commands."
+description: "Plan-derived gate variables come only from selected Automated Verification commands. Changed-test Django runs keep options from the test step, not from later commands."
 generated: {"by": "pi/gpt-6.3-astra", "at": "2026-12-19T17:34:06-06:00"}
 seq: 4
 origin: "user"
@@ -17,7 +17,7 @@ queue: "819"
 
 ## Change
 
-Plan validation, the phase gate and the gate environment select the same executable span in each Automated Verification item. The environment reader checks repo-relative executables against the plan's repository. Django scope, runner reuse and wrapper resolution read the same invocation. Only a leading test step can supply a runner at the repository root.
+Plan validation, the phase gate and the gate environment use the same command selector. It tries recognized prefixes first and uses the plan’s repository for fallback executable lookup. Django scope, runner reuse and wrapper resolution read the same invocation. Only a leading test step can supply a runner at the repository root.
 
 ## Evidence
 
