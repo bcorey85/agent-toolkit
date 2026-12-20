@@ -180,6 +180,18 @@
       "Bash(git * push *:master*)",
       "Bash(git * --no-verify*)"
     ],
+    "ask": [
+      "Bash(ssh)",
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(sftp *)",
+      "Bash(rsync *)",
+      "Bash(*/ssh)",
+      "Bash(*/ssh *)",
+      "Bash(*/scp *)",
+      "Bash(*/sftp *)",
+      "Bash(*/rsync *)"
+    ],
     "defaultMode": "auto"
   },
   "model": "opus",
