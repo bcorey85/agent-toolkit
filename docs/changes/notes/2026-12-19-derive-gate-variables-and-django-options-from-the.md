@@ -19,6 +19,8 @@ queue: "819"
 
 Plan validation, the phase gate and the gate environment use the same command selector. It tries recognized prefixes first and uses the plan’s repository for fallback executable lookup. Django scope, runner reuse and wrapper resolution read the same invocation. Only a leading test step can supply a runner at the repository root.
 
+Changed-test Django runs can reuse a leading, path-qualified executable shell script that resolves inside the repository and runs `exec "$@"` directly, optionally after simple literal exports. Other script bodies are not reused as Django runners.
+
 ## Evidence
 
 In a scratch repo with a changed `tests/test_api.py`, `full_check.py --targeted` passed `MODE=old` to pytest from a descriptive `MODE=old value` before the command. For `python manage.py test --settings app.test && echo --verbose`, both `gate_commands.py` and the targeted check copied `--verbose` into the derived test.

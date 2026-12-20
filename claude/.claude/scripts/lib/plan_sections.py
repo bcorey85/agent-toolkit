@@ -25,6 +25,7 @@ holds a line that names the phase (`Phase <id>` or `P<id>`) and the ticket key. 
 never who signed it. A moved phase is neither done nor open, and it needs no `## Phase <id>` section: a move may take
 the section to the new ticket.
 """
+import itertools
 import pathlib
 import re
 import shutil
@@ -689,11 +690,8 @@ SHELL_CODE_PROBLEM = (
 
 
 def never_returns(words):
-    program_name = pathlib.PurePath(words[0]).name
-    if program_name in NOT_A_CHECK_PROGRAMS:
-        return True
-
-    return program_name == "tail" and any(TAIL_FOLLOWS.match(word) for word in words[1:])
+    name = pathlib.PurePath(words[0]).name
+    return name in NOT_A_CHECK_PROGRAMS or (name == "tail" and any(TAIL_FOLLOWS.match(word) for word in words[1:]))
 
 
 def starts_like_a_program_here(span, repo_dir, *, allow_path_lookup=True):
@@ -744,11 +742,10 @@ def first_command_span(line, repo_dir):
 
     _, _, after_dash = line.partition(" — ")
     spans_after_dash = [without_negation(span) for span in script_utils.backticked_spans(after_dash)]
-    for span in reversed(spans_after_dash):
+    for span in itertools.chain(reversed(spans_after_dash), spans):
         if _accepts_fallback_command(span, repo_dir):
             return span
-
-    return next((span for span in spans if _accepts_fallback_command(span, repo_dir)), None)
+    return None
 
 
 def verification_item(line, repo_dir):

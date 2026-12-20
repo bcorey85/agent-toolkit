@@ -1,17 +1,24 @@
 """Django manage.py detection: distinguish real Python manage.py scripts from shell wrappers."""
 
 import ast
+import functools
 import os
 import pathlib
 import re
 import shlex
 
+import bash_ast
 import check_scope
+from command_words import has_substitution_or_tilde, unquoted_expanding_word
+from launched_command import SHELL_INTERPRETERS
+from script_utils import is_executable_file_inside
+from shebang import shebang_interpreter
 from source_paths import is_runnable_test_file
 
 ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 SKIP_MANAGE_DIRS = frozenset({".git", "node_modules", ".venv", "venv", "__pycache__", ".tox", ".mypy_cache"})
 MAX_MANAGE_DEPTH = 3
+MAX_FORWARDER_BYTES = 8192
 
 
 def wrapper_shell(script):
@@ -149,9 +156,97 @@ def _fallback_python_manage(repo_dir, python_paths):
     return subfolders[0] if len(subfolders) == 1 else None
 
 
+def _forwarder_source(repo_dir, launcher):
+    if "/" not in launcher or launcher.endswith(("/", "/.")) or "\0" in launcher:
+        return None
+    try:
+        if not is_executable_file_inside(repo_dir, launcher):
+            return None
+        root = pathlib.Path(repo_dir).resolve(strict=True)
+        path = (root / launcher).resolve(strict=True)
+        if not path.is_relative_to(root):
+            return None
+        with path.open("rb") as handle:
+            source = handle.read(MAX_FORWARDER_BYTES + 1)
+        if len(source) > MAX_FORWARDER_BYTES or not source.startswith(b"#!") or b"\0" in source or b"\r" in source:
+            return None
+        return source.decode("utf-8")
+    except (OSError, RuntimeError, UnicodeError):
+        return None
+
+
+def _shell_shebang(source):
+    line = source.partition("\n")[0].replace("\t", " ").rstrip(" ")
+    shell = shebang_interpreter(line)
+    # Do not accept interpreter options such as bash -n, or a repo script named sh.
+    if shell not in SHELL_INTERPRETERS or not line.endswith(shell):
+        return False
+    prefix = line[2:].removesuffix(shell).lstrip(" ")
+    return prefix in ("/bin/", "/usr/bin/") or prefix.rstrip(" ") in ("/bin/env", "/usr/bin/env")
+
+
+def _plain_export_argument(node):
+    if node.kind == "variable_name":
+        return True
+    if node.kind != "variable_assignment" or [token[0] for token in node.tokens] != ["="]:
+        return False
+    name, *values = node.children
+    return name.kind == "variable_name" and all(
+        value.kind in ("word", "number", "string", "raw_string")
+        and not has_substitution_or_tilde(value)
+        and not unquoted_expanding_word(value)
+        for value in values
+    )
+
+
+def _plain_export(node):
+    if node.kind != "declaration_command" or not node.children:
+        return False
+    return [token[0] for token in node.tokens] == ["export"] and all(map(_plain_export_argument, node.children))
+
+
+def _forwards_arguments(repo_dir, launcher):
+    source = _forwarder_source(repo_dir, launcher)
+    if not source or not _shell_shebang(source):
+        return False
+    parsed = bash_ast.read_command(source)
+    if not parsed.readable or any(token[0] != ";" for token in parsed.root.tokens):
+        return False
+    if any(node.kind not in ("comment", "declaration_command", "list", "command") for node in parsed.root.children):
+        return False
+    steps = bash_ast.sequence_steps(parsed.root, bash_ast.encode_source(parsed.text))
+    if not steps or any(background or op not in ("", ";", "&&") for op, _, background in steps):
+        return False
+    if not all(_plain_export(node) for _, node, _ in steps[:-1]):
+        return False
+    _, last, _ = steps[-1]
+    return last.kind == "command" and not last.tokens and [child.text for child in last.children] == ["exec", '"$@"']
+
+
+def _is_repo_forwarder(repo_dir, parsed, statement):
+    if statement.operator or statement.background or statement.compound or statement.negated:
+        return False
+    # Check the actual AST step, not just the flattened statement (which can omit a pipeline stage).
+    steps = bash_ast.sequence_steps(parsed.root, bash_ast.encode_source(parsed.text))
+    if not steps:
+        return False
+    _, node, _ = steps[0]
+    if node.kind != "command" or parsed.node_statements.get((node.start, node.end)) != statement.index:
+        return False
+    launcher = statement.word_nodes[0]
+    if has_substitution_or_tilde(launcher) or unquoted_expanding_word(launcher):
+        return False
+    return _forwards_arguments(repo_dir, statement.words[0])
+
+
+def repo_django_invocation(repo_dir, command):
+    """Read a leading Django invocation, including a proven repo-local argument forwarder."""
+    return check_scope.listed_django(command, forwards_arguments=functools.partial(_is_repo_forwarder, repo_dir))
+
+
 def resolved_listed_manage_command(repo_dir, command, python_paths):
     """Rewrite a listed `<python> <non-python manage.py> test ...` to use the real subfolder manage.py or its shell."""
-    listed = check_scope.listed_django(command)
+    listed = repo_django_invocation(repo_dir, command)
     if not listed:
         return command
     listed_path = repo_dir / listed.test.script

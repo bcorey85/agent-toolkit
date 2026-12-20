@@ -1,5 +1,6 @@
 """Gate commands derived from a phase section: what to run for the files the phase names."""
 
+import functools
 import json
 import os
 import pathlib
@@ -534,7 +535,8 @@ def derive_gate_commands_for(repo_dir, paths, listed, env=None, *, include_chang
     else:
         commands += scoped_clippy_commands(repo_dir, paths) + listed_cargo
     phase_lists_pytest, listed_runner = check_scope.listed_pytest(listed)
-    listed_django = next(filter(None, map(check_scope.listed_django, listed)), None)
+    read_django = functools.partial(django_manage.repo_django_invocation, repo_dir)
+    listed_django = next(filter(None, map(read_django, listed)), None)
     commands += python_commands(
         repo_dir, paths, listed_runner, listed_django, phase_lists_pytest, derives_tests=derives_python_tests, env=env
     )
