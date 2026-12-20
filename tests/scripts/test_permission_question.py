@@ -94,6 +94,8 @@ class PermissionQuestionOutwardTest(unittest.TestCase):
             "Want me to edit ticket PROJ-123?",
             "Want me to edit the description of the Jira ticket?",
             "Should I close issue #42?",
+            "Want me to update each of #814 and #815?",
+            "Want me to update the tests in issue #814?",
         ):
             with self.subTest(message=message):
                 self.assert_passes(message)
@@ -102,6 +104,7 @@ class PermissionQuestionOutwardTest(unittest.TestCase):
             "Should I change the ticket parser?",
             "Want me to update the tests for issue #814?",
             "Want me to add a test for issue #42?",
+            "Want me to update the ticket now?",
         ):
             with self.subTest(message=message):
                 self.assert_sent_back(message)
@@ -132,6 +135,7 @@ class PermissionQuestionOutwardTest(unittest.TestCase):
             "Want me to close the session holding the checkout?",
             "Want me to stop the other session's process?",
             "Want me to kill PID 12345?",
+            "Want me to close out the session holding the checkout?",
         ):
             with self.subTest(message=message):
                 self.assert_passes(message)
