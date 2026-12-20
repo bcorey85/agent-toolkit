@@ -12,6 +12,7 @@ evidence: ["tests"]
 watches: []
 test: ""
 queue: ["823", "824", "825"]
+asked: "2026-12-19: user asked to fix all queued collapse issues in batches"
 ---
 
 ## Change
