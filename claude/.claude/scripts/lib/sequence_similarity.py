@@ -1,6 +1,6 @@
 """How close two sequences of hashable items are: a bounded edit distance and a multiset overlap ratio.
 
-Plain functions over any two sequences (token lists, words, ids); no module rule, standard library only.
+Works on token lists, words or ids; standard library only.
 For two strings compared character by character, use `script_utils.text_similarity`."""
 
 from collections import Counter
@@ -40,10 +40,33 @@ def ngram_counts(sequence, size):
     return Counter(runs)
 
 
+def _multiset_ratio(shared, total):
+    return 2 * shared / total if total else 1.0
+
+
 def multiset_similarity(first_counts, second_counts):
-    """2 * shared / total over two Counters of items: 1.0 for the same items in any order, 0.0 for none shared."""
-    total = sum(first_counts.values()) + sum(second_counts.values())
-    if total == 0:
-        return 1.0
-    shared = sum((first_counts & second_counts).values())
-    return 2 * shared / total
+    """Compare two Counters: identical multisets (including two empty ones) score 1.0."""
+    return _multiset_ratio((first_counts & second_counts).total(), first_counts.total() + second_counts.total())
+
+
+class MultisetIndex:
+    """Score repeated queries against the same Counters without rescanning their items."""
+
+    def __init__(self, multisets):
+        self.sizes = []
+        self.postings = {}
+        for index, counts in enumerate(multisets):
+            self.sizes.append(counts.total())
+            for item, count in counts.items():
+                self.postings.setdefault(item, []).append((index, count))
+
+    def scores(self, counts):
+        """Yield one similarity per indexed multiset in input order, including disjoint ones."""
+        shared = [0] * len(self.sizes)
+        for item, count in counts.items():
+            for index, occurrences in self.postings.get(item, ()):
+                shared[index] += min(count, occurrences)
+
+        size = counts.total()
+        for overlap, other_size in zip(shared, self.sizes, strict=True):
+            yield _multiset_ratio(overlap, size + other_size)

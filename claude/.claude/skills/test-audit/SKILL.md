@@ -58,7 +58,11 @@ Then log the per-finding rows with `gate=test-intent-reviewer lane=test-audit sc
   gate=test-intent-reviewer disposition=<fix|ask|nit> [blocker=yes] \
   class=<bug|smell|duplication|complexity|plan-drift|test-gap|weak-assertion|security|perf|correctness|docs|other> \
   <'file=<path>' line=<n>|file=unlocated> actioned=<fixed|skipped_fp|deferred|ask|none> \
-  [level=<must-fix|should-fix|nit>] [rule_id=<pack>:<rule>]
+  [level=<must-fix|should-fix|nit>] [rule_id=<pack>:<rule>] desc=- <<'DESC'
+<finding title>
+
+<finding body>
+DESC
 # Prints finding_id=<id>.
 ```
 
@@ -66,7 +70,7 @@ Then log the per-finding rows with `gate=test-intent-reviewer lane=test-audit sc
 - **`other` is a last resort.** Reach for `docs` when the prose is wrong about the code (stale comment, wrong quantity, contradicting doc, over-cap volume).
 - **`level=` and `rule_id=`:** pass them only on a finding the auditor graded by `~/.claude/skills/_shared/severity-core.md`; otherwise omit both.
 - **`result=` is the gate's verdict, one of the four tokens above, with underscores.** The tool refuses any other value. Use `PASS` clean/intent-aligned, `NEEDS_CHANGES` gaps/residue, `NOT_DISPATCHED` surface-unmatched.
-- **`desc=` is accepted and never stored.** Leave it off new calls. A call that carries text passes `desc=-` and the text in a quoted heredoc (`<<'DESC'`), never inside the argument.
+- **`desc=-` carries the finding's text to finding-text.** The heredoc holds the auditor's title, a blank line, then the body exactly as written, never a summary. Leave `desc=` off ask-outcome calls. The text never goes inside the argument.
 - **Asks:** log an `actioned=ask` finding row with the same `file=` and `line=` as the ask's `file_line`. The caller reads the printed `finding_id=<id>` from the transcript and logs the outcome under it with `ask_outcome=`, which supersedes the ask row. The writer refuses an ask outcome with no `finding_id`.
 - Full field reference lives in the script's header.
 - The metrics row above takes no diff field.

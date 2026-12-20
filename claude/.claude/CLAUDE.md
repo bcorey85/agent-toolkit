@@ -19,7 +19,6 @@ Clone new repos with `git-bare-clone <url> [dir]` so worktrees live inside `<dir
 ## Quality Checks
 
 - The user never waits on tests or lint. Before you hand the user an install command, run the full suite and lint yourself on the files it installs, and do not say done until they pass. The install command only writes files: it never runs tests or lint.
-- Any failing approach: max 3 attempts, then stop and ask.
 
 ## Bugs and Inefficiencies You Notice
 
@@ -47,7 +46,7 @@ When you compact, keep decisions with their reasons, every measured number, open
 
 - **Lay out code for the person who debugs it.** Keep a lookup next to the guard that checks it. Return early in place of a nested `if`. Never pass a call's result straight into a call that is itself an argument. Put the inner result in a named variable first. Follow this even when the surrounding code is denser.
 - **Comments are a last resort.** Each one costs a reader's time and goes stale. Write one only where a busy developer would stop to add it, and keep it to a few lines on why. How a flow crosses modules, who calls what, and why each branch refuses go in the repo's architecture docs or a README, not a comment.
-- **Build the design the code needs now.** Never defer a helper, a type, a module split or a folder layout to a later caller or a bigger codebase. Small size today is no reason to wait: a structure change costs more each week it waits. Place logic by what it knows, not by its caller count. Cut only features that nobody asked for.
+- **Build the design the code needs now.** Never defer a helper, a type, a module split or a folder layout to a later caller or a bigger codebase. Small size today is no reason to wait: a structure change costs more each week it waits. Place logic by what it knows, not by its caller count. One exception: a one- or two-line expression stays inline until a second caller needs it. Cut only features that nobody asked for.
 - **Dependency approval.** Before changing production or development dependencies, get explicit user approval for the specific change: addition, removal, replacement or version change (including ranges and lockfile-only updates). Ticket scope, delegation and “accept the rest” don't count. Reuse matching user approval. Using existing dependencies unchanged needs no ask.
 - **Prefer a maintained package** to writing a general-purpose helper. Test real edge cases; propose the package with its license and results. Get approval first if testing requires a dependency change. Write your own only if no package passes.
 

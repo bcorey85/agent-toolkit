@@ -13,14 +13,13 @@ the next ruling, save, re-dispatch or finalization.
 
     - Run `python3 ~/.claude/scripts/tools/plan_review_shards.py cut <task dir>/spec.md`
       and send one parallel dispatch per path it prints, in place of `spec.md`.
-    - One path is the plan itself: one dispatch at the whole file.
     - Two paths are shard A and shard B in a temp folder outside the task
       directory; never write a shard into the task directory.
     - A non-zero exit names a plan defect: fix the plan and run it again.
     - Right after each hand-back, Write it whole to
       `review-round<n>-shard-<x>.md` in the task directory (`a` if unsharded).
     - Before round 2 run `python3 ~/.claude/scripts/tools/plan_review_reports.py check <task dir> 2`;
-      stop if it fails. Round 2 reads those files.
+      stop if it fails.
     - When `cut` printed two paths, once both hand-backs are written run
       `python3 ~/.claude/scripts/tools/plan_review_shards.py clean <the folder holding them>`.
     - Dedup the two reports by (section, claim) before step 20. A finding only
@@ -41,21 +40,27 @@ diff and what it touches, not a fresh read.
 
     `BLOCKER` and `GAP` resolve like a `DESIGN GAP`: with the user, appended to `03-decisions.md`, then back to the owning architect for revised section text that you write in (step 16) — never a patch of your own design. `NIT` is yours to fix or drop.
 
-    **`ALT` goes to the user once.** Put it with the reviewer's three parts intact; never pre-filter. Accepted or declined, it becomes a decision block (declined = considered-and-rejected for `## Approaches Considered and Not Taken`).
+    **`ALT` goes to the user once.** Put it with the reviewer's three parts intact; never pre-filter. Accepted or declined, it becomes a decision block.
 
     A finding the user rules out of scope is resolved — log it, do not re-raise
     it next round.
 
     Persist the revised plan in `spec.md` before re-checking or handing off.
     Before re-dispatching, re-check every count, `file:line` citation, and
-    cross-reference the repair touched — a stale pointer left by a repair returns
-    as the next round's finding.
+    cross-reference the repair touched.
 
 20b. **Log each round.** One run row:
     `~/.claude/skills/review/log-review-finding kind=run lane=eng-spec scope=standalone iter=<round> gate=plan-reviewer n_findings=<n> "result=<PASS|PASS WITH WARNINGS|NEEDS CHANGES>"`
 
-    One finding row per blocker and GAP, never an `ALT`; `actioned` is `fixed` (repaired), `deferred` (open) or `skipped_fp` (ruled out):
-    `~/.claude/skills/review/log-review-finding kind=finding lane=eng-spec scope=standalone iter=<round> gate=plan-reviewer disposition=fix class=<correctness|test-gap|security|perf|other> 'file=unlocated' line=0 actioned=<fixed|deferred|skipped_fp> level=<must-fix|should-fix|nit>`
+    One finding row per blocker and GAP, never an `ALT`; `actioned` is `fixed`, `deferred` (open) or `skipped_fp` (ruled out):
+
+    ```bash
+    ~/.claude/skills/review/log-review-finding kind=finding lane=eng-spec scope=standalone iter=<round> gate=plan-reviewer disposition=fix class=<correctness|test-gap|security|perf|other> 'file=unlocated' actioned=<fixed|deferred|skipped_fp> level=<must-fix|should-fix|nit> desc=- <<'DESC'
+    <finding title, as written>
+
+    <finding body, never a summary>
+    DESC
+    ```
 
 21. **Log the plan.** One row, once, now that the plan is final:
 

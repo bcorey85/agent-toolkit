@@ -62,6 +62,7 @@ class LoggerRepoCase(unittest.TestCase):
             "HOME": str(self.temp_root),
             "REVIEW_FINDINGS_FILE": self.row_env["REVIEW_FINDINGS_FILE"],
             "REVIEW_METRICS_FILE": self.row_env["REVIEW_METRICS_FILE"],
+            "FINDING_TEXT_FILE": self.row_env["FINDING_TEXT_FILE"],
             **(extra_env or {}),
         }
 
@@ -439,6 +440,58 @@ class ValueSpacingTest(LoggerRepoCase):
 
         self.log(row_args, extra_env={"CLAUDE_TOOLKIT_TELEMETRY": "0"})
         self.assertEqual(len(row_files.local_rows(self.row_env)), 1)
+
+
+FINDING_TEXT_ARGS = [*FINDING_ARGS, "file=src/a.py", "line=3"]
+FINDING_TEXT = "Title with `ticks`\n\nBody says \"quoted\" and 'single', then $(not run); done."
+
+
+class FindingTextRowTest(LoggerRepoCase):
+    def log_with_text(self, args, extra_env=None, text=FINDING_TEXT):
+        env = self.logger_env({"CLAUDE_TOOLKIT_TELEMETRY": "1", **(extra_env or {})})
+        command = ["bash", str(LOG_REVIEW_FINDING), *args]
+        done = subprocess.run(command, cwd=self.repo, env=env, input=text, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done
+
+    def text_rows(self):
+        return row_files.file_rows(self.row_env, "FINDING_TEXT_FILE")
+
+    def test_a_finding_with_desc_writes_one_text_row_joined_by_the_finding_id(self):
+        done = self.log_with_text([*FINDING_TEXT_ARGS, "level=must-fix", "rule_id=core:M3", "desc=-"])
+
+        printed_id = done.stdout.strip().removeprefix("finding_id=")
+        (finding_row,) = row_files.local_rows(self.row_env, "review_finding")
+        (text_row,) = self.text_rows()
+        self.assertEqual(text_row["finding_id"], printed_id)
+        self.assertEqual(finding_row["finding_id"], printed_id)
+        self.assertEqual(text_row["file"], "src/a.py")
+        self.assertEqual(text_row["line"], 3)
+        self.assertEqual(
+            (text_row["gate"], text_row["class"], text_row["level"], text_row["rule_id"]),
+            ("code-reviewer", "bug", "must-fix", "core:M3"),
+        )
+        self.assertEqual(text_row["text"], FINDING_TEXT)
+        self.assertNotIn("desc", finding_row)
+
+    def test_a_text_over_the_argv_limit_still_logs_the_finding_row(self):
+        done = self.log_with_text([*FINDING_TEXT_ARGS, "desc=-"], text="x" * 140_000)
+
+        printed_id = done.stdout.strip().removeprefix("finding_id=")
+        (finding_row,) = row_files.local_rows(self.row_env, "review_finding")
+        self.assertEqual(finding_row["finding_id"], printed_id)
+
+    def test_a_finding_with_no_desc_writes_the_finding_row_and_no_text_row(self):
+        self.log_with_text(FINDING_TEXT_ARGS)
+
+        self.assertEqual(len(row_files.local_rows(self.row_env, "review_finding")), 1)
+        self.assertEqual(self.text_rows(), [])
+
+    def test_a_finding_with_the_telemetry_switch_off_writes_the_finding_row_and_no_text_row(self):
+        self.log_with_text([*FINDING_TEXT_ARGS, "desc=-"], extra_env={"CLAUDE_TOOLKIT_TELEMETRY": "0"})
+
+        self.assertEqual(len(row_files.local_rows(self.row_env, "review_finding")), 1)
+        self.assertEqual(self.text_rows(), [])
 
 
 class PathQuotingTest(unittest.TestCase):

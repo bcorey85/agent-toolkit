@@ -6,10 +6,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/scripts/bash-safety-gate.sh"
-          },
-          {
-            "type": "command",
             "command": "python3 ~/.claude/scripts/gates/git_discipline_gate.py"
           }
         ]

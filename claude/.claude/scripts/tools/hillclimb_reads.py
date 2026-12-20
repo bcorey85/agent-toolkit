@@ -37,6 +37,7 @@ import iso_time
 import lane_sessions
 import page_groups
 import page_print
+import page_text
 import process_group
 import read_run_store
 import reader_compaction
@@ -47,7 +48,6 @@ import script_utils
 import session_registry
 import steering_answers
 import steering_files
-import transcript_pages
 from transcript_time import epoch_of_timestamp
 
 HELP_NOTE = "A printed and quoted page shows that the text reached a reader, not that it was understood."
@@ -111,7 +111,7 @@ def transcript_entry(transcript):
         "kind": run_rendering.TRANSCRIPT,
         "path": str(transcript.path),
         "session": transcript.session_id,
-        "agent_type": transcript_pages.escape_text(transcript.agent_type),
+        "agent_type": page_text.escape_text(transcript.agent_type),
         "top_level": transcript.top_level,
     }
 
@@ -185,7 +185,7 @@ def apply_file_facts(run, files):
 def emit(text):
     """Write and flush text to stdout, control characters and lone surrogates escaped. False when stdout is closed or
     cannot be written; nothing is recorded then."""
-    text = transcript_pages.escape_text(text)
+    text = page_text.escape_text(text)
     stream = sys.stdout
     if stream is None:
         return False
@@ -565,7 +565,7 @@ def cmd_next(args):
             rendering = require_rendering(run, entry)
             first_page = range_first_page(run, args.group, entry["item"], index + 1)
             return print_next_page(args.run, entry, rendering, index, footer, quoted_page, first_page)
-        problem = transcript_pages.check_quote(body, quote)
+        problem = page_text.check_quote(body, quote)
         if problem:
             raise StopError(
                 f"NEEDS A QUOTE for page {index + 1} of {label}: {problem}; run `next` without --quote "
@@ -604,7 +604,7 @@ def show_repeat(run, args):
         raise UsageError("show <run> <ref> [<part>]")
     part = int(args.rest[0]) if args.rest else 1
     text = find_ref_text(run, args.target)
-    pieces = transcript_pages.plain_rendering(text)
+    pieces = page_text.plain_rendering(text)
     if not 1 <= part <= len(pieces.spans):
         raise StopError(f"ref {args.target} has {len(pieces.spans)} parts; there is no part {part}")
     entry = {"item": f"{read_run_store.REF_PREFIX}{args.target}", "kind": "repeat", "agent_type": "repeat"}
@@ -615,7 +615,7 @@ def show_repeat(run, args):
 def find_ref_text(run, ref):
     """The whole text of the block or row that `ref` names, by rendering the run's transcripts one at a time until one
     holds it."""
-    for _entry, rendering in run_rendering.iter_transcripts(run, run_rendering.transcript_entries(run)):
+    for _entry, rendering in run_rendering.iter_items(run, run_rendering.transcript_entries(run)):
         if rendering is None:
             continue
         if ref in rendering.blocks:
@@ -636,7 +636,7 @@ def cmd_quote(args):
         label = run_rendering.entry_label(entry)
         raise StopError(f"page {args.page} of {label} was not printed as it renders now; `show` it first")
     quote = read_quote(args.quote)
-    problem = transcript_pages.check_quote(body, quote)
+    problem = page_text.check_quote(body, quote)
     if problem:
         raise StopError(f"quote refused for page {args.page}: {problem}")
     read_run_store.record_quote(args.run, entry["item"], args.page, quote, body)
@@ -742,22 +742,6 @@ def cmd_moments(args):
     return emit_result(saved_moments_text(group, result, args.done))
 
 
-def new_items_with_rows(run, candidates):
-    """(entries, named) of the new transcript entries: those that hold a row in the run's window (one with none has
-    nothing to read; one that cannot be read counts as new), and the (session, name) pairs of the stored files that
-    every new transcript that was opened names (one last written before the window is not opened)."""
-    found = []
-    named = set()
-    for entry, rendering in run_rendering.iter_transcripts(run, candidates):
-        summary = run_rendering.summarize(run, entry, rendering)
-        del rendering
-        if run_rendering.counts_as_transcript(summary):
-            found.append(entry)
-        if summary is not None:
-            named.update((entry["session"], name) for name in summary.named_stored)
-    return found, named
-
-
 def counting_verdict(rows, item, page, body, verdicts, not_held):
     """The reader look-up verdict of the prints that count for the page `body` (the live ones a valid quote follows):
     HELD when any print was, else the verdict of the first; None when no print counts."""
@@ -814,57 +798,41 @@ def look_up_readers(run):
     return verdicts
 
 
-class CheckTally(NamedTuple):
-    """What `check` found over the run's items."""
+class CheckTally:
+    """Accumulate check results in list order while each rendering is alive."""
 
-    problems: list
-    read_pages: int
-    total_pages: int
-    not_looked_up: int
-    unread_transcripts: set
+    def __init__(self, run, verdicts):
+        self.groups = run["groups"]
+        self.covered = page_groups.covered_pages(self.groups)
+        self.rows = read_run_store.index_rows(read_run_store.read_log_rows(run["run_id"]))
+        self.verdicts = verdicts
+        self.not_held = not_held_ids(verdicts)
+        self.problems = []
+        self.read_pages = 0
+        self.total_pages = 0
+        self.not_looked_up = 0
+        self.read_transcripts = 0
+        self.total_transcripts = 0
+        self.steering = steering_files.SteeringFacts()
 
-
-class ItemJudgment(NamedTuple):
-    """What `check` found in one item, judged while its rendering was alive. `problems` is a list of lines."""
-
-    problems: list
-    read_pages: int
-    total_pages: int
-    not_looked_up: int
-
-
-def judge_rendered_item(run, entry, rendering, covered, rows, verdicts, not_held):
-    """The ItemJudgment of one item's rendering (None: the item is gone)."""
-    if rendering is None:
-        line = f"{run_rendering.entry_label(entry)} ({entry['agent_type']}): gone from the disk since it was listed"
-        return ItemJudgment([line], 0, 0, 0)
-    unread = unread_pages(entry, rendering, rows, covered, not_held)
-    total_pages = len(rendering.spans)
-    not_looked_up = pages_not_looked_up(entry, rendering, rows, unread, verdicts, not_held)
-    problems = [unread_line(entry, unread, run["groups"])] if unread else []
-    return ItemJudgment(problems, total_pages - len(unread), total_pages, not_looked_up)
-
-
-def assemble_tally(run, known, judgments):
-    """The CheckTally of the run's items, in the order of `run["items"]`. An item that `check` just found is named as
-    new; the caller adds the new transcripts."""
-    problems = []
-    read_pages = 0
-    total_pages = 0
-    not_looked_up = 0
-    unread_transcripts = set()
-    for entry in run["items"]:
-        if entry["item"] not in known:
-            problems.append(new_line(entry, run["run_id"]))
-            continue
-        judged = judgments[entry["item"]]
-        problems.extend(judged.problems)
-        read_pages += judged.read_pages
-        total_pages += judged.total_pages
-        not_looked_up += judged.not_looked_up
-        if judged.problems:
-            unread_transcripts.add(entry["item"])
-    return CheckTally(problems, read_pages, total_pages, not_looked_up, unread_transcripts)
+    def take(self, run, entry, rendering):
+        summary = run_rendering.summarize(run, entry, rendering)
+        transcript = entry["kind"] == run_rendering.TRANSCRIPT and run_rendering.counts_as_transcript(summary)
+        if transcript:
+            self.total_transcripts += 1
+        if summary is None:
+            label = run_rendering.entry_label(entry)
+            self.problems.append(f"{label} ({entry['agent_type']}): gone from the disk since it was listed")
+            return
+        self.steering.take(entry, rendering, summary.opened)
+        unread = unread_pages(entry, rendering, self.rows, self.covered, self.not_held)
+        self.total_pages += len(rendering.spans)
+        self.read_pages += len(rendering.spans) - len(unread)
+        self.not_looked_up += pages_not_looked_up(entry, rendering, self.rows, unread, self.verdicts, self.not_held)
+        if unread:
+            self.problems.append(unread_line(entry, unread, self.groups))
+        elif transcript:
+            self.read_transcripts += 1
 
 
 def missing_moment_lists(run, moment_rows):
@@ -873,11 +841,11 @@ def missing_moment_lists(run, moment_rows):
     return [f"group {group}: no moments list is saved" for group in run["groups"] if group not in done]
 
 
-def check_text(run, tally, transcripts, notes, moment_lines):
+def check_text(run, tally, notes, moment_lines):
     """The text `check` prints: INCOMPLETE with the problems, or the done line."""
-    read_transcripts = sum(1 for entry in transcripts if entry["item"] not in tally.unread_transcripts)
     count = (
-        f"read {read_transcripts} of {len(transcripts)} transcripts, {tally.read_pages} of {tally.total_pages} pages"
+        f"read {tally.read_transcripts} of {tally.total_transcripts} transcripts, "
+        f"{tally.read_pages} of {tally.total_pages} pages"
     )
     bench = f"bench children not read: {run['bench']['count']}, {run['bench']['bytes']} bytes"
     note_lines = [f"note: {note}" for note in notes]
@@ -892,43 +860,33 @@ def check_text(run, tally, transcripts, notes, moment_lines):
 def cmd_check(args):
     run = read_run_store.load_run(args.run)
     files, notes = discover(run)
-    known = {entry["item"] for entry in run["items"]}
-    new_entries = new_transcript_entries(run, files)
-    new_items, named_by_new = new_items_with_rows(run, new_entries)
+    named = set()
+    new_items = []
+    for entry, rendering in run_rendering.iter_items(run, new_transcript_entries(run, files), named):
+        if run_rendering.counts_as_transcript(run_rendering.summarize(run, entry, rendering)):
+            new_items.append(entry)
+        del rendering
     apply_file_facts(run, files)
-    verdicts = look_up_readers(run)
-    not_held = not_held_ids(verdicts)
-    rows = read_run_store.index_rows(read_run_store.read_log_rows(args.run))
-    covered = page_groups.covered_pages(run["groups"])
-    summaries = {}
-    judgments = {}
-    steering = steering_files.SteeringFacts()
-
-    def fold(entry, rendering):
-        summary = run_rendering.summarize(run, entry, rendering)
-        summaries[entry["item"]] = summary
-        if summary is not None:
-            steering.take(entry, rendering, summary.opened)
-        judgments[entry["item"]] = judge_rendered_item(run, entry, rendering, covered, rows, verdicts, not_held)
-
-    run_rendering.page_pass(run, fold, named_by_new, include=lambda entry: entry["item"] in known)
-    tally = assemble_tally(run, known, judgments)
-    for entry in new_items:
-        tally.unread_transcripts.add(entry["item"])
-        tally.problems.append(new_line(entry, args.run))
+    tally = CheckTally(run, look_up_readers(run))
+    run_rendering.set_labels(run)
+    for entry, rendering in run_rendering.iter_items(run, run["items"], named):
+        tally.take(run, entry, rendering)
+        del rendering
+    tally.problems.extend(new_line(entry, args.run) for entry in run_rendering.new_stored_entries(run, named))
+    tally.problems.extend(new_line(entry, args.run) for entry in new_items)
+    tally.total_transcripts += len(new_items)
     if not tally.problems and not tally.total_pages:
         tally.problems.append("the run has no page to read")
     moment_rows = reader_moments.load_moments(args.run)
     tally.problems.extend(missing_moment_lists(run, moment_rows))
-    listed = run_rendering.counted_transcripts(run, summaries)
     counts_line = reader_moments.counts_text(args.run, run["groups"], moment_rows)
     kinds_line = reader_moments.kinds_text(moment_rows)
     moment_lines = [counts_line, kinds_line]
     if not tally.problems:
-        listing = steering.listing()
+        listing = tally.steering.listing()
         steering_answers.save_list(args.run, listing.files)
-        moment_lines.extend(steering_files.steering_lines(listing.files, listing.left_out, steering.not_opened))
-    text = check_text(run, tally, listed + new_items, notes, moment_lines)
+        moment_lines.extend(steering_files.steering_lines(listing.files, listing.left_out, tally.steering.not_opened))
+    text = check_text(run, tally, notes, moment_lines)
     if tally.problems:
         emit_result(text)
         return STOPPED

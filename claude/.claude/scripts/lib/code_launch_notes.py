@@ -39,6 +39,7 @@ class Launch(NamedTuple):
     args: str
     cwd: str | None
     end: int
+    is_typed: bool
 
 
 class ArgsParts(NamedTuple):
@@ -73,7 +74,7 @@ def skill_launches(mapped):
         if args is None:
             args = ""
         if isinstance(args, str):
-            yield Launch(args, call.found.record.get("cwd"), call.found.end)
+            yield Launch(args, call.found.record.get("cwd"), call.found.end, is_typed=False)
 
 
 def typed_launches(mapped):
@@ -87,18 +88,18 @@ def typed_launches(mapped):
         if name is None or name.group(1) not in CODE_SKILLS:
             continue
         args = COMMAND_ARGS.search(text)
-        yield Launch(args.group(1) if args else "", record.get("cwd"), found.end)
+        yield Launch(args.group(1) if args else "", record.get("cwd"), found.end, is_typed=True)
 
 
-def newest_launch(transcript):
-    """The newest `code` launch of the transcript, by position; None when it holds none."""
+def newest_launch(transcript, eligible=lambda launch: True):
+    """Compare only the first eligible launch in each newest-first stream. Skill wins ties."""
     with transcript_lines.mapped_file(transcript) as mapped:
-        skill = next(skill_launches(mapped), None)
-        typed = next(typed_launches(mapped), None)
-    launches = [launch for launch in (skill, typed) if launch is not None]
-    if not launches:
-        return None
-    return max(launches, key=lambda launch: launch.end)
+        eligible_skill_launches = filter(eligible, skill_launches(mapped))
+        eligible_typed_launches = filter(eligible, typed_launches(mapped))
+        skill = next(eligible_skill_launches, None)
+        typed = next(eligible_typed_launches, None)
+    candidates = (launch for launch in (skill, typed) if launch is not None)
+    return max(candidates, key=lambda launch: launch.end, default=None)
 
 
 def launch_belongs_to(launch, operand, repo):
@@ -127,27 +128,11 @@ def _is_fresh_repo_launch(launch, repo):
     return _is_repo_launch(launch, repo)
 
 
-def _first_matching(launches, predicate):
-    for launch in launches:
-        if predicate(launch):
-            return launch
-    return None
-
-
-def _newest_matching_pair(mapped, predicate):
-    skill_iter = skill_launches(mapped)
-    skill = _first_matching(skill_iter, predicate)
-    typed_iter = typed_launches(mapped)
-    typed = _first_matching(typed_iter, predicate)
-    return skill, typed
-
-
 def newest_launch_is_typed(transcript, repo):
     """True when the transcript's newest `code` launch belonging to `repo`, by position, is a typed `/code` user
     message."""
-    with transcript_lines.mapped_file(transcript) as mapped:
-        skill, typed = _newest_matching_pair(mapped, lambda launch: _is_repo_launch(launch, repo))
-    return typed is not None and (skill is None or typed.end > skill.end)
+    newest = newest_launch(transcript, lambda launch: _is_repo_launch(launch, repo))
+    return newest is not None and newest.is_typed
 
 
 def newest_fresh_launch(session_id, repo):
@@ -159,15 +144,10 @@ def newest_fresh_launch(session_id, repo):
     if transcript is None:
         return None
     try:
-        with transcript_lines.mapped_file(transcript) as mapped:
-            skill, typed = _newest_matching_pair(mapped, lambda launch: _is_fresh_repo_launch(launch, repo))
+        return newest_launch(transcript, lambda launch: _is_fresh_repo_launch(launch, repo))
     except OSError as error:
         print(f"code_launch_notes: {transcript}: {error}", file=sys.stderr)
         return None
-    launches = [launch for launch in (skill, typed) if launch is not None]
-    if not launches:
-        return None
-    return max(launches, key=lambda launch: launch.end)
 
 
 def notes_from_launch(session_id, repo):

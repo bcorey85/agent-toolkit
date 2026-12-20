@@ -5,10 +5,15 @@ A lane is a session started in its own worktree from a brief. `<orchestrating se
 ## Report only to the orchestrating session
 
 - Send every ask for the user, every ruling you need, every command for the user and your final report to
-  `<orchestrating session>` with SendMessage. Never ask in your own pane.
+  `<orchestrating session>` with SendMessage. Never ask in your own pane, except when `phase_start.py` says the
+  orchestrating session has ended (the last bullet).
 - Build a pick that stays inside the brief's files and acceptance criteria, and list it in the final report. Ask only
   for one that cuts or narrows an AC, leaves those files or needs the user.
 - If the user types in your pane, forward the request to `<orchestrating session>` in your own words and go on.
+- When `phase_start.py` says the orchestrating session has ended and there is a live session to pick, ask the user in
+  your own pane to pick one other than this lane, run the `lanes.py set-orchestrator` line it printed, and report to
+  that session from then on. When it says no live session other than this lane exists, ask the user in your own pane to
+  start or resume the orchestrating session, and follow the next step it prints.
 
 ## Run every phase through
 
@@ -46,9 +51,13 @@ When the lane edits files under `claude/.claude/` in dotfiles:
 
 ## Checks under the memory cap
 
+- Before `/eng-spec`, resolve and create the scratch folder from your lane worktree:
+  `scratch=$(git rev-parse --path-format=absolute --git-path code-phase) && mkdir -p -- "$scratch"`.
+- Write your run logs, research log and exit status, and checks list under that absolute path when first created.
+  Use fresh names for each run. Report a path or write failure; do not use the task folder as a fallback.
 - Before a full check or a heavy run, check `free -g`. Under 8 GB available, wait and tell `<orchestrating session>`.
-- Run the suite with a memory cap and in the background:
-  `systemd-run --user --scope --quiet --slice=tests.slice -p MemoryMax=8G -p MemorySwapMax=0 bash tests/run.sh > <log> 2>&1`.
+- Run the suite with a memory cap and in the background. Set `<log>` to a fresh absolute path in the scratch folder:
+  `systemd-run --user --scope --quiet --slice=tests.slice -p MemoryMax=8G -p MemorySwapMax=0 bash tests/run.sh > "<log>" 2>&1`.
 
 ## Suites on GitHub (only when the first line of `/etc/claude-toolkit/suites-on-github` is `on`)
 

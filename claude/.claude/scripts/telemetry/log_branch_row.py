@@ -30,7 +30,6 @@ import branch_row_store
 import full_check_receipt
 import git_reflog
 import iso_time
-import log_escape
 import numstat
 import plan_criteria
 import plan_owner
@@ -40,10 +39,10 @@ import review_row_vocab
 import review_scope_names
 import script_utils
 import source_paths
+import telemetry_stream
 import verifier_rows
 import worktree_snapshot
 
-BRANCH_ROW = "branch_recap"
 EXIT_FAILED = 4
 CLOSE_LANE = "verify"
 FAILED_ORDER = (
@@ -567,7 +566,7 @@ def run(args):
     if args.check:
         print(json.dumps(built.row, sort_keys=True))
     else:
-        append_problem = log_escape.append_row(root, BRANCH_ROW, built.row)
+        append_problem = telemetry_stream.append_strict(root, branch_row_store.BRANCH_ROW_TYPE, built.row)
         if append_problem:
             built.problems.append(append_problem)
         print_outcome(not append_problem, built.problems)

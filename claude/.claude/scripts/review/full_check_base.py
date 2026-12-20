@@ -25,8 +25,6 @@ FULL_SUITE_IN_CI_LINE = re.compile(r"^\s*(?:[-*]\s+)?(?:#{1,6}\s+)?[*`]*full sui
 FULL_SUITE_HEADING = re.compile(r"^\s*#{1,6}\s+.*\bfull(?:\s+test)?\s+suite\b", re.I)
 ANY_HEADING = re.compile(r"^\s*#{1,6}\s")
 CI_WORD = re.compile(r"\bCI\b")
-# The CLAUDE.md line that names the repo's full check; group 1 is the command.
-QUALITY_CHECK_LINE = re.compile(r"^\s*[-*]?\s*Quality check:\s*`([^`]+)`", re.I | re.M)
 # A log name that still holds a template placeholder: `...`, or a `<branch>` never filled in.
 UNFILLED_LOG_NAME = re.compile(r"\.\.\.|[<>]")
 SUMMARY_SEPARATOR = " | "
@@ -140,8 +138,6 @@ def print_result(result, details, left_out, tree=None, command=None, *, label="f
 
 # Where the command came from, kept in the receipt's started row.
 ResolvedCheck = collections.namedtuple("ResolvedCheck", "command source")
-SOURCE_LOCAL = full_check_receipt.SOURCE_LOCAL
-SOURCE_REPO = "repo"
 SOURCE_DISCOVERED = "discovered"
 MISSING_MODULE = re.compile(r"No module named '?([A-Za-z_][\w.]*)'?")
 REQUIREMENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -189,19 +185,6 @@ def full_suite_runs_in_ci(repo):
     return documents_full_suite_section_in_ci(lines)
 
 
-def declared_check_command(repo):
-    """The command of the repo's CLAUDE.md `Quality check:` line, or None when the file or the line is missing."""
-    claude_md = pathlib.Path(repo) / "CLAUDE.md"
-    if not claude_md.is_file():
-        return None
-
-    match = QUALITY_CHECK_LINE.search(claude_md.read_text(errors="replace"))
-    if not match:
-        return None
-
-    return match.group(1)
-
-
 def resolved_check(repo, base=None, left_out_steps=()):
     """(the full check command, where it came from) for the repo: the repo's entry in the machine-local
     CLAUDE.local.md, else the CLAUDE.md `Quality check:` line, else what the repo's own files give
@@ -209,13 +192,9 @@ def resolved_check(repo, base=None, left_out_steps=()):
     discovered check runs only the parts the paths changed against that revision touch; with none it runs every part.
     `left_out_steps` are taken out of each part of a discovered check. A local or CLAUDE.md command is run as
     written."""
-    local = local_check.local_check_command(repo)
-    if local:
-        return ResolvedCheck(local, SOURCE_LOCAL)
-
-    declared = declared_check_command(repo)
+    declared = local_check.declared_quality_check(repo)
     if declared:
-        return ResolvedCheck(declared, SOURCE_REPO)
+        return ResolvedCheck(declared.command, declared.source)
 
     if full_suite_runs_in_ci(repo):
         return ResolvedCheck(None, None)

@@ -210,19 +210,24 @@ def gap_finding(row, plan_rel, key, finding_id):
             "class=plan-drift",
             f"file={row['file'] or plan_rel}",
             f"line={row['line']}",
-            f"desc={log_text(row['item'])}",
             *grade_args(row),
         ],
+        "desc": review_row_logger.desc_word(row["item"], row["evidence"]),
     }
 
 
-def finding_write(prefix, finding, action):
+def finding_write(prefix, finding, action, *, with_text=False):
+    """The logger call of one finding row. Only the first row of a finding carries its text; args saved before the
+    text moved to `desc` still hold a one-line `desc=` word, which later rows drop."""
+    args = [word for word in finding["args"] if not word.startswith("desc=")]
+    text_words = [finding["desc"]] if with_text else []
     argv = [
         "bash",
         review_row_logger.finding_logger(),
         "kind=finding",
         *prefix,
-        *finding["args"],
+        *args,
+        *text_words,
         f"finding_id={finding['id']}",
         *action,
         "strict=1",
@@ -279,7 +284,7 @@ def finding_writes(prefix, gaps, matches, keyed_rows, logged):
     checks, writes, new_findings, settled = [], [], [], set()
     initial_ids = {row.get("finding_id") for row in logged if row.get("actioned") == "none"}
     for finding in gaps:
-        write = finding_write(prefix, finding, ["actioned=none"])
+        write = finding_write(prefix, finding, ["actioned=none"], with_text=True)
         checks.append(write)
         if finding["criterion"] in matches:
             continue
