@@ -79,7 +79,7 @@ def scoped_file_names(command, repo_root, directory, paths):
     names = []
     for name in paths:
         path = root / name
-        if not path.is_relative_to(folder):
+        if not path.is_file() or not path.is_relative_to(folder):
             continue
         if package and script_utils.nearest_file_upward(path.parent, "package.json", root) != package:
             continue
@@ -94,7 +94,7 @@ def fill_files(command, repo_root, *, base="HEAD", paths=None):
 
     directory = command_directory(command, repo_root)
     changed_file_list = (
-        script_utils.changed_files(directory, base)
+        [name for name in script_utils.changed_files(directory, base) if (pathlib.Path(directory) / name).is_file()]
         if paths is None
         else scoped_file_names(command, repo_root, directory, paths)
     )
