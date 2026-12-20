@@ -127,19 +127,26 @@ class StageRunTest(unittest.TestCase):
     def test_lockfile_rewritten_with_its_manifest_stays_in_read(self):
         manifest = {"name": "example", "version": "1.0.0"}
         lockfile = {**manifest, "lockfileVersion": 3, "packages": {"": manifest}}
+        other_manifest = {**manifest, "name": "other"}
+        other_lockfile = {**other_manifest, "lockfileVersion": 3, "packages": {"": other_manifest}}
         self.write("package.json", json.dumps(manifest) + "\n")
         self.write("package-lock.json", json.dumps(lockfile) + "\n")
-        self.git("add", "package.json", "package-lock.json")
-        self.git("commit", "-q", "-m", "add manifest and lockfile")
+        self.write("packages/other/package.json", json.dumps(other_manifest) + "\n")
+        self.write("packages/other/package-lock.json", json.dumps(other_lockfile) + "\n")
+        self.git("add", "package.json", "package-lock.json", "packages/other")
+        self.git("commit", "-q", "-m", "add manifests and lockfiles")
         self.write("package.json", json.dumps(manifest, indent=2) + "\n")
         self.write("package-lock.json", json.dumps(lockfile, indent=2) + "\n")
+        self.write("packages/other/package-lock.json", json.dumps(other_lockfile, indent=2) + "\n")
 
         result = self.run_stage("--run")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        rows = self.jump_rows(result.stdout)
-        self.assertIn(("package-lock.json", "READ"), [(row["path"], row["tier"]) for row in rows])
-        self.assertNotIn("package-lock.json", self.staged_paths())
+        read_paths = {row["path"] for row in self.jump_rows(result.stdout) if row["tier"] == "READ"}
+        staged_paths = self.staged_paths()
+        for path in ("package-lock.json", "packages/other/package-lock.json"):
+            self.assertIn(path, read_paths)
+            self.assertNotIn(path, staged_paths)
 
     def test_jump_queue_block_comes_before_the_tier_report(self):
         self.write("src/service.ts", "export const a = 1;\n")
