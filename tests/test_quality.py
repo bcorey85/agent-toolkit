@@ -201,7 +201,7 @@ def check_file(path, repo_root):
 
 
 MAX_SCRIPT_LOC = 1000
-MAX_CLAUDE_MD_LINES = 60
+MAX_CLAUDE_MD_LINES = 59
 MAX_CODER_CORE_WORDS = 1469
 
 
