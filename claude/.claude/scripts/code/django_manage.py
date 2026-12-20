@@ -182,6 +182,18 @@ def _is_repo_launcher(repo_dir, statement, launcher_index, *, interpreted):
     if directory is None:
         return False
     path = directory / launcher
+    if ".." in path.parts:
+        parent = path.parent
+        try:
+            if not parent.is_dir():
+                return False
+            parent = parent.resolve(strict=True)
+            root = pathlib.Path(repo_dir).resolve()
+        except (OSError, RuntimeError):
+            return False
+        if not parent.is_relative_to(root):
+            return False
+        path = parent / path.name
     if is_executable_file_inside(repo_dir, path):
         return True
     if not interpreted:
