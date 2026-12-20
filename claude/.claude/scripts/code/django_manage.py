@@ -10,7 +10,7 @@ import shlex
 import bash_ast
 import check_scope
 from command_words import has_substitution_or_tilde, unquoted_expanding_word
-from launched_command import SHELL_INTERPRETERS
+from launched_command import SHELL_INTERPRETERS, wrapper_moves_directory
 from script_utils import is_executable_file_inside
 from shebang import shebang_interpreter
 from source_paths import is_runnable_test_file
@@ -223,7 +223,7 @@ def _forwards_arguments(repo_dir, launcher):
     return last.kind == "command" and not last.tokens and [child.text for child in last.children] == ["exec", '"$@"']
 
 
-def _is_repo_forwarder(repo_dir, parsed, statement):
+def _is_repo_forwarder(repo_dir, parsed, statement, launcher_index):
     if statement.operator or statement.background or statement.compound or statement.negated:
         return False
     # Check the actual AST step, not just the flattened statement (which can omit a pipeline stage).
@@ -233,10 +233,12 @@ def _is_repo_forwarder(repo_dir, parsed, statement):
     _, node, _ = steps[0]
     if node.kind != "command" or parsed.node_statements.get((node.start, node.end)) != statement.index:
         return False
-    launcher = statement.word_nodes[0]
+    if wrapper_moves_directory(list(statement.words[: launcher_index + 1])):
+        return False
+    launcher = statement.word_nodes[launcher_index]
     if has_substitution_or_tilde(launcher) or unquoted_expanding_word(launcher):
         return False
-    return _forwards_arguments(repo_dir, statement.words[0])
+    return _forwards_arguments(repo_dir, statement.words[launcher_index])
 
 
 def repo_django_invocation(repo_dir, command):

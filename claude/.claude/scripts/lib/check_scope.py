@@ -593,10 +593,10 @@ def listed_django(command, *, forwards_arguments=None):
     if not test:
         if forwards_arguments is None:
             return None
-        index = 1
-        test = django_invocation(list(statement.words[index:]))
-        if not test or not forwards_arguments(parsed, statement):
+        test = django_invocation(called[1:])
+        if not test or not forwards_arguments(parsed, statement, index):
             return None
+        index += 1
 
     # Node positions omit assignments; the runner used for Ruff and changed tests must keep them.
     runner = [*statement.all_words[: len(statement.assignments) + index + 1], "-m"]
