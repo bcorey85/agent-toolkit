@@ -393,12 +393,37 @@ def report_to_refusal(repo):
             file=sys.stderr,
         )
         return None
-    listed = session_registry.live_names_text(rows)
-    return (
-        f"phase_start: the lane reports to session {lane['reports_to']}, which is not live. Live sessions: "
-        f"{listed}. Ask the session that started this run for the name, then send every ask and the "
-        f"result to it."
-    )
+    reports_to = lane["reports_to"]
+    own_session_id = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    orchestrator_id = lane.get("orchestrator")
+    renamed_to = session_registry.live_owner_label(orchestrator_id) if orchestrator_id else None
+    if renamed_to is None:
+        what_happened = f"has ended (it was named {reports_to})"
+        target = "<session name or id>"
+    else:
+        what_happened = f"was renamed {reports_to} -> {renamed_to}"
+        target = orchestrator_id
+
+    live_labels = {}
+    other_labels = []
+    for row in session_registry.identified_session_rows():
+        label = session_registry.holder_label(row)
+        if row["sessionId"] == own_session_id:
+            live_labels[row["sessionId"]] = f"{label} (this lane's own session)"
+            continue
+        live_labels[row["sessionId"]] = label
+        other_labels.append(label)
+    listed = ", ".join(sorted(live_labels.values())) or "none"
+
+    if not other_labels:
+        next_step = "No live session other than this lane exists: start or resume the orchestrating session first."
+    else:
+        next_step = (
+            "Ask the user in this pane to pick a live session other than this lane, then run "
+            f"`python3 ~/.claude/scripts/tools/lanes.py set-orchestrator {lane['name']} {target}` "
+            "and send every ask and the result to that session."
+        )
+    return f"phase_start: the lane's orchestrating session {what_happened}. Live sessions: {listed}. {next_step}"
 
 
 def parse_phase_start_args(argv):
