@@ -8,9 +8,15 @@ The `Run row:` command the prep printed plus `lane=<eng-spec|code|other> n_findi
 
 ## Finding row
 
-One per finder finding:
+One per finder finding. The heredoc is the only addition to the plain call: it carries the finder's text, the finding's title, a blank line, then the body exactly as written, never a summary:
 
-`~/.claude/skills/review/log-review-finding kind=finding lane=<lane> scope=<the run row's scope> iter=0 gate=<the run row's gate> disposition=<fix|ask|nit> class=<…> 'file=<path>' line=<n, 0 when none> actioned=<fixed|skipped_fp|deferred|ask|none> [level=<must-fix|should-fix|nit>] [rule_id=<pack>:<rule>]`
+```bash
+~/.claude/skills/review/log-review-finding kind=finding lane=<lane> scope=<the run row's scope> iter=0 gate=<the run row's gate> disposition=<fix|ask|nit> class=<…> 'file=<path>' line=<n, 0 when none> actioned=<fixed|skipped_fp|deferred|ask|none> [level=<must-fix|should-fix|nit>] [rule_id=<pack>:<rule>] desc=- <<'DESC'
+<finding title>
+
+<finding body>
+DESC
+```
 
 Add `level` and `rule_id` only when you graded the finding by `~/.claude/skills/_shared/severity-core.md`; otherwise omit both.
 
