@@ -30,8 +30,11 @@ Steps, in order:
        change-file    a toolkit change adds or edits a docs/changes/notes file (.githooks/change-file-check)
        kind-fields    `build_changes.py --check` passes on docs/changes (passes without running in agent-evals)
        rule-meter     any rule-prose diff carries rule-meter on/off counts in its change note's Result (or is a
-                      kind: fix wiring edit, or names a procedure rule's proof run in `proof`), and the note
-                      names that exact repo path, backticked, in its `## Change` section
+                      kind: fix wiring edit, names a procedure rule's proof run in `proof`, or records a verified
+                      move), and the note names each repo path, backticked, in its `## Change` section. A verified
+                      move is the only prose change: one byte-identical regular file renamed within the flat scoped
+                      rules folder, with no imports or runtime filename references. A user-rule note names both
+                      paths and records the exact dated move approval in `asked` and meter limitation in `unmeasured`.
        rule-anchors   `rule-anchors.sh check` passes in the lane
        collapse       no file the branch grows by net lines is over its line limit or has 5 fix commits in 90 days
                       (file_growth.py, fix_churn.py), unless a queue issue of the lane is a hotfix; a collapse issue
@@ -71,10 +74,12 @@ import file_growth
 import file_lock
 import fix_churn
 import git_raw_diff
+import iso_time
 import land_lane
 import merge_gate_paths
 import merge_gate_state
 import review_credit
+import reviewed_tree
 import script_utils
 import settled_ruling
 from change_note import parse_change_note
@@ -98,7 +103,8 @@ USER_CHECKS = (EXCLUDED,)
 PREFIX = "merge_gate: "
 OUTPUT_TAIL_LINES = 20
 CHANGE_FILE_CHECK = ".githooks/change-file-check"
-SCRIPTS_RELATIVE = "claude/.claude/scripts"
+CLAUDE_RUNTIME = "claude/.claude"
+SCRIPTS_RELATIVE = f"{CLAUDE_RUNTIME}/scripts"
 RULE_ANCHORS_RELATIVE = f"{SCRIPTS_RELATIVE}/tools/rule-anchors.sh"
 COLLAPSE_NOT_HOTFIX_DETAIL = (
     "land it as a hotfix (a queue issue of the lane needs the hotfix label) or delete more than the branch adds in "
@@ -111,8 +117,8 @@ RUN_CLOSE_BRANCH = "run /close-branch or review_driver.py --base <base>"
 NO_CREDIT_DETAIL = f"no branch review is logged for this tree; {RUN_CLOSE_BRANCH}"
 RULE_METER_DETAIL = (
     "a rule edit needs meter evidence in its change note's Result section (on/off counts), "
-    "or a procedure rule's proof run in `proof`, and the note must name each edited rule file by its exact "
-    "repo path, in backticks, in its `## Change` section"
+    "or a procedure rule's proof run in `proof`, or a verified user-approved scoped rule move. The note must name "
+    "each edited rule file by its exact repo path, in backticks, in its `## Change` section"
 )
 CHANGE_NOTE_PATTERN = re.compile(r"^docs/changes/notes/20[^/]*\.md$")
 RATIO_PATTERN = re.compile(r"\b(\d+)\s*(?:of|/)\s*(\d+)\b", re.IGNORECASE)
@@ -121,6 +127,10 @@ ARM_ON_PATTERN = re.compile(r"\b(on|with the rule|new text|rule[- ]on)\b", re.IG
 ARM_OFF_PATTERN = re.compile(r"\b(off|without(?: it| the rule)?|master'?s|rule[- ]off)\b", re.IGNORECASE)
 METER_WORD_PATTERN = re.compile(r"\brule[- ]meter\b", re.IGNORECASE)
 BACKTICKED_PATTERN = re.compile(r"`([^`\n]+)`")
+SCOPED_RULE_PATH = re.compile(rf"{re.escape(CLAUDE_RUNTIME)}/rules/[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.md")
+SCOPED_RULE_FRONTMATTER = re.compile(r'paths:(?:\n  - "[^"\s\\]+")+')
+RULE_MOVE_UNMEASURED = "The rule meter cannot distinguish identical rule text loaded in the same scope."
+RULE_MOVE_APPROVAL = " User approved moving {old_path} to {new_path}"
 
 
 class NothingToLandError(Exception):
@@ -297,20 +307,119 @@ def changed_note_entries(entries):
     ]
 
 
-def check_rule_meter(lane, entries, paths):
+def scoped_rule_move_pair(entries, prose):
+    """The deleted and added entries of an isolated, same-blob rule move, or None."""
+    if len(prose) != 2 or not all(SCOPED_RULE_PATH.fullmatch(path) for path in prose):
+        return None
+    by_status = {entry.status: entry for entry in entries if entry.path in prose}
+    if by_status.keys() != {"D", "A"}:
+        return None
+    removed, added = by_status["D"], by_status["A"]
+    if removed.old_mode != "100644" or added.new_mode != "100644" or removed.old_sha != added.new_sha:
+        return None
+    return removed, added
+
+
+def note_approves_rule_move(note, old_path, new_path):
+    """True when one user-rule note names and explicitly approves this move; invalid dates raise."""
+    meta = note.meta
+    if meta.get("kind") != "user-rule" or meta.get("unmeasured") != RULE_MOVE_UNMEASURED:
+        return False
+    if not {old_path, new_path} <= paths_named_in_change(note):
+        return False
+    asked = meta.get("asked")
+    match = settled_ruling.ASKED_DATE_PATTERN.match(asked) if isinstance(asked, str) else None
+    if match is None or match.group(2) is not None:
+        return False
+    if asked[match.end() :] != RULE_MOVE_APPROVAL.format(old_path=old_path, new_path=new_path):
+        return False
+    iso_time.parse_iso_timestamp(match.group(1))
+    return True
+
+
+def is_import_free_scoped_rule(lane, blob_sha):
+    """Recognize only the shipped path-list layout and nonempty text without possible @ imports."""
+    text = land_lane.land_git(lane, "cat-file", "blob", blob_sha).stdout.replace("\r\n", "\n")
+    if any(marker in text for marker in ("@", "\0", "\ufffd")):
+        return False
+    frontmatter = script_utils.FRONTMATTER.match(text)
+    if frontmatter is None or not SCOPED_RULE_FRONTMATTER.fullmatch(frontmatter.group(1)):
+        return False
+    return bool(text[frontmatter.end() :].strip())
+
+
+def runtime_symlink_references_rule_move(lane, head, pattern):
+    """Search committed symlink targets, which git grep does not read."""
+    tree = land_lane.land_git(lane, "ls-tree", "-rz", head, "--", CLAUDE_RUNTIME)
+    if tree.stderr or (tree.stdout and not tree.stdout.endswith("\0")):
+        detail = tree.stderr.strip() or "incomplete listing"
+        raise land_lane.GitStepError(f"cannot list runtime entries at {head}: {detail}")
+    for record in tree.stdout.split("\0")[:-1]:
+        header, separator, path = record.partition("\t")
+        fields = header.split()
+        if not separator or not path or len(fields) != 3:
+            raise land_lane.GitStepError(f"malformed runtime tree entry at {head}: {record!r}")
+        mode, _kind, blob = fields
+        if mode != reviewed_tree.SYMLINK_MODE:
+            continue
+        target = land_lane.land_git(lane, "cat-file", "blob", blob).stdout
+        if re.search(pattern, target, re.IGNORECASE | re.ASCII):
+            return True
+    return False
+
+
+def runtime_references_rule_move(lane, head, old_path, new_path):
+    """Check for either basename in committed runtime files and symlink targets."""
+    old_stem = pathlib.PurePosixPath(old_path).stem
+    new_stem = pathlib.PurePosixPath(new_path).stem
+    pattern = rf"(^|[^a-z0-9_.-])({old_stem}|{new_stem})[.]md($|[^a-z0-9_-])"
+    result = land_lane.land_git(
+        lane,
+        "grep",
+        "-qEi",
+        pattern,
+        head,
+        "--",
+        CLAUDE_RUNTIME,
+        check=False,
+    )
+    if result.returncode not in (0, 1) or result.stderr:
+        raise land_lane.GitStepError(
+            f"cannot check runtime rule references at {head} (git grep exited {result.returncode}): "
+            f"{result.stderr.strip()}"
+        )
+    return result.returncode == 0 or runtime_symlink_references_rule_move(lane, head, pattern)
+
+
+def check_rule_meter(lane, entries, paths, *, head="HEAD"):
     prose = merge_gate_paths.rule_prose_paths(paths)
     if not prose:
         return CheckResult(RULE_METER, [])
+    pair = scoped_rule_move_pair(entries, prose)
+    move_approved = False
+    approval_problems = []
     covered = set()
     for entry in changed_note_entries(entries):
         text = land_lane.land_git(lane, "cat-file", "blob", entry.new_sha).stdout
         note = parse_change_note(text)
         if note_has_rule_meter_evidence(note):
             covered |= paths_named_in_change(note)
+        elif pair is not None and not move_approved:
+            removed, added = pair
+            try:
+                move_approved = note_approves_rule_move(note, removed.path, added.path)
+            except iso_time.IsoTimestampError as error:
+                approval_problems.append(f"{entry.path}: invalid move approval date ({error})")
     uncovered = [path for path in prose if path not in covered]
     if not uncovered:
         return CheckResult(RULE_METER, [])
-    return CheckResult(RULE_METER, [*uncovered, RULE_METER_DETAIL])
+    if pair is not None and move_approved:
+        removed, added = pair
+        if is_import_free_scoped_rule(lane, added.new_sha) and not runtime_references_rule_move(
+            lane, head, removed.path, added.path
+        ):
+            return CheckResult(RULE_METER, [])
+    return CheckResult(RULE_METER, [*uncovered, *approval_problems, RULE_METER_DETAIL])
 
 
 def check_rule_anchors(lane, gate_checkout):
@@ -404,7 +513,7 @@ def static_checks(credit, credited_head, gate_checkout):
             check_verify_branch(credit, credited_head, lane, base_ref, vouched.head),
             check_change_file(lane, gate_checkout, base_ref, vouched.head),
             CheckResult(KIND_FIELDS, []) if non_toolkit_repo and not has_changes_dir else check_kind_fields(lane),
-            check_rule_meter(lane, entries, paths),
+            check_rule_meter(lane, entries, paths, head=vouched.head),
             check_rule_anchors(lane, gate_checkout),
             check_collapse(lane, base_ref),
             check_settled(lane, entries),
