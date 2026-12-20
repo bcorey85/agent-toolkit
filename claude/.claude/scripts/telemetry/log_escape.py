@@ -9,12 +9,12 @@ usage: log_escape.py --findings <file> [--loop-end <file>] [--lane L] [--check]
     If the index is unreadable for an identifiable item, report `dedupe` and use the credit result, subject to the
     live-escape rule below. Without an index match, confirmed absence of qualifying credit leads to a pre-credit
     finding via the logger configured by `LOG_REVIEW_FINDING_SCRIPT` (default `log-review-finding`). Its `gate` is its
-    stage. `actioned` is `fixed` if the prior finding or --loop-end file recorded it as fixed, else `none`. Once stored,
-    append its linked escape_text row only if missing, with `pre_credit: true` and the title in `desc`.
+    stage. `actioned` is `fixed` if the prior finding or --loop-end file recorded it as fixed, else `none`. The first
+    row of a finding id passes the title and detail as `desc`, which the logger stores as a finding_text row; later
+    rows of that id pass none.
   - Otherwise, qualifying credit or failed attribution leads to a review_escape and escape_text write attempt.
     Escape text adds `desc` to the primary row. An attribution failure is recorded in `failed`.
-A live escape at the same repo, branch, file and line blocks new writes except for restoring a missing title
-for an existing pre-credit finding.
+A live escape at the same repo, branch, file and line blocks new writes.
 Lookup failures appear in `failed`, sometimes only in the summary. A prod finding without a branch in the JSON
 is written without a branch or credit, never attributed to the current checkout.
 
@@ -110,7 +110,7 @@ def target_key(row):
 
 
 def live_rows(root, row_type):
-    """Return live rows, excluding withdrawal markers and pre-credit finding text."""
+    """Return live rows, excluding withdrawal markers and the pre-credit title rows older toolkits wrote."""
     rows = local_rows(root, row_type)
     if row_type == ROW_TEXT:
         rows = [row for row in rows if row.get("pre_credit") is not True]
@@ -159,14 +159,6 @@ class EscapeWriter:
     @functools.cached_property
     def credit_lookup(self):
         return credited_review.CreditLookup(self.root, self.review_rows)
-
-    @functools.cached_property
-    def pre_credit_text_ids(self):
-        return {
-            (row.get("repo"), row.get("branch"), row.get("finding_id"))
-            for row in local_rows(self.root, ROW_TEXT)
-            if row.get("pre_credit") is True
-        }
 
     def load_live_escapes(self):
         try:
@@ -274,7 +266,8 @@ class EscapeWriter:
             if finding_lookup_problem:
                 self.record_failure(item, unique(failed), finding_lookup_problem)
             elif prior is not None:
-                self.ensure_pre_credit_text(item, branch, finding_id, failed, check_existing=True)
+                if failed:
+                    self.record_failure(item, unique(failed))
                 self.seen.add(key)
             return
 
@@ -283,8 +276,7 @@ class EscapeWriter:
         if prior is not None or credit.get("pre_credit"):
             self.report_dedupe_problem()
             ctx = ItemContext(item, stage, branch, None, line_commit, credit, None, unique(failed))
-            check_existing = prior is not None or finding_lookup_problem is not None
-            if self.write_pre_credit(ctx, finding_id, prior, check_existing=check_existing):
+            if self.write_pre_credit(ctx, finding_id, prior):
                 self.seen.add(key)
             return
 
@@ -365,7 +357,7 @@ class EscapeWriter:
         key = (source, self.repo_name, branch, stage, item["file"], item["line"])
         return hashlib.sha256(json.dumps(key).encode()).hexdigest()[:32]
 
-    def write_pre_credit(self, ctx, finding_id, prior, *, check_existing):
+    def write_pre_credit(self, ctx, finding_id, prior):
         item = ctx.item
         finding_id = finding_id or secrets.token_hex(8)
         action = FIXED if (item["file"], item["line"]) in self.fixed_lines else OPEN
@@ -373,14 +365,15 @@ class EscapeWriter:
             action = FIXED
         if prior and prior.get("actioned") == action and set(prior.get("failed", [])) == set(ctx.failed):
             self.summary.already += 1
-        elif not self.append_finding(ctx, action, finding_id):
+        elif not self.append_finding(ctx, action, finding_id, with_text=prior is None):
             return False
 
-        self.ensure_pre_credit_text(item, ctx.branch, finding_id, ctx.failed, check_existing=check_existing)
+        if ctx.failed:
+            self.record_failure(item, ctx.failed)
         return True
 
-    def append_finding(self, ctx, action, finding_id):
-        arguments = pre_credit_arguments(ctx, action, finding_id)
+    def append_finding(self, ctx, action, finding_id, *, with_text):
+        arguments = pre_credit_arguments(ctx, action, finding_id, with_text=with_text)
         stderr = review_row_logger.finding_failure_stderr(arguments, self.root)
         if stderr is not None:
             sys.stderr.write(stderr)
@@ -389,35 +382,8 @@ class EscapeWriter:
         self.summary.pre_credit += 1
         return True
 
-    def ensure_pre_credit_text(self, item, branch, finding_id, failed, *, check_existing):
-        """Append the linked title unless a required lookup finds one or fails."""
-        try:
-            key = (self.repo_name, branch, finding_id)
-            has_text = check_existing and key in self.pre_credit_text_ids
-        except OSError as error:
-            problem = f"escape_text: {error}"
-            print(f"log_escape: {problem}", file=sys.stderr)
-            self.record_failure(item, unique([*failed, "dedupe"]), problem)
-            return
 
-        if not has_text:
-            text = {
-                "pre_credit": True,
-                "finding_id": finding_id,
-                "branch": branch,
-                "file": item["file"],
-                "line": item["line"],
-                "desc": item["title"],
-            }
-            problem = telemetry_stream.append_strict(self.root, ROW_TEXT, text)
-            if problem:
-                self.record_failure(item, [*failed, "append"], problem)
-                return
-        if failed:
-            self.record_failure(item, failed)
-
-
-def pre_credit_arguments(ctx, action, finding_id):
+def pre_credit_arguments(ctx, action, finding_id, *, with_text):
     item = ctx.item
     arguments = [
         "kind=finding",
@@ -434,6 +400,8 @@ def pre_credit_arguments(ctx, action, finding_id):
         f"rule_id={item['rule_id']}",
         "strict=1",
     ]
+    if with_text:
+        arguments.append(review_row_logger.desc_word(item["title"], item["detail"]))
     if ctx.branch:
         arguments.append(f"branch={ctx.branch}")
     if ctx.failed:

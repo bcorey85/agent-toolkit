@@ -13,6 +13,7 @@ ROW_FILES = {
     "REVIEW_METRICS_FILE": "review-metrics.jsonl",
     "REVIEW_ESCAPES_FILE": "review-escapes.jsonl",
     "ESCAPE_TEXT_FILE": "escape-text.jsonl",
+    "FINDING_TEXT_FILE": "finding-text.jsonl",
     "SPEC_RUNS_FILE": "spec-runs.jsonl",
     "SCAN_RUNS_FILE": "scan-runs.jsonl",
     "SKILL_USAGE_FILE": "skill-usage.jsonl",
