@@ -68,6 +68,20 @@ class PhaseScopeTest(PhaseStartFixture):
         self.assertNotIn("theirs.py", result.stdout)
         self.assertNotIn("plan.md", result.stdout)
 
+    def test_a_named_folder_never_allows_a_manifest_under_it(self):
+        self.write("mine.py", "# the phase change\n")
+        self.write(PLAN, PLAN_TEXT.replace("- `mine.py`", "- `mine.py`\n- `sub/`"))
+        self.write("sub/package.json", "{}\n")
+        self.write("sub/other.py", "# under the named folder\n")
+        git(self.repo, "add", "sub")
+        git(self.repo, "commit", "-q", "-m", "sub files")
+        self.write("sub/package.json", '{"changed": true}\n')
+        self.write("sub/other.py", "# changed\n")
+        result = self.run_script(PLAN, "1")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("sub/package.json (dependency file)", result.stdout)
+        self.assertNotIn("sub/other.py", result.stdout)
+
     def test_more_than_twenty_unnamed_files_refuse_the_phase_and_are_listed(self):
         self.write("mine.py", "# the phase change\n")
         for data_file in DATA_FILES:
