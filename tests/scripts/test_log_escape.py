@@ -423,7 +423,7 @@ class LogEscapeTest(unittest.TestCase):
         self.assertEqual(self.text_rows(), [])
         (text,) = row_files.file_rows(self.row_env, "FINDING_TEXT_FILE")
         self.assertEqual(text["finding_id"], finding["finding_id"])
-        self.assertTrue(text["text"].startswith(TITLE))
+        self.assertEqual(text["text"], f"{TITLE}\n\n{finding_item()['detail']}")
 
     def test_a_credit_with_no_run_rows_writes_the_row_with_failed_and_exits_4(self):
         credits = [

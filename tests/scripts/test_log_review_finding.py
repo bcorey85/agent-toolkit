@@ -458,7 +458,7 @@ class FindingTextRowTest(LoggerRepoCase):
         return row_files.file_rows(self.row_env, "FINDING_TEXT_FILE")
 
     def test_a_finding_with_desc_writes_one_text_row_joined_by_the_finding_id(self):
-        done = self.log_with_text([*FINDING_TEXT_ARGS, "desc=-"])
+        done = self.log_with_text([*FINDING_TEXT_ARGS, "level=must-fix", "rule_id=core:M3", "desc=-"])
 
         printed_id = done.stdout.strip().removeprefix("finding_id=")
         (finding_row,) = row_files.local_rows(self.row_env, "review_finding")
@@ -466,6 +466,11 @@ class FindingTextRowTest(LoggerRepoCase):
         self.assertEqual(text_row["finding_id"], printed_id)
         self.assertEqual(finding_row["finding_id"], printed_id)
         self.assertEqual(text_row["file"], "src/a.py")
+        self.assertEqual(text_row["line"], 3)
+        self.assertEqual(
+            (text_row["gate"], text_row["class"], text_row["level"], text_row["rule_id"]),
+            ("code-reviewer", "bug", "must-fix", "core:M3"),
+        )
         self.assertEqual(text_row["text"], FINDING_TEXT)
         self.assertNotIn("desc", finding_row)
 
