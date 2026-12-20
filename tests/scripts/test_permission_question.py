@@ -100,6 +100,8 @@ class PermissionQuestionOutwardTest(unittest.TestCase):
         for message in (
             "Want me to update the issue template?",
             "Should I change the ticket parser?",
+            "Want me to update the tests for issue #814?",
+            "Want me to add a test for issue #42?",
         ):
             with self.subTest(message=message):
                 self.assert_sent_back(message)
@@ -136,9 +138,34 @@ class PermissionQuestionOutwardTest(unittest.TestCase):
         for message in (
             "Want me to close the database session in the helper?",
             "Want me to close the HTTP session after the request?",
+            "Want me to stop tests for the session holding the checkout?",
         ):
             with self.subTest(message=message):
                 self.assert_sent_back(message)
+
+    def test_asks_to_approve_a_refused_step_pass_while_redone_blocks_send_back(self):
+        for message in (
+            (
+                "The lane tried to record the relayed ruling twice, and the auto-mode check refused it both times "
+                "because the ruling came through me. I can't land the branch without your yes. "
+                "Should I write the ruling into the change note myself?"
+            ),
+            (
+                "The auto-mode safety check blocked the counted launch as a large paid run, and a go I relay does "
+                "not count for it.\n\nThe way through is your approval for this one launch. "
+                "Should I start the counted runs from this session?"
+            ),
+            (
+                "The safety check already refused that step once without your yes, so retrying it on my own would "
+                "get around the refusal. Should I start phase 6?"
+            ),
+        ):
+            with self.subTest(message=message):
+                self.assert_passes(message)
+        self.assert_sent_back(
+            "The hook blocked the edit. I redid it the allowed way. This needs your approval. "
+            "Want me to fix the docs too?"
+        )
 
 
 if __name__ == "__main__":
