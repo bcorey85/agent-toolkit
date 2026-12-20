@@ -37,6 +37,7 @@ import iso_time
 import lane_sessions
 import page_groups
 import page_print
+import page_text
 import process_group
 import read_run_store
 import reader_compaction
@@ -47,7 +48,6 @@ import script_utils
 import session_registry
 import steering_answers
 import steering_files
-import transcript_pages
 from transcript_time import epoch_of_timestamp
 
 HELP_NOTE = "A printed and quoted page shows that the text reached a reader, not that it was understood."
@@ -111,7 +111,7 @@ def transcript_entry(transcript):
         "kind": run_rendering.TRANSCRIPT,
         "path": str(transcript.path),
         "session": transcript.session_id,
-        "agent_type": transcript_pages.escape_text(transcript.agent_type),
+        "agent_type": page_text.escape_text(transcript.agent_type),
         "top_level": transcript.top_level,
     }
 
@@ -185,7 +185,7 @@ def apply_file_facts(run, files):
 def emit(text):
     """Write and flush text to stdout, control characters and lone surrogates escaped. False when stdout is closed or
     cannot be written; nothing is recorded then."""
-    text = transcript_pages.escape_text(text)
+    text = page_text.escape_text(text)
     stream = sys.stdout
     if stream is None:
         return False
@@ -565,7 +565,7 @@ def cmd_next(args):
             rendering = require_rendering(run, entry)
             first_page = range_first_page(run, args.group, entry["item"], index + 1)
             return print_next_page(args.run, entry, rendering, index, footer, quoted_page, first_page)
-        problem = transcript_pages.check_quote(body, quote)
+        problem = page_text.check_quote(body, quote)
         if problem:
             raise StopError(
                 f"NEEDS A QUOTE for page {index + 1} of {label}: {problem}; run `next` without --quote "
@@ -604,7 +604,7 @@ def show_repeat(run, args):
         raise UsageError("show <run> <ref> [<part>]")
     part = int(args.rest[0]) if args.rest else 1
     text = find_ref_text(run, args.target)
-    pieces = transcript_pages.plain_rendering(text)
+    pieces = page_text.plain_rendering(text)
     if not 1 <= part <= len(pieces.spans):
         raise StopError(f"ref {args.target} has {len(pieces.spans)} parts; there is no part {part}")
     entry = {"item": f"{read_run_store.REF_PREFIX}{args.target}", "kind": "repeat", "agent_type": "repeat"}
@@ -636,7 +636,7 @@ def cmd_quote(args):
         label = run_rendering.entry_label(entry)
         raise StopError(f"page {args.page} of {label} was not printed as it renders now; `show` it first")
     quote = read_quote(args.quote)
-    problem = transcript_pages.check_quote(body, quote)
+    problem = page_text.check_quote(body, quote)
     if problem:
         raise StopError(f"quote refused for page {args.page}: {problem}")
     read_run_store.record_quote(args.run, entry["item"], args.page, quote, body)
