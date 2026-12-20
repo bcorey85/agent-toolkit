@@ -20,7 +20,7 @@ queue: "810"
 
 ## Evidence
 
-census: swept the 120 newest real phase commits of two repos with the new allowed set. Parsed 43 of 109 in the dotfiles repo and 43 of 51 in the agent-evals repo; the most unnamed files in one phase was 10 in each, and no phase changed an unnamed dependency file, so the limit of 20 refuses none of them.
+census: swept the 120 newest real phase commits of two repos with the new allowed set. Parsed 43 of 109 in the dotfiles repo and 43 of 51 in the agent-evals repo; the most unnamed files in one phase was 13 in the dotfiles repo and 12 in the agent-evals repo, and no phase changed an unnamed dependency file, so the limit of 20 refuses none of them.
 
 ## Result
 

@@ -3,9 +3,9 @@
 Run from the repo root as `phase_scope.py [<plan> <N>]`. The unnamed files are the tracked files that differ from HEAD,
 without the files phase_start.py recorded as dirty before the run and unchanged since, and without the allowed set: the
 paths phase N and the phases before it name, the files under a backticked folder they name, and the plan's own folder
-(the plan file itself when it has none). A dependency manifest or lockfile is allowed only by its exact path. With no
-plan arguments the allowed set is empty and only dependency files are checked. Untracked files are left out; nothing is
-changed.
+(the plan file itself when it has none; neither when the plan lies outside the repo). A dependency manifest or
+lockfile is allowed only by its exact path. With no plan arguments the allowed set is empty and only dependency
+files are checked. Untracked files are left out; nothing is changed.
 Exit 0 lists each unnamed file, or says there are none. Exit 1 when an unnamed dependency file changed, or more than
 MAX_UNNAMED_FILES files did: it prints the reason, every unnamed file (dependency files marked) and the next step.
 Exit 2 when git fails, the start record does not parse, the plan cannot be read, the phase has no section or the
@@ -51,22 +51,16 @@ class AllowedFiles(NamedTuple):
         return changed_path.startswith(self.folders)
 
 
-NO_PLAN_ALLOWED = AllowedFiles(frozenset(), ())
-
-
 def read_plan(plan_argument, repo):
-    """(the plan's lines, its path relative to the repo, with `/`)."""
+    """(the plan's lines, its path relative to the repo with `/`, or None when the plan lies outside the repo)."""
     plan_file = plan_format.plan_file_of(pathlib.Path(plan_argument))
     try:
         plan_lines = plan_file.read_text(encoding="utf-8").splitlines()
     except (OSError, UnicodeDecodeError) as error:
         raise ScopeCheckError(f"cannot read the plan {plan_argument}: {error}") from error
 
-    try:
-        relative = plan_file.resolve().relative_to(pathlib.Path(repo).resolve())
-    except ValueError as error:
-        raise ScopeCheckError(f"the plan {plan_argument} is not inside the repo {repo}") from error
-    return plan_lines, relative.as_posix()
+    plan_relative = script_utils.repo_relative(pathlib.Path(repo).resolve(), plan_file.resolve())
+    return plan_lines, plan_relative
 
 
 def allowed_files(repo, plan_argument, phase_id):
@@ -77,11 +71,12 @@ def allowed_files(repo, plan_argument, phase_id):
     phase_paths = expected_red.plan_phase_paths(plan_lines, phase_id)
     named = set(phase_paths.earlier) | set(phase_paths.own)
     folders = set(phase_paths.folders)
-    plan_folder = plan_format.plan_folder(plan_relative)
-    if plan_folder:
-        folders.add(plan_folder)
-    else:
-        named.add(plan_relative)
+    if plan_relative is not None:
+        plan_folder = plan_format.plan_folder(plan_relative)
+        if plan_folder:
+            folders.add(plan_folder)
+        else:
+            named.add(plan_relative)
     return AllowedFiles(frozenset(named), tuple(sorted(folders)))
 
 
@@ -97,8 +92,7 @@ def unnamed_files(repo, plan_arguments):
         allowed = allowed_files(repo, plan_argument, phase_id)
         return sorted(changed_path for _, changed_path in changes if not allowed.covers(changed_path))
 
-    unnamed = sorted(changed_path for _, changed_path in changes if not NO_PLAN_ALLOWED.covers(changed_path))
-    return [changed_path for changed_path in unnamed if source_paths.is_dependency_file(changed_path)]
+    return sorted(changed_path for _, changed_path in changes if source_paths.is_dependency_file(changed_path))
 
 
 def refusal_reasons(unnamed, has_plan):
