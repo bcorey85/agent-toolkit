@@ -428,6 +428,15 @@ class LanesCliTest(unittest.TestCase):
                 self.assertNotIn("Traceback", refused.stderr)
                 self.assertEqual(before, file.read_bytes())
 
+    def test_set_orchestrator_refuses_the_lanes_own_session(self):
+        self.add("one")
+        self.register("lane-own", "sid-own")
+        self.assertEqual(0, self.run_lanes("set-session", "one", "sid-own").returncode)
+        before = self.stored("one")
+        refused = self.reown("one", "lane-own")
+        self.assertEqual(1, refused.returncode, refused.stderr)
+        self.assertEqual(before, self.stored("one"))
+
     def test_add_with_an_empty_orchestrator_exits_2_and_stores_no_lane(self):
         worktree = self.root / "empty"
         worktree.mkdir()
