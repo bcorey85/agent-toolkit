@@ -17,12 +17,18 @@ class ChangeNote(NamedTuple):
 EMPTY_NOTE = ChangeNote({}, "", "")
 
 
-def parse_change_note(text):
-    """Return a change note's frontmatter and the text of its Result and Change sections."""
+class DuplicateChangeNoteFieldError(ValueError):
+    """A strict change-note read found a repeated frontmatter key."""
+
+
+def parse_change_note(text, *, reject_duplicate_fields=False):
+    """Return a note's frontmatter, Result and Change; optionally reject repeated frontmatter keys
+    even when a value failed to parse."""
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
         return EMPTY_NOTE
     meta = {}
+    seen = set()
     body_start = None
     for index in range(1, len(lines)):
         if lines[index].strip() == "---":
@@ -31,8 +37,13 @@ def parse_change_note(text):
         if ":" not in lines[index]:
             continue
         key, raw_value = lines[index].split(":", 1)
+        key = key.strip()
+        if reject_duplicate_fields:
+            if key in seen:
+                raise DuplicateChangeNoteFieldError(f"line {index + 1}: repeated {key!r} field")
+            seen.add(key)
         try:
-            meta[key.strip()] = json.loads(raw_value.strip())
+            meta[key] = json.loads(raw_value.strip())
         except ValueError:
             continue
     if body_start is None:
