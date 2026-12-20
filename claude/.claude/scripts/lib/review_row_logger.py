@@ -16,6 +16,13 @@ def metrics_logger():
     return script_utils.toolkit_script("LOG_REVIEW_METRICS_SCRIPT", "skills/review/log-review-metrics")
 
 
+def desc_word(title, body):
+    """The logger's desc argument: the title, then a blank line and the body when the body is not blank."""
+    if not body.strip():
+        return f"desc={title}"
+    return f"desc={title}\n\n{body}"
+
+
 def finding_failure_stderr(arguments, cwd):
     """Escape summaries need the full stderr on failure (even empty), without stdout."""
     result = subprocess.run(["bash", finding_logger(), *arguments], cwd=cwd, capture_output=True, text=True)

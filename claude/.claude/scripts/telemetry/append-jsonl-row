@@ -21,7 +21,7 @@
 # Files, each overridden by the variable beside it:
 #   review_finding, review_run  ~/.claude/review-findings.jsonl  REVIEW_FINDINGS_FILE
 #   escape_text                 ~/.claude/escape-text.jsonl      ESCAPE_TEXT_FILE
-#     (log_escape.py writes escape catch text with miss_reason when available, and pre_credit: true titles linked by finding_id)
+#     (log_escape.py writes escape catch text with miss_reason when available)
 #   finding_text                ~/.claude/finding-text.jsonl     FINDING_TEXT_FILE
 #     (log-review-finding writes it when a finding carries desc and the telemetry switch is on)
 #   review_metrics              ~/.claude/review-metrics.jsonl   REVIEW_METRICS_FILE

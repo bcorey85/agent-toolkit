@@ -408,8 +408,7 @@ class LogEscapeTest(unittest.TestCase):
         done = self.run_writer("--findings", self.write_findings([finding_item()], stage="pr-human"))
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout)["pre_credit"], 1)
-        escape_text = [row for row in self.text_rows() if row.get("pre_credit") is not True]
-        self.assertEqual((self.escape_rows(), escape_text), ([], []))
+        self.assertEqual((self.escape_rows(), self.text_rows()), ([], []))
         (row,) = row_files.local_rows(self.row_env, "review_finding")
         self.assertEqual(
             (row["gate"], row["scope"], row["iter"], row["disposition"], row["actioned"]),
@@ -421,9 +420,10 @@ class LogEscapeTest(unittest.TestCase):
         done = self.run_writer("--findings", self.write_findings([finding_item()]))
         self.assertEqual(done.returncode, 0, done.stderr)
         (finding,) = row_files.local_rows(self.row_env, "review_finding")
-        (text,) = self.text_rows()
-        self.assertIs(text["pre_credit"], True)
-        self.assertEqual((text["finding_id"], text["desc"]), (finding["finding_id"], TITLE))
+        self.assertEqual(self.text_rows(), [])
+        (text,) = row_files.file_rows(self.row_env, "FINDING_TEXT_FILE")
+        self.assertEqual(text["finding_id"], finding["finding_id"])
+        self.assertTrue(text["text"].startswith(TITLE))
 
     def test_a_credit_with_no_run_rows_writes_the_row_with_failed_and_exits_4(self):
         credits = [
