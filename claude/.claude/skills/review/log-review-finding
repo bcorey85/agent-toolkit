@@ -232,7 +232,14 @@ fold_writer_special_values() {
     local desc_text
     desc_text=$(cat)
     [ -n "$desc_text" ] || { echo "refusing to log: desc=- read nothing from stdin." >&2; exit 1; }
-    json=$(jq -c --arg v "$desc_text" '.desc = $v' <<< "$json")
+    # The text stays out of argv: a text over the 128 KB word limit would fail jq's exec and
+    # lose the finding row. If the fold still fails, the row is logged without its text.
+    local with_desc
+    if with_desc=$(jq -c --rawfile v <(printf '%s' "$desc_text") '.desc = $v' <<< "$json"); then
+      json=$with_desc
+    else
+      echo "log-review-finding: desc could not be folded; the finding is logged without its text" >&2
+    fi
     return 0
   fi
   if [ "$1" = source_failed ]; then

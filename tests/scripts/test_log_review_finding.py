@@ -474,6 +474,13 @@ class FindingTextRowTest(LoggerRepoCase):
         self.assertEqual(text_row["text"], FINDING_TEXT)
         self.assertNotIn("desc", finding_row)
 
+    def test_a_text_over_the_argv_limit_still_logs_the_finding_row(self):
+        done = self.log_with_text([*FINDING_TEXT_ARGS, "desc=-"], text="x" * 140_000)
+
+        printed_id = done.stdout.strip().removeprefix("finding_id=")
+        (finding_row,) = row_files.local_rows(self.row_env, "review_finding")
+        self.assertEqual(finding_row["finding_id"], printed_id)
+
     def test_a_finding_with_no_desc_writes_the_finding_row_and_no_text_row(self):
         self.log_with_text(FINDING_TEXT_ARGS)
 
