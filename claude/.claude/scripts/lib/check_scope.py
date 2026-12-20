@@ -356,50 +356,38 @@ def step_words_after_wrappers(command):
     return [words for words in peeled_lists if words]
 
 
+PlacedCheckCommand = namedtuple("PlacedCheckCommand", ["written", "words", "cwd"])
+
+
+def place_check_commands(command, cwd):
+    """Estimate command and ending directories using only bare `cd X` moves."""
+    commands = simple_command_words(command)
+    if commands is None:
+        return None, cwd
+
+    placed = []
+    for written in commands:
+        words = without_assignments(written)
+        if len(words) == 2 and words[0] == "cd":
+            cwd = pathlib.Path(cwd) / words[1]
+        else:
+            placed.append(PlacedCheckCommand(written, words, cwd))
+    return placed, cwd
+
+
 def scan_command(command, cwd, scan, depth=0, recipe=None):
-    # recipe is (the make call, the target) while the command is a line of a make recipe.
-    simple_command_list = simple_command_words(command)
-    if simple_command_list is None:
-        # The text cannot be read: the scope is unresolved.
+    """Scan at the directories estimated from bare `cd X` and per-command package folder flags."""
+    commands, _ = place_check_commands(command, cwd)
+    if commands is None:
         scan.note("unresolved")
         return
 
-    for words in simple_command_list:
-        written_command = shlex.join(words)
-        command_words = without_assignments(words)
-        assigned_names = dropped_assignment_names(words, command_words)
-        words = command_words
-        moved_cwd = cwd_after_cd(words, cwd)
-        if moved_cwd is not None:
-            cwd = moved_cwd
-            continue
+    for written, words, command_cwd in commands:
         flag_folder, bare_words = package_command_folder(words)
-        command_cwd = cwd
         if flag_folder:
-            command_cwd = pathlib.Path(cwd) / flag_folder
-        simple_command = SimpleCommand(bare_words, written_command, command_cwd, depth, recipe)
-        scan_words(simple_command, scan, assigned_names)
-
-
-def cwd_after_cd(words, cwd):
-    # The directory a bare `cd X` (the words of one simple command) moves to, or None when the command is no such cd.
-    if len(words) == 2 and words[0] == "cd":
-        return pathlib.Path(cwd) / words[1]
-    return None
-
-
-def cwd_after_command(command, cwd):
-    # The directory the shell is in after the command: each bare `cd X` among its simple commands, in order, moves it.
-    # The cwd unchanged when the text cannot be read.
-    simple_command_list = simple_command_words(command)
-    if simple_command_list is None:
-        return cwd
-
-    for words in simple_command_list:
-        moved_cwd = cwd_after_cd(without_assignments(words), cwd)
-        if moved_cwd is not None:
-            cwd = moved_cwd
-    return cwd
+            command_cwd = pathlib.Path(command_cwd) / flag_folder
+        simple = SimpleCommand(bare_words, shlex.join(written), command_cwd, depth, recipe)
+        scan_words(simple, scan, dropped_assignment_names(written, words))
 
 
 def dropped_assignment_names(words, peeled_words):
@@ -408,7 +396,7 @@ def dropped_assignment_names(words, peeled_words):
     return {word.split("=", 1)[0] for word in dropped_words if "=" in word and not word.startswith("-")}
 
 
-def scan_words(simple_command, scan, assigned_names=frozenset()):
+def scan_words(simple_command, scan, assigned_names):
     # assigned_names holds the names of the NAME=value words that came before the command.
     words = simple_command.words
     peeled_words = command_after_wrappers(words, peel_containers=False)
@@ -515,15 +503,13 @@ def command_check_scope(command, cwd):
 
 
 def step_check_scope(step, cwd):
-    """The check scope of one step. A step that joins commands with `;`, `||` or a pipe, inside a group, `if` or loop
-    too, is "targeted" when any of its test commands is targeted, since the scan keeps only the widest scope and a
-    whole lint would hide a test run on one file. Each command is judged in the directory the earlier `cd X` commands
-    moved to."""
+    """Return `targeted` if a statement outside substitutions runs tests and its own scope is targeted.
+    Otherwise return the aggregate scope."""
     statement_cwd = cwd
     for text in statement_texts_outside_substitutions(step):
         if runs_tests(text) and command_check_scope(text, statement_cwd) == "targeted":
             return "targeted"
-        statement_cwd = cwd_after_command(text, statement_cwd)
+        _, statement_cwd = place_check_commands(text, statement_cwd)
     return command_check_scope(step, cwd)
 
 
@@ -547,7 +533,7 @@ def and_step_scopes(command, cwd):
     and_steps = bash_ast.and_step_texts(parsed)
     for step in and_steps or [command.strip()]:
         step_scopes.append((step, step_check_scope(step, cwd)))
-        cwd = cwd_after_command(step, cwd)
+        _, cwd = place_check_commands(step, cwd)
     return step_scopes
 
 
