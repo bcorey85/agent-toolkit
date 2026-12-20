@@ -177,6 +177,7 @@ from plan_sections import (
     moved_deviation_failure,
     moved_phases,
     moving_base_diff,
+    named_folders,
     named_paths,
     parse_plan,
     phase_at,
@@ -214,7 +215,7 @@ def plan_gate_env(root, plan_rel):
 
 
 def own_plan_gate_env(root, plan_rel):
-    """The run's own plan's assignments, the last one per name winning, or None when the plan cannot be read."""
+    """The first literal assignment per name in the run's own plan, or None when the plan cannot be read."""
     try:
         own_text = (root / plan_rel).read_text()
     except OSError:
@@ -677,6 +678,7 @@ __all__ = [
     "moved_deviation_failure",
     "moved_phases",
     "moving_base_diff",
+    "named_folders",
     "named_paths",
     "names_ticket_criterion",
     "no_criteria_message",

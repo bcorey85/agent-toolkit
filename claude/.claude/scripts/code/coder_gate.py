@@ -40,36 +40,30 @@ failed.
 set and a coder's bash-hook block whole test suites, whole-package lint or builds, including through a make target
 or a docker exec or run call (make is read from the Makefile text; a NAME=value argument, a
 missing Makefile or a missing target lets the call through, and make -n, -q, -t or -h runs no recipe line except one
-marked `+` or one that names `$(MAKE)`, which is not judged). The gate runs at every hand-back and a coder runs its
-checks after every edit, and the review loop runs the full check command once, at its end.
+marked `+` or one that names `$(MAKE)`, which is not judged). `set` stores the declared quality check as written.
+The gate runs at every hand-back and a coder runs its checks after every edit, and the review loop runs the full check
+command once, at its end.
 
 The hook runs the stored commands when a coder calls SubagentHandback. If any command fails, it blocks the call
 and returns the output tail of each failed command to the coder, at most 3 times per coder. A command that hits the
 timeout (1200 s) gave no test result: it is stored as timed_out, apart from failed, and never blocks the call. A run
 with no failures and a timed-out command has the result "timeout". On a pass, a timeout or the cap, it appends the
-gate result to the hand-back message, so the caller reads the report as final. The stamp names each timed-out command
-with the last 600 characters of its output, and says that the gate got no result from it: the command is too broad,
-or a test hangs. The whole run has a time budget (GATE_BUDGET_SECONDS) under the hook's own timeout, so a slow run
-still ends with a verdict: a command gets at most the budget left, and one that cannot start in what is left is stored
-as not-started, apart from failed, and never blocks the call (a run with no failure, command error or setup-fault then
-has the result "timeout"). A failure that shows the environment cannot run the check (exit 126 or 127, a runner that
-cannot start the program, no package manifest where it ran, a run that found no test to run, an exit 0 from a test
-command or from a command that names `manage.py test`, with `Ran 0 tests` or no tests ran output, a
-package-manager or engine version mismatch, a missing module
-from outside the repo with no failed test, or, under pytest, a Django settings error with no failed test unless the
-coder changed a settings module or an app config, or a test-database collision that repeats on its one retry 30 s
-later, or that the budget leaves no time to retry) is a setup-fault: it never blocks the call or counts toward the
-cap, a run with only setup-faults has the result "setup-fault", and the stamp names each one with its output tail.
-Two exit-0 runs still block: one whose runner summary counts failures, and a filtered run that matched no test. A
-denial lists the failing tests above the output tail. With no gate, a gate older than 6 hours, or another agent type,
-the hand-back goes through untouched. Parallel coders take turns. The commands run in the environment
-gate_env.repo_check_env gives (the personal gate-env file and the plans' variables, the stored --env over them) and in
-the shared memory-capped slice. A tracked file that was clean before the run and is gone after it is put back from
-the index, and the stamp, the denial or the finish output names it.
-A failure whose output names a path that does not exist where the command ran (pytest's `file or directory not
-found`, python's `can't open file`, a shell or `cd` error) is a command error: the command is wrong, not the code. It
-never blocks the call or counts toward the cap, a run whose only failures are command errors has the result
-"command-error", and the stamp names each one with its missing-path line."""
+gate result to the hand-back message, so the caller reads the report as final. The whole run has a time budget
+(GATE_BUDGET_SECONDS) under the hook's own timeout: a command gets at most the budget left, and one that cannot start
+in what is left is stored as not-started, apart from failed, and never blocks the call (a run with no failure, command
+error or setup-fault then has the result "timeout"). A failure that shows the environment cannot run the check
+(check_output.is_setup_fault and is_django_settings_fault; a test-database collision gets one retry 30 s later) is a
+setup-fault: it never blocks the call or counts toward the cap, a run with only setup-faults has the result
+"setup-fault", and the stamp names each one with its output tail. Two exit-0 runs still block: one whose runner summary
+counts failures, and a filtered run that matched no test. A denial lists the failing tests above the output tail. With
+no gate, a gate older than 6 hours, or another agent type, the hand-back goes through untouched. The commands run in
+the environment gate_env.repo_check_env gives (the personal gate-env file and the plans' variables, the stored --env
+over them) and in the shared memory-capped slice. A tracked file that was clean before the run and is gone after it is
+put back from the index, and the stamp, the denial or the finish output names it. A failure whose output names a path
+that does not exist where the command ran (pytest's `file or directory not found`, python's `can't open file`, a shell
+or `cd` error) is a command error: the command is wrong, not the code. It never blocks the call or counts toward the
+cap, a run whose only failures are command errors has the result "command-error", and the stamp names each one with its
+missing-path line."""
 
 import json
 import os
@@ -314,6 +308,10 @@ def set_gate(commands, gate_assignments=()):
     repo_root = script_utils.git_output(".", "rev-parse", "--show-toplevel")
     if repo_root is None:
         sys.exit("coder-gate: set must run inside a git work tree")
+    import local_check  # not at the top: the Bash hook loads this module on every call
+
+    declared = local_check.declared_quality_check(repo_root)
+    declared_text = declared.command.strip() if declared else None
     refused_lines = []
     unreadable_lines = []
     for command in commands:
@@ -321,7 +319,7 @@ def set_gate(commands, gate_assignments=()):
         kind = refusal_kind(command, scan)
         if kind == "unreadable":
             unreadable_lines.append(f"  {command}")
-        elif kind == "whole":
+        elif kind == "whole" and command.strip() != declared_text:
             refused_lines.append(f"  {command}")
             refused_lines.extend(f"    {recipe_line}" for recipe_line in whole_recipe_lines(scan))
     if unreadable_lines:
@@ -330,11 +328,12 @@ def set_gate(commands, gate_assignments=()):
             "syntax:\n" + "\n".join(unreadable_lines)
         )
     if refused_lines:
+        declared_line = f"\nThe declared quality check is accepted as written: {declared.command}" if declared else ""
         sys.exit(
             "coder-gate: refused. These commands run a whole test suite, lint a whole package or run a build:\n"
             + "\n".join(refused_lines)
             + "\nName the test files, test names or lint paths that the phase "
-            "changes, or use {files} or {tests}. The full check runs at /close-branch."
+            "changes, or use {files} or {tests}. The full check runs at /close-branch." + declared_line
         )
 
     try:

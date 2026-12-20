@@ -25,7 +25,6 @@ holds a line that names the phase (`Phase <id>` or `P<id>`) and the ticket key. 
 never who signed it. A moved phase is neither done nor open, and it needs no `## Phase <id>` section: a move may take
 the section to the new ticket.
 """
-import itertools
 import pathlib
 import re
 import shutil
@@ -35,10 +34,11 @@ import script_utils
 # A `path/to/file.ext` or a repo-root `file.ext` in backticks, with an optional :line or :start-end suffix inside the
 # ticks. Prose holds many bare names that name no file (`os.path`, `row.ts`), so most readers take a bare name only from
 # a `**File**:` entry or when the repo holds it (named_paths). The one reader that takes every backticked name is
-# expected_red.section_paths (own-path exclusion).
-PATH_IN_BACKTICKS = re.compile(
-    rf"`([{script_utils.PATH_CHARS}]+(?:/[{script_utils.PATH_CHARS}\[\]()]+)*\.\w+)(?::\d+(?:-\d+)?)?`"
-)
+# expected_red.section_paths (own-path exclusion). A folder is one or more such segments ending in `/` in backticks
+# (`docs/research/`, `src/`); the two patterns are disjoint, since a path ends in `.ext` and a folder in `/`.
+PATH_SEGMENT = rf"[{script_utils.PATH_CHARS}]+"
+PATH_IN_BACKTICKS = re.compile(rf"`({PATH_SEGMENT}(?:/[{script_utils.PATH_CHARS}\[\]()]+)*\.\w+)(?::\d+(?:-\d+)?)?`")
+FOLDER_IN_BACKTICKS = re.compile(rf"`((?:{PATH_SEGMENT}/)+)`")
 FILE_ENTRY = re.compile(r"^\s*(?:[-*]\s+)?\*\*Files?\*\*:?")
 TOP_LEVEL_BULLET = re.compile(r"^[-*]\s+")
 PHASE_ID = r"(?=[A-Za-z0-9.-]*\d)[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*"
@@ -176,6 +176,16 @@ def named_paths(text, repo_dir):
             continue
         paths.append(path)
     return paths
+
+
+def named_folders(text):
+    """The folders the text names in backticks (`docs/research/`), in order, once each."""
+    folders = []
+    for match in FOLDER_IN_BACKTICKS.finditer(text):
+        folder = match.group(1)
+        if folder not in folders:
+            folders.append(folder)
+    return folders
 
 
 def file_entry_paths(plan_lines, section):
@@ -706,9 +716,8 @@ def starts_like_a_program_here(span, repo_dir, *, allow_path_lookup=True):
     # Relative paths with a slash resolve from the working directory, not PATH.
     if not allow_path_lookup or (has_slash and not pathlib.PurePath(program).is_absolute()):
         return False
-    if script_utils.without_leading_env_assignments(span) == program:
-        return False
-    return shutil.which(program) is not None
+    candidate = script_utils.without_leading_env_assignments(span)
+    return candidate != program and shutil.which(program) is not None
 
 
 def _accepts_fallback_command(span, repo_dir):
@@ -716,36 +725,31 @@ def _accepts_fallback_command(span, repo_dir):
 
     command = script_utils.without_leading_env_assignments(span)
     parsed = read_command(command)
-    if not parsed.readable or not parsed.statements:
+    statement = parsed.statements[0] if parsed.readable and parsed.statements else None
+    if statement is None or statement.name_start != 0:
         return False
-    statement = parsed.statements[0]
-    if statement.name_start != 0:
-        return False
-    words = statement.words
     program = statement.raw_words[0]
     # Only a plain leading program qualifies for fallback lookup; quoted arguments are fine.
-    if program != words[0] or command[len(program) : len(program) + 1].strip():
+    if program != statement.words[0] or command[len(program) : len(program) + 1].strip():
         return False
 
-    allow_path_lookup = len(words) > 1 and not never_returns(words)
+    allow_path_lookup = len(statement.words) > 1 and not never_returns(statement.words)
     return starts_like_a_program_here(span, repo_dir, allow_path_lookup=allow_path_lookup)
 
 
-def first_command_span(line, repo_dir):
-    """Prefer a known command, then the last executable after the em dash, then the first executable anywhere."""
+def first_command_span(line, spans, repo_dir):
+    """First recognized prefix, else last eligible span after the em dash, else first eligible span anywhere."""
     from criteria_verdict import without_negation
 
-    spans = [without_negation(span) for span in script_utils.backticked_spans(line)]
-    for span in spans:
+    candidates = [without_negation(span) for span in spans]
+    for span in candidates:
         if COMMAND_START.match(span):
             return span
 
     _, _, after_dash = line.partition(" — ")
     spans_after_dash = [without_negation(span) for span in script_utils.backticked_spans(after_dash)]
-    for span in itertools.chain(reversed(spans_after_dash), spans):
-        if _accepts_fallback_command(span, repo_dir):
-            return span
-    return None
+    fallbacks = [*reversed(spans_after_dash), *candidates]
+    return next((span for span in fallbacks if _accepts_fallback_command(span, repo_dir)), None)
 
 
 def verification_item(line, repo_dir):
@@ -757,22 +761,18 @@ def verification_item(line, repo_dir):
     if runs_no_command(line):
         return None, None
 
-    span = first_command_span(line, repo_dir)
-    if span is not None:
-        words = words_with_operators(without_leading_cd_and_env(span)) or []
-        if shell_code_argument(words) is not None:
-            return None, SHELL_CODE_PROBLEM
-        return span, None
-
     spans = script_utils.backticked_spans(line)
     if not spans:
         return None, "it has no backticked command and is not marked N/A, CI-verified, human-only or agent-run"
-
-    start_words = [f"`{script_utils.first_command_word(span) or span}`" for span in spans]
-    return None, (
-        "no backticked span starts with a program on PATH (with an argument) or an executable file in the repo "
-        f"(it starts with {', '.join(start_words)})"
-    )
+    span = first_command_span(line, spans, repo_dir)
+    if span is None:
+        start_words = [f"`{script_utils.first_command_word(span) or span}`" for span in spans]
+        return None, (
+            "no backticked span starts with a program on PATH (with an argument) or an executable file in the repo "
+            f"(it starts with {', '.join(start_words)})"
+        )
+    words = words_with_operators(without_leading_cd_and_env(span)) or []
+    return (None, SHELL_CODE_PROBLEM) if shell_code_argument(words) is not None else (span, None)
 
 
 def verification_command(line, repo_dir=None):
@@ -784,11 +784,12 @@ def verification_commands(plan_text, repo_dir, *, for_env=False):
     """The selected Automated Verification commands, each once in file order."""
     items = automated_verification_rows(plan_text.splitlines())
     commands = (verification_command(line, repo_dir) for _, line in items if not for_env or "=" in line)
-    return list(dict.fromkeys(filter(None, commands)))
+    selected = filter(None, commands)
+    return list(dict.fromkeys(selected))
 
 
 def gate_env(plan_text, repo_dir=None):
-    """The leading `NAME=value` words of the selected commands, one per name in file order."""
+    """The first literal leading `NAME=value` per name from selected commands in file order."""
     return script_utils.leading_env_assignments(verification_commands(plan_text, repo_dir, for_env=True))
 
 

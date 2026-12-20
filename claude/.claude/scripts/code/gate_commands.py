@@ -470,7 +470,8 @@ def cargo_commands(repo_dir, paths, derives_tests, *, targeted=False):
 
 
 def takes_listed_test_command(command, repo_dir):
-    # A listed test command the gate can store: `coder_gate.py set` refuses one that runs a whole suite.
+    # A listed test command the gate can store: `coder_gate.py set` refuses one that runs a whole suite, except the
+    # repo's declared quality check, which listed_declared_check adds on its own.
     return check_scope.runs_tests(command) and not check_scope.runs_whole_check(command, str(repo_dir))
 
 
@@ -490,6 +491,7 @@ def test_command_families(command):
 def derive_gate_commands(repo_dir, phase_section, env=None):
     # Listed scoped tests suppress derived tests for their runner families; an unknown family suppresses all three.
     # Listed Django commands may be rewritten to resolve a shell wrapper.
+    # A listed command equal to the repo's declared quality check is added last, verbatim.
     # Listed cargo commands replace the derived ones; when none of them runs clippy, a clippy scoped to the named
     # files' targets runs before them.
     paths = plan_format.named_paths(phase_section, repo_dir)
@@ -536,12 +538,32 @@ def derive_gate_commands_for(repo_dir, paths, listed, env=None, *, include_chang
         commands += scoped_clippy_commands(repo_dir, paths) + listed_cargo
     phase_lists_pytest, listed_runner = check_scope.listed_pytest(listed)
     read_django = functools.partial(django_manage.repo_django_invocation, repo_dir)
-    listed_django = next(filter(None, map(read_django, listed)), None)
+    django_candidates = map(read_django, listed)
+    listed_django = next(filter(None, django_candidates), None)
     commands += python_commands(
         repo_dir, paths, listed_runner, listed_django, phase_lists_pytest, derives_tests=derives_python_tests, env=env
     )
     commands += [command for command in listed_tests if command not in commands]
+    if not include_changed_tests:
+        commands += listed_declared_check(repo_dir, listed, commands)
     return commands
+
+
+def listed_declared_check(repo_dir, listed, commands):
+    # The listed command that equals the repo's declared quality check, verbatim, as a one-item list; empty when the
+    # phase lists none or the gate commands already hold it.
+    # Imported here: the check is read only when a gate is derived.
+    import local_check
+
+    declared = local_check.declared_quality_check(repo_dir)
+    if declared is None:
+        return []
+
+    declared_text = declared.command.strip()
+    for command in listed:
+        if command.strip() == declared_text and command not in commands:
+            return [command]
+    return []
 
 
 def plan_gate_commands(repo_dir, plan, phase, env=None, *, paths=None):

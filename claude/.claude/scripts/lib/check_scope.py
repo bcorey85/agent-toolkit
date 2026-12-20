@@ -67,7 +67,6 @@ from check_runners import (  # noqa: F401  (re-exported: callers import these fr
     UNITTEST_START_OPTIONS,
     WHOLE_GO_MODULE,
     WHOLE_PACKAGE_PATHS,
-    DjangoInvocation,
     cargo_test_arguments,
     django_invocation,
     names_django_test_run,

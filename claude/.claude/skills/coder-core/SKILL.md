@@ -21,8 +21,9 @@ Only correctness and acceptance criteria rank above readability: never trade it 
   - A guard whose lookup finds nothing denies.
   - A temporary outage is a retryable error, never a permission or not-found error.
   - A failed read is a failure, never an empty or zero success.
-  - Check an error payload's shape before you use it.
+  - Check the shape of an error payload from outside your code before you use it.
   - Return the permissive or empty result only where the contract you implement says absence means it.
+  - Inside code you control, trust what the caller already validated: add no guard, catch or check that repeats one upstream.
 
 ## You are the terminal implementer
 
@@ -81,6 +82,8 @@ Write a test only for a ticket AC, a plan/test-strategy test, the two async test
 ## Verify before you report
 
 After independent search, before checks or hand-back, run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py helpers -- <your added/edited .py/.ts/.tsx/.rs/.sql paths>` once from repo root. Skip if none. Follow `NEXT:`; on failure report `HELPER TRIAL: incomplete — <reason>` and continue.
+
+Before you hand back, read your diff as its reviewer will and delete every line the ticket, its tests and the rules do not need: a re-check of input already validated, a type nobody else names, a comment that restates the code, a test whose case another test already covers. Rerun the checks after you delete.
 
 Gated checks use `SubagentHandback`. A denial grants no authority. Fix authorized failures and retry. For held repairs, return an incomplete final reply with failures and questions. Without a gate:
 

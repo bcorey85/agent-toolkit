@@ -256,3 +256,81 @@ class TargetedReviewCheckTest(unittest.TestCase):
             )
             self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
             self.assertIn("Would reformat: app/views.py", completed.stdout + log.read_text())
+
+    def test_targeted_check_omits_deleted_and_moved_files_from_eslint_and_tests(self):
+        repo = self._init_django_wrapper_repo(
+            {
+                "frontend/package.json": json.dumps({"devDependencies": {"eslint": "^9.0.0", "vitest": "^2.0.0"}}),
+                "frontend/pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+                "frontend/src/old.test.ts": "export const ok = true;\n",
+                "plan.md": (
+                    "# Plan\n\n## Phase 1: Move test\n\n"
+                    "- Move `frontend/src/old.test.ts` to `frontend/src/new.test.ts`.\n"
+                ),
+            }
+        )
+        invocations = repo / ".git/pnpm-invocations.jsonl"
+        fake_pnpm = self._make_fake_bin(
+            "pnpm",
+            f"import json, pathlib, sys\n"
+            f"args = sys.argv[1:]\n"
+            f"with open({str(invocations)!r}, 'a') as handle:\n"
+            f"    handle.write(json.dumps(args) + '\\n')\n"
+            f"cwd = pathlib.Path(args[1]) if args[:1] == ['-C'] else pathlib.Path('.')\n"
+            f"exec_idx = args.index('exec')\n"
+            f"tool = args[exec_idx + 1]\n"
+            f"files = args[exec_idx + 3:] if tool == 'vitest' else args[exec_idx + 2:]\n"
+            f"missing = [f for f in files if not (cwd / f).is_file()]\n"
+            f"if missing:\n"
+            f"    print(f'No files matching the pattern {{missing[0]!r}} were found.')\n"
+            f"    sys.exit(2)\n"
+            f"if tool == 'vitest':\n"
+            f"    assert files, 'vitest called without file targets'\n"
+            f"    print(' Tests  1 passed (1)')\n"
+            f"sys.exit(0)\n",
+        )
+        env = {**os.environ, "PATH": f"{fake_pnpm}{os.pathsep}{os.environ.get('PATH', '')}"}
+        log = repo / ".git/targeted.log"
+
+        def run_targeted():
+            return subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    str(repo),
+                    "--targeted",
+                    "--base",
+                    "HEAD",
+                    "--plan",
+                    "plan.md",
+                    "--phase",
+                    "1",
+                    "--log",
+                    str(log),
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+                timeout=30,
+            )
+
+        with self.subTest("plain mv passes only the existing destination to eslint and vitest"):
+            (repo / "frontend/src/old.test.ts").rename(repo / "frontend/src/new.test.ts")
+            completed = run_targeted()
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            calls = [json.loads(line) for line in invocations.read_text().splitlines()]
+            self.assertEqual(
+                calls,
+                [
+                    ["-C", "frontend", "exec", "eslint", "src/new.test.ts"],
+                    ["-C", "frontend", "exec", "vitest", "run", "src/new.test.ts"],
+                ],
+            )
+
+        with self.subTest("deleting all targeted files passes without invoking eslint or vitest"):
+            invocations.unlink()
+            (repo / "frontend/src/new.test.ts").unlink()
+            completed = run_targeted()
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            self.assertFalse(invocations.exists())

@@ -2,9 +2,9 @@
 call and its retry, a poll, an oversized result, a file read again after a compaction, a report delivered more than
 once, and the rows the harness writes on its own; and the first call that names each collapse file. Knows no run. A
 transcript is streamed line by line; a result's text is kept as a hash and a length. Row numbers and times are the
-ones the pages print (`transcript_pages`). Needs
-`bash_opened_paths`, `code_context`, `hook_input`, `loop_transcript`, `reader_compaction`, `run_transcripts`,
-`script_utils`, `launched_command`, `stored_result`, `transcript_lines` and `transcript_pages`."""
+ones the pages print (`transcript_rows`). Needs
+`bash_opened_paths`, `code_context`, `hook_input`, `loop_transcript`, `page_text`, `reader_compaction`,
+`run_transcripts`, `script_utils`, `launched_command`, `stored_result` and `transcript_rows`."""
 
 import collections
 import dataclasses
@@ -17,12 +17,12 @@ import code_context
 import hook_input
 import launched_command
 import loop_transcript
+import page_text
 import reader_compaction
 import run_transcripts
 import script_utils
 import stored_result
-import transcript_lines
-import transcript_pages
+import transcript_rows
 
 REPEAT = "repeat"
 FAILED = "failed"
@@ -290,12 +290,11 @@ def _retry_text(retry):
     return f"{where} {'failed' if retry.error else 'succeeded'}"
 
 
-class _Reader:
+class WasteReader:
     """Takes the parsed rows of one transcript in order and keeps what the rules need."""
 
-    def __init__(self, window, head_time):
+    def __init__(self, window):
         self.window = window
-        self.clock = transcript_pages.RowClock(head_time)
         self.calls = []
         self.by_id = {}
         self.pending_agy_calls = []
@@ -320,12 +319,11 @@ class _Reader:
     def count_unread_step(self, _step):
         self.unread_steps += 1
 
-    def row_of(self, number, record):
-        time_text, epoch = self.clock.time_of(record)
-        return _Row(number, time_text, self.window.holds(epoch)), epoch
-
-    def take(self, number, record):
-        row, epoch = self.row_of(number, record)
+    def take(self, source):
+        """Keep calls and results across window boundaries, but charge only the rows inside."""
+        record = source.record
+        epoch = source.epoch
+        row = _Row(source.number, source.time_text, self.window.holds(epoch))
         kind = record.get("type")
         if reader_compaction.is_compaction_row(record):
             self._compaction(row)
@@ -405,7 +403,7 @@ class _Reader:
         text = content if isinstance(content, str) else ""
         error_text = agy_transcripts.generic_error_text(record)
         call.result_row = row
-        call.result_hash = transcript_pages.text_hash(text)
+        call.result_hash = page_text.text_hash(text)
         call.result_chars = len(text)
         if error_text:
             call.error = classify_error(error_text)
@@ -498,7 +496,7 @@ class _Reader:
                 continue
             text = _result_text(block)
             call.result_row = row
-            call.result_hash = transcript_pages.text_hash(_result_hash_source(block, text))
+            call.result_hash = page_text.text_hash(_result_hash_source(block, text))
             call.result_chars = len(text)
             if block.get("is_error"):
                 call.error = classify_error(text)
@@ -533,7 +531,7 @@ class _Reader:
     def _delivery_texts(self, row, text):
         for found in loop_transcript.AGENT_MESSAGE.finditer(text):
             message = found.group(2).strip()
-            delivery = _Message(row, len(message), transcript_pages.text_hash(message))
+            delivery = _Message(row, len(message), page_text.text_hash(message))
             self.messages[found.group(1)].append(delivery)
         for found in loop_transcript.NOTIFIED_TASK.finditer(text):
             notification = _Notification(row, len(text))
@@ -737,27 +735,20 @@ def _result_hash_source(block, text):
     return text
 
 
-def _head_time(transcript_path):
-    with open(transcript_path, "rb") as handle:
-        return transcript_pages.first_timestamp(handle)
-
-
 def transcript_moments(transcript_path, window, collapse_files=()):
     """The Scan of a transcript file. `collapse_files` are the live paths of toolkit files; the first call that names
     each is a COLLAPSE moment. An OSError for a file that cannot be read passes through."""
     if run_transcripts.written_before(transcript_path, window.since):
         return Scan([], False, 0)
-    reader = _Reader(window, _head_time(transcript_path))
+    reader = WasteReader(window)
     unread = 0
     with open(transcript_path, "rb") as handle:
-        for number, line in enumerate(handle, 1):
-            if not line.endswith(b"\n"):
+        for row in transcript_rows.transcript_rows(handle):
+            if row.record is None:
+                if not row.unfinished:
+                    unread += 1
                 continue
-            record = transcript_lines.parse_object(line)
-            if record is None:
-                unread += 1
-                continue
-            reader.take(number, record)
+            reader.take(row)
     moments = reader.moments() + reader.collapse_moments(collapse_files)
     return Scan(moments, True, unread, reader.unread_steps)
 
