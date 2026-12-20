@@ -191,9 +191,9 @@ REVIEW_FILES_GUARD_VARIABLE = "TOOLKIT_TEST_REVIEW_FILES_GUARD"
 
 
 def guard_real_review_files():
-    """Point REVIEW_FINDINGS_FILE and REVIEW_METRICS_FILE at files in a temp folder, so a test that runs a review row
-    writer with the real HOME never appends to the real ~/.claude files. A value the caller set stays. Runs once per
-    process tree: a child process inherits the guard."""
+    """Point REVIEW_FINDINGS_FILE, REVIEW_METRICS_FILE and FINDING_TEXT_FILE at files in a temp folder, so a test that
+    runs a review row writer with the real HOME never appends to the real ~/.claude files. A value the caller set
+    stays. Runs once per process tree: a child process inherits the guard."""
     guard_folder = os.environ.get(REVIEW_FILES_GUARD_VARIABLE)
     if not guard_folder or not os.path.isdir(guard_folder):
         global _review_files_guard
@@ -203,6 +203,7 @@ def guard_real_review_files():
 
     os.environ.setdefault("REVIEW_FINDINGS_FILE", os.path.join(guard_folder, "review-findings.jsonl"))
     os.environ.setdefault("REVIEW_METRICS_FILE", os.path.join(guard_folder, "review-metrics.jsonl"))
+    os.environ.setdefault("FINDING_TEXT_FILE", os.path.join(guard_folder, "finding-text.jsonl"))
     return pathlib.Path(guard_folder)
 
 
