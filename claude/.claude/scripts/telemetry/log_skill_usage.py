@@ -9,17 +9,16 @@ is not valid JSON, like log_agent_usage.py; every other failure exits 0 without 
 """
 
 import json
-import os
 import pathlib
 import re
 import subprocess
 import sys
 
-sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib")]
+sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
 import script_utils
+import telemetry_stream
 
 COMMAND_NAME = re.compile(r"<command-name>\s*/?([^<]+?)\s*</command-name>")
-APPEND_ROW = pathlib.Path(__file__).resolve().parent / "append-jsonl-row"
 
 
 def skill_and_via(document):
@@ -55,13 +54,7 @@ def main():
         return 0
     skill, via = found
     try:
-        subprocess.run(
-            [str(APPEND_ROW), "review_scope"],
-            input=json.dumps({"skill": skill, "via": via}),
-            text=True,
-            capture_output=True,
-            timeout=10,
-        )
+        telemetry_stream.append_row("review_scope", {"skill": skill, "via": via}, timeout=10)
     except (OSError, subprocess.SubprocessError):
         return 0
     return 0

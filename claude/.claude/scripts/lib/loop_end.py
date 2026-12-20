@@ -1,0 +1,43 @@
+"""Read the loop-end file /review writes for escape logging and Aikido replies."""
+
+import json
+
+NO_BLOCKER = "none"
+FIXED = "fixed"
+SKIPPED = "skipped"
+REJECTED = "rejected"
+STATUSES = (FIXED, SKIPPED, REJECTED, "open", "advisory")
+FINDING_KEYS = ("file", "line", "title", "status")
+
+
+class LoopEndError(Exception):
+    """The loop-end file is missing, unreadable or not in the documented shape."""
+
+
+def load_loop_end(path):
+    """The loop-end file's object; raises LoopEndError naming the file and the first field out of shape."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            loop_end = json.load(handle)
+    except (OSError, ValueError) as error:
+        raise LoopEndError(f"{path}: {error}") from error
+    if not isinstance(loop_end, dict) or not isinstance(loop_end.get("repo"), str) or not loop_end.get("reason"):
+        raise LoopEndError(f'{path}: expected an object with "repo" and "reason"')
+    blocker = loop_end.get("blocker")
+    if isinstance(blocker, str) and blocker.strip().lower() == NO_BLOCKER:
+        loop_end["blocker"] = None
+    findings = loop_end.get("findings")
+    if not isinstance(findings, list):
+        raise LoopEndError(f'{path}: "findings" must be a list')
+    for index, item in enumerate(findings):
+        missing = [key for key in FINDING_KEYS if not isinstance(item, dict) or key not in item]
+        if missing:
+            raise LoopEndError(f"{path}: findings[{index}] lacks {', '.join(missing)}")
+        if item["status"] not in STATUSES:
+            allowed = ", ".join(STATUSES)
+            raise LoopEndError(f"{path}: findings[{index}] status {item['status']!r} is not one of {allowed}")
+        if not isinstance(item["file"], str):
+            raise LoopEndError(f"{path}: findings[{index}] file must be a string")
+        if not isinstance(item["line"], int):
+            raise LoopEndError(f"{path}: findings[{index}] line must be a number")
+    return loop_end

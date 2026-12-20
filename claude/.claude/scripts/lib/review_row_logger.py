@@ -14,6 +14,12 @@ def metrics_logger():
     return script_utils.toolkit_script("LOG_REVIEW_METRICS_SCRIPT", "skills/review/log-review-metrics")
 
 
+def finding_failure_stderr(arguments, cwd):
+    """Escape summaries need the full stderr on failure (even empty), without stdout."""
+    result = script_utils.run_process(["bash", finding_logger(), *arguments], cwd)
+    return None if result.code == 0 else result.stderr
+
+
 def call_logger(argv, cwd, timeout=None):
     """None when the logger exited 0, else a failure text with the end of its output."""
     try:

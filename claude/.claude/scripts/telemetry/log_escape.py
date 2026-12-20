@@ -35,7 +35,6 @@ import hashlib
 import json
 import pathlib
 import secrets
-import subprocess
 import sys
 
 TELEMETRY_DIR = pathlib.Path(__file__).resolve().parent
@@ -44,14 +43,14 @@ sys.path[:0] = [str(TELEMETRY_DIR), str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / 
 import branch_identity
 import credited_review
 import escape_findings
-import fix_loop_end
 import iso_time
+import loop_end
 import miss_reason
+import review_row_logger
 import script_utils
+import telemetry_stream
 import worktree_snapshot
 
-APPEND_ROW = TELEMETRY_DIR / "append-jsonl-row"
-LOG_FINDING = SCRIPTS_DIR.parent / "skills" / "review" / "log-review-finding"
 ROW_ESCAPE = "review_escape"
 ROW_TEXT = "escape_text"
 FIXED = "fixed"
@@ -96,11 +95,7 @@ class ItemContext:
 
 def local_rows(root, row_type):
     """The rows in the local file of `row_type`, oldest first."""
-    done = subprocess.run(["bash", str(APPEND_ROW), "--local-path", row_type], cwd=root, capture_output=True, text=True)
-    if done.returncode != 0:
-        raise OSError(done.stderr.strip() or f"no local file for {row_type}")
-
-    path = root / done.stdout.strip()
+    path = telemetry_stream.local_path(row_type, cwd=root)
     try:
         return script_utils.read_jsonl(path, strict_read=True)
     except OSError as error:
@@ -121,19 +116,6 @@ def live_rows(root, row_type):
         rows = [row for row in rows if row.get("pre_credit") is not True]
     retracted = {(row.get("retract_of"), *target_key(row)) for row in rows if row.get("withdrawn") == 1}
     return [row for row in rows if row.get("withdrawn") != 1 and (row.get("date"), *target_key(row)) not in retracted]
-
-
-def append_row(root, row_type, row):
-    """Appends `row` strictly. Returns the append-jsonl-row stderr when it failed, else None."""
-    done = subprocess.run(
-        ["bash", str(APPEND_ROW), "--strict", row_type], input=json.dumps(row), cwd=root, capture_output=True, text=True
-    )
-    if done.stderr:
-        sys.stderr.write(done.stderr)
-    if done.returncode == 0:
-        return None
-
-    return done.stderr.strip() or f"append-jsonl-row exited {done.returncode}"
 
 
 def unique(names):
@@ -359,8 +341,8 @@ class EscapeWriter:
         """Attempt both appends and return whether the primary escape row was written."""
         row = self.escape_row(ctx)
         text_row = {**row, "desc": ctx.item["title"]}
-        text_problem = append_row(self.root, ROW_TEXT, text_row)
-        escape_problem = append_row(self.root, ROW_ESCAPE, row)
+        text_problem = telemetry_stream.append_strict(self.root, ROW_TEXT, text_row)
+        escape_problem = telemetry_stream.append_strict(self.root, ROW_ESCAPE, row)
         if not escape_problem:
             self.report_dedupe_problem()
         problems = [problem for problem in (text_problem, escape_problem) if problem]
@@ -399,10 +381,10 @@ class EscapeWriter:
 
     def append_finding(self, ctx, action, finding_id):
         arguments = pre_credit_arguments(ctx, action, finding_id)
-        done = subprocess.run(["bash", str(LOG_FINDING), *arguments], cwd=self.root, capture_output=True, text=True)
-        if done.returncode != 0:
-            sys.stderr.write(done.stderr)
-            self.record_failure(ctx.item, [*ctx.failed, "append"], done.stderr.strip())
+        stderr = review_row_logger.finding_failure_stderr(arguments, self.root)
+        if stderr is not None:
+            sys.stderr.write(stderr)
+            self.record_failure(ctx.item, [*ctx.failed, "append"], stderr.strip())
             return False
         self.summary.pre_credit += 1
         return True
@@ -427,7 +409,7 @@ class EscapeWriter:
                 "line": item["line"],
                 "desc": item["title"],
             }
-            problem = append_row(self.root, ROW_TEXT, text)
+            problem = telemetry_stream.append_strict(self.root, ROW_TEXT, text)
             if problem:
                 self.record_failure(item, [*failed, "append"], problem)
                 return
@@ -459,41 +441,40 @@ def pre_credit_arguments(ctx, action, finding_id):
     return arguments
 
 
-def fixed_lines_of(loop_end):
+def fixed_lines_of(state):
     """The (file, line) pairs the loop-end file lists as fixed."""
     return {
         (finding["file"].removeprefix("./"), finding["line"])
-        for finding in loop_end["findings"]
-        if finding["status"] == fix_loop_end.FIXED
+        for finding in state["findings"]
+        if finding["status"] == loop_end.FIXED
     }
 
 
-def run_findings(args):
+def log_findings(findings_path, loop_end_path, lane, *, check=False) -> tuple[int, dict | str]:
+    """Return the exit code and summary, off notice or empty response for either CLI."""
     try:
-        findings = escape_findings.load(args.findings)
-        loop_end = fix_loop_end.load_loop_end(args.loop_end) if args.loop_end else None
-    except (escape_findings.EscapeFindingsError, fix_loop_end.LoopEndError) as error:
-        print(f"refusing to log: {args.findings}: {error}", file=sys.stderr)
-        return EXIT_BAD_INPUT
+        findings = escape_findings.load(findings_path)
+        state = loop_end.load_loop_end(loop_end_path) if loop_end_path else None
+    except (escape_findings.EscapeFindingsError, loop_end.LoopEndError) as error:
+        print(f"refusing to log: {findings_path}: {error}", file=sys.stderr)
+        return EXIT_BAD_INPUT, ""
 
-    if args.check:
-        return 0
+    if check:
+        return 0, ""
 
     if not script_utils.telemetry_switch_on():
-        print(TELEMETRY_OFF_TEXT)
-        return 0
+        return 0, TELEMETRY_OFF_TEXT
 
-    repo = pathlib.Path(loop_end["repo"]) if loop_end else pathlib.Path.cwd()
+    repo = pathlib.Path(state["repo"]) if state else pathlib.Path.cwd()
     root = script_utils.repo_root(repo)
     if root is None:
         print(f"log_escape: {repo}: not inside a git work tree", file=sys.stderr)
-        return EXIT_FAILED
+        return EXIT_FAILED, ""
 
-    fixed_lines = fixed_lines_of(loop_end) if loop_end else set()
-    writer = EscapeWriter(root, args.lane, findings, fixed_lines)
+    fixed_lines = fixed_lines_of(state) if state else set()
+    writer = EscapeWriter(root, lane, findings, fixed_lines)
     writer.log_all()
-    print(json.dumps(writer.summary.as_json()))
-    return EXIT_FAILED if writer.summary.failed else 0
+    return (EXIT_FAILED if writer.summary.failed else 0), writer.summary.as_json()
 
 
 def retract_marker(target, reason):
@@ -539,7 +520,7 @@ def run_retract(args):
         if target is None:
             continue
 
-        problem = append_row(root, row_type, retract_marker(target, args.reason))
+        problem = telemetry_stream.append_strict(root, row_type, retract_marker(target, args.reason))
         if problem:
             failed.append(problem)
     return EXIT_FAILED if failed else 0
@@ -569,7 +550,10 @@ def main(argv):
 
     if not args.findings:
         parser.error("--findings is required")
-    return run_findings(args)
+    code, result = log_findings(args.findings, args.loop_end, args.lane, check=args.check)
+    if result:
+        print(json.dumps(result) if isinstance(result, dict) else result)
+    return code
 
 
 if __name__ == "__main__":
