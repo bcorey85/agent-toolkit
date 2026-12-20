@@ -579,7 +579,7 @@ def runs_cargo_clippy(command):
 ListedDjango = namedtuple("ListedDjango", ["runner", "test", "python_node", "script_node"])
 
 
-def listed_django(command, *, forwards_arguments=None):
+def listed_django(command, *, is_repo_launcher=None):
     """Only a leading invocation can supply a runner or be rewritten at the repo root, never one after `cd`."""
     parsed = bash_ast.read_command(command)
     if not parsed.readable or not parsed.statements:
@@ -589,14 +589,16 @@ def listed_django(command, *, forwards_arguments=None):
         return None
     called = program_words(list(statement.words))
     test = django_invocation(called)
-    index = len(statement.words) - len(called)
     if not test:
-        if forwards_arguments is None:
+        if not called or is_repo_launcher is None or statement.background or statement.compound or statement.negated:
             return None
-        test = django_invocation(called[1:])
-        if not test or not forwards_arguments(parsed, statement, index):
+        index = len(statement.words) - len(called)
+        called = program_words(called[1:])
+        test = django_invocation(called)
+        _, step, _ = bash_ast.sequence_steps(parsed.root, bash_ast.encode_source(parsed.text))[0]
+        if not test or bash_ast.statement_at(parsed, step) is not statement or not is_repo_launcher(statement, index):
             return None
-        index += 1
+    index = len(statement.words) - len(called)
 
     # Node positions omit assignments; the runner used for Ruff and changed tests must keep them.
     runner = [*statement.all_words[: len(statement.assignments) + index + 1], "-m"]

@@ -19,7 +19,7 @@ queue: "819"
 
 Plan validation, the phase gate and the gate environment use the same command selector. It tries recognized prefixes first and uses the plan’s repository for fallback executable lookup. Django scope, runner reuse and wrapper resolution read the same invocation. Only a leading test step can supply a runner at the repository root.
 
-Changed-test Django runs can reuse a leading, path-qualified executable shell script that resolves inside the repository and runs `exec "$@"` directly, optionally after simple literal exports. Other script bodies are not reused as Django runners.
+Changed-test Django runs can reuse an explicitly named executable repo script when its arguments contain the leading Python Django invocation, including known launchers before Python. The script body is not inspected. A print-only script may be tried, but reusing the command is not proof that tests ran. Plain `echo` and `grep` are not reused as launchers.
 
 ## Evidence
 
