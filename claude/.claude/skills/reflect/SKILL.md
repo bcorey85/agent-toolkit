@@ -18,7 +18,7 @@ Report where this branch's changes break `~/agent-evals/ENGINEERING.md`. Change 
 
    The scope is `git diff <base>` (committed and uncommitted) plus the untracked files listed. If `origin/HEAD` is unset, the command stops at `git symbolic-ref`: run it again with `default` set by hand to `origin/main`, then `origin/master`. Done when you hold the base hash and the changed-file list. If that list is empty, say so and stop.
 
-2. **Read `~/agent-evals/ENGINEERING.md` in full.** Each finding quotes it, so read it now and never quote from memory. If the file is missing, say so and stop. Skip a section that cannot apply to this repo, such as the Vue sections in a repo with no Vue, and name what you skipped in the report.
+2. **Read `~/agent-evals/ENGINEERING.md` in full.** Each finding quotes it, so read it now and never quote from memory. If the file is missing, say so and stop. Skip a section that cannot apply to this repo, such as the UI sections in a repo with no frontend, and name what you skipped in the report.
 
 3. **Read the changes in context.** Read the full diff, then for each changed function, type or module read its callers and its nearest neighbors. Most violations (one rule with two homes, a misplaced owner, a name that drifts across layers) show only beside the code that existed before the branch. Done when every changed file has been read.
 
