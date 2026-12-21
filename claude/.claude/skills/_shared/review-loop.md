@@ -83,7 +83,8 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
 - Round 1 with seeded findings: no reviewer. The seeded findings are the round's findings, each under the heading its
   `severity` names; go to Step 4.
 - `phase` scope: no reviewer at all (go to Step 5's check).
-- Other scopes, round 1: `code-reviewer` and `docs-reviewer`; plus `test-reviewer` when any test file changed; plus
+- Other scopes, round 1: `code-reviewer` and `docs-reviewer`; plus `test-reviewer` when any test file changed or the
+  scope is `branch-exit`; plus
   `domain-language-reviewer` when the repo tracks a glossary (`git ls-files ':(icase,glob)**/glossary.md'`); plus
   `smell-reviewer`, except in `branch-exit` scope, where `/close-branch` Step 2 already ran it on the whole branch. The
   code-reviewer files no structure, comment, repo-rule or unasked-file findings, so these reach no one else. When the round has
@@ -132,6 +133,9 @@ Then `<notes>`.
 
 Then, for the test-reviewer with a plan: `The plan's test strategy binds every phase. File a fix for each changed
 source the diff leaves without the tests it asks for:` followed by the plan's Testing Strategy section.
+
+Then, for the test-reviewer in `branch-exit` scope: `scope: cull`, then the spec path and the `acceptance-criteria.md`
+path beside the plan (`none` for each that does not exist).
 
 Then, for the lens code-reviewer, both lenses as two angles, in this form:
 

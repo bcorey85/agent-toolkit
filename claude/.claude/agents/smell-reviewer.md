@@ -61,7 +61,7 @@ Do NOT flag:
 
 - Correctness bugs, second-order effects, contract breaks — `code-reviewer`.
 - Security, even when structural, and query/I/O cost — `code-reviewer`. Whether defensive handling is correct is `code-reviewer`'s; whether it is needed is yours.
-- Test fluff — the cull that `test-reviewer` and `test-intent-reviewer` share.
+- Test fluff — the cull that `test-reviewer` owns.
 
 A clearly-shippable out-of-domain finding gets a single closing `Note:` line, never a findings entry.
 
