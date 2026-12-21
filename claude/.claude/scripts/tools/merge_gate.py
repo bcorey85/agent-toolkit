@@ -37,6 +37,8 @@ Steps, in order:
                       double-quoted globs. It has a nonempty body and no `@` anywhere. Neither basename is referenced
                       by committed runtime files or symlink targets. One user-rule note names both paths and records
                       the exact dated `asked` and `unmeasured` reason, with no duplicate frontmatter keys.
+       rule-texts     a rule-prose diff strands no rule-meter scenario that <remote>/<base> does not already strand;
+                      a crashed check fails, a missing agent-evals or subcommand passes with a note
        rule-anchors   `rule-anchors.sh check` passes in the lane
        collapse       no file the branch grows by net lines is over its line limit or has 5 fix commits in 90 days
                       (file_growth.py, fix_churn.py), unless a queue issue of the lane is a hotfix; a collapse issue
@@ -83,6 +85,7 @@ import merge_gate_paths
 import merge_gate_state
 import review_credit
 import reviewed_tree
+import rule_text_check
 import script_utils
 import settled_ruling
 from change_note import DuplicateChangeNoteFieldError, parse_change_note
@@ -98,13 +101,14 @@ VERIFY_BRANCH = "verify-branch"
 CHANGE_FILE = "change-file"
 KIND_FIELDS = "kind-fields"
 RULE_METER = "rule-meter"
+RULE_TEXTS = "rule-texts"
 RULE_ANCHORS = "rule-anchors"
 COLLAPSE = "collapse"
 SETTLED = "settled"
 USER_CHECKS = (EXCLUDED,)
 
 PREFIX = "merge_gate: "
-OUTPUT_TAIL_LINES = 20
+OUTPUT_TAIL_LINES = rule_text_check.OUTPUT_TAIL_LINES
 CHANGE_FILE_CHECK = ".githooks/change-file-check"
 CLAUDE_RUNTIME = "claude/.claude"
 SCRIPTS_RELATIVE = f"{CLAUDE_RUNTIME}/scripts"
@@ -501,12 +505,16 @@ def static_checks(credit, credited_head, gate_checkout):
         paths = diff_entry_paths(entries)
         non_toolkit_repo = repo in ("github.com/bcorey85/agent-evals", "github.com/bcorey85/dotfiles")
         has_changes_dir = (pathlib.Path(lane) / "docs" / "changes").is_dir()
+        rule_texts = rule_text_check.check_lane(lane, base_ref, paths)
+        for note in rule_texts.notes:
+            say(note)
         results = [
             check_excluded(lane, base_ref, entries, require_settings=not non_toolkit_repo),
             check_verify_branch(credit, credited_head, lane, base_ref, vouched.head),
             check_change_file(lane, gate_checkout, base_ref, vouched.head),
             CheckResult(KIND_FIELDS, []) if non_toolkit_repo and not has_changes_dir else check_kind_fields(lane),
             check_rule_meter(lane, entries, paths, head=vouched.head),
+            CheckResult(RULE_TEXTS, rule_texts.refusals),
             check_rule_anchors(lane, gate_checkout),
             check_collapse(lane, base_ref),
             check_settled(lane, entries),
