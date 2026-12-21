@@ -27,28 +27,179 @@
       "~/.claude/agents"
     ],
     "agentOverrides": {
-      "architect": { "model": "openai-codex/gpt-6.3-astra", "thinking": "high", "tools": ["bash", "read", "find", "grep"] },
-      "code-fork": { "model": "openai-codex/gpt-6.2-sol", "thinking": "medium" },
-      "code-reviewer": { "model": "openai-codex/gpt-6.3-astra", "thinking": "high", "tools": ["bash", "read", "find", "grep"] },
-      "coder": { "model": "openai-codex/gpt-6.2-sol", "thinking": "medium", "tools": ["bash", "read", "edit", "write"] },
-      "complexity-reviewer": { "model": "openai-codex/gpt-6.3-astra", "thinking": "high", "tools": ["bash", "read", "find", "grep"] },
-      "docs-reviewer": { "model": "openai-codex/gpt-6.2-sol", "thinking": "medium", "tools": ["bash", "read", "grep"] },
-      "domain-language-reviewer": { "model": "openai-codex/gpt-6.2-sol", "thinking": "medium", "tools": ["bash", "read", "grep"] },
-      "general-purpose": { "model": "openai-codex/gpt-6.2-sol", "thinking": "medium" },
-      "mutation-tester": { "model": "openai-codex/gpt-6.2-sol", "thinking": "medium", "tools": ["bash", "read", "write", "edit", "find", "grep"] },
-      "plan-reviewer": { "model": "openai-codex/gpt-6.3-astra", "thinking": "high", "tools": ["bash", "read", "find", "grep"] },
-      "plan-verifier": { "model": "openai-codex/gpt-6.2-sol", "thinking": "medium", "tools": ["bash", "read", "edit", "find", "grep"] },
-      "smell-reviewer": { "model": "openai-codex/gpt-6.3-astra", "thinking": "high", "tools": ["bash", "read", "find", "grep"] },
-      "spec-criteria": { "model": "openai-codex/gpt-6.2-sol", "thinking": "medium", "tools": ["bash", "read", "find", "grep", "write", "edit"] },
-      "spec-leak-check": { "model": "openai-codex/gpt-6.2-sol", "thinking": "medium", "tools": ["read"] },
-      "spec-questions": { "model": "openai-codex/gpt-6.2-sol", "thinking": "medium", "tools": ["bash", "read", "find", "write", "edit"] },
-      "spec-research": { "model": "openai-codex/gpt-6.2-sol", "thinking": "medium", "tools": ["bash", "read", "write", "edit"] },
-      "test-intent-reviewer": { "model": "openai-codex/gpt-6.3-astra", "thinking": "high", "tools": ["bash", "read", "find", "grep"] },
-      "test-reviewer": { "model": "openai-codex/gpt-6.2-sol", "thinking": "medium", "tools": ["bash", "read", "find", "grep"] }
+      "architect": {
+        "model": "openai-codex/gpt-6.3-astra",
+        "thinking": "high",
+        "tools": [
+          "bash",
+          "read",
+          "find",
+          "grep"
+        ]
+      },
+      "code-fork": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium"
+      },
+      "code-reviewer": {
+        "model": "openai-codex/gpt-6.3-astra",
+        "thinking": "high",
+        "tools": [
+          "bash",
+          "read",
+          "find",
+          "grep"
+        ]
+      },
+      "coder": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium",
+        "tools": [
+          "bash",
+          "read",
+          "edit",
+          "write"
+        ]
+      },
+      "complexity-reviewer": {
+        "model": "openai-codex/gpt-6.3-astra",
+        "thinking": "high",
+        "tools": [
+          "bash",
+          "read",
+          "find",
+          "grep"
+        ]
+      },
+      "docs-reviewer": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium",
+        "tools": [
+          "bash",
+          "read",
+          "grep"
+        ]
+      },
+      "domain-language-reviewer": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium",
+        "tools": [
+          "bash",
+          "read",
+          "grep"
+        ]
+      },
+      "general-purpose": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium"
+      },
+      "mutation-tester": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium",
+        "tools": [
+          "bash",
+          "read",
+          "write",
+          "edit",
+          "find",
+          "grep"
+        ]
+      },
+      "plan-reviewer": {
+        "model": "openai-codex/gpt-6.3-astra",
+        "thinking": "high",
+        "tools": [
+          "bash",
+          "read",
+          "find",
+          "grep"
+        ]
+      },
+      "plan-verifier": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium",
+        "tools": [
+          "bash",
+          "read",
+          "edit",
+          "find",
+          "grep"
+        ]
+      },
+      "smell-reviewer": {
+        "model": "openai-codex/gpt-6.3-astra",
+        "thinking": "high",
+        "tools": [
+          "bash",
+          "read",
+          "find",
+          "grep"
+        ]
+      },
+      "spec-criteria": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium",
+        "tools": [
+          "bash",
+          "read",
+          "find",
+          "grep",
+          "write",
+          "edit"
+        ]
+      },
+      "spec-leak-check": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium",
+        "tools": [
+          "read"
+        ]
+      },
+      "spec-questions": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium",
+        "tools": [
+          "bash",
+          "read",
+          "find",
+          "write",
+          "edit"
+        ]
+      },
+      "spec-research": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium",
+        "tools": [
+          "bash",
+          "read",
+          "write",
+          "edit"
+        ]
+      },
+      "test-intent-reviewer": {
+        "model": "openai-codex/gpt-6.3-astra",
+        "thinking": "high",
+        "tools": [
+          "bash",
+          "read",
+          "find",
+          "grep"
+        ]
+      },
+      "test-reviewer": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium",
+        "tools": [
+          "bash",
+          "read",
+          "find",
+          "grep"
+        ]
+      }
     }
   },
   "extensionChangelogVersions": {
-    "{\"source\":\"npm:@gotgenes/pi-permission-system\",\"scope\":\"user\"}": "51.1.1",
+    "{\"source\":\"npm:@gotgenes/pi-permission-system\",\"scope\":\"user\"}": "52.0.0",
     "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.90.0",
     "{\"source\":\"npm:pi-questionnaire\",\"scope\":\"user\"}": "2.1.8",
     "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.6.1",
