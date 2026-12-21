@@ -10,7 +10,7 @@ kind: "fix"
 components: ["script/hillclimb-reads", "script/reader-compaction", "script/review-loop-plan"]
 evidence: ["session-report"]
 watches: []
-test: "tests/scripts/test_hillclimb_reads.py::HillclimbReadsCase::test_check_excludes_readers_with_pre_until_attachment_and_keeps_in_window_subagents, tests/scripts/test_hillclimb_reads.py::HillclimbReadsCase::test_check_excludes_own_reader_in_open_window_explicit_id_run"
+test: "tests/scripts/test_hillclimb_reader_exclusion.py::HillclimbReaderExclusionCase::test_check_excludes_readers_with_pre_until_attachment_and_keeps_in_window_subagents, tests/scripts/test_hillclimb_reader_exclusion.py::HillclimbReaderExclusionCase::test_check_excludes_own_reader_in_open_window_explicit_id_run"
 queue: ["881", "883"]
 ---
 
@@ -32,4 +32,4 @@ Reproduced on synthetic transcripts (both pre-until `queued_command` attachment 
 
 ## Back-out
 
-Revert the changes in `reader_compaction.py`, `read_run_store.py`, `page_print.py`, `run_rendering.py`, `hillclimb_reads.py`, `review_loop_plan.py`, and `test_hillclimb_reads.py`.
+Revert the changes in `reader_compaction.py`, `read_run_store.py`, `page_print.py`, `run_rendering.py`, `hillclimb_reads.py`, `review_loop_plan.py`, and `test_hillclimb_reader_exclusion.py`.

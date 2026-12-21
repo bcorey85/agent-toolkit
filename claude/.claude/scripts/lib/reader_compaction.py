@@ -187,3 +187,22 @@ def is_excluded_new_subagent(entry, run_id, until_epoch, print_ids):
     except OSError:
         return False
     return _is_own_reader_bytes(raw, run_id, print_ids) or _started_after_until(raw, until_epoch)
+
+
+def run_print_ids(run_id):
+    """All print ids recorded in `reads.jsonl` for `run_id`."""
+    rows = read_run_store.read_log_rows(run_id)
+    return {row["print_id"] for row in rows if row.get("kind") == read_run_store.PRINT_ROW and row.get("print_id")}
+
+
+def partition_new_entries(run, entries):
+    """Split newly discovered transcript entries into `(kept, excluded)` for `run`."""
+    print_ids = run_print_ids(run["run_id"])
+    kept = []
+    excluded = []
+    for entry in entries:
+        if is_excluded_new_subagent(entry, run["run_id"], run["until_epoch"], print_ids):
+            excluded.append(entry)
+        else:
+            kept.append(entry)
+    return kept, excluded

@@ -161,24 +161,9 @@ def new_transcript_entries(run, files):
     ]
 
 
-def run_print_ids(run_id):
-    """All print ids recorded in `reads.jsonl` for `run_id`."""
-    rows = read_run_store.read_log_rows(run_id)
-    return {row["print_id"] for row in rows if row.get("kind") == read_run_store.PRINT_ROW and row.get("print_id")}
-
-
 def add_discovered(run, files):
-    """Add the transcripts of `files` that the run does not hold yet — excluding this run's own reader subagents and
-    subagents started after `until_epoch` — to the run's items, take its stored files and bench count, and return the
-    excluded entries."""
-    print_ids = run_print_ids(run["run_id"])
-    kept = []
-    excluded = []
-    for entry in new_transcript_entries(run, files):
-        if reader_compaction.is_excluded_new_subagent(entry, run["run_id"], run["until_epoch"], print_ids):
-            excluded.append(entry)
-        else:
-            kept.append(entry)
+    """Add non-excluded new transcripts of `files` to the run, update file facts, and return excluded entries."""
+    kept, excluded = reader_compaction.partition_new_entries(run, new_transcript_entries(run, files))
     run["items"].extend(kept)
     apply_file_facts(run, files)
     return excluded
@@ -860,19 +845,10 @@ def check_text(run, tally, notes, moment_lines):
 def cmd_check(args):
     run = read_run_store.load_run(args.run)
     files, notes = discover(run)
-    verdicts = look_up_readers(run)
-    print_ids = run_print_ids(run["run_id"])
     named = set()
-    new_items = []
-    for entry, rendering in run_rendering.iter_items(run, new_transcript_entries(run, files), named):
-        if reader_compaction.is_excluded_new_subagent(entry, run["run_id"], run["until_epoch"], print_ids):
-            del rendering
-            continue
-        if run_rendering.counts_as_transcript(run_rendering.summarize(run, entry, rendering)):
-            new_items.append(entry)
-        del rendering
+    new_items = run_rendering.collect_new_items(run, new_transcript_entries(run, files), named)
     apply_file_facts(run, files)
-    tally = CheckTally(run, verdicts)
+    tally = CheckTally(run, look_up_readers(run))
     run_rendering.set_labels(run)
     for entry, rendering in run_rendering.iter_items(run, run["items"], named):
         tally.take(run, entry, rendering)
