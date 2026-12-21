@@ -38,6 +38,23 @@ CREDITED_REASONS = (
 CREDIT_RECORDED = "recorded"
 CLOSE_CHECK_REQUIRED = "reserved for /close-branch"
 NO_WRITE_TEXT = "no credit was recorded: no default base ref, or the tree could not be fingerprinted"
+SCRIPT_PATH = str(pathlib.Path(__file__).resolve())
+
+
+def record_args(repo, base_ref, reason, criteria_run=False, review=None):
+    """Argument list for `loop_credit.py record`, with separate reviewer arguments."""
+    argv = ["record", str(repo), "--base", base_ref or "<base>", "--reason", reason]
+    if review:
+        reviewers = review["reviewers"] or ["none"]
+        argv += ["--scope", review["scope"], "--reviewers", *reviewers]
+    if criteria_run:
+        argv.append("--criteria-run")
+    return argv
+
+
+def record_command(repo, base_ref, reason, criteria_run=False, review=None):
+    """Shell-safe `loop_credit.py record` command for handoffs and post-CI retries."""
+    return shlex.join(["python3", SCRIPT_PATH, *record_args(repo, base_ref, reason, criteria_run, review)])
 
 
 def ci_deferral_problem(repo):
@@ -54,12 +71,7 @@ def ci_handoff(repo, base_ref, reason, criteria_run, review):
     then record again. "" when a run already covers the tree (red or unfinished: its reason already says why)."""
     if ci_run.head_tree_run_state(repo) is not None:
         return ""
-    command = shlex.join(["loop_credit.py", "record", str(repo), "--base", base_ref or "<base>", "--reason", reason])
-    if review:
-        names = " ".join(review["reviewers"]) or "none"
-        command += f" --scope {review['scope']} --reviewers {names}"
-    if criteria_run:
-        command += " --criteria-run"
+    command = record_command(repo, base_ref, reason, criteria_run, review)
     return f"; push the branch, wait for green CI covering this tree, then rerun `{command}`"
 
 
@@ -138,13 +150,15 @@ def main(argv=None):
     phase.add_argument("--reason", required=True)
     args = parser.parse_args(argv)
     if args.command == "record-phase":
+        if args.reason not in CREDITED_REASONS:
+            accepted = ", ".join(CREDITED_REASONS)
+            print(json.dumps({"phase_review": f"invalid --reason {args.reason!r}; expected one of: {accepted}"}))
+            return 1
         base = full_check_receipt.resolve_check_base(args.repo, args.base)
         if not base:
             print(json.dumps({"phase_review": f"unresolvable --base ref: {args.base}"}))
             return 1
-        valid = args.reason in CREDITED_REASONS and full_check_receipt.record_phase_completion(
-            args.repo, args.plan, args.phase, base
-        )
+        valid = full_check_receipt.record_phase_completion(args.repo, args.plan, args.phase, base)
         print(json.dumps({"phase_review": "recorded" if valid else "no clean review with current targeted evidence"}))
         return 0 if valid else 1
     if bool(args.scope) != bool(args.reviewers):
@@ -157,7 +171,8 @@ def main(argv=None):
         review = {"scope": args.scope, "reviewers": sorted(roles - {"none"})}
     by = os.environ.get("CLAUDE_CODE_SESSION_ID") or "review-loop"
     credit = record_credit(args.repo, args.base, args.reason, by, args.criteria_run, review)
-    print(json.dumps({"credit": credit}))
+    command = record_command(args.repo, args.base, args.reason, args.criteria_run, review)
+    print(json.dumps({"credit": credit, "credit_command": command}))
     return 0 if credit == CREDIT_RECORDED else 1
 
 

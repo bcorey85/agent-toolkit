@@ -368,6 +368,28 @@ class PushBranchCli(PushBranchBase):
         self.assertTrue(res["pushed"])
         self.assertTrue((self.repo / "docs" / "peer.md").exists())
 
+    def test_push_refreshes_stale_origin_head_before_default_branch_check(self):
+        self.push_feature_x()
+        # Simulate stale local origin/HEAD pointing at feature/x after remote default was switched to main.
+        self.run_git(self.remote, "symbolic-ref", "HEAD", "refs/heads/feature/x")
+        self.run_git(self.repo, "remote", "set-head", "origin", "--auto")
+
+        other = pathlib.Path(self.directory) / "other"
+        self.run_git(self.directory, "clone", "-q", str(self.remote), str(other))
+        self.run_git(other, "checkout", "-q", "-b", "main")
+        self.run_git(other, "push", "-q", "origin", "main")
+        self.run_git(self.remote, "symbolic-ref", "HEAD", "refs/heads/main")
+
+        self.write_file("app.py", "v2\n")
+        self.run_git(self.repo, "commit", "-q", "-a", "-m", "v2")
+
+        code, res = self.run_push(str(self.repo))
+
+        self.assertEqual(code, 0, res)
+        self.assertTrue(res["pushed"])
+        refreshed_head = self.run_git(self.repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").stdout.strip()
+        self.assertEqual(refreshed_head, "origin/main")
+
 
 class SuitesOnGithubLaneTest(PushBranchBase):
     """With the setting on, a lane branch whose credit is stale still pushes from its own linked worktree."""

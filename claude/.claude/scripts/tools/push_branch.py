@@ -45,6 +45,26 @@ class PushDecision(NamedTuple):
     reason: str
 
 
+def _refresh_remote_head(top, remote):
+    """Refresh refs/remotes/<remote>/HEAD from the remote. Best-effort: ignores offline/unreachable remotes."""
+    refreshed = script_utils.run_git(top, "remote", "set-head", remote, "--auto")
+    if refreshed.returncode == 0:
+        return
+    if "Not a valid ref:" not in refreshed.stderr:
+        return
+    listed = script_utils.run_git(top, "ls-remote", "--symref", remote, "HEAD")
+    if listed.returncode != 0:
+        return
+    prefix = "ref: refs/heads/"
+    for line in listed.stdout.splitlines():
+        if line.startswith(prefix) and "\tHEAD" in line:
+            default_branch = line.removeprefix(prefix).split("\t", 1)[0]
+            fetched = script_utils.run_git(top, "fetch", remote, default_branch)
+            if fetched.returncode == 0:
+                script_utils.run_git(top, "remote", "set-head", remote, "--auto")
+            return
+
+
 def _protected_branch_reason(top, remote, branch):
     if branch.startswith("worktree-"):
         return f"branch '{branch}' still carries the auto-generated worktree- prefix; rename it first"
@@ -53,6 +73,7 @@ def _protected_branch_reason(top, remote, branch):
     lowered = branch.lower()
     if lowered in git_subcommand_options.PROTECTED_BRANCHES:
         return f"refusing to push protected branch '{branch}' directly"
+    _refresh_remote_head(top, remote)
     try:
         default = script_utils.remote_default_branch(top, PushBranchError)
     except PushBranchError:
