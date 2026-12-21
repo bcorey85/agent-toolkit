@@ -58,6 +58,9 @@ pi/.pi/agent/missions/
 pi/.pi/agent/bin/
 pi/.pi/agent/install/
 pi/.pi/agent/models-store.json
+pi/.pi/agent/crashes.json
+# Written and overwritten by herdr's integration installer.
+pi/.pi/agent/extensions/herdr-agent-state.ts
 pi/.pi/agent/keybindings.json
 pi/.pi/agent/models.json
 pi/.pi/agent/trust.json
