@@ -382,6 +382,47 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         self.assertEqual(marked.returncode, 0, marked.stdout + marked.stderr)
         self.assertEqual(json.loads(marked.stdout), {"phase_review": "recorded"})
 
+    def test_record_phase_distinguishes_invalid_reason_from_missing_evidence(self):
+        plan = self.root / "spec.md"
+        plan.write_text(SAMPLE_PLAN)
+        base = self._start_phase(plan)
+        bad_reason = self._run(
+            CODE_DIR.parent / "review/loop_credit.py",
+            "record-phase",
+            str(self.root),
+            "--base",
+            base,
+            "--plan",
+            str(plan),
+            "--phase",
+            "1",
+            "--reason",
+            "all targeted checks passed",
+        )
+        self.assertEqual(bad_reason.returncode, 1)
+        bad_payload = json.loads(bad_reason.stdout)["phase_review"]
+        self.assertIn("invalid --reason", bad_payload)
+        self.assertIn("no_actionable_findings", bad_payload)
+        self.assertNotIn("no clean review with current targeted evidence", bad_payload)
+
+        missing_evidence = self._run(
+            CODE_DIR.parent / "review/loop_credit.py",
+            "record-phase",
+            str(self.root),
+            "--base",
+            base,
+            "--plan",
+            str(plan),
+            "--phase",
+            "1",
+            "--reason",
+            "no_actionable_findings",
+        )
+        self.assertEqual(missing_evidence.returncode, 1)
+        self.assertIn(
+            "no clean review with current targeted evidence", json.loads(missing_evidence.stdout)["phase_review"]
+        )
+
     def test_deferred_targeted_evidence_requires_green_ci_and_unchanged_tree(self):
         plan = self.root / "spec.md"
         plan.write_text(SAMPLE_PLAN)

@@ -88,6 +88,31 @@ def check_commit_hooks(repo):
     return problems
 
 
+def _remote_has_trunk(repo, remote):
+    listed = run_git(repo, "ls-remote", "--symref", remote, "HEAD", "refs/heads/main", "refs/heads/master")
+    if listed.returncode != 0:
+        return None, f"push: git ls-remote {remote} failed: {listed.stderr.strip()}"
+    # A symref-only line (`ref: ...`) carries no commit, so it counts as no trunk.
+    for line in listed.stdout.splitlines():
+        if "\t" in line and not line.startswith("ref: "):
+            return True, None
+    return False, None
+
+
+def _missing_remote_ref_problem(repo, remote, branch):
+    if branch.lower() in TRUNK_BRANCHES:
+        return []
+    has_trunk, error = _remote_has_trunk(repo, remote)
+    if error:
+        return [error]
+    if not has_trunk:
+        return [
+            f"push: remote '{remote}' has no trunk branch; push 'main' or 'master' first "
+            f"so '{branch}' does not become the default branch"
+        ]
+    return []
+
+
 def check_push_conflicts(repo, remote="origin", remote_branch=None, *, no_fetch=False):
     branch = remote_branch or run_git(repo, "branch", "--show-current").stdout.strip()
     if not branch:
@@ -96,9 +121,9 @@ def check_push_conflicts(repo, remote="origin", remote_branch=None, *, no_fetch=
     if not no_fetch:
         fetched = run_git(repo, "fetch", remote, branch)
         if fetched.returncode != 0:
-            # First push of a brand-new branch: remote ref does not exist yet -> no conflict.
+            # First push of a brand-new branch: remote ref does not exist yet -> verify remote has a trunk.
             if "couldn't find remote ref" in fetched.stderr:
-                return []
+                return _missing_remote_ref_problem(repo, remote, branch)
             return [f"push: git fetch {remote} {branch} failed: {fetched.stderr.strip()}"]
 
     upstream = f"{remote}/{branch}"
