@@ -13,16 +13,20 @@ Every exempt ask lives in one table (`EXEMPT_ASKS`), which drives both `closing_
 - External or tracker steps: filing/opening/creating/raising a ticket, sub-ticket, subtask, issue, sub-issue, pull
   request or merge request (or pronouns in Jira/Linear/GitHub); naming Slack; writing to a tracker (`add`, `link`,
   `edit`, `update`, `change`, `modify`, `rewrite`, `comment`, `label`, `assign`, `transition`, `close`, `reopen`
-  targeting a ticket/issue/PR/MR/`#<n>` or Jira/GitHub/GitLab/case-sensitive Linear, including tracker fields such as
-  description, title, status, or ACs, while keeping modifier uses such as `the PR check` or `the ticket number` local);
-  branch protection, rulesets, or remote API/settings changes on GitHub/GitLab/Linear; or an outside destination after
-  `to`, `on`, `in` or `off` (with file-name, host-name, GitHub-product, and infinitive `to` guards).
+  targeting a ticket/issue/PR/MR/Jira/GitHub/GitLab/case-sensitive Linear, including tracker fields such as
+  description, title, status, or ACs, while keeping modifier uses such as `the PR check` or `the ticket number` local;
+  a `#<n>` or key counts only as the verb's object (no preposition between) or after `<field> of`);
+  branch protection, rulesets, or a settings change through the API or on GitHub/GitLab/Linear; or an outside
+  destination after `to`, `on`, `in` or `off` (with file-name, host-name, GitHub-product, and infinitive `to` guards).
 - Making a worktree (creating/adding/opening/starting/using/setting up/spinning up a new/separate worktree, working
   in/into/to a new/separate/fresh/own/dedicated/clean/isolated/linked worktree, or running `git worktree add`, while
   keeping existing worktrees and file/feature names local).
 - Stopping or closing another live session or process (stopping/killing/terminating/restarting/halting/shutting down a
   process, server, daemon, instance, worker, tunnel, watcher, listener, or PID; or closing/ending/stopping/killing
-  another live/Claude/active/holding session, while keeping local DB/HTTP/test sessions and test runners local).
+  another live/Claude/active session, or a session holding the checkout, as the object of the verb, while keeping local
+  DB/HTTP/test sessions and test runners local).
+- A step another hook or the auto-mode check refused, when the reply names the refusal (not redone) and, within the
+  next two sentences, calls for the user's approval.
 - A decision a repo rule reserves for the user (named in the reply, or matched against `CLAUDE.md`).
 
 A span in backticks or double quotes (straight or curly) on one line whose whole text is one permission
@@ -92,16 +96,20 @@ TRACKER_FIELD = (
     r"ACs?|acceptance\s+criteria)\b"
 )
 TRACKER_ID = r"(?:#\d+|(?-i:[A-Z]{2,10}-\d+))\b"
-# What may follow a tracker noun that is the target of a tracker write: a tracker field or ID, the end of the clause,
+# What may follow a tracker noun that is the target of a tracker write: a tracker field, the end of the clause,
 # a preposition, or `link from|between`. Any other word makes the noun a modifier (`the PR check`, `the ticket number`)
 # of a local edit.
 TRACKER_NOUN_ENDS = (
     rf"(?=(?:{APOSTROPHE}s)?\s+{TRACKER_FIELD}"
-    rf"|\s+{TRACKER_ID}"
     r"|\s*(?:[?.!,;:)]|$)|\s+(?:and|or|from|to|on|in|for|with)\b"
     r"|\s+link\s+(?:from|between)\b)"
 )
+TRACKER_NOUN_OR_ID_ENDS = rf"(?:{TRACKER_NOUN_ENDS}|\s+{TRACKER_ID})"
 TRACKER_ITEM_NOUN = r"(?:PRs?|MRs?|pull\s+requests?|merge\s+requests?|tickets?|issues?)"
+# Before a written-to ID, no gap word may be a preposition: `update the tests for issue #814` edits the tests.
+TRACKER_ID_GAP = (
+    r"\s+(?:(?!(?:for|with|from|about|after|before|during|until|by|per|under|at|in|on|to|into)\b)[\w-]+\s+){0,3}"
+)
 
 IRREVERSIBLE_STEP = re.compile(
     r"\b(?:(?<!commit )message|commit(?!s?\s+messages?\b)|push|merge|deploy|publish|release|delete|drop|reset|rebase|"
@@ -121,13 +129,21 @@ EXTERNAL_OR_TRACKER_STEP = re.compile(
     + HOST_NAME_AFTER
     + r"|"
     + TRACKER_WRITE_VERB
+    + r"(?:"
+    + TRACKER_ID_GAP
+    + r"(?:"
+    + TRACKER_ITEM_NOUN
+    + FILE_NAME_AFTER
+    + r"\s+"
+    + TRACKER_ID
+    + r"|#\d+"
+    + FILE_NAME_AFTER
+    + r")|"
     + WORDS_BEFORE_TRACKER
     + r"(?:"
     + TRACKER_ITEM_NOUN
     + FILE_NAME_AFTER
     + TRACKER_NOUN_ENDS
-    + r"|#\d+"
-    + FILE_NAME_AFTER
     + r"|"
     + TRACKER_FIELD
     + r"\s+(?:of|on|for)"
@@ -135,15 +151,15 @@ EXTERNAL_OR_TRACKER_STEP = re.compile(
     + r"(?:"
     + TRACKER_ITEM_NOUN
     + FILE_NAME_AFTER
-    + TRACKER_NOUN_ENDS
+    + TRACKER_NOUN_OR_ID_ENDS
     + r"|#\d+"
     + FILE_NAME_AFTER
     + r")"
     + r"|(?:jira|git(?:hub|lab)|(?-i:Linear))"
     + HOST_NAME_AFTER
     + NOT_TRACKER_PRODUCT
-    + TRACKER_NOUN_ENDS
-    + r")"
+    + TRACKER_NOUN_OR_ID_ENDS
+    + r"))"
     r"|\bbranch\s+protection\b|\brulesets?\b"
     r"|\b(?:update|change|apply|set|configure|make)\s+(?:it|that|this|them|those|these)\b(?:\s+[\w-]+){0,4}?\s+"
     r"(?:api\b|(?:on|in|to)\s+(?:git(?:hub|lab)|(?-i:Linear))" + HOST_NAME_AFTER + NOT_TRACKER_PRODUCT + r")"
@@ -187,10 +203,12 @@ OTHER_PROCESS_OR_SESSION_STEP = re.compile(
     r"(?:\s+[\w'\u2019-]+){0,4}?\s+"
     r"(?:process(?:es)?|servers?|daemons?|instances?|workers?|tunnels?|watchers?|listeners?|pid\s+#?\d+)\b"
     r"|\b(?:clos(?:e|es|ed|ing)|end(?:s|ed|ing)?|stop\w*|kill\w*|terminat\w*|shut\s+down)"
-    r"(?:\s+[\w'\u2019-]+){0,3}?\s+"
-    r"(?:(?:other|another|live|claude|active|running|existing|leftover|stale|competing|that)\s+"
+    r"(?:(?:\s+[\w'\u2019-]+){0,3}?\s+"
+    r"(?:other|another|live|claude|active|running|existing|leftover|stale|competing|that)\s+"
     r"(?:[\w'\u2019-]+\s+){0,2}?sessions?"
-    r"|sessions?\s+(?:holding|that\s+holds?|in\s+this\s+checkout))\b",
+    # A preposition in the gap makes the holding session a modifier: `stop tests for the session holding ...`.
+    r"|(?:\s+(?!(?:for|in|of|to|on|with|from|about|after|before|during|until)\b)[\w'\u2019-]+){0,3}?\s+"
+    r"sessions?\s+(?:holding|that\s+holds?|in\s+this\s+checkout))\b",
     re.IGNORECASE,
 )
 # A quoted span counts as a cited question only when its whole inner text is the question.
@@ -258,6 +276,41 @@ def asks_a_question(prompt):
     return "?" in words or bool(QUESTION_OPENING.match(words))
 
 
+REFUSAL_SOURCE = (
+    r"(?:auto[- ]mode(?:\s+(?:safety\s+)?(?:check|classifier))?|(?:safety|permission)\s+check|classifier"
+    r"|[\w-]+-(?:gate|guard|hook)|hooks?|gate|guard)"
+)
+REFUSED_STEP = re.compile(
+    rf"\b{REFUSAL_SOURCE}\b[^.?!\n]{{0,60}}\b(?:refus\w*|block\w*|den(?:y|ies|ied))\b"
+    rf"|\b(?:refused|blocked|denied)\s+by\s+(?:the\s+)?{REFUSAL_SOURCE}\b",
+    re.IGNORECASE,
+)
+REDONE_BLOCK = re.compile(r"\b(?:redone|redid|reran|instead|allowed\s+way)\b", re.IGNORECASE)
+APPROVAL_NEEDED = re.compile(
+    r"\b(?:your|the\s+user['\u2019]?s)\s+(?:explicit\s+|own\s+)?(?:yes|approval|go-?ahead|ruling|sign-?off|ok(?:ay)?)\b"
+    r"|\bunless\s+you\s+(?:tell|ask)\b|\bwithout\s+your\b",
+    re.IGNORECASE,
+)
+# The approval must come in the refusal sentence or the two after it, before any sentence that reports a redo.
+APPROVAL_WINDOW = 3
+
+
+def names_refused_step(asked_step, unquoted_message, _cwd):
+    """Whether the reply names a refused step, not redone, followed closely by a call for the user's approval."""
+    # Text after the closing question is not part of the ask.
+    question_end = unquoted_message.rfind(asked_step) + len(asked_step)
+    sentences = SENTENCE_END.split(unquoted_message[:question_end])
+    for index, sentence in enumerate(sentences):
+        if not REFUSED_STEP.search(sentence):
+            continue
+        for following in sentences[index : index + APPROVAL_WINDOW]:
+            if REDONE_BLOCK.search(following):
+                break
+            if APPROVAL_NEEDED.search(following):
+                return True
+    return False
+
+
 def names_rule_reserved_decision(message):
     """Whether any sentence in the message names a repo rule that reserves the decision for the user."""
     for sentence in SENTENCE_END.split(message):
@@ -307,23 +360,22 @@ class ExemptAsk(NamedTuple):
     matches: Callable[[str, str, str], bool]
 
 
-# One table holds every exempt ask so the detector and the block message stay in sync.
 EXEMPT_ASKS = (
     ExemptAsk("a step that cannot be undone", match_step(IRREVERSIBLE_STEP)),
     ExemptAsk(
-        "a step that leaves this machine (a tracker ticket, PR, issue, Slack, or remote API/settings change)",
+        "a step that leaves this machine (a tracker ticket, PR, issue, Slack, or a settings change made through the "
+        "API or on GitHub, GitLab or Linear)",
         match_step(EXTERNAL_OR_TRACKER_STEP),
     ),
     ExemptAsk("making a worktree", match_step(WORKTREE_STEP)),
     ExemptAsk("stopping or closing another live session or process", match_step(OTHER_PROCESS_OR_SESSION_STEP)),
+    ExemptAsk("a step another hook or the auto-mode check refused", names_refused_step),
     ExemptAsk("a decision a repo rule reserves for the user", is_rule_reserved),
 )
 
 
 def format_exempt_list(exempt_asks):
     labels = [entry.label for entry in exempt_asks]
-    if len(labels) <= 1:
-        return "".join(labels)
     return ", ".join(labels[:-1]) + ", or " + labels[-1]
 
 

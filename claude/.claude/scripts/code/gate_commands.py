@@ -1,5 +1,6 @@
 """Gate commands derived from a phase section: what to run for the files the phase names."""
 
+import functools
 import json
 import os
 import pathlib
@@ -18,18 +19,11 @@ import one_script_change
 import plan_format
 import pytest_config
 import script_utils
-from command_words import words_with_operators
 from launched_command import resolved_command_words
-from plan_verification import verification_command
 from source_paths import SCRIPT_SUFFIXES, is_runnable_test_file
 
 # The plan argument that stands for a task with no plan file.
 NO_PLAN = "-"
-CARGO_CLIPPY = "cargo clippy --all-targets -- -D warnings"
-# The scopes of a test, example or bench target, which the clippy step lints with no added `--tests`.
-TEST_TARGET_FLAGS = ("--test", "--example", "--bench")
-# One cargo target flag of a scope, with its name when it takes one: `--test orders`, `--bin tool`, `--lib`.
-CARGO_NAMED_TARGET_FLAGS = {"--test", "--bin", "--example", "--bench"}
 UNKNOWN_FAMILY = "unknown"
 # The lock file that names a package manager, then the program that runs a package script.
 PACKAGE_MANAGERS = (("pnpm-lock.yaml", "pnpm"), ("yarn.lock", "yarn"), ("package-lock.json", "npm"))
@@ -41,7 +35,6 @@ PYTHON_RUNNERS = (
     ("pdm.lock", ["pdm", "run"]),
     ("Pipfile.lock", ["pipenv", "run"]),
 )
-SHELL_OPERATORS = {"&&", "||", ";", "|", "&"}
 ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 # `manage.py test` asks before it deletes a test database a killed run left behind; the gate has no one to answer.
 NO_INPUT_OPTIONS = {"--noinput", "--no-input"}
@@ -102,17 +95,6 @@ def package_folder_binary_command(manager, package_rel, binary_command):
     return f"(cd {shlex.quote(package_rel)} && {manager} {launched_binary(manager, binary_command)})"
 
 
-def crate_command(command, crate_rel):
-    # The cargo command for the crate in `crate_rel`: `--manifest-path <dir>/Cargo.toml`, put before the ` -- ` that
-    # starts the arguments for the tool cargo runs.
-    if not crate_rel:
-        return command
-
-    manifest_path = shlex.quote(f"{crate_rel}/Cargo.toml")
-    cargo_arguments, separator, tool_arguments = command.partition(" -- ")
-    return f"{cargo_arguments} --manifest-path {manifest_path}{separator}{tool_arguments}"
-
-
 def typecheck_script_name(scripts):
     """The name of the package script that type-checks, or None."""
     return next((name for name in TYPECHECK_SCRIPTS if name in scripts), None)
@@ -170,60 +152,6 @@ def script_package_commands(repo_dir, package_dir, paths, derives_tests):
         separator = "" if manager == "pnpm" else "-- "
         commands.append(package_script_command(manager, package_rel, f"test {separator}{scope}"))
     return commands
-
-
-def listed_commands(repo_dir, phase_section):
-    # The commands the phase's Automated Verification lists, each once.
-    listed = []
-    for _, line in plan_format.automated_verification_rows(phase_section.splitlines()):
-        if plan_format.runs_no_command(line):
-            continue
-
-        command = verification_command(line, repo_dir)
-        if command and command not in listed:
-            listed.append(command)
-    return listed
-
-
-def listed_words(listed):
-    # The words of each listed command, leaving out one the shell splitter cannot read.
-    for command in listed:
-        words = words_with_operators(command)
-        if words is not None:
-            yield words
-
-
-def chains_a_command(words):
-    return any(word in SHELL_OPERATORS or word == "cd" for word in words)
-
-
-def listed_django_test(listed):
-    # (runner, options, manage script) of the first listed `<python> [<dir>/]manage.py test` command, or None when the
-    # phase lists none. The runner is in the form of a pytest runner: ["uv", "run", "python", "-m"] for
-    # `uv run python manage.py test`, so ruff runs through the same words. The options are the flags after `test` with
-    # their values ("--keepdb", "--settings app.test"); the listed test labels are dropped, because the gate scopes
-    # the run to the changed test modules. The manage script is the word as listed: `backend/manage.py`. A command
-    # that chains another command first gives none.
-    for words in listed_words(listed):
-        manage_index = next(
-            (index for index, word in enumerate(words) if pathlib.PurePosixPath(word).name == "manage.py"), None
-        )
-        if manage_index is None:
-            continue
-
-        is_test_command = words[manage_index + 1 : manage_index + 2] == ["test"]
-        runs_python = manage_index > 0 and pathlib.PurePosixPath(words[manage_index - 1]).name.startswith("python")
-        if not (is_test_command and runs_python) or chains_a_command(words[:manage_index]):
-            continue
-
-        options = []
-        after_test = words[manage_index + 2 :]
-        for position, word in enumerate(after_test):
-            follows_value_option = position and after_test[position - 1] in check_scope.MANAGE_TEST_VALUE_OPTIONS
-            if word.startswith("-") or follows_value_option:
-                options.append(word)
-        return [*words[:manage_index], "-m"], options, words[manage_index]
-    return None
 
 
 wrapper_shell = django_manage.wrapper_shell
@@ -352,8 +280,11 @@ def python_commands(
 
     django_options = None
     if listed_django:
-        listed_runner, django_options, listed_manage = listed_django
-        manage_script = django_manage.resolve_listed_manage(repo_dir, listed_manage, manage_script)
+        listed_runner = listed_django.runner
+        django_options = listed_django.test.options
+        manage_script = django_manage.resolve_listed_manage(
+            repo_dir, listed_django.test.script, manage_script, listed_runner
+        )
     elif not phase_lists_pytest and manage_script:
         manage_dir = (repo_dir / manage_script).parent
         if not pytest_config.has_django_settings(repo_dir) and not pytest_config.has_django_settings(manage_dir):
@@ -378,154 +309,91 @@ def python_commands(
     return commands
 
 
-def cargo_test_scope(crate_dir, file_in_crate):
-    # The cargo test arguments for one Rust file, given the crate directory and the file's path from it, or None when
-    # no test belongs to it. `src/bin/<name>.rs` and every file under `src/bin/<name>/` are the binary `<name>`.
-    # Any other file under `src/`, `lib.rs` and `main.rs` included, runs the library and binary unit tests
-    # (`--lib --bins`) in a crate with a `src/lib.rs`, and the binaries (`--bins`) in a crate with none; `--lib` alone
-    # would skip the unit tests in `main.rs` and in the modules only `main.rs` reaches. `tests/<name>.rs` is the test
-    # target `<name>`. Any file under `tests/<dir>/` is the test target `<dir>` when `tests/<dir>/main.rs` exists, and
-    # otherwise a helper that any integration test can include, so it runs every test target (`--tests`),
-    # which already covers the library and every binary, so the crate's other test commands are dropped.
-    # A `src/` change does not run the integration tests in `tests/`, because CI runs the full suite.
-    # No module filter: a test in an unchanged module can pin the old behavior of the changed one, and the cost is
-    # compiling the test binary, which a filter does not save.
-    parts = pathlib.PurePosixPath(file_in_crate).with_suffix("").parts
-    if len(parts) < 2:
-        return None
-
-    if parts[0] == "tests":
-        return target_directory_scope(crate_dir, parts, "--test", "--tests")
-
-    if parts[0] != "src":
-        return None
-
-    is_under_bin_directory = parts[1] == "bin" and len(parts) > 2
-    if is_under_bin_directory:
-        return shlex.join(["--bin", parts[2]])
-
-    return crate_unit_scope(crate_dir)
+TARGET_DIRECTORIES = {
+    "tests": ("--test", "--tests"),
+    "examples": ("--example", "--examples"),
+    "benches": ("--bench", "--benches"),
+}
+ALL_TESTS = ("--tests",)
 
 
-def target_directory_scope(crate_dir, parts, single_flag, all_flag):
-    # The target of a file under a target folder such as `tests/`, given its path parts without the suffix:
-    # `<folder>/<name>` and any file of `<folder>/<name>/` that has a main.rs are the target `<name>` (single_flag);
-    # a file of a folder without one is a helper any target can include, so every target runs (all_flag).
-    if len(parts) == 2:
-        return shlex.join([single_flag, parts[1]])
-
-    is_target_main_file = parts[2:] == ("main",)
-    is_target_directory = is_target_main_file or (crate_dir / parts[0] / parts[1] / "main.rs").is_file()
-    return shlex.join([single_flag, parts[1]]) if is_target_directory else all_flag
+def directory_target(crate_dir, parts):
+    # A helper in a directory without main.rs can be included by any target in that family.
+    single, all_targets = TARGET_DIRECTORIES[parts[0]]
+    if len(parts) == 2 or parts[2:] == ("main",) or (crate_dir / parts[0] / parts[1] / "main.rs").is_file():
+        return single, parts[1]
+    return (all_targets,)
 
 
-def crate_unit_scope(crate_dir):
-    # The library and binaries (`--lib --bins`) of a crate with a `src/lib.rs`, the binaries (`--bins`) of one without.
-    if (crate_dir / "src" / "lib.rs").is_file():
-        return "--lib --bins"
-    return "--bins"
+def cargo_targets(crate_dir, parts):
+    """Clippy target groups and optional test arguments for a path. Keep each named flag with its value."""
+    folder = parts[0] if len(parts) >= 2 else None
+    if folder in TARGET_DIRECTORIES:
+        target = directory_target(crate_dir, parts)
+        # Examples and benchmarks are linted, not tested.
+        return (target,), target if folder == "tests" else ()
+    if parts[:2] == ("src", "bin") and len(parts) > 2:
+        binary = ("--bin", parts[2])
+        return (binary, ALL_TESTS), binary
+
+    # Unit tests live in main.rs and binary-only modules too. Clippy needs --tests for #[cfg(test)].
+    # Manifests and files outside the target folders get the same lint, but no test run.
+    units = ("--lib", "--bins") if (crate_dir / "src/lib.rs").is_file() else ("--bins",)
+    clippy = tuple((flag,) for flag in (*units, *ALL_TESTS))
+    return clippy, units if folder == "src" else ()
 
 
-def crate_of_rust_path(repo_dir, path):
-    # (crate directory, path inside the crate, is a `.rs` file) for a `.rs` file or a `Cargo.toml` inside a crate;
-    # None for any other path or one outside every crate.
-    is_rust_file = path.endswith(".rs")
-    if not (is_rust_file or pathlib.PurePosixPath(path).name == "Cargo.toml"):
-        return None
-
-    crate_dir = nearest_directory_with(repo_dir, path, "Cargo.toml")
-    if crate_dir is None:
-        return None
-
-    return crate_dir, str((repo_dir / path).relative_to(crate_dir)), is_rust_file
-
-
-def example_or_bench_scope(crate_dir, path_in_crate):
-    # `--example <name>` for a file of `examples/<name>.rs` or `examples/<name>/main.rs`, `--bench <name>` likewise
-    # for `benches/`; `--examples` / `--benches` for a helper directory without a main.rs; else None. They add no
-    # cargo test, so only the clippy builder asks.
-    parts = pathlib.PurePosixPath(path_in_crate).with_suffix("").parts
-    if len(parts) < 2:
-        return None
-
-    target_flags = {"examples": ("--example", "--examples"), "benches": ("--bench", "--benches")}.get(parts[0])
-    if target_flags is None:
-        return None
-
-    single_flag, all_flag = target_flags
-    return target_directory_scope(crate_dir, parts, single_flag, all_flag)
-
-
-def cargo_scope_flags(scope):
-    words = iter(words_with_operators(scope) or ())
-    for word in words:
-        yield shlex.join([word, next(words)]) if word in CARGO_NAMED_TARGET_FLAGS else word
+def targets_by_crate(repo_dir, paths):
+    by_crate = {}
+    for path in paths:
+        rust_file = path.endswith(".rs")
+        if not rust_file and pathlib.PurePosixPath(path).name != "Cargo.toml":
+            continue
+        crate = nearest_directory_with(repo_dir, path, "Cargo.toml")
+        if crate is None:
+            continue
+        parts = (repo_dir / path).relative_to(crate).with_suffix("").parts if rust_file else ()
+        lint_targets, test_args = cargo_targets(crate, parts)
+        clippy, tests = by_crate.setdefault(crate, ({}, {}))
+        for target in lint_targets:
+            clippy[target] = None
+        if test_args:
+            tests[test_args] = None
+    return by_crate
 
 
 def scoped_clippy_commands(repo_dir, paths):
-    # One clippy per crate, on the targets the named files belong to, with warnings denied, for a phase whose listed
-    # cargo commands run no clippy. A manifest, or a file outside `src/`, `tests/`, `examples/` and `benches/`,
-    # lints the library and binaries. A scope that is no test, example or bench target also lints `--tests`, since
-    # clippy skips a `#[cfg(test)]` module unless it builds the test targets.
-    scopes_by_crate = {}
-    for path in paths:
-        crate_file = crate_of_rust_path(repo_dir, path)
-        if crate_file is None:
-            continue
-
-        crate_dir, path_in_crate, is_rust_file = crate_file
-        scope = None
-        if is_rust_file:
-            scope = example_or_bench_scope(crate_dir, path_in_crate) or cargo_test_scope(crate_dir, path_in_crate)
-
-        crate_scopes = scopes_by_crate.setdefault(crate_dir, [])
-
-        is_test_target_scope = scope is not None and scope.startswith(TEST_TARGET_FLAGS)
-        clippy_scope = scope or crate_unit_scope(crate_dir)
-        if not is_test_target_scope:
-            clippy_scope += " --tests"
-
-        target_flags = cargo_scope_flags(clippy_scope)
-        crate_scopes += [target_flag for target_flag in target_flags if target_flag not in crate_scopes]
-
-    commands = []
-    for crate_dir, crate_scopes in scopes_by_crate.items():
-        clippy = f"cargo clippy {' '.join(crate_scopes)} -- -D warnings"
-        crate_rel = script_utils.directory_relative_to(repo_dir, crate_dir)
-        commands.append(crate_command(clippy, crate_rel))
-    return commands
+    return cargo_commands(repo_dir, paths, derives_tests=False, targeted=True)
 
 
 def cargo_commands(repo_dir, paths, derives_tests, *, targeted=False):
-    commands_by_crate = {}
-    for path in paths:
-        crate_file = crate_of_rust_path(repo_dir, path)
-        if crate_file is None:
+    # Scoped Clippy runs precede all tests. Otherwise run Clippy and tests together for each crate.
+    scoped = []
+    commands = []
+    for crate, (clippy, tests) in targets_by_crate(repo_dir, paths).items():
+        crate_rel = script_utils.directory_relative_to(repo_dir, crate)
+        manifest = ["--manifest-path", f"{crate_rel}/Cargo.toml"] if crate_rel else []
+        flags = [arg for target in clippy for arg in target] if targeted else ["--all-targets"]
+        lint = shlex.join(["cargo", "clippy", *flags, *manifest, "--", "-D", "warnings"])
+        if targeted:
+            scoped.append(lint)
+        else:
+            commands.append(lint)
+        if not derives_tests:
             continue
-
-        crate_dir, path_in_crate, is_rust_file = crate_file
-        crate_commands = commands_by_crate.setdefault(crate_dir, [] if targeted else [CARGO_CLIPPY])
-        if not is_rust_file or not derives_tests:
-            continue
-
-        scope = cargo_test_scope(crate_dir, path_in_crate)
-        test_command = f"cargo test {scope}" if scope else None
-        if test_command and test_command not in crate_commands:
-            crate_commands.append(test_command)
-
-    commands = scoped_clippy_commands(repo_dir, paths) if targeted else []
-    for crate_dir, crate_commands in commands_by_crate.items():
-        if "cargo test --tests" in crate_commands:
-            crate_commands = ["cargo test --tests"] if targeted else [CARGO_CLIPPY, "cargo test --tests"]
-
-        crate_rel = script_utils.directory_relative_to(repo_dir, crate_dir)
-        commands += [crate_command(command, crate_rel) for command in crate_commands]
-    return commands
+        # When a shared helper selects `--tests`, drop narrower derived test commands for this crate.
+        test_runs = [ALL_TESTS] if ALL_TESTS in tests else tests
+        for args in test_runs:
+            commands.append(shlex.join(["cargo", "test", *args, *manifest]))
+    return scoped + commands
 
 
 def takes_listed_test_command(command, repo_dir):
     # A listed test command the gate can store: `coder_gate.py set` refuses one that runs a whole suite, except the
     # repo's declared quality check, which listed_declared_check adds on its own.
+    listed_django = django_manage.repo_django_invocation(repo_dir, command)
+    if listed_django is not None and not listed_django.test.targeted:
+        return False
     return check_scope.runs_tests(command) and not check_scope.runs_whole_check(command, str(repo_dir))
 
 
@@ -543,13 +411,13 @@ def test_command_families(command):
 
 
 def derive_gate_commands(repo_dir, phase_section, env=None):
-    # The phase's listed test commands that run less than a whole suite are the gate's test commands, verbatim, and no
-    # test command is derived. A listed command equal to the repo's declared quality check is added last, verbatim.
-    # A phase that lists none of those gets the test commands derived from the files it names.
+    # Listed scoped tests suppress derived tests for their runner families; an unknown family suppresses all three.
+    # Listed Django commands may be rewritten to resolve a shell wrapper.
+    # A listed command equal to the repo's declared quality check is added last, verbatim.
     # Listed cargo commands replace the derived ones; when none of them runs clippy, a clippy scoped to the named
     # files' targets runs before them.
     paths = plan_format.named_paths(phase_section, repo_dir)
-    listed = listed_commands(repo_dir, phase_section)
+    listed = plan_format.verification_commands(phase_section, repo_dir)
     return derive_gate_commands_for(repo_dir, paths, listed, env)
 
 
@@ -591,7 +459,9 @@ def derive_gate_commands_for(repo_dir, paths, listed, env=None, *, include_chang
     else:
         commands += scoped_clippy_commands(repo_dir, paths) + listed_cargo
     phase_lists_pytest, listed_runner = check_scope.listed_pytest(listed)
-    listed_django = listed_django_test(listed)
+    read_django = functools.partial(django_manage.repo_django_invocation, repo_dir)
+    django_candidates = map(read_django, listed)
+    listed_django = next(filter(None, django_candidates), None)
     commands += python_commands(
         repo_dir, paths, listed_runner, listed_django, phase_lists_pytest, derives_tests=derives_python_tests, env=env
     )
@@ -639,9 +509,8 @@ def plan_gate_commands(repo_dir, plan, phase, env=None, *, paths=None):
         or (path.endswith(".rs") and "tests" in pathlib.PurePosixPath(path).parts)
     ]
     covered_paths = list(dict.fromkeys([*paths, *tests]))
-    commands = derive_gate_commands_for(
-        repo_dir, covered_paths, listed_commands(repo_dir, phase_section), env, include_changed_tests=True
-    )
+    listed = plan_format.verification_commands(phase_section, repo_dir)
+    commands = derive_gate_commands_for(repo_dir, covered_paths, listed, env, include_changed_tests=True)
     from coder_gate_commands import fill_files
 
     filled = [fill_files(command, str(repo_dir), paths=covered_paths) for command in commands]

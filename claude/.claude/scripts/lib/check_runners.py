@@ -4,8 +4,9 @@ import itertools
 import os
 import pathlib
 import re
+from collections import namedtuple
 
-from command_words import contains_word_run, without_assignments, without_flag_values, word_set
+from command_words import contains_word_run, operand_positions, without_assignments, without_flag_values, word_set
 
 
 def _words(text):
@@ -33,6 +34,31 @@ LEAVES_OUT_FLAGS = {
 # The leave-out flags read for every CHECK_RUN_PREFIXES run but `ruff check`.
 NON_RUFF_LEAVE_OUT_FLAG_SETS = [flags for runner, flags in LEAVES_OUT_FLAGS.items() if runner != "ruff"]
 CHECK_RUN_LEAVES_OUT_FLAGS = set().union(*NON_RUFF_LEAVE_OUT_FLAG_SETS)
+
+
+DjangoInvocation = namedtuple("DjangoInvocation", ["script", "options", "targeted"])
+
+
+def django_invocation(words):
+    """Read one unwrapped Python step. Keep option values, not labels, when retargeting it."""
+    if len(words) < 3 or not PYTHON_PROGRAM.fullmatch(os.path.basename(words[0])):
+        return None
+    if os.path.basename(words[1]) != "manage.py" or words[2] != "test":
+        return None
+
+    args = words[3:]
+    # Bare --parallel defaults to auto before another option; keep the original spelling in the output.
+    scope_args = args.copy()
+    for index, next_word in enumerate(args[1:]):
+        looks_like_option = next_word.startswith("-") and next_word != "-" and not next_word[1:].isdigit()
+        if args[index] == "--parallel" and looks_like_option:
+            scope_args[index] = "--parallel=auto"
+    labels = set(operand_positions(scope_args, MANAGE_TEST_VALUE_OPTIONS.__contains__))
+    options = [word for index, word in enumerate(args) if index not in labels]
+    excludes = any(word.split("=", 1)[0] in LEAVES_OUT_FLAGS["manage.py"] for word in options)
+    return DjangoInvocation(words[1], options, bool(labels) or excludes)
+
+
 PYTEST_MODULE_WORDS = ["-m", "pytest"]
 
 # The command starts of a test or lint run. A simple command that starts with one covers the whole package when no

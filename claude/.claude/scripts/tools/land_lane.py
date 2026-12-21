@@ -51,7 +51,6 @@ sys.path[:0] = [str(TOOLS_DIR.parent / "lib"), str(TOOLS_DIR.parent / "code")]
 import code_wait
 import file_lock
 import github_run
-import issue_claims
 import lane_pr
 import memory_cap_scope
 import script_utils
@@ -366,36 +365,29 @@ def land_once(
     remote,
     base,
     check_pass=None,
-    before_push=None,
     push_guard=None,
     test_source=GITHUB_RUN,
     on_pr_publish=None,
     required_claim=None,
     suite_command=None,
 ):
-    """One pass of steps 0 to 6; the LandedPass. `check_pass(lane, remote_base, vouched, repo)` runs between the merge
-    and the test result and stops the run by raising; an exception other than PushRejectedError goes to the caller.
-    `push_guard`, when given, returns a context manager held across the post-test checks and push; `before_push` runs
-    inside it before the push. `test_source` is GITHUB_RUN or LOCAL_SUITE (see tests_pass)."""
+    """One pass of steps 0 to 6. `check_pass` runs between merge and tests. `push_guard` covers the
+    post-test checks and publication, including `on_pr_publish` before merge confirmation."""
     attempt = LandingAttempt(lane, main, remote, base)
     remote_base = f"{remote}/{base}"
     base_ref = remote_base_ref(remote_base)
     stop_on_unfinished_merge(lane)
     stop_on_dirty_lane(lane)
     state = read_lane_state(lane)
-    repo, pr = attempt.lookup_pr(state)
-    if required_claim and (
-        not pr or pr["state"] != "OPEN" or pr["claim"][0] != required_claim or pr["target"][1] != "native"
-    ):
-        raise LandError(f"expected a protected open PR claimed by {required_claim}; nothing published")
-    attempt.check_main(repo)
-    resumed = attempt.complete(state, pr, "already merged", repo)
-    if resumed is not None:
-        return resumed
+    target = attempt.start(state, required_claim)
+    if isinstance(target, LandedPass):
+        return target
+    repo = target.repo
+    is_pr = isinstance(target, AuthorizedPR)
     land_git(lane, "fetch", remote)
-    checked_base = land_git_text(lane, "rev-parse", base_ref) if pr else None
-    if pr and pr["headRefOid"] == state.head and script_utils.is_ancestor(lane, state.head, base_ref):
-        raise LandError(f"{pr['url']} is still open although its head is on {remote_base}; no base update attempted")
+    checked_base = land_git_text(lane, "rev-parse", base_ref) if is_pr else None
+    if is_pr and target.head == state.head and script_utils.is_ancestor(lane, state.head, base_ref):
+        raise LandError(f"{target.url} is still open although its head is on {remote_base}; no base update attempted")
 
     pre_merge_head = land_git_text(lane, "rev-parse", "HEAD")
     attempt.check_main(repo, pre_merge_head, base_ref)
@@ -410,30 +402,21 @@ def land_once(
         if merge_phrase == "merged":
             land_git(lane, "reset", "--hard", pre_merge_head)
         raise
-    if pr and test_source == LOCAL_SUITE and not pr["claim"][1]:
-        raise LandError(f"{pr['url']} needs exact-commit GitHub CI; local tests are only for claimed hotfixes")
+    if is_pr and test_source == LOCAL_SUITE and not target.hotfix:
+        raise LandError(f"{target.url} needs exact-commit GitHub CI; local tests are only for claimed hotfixes")
     test_phrase = tests_pass(lane, remote, remote_base, vouched, test_source, suite_command=suite_command)
     outcome = f"{merge_phrase}, {test_phrase}"
     guard = push_guard() if push_guard is not None else contextlib.nullcontext()
     with guard:
-        if before_push is not None:
-            before_push()
         attempt.check_main(repo, vouched.head)
         stop_if_lane_moved(lane, vouched)
-        if pr:
-            pr = attempt.prepare_pr(vouched, pr, test_source)
+        if is_pr:
+            pr = attempt.prepare_pr(vouched, target, test_source)
             attempt.check_main(repo, vouched.head)
             stop_if_lane_moved(lane, vouched)
             return attempt.publish(checked_base, vouched, pr, outcome, on_pr_publish)
         push_lane(lane, remote, base, vouched.head)
     return LandedPass(outcome=outcome, commit=vouched.head)
-
-
-def resume_pr_landing(lane, main, remote, base, state):
-    attempt = LandingAttempt(lane, main, remote, base)
-    repo, pr = attempt.lookup_pr(state)
-    attempt.check_main(repo)
-    return attempt.complete(state, pr, "already merged", repo)
 
 
 def poll_attempts():
@@ -450,6 +433,16 @@ def poll_attempts():
         yield attempt
 
 
+class AuthorizedPR(NamedTuple):
+    repo: str
+    url: str
+    head: str
+    issue: str
+    hotfix: bool
+    claim_id: str
+    policy: str
+
+
 class LandingAttempt(NamedTuple):
     """The inputs that stay fixed through one landing pass. Each pass reads the lane, PR, base and claim again:
     nothing observed in one pass is kept for the next."""
@@ -459,39 +452,39 @@ class LandingAttempt(NamedTuple):
     remote: str
     base: str
 
-    def read_pr(self, state):
-        """Read the remote-bound PR without authorizing publication."""
-        repo, pr = lane_pr.landing_pr(self.lane, self.remote, self.base, state.branch, state.head)
-        if pr:
-            url = pr["url"]
-            if not issue_claims.PULL_REQUEST_LINE.fullmatch(f"{issue_claims.PULL_REQUEST_LABEL} {url}"):
-                raise lane_pr.LanePRError(f"GitHub returned {url!r}, which is not a pull request URL")
-            lane_pr.require_pr_in_repo(url, repo)
-        return repo, pr
+    def start(self, state, required_claim=None) -> lane_pr.LocalRemote | AuthorizedPR | LandedPass:
+        """Resume cleanup only on a matching merged head and with no required rollback claim."""
+        target = self.lookup_pr(state)
+        if required_claim and (
+            not isinstance(target, AuthorizedPR) or target.issue != required_claim or target.policy != "native"
+        ):
+            raise LandError(f"expected a protected open PR claimed by {required_claim}; nothing published")
+        self.check_main(target.repo)
+        if isinstance(target, lane_pr.MergedPR):
+            return self.complete(state, target, "already merged", target.commit)
+        return target
 
-    def lookup_pr(self, state):
+    def read_pr(self, state):
+        return lane_pr.landing_pr(self.lane, self.remote, self.base, state.branch, state.head)
+
+    def lookup_pr(self, state) -> lane_pr.LocalRemote | lane_pr.MergedPR | AuthorizedPR:
         try:
-            repo, pr = self.read_pr(state)
-            self.check_target(repo, pr)
+            pr = self.read_pr(state)
+            if isinstance(pr, lane_pr.MissingPR):
+                raise LandError("GitHub landing requires its regular issue PR; no base update attempted")
+            if not isinstance(pr, lane_pr.OpenPR):
+                return pr
+            if lane_pr.github_default_branch(self.lane, pr.repo) != self.base:
+                raise LandError(f"{pr.url} must target the GitHub default branch")
+            claim = lane_pr.active_pr_claim(self.lane, pr)
+            if not claim:
+                raise LandError(f"{pr.url} must be recorded by an open issue's claim before landing")
+            policy = lane_pr.landing_policy(self.lane, pr.repo, self.base)
+            return AuthorizedPR(pr.repo, pr.url, pr.head, *claim, policy)
         except lane_pr.RemoteLookupError as error:
             raise GitStepError(str(error)) from error
         except (lane_pr.LanePRError, github_run.GithubRunError) as error:
             raise LandError(str(error)) from error
-        return repo, pr
-
-    def check_target(self, repo, pr):
-        if not repo:
-            return
-        if not pr:
-            raise LandError("GitHub landing requires its regular issue PR; no base update attempted")
-        if pr["state"] == "MERGED":
-            return
-        if lane_pr.github_default_branch(self.lane, repo) != self.base:
-            raise LandError(f"{pr['url']} must target the GitHub default branch")
-        pr["claim"] = lane_pr.active_pr_claim(self.lane, pr)
-        if not pr["claim"]:
-            raise LandError(f"{pr['url']} must be recorded by an open issue's claim before landing")
-        pr["target"] = (repo, lane_pr.landing_policy(self.lane, repo, self.base))
 
     def check_main(self, repo, *incoming):
         """Check the shared checkout, using only a verified PR's repository for exceptions."""
@@ -500,30 +493,26 @@ class LandingAttempt(NamedTuple):
         if incoming and repo_key != EVALS_REPO:
             preflight(self.main, *incoming)
 
-    def complete(self, state, pr, outcome, repo):
-        if not pr or pr["state"] != "MERGED":
-            return None
-        if pr["headRefOid"] != state.head:
-            raise LandError(f"{pr['url']} is merged but does not match the checked-out lane head")
+    def complete(self, state, pr: lane_pr.MergedPR, outcome, commit):
         cleanup = lane_pr.cleanup_branch(self.lane, self.remote, state.branch, state.head)
-        commit = (pr.get("mergeCommit") or {}).get("oid", state.head)
-        return LandedPass(f"{outcome}; {cleanup}", commit, pr["url"], repo)
+        return LandedPass(f"{outcome}; {cleanup}", commit, pr.url, pr.repo)
 
-    def confirm_merged(self, state, published_pr, outcome):
-        url = published_pr["url"]
-        expected_repo, _policy = published_pr["target"]
+    def confirm_merged(self, state, expected: AuthorizedPR) -> lane_pr.MergedPR:
         published = f"published tested {state.head[:12]} to {self.remote}/{self.base}"
         for _poll in poll_attempts():
             try:
-                repo, pr = self.read_pr(state)
+                pr = self.read_pr(state)
             except (lane_pr.LanePRError, github_run.GithubRunError) as error:
-                raise LandError(f"{published}; cannot confirm {url}: {error}") from error
-            same_pr = repo and repo.casefold() == expected_repo.casefold() and pr and pr["url"] == url
-            if same_pr and pr["state"] == "MERGED" and pr["headRefOid"] == state.head:
-                return self.complete(state, pr, outcome, repo)
-        raise LandError(f"{published}; {url} not yet confirmed merged")
+                raise LandError(f"{published}; cannot confirm {expected.url}: {error}") from error
+            if (
+                isinstance(pr, lane_pr.MergedPR)
+                and pr.url == expected.url
+                and pr.repo.casefold() == expected.repo.casefold()
+            ):
+                return pr
+        raise LandError(f"{published}; {expected.url} not yet confirmed merged")
 
-    def prepare_pr(self, state, expected, test_source):
+    def prepare_pr(self, state, expected: AuthorizedPR, test_source):
         """Push the tested head for a local-suite landing, then confirm the PR still matches `expected` and reflects
         `state.head`, polling briefly while GitHub still reports the pre-push head from `expected`."""
         if test_source == LOCAL_SUITE:
@@ -531,21 +520,14 @@ class LandingAttempt(NamedTuple):
                 github_run.push_lane_branch(self.lane, self.remote, state.branch, state.head)
             except github_run.GithubRunError as error:
                 raise LandError(str(error)) from error
-        url = expected["url"]
+        tested = expected._replace(head=state.head)
         for _poll in poll_attempts():
-            _, pr = self.lookup_pr(state)
-            same_open_pr = (
-                pr
-                and pr["url"] == url
-                and pr["state"] == "OPEN"
-                and pr["claim"] == expected["claim"]
-                and pr["target"] == expected["target"]
-            )
-            if same_open_pr and pr["headRefOid"] == state.head:
+            pr = self.lookup_pr(state)
+            if pr == tested:
                 return pr
-            if not (same_open_pr and pr["headRefOid"] == expected["headRefOid"]):
+            if pr != expected:
                 break
-        raise LandError(f"{url} changed since testing started; no base update attempted")
+        raise LandError(f"{expected.url} changed since testing started; no base update attempted")
 
     def stop_on_base_change(self, checked_base):
         ref = f"refs/heads/{self.base}"
@@ -555,20 +537,19 @@ class LandingAttempt(NamedTuple):
 
     def publish(self, checked_base, state, pr, outcome, on_pr_publish):
         self.stop_on_base_change(checked_base)
-        repo, policy = pr["target"]
-        commit = state.head
-        if policy == "indirect":
+        if pr.policy == "indirect":
             push_lane(self.lane, self.remote, self.base, state.head)
+            commit = state.head
         else:
             try:
-                commit = lane_pr.merge_tested_pr(self.lane, repo, pr["url"], state.head, self.base)
+                commit = lane_pr.merge_tested_pr(self.lane, pr.repo, pr.url, state.head, self.base)
             except (lane_pr.LanePRError, github_run.GithubRunError) as error:
                 self.stop_on_base_change(checked_base)
-                raise LandError(f"{pr['url']} could not merge through GitHub: {error}") from error
+                raise LandError(f"{pr.url} could not merge through GitHub: {error}") from error
         if on_pr_publish is not None:
             on_pr_publish(commit)
-        landed = self.confirm_merged(state, pr, outcome)
-        return landed._replace(commit=commit)
+        merged = self.confirm_merged(state, pr)
+        return self.complete(state, merged, outcome, commit)
 
 
 def landing_summary(landed, remote, base):
@@ -610,7 +591,6 @@ def land(
     remote,
     base,
     check_pass=None,
-    before_push=None,
     push_guard=None,
     test_source=GITHUB_RUN,
     on_pr_publish=None,
@@ -627,7 +607,6 @@ def land(
                     remote,
                     base,
                     check_pass,
-                    before_push=before_push,
                     push_guard=push_guard,
                     test_source=test_source,
                     on_pr_publish=on_pr_publish,

@@ -361,11 +361,11 @@ def record_resume_or_exit(run_folder, repo):
         )
 
 
-def derived_name_match(reports_to):
+def derived_name_match(rows, reports_to):
     """The live registry row whose derived name may be the ListAgents name `reports_to`: a row with nameSource
     `derived` whose cwd folder name plus a dash and two hex characters is `reports_to` (the registry stores another
     suffix than ListAgents shows). None when no row fits."""
-    for row in session_registry.live_session_rows():
+    for row in rows:
         cwd = row.get("cwd")
         if row.get("nameSource") != "derived" or not isinstance(cwd, str) or not cwd:
             continue
@@ -385,20 +385,19 @@ def report_to_refusal(repo):
         return None
     if lane is None or not lane["reports_to"]:
         return None
-    rows = session_registry.live_session_rows()
-    if lane["reports_to"] in session_registry.live_names(rows):
+    registry = session_registry.LiveRegistry.load()
+    reports_to = lane["reports_to"]
+    if reports_to in session_registry.live_names(registry.rows):
         return None
-    if derived_name_match(lane["reports_to"]) is not None:
+    if derived_name_match(registry.rows, reports_to) is not None:
         print(
-            f"phase_start: report-to session {lane['reports_to']} matches a live auto-named session, so it is "
-            "taken as live",
+            f"phase_start: report-to session {reports_to} matches a live auto-named session, so it is taken as live",
             file=sys.stderr,
         )
         return None
-    reports_to = lane["reports_to"]
     own_session_id = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     orchestrator_id = lane.get("orchestrator")
-    renamed_to = session_registry.live_owner_label(orchestrator_id) if orchestrator_id else None
+    renamed_to = registry.owner_label(orchestrator_id) if orchestrator_id else None
     if renamed_to is None:
         what_happened = f"has ended (it was named {reports_to})"
         target = "<session name or id>"
@@ -406,18 +405,12 @@ def report_to_refusal(repo):
         what_happened = f"was renamed {reports_to} -> {renamed_to}"
         target = orchestrator_id
 
-    live_labels = {}
-    other_labels = []
-    for row in session_registry.identified_session_rows():
-        label = session_registry.holder_label(row)
-        if row["sessionId"] == own_session_id:
-            live_labels[row["sessionId"]] = f"{label} (this lane's own session)"
-            continue
-        live_labels[row["sessionId"]] = label
-        other_labels.append(label)
+    live_labels = {row["sessionId"]: session_registry.holder_label(row) for row in registry.identified_rows()}
+    if own_session_id in live_labels:
+        live_labels[own_session_id] += " (this lane's own session)"
     listed = ", ".join(sorted(live_labels.values())) or "none"
 
-    if not other_labels:
+    if not live_labels.keys() - {own_session_id}:
         next_step = "No live session other than this lane exists: start or resume the orchestrating session first."
     else:
         next_step = (
@@ -580,15 +573,28 @@ def _record_with_meta(base_record, run_id, launch_stamp, plan_path):
     return built
 
 
-def _write_phase_binding(run_folder, phase_args, base):
+def _write_phase_binding(run_folder, phase_args, base, *, run_id=None, preserve_matching=False):
     phase_file = run_folder / "phase.json"
-    phase_file.unlink(missing_ok=True)
     (run_folder / "after-coder.json").unlink(missing_ok=True)
     if not phase_args:
+        phase_file.unlink(missing_ok=True)
         return
     plan, phase = phase_args
     resolved_plan = str(pathlib.Path(plan).resolve())
-    script_utils.write_json_atomically(phase_file, {"plan": resolved_plan, "phase": phase, "base": base})
+    if preserve_matching and phase_file.is_file():
+        existing = script_utils.read_json_object(phase_file)
+        if (
+            existing.get("plan") == resolved_plan
+            and existing.get("phase") == phase
+            and existing.get("base") == base
+            and existing.get("run_id") in (None, run_id)
+        ):
+            return
+    phase_file.unlink(missing_ok=True)
+    binding = {"plan": resolved_plan, "phase": phase, "base": base}
+    if run_id is not None:
+        binding["run_id"] = run_id
+    script_utils.write_json_atomically(phase_file, binding)
 
 
 def _resolve_note(args, launch_note):
@@ -679,7 +685,8 @@ def main():
         script_utils.move_aside(run_folder, code_run_names.RULINGS_FILE, code_run_names.PREVIOUS_RULINGS_FILE, CALLER)
     if is_resume:
         record_resume_or_exit(run_folder, repo)
-    _write_phase_binding(run_folder, args.phase, base)
+    same_run_resume = is_resume and kept_id is not None and snapshot is prior
+    _write_phase_binding(run_folder, args.phase, base, run_id=run_id, preserve_matching=same_run_resume)
     script_utils.write_text_atomically(run_folder / code_run_names.PHASE_BASE_FILE, base + "\n")
     raw_note = _resolve_note(args, launch_note)
     save_run_note(run_folder, raw_note, is_new_run, run_id)

@@ -771,8 +771,10 @@ class CommentBloatGateTest(unittest.TestCase):
     def test_a_crash_is_reported_on_stderr_with_the_gate_name_and_the_edit_goes_on(self):
         gate = load_gate()
         captured = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+        empty_stdin = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
         with (
             mock.patch.object(gate, "check", side_effect=ValueError("boom")),
+            mock.patch.object(sys, "stdin", empty_stdin),
             mock.patch.object(sys, "stderr", captured),
         ):
             code = gate.main()

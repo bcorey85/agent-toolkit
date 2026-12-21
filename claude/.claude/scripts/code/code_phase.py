@@ -115,10 +115,10 @@ def run_script(name, args, repo):
     return script_utils.run_process(command, repo)
 
 
-def print_output(result):
+def print_output(result, *, emit=print):
     for text in (result.stdout, result.stderr):
         if text.strip():
-            print(text.rstrip())
+            emit(text.rstrip())
 
 
 def stop_on_failure(name, result):
@@ -281,8 +281,12 @@ def stop_reasons(result):
     return reasons
 
 
-def route_result(result, result_file):
-    """Print the review result's digest; return whether the phase may end. A STOP line ends a digest that stops."""
+def route_result(repo, folder):
+    result = code_wait.completed_review(repo, folder)
+    if result is None:
+        print("STOP: the review driver left no result; the log lines above say why.")
+        return 1
+    result_file = folder / code_wait.REVIEW_RESULT_FILE
     print(
         f"Review result: {result_file} (action {result.get('action')}, reason {result.get('reason')}, "
         f"round {result.get('round')}, credit {result.get('credit')})"
@@ -290,18 +294,21 @@ def route_result(result, result_file):
     if result.get("action") == review_core.ASK:
         print_findings(result, ("asks",), with_detail=True)
         print("STOP: the review asks the user to rule; put each ask in stop.md.")
-        return False
+        return 0
     print_findings(result, LISTED_FINDINGS)
     reasons = stop_reasons(result)
     if reasons:
         print_findings(result, ("open",), with_detail=True)
         print(f"STOP: the phase does not end: {'; '.join(reasons)}.")
-        return False
-    return True
+        return 0
+    return STAGE_PHASE_END
 
 
-def save_progress(folder, progress):
+def save_progress(folder, progress, saved):
+    if progress == saved:
+        return saved
     script_utils.write_json_atomically(folder / PROGRESS_FILE, progress)
+    return progress.copy()
 
 
 def print_ticked(phase_record):
@@ -311,7 +318,7 @@ def print_ticked(phase_record):
     print(f"TICKED: Phase {phase_record['phase']}")
 
 
-def end_phase(repo, phase_record, agent_id, progress):
+def end_phase(repo, phase_record, agent_id):
     change_file = run_script("phase_change_file.py", [], repo)
     if change_file.code == 1:
         print_output(change_file)
@@ -326,20 +333,15 @@ def end_phase(repo, phase_record, agent_id, progress):
         if stop_on_failure("plan_edit.py tick", tick):
             return 1
         print_output(tick)
-    progress["stage"] = STAGE_TICKED
-    folder = run_folder(repo)
-    save_progress(folder, progress)
-    print_ticked(phase_record)
-    return 0
+    return STAGE_TICKED
 
 
 def wait_coder(agent_id, progress, deadline):
-    """Whether the coder's stage is done. Prints its report, or the still-working line."""
     seconds = max(deadline - time.monotonic(), 0)
     outcome = code_wait.agent_report(agent_id, seconds, wait_command=after_coder_command(agent_id))
     if outcome is None:
         print(f"{STILL_WORKING} Run `{after_coder_command(agent_id)}` again.")
-        return False
+        return 0
     for line in outcome.lines:
         print(line)
     if outcome.impact == code_wait.IMPACT_NO_REPORT:
@@ -347,15 +349,14 @@ def wait_coder(agent_id, progress, deadline):
             f"NEXT: read the transcript, SendMessage agent {agent_id} for its report, then run "
             f"`{after_coder_command(agent_id)}` again."
         )
-        return False
+        return 0
     if outcome.impact == code_wait.IMPACT_REFUSED:
-        return False
+        return 0
     if outcome.impact == code_wait.IMPACT_STOP:
         print("STOP: the coder's plan impact is not in the fixed form after one ask.")
-        return False
+        return 0
     progress["questions"] = coder_report.open_questions(outcome.report)
-    progress["stage"] = STAGE_QUESTIONS
-    return True
+    return STAGE_QUESTIONS
 
 
 def question_for_user(question, why):
@@ -450,22 +451,19 @@ def question_for_user_line(ruling):
     return f"- {ruling['question']} ({ruling['answer']})"
 
 
-def settle_coder_questions(repo, agent_id, progress, phase_record, folder, deadline):
-    """Whether the coder's open questions are settled and the gate may run. Rules each question no earlier report
-    of this coder asked, saves the rulings and prints them; sends the coder back when a settled answer calls for
-    an edit."""
+def settle_coder_questions(repo, agent_id, progress, phase_record, folder, deadline, pending_output):
+    """Rule new questions only; edits pause before the gate so the caller can send answers to the coder."""
     questions = unruled_questions(folder, agent_id, progress.get("questions", []))
     if not questions:
         progress.pop("questions", None)
-        progress["stage"] = STAGE_GATE
-        return True
+        return STAGE_GATE
     seconds_left = deadline - time.monotonic()
     if seconds_left < GATE_MIN_SECONDS:
         print(
             f"NEXT: run `{after_coder_command(agent_id)}` again: it settles the coder's open questions, then runs "
             "the coder gate and the review."
         )
-        return False
+        return 0
     plan = None if phase_record["plan"] == NO_PLAN else phase_record["plan"]
     model = model_for_role("coder", {"agents_dir": AGENTS_DIR})
     try:
@@ -477,53 +475,38 @@ def settle_coder_questions(repo, agent_id, progress, phase_record, folder, deadl
             progress["ruler_tries"] = tries
             print(f"The ruler failed ({error_text}).")
             print(f"NEXT: run `{after_coder_command(agent_id)}` again to retry it.")
-            return False
+            return 0
         rulings = questions_for_user(questions, error_text)
     progress.pop("questions")
     progress.pop("ruler_tries", None)
     save_question_rulings(folder, agent_id, rulings)
-    for line in question_ruling_lines(rulings):
-        print(line)
+    lines = question_ruling_lines(rulings)
     if any(ruling["needs_edit"] for ruling in rulings):
-        progress["stage"] = STAGE_CODER
-        print(
-            f"NEXT: SendMessage agent {agent_id} each settled answer above that calls for an edit, and ask it to "
-            f"make the edit and report again, then run `{after_coder_command(agent_id)}` again."
-        )
-        return False
-    progress["stage"] = STAGE_GATE
-    return True
+        pending_output.extend(lines)
+        return STAGE_CODER
+    for line in lines:
+        print(line)
+    return STAGE_GATE
 
 
-def finish_coder_gate(repo, agent_id, progress):
+def finish_coder_gate(repo, agent_id, deadline, pending_output):
+    if deadline - time.monotonic() < GATE_MIN_SECONDS:
+        print(f"NEXT: run `{after_coder_command(agent_id)}` again: it runs the coder gate and the review.")
+        return 0
     finish = run_script("coder_gate.py", ["finish"], repo)
-    print_output(finish)
     if finish.code != 0:
-        progress["stage"] = STAGE_CODER
-        print(
-            f"NEXT: SendMessage agent {agent_id} the gate output above, then run "
-            f"`{after_coder_command(agent_id)}` again."
-        )
-        return False
-    progress["stage"] = STAGE_REVIEW
-    return True
+        print_output(finish, emit=pending_output.append)
+        return STAGE_CODER
+    print_output(finish)
+    return STAGE_REVIEW
 
 
-def wait_on_review(repo, progress, phase_record, folder):
-    """Whether the review driver has ended. Starts it on the first call of this stage."""
-    started = None
-    if not progress.get("review_started"):
-        flags = review_flags(folder, phase_record, progress["flags"])
-        started = code_wait.start_or_join_review(repo, flags)
-        progress["review_started"] = True
-        save_progress(folder, progress)
-        print(REVIEW_RUNS_LINE, flush=True)
+def wait_on_review(repo, agent_id, started):
     code_wait.record_result_folder(repo)
-
     if not code_wait.wait_for_driver(repo, started, REVIEW_WAIT_SECONDS):
-        return False
-    progress["stage"] = STAGE_RESULT
-    return True
+        print(f"{STILL_WORKING} The review runs. Run `{after_coder_command(agent_id)}` again.")
+        return 0
+    return STAGE_RESULT
 
 
 def after_coder_arguments(words):
@@ -569,56 +552,61 @@ def after_coder(repo, words):
     if phase_record is None:
         raise UsageError(f"no {folder / PHASE_FILE}: run `code_phase.py {PHASE_START_VERB}` first")
     saved = read_json(folder / PROGRESS_FILE)
-    progress = current_progress(saved, agent_id, extra_flags)
+    progress = current_progress(saved, agent_id, extra_flags).copy()
     # Printed first as well: the transcript keeps only the head of a large result.
     if progress.get("review_started"):
         print(REVIEW_RUNS_LINE, flush=True)
-    if progress["stage"] == STAGE_TICKED:
-        print_ticked(phase_record)
-        return 0
+    return advance(repo, progress, saved, phase_record, folder)
 
+
+def advance(repo, progress, saved, phase_record, folder):
+    """Each step returns the next stage, or an exit code to pause at this one."""
+    agent_id = progress["agent_id"]
     deadline = time.monotonic() + code_wait.WAIT_SECONDS
+    pending_output: list[str] = []
     try:
-        return advance(repo, agent_id, progress, phase_record, folder, deadline)
+        while (stage := progress["stage"]) != STAGE_TICKED:
+            if stage == STAGE_CODER:
+                following = wait_coder(agent_id, progress, deadline)
+            elif stage == STAGE_QUESTIONS:
+                following = settle_coder_questions(
+                    repo, agent_id, progress, phase_record, folder, deadline, pending_output
+                )
+            elif stage == STAGE_GATE:
+                following = finish_coder_gate(repo, agent_id, deadline, pending_output)
+            elif stage == STAGE_REVIEW:
+                started = None
+                if not progress.get("review_started"):
+                    flags = review_flags(folder, phase_record, progress["flags"])
+                    started = code_wait.start_or_join_review(repo, flags)
+                    progress["review_started"] = True
+                    saved = save_progress(folder, progress, saved)  # A killed wait must not launch another driver.
+                    print(REVIEW_RUNS_LINE, flush=True)
+                following = wait_on_review(repo, agent_id, started)
+            elif stage == STAGE_RESULT:
+                following = route_result(repo, folder)
+            else:
+                following = end_phase(repo, phase_record, agent_id)
+            if isinstance(following, int):
+                return following
+            progress["stage"] = following
+            saved = save_progress(folder, progress, saved)
+            if following == STAGE_CODER:
+                instruction = (
+                    "each settled answer above that calls for an edit, and ask it to make the edit and report again"
+                    if stage == STAGE_QUESTIONS
+                    else "the gate output above"
+                )
+                next_line = (
+                    f"NEXT: SendMessage agent {agent_id} {instruction}, "
+                    f"then run `{after_coder_command(agent_id)}` again."
+                )
+                print(*pending_output, next_line, sep="\n")
+                return 0
     finally:
-        save_progress(folder, progress)
-
-
-def coder_stages(repo, agent_id, progress, phase_record, folder, deadline):
-    """Whether the coder, question and gate stages are done, so the review may run."""
-    if progress["stage"] == STAGE_CODER:
-        if not wait_coder(agent_id, progress, deadline):
-            return False
-        save_progress(folder, progress)
-    if progress["stage"] == STAGE_QUESTIONS:
-        if not settle_coder_questions(repo, agent_id, progress, phase_record, folder, deadline):
-            return False
-        save_progress(folder, progress)
-    if progress["stage"] == STAGE_GATE:
-        if deadline - time.monotonic() < GATE_MIN_SECONDS:
-            print(f"NEXT: run `{after_coder_command(agent_id)}` again: it runs the coder gate and the review.")
-            return False
-        if not finish_coder_gate(repo, agent_id, progress):
-            return False
-        save_progress(folder, progress)
-    return True
-
-
-def advance(repo, agent_id, progress, phase_record, folder, deadline):
-    if not coder_stages(repo, agent_id, progress, phase_record, folder, deadline):
-        return 0
-    if progress["stage"] == STAGE_REVIEW and not wait_on_review(repo, progress, phase_record, folder):
-        print(f"{STILL_WORKING} The review runs. Run `{after_coder_command(agent_id)}` again.")
-        return 0
-    if progress["stage"] == STAGE_RESULT:
-        result = code_wait.completed_review(repo, folder)
-        if result is None:
-            print("STOP: the review driver left no result; the log lines above say why.")
-            return 1
-        if not route_result(result, folder / code_wait.REVIEW_RESULT_FILE):
-            return 0
-        progress["stage"] = STAGE_PHASE_END
-    return end_phase(repo, phase_record, agent_id, progress)
+        save_progress(folder, progress, saved)
+    print_ticked(phase_record)
+    return 0
 
 
 def run(argv):

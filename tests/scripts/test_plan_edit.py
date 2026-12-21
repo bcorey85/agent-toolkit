@@ -15,7 +15,9 @@ CODE_RELAY = CODE_DIR / "code_relay.py"
 sys.path.insert(0, str(CODE_DIR.parent / "lib"))
 sys.path.insert(0, str(CODE_DIR.parent / "review"))
 import base_failure_run  # noqa: E402
+import ci_run  # noqa: E402
 import full_check_base  # noqa: E402
+import full_check_receipt  # noqa: E402
 import review_credit  # noqa: E402
 
 GIT_ENV = {
@@ -338,6 +340,120 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
         self.assertEqual(tick.returncode, 0, tick.stdout + tick.stderr)
         self.assertFalse((self.root / ".git/full-check/receipts.jsonl").exists())
+
+    def test_record_phase_resolves_short_base_sha(self):
+        plan = self.root / "spec.md"
+        plan.write_text(SAMPLE_PLAN)
+        base = self._start_phase(plan)
+        (self.root / "app.py").write_text("value = 1\n")
+        log = self.root / ".git/targeted.log"
+        log.write_text("")
+        run_id = full_check_receipt.start_targeted_evidence(self.root, base, str(plan), "1")
+        tree = full_check_receipt.current_tree(self.root, log)
+        full_check_receipt.write_targeted_evidence(self.root, run_id, log, tree, base, str(plan), "1", True)
+        bad = self._run(
+            CODE_DIR.parent / "review/loop_credit.py",
+            "record-phase",
+            str(self.root),
+            "--base",
+            "deadbeefdeadbeef",
+            "--plan",
+            str(plan),
+            "--phase",
+            "1",
+            "--reason",
+            "no_actionable_findings",
+        )
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn("unresolvable --base", bad.stdout)
+        marked = self._run(
+            CODE_DIR.parent / "review/loop_credit.py",
+            "record-phase",
+            str(self.root),
+            "--base",
+            base[:8],
+            "--plan",
+            str(plan),
+            "--phase",
+            "1",
+            "--reason",
+            "no_actionable_findings",
+        )
+        self.assertEqual(marked.returncode, 0, marked.stdout + marked.stderr)
+        self.assertEqual(json.loads(marked.stdout), {"phase_review": "recorded"})
+
+    def test_deferred_targeted_evidence_requires_green_ci_and_unchanged_tree(self):
+        plan = self.root / "spec.md"
+        plan.write_text(SAMPLE_PLAN)
+        base = self._start_phase(plan)
+        (self.root / "app.py").write_text("value = 1\n")
+        log = self.root / ".git/targeted.log"
+        log.write_text("")
+        run_id = full_check_receipt.start_targeted_evidence(self.root, base, str(plan), "1")
+        tree = full_check_receipt.current_tree(self.root, log)
+        full_check_receipt.write_targeted_evidence(
+            self.root, run_id, log, tree, base, str(plan), "1", False, deferred_to_ci=True
+        )
+        started = (self.root / ".git/code-phase/phase.json").stat().st_mtime
+
+        with mock.patch.object(ci_run, "head_tree_runs_reason", return_value="no GitHub run covers HEAD"):
+            self.assertFalse(full_check_receipt.record_phase_completion(self.root, str(plan), "1", base))
+            self.assertFalse(full_check_receipt.phase_review_completed(self.root, plan.resolve(), "1", base, started))
+
+        with mock.patch.object(ci_run, "head_tree_runs_reason", return_value=""):
+            self.assertTrue(full_check_receipt.record_phase_completion(self.root, str(plan), "1", base))
+            self.assertTrue(full_check_receipt.phase_review_completed(self.root, plan.resolve(), "1", base, started))
+            (self.root / "app.py").write_text("value = 2\n")
+            self.assertFalse(full_check_receipt.phase_review_completed(self.root, plan.resolve(), "1", base, started))
+
+    def test_unchanged_resume_preserves_phase_binding_mtime_so_pre_stop_credit_can_tick(self):
+        plan = self.root / "spec.md"
+        plan.write_text(SAMPLE_PLAN)
+        base = self._start_phase(plan)
+        (self.root / "app.py").write_text("value = 1\n")
+        tests = self.root / "tests"
+        (tests / "scripts").mkdir(parents=True)
+        (tests / "scripts/test_app.py").touch()
+        (tests / "parallel_tests.py").write_text("print('1 tests in 1 files, 0 failed')\n")
+        checked = self._run(
+            CODE_DIR.parent / "review/full_check.py",
+            str(self.root),
+            "--targeted",
+            "--base",
+            base,
+            "--plan",
+            str(plan),
+            "--phase",
+            "1",
+            "--log",
+            str(self.root / ".git/targeted.log"),
+        )
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+        marked = self._run(
+            CODE_DIR.parent / "review/loop_credit.py",
+            "record-phase",
+            str(self.root),
+            "--base",
+            base,
+            "--plan",
+            str(plan),
+            "--phase",
+            "1",
+            "--reason",
+            "no_actionable_findings",
+        )
+        self.assertEqual(marked.returncode, 0, marked.stdout + marked.stderr)
+
+        phase_file = self.root / ".git/code-phase/phase.json"
+        earlier = phase_file.stat().st_mtime - 60
+        os.utime(phase_file, (earlier, earlier))
+        resumed = self._run(CODE_DIR / "phase_start.py", "--resume", "--phase", str(plan), "1")
+        self.assertEqual(resumed.returncode, 0, resumed.stderr)
+        self.assertEqual(phase_file.stat().st_mtime, earlier)
+
+        tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
+        self.assertEqual(tick.returncode, 0, tick.stdout + tick.stderr)
+        self.assertIn("- [x] Phase 1: Core setup", plan.read_text())
 
     def test_tick_accepts_phase_whose_only_test_failure_already_fails_on_base(self):
         plan = self.root / "spec.md"
