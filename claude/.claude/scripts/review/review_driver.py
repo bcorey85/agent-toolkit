@@ -598,21 +598,21 @@ def parse_args(argv):
 
 
 def record_phase_result(payload, repo, target, base):
-    """Mark the completion only after a clean scoped review; never write publication credit here."""
+    """Block a clean scoped review with no targeted-check evidence on the current tree; never write credit."""
     if target.scope != review_row_vocab.SCOPE_PHASE or payload.get("reason") not in CREDITED_REASONS:
         return
     plan, phase = target.plan, target.phase
     if not plan or not phase:
         return
+    if not target.already_checked and (payload.get("blocker") or payload.get("open")):
+        return
+    evidence = full_check_receipt.current_phase_evidence(repo, (pathlib.Path(repo) / plan).resolve(), phase, base)
+    if evidence:
+        return
     if target.already_checked:
-        current = full_check_receipt.phase_review_completed(repo, (pathlib.Path(repo) / plan).resolve(), phase, base, 0)
-        if not current:
-            payload["blocker"] = "the previous phase review no longer covers the targeted check; review again"
+        payload["blocker"] = "the previous phase review no longer covers the targeted check; review again"
         return
-    if payload.get("blocker") or payload.get("open"):
-        return
-    if not full_check_receipt.record_phase_completion(repo, plan, phase, base):
-        payload["blocker"] = "phase review has no current targeted check evidence"
+    payload["blocker"] = "phase review has no current targeted check evidence"
 
 
 class ReviewTarget(NamedTuple):
