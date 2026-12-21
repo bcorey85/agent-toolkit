@@ -1,11 +1,13 @@
-"""The environment variables a repo's gate commands need: the plans' `NAME=value` words and the ones a personal
-per-repo file lists. `repo_check_env` owns the environment a repo's check commands run in: those variables, then
+"""The environment variables a repo's gate commands need: the plans' `NAME=value` words, the ones a personal
+per-repo file lists, and the leading `NAME=value` words of the declared quality check's `&&` steps (lowest
+precedence). `repo_check_env` owns the environment a repo's check commands run in: those variables, then
 `check_env` (the pyenv pin and pnpm PATH).
 The linters of lib/format_files.py run in the caller's own environment.
 
 The personal file is `~/.claude/gate-env.json` (the file `CLAUDE_GATE_ENV_FILE` names instead, when set), shaped
 {"<repo name>": ["NAME=value", ...]}. It lives in the home folder, so a company repo gets no toolkit file. Plan text is
-read through plan_format; this module reads and checks the personal file and merges it under the plans' assignments.
+read through plan_format; this module reads and checks the personal file and merges it under the plans' assignments,
+over the declared check's.
 """
 
 import json
@@ -142,8 +144,9 @@ def check_env(repo, env=None):
 
 def repo_check_env(repo, plan_rel=None, overrides=None, env=None):
     """The environment every test or check command of `repo` runs in: `env` (default `os.environ`), the repo's gate-env
-    assignments (`repo_gate_env`) over it, the name-to-value dict `overrides` over those, then `check_env`. Raises
-    ValueError when the personal file is malformed."""
+    assignments (`repo_gate_env`: the plans', the personal file's, and the declared quality check's at lowest
+    precedence) over it, the name-to-value dict `overrides` over those, then `check_env`. Raises ValueError when the
+    personal file is malformed."""
     assignments = repo_gate_env(repo, plan_rel)
     environment = dict(os.environ if env is None else env)
     environment.update(script_utils.environment_from_assignments(assignments))
@@ -153,12 +156,29 @@ def repo_check_env(repo, plan_rel=None, overrides=None, env=None):
 
 def repo_gate_env(repo_root, plan_rel=None):
     """The environment variables the repo's gate commands need: the plans' assignments (`plan_format.plan_gate_env`)
-    on top of the ones the personal file lists for the repo (`personal_gate_env`). A plan's assignment wins for the
-    same name. Raises ValueError when the personal file is malformed."""
+    on top of the ones the personal file lists for the repo (`personal_gate_env`), on top of the leading assignments of
+    the declared quality check's steps (`declared_check_env`). A plan's assignment wins over the personal file's, and
+    the personal file's over the declared check's, for the same name. Raises ValueError when the personal file is
+    malformed."""
     root = pathlib.Path(repo_root)
+    declared = declared_check_env(root)
     personal = personal_gate_env(root)
     planned = plan_format.plan_gate_env(root, plan_rel)
-    return script_utils.last_per_name(personal + planned)
+    return script_utils.last_per_name(declared + personal + planned)
+
+
+def declared_check_env(repo):
+    """The literal `NAME=value` words that the `&&` steps of the repo's declared quality check start with, the first
+    step to set a name deciding it. [] when the repo declares no quality check."""
+    import bash_ast
+    import local_check
+
+    declared = local_check.declared_quality_check(repo)
+    if declared is None:
+        return []
+
+    steps = bash_ast.and_steps_or_whole(declared.command)
+    return script_utils.leading_env_assignments(steps)
 
 
 def gate_env_repo_name(root):

@@ -529,9 +529,7 @@ def and_step_scopes(command, cwd):
     """[(step, its check scope)] for each && step of the command (the whole command when it joins its steps another
     way). A `cd X` step moves the directory the later steps are judged in."""
     step_scopes = []
-    parsed = bash_ast.read_command(command)
-    and_steps = bash_ast.and_step_texts(parsed)
-    for step in and_steps or [command.strip()]:
+    for step in bash_ast.and_steps_or_whole(command):
         step_scopes.append((step, step_check_scope(step, cwd)))
         _, cwd = place_check_commands(step, cwd)
     return step_scopes
