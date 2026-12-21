@@ -168,16 +168,20 @@ def run_print_ids(run_id):
 
 
 def add_discovered(run, files):
-    """Add the transcripts of `files` that the run does not hold yet to the run's items, and take its stored files and
-    bench count."""
+    """Add the transcripts of `files` that the run does not hold yet — excluding this run's own reader subagents and
+    subagents started after `until_epoch` — to the run's items, take its stored files and bench count, and return the
+    excluded entries."""
     print_ids = run_print_ids(run["run_id"])
-    entries = [
-        entry
-        for entry in new_transcript_entries(run, files)
-        if not run_transcripts.is_excluded_new_subagent(entry, run["run_id"], run["until_epoch"], print_ids)
-    ]
-    run["items"].extend(entries)
+    kept = []
+    excluded = []
+    for entry in new_transcript_entries(run, files):
+        if reader_compaction.is_excluded_new_subagent(entry, run["run_id"], run["until_epoch"], print_ids):
+            excluded.append(entry)
+        else:
+            kept.append(entry)
+    run["items"].extend(kept)
     apply_file_facts(run, files)
+    return excluded
 
 
 def apply_file_facts(run, files):
@@ -377,8 +381,8 @@ def new_run(args):
         run["until"] = iso_time.utc_millisecond_text(now)
         run["until_epoch"] = epoch_of_timestamp(run["until"])
         run["until_recorded"] = True
-    add_discovered(run, files)
-    return run, notes
+    excluded = add_discovered(run, files)
+    return run, notes, excluded
 
 
 def require_pages(args, run, summaries):
@@ -405,11 +409,11 @@ def cmd_list(args):
             raise UsageError("`list --run` takes no session ids, --since or --until")
         run = read_run_store.load_run(args.run)
         files, notes = discover(run)
-        add_discovered(run, files)
-        summaries = run_rendering.settle(run)
+        excluded = add_discovered(run, files)
+        summaries = run_rendering.settle(run, excluded=excluded)
     else:
-        run, notes = new_run(args)
-        summaries = run_rendering.settle(run)
+        run, notes, excluded = new_run(args)
+        summaries = run_rendering.settle(run, excluded=excluded)
         require_pages(args, run, summaries)
     read_run_store.write_run(run["run_id"], run)
     if emit(list_text(run, summaries, notes)):
@@ -861,7 +865,7 @@ def cmd_check(args):
     named = set()
     new_items = []
     for entry, rendering in run_rendering.iter_items(run, new_transcript_entries(run, files), named):
-        if run_transcripts.is_excluded_new_subagent(entry, run["run_id"], run["until_epoch"], print_ids):
+        if reader_compaction.is_excluded_new_subagent(entry, run["run_id"], run["until_epoch"], print_ids):
             del rendering
             continue
         if run_rendering.counts_as_transcript(run_rendering.summarize(run, entry, rendering)):

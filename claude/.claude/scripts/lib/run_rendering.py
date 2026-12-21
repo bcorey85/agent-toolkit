@@ -181,14 +181,17 @@ def new_stored_entries(run, named):
         yield {"item": item, "kind": STORED, "session": stored["session"], "path": stored["path"], "agent_type": STORED}
 
 
-def settle(run):
-    """Render the pages, add the unnamed stored files and give new items their group. Returns {item id: ItemSummary or
-    None}; None is a gone item."""
+def settle(run, excluded=()):
+    """Render the pages, add the unnamed stored files and give new items their group. `excluded` holds skipped new
+    subagents whose stored-file references still count as named. Returns {item id: ItemSummary or None}; None is a
+    gone item."""
     set_labels(run)
     named = set()
     summaries = {}
     for entry, rendering in iter_items(run, run["items"], named):
         summaries[entry["item"]] = summarize(run, entry, rendering)
+        del rendering
+    for _entry, rendering in iter_items(run, excluded, named):
         del rendering
     for entry in new_stored_entries(run, named):
         run["items"].append(entry)

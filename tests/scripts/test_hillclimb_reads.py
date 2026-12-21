@@ -1535,18 +1535,37 @@ class HillclimbReadsCase(unittest.TestCase):
             assistant_row("reading page 1", stamp_at(21)),
         ]
         self.write(f"{SESSION}/subagents/agent-reader.jsonl", reader_rows)
+        late_name = "post-cutoff.txt"
+        post_cutoff_rows = [
+            queued,
+            user_row("post-cutoff work", stamp_at(20)),
+            result_row(PERSISTED.format(name=late_name), stamp_at(21)),
+        ]
+        self.write(f"{SESSION}/subagents/agent-post-cutoff.jsonl", post_cutoff_rows)
+        stored = self.project / SESSION / "tool-results" / late_name
+        stored.parent.mkdir(parents=True)
+        stored.write_text(LONG_LINE + "\n")
         checked = self.run_script("check", run)
         self.assertEqual(checked.returncode, 0, checked.stdout)
         self.assertNotIn("agent-reader.jsonl", checked.stdout)
+        self.assertNotIn("agent-post-cutoff.jsonl", checked.stdout)
         relisted = self.run_script("list", "--run", run)
         self.assertEqual(relisted.returncode, 0, relisted.stderr)
         self.assertIn("transcripts: 1\n", relisted.stdout)
         self.assertNotIn("agent-reader.jsonl", relisted.stdout)
+        self.assertNotIn("agent-post-cutoff.jsonl", relisted.stdout)
+        self.assertNotIn(late_name, relisted.stdout)
         self.write(f"{SESSION}/subagents/agent-real.jsonl", [queued, user_row("in-window work", stamp_at(4))])
         with_real = self.run_script("check", run)
         self.assertEqual(with_real.returncode, 1, with_real.stdout)
         self.assertIn("agent-real.jsonl", with_real.stdout)
         self.assertNotIn("agent-reader.jsonl", with_real.stdout)
+        relisted_real = self.run_script("list", "--run", run)
+        self.assertEqual(relisted_real.returncode, 0, relisted_real.stderr)
+        self.assertIn("transcripts: 2\n", relisted_real.stdout)
+        self.assertIn("agent-real.jsonl", relisted_real.stdout)
+        self.assertNotIn("agent-reader.jsonl", relisted_real.stdout)
+        self.assertNotIn("agent-post-cutoff.jsonl", relisted_real.stdout)
 
     def test_check_excludes_own_reader_in_open_window_explicit_id_run(self):
         run, _ = self.start()
