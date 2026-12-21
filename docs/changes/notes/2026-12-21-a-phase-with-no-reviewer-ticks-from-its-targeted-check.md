@@ -21,7 +21,7 @@ queue: "910"
 
 - `plan_edit.py tick` reads `full_check_receipt.current_phase_evidence` directly: a completed targeted check of this plan, phase and base on the current tree (with green CI when deferred) lets the phase tick. A phase with no such check is refused with a message to rerun `full_check.py --targeted`.
 - `loop_credit.py record-phase`, `full_check_receipt.record_phase_completion`, `phase_review_completed` and the `code-phase/targeted-review.json` marker are deleted. `review_driver.py` blocks a clean phase-scope review only when that evidence is missing.
-- `review-loop.md` and `skills/code/SKILL.md` no longer tell the fork to run `record-phase`.
+- `claude/.claude/skills/_shared/review-loop.md` and `claude/.claude/skills/code/SKILL.md` no longer tell the fork to run `record-phase`.
 
 ## Back-out
 
