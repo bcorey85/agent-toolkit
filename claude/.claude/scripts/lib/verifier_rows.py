@@ -11,6 +11,7 @@ CLI: verifier_rows.py record --repo <repo> --base <commit> --criteria <ticket|di
 import argparse
 import functools
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -25,6 +26,7 @@ import gate_env
 import markdown_spans
 import numstat
 import plan_format
+import queue_ticket_text
 import script_utils
 import verifier_report
 from review_row_vocab import (
@@ -119,7 +121,10 @@ NOT_VERDICTED = "not verdicted by plan-verifier"
 LEADING_INT = re.compile(r"^\s*(\d+)")
 HOTSPOT_COUNT = 5
 PLAN_ONLY_MODE = "plan-only"
+ISSUE_MODE = "issue"
 FOLDER_MODES = ("dir", PLAN_ONLY_MODE)
+HASH_ISSUE_REF = re.compile(r"^#(\d+)$")
+GITHUB_REMOTE = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?$")
 VERIFIER_RUN_RULES = (
     "Run each Automated Verification command the plan lists, as written. Beyond those, run only the file of a "
     "covering test that the plan's commands do not run. Run no other test and no suite sweep of your own.",
@@ -267,10 +272,74 @@ def resolve_files(top, target):
     return "dir", ticket, spec if spec.is_file() else None
 
 
+def default_issue_repo(top):
+    """Default `owner/name` for bare GitHub issue numbers: GH_QUEUE_REPO, else the checkout's GitHub origin."""
+    configured = os.environ.get("GH_QUEUE_REPO")
+    if configured:
+        return configured
+    remote = script_utils.git_output(top, "remote", "get-url", "origin") or ""
+    match = GITHUB_REMOTE.search(remote.strip())
+    return match.group(1) if match else None
+
+
+def issue_refs_from_target(top, target):
+    """Normalized GitHub issue refs when `target` is not an existing path and every token is an issue ref; else None."""
+    if not target or (top.absolute() / target).exists() or pathlib.Path(target).exists():
+        return None
+    tokens = [token for token in re.split(r"[\s,]+", target.strip()) if token]
+    if not tokens:
+        return None
+    refs = []
+    for token in tokens:
+        hash_match = HASH_ISSUE_REF.match(token)
+        normalized = hash_match.group(1) if hash_match else token
+        if not queue_ticket_text.is_issue_ref(normalized):
+            return None
+        refs.append(normalized)
+    return refs
+
+
+def resolve_issue_inputs(top, refs):
+    """CriteriaInputs read straight from GitHub issues without writing `00-ticket.md` into the repo.
+    Issues without a criteria heading resolve with no required labels so plan-verifier verdicts still record."""
+    default_repo = default_issue_repo(top)
+    items = queue_ticket_text.read_issue_items("<criteria>", refs, default_repo)
+    parsed_refs = [
+        queue_ticket_text.parse_issue_ref("<criteria>", index, ref, default_repo)
+        for index, ref in enumerate(refs, start=queue_ticket_text.FIRST_SOURCE_LINE)
+    ]
+    ticket_ref = ", ".join(ref.label for ref in parsed_refs)
+    text = queue_ticket_text.ticket_text(items)
+    owner = queue_ticket_text.checked_owner("<criteria>", text, items)
+    criteria = [criterion for item in items for criterion in item.criteria]
+    labels = [f"Ticket #{index}" for index in range(1, len(criteria) + 1)]
+    ticket_lines = [f"Ticket #{index}: {criterion}" for index, criterion in enumerate(criteria, 1)]
+    criterion_texts = {f"Ticket #{index}": [criterion] for index, criterion in enumerate(criteria, 1)}
+    return CriteriaInputs(
+        mode=ISSUE_MODE,
+        ticket=ticket_ref,
+        plan=None,
+        plan_rel=ticket_ref,
+        criteria_path=None,
+        labels=labels,
+        ticket_lines=ticket_lines,
+        owner=owner,
+        ids=[],
+        manual_count=0,
+        criterion_texts=criterion_texts,
+    )
+
+
 def resolve_inputs(repo, target):
-    """The CriteriaInputs for `target` (ticket id or file, task dir, or plan file; empty means the branch's ticket).
-    Every source is read here, so a bad file fails before any model runs. Raises CriteriaError."""
+    """The CriteriaInputs for `target` (ticket id or file, task dir, plan file, or GitHub issue ref(s); empty means
+    the branch's ticket). Every source is read here, so a bad file fails before any model runs. Raises CriteriaError."""
     top = pathlib.Path(repo)
+    issue_refs = issue_refs_from_target(top, target)
+    if issue_refs is not None:
+        try:
+            return resolve_issue_inputs(top, issue_refs)
+        except plan_format.PlanFormatError as error:
+            raise CriteriaError(str(error)) from error
     try:
         mode, ticket_path, plan_path = resolve_files(top, target)
         return read_criteria(top, mode, ticket_path, plan_path)
@@ -566,15 +635,21 @@ def checklist(inputs, rows, hotspot_paths):
         raise CriteriaError(str(error)) from error
 
 
+def _ticket_checklist_entries(inputs, criteria_entries, manual_entries):
+    if inputs.mode == ISSUE_MODE:
+        return [{"label": label, "text": texts[0]} for label, texts in inputs.criterion_texts.items()]
+    ticket_text = None if inputs.ticket is None else read_source(inputs.ticket, "ticket")
+    return plan_format.run_criteria_entries(
+        ticket_text, inputs.ticket, criteria_entries, inputs.criteria_path, manual_entries=manual_entries
+    )
+
+
 def checklist_lines(inputs, rows, hotspot_paths):
     criteria_entries, manual_entries = [], []
     if inputs.criteria_path:
         criteria_text = read_source(inputs.criteria_path, "criteria file")
         criteria_entries, manual_entries = plan_format.parse_criteria_file(criteria_text, inputs.criteria_path)
-    ticket_text = None if inputs.ticket is None else read_source(inputs.ticket, "ticket")
-    ticket_entries = plan_format.run_criteria_entries(
-        ticket_text, inputs.ticket, criteria_entries, inputs.criteria_path, manual_entries=manual_entries
-    )
+    ticket_entries = _ticket_checklist_entries(inputs, criteria_entries, manual_entries)
     lines = ["## Smoke-test checklist (fill each steps: with concrete steps)"]
     for entry in ticket_entries:
         lines.append(f"- [ ] {entry['label']}: {entry['text']}\n      steps: <model>")
