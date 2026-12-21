@@ -12,6 +12,7 @@ evidence: ["bench"]
 watches: []
 test: "tests/scripts/test_targeted_review_check.py::TargetedReviewCheckTest.test_file_the_base_run_also_creates_is_removed_and_recorded"
 queue: "902"
+asked: "2026-12-21: the user asked for #902 fixed after the v1.11.0 bench cell hit it"
 ---
 
 ## Change

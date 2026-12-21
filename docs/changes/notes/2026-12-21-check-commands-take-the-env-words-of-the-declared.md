@@ -12,6 +12,7 @@ evidence: ["bench"]
 watches: []
 test: "tests/scripts/test_targeted_review_check.py::TargetedReviewCheckTest.test_env_words_of_the_declared_quality_check_reach_the_targeted_test_command"
 queue: "902"
+asked: "2026-12-21: the user asked for #902 fixed after the v1.11.0 bench cell hit it"
 ---
 
 ## Change
