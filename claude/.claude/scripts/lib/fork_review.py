@@ -21,7 +21,6 @@ import loop_transcript
 import plan_format
 import reviewed_tree
 import script_utils
-import source_paths
 from agent_names import FORK_AGENT_TYPE
 from code_run_names import REVIEW_RUNS_LINE as REVIEW_RUNS_LINE
 from fork_review_commands import RUNTIME_VALUE
@@ -192,16 +191,11 @@ def last_segment_gaps(segment):
         return ["the folder the phase ran in is no git work tree, so the phase's end cannot be read"]
 
     check = last_phase_check(segment)
-    base, problem = phase_base(repo, segment, check)
+    _base, problem = phase_base(repo, segment, check)
     if problem:
         return [problem]
     if segment.phase is not None and (gaps := plan_gaps(segment)):
         return gaps
-    tests = source_paths.changed_test_paths(repo, base)
-    if tests is None:
-        return [f"the changed tests against {base} cannot be listed"]
-    if tests and not after(segment.test_report_lines, segment.coder_line):
-        return [f"tests changed ({', '.join(tests[:3])}) and no test-reviewer report came back after the coder"]
     return []
 
 

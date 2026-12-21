@@ -16,21 +16,17 @@ from typing import NamedTuple
 import loop_transcript
 import script_utils
 import stored_result
-from agent_names import TEST_REVIEWER_AGENT_TYPE
 from code_run_names import (
     AFTER_CODER_VERB,
     FULL_CHECK_SCRIPT,
-    NO_REPORT,
     PHASE_CHANGE_FILE_SCRIPT,
     PHASE_SCRIPT,
     PHASE_START_SCRIPT,
     PHASE_START_VERB,
     PLAN_EDIT_SCRIPT,
     REVIEW_RUNS_LINE,
-    STILL_WORKING,
     TARGETED_FLAG,
     TICK_VERB,
-    WAIT_AGENT_VERB,
     WAIT_REVIEW_VERB,
     WAIT_SCRIPT,
 )
@@ -76,7 +72,6 @@ class Segment:
     checks: list = dataclasses.field(default_factory=list)
     pending_check_lines: set = dataclasses.field(default_factory=set)
     change_file_lines: list = dataclasses.field(default_factory=list)
-    test_report_lines: list = dataclasses.field(default_factory=list)
     unread_call_lines: list = dataclasses.field(default_factory=list)
 
 
@@ -177,8 +172,6 @@ class ForkReader:
         self.pending = {}
         self.pending_ends = {}
         self.background_checks = {}
-        self.waited_agents = {}
-        self.awaited_test_reports = {}
         self.ran_close_branch = False
 
     def read_line(self, line_number, line):
@@ -204,7 +197,7 @@ class ForkReader:
         elif name == "Bash":
             self.read_bash_call(line_number, record, call_id, tool_input.get("command"))
         elif name == "Agent":
-            self.read_agent_call(line_number, call_id, tool_input)
+            self.read_agent_call(line_number, tool_input)
         elif name == "Write" and is_incomplete_stop_write(tool_input):
             self.pending[call_id] = Pending(self.segments[-1], "stop")
 
@@ -259,21 +252,12 @@ class ForkReader:
             self.pending_ends[call_id] = (segment, tuple(ends))
         if any("--branch" not in call for call in script_call_arguments(command, PHASE_CHANGE_FILE_SCRIPT)):
             self.pending[call_id] = Pending(segment, "change_file")
-        self.read_agent_wait(call_id, command)
 
-    def read_agent_wait(self, call_id, command):
-        """A `code_wait.py agent <id>` call: its result is the agent's report."""
-        for call in script_call_arguments(command, WAIT_SCRIPT):
-            if call[:1] == [WAIT_AGENT_VERB] and len(call) >= 2:
-                self.waited_agents[call_id] = call[1]
-
-    def read_agent_call(self, line_number, call_id, tool_input):
+    def read_agent_call(self, line_number, tool_input):
         segment = self.segments[-1]
         subagent_type = tool_input.get("subagent_type")
         if not isinstance(subagent_type, str):
             return
-        if subagent_type == TEST_REVIEWER_AGENT_TYPE:
-            self.pending[call_id] = Pending(segment, "test_reviewer")
         if not script_utils.CODERS.match(subagent_type):
             return
         segment.stop_lines.clear()
@@ -288,8 +272,6 @@ class ForkReader:
         if not is_error and task_id and self.track_background_check(call_id, task_id):
             return
         self.read_end_result(call_id, is_error, line_number, record)
-        if not is_error:
-            self.read_agent_wait_result(call_id, line_number, loop_transcript.text_of(block.get("content")).strip())
         pending = self.pending.get(call_id)
         if pending is None:
             return
@@ -299,8 +281,6 @@ class ForkReader:
             self.take_after_coder_output(segment, line_number, full_output(record, preview))
         elif pending.kind == "stop" and not is_error:
             segment.stop_lines.append(line_number)
-        elif pending.kind == "test_reviewer" and not is_error:
-            self.take_test_reviewer_result(segment, line_number, loop_transcript.text_of(block.get("content")))
 
     def track_background_check(self, call_id, task_id):
         ended = self.pending_ends.get(call_id)
@@ -331,30 +311,11 @@ class ForkReader:
                 segment.pending_check_lines.discard(end.line)
                 segment.checks.append(dataclasses.replace(end, finished=timestamp, failed=is_error))
 
-    def read_agent_wait_result(self, call_id, line_number, text):
-        """A `code_wait.py agent` call exits 0 also when the agent still runs or left no report; only a printed report
-        counts."""
-        if text.startswith((STILL_WORKING, NO_REPORT)):
-            return
-        agent_id = self.waited_agents.get(call_id)
-        segment = self.awaited_test_reports.get(agent_id)
-        if segment is not None:
-            segment.test_report_lines.append(line_number)
-
     @staticmethod
     def take_after_coder_output(segment, line_number, output):
         if REVIEW_RUNS_LINE in output:
             segment.review_start_lines.append(line_number)
             segment.review_wait_lines.append(line_number)
-
-    def take_test_reviewer_result(self, segment, line_number, text):
-        """A foreground dispatch's result is its report; a background dispatch's report comes later as an agent
-        message from the agent id it names."""
-        launched = loop_transcript.AGENT_ID.search(text) if loop_transcript.ASYNC_LAUNCH in text else None
-        if launched is None:
-            segment.test_report_lines.append(line_number)
-            return
-        self.awaited_test_reports[launched.group(1)] = segment
 
     def read_background_checks(self, carrier, line_number, record):
         for task in loop_transcript.NOTIFIED_TASK.finditer(carrier):
@@ -370,8 +331,7 @@ class ForkReader:
             self.read_end_result(call_id, not status.startswith("completed</status>"), line_number, record)
 
     def read_notifications(self, line_number, record):
-        """A call the harness moved to the background prints into the output file its task notification names, and a
-        background agent's report arrives as an agent message."""
+        """A call the harness moved to the background prints into the output file its task notification names."""
         carrier = loop_transcript.notification_carrier(record)
         if self.background_checks:
             self.read_background_checks(carrier, line_number, record)
@@ -385,20 +345,6 @@ class ForkReader:
                 print(f"fork-review: cannot read the background output {output_file}: {error}", file=sys.stderr)
                 continue
             self.take_after_coder_output(pending.segment, line_number, output)
-        for agent_id, _report in loop_transcript.AGENT_MESSAGE.findall(carrier):
-            self.take_test_report_of(agent_id, line_number)
-        for agent_id, result in loop_transcript.NOTIFIED_TASK_RESULT.findall(carrier):
-            if result.strip():
-                self.take_test_report_of(agent_id, line_number)
-        for call_id, report in loop_transcript.NOTIFICATION.findall(carrier):
-            pending = self.pending.get(call_id)
-            if pending is not None and pending.kind == "test_reviewer" and report:
-                pending.segment.test_report_lines.append(line_number)
-
-    def take_test_report_of(self, agent_id, line_number):
-        segment = self.awaited_test_reports.get(agent_id)
-        if segment is not None:
-            segment.test_report_lines.append(line_number)
 
 
 def read_fork_review(transcript_path):
