@@ -7,6 +7,7 @@ import shlex
 
 import check_output
 import check_scope
+import launched_command
 import memory_cap_scope
 import script_utils
 from bash_ast import read_command
@@ -68,18 +69,40 @@ def retry_stale_vitest(command, repo_root, environment, timeout, code, output):
     return code, output  # Older Vitest may reject the flag, or the underlying failure may be real.
 
 
+def wrapper_directory(repo_dir, words):
+    """Resolved working directory inside `repo_dir` after peeling wrapper cwd flags, or None when invalid/escaping."""
+    root = pathlib.Path(repo_dir).resolve()
+    directory = root
+    for _index, folder in launched_command.wrapper_cwd_operands(list(words)):
+        if not folder:
+            return None
+        candidate = directory / folder
+        if not candidate.is_dir():
+            return None
+        directory = candidate.resolve()
+        if not directory.is_relative_to(root):
+            return None
+    return directory
+
+
 def command_directory(command, repo_root):
-    # A leading `cd <dir> &&` or `cd <dir> ;`, or a package manager's folder flag (`pnpm -C <dir>`,
-    # `npm --prefix <dir>`, `yarn --cwd <dir>`), sets the directory that {files} or {tests} is relative to.
+    # A leading `cd <dir> &&` or `cd <dir> ;`, a package manager's folder flag (`pnpm -C <dir>`,
+    # `npm --prefix <dir>`, `yarn --cwd <dir>`), or a wrapper cwd flag (`env -C <dir>`, `uv run --directory=<dir>`,
+    # `poetry -C <dir>`) sets the directory that {files} or {tests} is relative to.
     words = words_with_operators(command)
     if words is None:
         return repo_root
     if len(words) >= 3 and words[0] == "cd" and words[2] in ("&&", ";"):
         return str((pathlib.Path(repo_root) / words[1]).resolve())
 
-    flag_folder, _ = check_scope.package_command_folder(without_assignments(words))
+    bare = without_assignments(words)
+    flag_folder, _ = check_scope.package_command_folder(bare)
     if flag_folder:
         return str((pathlib.Path(repo_root) / flag_folder).resolve())
+    wrapped = wrapper_directory(repo_root, bare)
+    resolved_root = pathlib.Path(repo_root).resolve()
+    if wrapped is not None and wrapped != resolved_root:
+        return str(pathlib.Path(repo_root) / wrapped.relative_to(resolved_root))
     return repo_root
 
 

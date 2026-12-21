@@ -282,7 +282,9 @@ def python_commands(
     if listed_django:
         listed_runner = listed_django.runner
         django_options = listed_django.test.options
-        manage_script = django_manage.resolve_listed_manage(repo_dir, listed_django.test.script, manage_script)
+        manage_script = django_manage.resolve_listed_manage(
+            repo_dir, listed_django.test.script, manage_script, listed_runner
+        )
     elif not phase_lists_pytest and manage_script:
         manage_dir = (repo_dir / manage_script).parent
         if not pytest_config.has_django_settings(repo_dir) and not pytest_config.has_django_settings(manage_dir):
@@ -389,6 +391,9 @@ def cargo_commands(repo_dir, paths, derives_tests, *, targeted=False):
 def takes_listed_test_command(command, repo_dir):
     # A listed test command the gate can store: `coder_gate.py set` refuses one that runs a whole suite, except the
     # repo's declared quality check, which listed_declared_check adds on its own.
+    listed_django = django_manage.repo_django_invocation(repo_dir, command)
+    if listed_django is not None and not listed_django.test.targeted:
+        return False
     return check_scope.runs_tests(command) and not check_scope.runs_whole_check(command, str(repo_dir))
 
 

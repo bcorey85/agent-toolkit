@@ -49,7 +49,7 @@ If the branch change-note check exits nonzero, stop and report its output before
 
 The ticket's ACs are always in scope, plan or no plan. Never check them yourself in place of plan-verifier.
 
-For a ticket-only run with no task dir: GitHub issues go to `python3 ~/.claude/scripts/tools/queue_ticket.py <issue>...`, each issue as its url or `owner/name#n`; any other ticket is fetched per `~/.claude/skills/_shared/jira-ticket.md` into `00-ticket.md` in the folder `bash ~/.claude/scripts/tools/resolve-task-dir.sh --branch-home` prints. That folder is the task dir and the loop's `<criteria>`. When `queue_ticket.py` says the issues hold no criteria, do the step it names before Step 2.
+For a ticket-only run with no task dir: GitHub issues pass directly as `<criteria>` (each as its url or `owner/name#n`, space-separated) with no `00-ticket.md` written into the repo; any other ticket is fetched per `~/.claude/skills/_shared/jira-ticket.md` into `00-ticket.md` in the folder `bash ~/.claude/scripts/tools/resolve-task-dir.sh --branch-home` prints, and that folder is the task dir and the loop's `<criteria>`.
 
 ## Step 2: two reviewers in parallel
 
