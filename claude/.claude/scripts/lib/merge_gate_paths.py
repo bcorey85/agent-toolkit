@@ -9,8 +9,9 @@ import re
 import owner_lines
 import script_utils
 
-SCRIPTS_RELATIVE = "claude/.claude/scripts"
-SETTINGS_FILE = "claude/.claude/settings.json"
+CLAUDE_RUNTIME = "claude/.claude"
+SCRIPTS_RELATIVE = f"{CLAUDE_RUNTIME}/scripts"
+SETTINGS_FILE = f"{CLAUDE_RUNTIME}/settings.json"
 HOOK_SCRIPT_PATTERN = re.compile(r"~/\.claude/scripts/([\w./-]+)")
 REPO_PATH_PATTERN = re.compile(r"[\w./-]+")
 LANDING_SCRIPTS = (
@@ -28,7 +29,7 @@ REASON_GATE = "registered PreToolUse hook"
 REASON_HOOK_REGISTRY = "hook registry"
 REASON_CI = "git hook or CI file"
 REASON_SCRIPTS_MD = "scripts CLAUDE.md edit beyond owner lines"
-RULE_PROSE_PATTERN = r"(?s)^claude/\.claude/(?:(?:agents|skills|rules)/.+|[^/]+)\.md\Z"
+RULE_PROSE_PATTERN = rf"(?s)^{re.escape(CLAUDE_RUNTIME)}/(?:(?:agents|skills|rules)/.+|[^/]+)\.md\Z"
 MODIFIED = "M"
 
 
