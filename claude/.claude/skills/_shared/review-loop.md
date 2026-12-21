@@ -82,7 +82,7 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
 
 - Round 1 with seeded findings: no reviewer. The seeded findings are the round's findings, each under the heading its
   `severity` names; go to Step 4.
-- `phase` scope: `test-reviewer` when any test file changed, else no reviewer at all (go to Step 5's check).
+- `phase` scope: no reviewer at all (go to Step 5's check).
 - Other scopes, round 1: `code-reviewer` and `docs-reviewer`; plus `test-reviewer` when any test file changed; plus
   `domain-language-reviewer` when the repo tracks a glossary (`git ls-files ':(icase,glob)**/glossary.md'`); plus,
   in `standalone` scope only, `smell-reviewer` when added lines are 40 or more or any file is new. When the round has
