@@ -13,10 +13,10 @@ Report where this branch's changes break `~/agent-evals/ENGINEERING.md`. Change 
 1. **Find the branch's changes.** From the repo, run:
 
    ```bash
-   git rev-parse --show-toplevel && default=$(git symbolic-ref --short refs/remotes/origin/HEAD) && base=$(git merge-base HEAD "$default") && echo "$base" && git diff --stat "$base" && git ls-files --others --exclude-standard
+   git rev-parse --show-toplevel && default=$(git symbolic-ref --short refs/remotes/origin/HEAD) && base=$(git merge-base HEAD "$default") && echo "$base" && git diff --stat "$base" && git -C "$(git rev-parse --show-toplevel)" ls-files --others --exclude-standard
    ```
 
-   The scope is `git diff <base>` (committed and uncommitted) plus the untracked files listed. If `origin/HEAD` is unset, use `main`, then `master`. Done when you hold the base hash and the changed-file list. If that list is empty, say so and stop.
+   The scope is `git diff <base>` (committed and uncommitted) plus the untracked files listed. If `origin/HEAD` is unset, the command stops at `git symbolic-ref`: run it again with `default` set by hand to `origin/main`, then `origin/master`. Done when you hold the base hash and the changed-file list. If that list is empty, say so and stop.
 
 2. **Read `~/agent-evals/ENGINEERING.md` in full.** Each finding quotes it, so read it now and never quote from memory. If the file is missing, say so and stop. Skip a section that cannot apply to this repo, such as the Vue sections in a repo with no Vue, and name what you skipped in the report.
 

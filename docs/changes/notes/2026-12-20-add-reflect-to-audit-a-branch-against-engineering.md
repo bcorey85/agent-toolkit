@@ -10,7 +10,7 @@ kind: "procedure-rule"
 components: ["skill/reflect"]
 evidence: ["user request", "procedure run"]
 watches: []
-proof: ["The /reflect run on 2026-12-20 on an ar-exception-desk branch resolved the merge base with origin/HEAD, read ENGINEERING.md in full, dropped candidates a plan decision settled, and reported two findings with path:line, the quoted principle, the reader cost and a fix, then listed the skipped sections."]
+proof: ["The /reflect run on 2026-12-20 on a work branch resolved the merge base with origin/HEAD, read ENGINEERING.md in full, dropped candidates a plan decision settled, and reported two findings with path:line, the quoted principle, the reader cost and a fix, then listed the skipped sections."]
 asked: "2026-12-20: the user asked for a slash command that checks the current branch for violations of the engineering philosophy document, to use at home and at work"
 unmeasured: "A user-invoked report with no work-log metric; its findings feed /review findings= by hand"
 ---
@@ -25,7 +25,7 @@ User request, 2026-12-20.
 
 ## Result
 
-One run on a Django branch (ar-exception-desk, workflow worker, Phase 1 working tree) gave two findings, an unnamed validation round-trip and an `Any`-typed agent parameter. `/review findings=` fixed both, and its round-2 reviewers passed.
+One run on a work branch (a Django workflow worker) gave two findings, an unnamed validation round-trip and an `Any`-typed agent parameter.
 
 ## Watch
 
