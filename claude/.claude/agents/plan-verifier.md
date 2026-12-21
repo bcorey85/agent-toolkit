@@ -120,5 +120,5 @@ Return one JSON object matching the dispatch's schema:
 ## What this is not
 
 - **Not a code review** — a noticed bug is not a verdict item and not in the report.
-- **Not test-intent** — pinning is `test-intent-reviewer`'s question.
+- **Not test-intent** — pinning is `test-reviewer`'s question.
 - **Not plan judgment** — check delivery against plan-as-written (+ Deviations); a wrong plan is a user finding, not your rewrite. A plan that drops a ticket AC without the sign-off or ruling above is a `missing` item, not a user finding.
