@@ -168,6 +168,57 @@ class ReviewDriverCreditTest(ReviewDriverHelpers, unittest.TestCase):
         )
         self.assertEqual(credit.returncode, 1, credit.stdout + credit.stderr)
 
+    def test_record_emits_parseable_credit_command_with_separate_reviewers(self):
+        _, repo = self.make_repo()
+        head = self.git(repo, "rev-parse", "HEAD")
+        first = subprocess.run(
+            [
+                sys.executable,
+                str(REVIEW_DIR / "loop_credit.py"),
+                "record",
+                repo,
+                "--base",
+                head,
+                "--reason",
+                "no_actionable_findings",
+                "--scope",
+                "branch-exit",
+                "--reviewers",
+                "code-reviewer",
+                "test-reviewer",
+                "--criteria-run",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(first.returncode, 1, first.stderr)
+        first_payload = json.loads(first.stdout)
+        retry_argv = shlex.split(first_payload["credit_command"])[2:]
+        self.assertEqual(
+            retry_argv,
+            [
+                "record",
+                repo,
+                "--base",
+                head,
+                "--reason",
+                "no_actionable_findings",
+                "--scope",
+                "branch-exit",
+                "--reviewers",
+                "code-reviewer",
+                "test-reviewer",
+                "--criteria-run",
+            ],
+        )
+        retried = subprocess.run(
+            [sys.executable, str(REVIEW_DIR / "loop_credit.py"), *retry_argv],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(retried.returncode, 1, retried.stderr)
+        self.assertEqual(json.loads(retried.stdout)["credit_command"], first_payload["credit_command"])
+
     def round_capped_setting_skipped_repo(self):
         """(root, repo) of a loop that hit its round cap on a check the suites-on-GitHub setting skipped."""
         root, repo = self.make_repo()

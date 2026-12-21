@@ -371,7 +371,7 @@ class ReviewDriverFailureClassesTest(ReviewDriverHelpers, unittest.TestCase):
             self.assertEqual((row["level"], row["class"], row["blocker"]), ("should-fix", "smell", "no"))
         run_rows = row_files.local_rows(env, "review_run")
         gates = [row["gate"] for row in run_rows]
-        self.assertEqual(gates, ["code-reviewer", "docs-reviewer", "test-reviewer", "smell-reviewer"])
+        self.assertEqual(gates, ["code-reviewer", "docs-reviewer", "test-reviewer"])
         run = run_rows[0]
         self.assertEqual(
             (run["gate"], run["n_findings"], run["result"], run["source"]),
