@@ -103,7 +103,7 @@ def notes_free_tree(repo, base, log=None, *, plan=None):
     """Fingerprint against `base` with the log, committed notes paths, and the exact in-repo Markdown `plan`,
     if supplied and valid as a notes path, left out.
 
-    The plan digest is checked separately when the tick relies on phase-review evidence.
+    The plan digest is checked separately when the tick relies on phase evidence.
     """
     top = script_utils.repo_root(repo)
     if top is None or not base:
@@ -506,7 +506,7 @@ def targeted_row_covers_tree(repo, row):
 
     The fingerprint excludes notes and the log, and may also exclude the exact in-repo Markdown plan when
     the receipt has a phase and plan digest. The digest is checked separately when the tick relies on
-    phase-review evidence.
+    phase evidence.
     """
     if not row.get("tree") or not row.get("notes_tree") or not row.get("log"):
         return False
@@ -537,7 +537,7 @@ def base_from_targeted_call(repo, scope):
 
     The fingerprint excludes notes and the log, and may also exclude the exact in-repo Markdown plan when
     the receipt has a phase and plan digest. The digest is checked separately when the tick relies on
-    phase-review evidence.
+    phase evidence.
     """
     rows = targeted_evidence_rows(repo)
     if len(rows) < 2:
@@ -602,23 +602,6 @@ def current_phase_evidence(repo, plan, phase, base, started=0):
         if ci_run.head_tree_runs_reason(repo):
             return None
     return row
-
-
-def record_phase_completion(repo, plan, phase, base):
-    """Bind a clean phase-review decision to its exact targeted-check attempt, not to branch credit."""
-    resolved_base = resolve_check_base(repo, base) or base
-    row = current_phase_evidence(repo, (pathlib.Path(repo) / plan).resolve(), phase, resolved_base)
-    path = script_utils.git_path(repo, "code-phase/targeted-review.json")
-    if not row or not path:
-        return False
-    script_utils.write_json_atomically(path, {"run_id": row["run_id"]})
-    return True
-
-
-def phase_review_completed(repo, plan, phase, base, started):
-    row = current_phase_evidence(repo, plan, phase, base, started)
-    path = script_utils.git_path(repo, "code-phase/targeted-review.json")
-    return bool(row and path and script_utils.read_json_object(path).get("run_id") == row["run_id"])
 
 
 def latest_phase_attempt(repo, plan, phase, base, started):

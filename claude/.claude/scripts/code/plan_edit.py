@@ -154,10 +154,14 @@ def _require_review(plan, phase_id):
     # Check the live work tree, not HEAD or a previous loop's result. A branch review can cover a narrower phase.
     if reviewed_tree.tree_fingerprint(repo, base=base) == reviewed_tree.NO_CHANGE_FINGERPRINT:
         return
-    if full_check_receipt.phase_review_completed(repo, plan, phase_id, base, phase_file.stat().st_mtime):
+    started = phase_file.stat().st_mtime
+    if full_check_receipt.current_phase_evidence(repo, plan, phase_id, base, started):
         return
-    if full_check_receipt.phase_check_attempted(repo, plan, phase_id, base, phase_file.stat().st_mtime):
-        raise ValueError(f"Phase {phase_id} lacks a current review of the latest targeted check")
+    if full_check_receipt.phase_check_attempted(repo, plan, phase_id, base, started):
+        raise ValueError(
+            f"Phase {phase_id} lacks a passing targeted check of the current tree; rerun "
+            f"`full_check.py --targeted --base {base} --plan {plan} --phase {phase_id}`"
+        )
     credit = review_credit.check_credit(repo, target=None).record
     if credit and isinstance(credit.get("at"), str) and isinstance(credit.get("merge_base"), str):
         reviewed_at = iso_time.parse_zoned_iso_timestamp(credit["at"])

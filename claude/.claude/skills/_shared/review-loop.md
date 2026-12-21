@@ -409,10 +409,7 @@ On every early exit, include pending decisions with their evidence in `open`. Pr
 for fresh review if the tree changed or no valid snapshot exists. Carry each failed check from the caller
 or loop until a covering pass. No credit while a decision or failure remains.
 
-For a nonempty planned phase that ends done with no blocker, open finding, unresolved check or implementation hold
-(a pre-existing targeted failure is no unresolved check), run `python3 ~/.claude/scripts/review/loop_credit.py record-phase '<repo>' --base <base> --plan '<plan>' --phase <N> --reason
-<reason>` where `<reason>` is the loop's reason code (`no_actionable_findings`, `all_asks_rejected`, `all_fixes_skipped`, or `max_rounds_reached`, never free text). This enables the phase tick without granting branch credit. A nonzero exit is a blocker; report its
-output.
+In `phase` scope no credit command runs: `plan_edit.py tick` accepts the phase from the targeted check's evidence on the current tree.
 
 After the close check and any criteria check finish without a blocker, failure or open finding, run `python3
 ~/.claude/scripts/lib/worktree_snapshot.py` from `<repo>` and keep the returned tree ID as `reviewed_tree`.
