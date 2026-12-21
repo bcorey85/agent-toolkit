@@ -138,8 +138,12 @@ def main(argv=None):
     phase.add_argument("--reason", required=True)
     args = parser.parse_args(argv)
     if args.command == "record-phase":
+        base = full_check_receipt.resolve_check_base(args.repo, args.base)
+        if not base:
+            print(json.dumps({"phase_review": f"unresolvable --base ref: {args.base}"}))
+            return 1
         valid = args.reason in CREDITED_REASONS and full_check_receipt.record_phase_completion(
-            args.repo, args.plan, args.phase, args.base
+            args.repo, args.plan, args.phase, base
         )
         print(json.dumps({"phase_review": "recorded" if valid else "no clean review with current targeted evidence"}))
         return 0 if valid else 1
