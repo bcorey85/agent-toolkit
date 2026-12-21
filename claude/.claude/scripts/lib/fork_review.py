@@ -100,7 +100,7 @@ def ticked_close_pass(tick):
     return boxes is not None
 
 
-def phase_base(repo, segment, check):
+def phase_base_problem(repo, segment, check):
     """The problem with the phase's base or targeted-check receipt; None when it is sound."""
     if check is None:
         base = full_check_receipt.resolve_check_base(repo, "HEAD")
@@ -118,10 +118,10 @@ def phase_base(repo, segment, check):
     if problem:
         return problem
     phase = segment.phase if check.phase is not None else None
-    return receipt_base(repo, check, plan, phase, base)
+    return targeted_receipt_problem(repo, check, plan, phase, base)
 
 
-def receipt_base(repo, check, plan, phase, expected_base):
+def targeted_receipt_problem(repo, check, plan, phase, expected_base):
     log = check.log if check.log and RUNTIME_VALUE not in check.log else None
     if not isinstance(check.started, str) or not isinstance(check.finished, str):
         return "the targeted check needs call and result timestamps to verify its receipt; rerun the check"
@@ -191,7 +191,7 @@ def last_segment_gaps(segment):
         return ["the folder the phase ran in is no git work tree, so the phase's end cannot be read"]
 
     check = last_phase_check(segment)
-    problem = phase_base(repo, segment, check)
+    problem = phase_base_problem(repo, segment, check)
     if problem:
         return [problem]
     if segment.phase is not None and (gaps := plan_gaps(segment)):
