@@ -174,6 +174,34 @@ def _passed_tests_on_same_head(repo, step, result, head):
     return full_check_receipt.current_head(repo) == head
 
 
+def _tree_change_status(repo, log, tree, head, step, result, details, base, timeout, env, run_fn, base_artifacts):
+    """None when the step left the checked tree as it was, or changed it only by creating files the same command also
+    creates on the base commit: those are removed and their entry appended to `base_artifacts`. Else the exit status:
+    2 when the base evidence cannot be read or a file cannot be removed, 1 when the tree stays changed."""
+    if not _tree_changed(repo, log, tree, head):
+        return None
+
+    artifact = None
+    if _passed_tests_on_same_head(repo, step, result, head):
+        try:
+            artifact = _judge_created(repo, step.command, details, base, timeout, env, run_fn)
+        except (ValueError, OSError) as error:
+            print(f"targeted check: base evidence unreadable: {error}")
+            return 2
+
+    if artifact and artifact.entry:
+        removed = ", ".join(artifact.entry["paths"])
+        print(f"targeted check: removed files the base run also creates: {removed}")
+        base_artifacts.append(artifact.entry)
+    elif artifact:
+        print(artifact.note)
+
+    if _tree_changed(repo, log, tree, head):
+        print("targeted check: the command changed the checked tree")
+        return 1
+    return None
+
+
 def _snapshot_entry(target):
     if target.is_symlink():
         return True, os.readlink(target), None
@@ -351,23 +379,11 @@ def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn
                 print(tail)
                 return status
             tested |= not step.check_only and result == PASSED and check_scope.runs_tests(command)
-            if _tree_changed(repo, log, tree, head):
-                artifact = None
-                if _passed_tests_on_same_head(repo, step, result, head):
-                    try:
-                        artifact = _judge_created(repo, command, details, base, args.timeout, env, run_fn)
-                    except (ValueError, OSError) as error:
-                        print(f"targeted check: base evidence unreadable: {error}")
-                        return 2
-                if artifact and artifact.excused:
-                    removed = ", ".join(artifact.entry["paths"])
-                    print(f"targeted check: removed files the base run also creates: {removed}")
-                    base_artifacts.append(artifact.entry)
-                elif artifact:
-                    print(artifact.note)
-                if _tree_changed(repo, log, tree, head):
-                    print("targeted check: the command changed the checked tree")
-                    return 1
+            changed_status = _tree_change_status(
+                repo, log, tree, head, step, result, details, base, args.timeout, env, run_fn, base_artifacts
+            )
+            if changed_status:
+                return changed_status
     full_check_receipt.write_targeted_evidence(
         repo,
         run_id,

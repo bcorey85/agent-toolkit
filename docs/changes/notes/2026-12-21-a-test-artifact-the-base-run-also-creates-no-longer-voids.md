@@ -16,7 +16,7 @@ queue: "902"
 
 ## Change
 
-When a passing targeted test step leaves the tree changed only by new untracked files, the targeted check runs the same command on the base commit (once per base, command and environment, reusing review/base_failure_run.py). If the base run creates every one of those paths, lib/worktree_snapshot.py `remove_created` deletes them, the step's entry goes into the evidence row as `base_artifacts`, and the receipt forms. A file the base run does not create, a tracked change, a timed-out base run or a changed HEAD still refuses with "the command changed the checked tree". Base-failure rows now carry `created`; an old row without it is run again.
+When a passing targeted test step leaves the tree changed only by new untracked files, the targeted check runs the same command on the base commit (once per base, command and environment, reusing review/base_failure_run.py). If the base run creates every one of those paths, lib/worktree_snapshot.py `remove_created` deletes them, the step's entry goes into the evidence row as `base_artifacts`, and the receipt forms. A file the base run does not create, a tracked change, a timed-out base run or a changed HEAD still refuses with "the command changed the checked tree". Base-failure rows now carry `created`; an old row without it is run again. The tree-change handling of review/full_check_targeted.py sits in its own helper, so the step loop stays under the complexity gate.
 
 ## Evidence
 
