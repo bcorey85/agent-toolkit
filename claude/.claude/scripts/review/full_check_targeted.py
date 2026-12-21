@@ -132,6 +132,48 @@ def judge_against_base(repo, command, step_output, base, timeout, env, run_fn):
     return BaseJudgment(True, base_failure, entry, "")
 
 
+class ArtifactJudgment(NamedTuple):
+    excused: bool
+    entry: dict | None
+    note: str
+
+
+def _judge_created(repo, command, details, base, timeout, env, run_fn):
+    """None when the step created no file or also changed a tracked one. Else whether every created file is also
+    created by the same command on the base commit; those files are then removed from the tree. A store that cannot be
+    read, or a file that cannot be removed, raises ValueError or OSError."""
+    created = details.get("created")
+    if not created or details.get("changed") or details.get("rewrote_edited"):
+        return None
+
+    found = base_failure_run.base_blocks(repo, base, command, env, timeout, run_fn)
+    if found.row is None:
+        return ArtifactJudgment(False, None, f"targeted check: no base run was made: {found.reason}")
+
+    row = found.row
+    if row["created"] is None:
+        return ArtifactJudgment(False, None, "targeted check: the base run of this command timed out")
+
+    unmatched = sorted(set(created) - set(row["created"]))
+    if unmatched:
+        note = "targeted check: not created the same way on the base commit: " + "; ".join(unmatched)
+        return ArtifactJudgment(False, None, note)
+
+    removed = worktree_snapshot.remove_created(repo, created)
+    if sorted(removed) != sorted(created):
+        left = sorted(set(created) - set(removed))
+        return ArtifactJudgment(False, None, "targeted check: could not remove: " + "; ".join(left))
+
+    entry = {"command": command, "base": base, "base_run": row["run_id"], "paths": sorted(removed)}
+    return ArtifactJudgment(True, entry, "")
+
+
+def _passed_tests_on_same_head(repo, step, result, head):
+    if step.check_only or result != PASSED or not check_scope.runs_tests(step.command):
+        return False
+    return full_check_receipt.current_head(repo) == head
+
+
 def _snapshot_entry(target):
     if target.is_symlink():
         return True, os.readlink(target), None
@@ -258,12 +300,14 @@ def _run_pre_commit_fallback(repo, changed_paths, left_out, output):
 def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn, deferred_to_ci=False):
     """Check the deadline before each step and give executable steps the remaining time. Base comparisons and
     fallback lint use separate timeouts. Keep one log and judge commands separately, excusing a unittest-format
-    failure only if every failure block also fails the same way on the base commit."""
+    failure only if every failure block also fails the same way on the base commit. A green test step whose only change
+    to the tree is new files the same command also creates on the base commit has them removed and recorded."""
     deadline = time.monotonic() + args.timeout
     log = pathlib.Path(args.log).resolve()
     log.parent.mkdir(parents=True, exist_ok=True)
     tested = False
     base_failures = []
+    base_artifacts = []
     tree = full_check_receipt.current_tree(repo, log)
     head = full_check_receipt.current_head(repo)
     git_dir = script_utils.git_path(repo, ".")
@@ -308,8 +352,22 @@ def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn
                 return status
             tested |= not step.check_only and result == PASSED and check_scope.runs_tests(command)
             if _tree_changed(repo, log, tree, head):
-                print("targeted check: the command changed the checked tree")
-                return 1
+                artifact = None
+                if _passed_tests_on_same_head(repo, step, result, head):
+                    try:
+                        artifact = _judge_created(repo, command, details, base, args.timeout, env, run_fn)
+                    except (ValueError, OSError) as error:
+                        print(f"targeted check: base evidence unreadable: {error}")
+                        return 2
+                if artifact and artifact.excused:
+                    removed = ", ".join(artifact.entry["paths"])
+                    print(f"targeted check: removed files the base run also creates: {removed}")
+                    base_artifacts.append(artifact.entry)
+                elif artifact:
+                    print(artifact.note)
+                if _tree_changed(repo, log, tree, head):
+                    print("targeted check: the command changed the checked tree")
+                    return 1
     full_check_receipt.write_targeted_evidence(
         repo,
         run_id,
@@ -320,6 +378,7 @@ def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn
         args.phase,
         tested,
         base_failures=base_failures,
+        base_artifacts=base_artifacts,
         deferred_to_ci=deferred_to_ci,
     )
     return 0

@@ -83,6 +83,26 @@ class TargetedReviewCheckTest(unittest.TestCase):
         evidence = (self.repo / ".git/full-check/targeted-evidence.jsonl").read_text().splitlines()
         self.assertTrue(json.loads(evidence[-1]).get("tested"))
 
+    def test_file_the_base_run_also_creates_is_removed_and_recorded(self):
+        subprocess.run(["git", "-C", str(self.repo), "reset", "-q", "--hard", "HEAD^"], check=True)
+        runner = self.repo / "tests/parallel_tests.py"
+        runner.write_text(
+            "import pathlib\npathlib.Path('artifact.txt').write_text('x')\nprint('1 tests in 1 files, 0 failed')\n"
+        )
+        subprocess.run(["git", "-C", str(self.repo), "add", "tests/parallel_tests.py"], check=True)
+        self.commit("-m", "runner")
+        (self.repo / "tests/scripts").mkdir(parents=True, exist_ok=True)
+        (self.repo / "tests/scripts/test_changed.py").touch()
+        subprocess.run(["git", "-C", str(self.repo), "add", "tests/scripts/test_changed.py"], check=True)
+        self.commit("-m", "changed test")
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        evidence = (self.repo / ".git/full-check/targeted-evidence.jsonl").read_text().splitlines()
+        self.assertEqual(json.loads(evidence[-1])["base_artifacts"][0]["paths"], ["artifact.txt"])
+        self.assertFalse((self.repo / "artifact.txt").exists())
+
     def test_passing_command_does_not_hide_another_command_that_ran_zero_tests(self):
         (self.repo / "plan.md").write_text(
             "# Plan\n\n## Phase 1: Verify\n\n#### Automated Verification:\n\n"

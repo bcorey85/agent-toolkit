@@ -41,7 +41,8 @@ A later started run with no finished row (a killed run) leaves no older receipt 
 Targeted evidence is a separate store, `full-check/targeted-evidence.jsonl`: a start row per attempt, then one
 completion row when every step passed or was excused. A step is excused when it failed only in unittest-format test
 blocks that fail the same way on the base commit; the completion row then lists it under `base_failures` and its
-`tested` stays false for that step.
+`tested` stays false for that step. A green test step whose only change to the tree is new files the same command also
+creates on the base commit has them removed, and the row lists the step under `base_artifacts`.
 """
 
 import dataclasses
@@ -455,11 +456,13 @@ def plan_digest(plan):
 
 
 def write_targeted_evidence(
-    repo, run_id, log, tree, base, plan, phase, tested, base_failures=(), *, deferred_to_ci=False
+    repo, run_id, log, tree, base, plan, phase, tested, base_failures=(), base_artifacts=(), *, deferred_to_ci=False
 ):
     """Record completed targeted verification separately from full-check receipts. `base_failures` lists the steps
-    excused because every failure also fails on the base commit, each {"command", "base", "base_run", "tests"}; the
-    row carries the field only when it is not empty. `deferred_to_ci` marks a run whose targeted commands were
+    excused because every failure also fails on the base commit, each {"command", "base", "base_run", "tests"};
+    `base_artifacts` lists the steps whose new untracked files the same command also creates on the base commit and
+    that were removed, each {"command", "base", "base_run", "paths"}; a row carries each field only when it is not
+    empty. `deferred_to_ci` marks a run whose targeted commands were
     deferred by suites-on-github; such a row counts only when GitHub CI on the checked tree is green."""
     log = str(pathlib.Path(log).resolve())
     path = script_utils.git_path(repo, TARGETED_EVIDENCE_GIT_PATH)
@@ -480,6 +483,8 @@ def write_targeted_evidence(
         row["at"] = datetime.datetime.now(datetime.timezone.utc).timestamp()
         if base_failures:
             row["base_failures"] = list(base_failures)
+        if base_artifacts:
+            row["base_artifacts"] = list(base_artifacts)
         if deferred_to_ci:
             row["deferred_to_ci"] = True
         script_utils.append_jsonl(path, row)

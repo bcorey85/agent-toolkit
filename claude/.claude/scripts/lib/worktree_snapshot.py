@@ -193,6 +193,22 @@ def changes_since(before):
     return sorted(changed), sorted(rewrote_edited), sorted(created)
 
 
+def remove_created(root, paths):
+    """Remove each of `paths` (relative to `root`) that `git status` still lists as untracked and that is a file or a
+    symlink, and return the removed paths. A tracked path or a folder is never removed; an OSError propagates."""
+    root = pathlib.Path(root)
+    untracked = {path for path, code in status_codes(root).items() if code == UNTRACKED}
+    removed = []
+    for path in paths:
+        target = root / path
+        is_removable = target.is_symlink() or target.is_file()
+        if path not in untracked or not is_removable:
+            continue
+        target.unlink()
+        removed.append(path)
+    return removed
+
+
 def restore_deleted(before):
     """Put back from the index each tracked file that was clean at `before` (from take) and is gone now, and return
     those paths. A file that was already dirty or deleted at `before` is never touched."""
