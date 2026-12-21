@@ -12,6 +12,7 @@ evidence: ["bench round", "work logs", "user rule"]
 watches: ["cut-phase-test-reviewer-test-findings", "cut-phase-test-reviewer-test-escapes"]
 test: ""
 proof: ["2026-12-08-revplace-v3-end-review-plus-per-phase-sonnet-test"]
+asked: "2026-12-20: asked by the user (#882)"
 overlap: "The escapes watch shares review_escapes_per_review_run with reviewer-likely-bug-bar-escapes and cull-shared-helper-at-caller; it reads only the test-gap and weak-assertion classes, which the likely-bug bar does not target, and a step-removal cut is read from a work-log watch by rule, so it ships on the user's ruling and a reading names the cull watch as its overlap."
 queue: "882"
 ---
