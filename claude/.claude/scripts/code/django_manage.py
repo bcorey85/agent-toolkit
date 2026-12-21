@@ -8,8 +8,9 @@ import re
 import shlex
 
 import check_scope
+from coder_gate_commands import wrapper_directory
 from command_words import has_substitution_or_tilde, unquoted_expanding_word
-from launched_command import script_operand_index, wrapper_cwd_operands, wrapper_directory
+from launched_command import script_operand_index, wrapper_cwd_operands
 from script_utils import is_executable_file_inside
 from source_paths import is_runnable_test_file
 

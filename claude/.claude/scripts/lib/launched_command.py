@@ -540,22 +540,6 @@ def wrapper_cwd_operands(words):
             yield start + index, folder
 
 
-def wrapper_directory(repo_dir, words):
-    """Resolved working directory inside `repo_dir` after peeling wrapper cwd flags, or None when invalid/escaping."""
-    root = pathlib.Path(repo_dir).resolve()
-    directory = root
-    for _index, folder in wrapper_cwd_operands(list(words)):
-        if not folder:
-            return None
-        candidate = directory / folder
-        if not candidate.is_dir():
-            return None
-        directory = candidate.resolve()
-        if not directory.is_relative_to(root):
-            return None
-    return directory
-
-
 def reads_code_from_stdin(words, redirections, piped):
     """True when the simple command runs a bare interpreter whose program text arrives on stdin: `python3 -`, a
     heredoc or here-string into it, or a pipe into it. An interpreter given a script file (also by `<`), `-m` or a
