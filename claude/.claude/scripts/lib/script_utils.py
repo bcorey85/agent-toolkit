@@ -257,6 +257,14 @@ def run_agent_evals(script, arguments, error_type, cwd, timeout=None):
     return run_or_raise([sys.executable, str(path), *arguments], error_type, cwd=cwd, timeout=timeout)
 
 
+OUTPUT_TAIL_LINES = 20
+
+
+def output_lines(finished):
+    """The lines of what a finished command printed."""
+    return (finished.stdout + finished.stderr).strip().splitlines()
+
+
 def failed_run_message(step, finished):
     detail = one_line((finished.stderr or finished.stdout).strip())
     return f"{step} exited {finished.returncode}: {detail}"

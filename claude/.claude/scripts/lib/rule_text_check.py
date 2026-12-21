@@ -12,12 +12,10 @@ import script_utils
 
 CHECK_SCRIPT = "rule_meter.py"
 CHECK_COMMAND = "check-rule-texts"
-TOOLKIT_TREE = "claude/.claude"
 STRANDED_EXIT = 1
 USAGE_EXIT = 2
 STRANDED_LINE = re.compile(r"([A-Za-z0-9_-]+): .+")
 SUMMARY_LINE = re.compile(r"(\d+) scenario\(s\) lost their root or rule text; .+")
-OUTPUT_TAIL_LINES = 20
 
 
 class CheckMissingError(Exception):
@@ -37,8 +35,8 @@ class RuleTextReport(NamedTuple):
 
 
 def output_tail(finished):
-    lines = (finished.stdout + finished.stderr).strip().splitlines()
-    return "\n".join(lines[-OUTPUT_TAIL_LINES:])
+    lines = script_utils.output_lines(finished)
+    return "\n".join(lines[-script_utils.OUTPUT_TAIL_LINES :])
 
 
 def parse_stranded(finished):
@@ -75,7 +73,7 @@ def stranded_at_base(lane, base_ref):
     """stranded_scenarios of the prompt tree committed at `base_ref`."""
     with tempfile.TemporaryDirectory(prefix="rule-text-base-") as folder:
         archive = str(pathlib.Path(folder) / "base.tar")
-        export = ["git", "archive", f"--output={archive}", base_ref, TOOLKIT_TREE]
+        export = ["git", "archive", f"--output={archive}", base_ref, merge_gate_paths.CLAUDE_RUNTIME]
         script_utils.run_or_raise(export, CheckFailedError, cwd=lane, check=True)
         unpack = ["tar", "-xf", archive, "-C", folder]
         script_utils.run_or_raise(unpack, CheckFailedError, check=True)
