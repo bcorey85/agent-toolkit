@@ -3,8 +3,9 @@
 
     loop_credit.py record <repo> --base <ref> --reason <reason> [--criteria-run] [--scope S --reviewers ROLE ...]
 
-Run only for a loop that ended done with no blocker and no open finding. Prints {"credit": "recorded"} and exits 0,
-or {"credit": "<why no credit>"} and exits 1. Outside the round cap a confirmed base failure earns credit but
+Run only for a loop that ended done with no blocker and no open finding. Prints a JSON object with a `credit` key and a
+`credit_command` key (the shlex-joined record command for a post-CI retry). `credit` is "recorded" with exit 0,
+or "<why no credit>" with exit 1. Outside the round cap a confirmed base failure earns credit but
 leaves the check failed. Otherwise credit needs a valid full-check receipt for the final tree:
 at the end of the round budget a passed one or a CI gate, or a green local suite or GitHub test run on a
 tree the setting skipped; else any receipt the loop accepts. A receipt that defers to CI counts at the end of the

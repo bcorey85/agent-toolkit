@@ -92,7 +92,7 @@ def _remote_has_trunk(repo, remote):
     listed = run_git(repo, "ls-remote", "--symref", remote, "HEAD", "refs/heads/main", "refs/heads/master")
     if listed.returncode != 0:
         return None, f"push: git ls-remote {remote} failed: {listed.stderr.strip()}"
-    # A symref-only line (`ref: refs/heads/main\tHEAD`) without a commit OID means unborn HEAD (empty remote).
+    # A symref-only line (`ref: ...`) carries no commit, so it counts as no trunk.
     for line in listed.stdout.splitlines():
         if "\t" in line and not line.startswith("ref: "):
             return True, None
