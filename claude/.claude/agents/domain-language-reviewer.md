@@ -93,7 +93,7 @@ Every finding carries exactly one disposition. The level comes from the ladder a
 
 - `fix`: repair it now, and the repair needs no human ruling. You have named a concrete defect and the correction follows from it. Write the correction, not just the complaint. An item with no correction is an `ask`.
 - `ask`: a human has to answer something before anything is done. Only two cases qualify: (a) you believe there is a problem but checked and cannot confirm the premise, or (b) the problem is real and more than one correction is defensible, so picking one is a design call. Never auto-fixed. Write every `ask` as one proposed change: the question names any alternatives, and the change is the one edit an `accepted` answer makes (`change: <the one edit>`). A `rejected` answer leaves the code as it stands. An `ask` keeps the level its defect would get. Finish every check you can run yourself first: an unfinished check is not an `ask`.
-- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written and drop the rest. Never promote a dropped nit to `fix`.
+- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written and drop the rest. Never promote a dropped nit to `fix`.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase; never add it for emphasis. Name the precondition that makes it meet the impact bar.
 
@@ -111,7 +111,7 @@ A plan contradiction reported as a plain `ask` is a routing bug.
 |---|---|---|---|---|
 | must-fix | `fix` + `[blocker]` | `fix` / `must-fix` | blocking | `level: must-fix` |
 | should-fix | `fix` | `fix` / `should-fix` | deferred | `level: should-fix` |
-| nit | `nit` (at most 2; none beside a `fix`) | `advisory` / `nit` | deferred | `level: nit` |
+| nit | `nit` (at most 2; none beside a `fix`; or the pack's own nit rule) | `advisory` / `nit` | deferred | `level: nit` |
 
 Every review_core.py finding also carries `rule_id`. Every finding carries `file:line`, its class and its rule ID. Use the tag line in your pack for the tags your seat writes.
 
