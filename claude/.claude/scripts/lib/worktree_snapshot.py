@@ -1,6 +1,7 @@
 """The working-tree state of a git repo before and after a command, and the report of what the command changed: a
-tracked file it rewrote and a file it created are named, and both stay as they are; restore_deleted puts back the
-clean tracked files it deleted. Any repo, any command."""
+tracked file it rewrote and a file it created are named, and both stay as they are unless the caller passes the
+created files to remove_created, which deletes them; restore_deleted puts back the clean tracked files it
+deleted. Any repo, any command."""
 
 import hashlib
 import json

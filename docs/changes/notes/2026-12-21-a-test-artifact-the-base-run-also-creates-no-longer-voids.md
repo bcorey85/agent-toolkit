@@ -32,4 +32,4 @@ A test-run artifact the base commit also produces no longer blocks the phase rec
 
 ## Back-out
 
-Drop the `_judge_created` call in run_targeted_steps, `remove_created` and the `created` key of base-failure rows.
+Drop the `_judge_created` call in `_tree_change_status` in full_check_targeted.py, `remove_created` and the `created` key of base-failure rows.

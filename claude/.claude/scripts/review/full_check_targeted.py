@@ -177,7 +177,8 @@ def _passed_tests_on_same_head(repo, step, result, head):
 def _tree_change_status(repo, log, tree, head, step, result, details, base, timeout, env, run_fn, base_artifacts):
     """None when the step left the checked tree as it was, or changed it only by creating files the same command also
     creates on the base commit: those are removed and their entry appended to `base_artifacts`. Else the exit status:
-    2 when the base evidence cannot be read or a file cannot be removed, 1 when the tree stays changed."""
+    2 when the base evidence cannot be read or removal raises OSError, 1 when the tree stays changed, including a
+    created file that could not be removed."""
     if not _tree_changed(repo, log, tree, head):
         return None
 
@@ -189,7 +190,7 @@ def _tree_change_status(repo, log, tree, head, step, result, details, base, time
             print(f"targeted check: base evidence unreadable: {error}")
             return 2
 
-    if artifact and artifact.entry:
+    if artifact and artifact.excused:
         removed = ", ".join(artifact.entry["paths"])
         print(f"targeted check: removed files the base run also creates: {removed}")
         base_artifacts.append(artifact.entry)

@@ -178,7 +178,7 @@ def declared_check_env(repo):
         return []
 
     steps = bash_ast.and_steps_or_whole(declared.command)
-    return script_utils.leading_env_assignments(steps)
+    return script_utils.literal_leading_assignments(steps)
 
 
 def gate_env_repo_name(root):

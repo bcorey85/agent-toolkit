@@ -99,6 +99,7 @@ class TargetedReviewCheckTest(unittest.TestCase):
         completed = self.targeted()
 
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertIn("targeted check: removed files the base run also creates: artifact.txt", completed.stdout)
         evidence = (self.repo / ".git/full-check/targeted-evidence.jsonl").read_text().splitlines()
         self.assertEqual(json.loads(evidence[-1])["base_artifacts"][0]["paths"], ["artifact.txt"])
         self.assertFalse((self.repo / "artifact.txt").exists())
