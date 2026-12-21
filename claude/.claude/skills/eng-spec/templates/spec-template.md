@@ -72,5 +72,5 @@ Self-sufficient: probe-verified facts an implementation step needs go here with 
 
 ## Implementation Plan
 
-<!-- From here down, plan-format.md IN FULL, with ONE deviation: `## Phase Status` lives at the TOP of this file, not here. Vertical phases with risk tags, Changes Required + Success Criteria (Automated/Manual Verification, real commands), `Acceptance Criteria` naming `acceptance-criteria.md` when behavioral. Ends with the Close pass phase (closing-phases.md) — never omitted. -->
+<!-- From here down, plan-format.md with `## Phase Status` hoisted to the top above: `## What We're NOT Doing`, `## Acceptance Criteria` (when behavioral), vertical phases `Phase 0`..`Phase N` (risk tags, Changes Required + Success Criteria with real commands, ending with Close pass from closing-phases.md), `## Testing Strategy`, `## Plan Deviations` (on first deviation), and `## References`. No second overview, current-state, end-state or approach intro. -->
 ```
