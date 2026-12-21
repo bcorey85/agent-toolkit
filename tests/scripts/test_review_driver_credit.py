@@ -194,6 +194,23 @@ class ReviewDriverCreditTest(ReviewDriverHelpers, unittest.TestCase):
         self.assertEqual(first.returncode, 1, first.stderr)
         first_payload = json.loads(first.stdout)
         retry_argv = shlex.split(first_payload["credit_command"])[2:]
+        self.assertEqual(
+            retry_argv,
+            [
+                "record",
+                repo,
+                "--base",
+                head,
+                "--reason",
+                "no_actionable_findings",
+                "--scope",
+                "branch-exit",
+                "--reviewers",
+                "code-reviewer",
+                "test-reviewer",
+                "--criteria-run",
+            ],
+        )
         retried = subprocess.run(
             [sys.executable, str(REVIEW_DIR / "loop_credit.py"), *retry_argv],
             capture_output=True,
