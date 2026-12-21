@@ -341,6 +341,47 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         self.assertEqual(tick.returncode, 0, tick.stdout + tick.stderr)
         self.assertFalse((self.root / ".git/full-check/receipts.jsonl").exists())
 
+    def test_record_phase_resolves_short_base_sha(self):
+        plan = self.root / "spec.md"
+        plan.write_text(SAMPLE_PLAN)
+        base = self._start_phase(plan)
+        (self.root / "app.py").write_text("value = 1\n")
+        log = self.root / ".git/targeted.log"
+        log.write_text("")
+        run_id = full_check_receipt.start_targeted_evidence(self.root, base, str(plan), "1")
+        tree = full_check_receipt.current_tree(self.root, log)
+        full_check_receipt.write_targeted_evidence(self.root, run_id, log, tree, base, str(plan), "1", True)
+        bad = self._run(
+            CODE_DIR.parent / "review/loop_credit.py",
+            "record-phase",
+            str(self.root),
+            "--base",
+            "deadbeefdeadbeef",
+            "--plan",
+            str(plan),
+            "--phase",
+            "1",
+            "--reason",
+            "no_actionable_findings",
+        )
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn("unresolvable --base", bad.stdout)
+        marked = self._run(
+            CODE_DIR.parent / "review/loop_credit.py",
+            "record-phase",
+            str(self.root),
+            "--base",
+            base[:8],
+            "--plan",
+            str(plan),
+            "--phase",
+            "1",
+            "--reason",
+            "no_actionable_findings",
+        )
+        self.assertEqual(marked.returncode, 0, marked.stdout + marked.stderr)
+        self.assertEqual(json.loads(marked.stdout), {"phase_review": "recorded"})
+
     def test_deferred_targeted_evidence_requires_green_ci_and_unchanged_tree(self):
         plan = self.root / "spec.md"
         plan.write_text(SAMPLE_PLAN)

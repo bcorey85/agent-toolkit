@@ -601,7 +601,8 @@ def current_phase_evidence(repo, plan, phase, base, started=0):
 
 def record_phase_completion(repo, plan, phase, base):
     """Bind a clean phase-review decision to its exact targeted-check attempt, not to branch credit."""
-    row = current_phase_evidence(repo, (pathlib.Path(repo) / plan).resolve(), phase, base)
+    resolved_base = resolve_check_base(repo, base) or base
+    row = current_phase_evidence(repo, (pathlib.Path(repo) / plan).resolve(), phase, resolved_base)
     path = script_utils.git_path(repo, "code-phase/targeted-review.json")
     if not row or not path:
         return False
