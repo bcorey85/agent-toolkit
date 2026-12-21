@@ -926,10 +926,10 @@ class ReviewCoreFailureClassesTest(unittest.TestCase):
         _, out, _ = run_core("start", "--repo", repo, "--base", "HEAD", "--state", state)
         return out["next"]["reviewers"]
 
-    def test_phase_scope_runs_the_test_reviewer_alone(self):
+    def test_phase_scope_runs_no_reviewer_even_when_a_test_file_changed(self):
         summary = {"files": ["app.py", "tests/test_app.py"], "added_lines": 1, "new_files": []}
         reviewers = review_core.select_reviewers(summary, round_num=1, scope=review_row_vocab.SCOPE_PHASE)
-        self.assertEqual(reviewers, ["test-reviewer"])
+        self.assertEqual(reviewers, [])
 
     def test_later_round_keeps_the_docs_reviewer(self):
         summary = {"files": ["app.py"], "added_lines": 1, "new_files": []}

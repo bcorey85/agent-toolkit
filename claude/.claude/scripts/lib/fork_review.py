@@ -21,7 +21,6 @@ import loop_transcript
 import plan_format
 import reviewed_tree
 import script_utils
-import source_paths
 from agent_names import FORK_AGENT_TYPE
 from code_run_names import REVIEW_RUNS_LINE as REVIEW_RUNS_LINE
 from fork_review_commands import RUNTIME_VALUE
@@ -101,41 +100,41 @@ def ticked_close_pass(tick):
     return boxes is not None
 
 
-def phase_base(repo, segment, check):
-    """Use HEAD without a targeted check; otherwise verify a receipt against a concrete base or use its runtime base."""
+def phase_base_problem(repo, segment, check):
+    """The problem with the phase's base or targeted-check receipt; None when it is sound."""
     if check is None:
         base = full_check_receipt.resolve_check_base(repo, "HEAD")
-        return base, None if base else "the phase base HEAD names no commit"
+        return None if base else "the phase base HEAD names no commit"
     if not check.repo or RUNTIME_VALUE in check.repo or script_utils.repo_root(check.repo) != repo:
-        return None, "the targeted check does not name the phase's git work tree"
+        return "the targeted check does not name the phase's git work tree"
     if not check.base:
-        return None, "the targeted check does not name a phase base"
+        return "the targeted check does not name a phase base"
 
     symbolic = RUNTIME_VALUE in check.base
     base = None if symbolic else full_check_receipt.resolve_check_base(repo, check.base)
     if not symbolic and not base:
-        return None, f"the phase base {check.base} names no commit"
+        return f"the phase base {check.base} names no commit"
     plan, problem = checked_plan(segment, repo, check)
     if problem:
-        return None, problem
+        return problem
     phase = segment.phase if check.phase is not None else None
-    return receipt_base(repo, check, plan, phase, base)
+    return targeted_receipt_problem(repo, check, plan, phase, base)
 
 
-def receipt_base(repo, check, plan, phase, expected_base):
+def targeted_receipt_problem(repo, check, plan, phase, expected_base):
     log = check.log if check.log and RUNTIME_VALUE not in check.log else None
     if not isinstance(check.started, str) or not isinstance(check.finished, str):
-        return None, "the targeted check needs call and result timestamps to verify its receipt; rerun the check"
+        return "the targeted check needs call and result timestamps to verify its receipt; rerun the check"
     try:
         started = epoch_of_timestamp(check.started)
         finished = epoch_of_timestamp(check.finished)
     except ValueError as error:
-        return None, f"cannot place the targeted check in the transcript: {error}"
+        return f"cannot place the targeted check in the transcript: {error}"
     scope = full_check_receipt.TargetedCallScope(plan, phase, started, finished, expected_base, log)
     base = full_check_receipt.base_from_targeted_call(repo, scope)
     if not base:
-        return None, "no matching finished targeted check covers the work tree as it stands"
-    return base, None
+        return "no matching finished targeted check covers the work tree as it stands"
+    return None
 
 
 def empty_diff(repo, base):
@@ -192,16 +191,11 @@ def last_segment_gaps(segment):
         return ["the folder the phase ran in is no git work tree, so the phase's end cannot be read"]
 
     check = last_phase_check(segment)
-    base, problem = phase_base(repo, segment, check)
+    problem = phase_base_problem(repo, segment, check)
     if problem:
         return [problem]
     if segment.phase is not None and (gaps := plan_gaps(segment)):
         return gaps
-    tests = source_paths.changed_test_paths(repo, base)
-    if tests is None:
-        return [f"the changed tests against {base} cannot be listed"]
-    if tests and not after(segment.test_report_lines, segment.coder_line):
-        return [f"tests changed ({', '.join(tests[:3])}) and no test-reviewer report came back after the coder"]
     return []
 
 

@@ -356,9 +356,7 @@ class ReviewDriverFailureClassesTest(ReviewDriverHelpers, unittest.TestCase):
         env = self.scripted_env(root, CLAUDE_TOOLKIT_TELEMETRY="1", **row_env)
         write_executable(os.path.join(root, "bin", "claude"), MUST_FIX_THEN_FIX_CLAUDE)
 
-        proc = self.run_driver(
-            root, repo, env, "--lane", "code", "--scope", "phase", "--phase", "1", "--max-rounds", "1"
-        )
+        proc = self.run_driver(root, repo, env, "--lane", "code", "--scope", "branch-exit", "--max-rounds", "1")
 
         self.assertEqual(proc.returncode, 0, proc.stderr)
         finding_rows = row_files.local_rows(env, "review_finding")
@@ -372,13 +370,14 @@ class ReviewDriverFailureClassesTest(ReviewDriverHelpers, unittest.TestCase):
         for row in should_fix_rows:
             self.assertEqual((row["level"], row["class"], row["blocker"]), ("should-fix", "smell", "no"))
         run_rows = row_files.local_rows(env, "review_run")
-        self.assertEqual(len(run_rows), 1)
+        gates = [row["gate"] for row in run_rows]
+        self.assertEqual(gates, ["code-reviewer", "docs-reviewer", "test-reviewer", "smell-reviewer"])
         run = run_rows[0]
         self.assertEqual(
             (run["gate"], run["n_findings"], run["result"], run["source"]),
-            ("test-reviewer", 2, "NEEDS CHANGES", "round"),
+            ("code-reviewer", 2, "NEEDS CHANGES", "round"),
         )
-        self.assertEqual((run["lane"], run["scope"], run["phase"]), ("code", "phase", 1))
+        self.assertEqual((run["lane"], run["scope"], run.get("phase")), ("code", "branch-exit", None))
         metrics_rows = row_files.local_rows(env, "review_metrics")
         self.assertEqual(len(metrics_rows), 1)
         metrics = metrics_rows[0]

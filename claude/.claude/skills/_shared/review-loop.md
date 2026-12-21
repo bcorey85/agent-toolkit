@@ -57,8 +57,8 @@ first column over every file. A file is new when it is untracked or added. An em
 only; do not read the diff body or a changed file to make that choice, since every reviewer reads them.
 
 Each round run `python3 ~/.claude/scripts/lib/source_paths.py '<repo>' --base '<base>'`. Its JSON array lists
-the changed test files for Step 2 in every scope. Only `[]` means no tests changed. On failure, stop without
-credit and report the error as a blocker.
+the changed test files for Step 2 in every scope except `phase`, where Step 2 sends no reviewer. Only `[]` means no
+tests changed. On failure, stop without credit and report the error as a blocker.
 
 In round 1 of `standalone` without a plan, resolve the ticket even for seeded findings. From `<repo>` run
 `bash ~/.claude/scripts/tools/resolve-task-dir.sh`:
@@ -82,7 +82,7 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
 
 - Round 1 with seeded findings: no reviewer. The seeded findings are the round's findings, each under the heading its
   `severity` names; go to Step 4.
-- `phase` scope: `test-reviewer` when any test file changed, else no reviewer at all (go to Step 5's check).
+- `phase` scope: no reviewer at all (go to Step 5's check).
 - Other scopes, round 1: `code-reviewer` and `docs-reviewer`; plus `test-reviewer` when any test file changed; plus
   `domain-language-reviewer` when the repo tracks a glossary (`git ls-files ':(icase,glob)**/glossary.md'`); plus,
   in `standalone` scope only, `smell-reviewer` when added lines are 40 or more or any file is new. When the round has
@@ -122,10 +122,8 @@ each round-1 fix and its status (`fixed` or `skipped` with the coder's reason), 
 the coder changed since the first review; read it, and review only the owned files under Review scope (this round)):`
 followed by the fix diff, which you save to `<run folder>/round1-fix.diff` from `git diff` before and after the fix.
 
-Then, with a plan: `plan: <plan>`. Only in phase scope add `phase: <N>` and `Phase <N> is the <heading> section of the
-plan, lines <a>-<b>. Read only that section of it.` Then `Exclude the plan from review. Only for a plan under
-docs/plans/<task>/, exclude that task folder too. Of its files, open only the plan (the named section in phase scope),
-acceptance-criteria.md, 00-ticket.md and 03-decisions.md.` When `03-decisions.md` exists, add
+Then, with a plan: `plan: <plan>`. Then `Exclude the plan from review. Only for a plan under docs/plans/<task>/,
+exclude that task folder too. Of its files, open only the plan, acceptance-criteria.md, 00-ticket.md and 03-decisions.md.` When `03-decisions.md` exists, add
 `A question that a ruling recorded in 03-decisions.md or in
 the plan answers is not an ask: do not file it.`
 

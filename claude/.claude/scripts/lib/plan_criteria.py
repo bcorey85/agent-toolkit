@@ -170,7 +170,7 @@ def lift_done_when(body_text):
     return "\n".join(lifted)
 
 
-# The plan-wide test rules. The review loop hands this section to the test reviewer beside the phase.
+# The plan-wide test rules. The review loop hands this section to a plan-bound test reviewer outside phase scope.
 TEST_STRATEGY_HEADING = re.compile(r"^#{2,3}\s+test(?:ing)?\s+strategy\b", re.I)
 
 
