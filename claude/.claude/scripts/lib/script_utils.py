@@ -113,6 +113,7 @@ from script_text import (
     is_string_list,
     json_string_list,
     last_per_name,
+    literal_leading_assignments,
     piped_stdin_text,
     positive_int,
     repo_name_from_url,
