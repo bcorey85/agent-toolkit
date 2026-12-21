@@ -18,9 +18,9 @@ queue: "882"
 
 ## Change
 
-- `claude/.claude/skills/_shared/review-loop.md` Step 2: `phase` scope sends no reviewer and goes to Step 5's check. Other scopes, the branch-exit test-reviewer and the plan's test-strategy line for it are unchanged.
+- `claude/.claude/skills/_shared/review-loop.md` Step 2: `phase` scope sends no reviewer and goes to Step 5's check. Step 1 says the changed-test list feeds Step 2 outside `phase` scope, and Step 3 drops the phase-only reviewer prompt lines (no reviewer prompt is written in phase scope). Other scopes, the branch-exit test-reviewer and the plan's test-strategy line for it are unchanged.
 - `claude/.claude/scripts/review/review_core.py` `select_reviewers`: phase scope returns no reviewers.
-- `claude/.claude/scripts/lib/fork_review.py`: the code-fork gate no longer fails a phase that changed tests with no test-reviewer report after the coder; `lib/fork_review_transcript.py` drops the test-report tracking that only that check read, and `lib/agent_names.py` and `lib/loop_transcript.py` drop the constant and regex it alone used.
+- `claude/.claude/scripts/lib/fork_review.py`: the code-fork gate no longer fails a phase that changed tests with no test-reviewer report after the coder, and `phase_base`/`receipt_base` return only the problem now that no caller reads the base; `lib/fork_review_transcript.py` drops the test-report tracking that only that check read, and `lib/agent_names.py` and `lib/loop_transcript.py` drop the constant and regex it alone used.
 - `README.md`: the phase sequence names no per-phase reviewer.
 - Reverses the per-phase half of `2026-12-08-per-phase-review-runs-the-test-reviewer-alone` and the test-reviewer check of `2026-12-12-count-a-code-fork-phase-as-reviewed-only-on-its`.
 
