@@ -81,10 +81,6 @@ Header links: whichever upstream artifacts exist. Do not invent links.
 **Date**: YYYY-MM-DD
 [optional upstream artifact links]
 
-## Overview
-
-[1-2 sentence summary]
-
 ## Phase Status
 
 - [ ] Phase 0: Contracts — frozen at plan approval (risk: high)
@@ -92,14 +88,6 @@ Header links: whichever upstream artifacts exist. Do not invent links.
 - [ ] Phase 2: [name] (risk: low|high)
 
 - [ ] Phase N: Close pass — /close-branch review, full check and criteria through the review loop, recap (risk: high)
-
-## Current State Analysis
-
-[Brief]
-
-## Desired End State
-
-[Brief, with verification criteria]
 
 ## What We're NOT Doing
 
@@ -114,10 +102,6 @@ The criteria live in `acceptance-criteria.md` beside the plan as prose with stab
 - **Criteria file**: `acceptance-criteria.md` beside the plan
 
 A test covers an AC by its behavior, never by a marker: it asserts at the public boundary a user or caller reaches, never an internal function. **No mocks inside such a test.**
-
-## Implementation Approach
-
-[Strategy and key decisions]
 
 ## Phase 1: [Name]
 
