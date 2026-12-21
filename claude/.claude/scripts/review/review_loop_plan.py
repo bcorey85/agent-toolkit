@@ -432,16 +432,10 @@ def reviewer_brief(header, handoff, repo):
     """The plan brief every reviewer of the run gets, keeping plan documents out of review scope."""
     plan = repo_plan(repo, header.get("plan", ""))
     lines = [f"plan: {plan}"] if plan else []
-    if header.get("phase"):
-        lines.append(f"phase: {header['phase']}")
     plan_folder = plan_format.plan_folder(plan)
-    read_line = plan_read_line(repo, plan, header.get("phase"))
-    if read_line:
-        lines.append(read_line)
     if plan_folder:
-        plan_part = "the plan section named here" if read_line else f"`{plan}`"
         has_decisions = (pathlib.Path(repo) / plan_folder / plan_format.DECISION_LOG_NAME).is_file()
-        names = [plan_part, f"`{plan_format.CRITERIA_FILE_NAME}`", f"`{plan_format.TICKET_FILE_NAME}`"]
+        names = [f"`{plan}`", f"`{plan_format.CRITERIA_FILE_NAME}`", f"`{plan_format.TICKET_FILE_NAME}`"]
         if has_decisions:
             names.append(f"`{plan_format.DECISION_LOG_NAME}`")
         openable = ", ".join(names[:-1]) + " and " + names[-1]
@@ -473,7 +467,7 @@ def context_block(role, action, repo):
         if notes:
             parts.append(f"Caller notes: {notes}")
         return parts
-    header = {"plan": action["plan"], "phase": action.get("phase")}
+    header = {"plan": action["plan"]}
     parts.append(reviewer_brief(header, notes or "", repo))
     if base_role(role) == "test-reviewer":
         strategy = plan_format.test_strategy_section(plan_lines(repo, action["plan"]))

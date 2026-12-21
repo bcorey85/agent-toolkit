@@ -161,10 +161,22 @@ def new_transcript_entries(run, files):
     ]
 
 
+def run_print_ids(run_id):
+    """All print ids recorded in `reads.jsonl` for `run_id`."""
+    rows = read_run_store.read_log_rows(run_id)
+    return {row["print_id"] for row in rows if row.get("kind") == read_run_store.PRINT_ROW and row.get("print_id")}
+
+
 def add_discovered(run, files):
     """Add the transcripts of `files` that the run does not hold yet to the run's items, and take its stored files and
     bench count."""
-    run["items"].extend(new_transcript_entries(run, files))
+    print_ids = run_print_ids(run["run_id"])
+    entries = [
+        entry
+        for entry in new_transcript_entries(run, files)
+        if not run_transcripts.is_excluded_new_subagent(entry, run["run_id"], run["until_epoch"], print_ids)
+    ]
+    run["items"].extend(entries)
     apply_file_facts(run, files)
 
 
@@ -844,14 +856,19 @@ def check_text(run, tally, notes, moment_lines):
 def cmd_check(args):
     run = read_run_store.load_run(args.run)
     files, notes = discover(run)
+    verdicts = look_up_readers(run)
+    print_ids = run_print_ids(run["run_id"])
     named = set()
     new_items = []
     for entry, rendering in run_rendering.iter_items(run, new_transcript_entries(run, files), named):
+        if run_transcripts.is_excluded_new_subagent(entry, run["run_id"], run["until_epoch"], print_ids):
+            del rendering
+            continue
         if run_rendering.counts_as_transcript(run_rendering.summarize(run, entry, rendering)):
             new_items.append(entry)
         del rendering
     apply_file_facts(run, files)
-    tally = CheckTally(run, look_up_readers(run))
+    tally = CheckTally(run, verdicts)
     run_rendering.set_labels(run)
     for entry, rendering in run_rendering.iter_items(run, run["items"], named):
         tally.take(run, entry, rendering)

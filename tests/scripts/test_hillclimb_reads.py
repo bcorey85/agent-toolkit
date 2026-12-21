@@ -1516,6 +1516,57 @@ class HillclimbReadsCase(unittest.TestCase):
         self.assertNotIn(str(proposal_file.resolve()), checked.stdout)
         self.assertNotIn("no look at their reader", checked.stdout)
 
+    def test_check_excludes_readers_with_pre_until_attachment_and_keeps_in_window_subagents(self):
+        self.write(f"{SESSION}.jsonl", [user_row("hello", stamp_at(0)), assistant_row(LONG_LINE, stamp_at(1))])
+        listed = self.run_script("list", SESSION, "--until", stamp_at(5))
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        run = listed.stdout.split()[1]
+        self.run_script("next", run, "t1")
+        self.run_script("next", run, "t1", "--quote", LONG_LINE)
+        self.save_done(run)
+        queued = {
+            "type": "attachment",
+            "timestamp": stamp_at(3),
+            "attachment": {"type": "queued_command", "command": "/hillclimb"},
+        }
+        reader_rows = [
+            queued,
+            user_row(f"Read reader-brief.md and follow it for run {run} group t1.", stamp_at(20)),
+            assistant_row("reading page 1", stamp_at(21)),
+        ]
+        self.write(f"{SESSION}/subagents/agent-reader.jsonl", reader_rows)
+        checked = self.run_script("check", run)
+        self.assertEqual(checked.returncode, 0, checked.stdout)
+        self.assertNotIn("agent-reader.jsonl", checked.stdout)
+        relisted = self.run_script("list", "--run", run)
+        self.assertEqual(relisted.returncode, 0, relisted.stderr)
+        self.assertIn("transcripts: 1\n", relisted.stdout)
+        self.assertNotIn("agent-reader.jsonl", relisted.stdout)
+        self.write(f"{SESSION}/subagents/agent-real.jsonl", [queued, user_row("in-window work", stamp_at(4))])
+        with_real = self.run_script("check", run)
+        self.assertEqual(with_real.returncode, 1, with_real.stdout)
+        self.assertIn("agent-real.jsonl", with_real.stdout)
+        self.assertNotIn("agent-reader.jsonl", with_real.stdout)
+
+    def test_check_excludes_own_reader_in_open_window_explicit_id_run(self):
+        run, _ = self.start()
+        printed = self.run_script("next", run, "t1")
+        self.assertEqual(printed.returncode, 0, printed.stderr)
+        self.run_script("next", run, "t1", "--quote", LONG_LINE)
+        self.save_done(run)
+        reader_rows = [
+            user_row(f"Read reader-brief.md and follow it for run {run} group t1.", stamp_at(20)),
+            result_row(printed.stdout, stamp_at(21)),
+        ]
+        self.write(f"{SESSION}/subagents/agent-reader.jsonl", reader_rows)
+        checked = self.run_script("check", run)
+        self.assertEqual(checked.returncode, 0, checked.stdout)
+        self.assertNotIn("agent-reader.jsonl", checked.stdout)
+        relisted = self.run_script("list", "--run", run)
+        self.assertEqual(relisted.returncode, 0, relisted.stderr)
+        self.assertIn("transcripts: 1\n", relisted.stdout)
+        self.assertNotIn("agent-reader.jsonl", relisted.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

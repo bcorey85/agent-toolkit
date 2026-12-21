@@ -16,9 +16,11 @@ from typing import NamedTuple
 import agy_transcripts
 import api_error_stop
 import loop_transcript
+import read_run_store
 import script_utils
 import session_registry
 import transcript_lines
+import transcript_rows
 
 HEAD_BYTES = 256 * 1024
 TOP_LEVEL = "top-level"
@@ -30,6 +32,8 @@ TOOL_RESULTS = "tool-results"
 WORKER_TITLE_START = "child of "
 WORKER_TYPE_START = "worker: "
 TITLE_BRACKET = re.compile(r"\(([^()]*)\)\s*$")
+CONVERSATION_TYPES = (*script_utils.CONVERSATION_RECORD_TYPES, "USER_INPUT", "PLANNER_RESPONSE")
+PRINT_MARK_BYTES = re.compile(read_run_store.PRINT_MARK.pattern.encode())
 
 
 class Transcript(NamedTuple):
@@ -396,3 +400,39 @@ def _unique(transcripts):
     for transcript in transcripts:
         by_path.setdefault(transcript.path, transcript)
     return list(by_path.values())
+
+
+def _is_own_reader_bytes(raw, run_id, print_ids):
+    """Whether transcript bytes belong to a reader subagent of `run_id`."""
+    run_bytes = run_id.encode()
+    if run_bytes in raw and (
+        b"for run " + run_bytes in raw
+        or b"=== run " + run_bytes + b" " in raw
+        or re.search(rb"hillclimb_reads\.py\s+(?:next|show|quote|moments)\s+" + run_bytes, raw)
+    ):
+        return True
+    if not print_ids:
+        return False
+    return any(match.decode() in print_ids for match in PRINT_MARK_BYTES.findall(raw))
+
+
+def _started_after_until(raw, until_epoch):
+    """Whether the transcript's first conversation row is stamped after `until_epoch`."""
+    if until_epoch is None:
+        return False
+    for row in transcript_rows.transcript_rows(raw):
+        record = row.record
+        if isinstance(record, dict) and record.get("type") in CONVERSATION_TYPES:
+            return row.epoch is not None and row.epoch > until_epoch
+    return False
+
+
+def is_excluded_new_subagent(entry, run_id, until_epoch, print_ids):
+    """Whether a newly discovered subagent entry is this run's own reader or started after `until_epoch`."""
+    if entry.get("top_level"):
+        return False
+    try:
+        raw = pathlib.Path(entry["path"]).read_bytes()
+    except OSError:
+        return False
+    return _is_own_reader_bytes(raw, run_id, print_ids) or _started_after_until(raw, until_epoch)
