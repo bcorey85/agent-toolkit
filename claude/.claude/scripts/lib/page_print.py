@@ -8,7 +8,8 @@ import run_rendering
 import script_utils
 from page_text import QUOTE_MIN_CHARS, QUOTE_TAIL_CHARS, escape_text, utf8_size
 
-SCRIPT = "hillclimb_reads.py"
+SCRIPT = read_run_store.SCRIPT
+RUN_HEADER_PREFIX = read_run_store.RUN_HEADER_PREFIX
 # A print stays this far under the size at which the harness stores a Bash result.
 PRINT_BYTES = harness_limits.BASH_RESULT_BYTES - 1000
 LABEL_CHARS = 120
@@ -43,7 +44,7 @@ def page_text(run_id, entry, rendering, index, footer, print_id, group_first_pag
     label = script_utils.capped_text(run_rendering.entry_label(entry), LABEL_CHARS)
     agent_type = script_utils.capped_text(entry["agent_type"], AGENT_TYPE_CHARS)
     header = (
-        f"=== run {run_id} · {label} · {agent_type} · page {index + 1} of {total}"
+        f"{RUN_HEADER_PREFIX}{run_id} · {label} · {agent_type} · page {index + 1} of {total}"
         f" · {read_run_store.print_mark(print_id)}"
     )
     span = rendering.row_span(index)

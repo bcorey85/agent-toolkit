@@ -14,6 +14,7 @@ import number_runs
 import page_groups
 import page_text
 import read_run_store
+import reader_compaction
 import run_transcripts
 import transcript_anchors
 import transcript_pages
@@ -181,14 +182,30 @@ def new_stored_entries(run, named):
         yield {"item": item, "kind": STORED, "session": stored["session"], "path": stored["path"], "agent_type": STORED}
 
 
-def settle(run):
-    """Render the pages, add the unnamed stored files and give new items their group. Returns {item id: ItemSummary or
-    None}; None is a gone item."""
+def collect_new_items(run, entries, named):
+    """Collect `named` stored refs across all `entries`, returning non-excluded entries that count as transcripts."""
+    kept, excluded = reader_compaction.partition_new_entries(run, entries)
+    for _entry, rendering in iter_items(run, excluded, named):
+        del rendering
+    new_items = []
+    for entry, rendering in iter_items(run, kept, named):
+        if counts_as_transcript(summarize(run, entry, rendering)):
+            new_items.append(entry)
+        del rendering
+    return new_items
+
+
+def settle(run, excluded=()):
+    """Render the pages, add the unnamed stored files and give new items their group. `excluded` holds skipped new
+    subagents whose stored-file references still count as named. Returns {item id: ItemSummary or None}; None is a
+    gone item."""
     set_labels(run)
     named = set()
     summaries = {}
     for entry, rendering in iter_items(run, run["items"], named):
         summaries[entry["item"]] = summarize(run, entry, rendering)
+        del rendering
+    for _entry, rendering in iter_items(run, excluded, named):
         del rendering
     for entry in new_stored_entries(run, named):
         run["items"].append(entry)
