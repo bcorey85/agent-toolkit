@@ -110,10 +110,10 @@ Each phase runs this sequence:
 
 1. `coder` implements the phase and writes its tests.
 2. the review loop (`skills/_shared/review-loop.md`) runs in `phase` scope with no reviewer: it goes straight to the
-   targeted check. `code-reviewer` and `docs-reviewer` (each round), `test-reviewer` (each round whose diff changes a
-   test) and `smell-reviewer` (round one, on a large diff or a new file) run in `/close-branch`'s whole-branch review
-   loop, after its Step 2 smell finder.
-3. Phase gates: drift gate, then `test-intent-reviewer` (when tests changed).
+   targeted check. `code-reviewer` and `docs-reviewer` (each round), `test-reviewer` (every branch-exit round, with
+   the cull and intent audit) and `smell-reviewer` (round two; Step 2's smell finder covers round one) run in
+   `/close-branch`'s whole-branch review loop.
+3. Phase gates: drift gate.
 4. The phase line in `## Phase Status` is checked off.
 5. `/stage` stages the mechanical SAFE tier and orders the rest as a read queue.
 
