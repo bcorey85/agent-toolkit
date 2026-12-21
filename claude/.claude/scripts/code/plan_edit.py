@@ -10,6 +10,7 @@ import argparse
 import json
 import pathlib
 import re
+import shlex
 import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
@@ -158,9 +159,22 @@ def _require_review(plan, phase_id):
     if full_check_receipt.current_phase_evidence(repo, plan, phase_id, base, started):
         return
     if full_check_receipt.phase_check_attempted(repo, plan, phase_id, base, started):
+        rerun_argv = [
+            "python3",
+            str(pathlib.Path(__file__).resolve().parent.parent / "review" / "full_check.py"),
+            str(repo),
+            "--log",
+            str(phase_file.parent / "check.log"),
+            "--targeted",
+            "--base",
+            base,
+            "--plan",
+            str(plan),
+            "--phase",
+            str(phase_id),
+        ]
         raise ValueError(
-            f"Phase {phase_id} lacks a passing targeted check of the current tree; rerun "
-            f"`full_check.py --targeted --base {base} --plan {plan} --phase {phase_id}`"
+            f"Phase {phase_id} lacks a passing targeted check of the current tree; rerun `{shlex.join(rerun_argv)}`"
         )
     credit = review_credit.check_credit(repo, target=None).record
     if credit and isinstance(credit.get("at"), str) and isinstance(credit.get("merge_base"), str):
