@@ -16,7 +16,7 @@ queue: "921"
 
 ## Change
 
-Added `close-review-loop.md` to `resume_review_gate.REVIEW_STATE_FILES`, renamed `review_driver.record_phase_result` to `require_phase_evidence`, and removed the stale "and do not record phase credit" phrase from `skills/code/SKILL.md`.
+Added `close-review-loop.md` to `resume_review_gate.REVIEW_STATE_FILES`, renamed `review_driver.record_phase_result` to `require_phase_evidence`, and removed the stale "and do not record phase credit" phrase from `claude/.claude/skills/code/SKILL.md`.
 
 ## Evidence
 
