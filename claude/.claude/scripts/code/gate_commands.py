@@ -18,7 +18,7 @@ import memory_cap_scope
 import plan_format
 import pytest_config
 import script_utils
-from launched_command import resolved_command_words
+from launched_command import resolved_command_words, script_operand_index
 from source_paths import SCRIPT_SUFFIXES, is_runnable_test_file
 
 # The plan argument that stands for a task with no plan file.
@@ -419,18 +419,27 @@ def cargo_commands(repo_dir, paths, derives_tests, *, targeted=False):
     return scoped + commands
 
 
+PYTHON_LINT_PROGRAMS = {"flake8", "pylint"}
+
+
 def _names_lint_script(command):
     for words in resolved_command_words(command):
-        program = pathlib.PurePosixPath(words[0]).name
-        if "lint" in program.lower():
-            return True
-        if (
-            program in ("bash", "sh", "zsh")
-            and len(words) >= 2
-            and "lint" in pathlib.PurePosixPath(words[1]).name.lower()
-        ):
+        index = script_operand_index(words)
+        if index is None:
+            continue
+        operand = words[index]
+        if (index > 0 or "/" in operand) and "lint" in pathlib.PurePosixPath(operand).name.lower():
             return True
     return False
+
+
+def _is_python_lint_step(words):
+    program = pathlib.PurePosixPath(words[0]).name.lower()
+    if program == "ruff":
+        return "check" in words[1:]
+    if program in PYTHON_LINT_PROGRAMS:
+        return True
+    return program == "make" and "lint" in words[1:]
 
 
 def takes_listed_lint_command(command, repo_dir):
@@ -442,9 +451,7 @@ def takes_listed_lint_command(command, repo_dir):
 
 
 def _covers_python_lint(command):
-    if "python" in check_scope.runner_family(command):
-        return True
-    return _names_lint_script(command) or ".py" in command
+    return _names_lint_script(command) or any(_is_python_lint_step(words) for words in resolved_command_words(command))
 
 
 def takes_listed_test_command(command, repo_dir):

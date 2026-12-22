@@ -2,8 +2,9 @@
 
 In order: the Makefile `check` target (`make check`), the package.json `check` script (run with the repo's package
 manager), then the repo's lint, type check and tests, built from what gate_commands.py already reads:
-a package's lint and type-check scripts, ruff, and the repo's own test command (the Makefile `test` target, else the
-package.json `test` script). Only a repo that names no test command gets a guessed runner: its vitest or jest
+a package's lint and type-check scripts, the repo's lint command (the Makefile `lint` target as its own part, else a
+repo lint script, else ruff), and the repo's own test command (the Makefile `test` target, else the package.json
+`test` script). Only a repo that names no test command gets a guessed runner: its vitest or jest
 dependency, Django's `manage.py test` or pytest. The steps of one part join with `&&`. With changed paths, one pass
 (`classify_changed_paths`) classifies each non-notes path into touched part kinds and nested package step folders:
 a path under a nested package folder (not Python or notes) belongs to the package part alone (and selects that folder's

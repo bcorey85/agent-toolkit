@@ -622,6 +622,7 @@ class PreCommitFallbackFormatPinTest(unittest.TestCase):
             venv_ruff.write_text(
                 f'#!/bin/sh\nif [ "$1" = "--version" ]; then echo "ruff 0.15.12"; exit 0; fi\n'
                 f'echo "$@" >> {venv_calls}\n'
+                f'if [ "$1" = "format" ]; then echo "Would reformat: app.py"; exit 1; fi\n'
                 f"exit 0\n"
             )
             venv_ruff.chmod(0o755)
@@ -629,7 +630,9 @@ class PreCommitFallbackFormatPinTest(unittest.TestCase):
             with mock.patch.dict(os.environ, {"PATH": str(fake_bin)}):
                 matched_problems = format_files.pre_commit_fallback_problems(str(repo), ["app.py"])
 
-            self.assertEqual(matched_problems, [])
+            self.assertEqual(len(matched_problems), 1, matched_problems)
+            self.assertIn("format --check --force-exclude --preview app.py", matched_problems[0][0])
+            self.assertIn("Would reformat: app.py", matched_problems[0][1])
             self.assertIn("format --check --force-exclude --preview app.py", venv_calls.read_text().splitlines())
 
 

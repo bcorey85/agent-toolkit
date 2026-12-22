@@ -16,7 +16,7 @@ queue: "919"
 
 ## Change
 
-- `lib/format_files.py`: `ruff_binary` adds `allow_fallback` and `skip_action`; `pre_commit_fallback_problems` requires a pin match for `ruff format --check` and prints `skipping format check` to stderr when no local Ruff matches the pre-commit rev, while keeping read-only PATH Ruff lint.
+- `lib/format_files.py`: `ruff_binary` adds `allow_fallback`; `pre_commit_fallback_problems` requires a pin match for `ruff format --check` and prints `skipping format check` to stderr when no local Ruff matches the pre-commit rev, while keeping read-only PATH Ruff lint.
 - `code/gate_commands.py`: replaces the `is_toolkit_checkout` special case with generic `repo_lint_script` (`tests/lint.sh`, `scripts/lint.sh`), recognizes `ruff.toml`/`.ruff.toml` in `ruff_check_command`, and honors scoped lint commands listed in a plan's Automated Verification section instead of plain `ruff check`.
 - `code/check_discovery.py`: prefers repo lint scripts and Makefile `lint` targets over plain `ruff check`.
 

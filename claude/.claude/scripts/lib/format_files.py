@@ -338,7 +338,7 @@ def ruff_matches(repo, binary, version):
     return code == 0 and output.split()[:2] == ["ruff", version]
 
 
-def ruff_binary(repo, revisions, *, fix, allow_fallback=None, skip_action=None):
+def ruff_binary(repo, revisions, *, fix, allow_fallback=None):
     """Use PATH as before unless pre-commit pins Ruff. Only a verified match may write or check formatting;
     when `allow_fallback` is true (default when `fix` is false), keep read-only PATH lint rather than hiding
     its failures. Always print to stderr when a pin has no matching binary."""
@@ -357,7 +357,7 @@ def ruff_binary(repo, revisions, *, fix, allow_fallback=None, skip_action=None):
     if can_fallback:
         action = "linting with PATH Ruff" if on_path else "skipping lint"
     else:
-        action = skip_action or ("skipping autofix" if fix else "skipping format check")
+        action = "skipping autofix" if fix else "skipping format check"
     print(f"format_files: no Ruff matches pre-commit rev {', '.join(sorted(revisions))}; {action}", file=sys.stderr)
     return on_path if can_fallback else None
 
@@ -647,9 +647,7 @@ def pre_commit_fallback_problems(repo, paths):
     format_files_list = ruff_targets(repo, files.python, pre_commit).format
     if not format_files_list:
         return problems
-    ruff = ruff_binary(
-        repo, pre_commit.ruff_revisions(), fix=False, allow_fallback=False, skip_action="skipping format check"
-    )
+    ruff = ruff_binary(repo, pre_commit.ruff_revisions(), fix=False, allow_fallback=False)
     if not ruff:
         return problems
     format_args = ruff_hook_args(pre_commit.ruff_hooks, (RUFF_FORMAT_HOOK_ID,), RUFF_FORMAT_SKIP_ARGS)
