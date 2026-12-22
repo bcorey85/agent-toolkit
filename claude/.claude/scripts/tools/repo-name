@@ -8,7 +8,10 @@
 # per-repo rate splits silently across them.
 #
 # The common git dir always belongs to the MAIN worktree, so its parent is the
-# repo no matter which worktree the caller is standing in.
+# repo no matter which worktree the caller is standing in. A submodule is the
+# exception: its common dir is <super>/.git/modules/<name>, so ask that dir for
+# its checkout (core.worktree). A bare common dir has none, but the GIT_DIR that
+# git exports to a hook would make it name itself as the checkout, so that call drops it.
 set -euo pipefail
 
 common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || {
@@ -16,4 +19,8 @@ common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || {
   basename "$PWD"
   exit 0
 }
+if [[ ${common##*/} != .git ]] && checkout=$(env -u GIT_DIR -u GIT_WORK_TREE git -C "$common" rev-parse --show-toplevel 2>/dev/null); then
+  basename "$checkout"
+  exit 0
+fi
 basename "$(dirname "$common")"

@@ -27,7 +27,11 @@ The classifier is the single source of truth for tier + risk — never reclassif
 
 The `jump-queue` block holds one JSON row per queue entry that has a `line` (`tier`, `path`, `line`, `reason`), in reading order. Entries without a `line` (deleted files) are not in it.
 
-Read `~/.claude/skills/_shared/nvim-jump.md`, then make one `hunk-notes` call for the whole list: each row at its `line` with `--note "<TIER>: <what changed and why, one line, from the diff and the coder's handoff>"`. ESCALATE notes lead with the row's `reason`.
+Read `~/.claude/skills/_shared/nvim-jump.md`, then make one `hunk-notes` call for the whole list: each row at its `line` with `--note "<TIER>: <note>"`. Write the note in plain words from the diff and the coder's handoff:
+
+- **READ and ESCALATE**: up to three short sentences: what the file is for and what changed in it; why it needs a human read (the decision, risk or assumption in it, and for ESCALATE the row's `reason`); what to check.
+- **SKIM**: what changed, in a few words.
+- **A file that only declares types**, in any tier: also say so and name what uses it.
 
 ### Phase 3: Report
 
