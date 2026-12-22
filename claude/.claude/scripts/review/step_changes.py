@@ -62,9 +62,9 @@ def copy_before_put_back(repo, paths, backup_dir):
 
 
 def put_back(repo, changes, dirty_files):
-    """Undo what the step did: a file that was dirty before it comes back from its saved copy, a clean one from the
-    index, and a created one is removed. Returns why not, or None. Nothing is put back when a file no longer holds what
-    the step left, or a dirty one has no saved copy."""
+    """Undo what the step did: a file that was dirty before it comes back from its saved copy, one that was deleted
+    before it is removed again, a clean one comes from the index, and a created one is removed. Returns why not, or
+    None. Nothing is put back when a file no longer holds what the step left, or a dirty one has no saved copy."""
     left = {**changes.changed, **changes.created}
     now = worktree_snapshot.file_hashes(repo, left)
     edited = sorted(path for path, digest in left.items() if now[path] != digest)
@@ -72,11 +72,15 @@ def put_back(repo, changes, dirty_files):
         return "edited after the command ran, nothing put back: " + "; ".join(edited)
 
     dirty_changed = sorted(set(changes.changed) & dirty_files.paths)
-    unsaved = sorted(set(dirty_changed) - set(dirty_files.backup.saved))
+    made_again = sorted(set(dirty_changed) & set(dirty_files.backup.absent))
+    held_before = sorted(set(dirty_changed) - set(made_again))
+    unsaved = sorted(set(held_before) - set(dirty_files.backup.saved))
     if unsaved:
         return "no saved copy, nothing put back: " + "; ".join(unsaved)
 
-    file_backup.restore_paths(dirty_files.backup, dirty_changed)
+    file_backup.restore_paths(dirty_files.backup, held_before)
+    for path in made_again:
+        (repo / path).unlink()
     clean_changed = sorted(set(changes.changed) - dirty_files.paths)
     worktree_snapshot.restore_from_index(repo, clean_changed)
     removed = worktree_snapshot.remove_created(repo, sorted(changes.created))

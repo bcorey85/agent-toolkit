@@ -54,6 +54,9 @@ VOLATILE_ENV_NAMES = frozenset(
         "CLAUDE_CODE_CHILD_NOTES_DIR",
         "CLAUDE_CODE_CHILD_SESSION",
         "CLAUDE_EFFORT",
+        "CLAUDE_CODE_EXECPATH",
+        "GIT_EDITOR",
+        "PI_CLIPBOARD_OSC52",
         "HCOM_PROCESS_ID",
         "HCOM_INSTANCE_NAME",
         "HCOM_LAUNCH_BATCH_ID",
@@ -240,6 +243,8 @@ def repo_check_env(repo, plan_rel=None, overrides=None, env=None):
     personal file is malformed."""
     assignments = repo_gate_env(repo, plan_rel)
     environment = dict(os.environ if env is None else env)
+    # It changes what `rg` matches, and a hook and a Bash call do not both have it.
+    environment.pop("RIPGREP_CONFIG_PATH", None)
     environment.update(script_utils.environment_from_assignments(assignments))
     environment.update(overrides or {})
     return check_env(repo, environment)

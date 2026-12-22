@@ -24,6 +24,41 @@ GIT_ENV = {
     "GIT_CONFIG_SYSTEM": "/dev/null",
 }
 PLAN = "docs/plans/task/spec.md"
+# `manage.py test` as Django loads it: a directory label is discovered, another is loaded by name, a test runs once.
+MANAGE = """import os
+import sys
+import unittest
+
+arguments = sys.argv[2:]
+with open(RUNS, "a") as runs:
+    runs.write(" ".join(sys.argv[1:]) + chr(10))
+verbosity = 1
+if "-v" in arguments:
+    at = arguments.index("-v")
+    verbosity = int(arguments[at + 1])
+    del arguments[at : at + 2]
+
+sys.path.insert(0, os.getcwd())
+loader = unittest.TestLoader()
+found = {}
+
+
+def add(suite):
+    for test in suite:
+        if isinstance(test, unittest.TestSuite):
+            add(test)
+        else:
+            found[test.id()] = test
+
+
+for label in arguments or ["."]:
+    if os.path.isdir(label):
+        add(loader.discover(label, top_level_dir="."))
+    else:
+        add(loader.loadTestsFromName(label))
+result = unittest.TextTestRunner(verbosity=verbosity).run(unittest.TestSuite(found.values()))
+sys.exit(not result.wasSuccessful())
+"""
 PASSING = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n"
 
 
@@ -180,6 +215,106 @@ class CloseCommandsTest(unittest.TestCase):
         # A person's edit made during the run looks the same, so what was undone is kept.
         undone = list((self.repo / ".git/full-check/edit-backup").glob("*-undone/**/edited.txt"))
         self.assertEqual([copy.read_text() for copy in undone], ["by the test"])
+
+    def test_a_file_deleted_before_the_run_and_written_by_it_is_removed_again(self):
+        body = (
+            "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_writes(self):\n"
+            "        open('gone.txt', 'w').write('by the test')\n"
+        )
+        self.commit({"test_app.py": body, "gone.txt": "tracked"})
+        self.start_branch()
+        self.commit({PLAN: self.plan("python3 -m unittest test_app")})
+        (self.repo / "gone.txt").unlink()
+
+        ran = self.close_run()
+
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertFalse((self.repo / "gone.txt").exists())
+
+    def django_project(self, *packages):
+        runs = self.tmp / "runs"
+        files = {"manage.py": MANAGE.replace("RUNS", repr(str(runs)))}
+        for package in packages:
+            files[f"{package}/__init__.py"] = ""
+        return runs, files
+
+    def test_a_covered_command_is_not_run_and_counts_only_while_its_cover_is_green(self):
+        runs, files = self.django_project("stock")
+        wide, narrow = "python3 manage.py test", "python3 manage.py test stock"
+        shared = "python3 manage.py test stock ."
+        files["stock/test_code.py"] = (
+            "import pathlib\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_code(self):\n"
+            "        self.assertEqual(pathlib.Path('code.txt').read_text(), '0')\n"
+        )
+        # A test only the no-label command names, so the shared run shows what that command loads itself.
+        self.commit({**files, "code.txt": "0", "test_top.py": PASSING})
+        self.start_branch()
+        item = f"- [ ] **Test-verified**: it passes — `{wide}`\n"
+        self.commit({PLAN: self.plan(narrow) + item})
+
+        green = self.close_run()
+
+        self.assertEqual(green.returncode, 0, green.stdout + green.stderr)
+        self.assertEqual(runs.read_text().splitlines(), ["test -v 2 stock ."])
+        self.assertIn(f"covered: `{narrow}` (green in `{shared}`)", green.stdout)
+
+        self.commit({"code.txt": "1"})
+        problem = self.run_script(SCRIPT, "problem", str(self.repo), "--plan", PLAN)
+        self.assertEqual(problem.returncode, 1, problem.stdout)
+        red = self.close_run()
+        self.assertEqual(red.returncode, 1, red.stdout + red.stderr)
+        self.assertNotIn("test stock", runs.read_text())
+        self.assertIn(f"fix `{shared}`", red.stdout)
+
+    def test_overlapping_commands_run_once_and_an_answer_for_that_run_counts_for_each(self):
+        runs, files = self.django_project("order", "stock", "audit")
+        for package in ("order", "stock", "audit"):
+            files[f"{package}/test_one.py"] = PASSING
+        # The run ends with no summary, so there is nothing to compare.
+        files["audit/test_one.py"] = PASSING.replace("pass\n", "__import__('os')._exit(0)\n")
+        self.commit(files)
+        self.start_branch()
+        first, second = "python3 manage.py test order stock", "python3 manage.py test order audit"
+        item = f"- [ ] **Test-verified**: it passes — `{second}`\n"
+        self.commit({PLAN: self.plan(first) + item})
+        merged = "python3 manage.py test order stock audit"
+
+        ran = self.close_run()
+
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+        self.assertEqual(runs.read_text().splitlines(), ["test -v 2 order stock audit"])
+        self.assertIn(f"answer or fix `{merged}`", ran.stdout)
+        answered = self.run_script(
+            SCRIPT,
+            *("answer", str(self.repo), "--plan", PLAN, "--command", merged, "--reason", "seen", "--by", "a person"),
+        )
+        self.assertEqual(answered.returncode, 0, answered.stdout + answered.stderr)
+        problem = self.run_script(SCRIPT, "problem", str(self.repo), "--plan", PLAN)
+        self.assertEqual(problem.returncode, 0, problem.stdout)
+
+    def test_a_wide_label_gets_no_credit_for_tests_a_narrower_label_loaded(self):
+        _runs, files = self.django_project("stock")
+        self.commit(files)
+        self.start_branch()
+        # No __init__.py in stock/tests, so discovery of `stock` never reaches the module.
+        two_tests = PASSING + "\n    def test_more(self):\n        pass\n"
+        item = "- [ ] **Test-verified**: it passes — `python3 manage.py test stock.tests.test_new`\n"
+        self.commit({"stock/tests/test_new.py": two_tests, PLAN: self.plan("python3 manage.py test stock") + item})
+
+        ran = self.close_run()
+
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+
+    def test_a_label_for_an_absent_class_is_not_proven_by_a_wider_command(self):
+        _runs, files = self.django_project("stock")
+        self.commit(files)
+        self.start_branch()
+        item = "- [ ] **Test-verified**: it passes — `python3 manage.py test stock.test_one.Missing`\n"
+        self.commit({"stock/test_one.py": PASSING, PLAN: self.plan("python3 manage.py test stock") + item})
+
+        ran = self.close_run()
+
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
 
     def test_a_command_left_to_ci_counts_only_once_ci_is_green_on_head(self):
         self.commit({"test_one.py": PASSING, ".github/workflows/script-tests.yml": "name: tests\n"})
