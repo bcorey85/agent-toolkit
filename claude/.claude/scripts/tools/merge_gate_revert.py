@@ -24,6 +24,7 @@ TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(TOOLS_DIR.parent / "lib"), str(TOOLS_DIR)]
 import collapse_queue
 import file_lock
+import git_calls
 import github_run
 import land_lane
 import lane_pr
@@ -82,7 +83,7 @@ def revert_last_merge(main_path, remote, base):
                 raise land_lane.LandError(f"{main} has uncommitted changes ({names}); clean it before reverting")
             land_lane.land_git(main, "fetch", remote)
             remote_base = f"{remote}/{base}"
-            land_lane.land_git(main, "merge", "--ff-only", land_lane.remote_base_ref(remote_base))
+            land_lane.land_git(main, "merge", "--ff-only", git_calls.remote_base_ref(remote_base))
             if not script_utils.is_ancestor(main, target_commit, "HEAD"):
                 raise land_lane.LandError(f"{target_commit[:12]} is not an ancestor of {remote_base}; nothing reverted")
             pre_revert_head = land_lane.land_git_text(main, "rev-parse", "HEAD")
@@ -255,7 +256,7 @@ def land_rollback(main, remote, base, commit, pr_url):
     if not repo or lane_pr.landing_policy(main, repo, base) != "native":
         raise land_lane.LandError("automatic rollback requires protected GitHub PR landing")
     land_lane.land_git(main, "fetch", remote)
-    tip = land_lane.land_git_text(main, "rev-parse", land_lane.remote_base_ref(f"{remote}/{base}"))
+    tip = land_lane.land_git_text(main, "rev-parse", git_calls.remote_base_ref(f"{remote}/{base}"))
     if not script_utils.is_ancestor(main, commit, tip):
         raise land_lane.LandError(f"{commit} is no longer on {remote}/{base}")
     branch = f"revert/ci-{commit[:12]}"

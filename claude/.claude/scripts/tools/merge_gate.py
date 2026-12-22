@@ -38,7 +38,7 @@ Steps, in order:
                       by committed runtime files or symlink targets. One user-rule note names both paths and records
                       the exact dated `asked` and `unmeasured` reason, with no duplicate frontmatter keys.
        rule-texts     a rule-prose diff strands no rule-meter scenario that <remote>/<base> does not already strand;
-                      a crashed check fails, a missing agent-evals or subcommand passes with a note
+                      a crashed or incompatible check fails, a missing agent-evals passes with a note
        rule-anchors   `rule-anchors.sh check` passes in the lane
        collapse       no file the branch grows by net lines is over its line limit or has 5 fix commits in 90 days
                       (file_growth.py, fix_churn.py), unless a queue issue of the lane is a hotfix; a collapse issue
@@ -78,6 +78,7 @@ import collapse_queue
 import file_growth
 import file_lock
 import fix_churn
+import git_calls
 import git_raw_diff
 import iso_time
 import land_lane
@@ -490,11 +491,11 @@ def static_checks(credit, credited_head, gate_checkout):
     """The check_pass closure for land_lane.land: it reports each check against the diff of this pass and
     raises GateFailed when any fails, NothingToLandError when there is nothing to push. Fail-closed: a check whose
     tool exits non-zero or is missing from agent-evals counts as failed, except that `rule-texts` passes with a note
-    when agent-evals or its subcommand is missing; a git or tool call that cannot run stops the run as a git-step
+    when agent-evals is missing; a git or tool call that cannot run stops the run as a git-step
     failure, and nothing is pushed to <base>."""
 
     def run_checks(lane, remote_base, vouched, repo):
-        base_ref = land_lane.remote_base_ref(remote_base)
+        base_ref = git_calls.remote_base_ref(remote_base)
         if vouched.head == land_lane.land_git_text(lane, "rev-parse", base_ref):
             raise NothingToLandError(f"nothing to land; {lane} holds nothing {remote_base} lacks; nothing pushed")
         entries = read_diff(lane, base_ref, vouched.head)

@@ -282,6 +282,11 @@ def tracking_ref_name(remote, branch):
     return f"refs/remotes/{remote}/{branch}"
 
 
+def remote_base_ref(remote_base):
+    """The full ref of <remote>/<base>, so a tag or branch named like it cannot stand in for it."""
+    return f"refs/remotes/{remote_base}"
+
+
 def has_tracking_ref(top, remote, branch, timeout=None):
     """True when `branch` has a `<remote>/<branch>` ref, so it has been pushed or fetched; False when git fails."""
     ref = f"{tracking_ref_name(remote, branch)}^{{commit}}"
