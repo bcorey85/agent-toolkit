@@ -17,7 +17,7 @@ queue: "952"
 
 ## Change
 
-`/reflect` step 6 records a violation the user names with `reflect_rows.py catch`, never with `log`. `/cc` records one when a change comment is about how the code is written and the code breaks a sentence of ENGINEERING.md, and passes the printed id on as `reflect_id`, so the fix loop closes it. `/escape` step 4 does the same for a defect reported outside those two. `/reflect` and `/cc` also say that a decline sends its own sighting.
+`/reflect` (`claude/.claude/skills/reflect/SKILL.md`) step 6 records a violation the user names with `reflect_rows.py catch`, never with `log`. `/cc` (`claude/.claude/skills/cc/SKILL.md`) records one when a change comment is about how the code is written and the code breaks a sentence of ENGINEERING.md, and passes the printed id on as `reflect_id`, so the fix loop closes it. `/escape` (`claude/.claude/skills/escape/SKILL.md`) step 4 does the same for a defect reported outside those two. `/reflect` and `/cc` also say that a decline sends its own sighting.
 
 ## Evidence
 
