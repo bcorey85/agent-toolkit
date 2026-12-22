@@ -15,6 +15,7 @@ import math
 import os
 import pathlib
 import re
+import sys
 import time
 from collections.abc import Callable
 from typing import NamedTuple
@@ -35,8 +36,12 @@ COUNTED_EVENTS = ("push", "workflow_dispatch")
 COMPLETED = "completed"
 SUCCESS = "success"
 SKIPPED = "skipped"
+FAILURE = "failure"
+CANCELLED = "cancelled"
+# The first step of the summary job of script-tests.yml. It exits before the job's own later check runs.
+SUMMARY_GATE_STEP = "Fail unless every part and the macOS job succeeded"
 # A finished run with one of these conclusions says nothing about the branch.
-NO_VERDICT_CONCLUSIONS = ("cancelled", "neutral", "stale")
+NO_VERDICT_CONCLUSIONS = (CANCELLED, "neutral", "stale")
 RUN_LIMIT = 20
 RUN_FIELDS = "databaseId,headSha,event,status,conclusion,url,attempt"
 GH_RETRY_SECONDS = (15, 30, 60)
@@ -193,14 +198,54 @@ def dispatch_run(lane, repo, workflow, branch):
         )
 
 
+def failed_only_on_other_jobs(job):
+    """True for a summary job whose one step that did not pass is the one that reads the other jobs' results."""
+    if job["status"] != COMPLETED or job["conclusion"] != FAILURE:
+        return False
+    not_passed = [step["name"] for step in job["steps"] if step["conclusion"] not in (SUCCESS, SKIPPED)]
+    return not_passed == [SUMMARY_GATE_STEP]
+
+
+def jobs_without_machine(lane, repo, run):
+    """The names of the jobs of a failed run's attempt that got no GitHub machine, when nothing else in it went
+    wrong. Empty for every other run, and when the jobs cannot be read, so the run stays a plain failure."""
+    if run.conclusion != FAILURE:
+        return []
+    arguments = ("run", "view", str(run.number), "--repo", repo, "--attempt", str(run.attempt), "--json", "jobs")
+    try:
+        viewed = gh_call(lane, *arguments)
+        jobs = json.loads(viewed.stdout)["jobs"]
+        unstarted = []
+        for job in jobs:
+            no_machine = job["status"] == COMPLETED and job["conclusion"] == CANCELLED and job["steps"] == []
+            if no_machine:
+                unstarted.append(job["name"])
+                continue
+            if job["status"] == COMPLETED and job["conclusion"] == SUCCESS:
+                continue
+            if not failed_only_on_other_jobs(job):
+                return []
+    except (GithubRunError, ValueError, KeyError, TypeError) as error:
+        print(f"github_run: the jobs of {run.url} cannot be read: {error!r}", file=sys.stderr)
+        return []
+    return unstarted
+
+
+def describe_ended_run(lane, repo, workflow, run):
+    """How a finished run that is not green ended, naming any job that got no GitHub machine."""
+    ended = f"the {workflow} run ended {run.conclusion or 'with no conclusion'}: {run.url}"
+    unstarted = jobs_without_machine(lane, repo, run)
+    if unstarted:
+        ended += f"; no GitHub machine for {', '.join(unstarted)}"
+    return ended
+
+
 def rerun_failed_jobs(lane, repo, workflow, run):
     """Rerun the failed jobs of a finished run that is not green; a refusal stops with the run's own conclusion."""
     rerun = gh_call(lane, "run", "rerun", str(run.number), "--failed", "--repo", repo, check=False)
     if rerun.returncode != 0:
-        raise GithubRunError(
-            f"the {workflow} run ended {run.conclusion or 'with no conclusion'}: {run.url}; its "
-            f"failed jobs could not be rerun: {rerun.stderr.strip()}"
-        )
+        ended = describe_ended_run(lane, repo, workflow, run)
+        raise GithubRunError(f"{ended}; its failed jobs could not be rerun: {rerun.stderr.strip()}")
 
 
 def raise_if_run_overdue(workflow, sha, runs, awaiting_new_attempt, waited, run_timeout):
@@ -248,9 +293,8 @@ def require_green_run(lane, remote, branch, sha, base, clock=SYSTEM_CLOCK):
                 waited_from = clock.now()
                 clock.sleep(POLL_SECONDS)
                 continue
-            raise GithubRunError(
-                f"the {workflow} run ended {runs[0].conclusion or 'with no conclusion'}: {runs[0].url}"
-            )
+            ended = describe_ended_run(lane, repo, workflow, runs[0])
+            raise GithubRunError(ended)
         first_read = False
         raise_if_run_overdue(workflow, sha, runs, awaiting_new_attempt, waited, timeouts.run)
         if not runs and waited >= timeouts.appear and dispatched:
