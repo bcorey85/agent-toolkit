@@ -16,10 +16,10 @@ import close_proof
 import django_manage
 import gate_env
 import lint_commands
-import memory_cap_scope
 import plan_format
 import pytest_config
 import script_utils
+import whole_suite_steps
 from source_paths import SCRIPT_SUFFIXES, is_code_path, is_runnable_test_file
 
 # The plan argument that stands for a task with no plan file.
@@ -467,7 +467,7 @@ def changed_gate_commands(repo_dir, base, plan=NO_PLAN, phase=None, env=None):
     clippy = cargo_commands(repo_dir, paths, derives_tests=False)
     commands, dropped = [], []
     for command in dict.fromkeys(filter(None, filled)):
-        if command not in clippy and memory_cap_scope.whole_verification_command(command, str(repo_dir)):
+        if command not in clippy and whole_suite_steps.whole_verification_command(command, str(repo_dir)):
             dropped.append(command)
         else:
             commands.append(command)

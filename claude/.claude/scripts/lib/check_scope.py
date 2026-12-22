@@ -308,8 +308,8 @@ def runs_only_ignored_tests(cargo_words):
 
 class CheckScan:
     # What a command line runs: the widest scope found, and the make recipe commands that run a whole suite.
-    def __init__(self, extra_whole=None):
-        self.extra_whole = extra_whole
+    def __init__(self, judge=None):
+        self.judge = judge
         self.scope = "none"
         self.whole_recipes = []
         self.visited_depths = {}
@@ -321,15 +321,27 @@ class CheckScan:
     def runs_whole(self):
         return self.scope == "whole"
 
+    def enter(self, visit_key, depth):
+        # False when this visit must stop. A visit at a shallower depth has already read everything under it.
+        scanned_depth = self.visited_depths.get(visit_key)
+        if scanned_depth is not None and scanned_depth <= depth:
+            return False
+        if depth > MAX_MAKE_DEPTH:
+            self.note("unresolved")
+            return False
+        self.visited_depths[visit_key] = depth
+        return True
+
 
 # One simple command being scanned. written_command is the command as written, with its NAME=value words and any
 # docker call; words are the same command with the NAME=value words dropped, which is what gets judged.
-# recipe is (the make call, the target) while the command is a line of a make recipe.
+# recipe is (the make call, the target) while the command is a line of a make recipe. from_script is True for a
+# command reached through a package.json script.
 # A namedtuple, not a dataclass: dataclasses loads inspect, which slows every hook that imports this module.
-SimpleCommand = namedtuple("SimpleCommand", ["words", "written_command", "cwd", "depth", "recipe"])
+SimpleCommand = namedtuple("SimpleCommand", ["words", "written_command", "cwd", "depth", "recipe", "from_script"])
 
 # The Makefile a target is read from, and what the scan of its targets shares.
-MakeTargetScan = namedtuple("MakeTargetScan", ["makefile", "makefile_key", "scan", "make_call"])
+MakeTargetScan = namedtuple("MakeTargetScan", ["makefile", "makefile_key", "scan", "make_call", "from_script"])
 
 
 def program_statements(parsed):
@@ -375,7 +387,7 @@ def place_check_commands(command, cwd):
     return placed, cwd
 
 
-def scan_command(command, cwd, scan, depth=0, recipe=None):
+def scan_command(command, cwd, scan, depth=0, recipe=None, *, from_script=False):
     """Scan at the directories estimated from bare `cd X` and per-command package folder flags."""
     commands, _ = place_check_commands(command, cwd)
     if commands is None:
@@ -386,7 +398,7 @@ def scan_command(command, cwd, scan, depth=0, recipe=None):
         flag_folder, bare_words = package_command_folder(words)
         if flag_folder:
             command_cwd = pathlib.Path(command_cwd) / flag_folder
-        simple = SimpleCommand(bare_words, shlex.join(written), command_cwd, depth, recipe)
+        simple = SimpleCommand(bare_words, shlex.join(written), command_cwd, depth, recipe, from_script)
         scan_words(simple, scan, dropped_assignment_names(written, words))
 
 
@@ -424,7 +436,10 @@ def scan_words(simple_command, scan, assigned_names):
         scan_make(simple_command._replace(words=words), scan)
         return
 
-    scope = "whole" if scan.extra_whole and scan.extra_whole(words) else direct_check_scope(words, simple_command.cwd)
+    if scan.judge:
+        scope = scan.judge(simple_command._replace(words=words), scan)
+    else:
+        scope = direct_check_scope(words, simple_command.cwd)
     scan.note(scope)
     if scope == "whole" and simple_command.recipe:
         scan.whole_recipes.append((*simple_command.recipe, simple_command.written_command))
@@ -453,7 +468,8 @@ def scan_make(simple_command, scan):
 
     recipe = simple_command.recipe
     make_call = recipe[0] if recipe else simple_command.written_command
-    target_scan = MakeTargetScan(makefile, (directory, tuple(arguments.files)), scan, make_call)
+    makefile_key = (directory, tuple(arguments.files))
+    target_scan = MakeTargetScan(makefile, makefile_key, scan, make_call, simple_command.from_script)
     targets = arguments.targets or [makefile.default_goal]
     for target in targets:
         if target is None or not makefile.has_rule(target):
@@ -466,31 +482,25 @@ def scan_target(target_scan, target, depth):
     makefile = target_scan.makefile
     makefile_key = target_scan.makefile_key
     scan = target_scan.scan
-    visit_key = (*makefile_key, target)
-    # A target scanned at a shallower depth has had all of its prerequisites and recipe read.
-    scanned_depth = scan.visited_depths.get(visit_key)
-    if scanned_depth is not None and scanned_depth <= depth:
+    visit_key = (*makefile_key, target, target_scan.from_script)
+    if not scan.enter(visit_key, depth):
         return
-
-    if depth > MAX_MAKE_DEPTH:
-        scan.note("unresolved")
-        return
-    scan.visited_depths[visit_key] = depth
 
     # A prerequisite with no rule is a file, not a target.
     for prerequisite in makefile.all_prerequisites(target):
         if makefile.has_rule(prerequisite):
             scan_target(target_scan, prerequisite, depth + 1)
-        elif scan.extra_whole and not (makefile_key[0] / prerequisite).is_file():
+        elif scan.judge and not (makefile_key[0] / prerequisite).is_file():
             scan.note("unresolved")
 
     directory = makefile_key[0]
     for recipe_command in makefile.recipe_commands(target):
-        scan_command(recipe_command, directory, scan, depth, (target_scan.make_call, target))
+        recipe = (target_scan.make_call, target)
+        scan_command(recipe_command, directory, scan, depth, recipe, from_script=target_scan.from_script)
 
 
-def scanned_command(command, cwd, *, extra_whole=None):
-    scan = CheckScan(extra_whole)
+def scanned_command(command, cwd, *, judge=None):
+    scan = CheckScan(judge)
     scan_command(command, cwd, scan)
     return scan
 
