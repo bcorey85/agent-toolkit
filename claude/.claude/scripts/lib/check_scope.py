@@ -77,12 +77,6 @@ def matches_prefix(words, prefix):
     return True
 
 
-def test_root_directories(repo_dir):
-    from pytest_config import configured_test_roots
-
-    return configured_test_roots(repo_dir)
-
-
 def check_program_words(words):
     """Normalize pytest and Python invocations for the scope tables."""
     pytest = pytest_invocation(words)
@@ -132,10 +126,10 @@ def check_run_scope(words, prefix, cwd):
     pytest_run = prefix == ["pytest"]
     args = words[len(prefix) :]
     if pytest_run:
-        from pytest_config import pytest_scope_args
+        from pytest_config import configured_test_roots, pytest_scope_args
 
         args = pytest_scope_args(args)
-    roots = test_root_directories(cwd) if cwd is not None and pytest_run else frozenset()
+    roots = configured_test_roots(cwd) if cwd is not None and pytest_run else frozenset()
     named_roots = {os.path.normpath(word) for word in args} & roots
     # Naming one root of several leaves the others out, so the roots are no scope only when all are named.
     roots = roots if named_roots == roots else frozenset()
@@ -310,18 +304,15 @@ def runs_cargo(command):
     return any(os.path.basename(words[0]) == "cargo" for words in step_words_after_wrappers(command))
 
 
-def runs_cargo_clippy(command):
-    # True when a step of the command runs `cargo clippy` once its wrappers are peeled: `cd crate && cargo clippy`,
-    # `nice -n 19 cargo +nightly clippy`. A quoted "cargo clippy" is one word of another command, so it is no run.
-    for words in step_words_after_wrappers(command):
-        if os.path.basename(words[0]) != "cargo":
-            continue
+def step_runs_cargo_clippy(words):
+    # True when the step, its wrappers already peeled, runs `cargo clippy`: `cargo +nightly clippy`. A quoted
+    # "cargo clippy" is one word of another command, so it is no run.
+    if os.path.basename(words[0]) != "cargo":
+        return False
 
-        subcommand_words = without_flag_values(words[1:], RUNNER_VALUE_FLAGS["cargo"])
-        cargo_words = [word for word in subcommand_words if not word.startswith(("+", "-"))]
-        if cargo_words[:1] == ["clippy"]:
-            return True
-    return False
+    subcommand_words = without_flag_values(words[1:], RUNNER_VALUE_FLAGS["cargo"])
+    cargo_words = [word for word in subcommand_words if not word.startswith(("+", "-"))]
+    return cargo_words[:1] == ["clippy"]
 
 
 PytestInvocation = namedtuple("PytestInvocation", ["words", "prefix"])

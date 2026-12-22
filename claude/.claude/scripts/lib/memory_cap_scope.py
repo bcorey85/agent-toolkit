@@ -9,9 +9,9 @@ slice. Heredoc bodies and comments are not read (`bash_ast.read_command`). A ste
 `-h`, `--version`, `-V`) runs nothing and is not one. Text `bash_ast.read_command` cannot read is not one either.
 cap_available says whether this machine can run the scope: Linux, systemd-run on PATH and a user bus.
 
-is_rewritable_test_run names the case the hook fixes itself: each uncapped test step of the command is a plain
-step that runs a test runner or the repo's tests/run.sh, and capped_command puts CAPPED_PREFIX (which carries the
-shared slice) in front of the program of each, after any leading reserved word and literal NAME=value words
+capped_command answers the case the hook fixes itself: when each uncapped test step of the command is a plain
+step that runs a test runner or the repo's tests/run.sh, it puts CAPPED_PREFIX (which carries the shared slice) in
+front of the program of each, after any leading reserved word and literal NAME=value words
 (script_utils.ENV_ASSIGNMENTS). The hook blocks other uncapped test runs with DENY_TEXT;
 gates/inline_interpreter_hint.py says which block answers first.
 
@@ -210,7 +210,15 @@ def uncapped_test_run(command):
 
 def capped_command(command):
     """The command with the capped prefix in front of the program of each uncapped test step, or None when the hook
-    cannot cap them all in place (see is_rewritable_test_run)."""
+    cannot cap them all in place. It can when the command has an uncapped test step and each one is a plain step that
+    the prefix changes nothing else in. A plain step may open with NAME=value words (none setting PATH or zsh's
+    `path`), and carry output and fd-merge redirections (`> log`, `2>&1`); it has no wrapper word (`sudo`, `exec`,
+    `time`, `env`), subshell, brace group, input redirection or heredoc, and no usage flag. Steps that run no tests
+    are left as they are, in any list, loop or pipe, and so are heredoc bodies. A path is accepted only for the repo's
+    own tests/run.sh (`tests/run.sh` or `./tests/run.sh`, alone or after a shell) and tests/parallel_tests.py
+    (`tests/parallel_tests.py` or `./tests/parallel_tests.py`, after a python program). A command with a
+    substitution, or one whose capped form still holds an uncapped test run, gives None. The caller sends the
+    rewritten command back for the normal permission check, so any doubt is None."""
     if not TEST_WORDS.search(command):
         return None
     parsed = bash_ast.read_command(command)
@@ -291,20 +299,6 @@ def _is_rewritable_step(statement):
     import check_runners  # pylint: disable=import-outside-toplevel
 
     return check_runners.program_runs_tests(words) or runs_test_script(words)
-
-
-def is_rewritable_test_run(command):
-    """True when the hook can cap the command itself: it has an uncapped test step, and each one is a plain step that
-    putting the capped prefix in front of its program changes nothing else in. A plain step may open with
-    NAME=value words (none setting PATH or zsh's `path`), and carry
-    output and fd-merge redirections (`> log`, `2>&1`); it has no wrapper word (`sudo`, `exec`, `time`, `env`),
-    subshell, brace group, input redirection or heredoc, and no usage flag. Steps that run no tests are left as they
-    are, in any list, loop or pipe, and so are heredoc bodies. A path is accepted only for the repo's own tests/run.sh
-    (`tests/run.sh` or `./tests/run.sh`, alone or after a shell) and tests/parallel_tests.py
-    (`tests/parallel_tests.py` or `./tests/parallel_tests.py`, after a python program). A command with a
-    substitution, or one whose capped form still holds an uncapped test run, is False. The caller sends
-    the rewritten command back for the normal permission check, so any doubt is False."""
-    return capped_command(command) is not None
 
 
 def systemd_run_slice(words):

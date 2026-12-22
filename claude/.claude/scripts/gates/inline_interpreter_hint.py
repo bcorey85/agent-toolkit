@@ -254,11 +254,10 @@ def emit_grep_glob_rewrite(tool_input, rewritten):
     )
 
 
-def emit_capped_rewrite(tool_input):
+def emit_capped_rewrite(tool_input, capped_command):
     """Prints an allow-with-update reply that puts the memory cap in front of the test run."""
-    command = tool_input["command"]
     reason = f"Added the memory cap `{memory_cap_scope.CAPPED_PREFIX}` in front of the test run."
-    updated_input = {**tool_input, "command": memory_cap_scope.capped_command(command)}
+    updated_input = {**tool_input, "command": capped_command}
     sys.stdout.write(
         json.dumps(
             {
@@ -327,8 +326,8 @@ def main():
             hook_input.emit_decision("deny", scoped_text)
         elif runs_in_foreground(payload) and memory_cap_scope.foreground_full_suite(command):
             hook_input.emit_decision("deny", memory_cap_scope.background_deny_text())
-        elif cap_available and not is_blocked and memory_cap_scope.is_rewritable_test_run(command):
-            emit_capped_rewrite(payload["tool_input"])
+        elif cap_available and not is_blocked and (capped := memory_cap_scope.capped_command(command)) is not None:
+            emit_capped_rewrite(payload["tool_input"], capped)
         elif cap_available and memory_cap_scope.uncapped_test_run(command):
             hook_input.emit_decision("deny", memory_cap_scope.DENY_TEXT)
         elif rewritten_grep is not None:

@@ -33,7 +33,6 @@ UNREADABLE_VALUES = {
     "check_scan.command_check_scope": "unresolved",
     "check_scan.runs_whole_check": False,
     "check_scope.runs_tests": False,
-    "check_scope.runs_cargo_clippy": False,
     "criteria_verdict.has_pipe": False,
     "suites_on_github.may_run_locally": False,
     "bash_opened_paths.bash_opened_paths": [],
@@ -57,7 +56,6 @@ ANY_TRUE_PROBES = frozenset(
     {
         "check_scan.runs_whole_check",
         "check_scope.runs_tests",
-        "check_scope.runs_cargo_clippy",
         "criteria_verdict.has_pipe",
     }
 )
@@ -95,7 +93,6 @@ DECISION_PROBES = (
     ("check_scan", "command_check_scope", "command_cwd"),
     ("check_scan", "and_step_scopes", "command_cwd"),
     ("check_scan", "runs_whole_check", "command_cwd"),
-    ("check_scope", "runs_cargo_clippy", "command"),
     ("check_scope", "runs_tests", "command"),
     ("check_runners", "names_test_runner", "command"),
     ("masked_commit_pipelines", "has_masked_commit", "command"),

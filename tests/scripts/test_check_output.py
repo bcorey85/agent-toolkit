@@ -618,13 +618,15 @@ class CommandClassificationTest(unittest.TestCase):
         self.assertFalse(check_scan.runs_whole_check(quoted, self.repo))
         self.assertFalse(check_scope.names_test_filter(quoted))
         for command in ("echo 'cargo clippy' && cargo test --test orders", "git grep -n 'cargo clippy' -- crate"):
-            self.assertFalse(check_scope.runs_cargo_clippy(command))
+            steps = check_scope.step_words_after_wrappers(command)
+            self.assertFalse(any(check_scope.step_runs_cargo_clippy(words) for words in steps))
         for command in (
             "cd crate && nice -n 19 cargo +nightly clippy --lib",
             "cargo --locked clippy --lib",
             "cargo --manifest-path crate/Cargo.toml clippy",
         ):
-            self.assertTrue(check_scope.runs_cargo_clippy(command))
+            steps = check_scope.step_words_after_wrappers(command)
+            self.assertTrue(any(check_scope.step_runs_cargo_clippy(words) for words in steps))
         for command in CHECKS.splitlines():
             with self.subTest(check=command):
                 self.assertTrue(check_scope.is_check(command))

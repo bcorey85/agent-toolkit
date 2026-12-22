@@ -12,6 +12,7 @@ from coder_gate_test_support import GIT_IDENTITY, CommandCheckScopeCase, load_ch
 
 check_scope = load_check_scope()
 check_scan = importlib.import_module("check_scan")
+pytest_config = importlib.import_module("pytest_config")
 
 
 class CommandCheckScopeTests(CommandCheckScopeCase):
@@ -133,7 +134,7 @@ class CommandCheckScopeTests(CommandCheckScopeCase):
             flagged, changed_directory = scanned
             self.assertEqual(changed_directory.words, flagged.words, path_words)
             self.assertEqual(pathlib.Path(changed_directory.cwd), pathlib.Path(flagged.cwd), path_words)
-            self.assertEqual({"spec", "integration"}, check_scope.test_root_directories(flagged.cwd), path_words)
+            self.assertEqual({"spec", "integration"}, pytest_config.configured_test_roots(flagged.cwd), path_words)
             self.assertEqual(
                 check_scope.direct_check_scope(changed_directory.words, changed_directory.cwd),
                 check_scope.direct_check_scope(flagged.words, flagged.cwd),

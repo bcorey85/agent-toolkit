@@ -263,7 +263,7 @@ class RewritableTest(unittest.TestCase):
     def test_rewritable(self):
         for name, command in REWRITABLE.items():
             with self.subTest(name):
-                self.assertTrue(memory_cap_scope.is_rewritable_test_run(command), command)
+                self.assertIsNotNone(memory_cap_scope.capped_command(command), command)
 
     def test_not_rewritable(self):
         cases = {
@@ -274,7 +274,7 @@ class RewritableTest(unittest.TestCase):
         }
         for name, command in cases.items():
             with self.subTest(name):
-                self.assertFalse(memory_cap_scope.is_rewritable_test_run(command), command)
+                self.assertIsNone(memory_cap_scope.capped_command(command), command)
 
     def test_capped_command_placement(self):
         prefix = memory_cap_scope.CAPPED_PREFIX
@@ -354,7 +354,7 @@ class HookTest(unittest.TestCase):
 
     def test_a_blocked_command_the_pilot_passes_is_never_rewritten(self):
         command = "pytest python3 -c x"
-        self.assertTrue(memory_cap_scope.is_rewritable_test_run(command))
+        self.assertIsNotNone(memory_cap_scope.capped_command(command))
         with tempfile.TemporaryDirectory() as home:
             os.makedirs(os.path.join(home, ".claude"))
             payload = hook_input(command, True, permission_mode="auto")

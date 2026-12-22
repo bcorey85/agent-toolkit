@@ -58,7 +58,7 @@ def scoped_whole_step(words):
         program == "cargo"
         and "--all-targets" in words
         and not has_package
-        and check_scope.runs_cargo_clippy(shlex.join(words))
+        and check_scope.step_runs_cargo_clippy(words)
     )
 
 
