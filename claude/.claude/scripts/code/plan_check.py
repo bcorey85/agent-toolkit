@@ -31,11 +31,11 @@ import domain_language
 import expected_red
 import full_check
 import full_check_base
-import memory_cap_scope
 import plan_format
 import reuse_searches
 import script_utils
 import standing_rulings
+import whole_suite_steps
 from plan_verification import verification_format_failure
 
 USAGE = "usage: plan_check.py check [--final] <plan>\n       plan_check.py owner <plan>"
@@ -140,7 +140,7 @@ def runs_wide(command, repo_dir):
         arguments = words[words.index("test") + 1 :]
         if any("." not in word for word in arguments if word not in django.test.options):
             return True
-    return memory_cap_scope.whole_verification_command(command, str(repo_dir))
+    return whole_suite_steps.whole_verification_command(command, str(repo_dir))
 
 
 def check_plan(plan_lines, plan, plan_path, final):

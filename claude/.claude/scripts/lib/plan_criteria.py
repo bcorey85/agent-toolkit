@@ -6,6 +6,7 @@ import pathlib
 import re
 
 import script_utils
+from plan_file_names import TICKET_FILE_NAME
 from plan_sections import (
     DEVIATIONS_HEADING,
     SPEC_FILE_NAME,
@@ -267,6 +268,22 @@ def section_body(lines, start_index):
     return body
 
 
+def text_around_section(text, heading):
+    """(text through the `heading` line, text from the next heading of its level or higher), line endings kept, or
+    None unless exactly one line is that heading. A `---` rule does not end this section, unlike section_body."""
+    lines = text.splitlines(keepends=True)
+    starts = [index for index, line in enumerate(lines) if line.rstrip() == heading]
+    if len(starts) != 1:
+        return None
+    body_start = starts[0] + 1
+    level = heading_level(heading)
+    end = next(
+        (index for index in range(body_start, len(lines)) if 0 < heading_level(lines[index]) <= level),
+        len(lines),
+    )
+    return "".join(lines[:body_start]), "".join(lines[end:])
+
+
 def test_strategy_range(plan_lines):
     """(start, end) of the test strategy section as 0-based start and exclusive end indexes, heading included,
     or None when the plan has none. A heading inside a fenced block, or before the first phase, does not count."""
@@ -428,7 +445,6 @@ CRITERIA_OWNER_SESSION = "session"
 
 
 DECISION_LOG_NAME = "03-decisions.md"
-TICKET_FILE_NAME = "00-ticket.md"
 
 
 PLAN_FILE_NAMES = (SPEC_FILE_NAME, PLAN_ONLY_PLAN_NAME)

@@ -35,6 +35,7 @@ import full_check
 import full_check_base
 import full_check_targeted
 import gate_env
+import github_run
 import lint_commands
 import plan_format
 import process_group
@@ -136,13 +137,14 @@ class CloseRun:
 
         if close_proof.shape_refusal(command):
             return status
-        kept, _deferred = full_check_targeted.local_targeted_commands(
-            self.repo, [command], suites_on_github.DEFAULT_SOURCE
-        )
-        if not kept and full_check_base.full_suite_runs_in_ci(self.repo):
+        setting = suites_on_github.read_setting(suites_on_github.DEFAULT_SOURCE)
+        workflow = self.repo / github_run.WORKFLOW_DIR / github_run.workflow_for(self.repo)
+        in_ci = full_check_base.full_suite_runs_in_ci(self.repo)
+        left_out = suites_on_github.skips_check(setting, in_ci, command, self.repo, workflow.is_file())
+        if left_out and in_ci:
             self.record(command, tree, close_proof.DEFERRED)
             return close_proof.command_status(self.repo, self.plan, command, tree)
-        if not kept:
+        if left_out:
             reason = "the suites-on-GitHub setting keeps it from running on this machine"
             return self.record(command, tree, close_proof.CANNOT_RUN, reason)
 
