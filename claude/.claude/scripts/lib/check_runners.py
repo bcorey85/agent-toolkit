@@ -39,6 +39,17 @@ CHECK_RUN_LEAVES_OUT_FLAGS = set().union(*NON_RUFF_LEAVE_OUT_FLAG_SETS)
 DjangoInvocation = namedtuple("DjangoInvocation", ["script", "options", "targeted"])
 
 
+def django_label_positions(args, value_options):
+    """The positions in the arguments of `manage.py test` that hold test labels."""
+    # Bare --parallel defaults to auto before another option; keep the original spelling in the caller's words.
+    scope_args = list(args)
+    for index, next_word in enumerate(args[1:]):
+        looks_like_option = next_word.startswith("-") and next_word != "-" and not next_word[1:].isdigit()
+        if args[index] == "--parallel" and looks_like_option:
+            scope_args[index] = "--parallel=auto"
+    return operand_positions(scope_args, value_options.__contains__)
+
+
 def django_invocation(words):
     """Read one unwrapped Python step. Keep option values, not labels, when retargeting it."""
     if len(words) < 3 or not PYTHON_PROGRAM.fullmatch(os.path.basename(words[0])):
@@ -47,13 +58,7 @@ def django_invocation(words):
         return None
 
     args = words[3:]
-    # Bare --parallel defaults to auto before another option; keep the original spelling in the output.
-    scope_args = args.copy()
-    for index, next_word in enumerate(args[1:]):
-        looks_like_option = next_word.startswith("-") and next_word != "-" and not next_word[1:].isdigit()
-        if args[index] == "--parallel" and looks_like_option:
-            scope_args[index] = "--parallel=auto"
-    labels = set(operand_positions(scope_args, MANAGE_TEST_VALUE_OPTIONS.__contains__))
+    labels = set(django_label_positions(args, MANAGE_TEST_VALUE_OPTIONS))
     options = [word for index, word in enumerate(args) if index not in labels]
     excludes = any(word.split("=", 1)[0] in LEAVES_OUT_FLAGS["manage.py"] for word in options)
     return DjangoInvocation(words[1], options, bool(labels) or excludes)

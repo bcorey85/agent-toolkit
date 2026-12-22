@@ -121,7 +121,9 @@ def env_dirs(repo, command):
         for word in words:
             if word.startswith(("-", "/", "..")):
                 continue
-            first_part = pathlib.PurePosixPath(word).parts[0] if word else ""
+            # "." has no parts.
+            parts = pathlib.PurePosixPath(word).parts
+            first_part = parts[0] if parts else ""
             if first_part in found or first_part in ("", "."):
                 continue
             folder = pathlib.Path(repo) / first_part

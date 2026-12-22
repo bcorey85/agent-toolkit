@@ -14,9 +14,11 @@ import bash_ast
 import check_scope
 import ci_run
 import coder_gate_commands
+import command_cover
 import full_check_receipt
 import github_run
 import local_check
+import named_test_targets
 import notes_paths
 import plan_format
 import review_credit
@@ -40,8 +42,11 @@ MISSING = "no result"
 DEFERRED = "deferred to CI"
 CI_PENDING = "waiting for CI"
 CI_UNREACHABLE = "CI cannot cover this checkout"
+# A command that stands on one run shared with other owed commands is not run itself.
+COVERED = "covered"
+SHARED_RUN_NOT_GREEN = "its shared run is not green"
 GREEN = (PASSED, FAILED_AS_BASE, SETTLED)
-SATISFIED = (*GREEN, DEFERRED, ANSWERED)
+SATISFIED = (*GREEN, COVERED, DEFERRED, ANSWERED)
 ANSWERABLE = (NOT_COMPARABLE, CANNOT_RUN)
 
 RESULT_ROW = "result"
@@ -81,7 +86,8 @@ def is_owed(command, repo):
 
 def _missing_targets(command, repo):
     folder = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
-    paths = [target.split(check_scope.NODE_SEPARATOR, 1)[0] for target in check_scope.named_test_targets(command)]
+    targets = named_test_targets.named_test_targets(command)
+    paths = [target.split(named_test_targets.NODE_SEPARATOR, 1)[0] for target in targets]
     return [path for path in paths if "/" in path and "*" not in path and not (folder / path).exists()]
 
 
@@ -276,8 +282,37 @@ def _status_from_rows(checkout, result, answer):
 
 
 def command_status(repo, plan, command, tree):
-    """The Status of one command on `tree`."""
-    head = full_check_receipt.current_head(repo)
+    """The Status of one command on `tree`: its own green result, else that of the run it shares."""
+    own = _own_status(repo, plan, command, tree)
+    if own.verdict in GREEN:
+        return own
+    owed = plan_commands(repo, plan).owed
+    run = command_cover.shared_runs(owed, repo).get(command)
+    if not run:
+        return own
+
+    shared = _own_status(repo, plan, run, tree)
+    result, _answer = _latest_rows(repo, plan, run, tree, full_check_receipt.current_head(repo))
+    if result is None:
+        # A proof with no row of the run's own names no test.
+        if shared.verdict != MISSING:
+            return own
+        return Status(SHARED_RUN_NOT_GREEN, f"fix `{run}`, which is {shared.verdict}", own.row)
+    # A run left to CI or one that could not run here proves nothing, whatever a person answered for it.
+    if result["verdict"] in (DEFERRED, CANNOT_RUN):
+        return own
+    if not command_cover.ran_any_of(command, repo, result.get("ran_labels", [])):
+        return own
+    if shared.verdict in GREEN:
+        return Status(COVERED, f"green in `{run}`", shared.row)
+    if shared.verdict == ANSWERED:
+        return Status(ANSWERED, f"{shared.reason}, for `{run}`", shared.row)
+    step = "answer or fix" if shared.verdict in ANSWERABLE else "fix"
+    return Status(SHARED_RUN_NOT_GREEN, f"{step} `{run}`, which is {shared.verdict}", own.row)
+
+
+def _latest_rows(repo, plan, command, tree, head):
+    """(result row, answer row) that count for the command on `tree`, each None when there is none."""
     result = None
     answer = None
     for row in close_rows(repo):
@@ -287,6 +322,13 @@ def command_status(repo, plan, command, tree):
             result = row
         elif row["head"] == head:
             answer = row
+    return result, answer
+
+
+def _own_status(repo, plan, command, tree):
+    """The Status the command's own rows and proofs give it."""
+    head = full_check_receipt.current_head(repo)
+    result, answer = _latest_rows(repo, plan, command, tree, head)
 
     settled = _status_from_rows(Checkout(repo, plan, tree, head), result, answer)
     if settled:

@@ -5,6 +5,20 @@ import pathlib
 import re
 
 import check_scope
+import source_paths
+
+NODE_SEPARATOR = "::"
+
+
+def named_test_targets(command):
+    """The words of the command's test-running steps that name a test file or a `file::name` node id, in order."""
+    targets = []
+    for words in check_scope.test_steps(command):
+        for word in words:
+            path = word.split(NODE_SEPARATOR, 1)[0]
+            if not word.startswith("-") and source_paths.is_test_path(path):
+                targets.append(word)
+    return targets
 
 
 def named_targets(commands, repo):
@@ -12,7 +26,7 @@ def named_targets(commands, repo):
     file path, or a `file::name` node id."""
     targets = []
     for command in commands:
-        for word in check_scope.named_test_targets(command):
+        for word in named_test_targets(command):
             if target_is_missing(word, repo):
                 continue
             if word not in targets:
@@ -28,14 +42,14 @@ def definition_pattern(name):
 
 def target_is_missing(target, repo):
     """Whether the target's file is gone, or it names a test whose definition is absent from the file."""
-    path, _separator, nodes = target.partition(check_scope.NODE_SEPARATOR)
+    path, _separator, nodes = target.partition(NODE_SEPARATOR)
     test_file = pathlib.Path(repo) / path
     if not test_file.is_file():
         return True
     if not nodes:
         return False
     # The last node is the test; a `[...]` suffix is a parameter set of it.
-    name = nodes.split(check_scope.NODE_SEPARATOR)[-1].split("[")[0]
+    name = nodes.split(NODE_SEPARATOR)[-1].split("[")[0]
     return definition_pattern(name).search(test_file.read_text(errors="replace")) is None
 
 
