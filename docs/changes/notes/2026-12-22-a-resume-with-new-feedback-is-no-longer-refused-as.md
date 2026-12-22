@@ -11,6 +11,7 @@ components: ["script/phase-start"]
 evidence: ["reproduced in a scratch repo"]
 watches: []
 test: "tests/scripts/test_phase_start_notes.py::PhaseStartNotesTest.test_resume_after_a_repeat_stop_goes_on_for_new_feedback_only"
+asked: "2026-12-22: the user picked the /code resume bugs (#942, #944, #946, #947) to fix, from a list that described each one"
 queue: "942"
 ---
 

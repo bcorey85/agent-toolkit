@@ -11,6 +11,7 @@ components: ["script/phase-start", "script/plan-edit"]
 evidence: ["reproduced in a scratch repo"]
 watches: []
 test: "tests/scripts/test_plan_edit.py::PlanEditAndRelayCountsTests.test_resumed_close_pass_keeps_its_recap_until_a_later_review_loop"
+asked: "2026-12-22: the user picked the /code resume bugs (#942, #944, #946, #947) to fix, from a list that described each one"
 queue: "947"
 ---
 
