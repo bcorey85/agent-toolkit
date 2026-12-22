@@ -13,12 +13,14 @@ from unittest import mock
 import toolkit_paths
 from coder_gate_test_support import CoderGateRepoCase, commands_with, load_gate_module
 
+sys.path.insert(0, str(toolkit_paths.LIB_DIR))
+import coder_gate_run
+
 
 class CoderGateOutcomeTests(CoderGateRepoCase):
     def gate_hook_with_timeout(self, timeout_seconds):
         # Runs the hook in this process, so the timeout constant can be set; returns what the hook printed.
         gate = load_gate_module()
-        gate.COMMAND_TIMEOUT_SECONDS = timeout_seconds
         event = {
             "agent_type": "coder",
             "agent_id": "a1",
@@ -28,6 +30,7 @@ class CoderGateOutcomeTests(CoderGateRepoCase):
         printed = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
         with (
             mock.patch.dict(os.environ, self.env),
+            mock.patch.object(coder_gate_run, "COMMAND_TIMEOUT_SECONDS", timeout_seconds),
             mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))),
             contextlib.redirect_stdout(printed),
         ):
@@ -71,7 +74,6 @@ class CoderGateOutcomeTests(CoderGateRepoCase):
         # Runs the hook in this process with a gate budget and a smallest start; returns what it printed.
         gate = load_gate_module()
         gate.GATE_BUDGET_SECONDS = budget_seconds
-        gate.MIN_COMMAND_SECONDS = min_command_seconds
         event = {
             "agent_type": "coder",
             "agent_id": "a1",
@@ -81,6 +83,7 @@ class CoderGateOutcomeTests(CoderGateRepoCase):
         printed = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
         with (
             mock.patch.dict(os.environ, self.env),
+            mock.patch.object(coder_gate_run, "MIN_COMMAND_SECONDS", min_command_seconds),
             mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))),
             contextlib.redirect_stdout(printed),
         ):

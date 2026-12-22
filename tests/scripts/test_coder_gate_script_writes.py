@@ -8,8 +8,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
+import toolkit_paths
 from coder_gate_test_support import GATE_SCRIPT
+
+sys.path.insert(0, str(toolkit_paths.LIB_DIR))
+import repo_file_writes
 
 
 class CoderGateScriptWriteTests(unittest.TestCase):
@@ -89,6 +94,29 @@ class CoderGateScriptWriteTests(unittest.TestCase):
                 decision = json.loads(done.stdout)["hookSpecificOutput"]
                 self.assertEqual("deny", decision["permissionDecision"])
                 self.assertIn(written_path, decision["permissionDecisionReason"])
+
+    def test_a_write_into_another_work_tree_is_reported_by_its_absolute_path(self):
+        other_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(other_directory.cleanup)
+        other = pathlib.Path(other_directory.name).resolve()
+        subprocess.run(["git", "init", "-q", str(other)], check=True)
+        (other / "tool.py").write_text("open('src/app.py', 'w').write('x')\n")
+        scratch_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch_directory.cleanup)
+        scratch_script = pathlib.Path(scratch_directory.name).resolve() / "edit.py"
+        scratch_script.write_text(f"open('{other}/src/app.py', 'w').write('x')\n")
+        cases = {
+            f"cd {other} && sed -i s/a/b/ src/app.py": [f"{other}/src/app.py"],
+            f"python3 {scratch_script}": [f"{other}/src/app.py"],
+            f"cd {other} && python3 tool.py": [],
+        }
+
+        # Both repos are in the temp dir, which is left out.
+        with mock.patch.object(repo_file_writes, "LEFT_OUT_ROOTS", ()):
+            for command, written_paths in cases.items():
+                with self.subTest(command=command):
+                    found = repo_file_writes.repo_file_writes(command, str(self.project))
+                    self.assertEqual(written_paths, found)
 
 
 if __name__ == "__main__":

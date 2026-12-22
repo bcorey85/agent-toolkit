@@ -10,7 +10,15 @@ import time
 import unittest
 from unittest import mock
 
-from coder_gate_test_support import GATE_SCRIPT, GIT_IDENTITY, CoderGateRepoCase, load_gate_module
+import toolkit_paths
+from coder_gate_test_support import GATE_SCRIPT, GIT_IDENTITY, CoderGateRepoCase
+
+sys.path.insert(0, str(toolkit_paths.LIB_DIR))
+import coder_gate_outcomes
+import coder_gate_run
+import collision_retry
+import memory_cap_scope
+import script_utils
 
 
 class RunCommandsTests(unittest.TestCase):
@@ -18,11 +26,10 @@ class RunCommandsTests(unittest.TestCase):
         temp_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temp_directory.cleanup)
         self.repo = pathlib.Path(temp_directory.name)
-        self.gate = load_gate_module()
 
     def run_gate_commands(self, *commands, env=None):
         gate = {"repoRoot": str(self.repo), "commands": list(commands), "env": env or {}}
-        return self.gate.run_commands(gate)
+        return coder_gate_run.run_commands(gate, None, [])
 
     def started_command(self, cap_available):
         started = []
@@ -32,8 +39,8 @@ class RunCommandsTests(unittest.TestCase):
             return (0, "", "")
 
         with (
-            mock.patch.object(self.gate.memory_cap_scope, "cap_available", return_value=cap_available),
-            mock.patch.object(self.gate.script_utils, "run_process", side_effect=fake_run_process),
+            mock.patch.object(memory_cap_scope, "cap_available", return_value=cap_available),
+            mock.patch.object(script_utils, "run_process", side_effect=fake_run_process),
         ):
             self.run_gate_commands("echo hi")
         return started[0]
@@ -59,28 +66,28 @@ class RunCommandsTests(unittest.TestCase):
         return script
 
     def test_a_collision_that_passes_on_the_retry_is_a_pass_after_one_wait(self):
-        with mock.patch.object(self.gate.collision_retry, "wait_out_collision") as wait:
+        with mock.patch.object(collision_retry, "wait_out_collision") as wait:
             run = self.run_gate_commands(self.collide_times(1))
 
         self.assertEqual([], run.failures)
         wait.assert_called_once_with()
 
     def test_a_second_collision_is_a_setup_fault_naming_the_fix_and_no_real_failure(self):
-        with mock.patch.object(self.gate.collision_retry, "wait_out_collision") as wait:
+        with mock.patch.object(collision_retry, "wait_out_collision") as wait:
             run = self.run_gate_commands(self.collide_times(5))
 
         wait.assert_called_once_with()
         self.assertEqual(2, len((self.repo / "runs").read_text().splitlines()))
-        sorted_failures = self.gate.sort_failures(run.failures, str(self.repo))
+        sorted_failures = coder_gate_outcomes.classify_failures(run.failures, str(self.repo))
         self.assertEqual([], sorted_failures.real_failures)
         (fault,) = sorted_failures.setup_faults
-        self.assertIn("test database collision", self.gate.setup_fault_note(fault))
-        self.assertIn("gate-env.json", self.gate.setup_fault_note(fault))
+        self.assertIn("test database collision", coder_gate_outcomes.setup_fault_note(fault))
+        self.assertIn("gate-env.json", coder_gate_outcomes.setup_fault_note(fault))
 
     def test_a_collided_run_that_exits_zero_gets_no_wait_and_no_retry(self):
         script = f"echo x >> \"{self.repo / 'runs'}\"; echo '{self.COLLISION_TEXT}'; echo '2 passed in 0.1s'"
 
-        with mock.patch.object(self.gate.collision_retry, "wait_out_collision") as wait:
+        with mock.patch.object(collision_retry, "wait_out_collision") as wait:
             run = self.run_gate_commands(script)
 
         wait.assert_not_called()
@@ -89,14 +96,14 @@ class RunCommandsTests(unittest.TestCase):
 
     def test_a_collision_with_too_little_budget_left_for_a_retry_is_not_waited_for_or_retried(self):
         gate = {"repoRoot": str(self.repo), "commands": [self.collide_times(5)], "env": {}}
-        budget = self.gate.MIN_COMMAND_SECONDS + 5
+        budget = coder_gate_run.MIN_COMMAND_SECONDS + 5
 
-        with mock.patch.object(self.gate.collision_retry, "wait_out_collision") as wait:
-            run = self.gate.run_commands(gate, budget)
+        with mock.patch.object(collision_retry, "wait_out_collision") as wait:
+            run = coder_gate_run.run_commands(gate, budget, [])
 
         wait.assert_not_called()
         self.assertEqual(1, len((self.repo / "runs").read_text().splitlines()))
-        sorted_failures = self.gate.sort_failures(run.failures, str(self.repo))
+        sorted_failures = coder_gate_outcomes.classify_failures(run.failures, str(self.repo))
         self.assertEqual([], sorted_failures.real_failures)
         self.assertEqual(1, len(sorted_failures.setup_faults))
 
@@ -109,19 +116,19 @@ class RunCommandsTests(unittest.TestCase):
             return results[len(timeouts) - 1]
 
         gate = {"repoRoot": str(self.repo), "commands": ["any command"], "env": {}}
-        budget = self.gate.MIN_COMMAND_SECONDS + self.gate.collision_retry.TEST_DB_COLLISION_WAIT_SECONDS + 40
+        budget = coder_gate_run.MIN_COMMAND_SECONDS + collision_retry.TEST_DB_COLLISION_WAIT_SECONDS + 40
         with (
-            mock.patch.object(self.gate.collision_retry, "wait_out_collision"),
-            mock.patch.object(self.gate.script_utils, "run_process", side_effect=fake_run_process),
+            mock.patch.object(collision_retry, "wait_out_collision"),
+            mock.patch.object(script_utils, "run_process", side_effect=fake_run_process),
         ):
-            run = self.gate.run_commands(gate, budget)
+            run = coder_gate_run.run_commands(gate, budget, [])
 
         self.assertEqual(2, len(timeouts))
         (timed_out_command,) = run.timed_out
         self.assertEqual(timeouts[1], timed_out_command[2])
 
     def test_an_ordinary_failure_is_not_retried(self):
-        with mock.patch.object(self.gate.collision_retry, "wait_out_collision") as wait:
+        with mock.patch.object(collision_retry, "wait_out_collision") as wait:
             run = self.run_gate_commands("echo 'FAIL: test_x (a.T)'; exit 1")
 
         wait.assert_not_called()
@@ -143,12 +150,12 @@ class RunCommandsTests(unittest.TestCase):
 
     def test_a_timeout_kills_a_child_that_holds_the_pipes_open(self):
         marker = self.repo / "survived"
-        self.gate.COMMAND_TIMEOUT_SECONDS = 1
         started = time.monotonic()
 
         command = f"echo before; (sleep 3; touch {marker}) & wait"
 
-        failures, _, timed_out, _ = self.run_gate_commands(command)
+        with mock.patch.object(coder_gate_run, "COMMAND_TIMEOUT_SECONDS", 1):
+            failures, _, timed_out, _ = self.run_gate_commands(command)
 
         self.assertLess(time.monotonic() - started, 3)
         self.assertEqual([], failures)
@@ -379,12 +386,11 @@ class PinnedInterpreterTests(unittest.TestCase):
         environment = mock.patch.dict(os.environ, {"PYENV_ROOT": str(root / "pyenv")})
         environment.start()
         self.addCleanup(environment.stop)
-        self.gate = load_gate_module()
 
     def test_run_commands_runs_a_tool_only_the_shims_hold(self):
         gate = {"repoRoot": str(self.linked), "commands": ["pinned-gate-tool"], "env": {}}
 
-        run = self.gate.run_commands(gate)
+        run = coder_gate_run.run_commands(gate, None, [])
 
         self.assertEqual([], run.failures)
 
@@ -395,7 +401,7 @@ class PinnedInterpreterTests(unittest.TestCase):
             "env": {"PYENV_VERSION": "9.9"},
         }
 
-        run = self.gate.run_commands(gate)
+        run = coder_gate_run.run_commands(gate, None, [])
 
         self.assertEqual([], run.failures)
 

@@ -1,6 +1,5 @@
 """Tests for check_output.py: which check failures are setup faults, and which lines name a failed test."""
 
-import importlib.util
 import os
 import pathlib
 import subprocess
@@ -16,6 +15,8 @@ sys.path.insert(0, str(toolkit_paths.REVIEW_DIR))
 sys.path.insert(0, str(toolkit_paths.CODE_DIR))
 import check_output
 import check_scope
+import coder_gate_outcomes
+import coder_gate_run
 import criteria_verdict
 import full_check
 import script_utils
@@ -194,13 +195,6 @@ PRISMA_UNSET = "error: Environment variable not found: DATABASE_URL.\n"
 DJANGO_REFUSED = (
     'django.db.utils.OperationalError: connection to server at "127.0.0.1", port 5432 failed: Connection refused\n'
 )
-
-
-def load_coder_gate():
-    spec = importlib.util.spec_from_file_location("coder_gate_for_verdict", toolkit_paths.CODE_DIR / "coder_gate.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 class CheckOutputTest(unittest.TestCase):
@@ -415,11 +409,9 @@ class CheckOutputTest(unittest.TestCase):
             ["FAIL: test_x", "E501 line too long", "  --> a.py:1:2", "FAILED: lint x"],
             full_check.failing_step_lines(log_lines),
         )
-        coder_gate = load_coder_gate()
         with tempfile.TemporaryDirectory() as tmp:
-            run = coder_gate.run_commands(
-                {"repoRoot": tmp, "commands": ["printf '\\033[1mNO TESTS RAN\\033[0m\\n'; : manage.py test app"]}
-            )
+            gate = {"repoRoot": tmp, "commands": ["printf '\\033[1mNO TESTS RAN\\033[0m\\n'; : manage.py test app"]}
+            run = coder_gate_run.run_commands(gate, None, [])
         self.assertEqual(len(run.failures), 1)
         self.assertEqual(run.failures[0].outcome, "exit 0")
         self.assertIn("NO TESTS RAN", run.failures[0].output)
@@ -463,7 +455,6 @@ class CheckVerdictTest(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         self.repo = pathlib.Path(scratch.name)
         self.log = self.repo / "check.log"
-        self.coder_gate = load_coder_gate()
 
     def full_check_outcome(self, command, code, output):
         def fake_check_command(_repo, _command, log, _timeout, _env, _on_start):
@@ -480,12 +471,12 @@ class CheckVerdictTest(unittest.TestCase):
 
     def coder_gate_outcome(self, command, code, output):
         with mock.patch.object(script_utils, "run_process", return_value=(code, output, "")):
-            failures, _skipped, timed_out, _not_started = self.coder_gate.run_commands(
-                {"repoRoot": str(self.repo), "commands": [command]}
-            )
-        with mock.patch.object(self.coder_gate, "changed_files", return_value=[]):
-            real_failures, setup_faults, command_errors = self.coder_gate.sort_failures(failures, str(self.repo))
-        gate_result = self.coder_gate.gate_outcome(real_failures, command_errors, setup_faults, timed_out)
+            gate = {"repoRoot": str(self.repo), "commands": [command]}
+            failures, _skipped, timed_out, _not_started = coder_gate_run.run_commands(gate, None, [])
+        with mock.patch.object(coder_gate_outcomes, "changed_files", return_value=[]):
+            sorted_failures = coder_gate_outcomes.classify_failures(failures, str(self.repo))
+        real_failures, setup_faults, command_errors = sorted_failures
+        gate_result = coder_gate_outcomes.gate_outcome(real_failures, command_errors, setup_faults, timed_out)
         if timed_out:
             return NOT_RUN, gate_result, failures
         return (NOT_PASS if failures else PASS), gate_result, failures
@@ -520,10 +511,10 @@ class CheckVerdictTest(unittest.TestCase):
                 self.assertEqual(gate_result, gate_actual)
                 if verdict == FZ:
                     self.assertIn(check_output.SUMMARY_FAILURE_NOTE, gate_failures[0][2])
-                    self.assertIn(check_output.SUMMARY_FAILURE_NOTE, self.coder_gate.denial(gate_failures))
+                    self.assertIn(check_output.SUMMARY_FAILURE_NOTE, coder_gate_outcomes.denial(gate_failures))
                 if verdict == NT:
                     self.assertIn(check_output.NO_TEST_MATCHED_NOTE, gate_failures[0][2])
-                    self.assertIn(check_output.NO_TEST_MATCHED_NOTE, self.coder_gate.denial(gate_failures))
+                    self.assertIn(check_output.NO_TEST_MATCHED_NOTE, coder_gate_outcomes.denial(gate_failures))
                 if code is None:
                     continue
                 criteria_result, item = self.criteria_outcome(command, code, output)

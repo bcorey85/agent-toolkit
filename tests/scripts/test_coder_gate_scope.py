@@ -3,11 +3,16 @@
 import os
 import pathlib
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
 
-from coder_gate_test_support import GIT_IDENTITY, CommandCheckScopeCase, load_check_scope, load_gate_module
+import toolkit_paths
+from coder_gate_test_support import GIT_IDENTITY, CommandCheckScopeCase, load_check_scope
+
+sys.path.insert(0, str(toolkit_paths.LIB_DIR))
+import coder_gate_commands
 
 check_scope = load_check_scope()
 
@@ -442,7 +447,6 @@ class PackageFolderFlagTests(unittest.TestCase):
         (self.repo / "pkg" / "src").mkdir(parents=True)
         (self.repo / "pkg" / "src" / "a.ts").write_text("export {}\n")
         (self.repo / "other.ts").write_text("export {}\n")
-        self.gate = load_gate_module()
 
     def test_files_resolve_against_the_folder_a_package_manager_flag_names(self):
         commands = {
@@ -452,7 +456,7 @@ class PackageFolderFlagTests(unittest.TestCase):
         }
         for manager, command in commands.items():
             with self.subTest(manager=manager):
-                filled = self.gate.fill_files(command, str(self.repo))
+                filled = coder_gate_commands.fill_files(command, str(self.repo))
                 if manager == "npm":
                     # npm exec runs in the caller's folder, so the paths stay repo-relative.
                     self.assertEqual(command.replace("{files:.ts}", "other.ts pkg/src/a.ts"), filled)
@@ -463,7 +467,7 @@ class PackageFolderFlagTests(unittest.TestCase):
     def test_an_npm_prefix_exec_step_runs_in_the_repo_folder(self):
         command = "npm --prefix pkg exec -- vitest run {files}"
 
-        self.assertEqual(str(self.repo), self.gate.command_directory(command, str(self.repo)))
+        self.assertEqual(str(self.repo), coder_gate_commands.command_directory(command, str(self.repo)))
 
     def test_command_directory_reads_the_folder_flag_a_cd_and_an_env_prefix(self):
         cases = {
@@ -475,8 +479,10 @@ class PackageFolderFlagTests(unittest.TestCase):
         }
         for label, command in cases.items():
             with self.subTest(label):
-                self.assertEqual(str(self.repo / "pkg"), self.gate.command_directory(command, str(self.repo)), label)
-        self.assertEqual(str(self.repo), self.gate.command_directory("pnpm exec eslint x.ts", str(self.repo)))
+                found = coder_gate_commands.command_directory(command, str(self.repo))
+                self.assertEqual(str(self.repo / "pkg"), found, label)
+        unflagged = coder_gate_commands.command_directory("pnpm exec eslint x.ts", str(self.repo))
+        self.assertEqual(str(self.repo), unflagged)
 
     def test_package_folder_split(self):
         cases = [

@@ -15,7 +15,7 @@ import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib")]
 import code_run_folder
-import coder_gate
+import coder_gate_state
 import domain_language
 import plan_format
 import run_notes_owner
@@ -258,7 +258,7 @@ criteria = plan_format.PlanFolder.of(plan).criteria
 if criteria is not None:
     plan_ranges.append(f"- {display_path(criteria, repository_root)} (the requirements list)")
 
-gate_path = coder_gate.gate_path(repository_root)
+gate_path = coder_gate_state.gate_path(repository_root)
 if gate_path is None:
     sys.exit(f"coder-packet: git cannot name the coder gate file in {repository_root}")
 if gate_path.exists():
