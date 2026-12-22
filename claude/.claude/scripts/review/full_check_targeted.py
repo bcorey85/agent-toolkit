@@ -677,7 +677,7 @@ def _drop_deleted_targets(repo, base, commands):
     return filtered
 
 
-def _pre_commit_plan(repo, base, env):
+def pre_commit_plan(repo, base, env):
     changed = script_utils.changed_files(repo, base, with_deleted=True)
     changed_paths = [path for path in changed if (repo / path).is_file()]
     if not changed_paths or not (repo / pre_commit_format.PRE_COMMIT_CONFIG).is_file():
@@ -721,7 +721,7 @@ def _run_locked(args, parser, source, repo, base, run_fn):
         commands = _drop_deleted_targets(repo, base, derived.commands)
         commands, left_out = targeted_phase_steps(repo, commands, args.plan, args.phase)
         commands, deferred = local_targeted_commands(repo, commands, source)
-        pre_commit = _pre_commit_plan(repo, base, env)
+        pre_commit = pre_commit_plan(repo, base, env)
     except (OSError, ValueError) as error:
         return parser.error(f"targeted check configuration ({args.plan or repo}): {error}")
     for line in derived.notes(commands):

@@ -26,6 +26,7 @@ import check_output
 import check_scope
 import close_proof
 import coder_gate_commands
+import command_cover
 import command_targets
 import editable_installs
 import failed_test_rerun
@@ -82,6 +83,12 @@ class CloseRun:
         self.env_digest = gate_env.env_digest(self.env)
         self.log_folder = script_utils.required_git_path(repo, LOG_FOLDER_GIT_PATH)
         self.log_folder.mkdir(parents=True, exist_ok=True)
+        owed = close_proof.plan_commands(repo, plan).owed
+        self.shared_runs = command_cover.shared_runs(owed, repo)
+        # A shared run is settled once, however many commands stand on it.
+        self.attempted = set()
+        # The command whose run or judgment started last.
+        self.last_attempt = None
         # Short of the caller's wait, so the caller reads the verdicts.
         self.ci_deadline = time.monotonic() + WAIT_SECONDS - CI_POLL_SECONDS
 
@@ -106,6 +113,9 @@ class CloseRun:
         fields = {"verdict": verdict, "reason": reason, "base": self.base, "env_digest": self.env_digest}
         fields["log"] = str(log) if log else ""
         fields["rejudge"] = rejudge
+        if log and command in self.shared_runs.values():
+            output = pathlib.Path(log).read_text(errors="replace")
+            fields["ran_labels"] = command_cover.labels_that_ran(command, self.repo, output)
         close_proof.append_close_row(self.repo, close_proof.RESULT_ROW, command, tree, **fields)
         return close_proof.Status(verdict, reason)
 
@@ -113,8 +123,16 @@ class CloseRun:
         """The Status of `command` after running or judging whatever it still misses."""
         tree = close_proof.work_tree_id(self.repo)
         status = close_proof.command_status(self.repo, self.plan, command, tree)
-        if status.verdict in close_proof.SATISFIED:
+        if status.verdict in close_proof.SATISFIED or command in self.attempted:
             return status
+        if status.verdict == close_proof.SHARED_RUN_NOT_GREEN:
+            self.settle_command(self.shared_runs[command])
+            status = close_proof.command_status(self.repo, self.plan, command, tree)
+            # Anything else means the shared run proves nothing for it, so the command runs itself.
+            if status.verdict in (*close_proof.SATISFIED, close_proof.SHARED_RUN_NOT_GREEN):
+                return status
+        self.attempted.add(command)
+        self.last_attempt = command
 
         if close_proof.shape_refusal(command):
             return status
@@ -132,6 +150,12 @@ class CloseRun:
         if saved:
             return self.judge(command, tree, saved)
         return self.run_command(command, tree)
+
+    def executed(self, command):
+        """The command as it runs: a shared run has to name its tests."""
+        if command not in self.shared_runs.values():
+            return command
+        return command_targets.with_django_verbosity(command, self.repo)
 
     def saved_failure(self, status):
         """The log of a finished run that only its comparison with the base can still change, else None."""
@@ -158,7 +182,7 @@ class CloseRun:
         try:
             result, tail, details = full_check.run(
                 repo,
-                command,
+                self.executed(command),
                 str(log),
                 self.timeout,
                 env=self.env,
@@ -225,7 +249,39 @@ class CloseRun:
         print(f"close run: put back the files the command changed: {', '.join(changes.paths)}")
 
     def judge(self, command, tree, log):
+        """The failed tests run alone first; the whole command on the base only when that does not settle it."""
         output = log.read_text(errors="replace")
+        # The base and the rerun print at the run's verbosity.
+        executed = self.executed(command)
+        rejudge = False
+        no_result = None
+        try:
+            verdict, reason = self.compare_failed_tests(executed, output)
+        except TimeoutError:
+            verdict = close_proof.NOT_COMPARABLE
+            reason = f"the comparison with the base: {self.timeout_reason()}"
+            rejudge = True
+        except (OSError, shutil.Error) as error:
+            verdict = close_proof.NOT_COMPARABLE
+            reason = f"`{command}` could not be compared with the base: {_copy_failure(error)}"
+        except NoResultError as error:
+            verdict, reason, no_result = None, "", error
+
+        if verdict != close_proof.SETTLED:
+            as_base = self.tests_failing_as_on_base(executed, output)
+            if as_base:
+                verdict, reason, rejudge = close_proof.FAILED_AS_BASE, as_base, False
+            elif no_result:
+                raise no_result
+
+        leak = self.checkout_leak(command) if verdict in close_proof.GREEN else ""
+        if leak:
+            reason = f"`{command}` could not be compared with the base: {leak} imports the checkout's code"
+            return self.record(command, tree, close_proof.NOT_COMPARABLE, reason, log)
+        return self.record(command, tree, verdict, reason, log, rejudge=rejudge)
+
+    def tests_failing_as_on_base(self, command, output):
+        """The failed tests when the whole command fails the same way on the base, else ""."""
         try:
             judgment = full_check_targeted.judge_against_base(
                 self.repo, command, output, self.base, self.timeout, self.env, full_check.run
@@ -233,22 +289,8 @@ class CloseRun:
         except full_check_targeted.BaseRunNoResultError as error:
             raise NoResultError(str(error)) from error
         if judgment and judgment.excused:
-            verdict, reason = close_proof.FAILED_AS_BASE, "; ".join(judgment.entry["tests"])
-        else:
-            try:
-                verdict, reason = self.compare_failed_tests(command, output)
-            except TimeoutError:
-                reason = f"the comparison with the base: {self.timeout_reason()}"
-                return self.record(command, tree, close_proof.NOT_COMPARABLE, reason, log, rejudge=True)
-            except (OSError, shutil.Error) as error:
-                reason = f"`{command}` could not be compared with the base: {_copy_failure(error)}"
-                return self.record(command, tree, close_proof.NOT_COMPARABLE, reason, log)
-
-        leak = self.checkout_leak(command) if verdict in close_proof.GREEN else ""
-        if leak:
-            reason = f"`{command}` could not be compared with the base: {leak} imports the checkout's code"
-            return self.record(command, tree, close_proof.NOT_COMPARABLE, reason, log)
-        return self.record(command, tree, verdict, reason, log)
+            return "; ".join(judgment.entry["tests"])
+        return ""
 
     def timeout_reason(self):
         return f"it did not finish within {self.timeout} s; run again with a longer --timeout"
@@ -444,11 +486,17 @@ def run_owed_commands(repo, plan, base, timeout):
 
 def _settle_owed(close_run, owed, code):
     waiting = []
+    without_result = {}
     for command in owed:
+        run = close_run.shared_runs.get(command, command)
+        if run in without_result:
+            print(f"close run: no result: `{command}` ({without_result[run]})", flush=True)
+            continue
         try:
             status = close_run.settle_command(command)
         except NoResultError as error:
             print(f"close run: no result: `{command}` ({error})", flush=True)
+            without_result[close_run.last_attempt] = error
             code = code or EXIT_NO_RESULT
             continue
         if status.verdict == close_proof.CI_PENDING or status.awaiting:
@@ -531,7 +579,8 @@ def report_problem(repo, plan):
 
 
 def record_answer(repo, plan, args):
-    if args.command not in close_proof.plan_commands(repo, plan).owed:
+    owed = close_proof.plan_commands(repo, plan).owed
+    if args.command not in [*owed, *command_cover.shared_runs(owed, repo).values()]:
         raise CloseStopError(f"the plan owes no command `{args.command}`")
     tree = close_proof.work_tree_id(repo)
     status = close_proof.command_status(repo, plan, args.command, tree)
