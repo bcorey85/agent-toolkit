@@ -95,6 +95,43 @@ class GitPreflightTest(unittest.TestCase):
         self.assertEqual(done.returncode, 1)
         self.assertIn("missing change note", done.stderr)
 
+    def test_push_refuses_feature_branch_when_remote_has_no_trunk_and_allows_initialized_remote(self):
+        empty_origin = self.root / "empty-origin.git"
+        fresh = self.root / "fresh"
+        subprocess.run(["git", "init", "--bare", "-q", str(empty_origin)], check=True)
+        subprocess.run(["git", "init", "-b", "main", "-q", str(fresh)], check=True)
+        self.git("remote", "add", "origin", str(empty_origin), cwd=fresh)
+        (fresh / "a.txt").write_text("hi\n")
+        self.git("add", "a.txt", cwd=fresh)
+        self.git(*GIT_ID, "commit", "-q", "-m", "init", cwd=fresh)
+        self.git("checkout", "-q", "-b", "feat/first", cwd=fresh)
+
+        refused = subprocess.run(
+            [sys.executable, str(PREFLIGHT), "--repo", str(fresh), "--push", "--no-direct-trunk"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("no trunk branch", refused.stderr)
+
+        trunk_ok = subprocess.run(
+            [sys.executable, str(PREFLIGHT), "--repo", str(fresh), "--push", "--branch", "main"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(trunk_ok.returncode, 0, trunk_ok.stderr)
+
+        self.git("push", "-q", "origin", "main", cwd=fresh)
+        feature_ok = subprocess.run(
+            [sys.executable, str(PREFLIGHT), "--repo", str(fresh), "--push", "--no-direct-trunk"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(feature_ok.returncode, 0, feature_ok.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

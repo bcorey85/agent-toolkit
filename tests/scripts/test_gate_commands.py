@@ -55,7 +55,7 @@ class PythonCommandsTest(GateCommandsTestCase):
                 "**File**: `app/models.py`\n**File**: `tests/test_models.py`\n\n#### Automated Verification:\n\n"
                 "- [ ] **Tests**: models pass - `DJANGO_SETTINGS_MODULE=app.test poetry run pytest tests/`\n",
                 [
-                    "DJANGO_SETTINGS_MODULE=app.test poetry run ruff check {files:.py}",
+                    "DJANGO_SETTINGS_MODULE=app.test poetry run ruff check --force-exclude {files:.py}",
                     "DJANGO_SETTINGS_MODULE=app.test poetry run pytest tests/",
                 ],
             ),
@@ -64,13 +64,13 @@ class PythonCommandsTest(GateCommandsTestCase):
                 {"pyproject.toml": RUFF_CONFIG, "uv.lock": ""},
                 "**File**: `app/models.py`\n**File**: `tests/test_models.py`\n\n#### Automated Verification:\n\n"
                 "- [ ] **Tests**: models pass - `poetry run pytest`\n",
-                ["poetry run ruff check {files:.py}", "poetry run pytest tests/test_models.py"],
+                ["poetry run ruff check --force-exclude {files:.py}", "poetry run pytest tests/test_models.py"],
             ),
             (
                 "a django repo without pytest django settings runs manage.py test on dotted labels",
                 {"manage.py": "", "pyproject.toml": "[tool.ruff]\n[tool.pytest.ini_options]\naddopts = '-q'\n"},
                 django_phase(),
-                ["ruff check {files:.py}", "python3 manage.py test app.tests.test_models --noinput"],
+                ["ruff check --force-exclude {files:.py}", "python3 manage.py test app.tests.test_models --noinput"],
             ),
             (
                 "a django repo runs manage.py test through the runner the lock file names",
@@ -83,7 +83,7 @@ class PythonCommandsTest(GateCommandsTestCase):
                 {"manage.py": "", "pyproject.toml": RUFF_CONFIG, "uv.lock": ""},
                 django_phase("DJANGO_SETTINGS_MODULE=app.test poetry run python manage.py test --keepdb"),
                 [
-                    "DJANGO_SETTINGS_MODULE=app.test poetry run python -m ruff check {files:.py}",
+                    "DJANGO_SETTINGS_MODULE=app.test poetry run python -m ruff check --force-exclude {files:.py}",
                     "DJANGO_SETTINGS_MODULE=app.test poetry run python manage.py test app.tests.test_models --keepdb "
                     "--noinput",
                 ],
@@ -92,14 +92,14 @@ class PythonCommandsTest(GateCommandsTestCase):
                 "a django phase that names no test file runs no test command",
                 {"manage.py": "", "pyproject.toml": RUFF_CONFIG},
                 "**File**: `app/models.py`\n",
-                ["ruff check {files:.py}"],
+                ["ruff check --force-exclude {files:.py}"],
             ),
             (
                 "a listed pytest command that changes directory gives no runner to ruff",
                 {"pyproject.toml": RUFF_CONFIG, "uv.lock": ""},
                 "**File**: `app/models.py`\n\n#### Automated Verification:\n\n"
                 "- [ ] **Tests**: models pass - `cd api && poetry run pytest tests/`\n",
-                ["uv run ruff check {files:.py}", "cd api && poetry run pytest tests/"],
+                ["uv run ruff check --force-exclude {files:.py}", "cd api && poetry run pytest tests/"],
             ),
             (
                 "a manage.py in the subfolder above the phase files runs manage.py test from there",
@@ -115,7 +115,7 @@ class PythonCommandsTest(GateCommandsTestCase):
                 {"pyproject.toml": RUFF_CONFIG},
                 "**File**: `tests/test_models.py`\n\n#### Automated Verification:\n\n"
                 "- [ ] **Tests**: models pass - `python -m pytest tests/`\n",
-                ["ruff check {files:.py}", "python -m pytest tests/"],
+                ["ruff check --force-exclude {files:.py}", "python -m pytest tests/"],
             ),
         ]
 
@@ -179,8 +179,8 @@ class RootFilesTest(GateCommandsTestCase):
         root = gate_commands.derive_gate_commands(repo, "- `app.py`\n- `test_app.py`\n")
         nested = gate_commands.derive_gate_commands(repo, "- `pkg/b.py`\n- `tests/test_b.py`\n")
 
-        self.assertEqual(["ruff check {files:.py}", "python3 -m pytest test_app.py"], root)
-        self.assertEqual(["ruff check {files:.py}", "python3 -m pytest tests/test_b.py"], nested)
+        self.assertEqual(["ruff check --force-exclude {files:.py}", "python3 -m pytest test_app.py"], root)
+        self.assertEqual(["ruff check --force-exclude {files:.py}", "python3 -m pytest tests/test_b.py"], nested)
 
     def test_a_bare_dotted_name_that_is_no_repo_root_file_adds_no_command(self):
         repo = self.new_repo(ROOT_AND_NESTED_FILES)
@@ -229,7 +229,9 @@ class GateCommandsCliTest(GateCommandsTestCase):
         done = self.run_cli(repo, "docs/plans/p/spec.md", "1")
 
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(["ruff check {files:.py}", "python3 -m pytest {tests:.py}"], done.stdout.splitlines())
+        self.assertEqual(
+            ["ruff check --force-exclude {files:.py}", "python3 -m pytest {tests:.py}"], done.stdout.splitlines()
+        )
 
     def test_one_phase_leaves_out_the_test_files_of_another_phase(self):
         repo = self.new_repo(
@@ -265,7 +267,11 @@ class PythonRunnerTest(GateCommandsTestCase):
         commands = gate_commands.python_commands(repo, ["app/a.py", "tests/test_a.py"], derives_tests=True)
 
         self.assertEqual(
-            [".venv/bin/python -m ruff check {files:.py}", ".venv/bin/python -m pytest tests/test_a.py"], commands
+            [
+                ".venv/bin/python -m ruff check --force-exclude {files:.py}",
+                ".venv/bin/python -m pytest tests/test_a.py",
+            ],
+            commands,
         )
 
     def test_a_listed_manage_py_test_option_keeps_its_value_and_the_labels_go_before_the_options(self):
@@ -468,7 +474,7 @@ class CoderTestFilesTest(GateCommandsTestCase):
                     ]
                     self.assertEqual(
                         [
-                            f"{launcher} python -m ruff check app/tests/test_api.py",
+                            f"{launcher} python -m ruff check --force-exclude app/tests/test_api.py",
                             f"{launcher} python manage.py test app.tests.test_api --settings app.test --noinput",
                         ],
                         filled,
@@ -485,12 +491,35 @@ class CoderTestFilesTest(GateCommandsTestCase):
         ]
         self.assertEqual(
             [
-                "uv run --project=backend python -m ruff check backend/app/tests/test_api.py",
+                "uv run --project=backend python -m ruff check --force-exclude backend/app/tests/test_api.py",
                 "uv run --project=backend python backend/manage.py test app.tests.test_api "
                 "--settings app.test --noinput",
             ],
             filled,
         )
+
+    def test_derived_ruff_gate_command_honors_repo_exclude_on_explicit_paths(self):
+        repo = self.new_repo(
+            {
+                "pyproject.toml": '[tool.ruff]\nexclude = ["migrations/**"]\n',
+                "migrations/0001_initial.py": "import os\n",
+                "app/models.py": "VALUE = 1\n",
+            }
+        )
+        commands = gate_commands.derive_gate_commands_for(
+            repo, ["migrations/0001_initial.py", "app/models.py"], [], include_changed_tests=False
+        )
+        ruff_cmd = coder_gate_commands.fill_files(
+            commands[0], str(repo), paths=["migrations/0001_initial.py", "app/models.py"]
+        )
+        passed = subprocess.run(ruff_cmd, shell=True, cwd=repo, capture_output=True, text=True)
+        self.assertEqual(passed.returncode, 0, passed.stdout + passed.stderr)
+
+        (repo / "app/models.py").write_text("import os\n")
+        failed = subprocess.run(ruff_cmd, shell=True, cwd=repo, capture_output=True, text=True)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("app/models.py", failed.stdout)
+        self.assertNotIn("migrations/0001_initial.py", failed.stdout)
 
 
 TINY_TEST = (

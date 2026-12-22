@@ -83,14 +83,16 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
 - Round 1 with seeded findings: no reviewer. The seeded findings are the round's findings, each under the heading its
   `severity` names; go to Step 4.
 - `phase` scope: no reviewer at all (go to Step 5's check).
-- Other scopes, round 1: `code-reviewer` and `docs-reviewer`; plus `test-reviewer` when any test file changed; plus
-  `domain-language-reviewer` when the repo tracks a glossary (`git ls-files ':(icase,glob)**/glossary.md'`); plus,
-  in `standalone` scope only, `smell-reviewer` when added lines are 40 or more or any file is new. When the round has
+- Other scopes, round 1: `code-reviewer` and `docs-reviewer`; plus `test-reviewer` when any test file changed or the
+  scope is `branch-exit`; plus
+  `domain-language-reviewer` when the repo tracks a glossary (`git ls-files ':(icase,glob)**/glossary.md'`); plus
+  `smell-reviewer`, except in `branch-exit` scope, where `/close-branch` Step 2 already ran it on the whole branch. The
+  code-reviewer files no structure, comment, repo-rule or unasked-file findings, so these reach no one else. When the round has
   more than one file and 10 or more added lines, send one `code-reviewer` that runs the state lens, then the inputs
   lens (below), in sequence as two angles.
 - Other scopes, round 2: choose again on the round-2 diff: `code-reviewer` (one, no lens), `docs-reviewer`, and
-  `test-reviewer` when a test file changed, and `domain-language-reviewer` when the repo tracks a glossary. No
-  smell-reviewer in round 2.
+  `test-reviewer` when a test file changed, `domain-language-reviewer` when the repo tracks a glossary, and
+  `smell-reviewer` in every scope, so the fix diff still gets the comment and repo-rule checks.
 
 Send every reviewer of a round in ONE message, each with `subagent_type` set to its name and no `model` unless the caller names one.
 
@@ -132,7 +134,8 @@ Then `<notes>`.
 Then, for the test-reviewer with a plan: `The plan's test strategy binds every phase. File a fix for each changed
 source the diff leaves without the tests it asks for:` followed by the plan's Testing Strategy section.
 
-Then, for the code-reviewer when the round also sends a smell-reviewer: `A smell-reviewer runs this round: skip Step 3.`
+Then, for the test-reviewer in `branch-exit` scope: `scope: cull`, then the spec path and the `acceptance-criteria.md`
+path beside the plan (`none` for each that does not exist).
 
 Then, for the lens code-reviewer, both lenses as two angles, in this form:
 
@@ -168,7 +171,7 @@ End every reviewer prompt with:
 
 ```
 You are read-only: do NOT edit any files and do NOT dispatch subagents.
-Every finding carries file:line, class and rule_id under a Fix, Ask or Nit heading. The code-reviewer grades by its own Rubric. Other reviewers get the ladder and their pack with `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --rules <pack>` (docs: code, domain-language: core, test: test, smell: smell).
+Every finding carries file:line, class and rule_id under a Fix, Ask or Nit heading. Grade by the Severity section and the Pack rules in your own instructions.
 Use a listed rule_id (examples: core:M3, code:S1). A Fix takes an M or S rule, a Nit an N rule. Give no level.
 class: one of bug, smell, duplication, complexity, plan-drift, test-gap, weak-assertion, security, perf, correctness, docs, other. test-gap and weak-assertion take a test: rule or core:M2.
 Before you hand back, check every finding in one call, with fix, ask or advisory for Fix, Ask or Nit, and correct your report until it exits 0:
@@ -406,10 +409,7 @@ On every early exit, include pending decisions with their evidence in `open`. Pr
 for fresh review if the tree changed or no valid snapshot exists. Carry each failed check from the caller
 or loop until a covering pass. No credit while a decision or failure remains.
 
-For a nonempty planned phase that ends done with no blocker, open finding, unresolved check or implementation hold
-(a pre-existing targeted failure is no unresolved check), run `python3 ~/.claude/scripts/review/loop_credit.py record-phase '<repo>' --base <base> --plan '<plan>' --phase <N> --reason
-<reason>`. This enables the phase tick without granting branch credit. A nonzero exit is a blocker; report its
-output.
+In `phase` scope no credit command runs: `plan_edit.py tick` accepts the phase from the targeted check's evidence on the current tree.
 
 After the close check and any criteria check finish without a blocker, failure or open finding, run `python3
 ~/.claude/scripts/lib/worktree_snapshot.py` from `<repo>` and keep the returned tree ID as `reviewed_tree`.
@@ -417,9 +417,9 @@ A failed or empty snapshot is a blocker; do not resnapshot after handing back.
 
 After a successful close check, if the loop ends `action: done` with no blocker and no open finding, run `python3
 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --reason <reason> --scope <scope> --reviewers <names>`.
-Use the space-separated reviewer names sent across all rounds from `<state>` (one name per role),
+Pass the reviewer names sent across all rounds from `<state>` as separate arguments (one per role, unquoted),
 or `none` if no reviewer ran. Add `--criteria-run` in `branch-exit` scope with criteria. It checks the full-check receipt and CI for the final tree and records the credit.
-`credit` is the value of the `credit` key it prints. Return the exact invocation as `credit_command` for the caller's post-CI attempt on the reviewed work. A credit refusal alone does not make a clean close loop fail; leave its explanation in the credit field, not in user-facing next steps. On a clean ending outside close, report `credit: reserved for
+`credit` and `credit_command` are the values it prints (never hand-assemble `credit_command`). A credit refusal alone does not make a clean close loop fail; leave its explanation in the credit field, not in user-facing next steps. On a clean ending outside close, report `credit: reserved for
 /close-branch`; on a blocked ending, give the reason the loop stopped.
 
 On either result, combine `HELPER TRIAL:` observations into one line: each distinct effect once, both sites and why,

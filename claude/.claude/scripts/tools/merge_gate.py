@@ -37,6 +37,8 @@ Steps, in order:
                       double-quoted globs. It has a nonempty body and no `@` anywhere. Neither basename is referenced
                       by committed runtime files or symlink targets. One user-rule note names both paths and records
                       the exact dated `asked` and `unmeasured` reason, with no duplicate frontmatter keys.
+       rule-texts     a rule-prose diff strands no rule-meter scenario that <remote>/<base> does not already strand;
+                      a crashed check fails, a missing agent-evals or subcommand passes with a note
        rule-anchors   `rule-anchors.sh check` passes in the lane
        collapse       no file the branch grows by net lines is over its line limit or has 5 fix commits in 90 days
                       (file_growth.py, fix_churn.py), unless a queue issue of the lane is a hotfix; a collapse issue
@@ -83,6 +85,7 @@ import merge_gate_paths
 import merge_gate_state
 import review_credit
 import reviewed_tree
+import rule_text_check
 import script_utils
 import settled_ruling
 from change_note import DuplicateChangeNoteFieldError, parse_change_note
@@ -98,17 +101,15 @@ VERIFY_BRANCH = "verify-branch"
 CHANGE_FILE = "change-file"
 KIND_FIELDS = "kind-fields"
 RULE_METER = "rule-meter"
+RULE_TEXTS = "rule-texts"
 RULE_ANCHORS = "rule-anchors"
 COLLAPSE = "collapse"
 SETTLED = "settled"
 USER_CHECKS = (EXCLUDED,)
 
 PREFIX = "merge_gate: "
-OUTPUT_TAIL_LINES = 20
 CHANGE_FILE_CHECK = ".githooks/change-file-check"
-CLAUDE_RUNTIME = "claude/.claude"
-SCRIPTS_RELATIVE = f"{CLAUDE_RUNTIME}/scripts"
-RULE_ANCHORS_RELATIVE = f"{SCRIPTS_RELATIVE}/tools/rule-anchors.sh"
+RULE_ANCHORS_RELATIVE = f"{merge_gate_paths.SCRIPTS_RELATIVE}/tools/rule-anchors.sh"
 COLLAPSE_NOT_HOTFIX_DETAIL = (
     "land it as a hotfix (a queue issue of the lane needs the hotfix label) or delete more than the branch adds in "
     "that file"
@@ -130,7 +131,7 @@ ARM_ON_PATTERN = re.compile(r"\b(on|with the rule|new text|rule[- ]on)\b", re.IG
 ARM_OFF_PATTERN = re.compile(r"\b(off|without(?: it| the rule)?|master'?s|rule[- ]off)\b", re.IGNORECASE)
 METER_WORD_PATTERN = re.compile(r"\brule[- ]meter\b", re.IGNORECASE)
 BACKTICKED_PATTERN = re.compile(r"`([^`\n]+)`")
-SCOPED_RULE_PATH = re.compile(rf"{re.escape(CLAUDE_RUNTIME)}/rules/[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.md")
+SCOPED_RULE_PATH = re.compile(rf"{re.escape(merge_gate_paths.CLAUDE_RUNTIME)}/rules/[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.md")
 SCOPED_RULE_FRONTMATTER = re.compile(r'paths:(?:\n  - "[^"\s\\]+")+')
 RULE_MOVE_UNMEASURED = "The rule meter cannot distinguish identical rule text loaded in the same scope."
 RULE_MOVE_APPROVAL = " User approved moving {old_path} to {new_path}"
@@ -170,11 +171,6 @@ def print_check(result):
     say(f"check {result.name}: FAIL")
     for detail in result.details:
         say(f"  {detail}")
-
-
-def output_lines(finished):
-    """The lines of what a finished command printed."""
-    return (finished.stdout + finished.stderr).strip().splitlines()
 
 
 def run_tool(argv, cwd, stdin=None, env=None):
@@ -259,7 +255,7 @@ def check_kind_fields(lane):
         return CheckResult(KIND_FIELDS, [f"not checked: {error}"])
     if finished.returncode == 0:
         return CheckResult(KIND_FIELDS, [])
-    tail = output_lines(finished)[-OUTPUT_TAIL_LINES:]
+    tail = script_utils.output_lines(finished)[-script_utils.OUTPUT_TAIL_LINES :]
     return CheckResult(KIND_FIELDS, tail or [f"build_changes.py exited {finished.returncode}"])
 
 
@@ -313,7 +309,8 @@ def changed_note_entries(entries):
 def scoped_rule_move_pair(entries, prose):
     """The deleted and added entries of an isolated, same-blob rule move, or None."""
     paths = diff_entry_paths(entries)
-    runtime_paths = {path for path in paths if path == CLAUDE_RUNTIME or path.startswith(f"{CLAUDE_RUNTIME}/")}
+    runtime = merge_gate_paths.CLAUDE_RUNTIME
+    runtime_paths = {path for path in paths if path == runtime or path.startswith(f"{runtime}/")}
     if len(prose) != 2 or set(prose) != runtime_paths or not all(SCOPED_RULE_PATH.fullmatch(path) for path in prose):
         return None
     by_status = {entry.status: entry for entry in entries if entry.path in prose}
@@ -354,7 +351,7 @@ def is_import_free_scoped_rule(lane, blob_sha):
 
 def runtime_symlink_references_rule_move(lane, head, pattern):
     """Search committed symlink targets, which git grep does not read."""
-    tree = land_lane.land_git(lane, "ls-tree", "-rz", head, "--", CLAUDE_RUNTIME)
+    tree = land_lane.land_git(lane, "ls-tree", "-rz", head, "--", merge_gate_paths.CLAUDE_RUNTIME)
     if tree.stderr or (tree.stdout and not tree.stdout.endswith("\0")):
         raise land_lane.GitStepError(f"invalid runtime tree at {head}: {tree.stderr.strip() or 'incomplete listing'}")
     for record in tree.stdout.split("\0")[:-1]:
@@ -375,7 +372,8 @@ def runtime_references_rule_move(lane, head, old_path, new_path):
     old_stem = pathlib.PurePosixPath(old_path).stem
     new_stem = pathlib.PurePosixPath(new_path).stem
     pattern = rf"(^|[^a-z0-9_.-])({old_stem}|{new_stem})[.]md($|[^a-z0-9_-])"
-    result = land_lane.land_git(lane, "grep", "-qEi", pattern, head, "--", CLAUDE_RUNTIME, check=False)
+    runtime = merge_gate_paths.CLAUDE_RUNTIME
+    result = land_lane.land_git(lane, "grep", "-qEi", pattern, head, "--", runtime, check=False)
     if result.returncode not in (0, 1) or result.stderr:
         summary = f"git grep exited {result.returncode} at {head}"
         raise land_lane.GitStepError(f"cannot check runtime rule references ({summary}): {result.stderr.strip()}")
@@ -420,7 +418,8 @@ def check_rule_anchors(lane, gate_checkout):
     finished = run_tool([str(gate_checkout / RULE_ANCHORS_RELATIVE), "check"], lane, env=environment)
     if finished.returncode == 0:
         return CheckResult(RULE_ANCHORS, [])
-    return CheckResult(RULE_ANCHORS, output_lines(finished) or [f"rule-anchors.sh exited {finished.returncode}"])
+    lines = script_utils.output_lines(finished)
+    return CheckResult(RULE_ANCHORS, lines or [f"rule-anchors.sh exited {finished.returncode}"])
 
 
 def collapse_detail(finding, issue_ref):
@@ -490,8 +489,9 @@ def check_settled(lane, entries):
 def static_checks(credit, credited_head, gate_checkout):
     """The check_pass closure for land_lane.land: it reports each check against the diff of this pass and
     raises GateFailed when any fails, NothingToLandError when there is nothing to push. Fail-closed: a check whose
-    tool exits non-zero or is missing from agent-evals counts as failed; a git or tool call that cannot run stops the
-    run as a git-step failure, and nothing is pushed to <base>."""
+    tool exits non-zero or is missing from agent-evals counts as failed, except that `rule-texts` passes with a note
+    when agent-evals or its subcommand is missing; a git or tool call that cannot run stops the run as a git-step
+    failure, and nothing is pushed to <base>."""
 
     def run_checks(lane, remote_base, vouched, repo):
         base_ref = land_lane.remote_base_ref(remote_base)
@@ -501,12 +501,16 @@ def static_checks(credit, credited_head, gate_checkout):
         paths = diff_entry_paths(entries)
         non_toolkit_repo = repo in ("github.com/bcorey85/agent-evals", "github.com/bcorey85/dotfiles")
         has_changes_dir = (pathlib.Path(lane) / "docs" / "changes").is_dir()
+        rule_texts = rule_text_check.check_lane(lane, base_ref, paths)
+        for note in rule_texts.notes:
+            say(note)
         results = [
             check_excluded(lane, base_ref, entries, require_settings=not non_toolkit_repo),
             check_verify_branch(credit, credited_head, lane, base_ref, vouched.head),
             check_change_file(lane, gate_checkout, base_ref, vouched.head),
             CheckResult(KIND_FIELDS, []) if non_toolkit_repo and not has_changes_dir else check_kind_fields(lane),
             check_rule_meter(lane, entries, paths, head=vouched.head),
+            CheckResult(RULE_TEXTS, rule_texts.refusals),
             check_rule_anchors(lane, gate_checkout),
             check_collapse(lane, base_ref),
             check_settled(lane, entries),
@@ -534,7 +538,7 @@ def script_repo_top():
 def trusted_files(main):
     """The repo-relative paths of every file the gate runs, imports or launches."""
     main_top = main.resolve()
-    scripts = (main / SCRIPTS_RELATIVE).resolve()
+    scripts = (main / merge_gate_paths.SCRIPTS_RELATIVE).resolve()
     found = {pathlib.Path(__file__).resolve()}
     for module in list(sys.modules.values()):
         module_file = getattr(module, "__file__", None)

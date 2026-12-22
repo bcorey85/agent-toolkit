@@ -18,7 +18,7 @@ The existing base-failure proof (#351, `outside_dependencies`) compares whole re
 
 ## Decision
 
-When a targeted `python -m unittest` or Django `manage.py test` step fails, `review/base_failure_run.py` makes a toolkit-owned worktree of the base commit. It symlinks only the git-ignored directories the command names (such as `.venv`) and runs that one command once, with the step's timeout and environment. The worktree is always removed and pruned. Results go to `full-check/base-failures.jsonl`, keyed by (base, command, environment digest). The step is excused when every head failure block has an identical base block: same kind and test id, same final exception lines, and same in-checkout frames as path, function and source text. The check then prints `pre-existing failure: <sha>`, exits 0, and records `base_failures` on the completion row, so `record-phase` and `plan_edit.py tick` work unchanged.
+When a targeted `python -m unittest` or Django `manage.py test` step fails, `review/base_failure_run.py` makes a toolkit-owned worktree of the base commit. It symlinks only the git-ignored directories the command names (such as `.venv`) and runs that one command once, with the step's timeout and environment. The worktree is always removed and pruned. Results go to `full-check/base-failures.jsonl`, keyed by (base, command, environment digest). The step is excused when every head failure block has an identical base block: same kind and test id, same final exception lines, and same in-checkout frames as path, function and source text. The check then prints `pre-existing failure: <sha>`, exits 0, and records `base_failures` on the completion row, so `plan_edit.py tick` accepts the phase from that row unchanged.
 
 A `/code` resume whose new stop repeats the previous `To go on:` line, at the same HEAD and work tree, has its stop.md Write denied once until the stop carries `Repeat stop: <step>`. The next resume of that stop with nothing changed exits 3 from `phase_start.py --resume` and dispatches no coder.
 
@@ -26,7 +26,7 @@ A `/code` resume whose new stop repeats the previous `To go on:` line, at the sa
 
 - **Widen #351's whole-report match to Django.** `Ran N` and line numbers change whenever a phase adds tests, and the targeted path writes no receipt, so t4 would stay stuck.
 - **Let a session build the base checkout and pass it in.** A session told to make no base worktree stays stuck, and a dirty main checkout (as in t4) cannot supply a clean base.
-- **A ruled-failure path (a Plan Deviations line or a record-phase flag).** It is not a clean base run, and no parser checks who wrote the ruling, so it becomes a credit bypass.
+- **A ruled-failure path (a Plan Deviations line or a phase-credit flag).** It is not a clean base run, and no parser checks who wrote the ruling, so it becomes a credit bypass.
 - **Match on test id plus exception line only.** An edited failing assertion with the same message would pass.
 - **Key the store by (base, command) only.** A row run under another environment can excuse a failure that is not pre-existing. Seen on a t4 clone: a plugins-off base row would have been reused for a plugins-on run.
 

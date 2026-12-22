@@ -41,7 +41,8 @@ A later started run with no finished row (a killed run) leaves no older receipt 
 Targeted evidence is a separate store, `full-check/targeted-evidence.jsonl`: a start row per attempt, then one
 completion row when every step passed or was excused. A step is excused when it failed only in unittest-format test
 blocks that fail the same way on the base commit; the completion row then lists it under `base_failures` and its
-`tested` stays false for that step.
+`tested` stays false for that step. A green test step whose only change to the tree is new files the same command also
+creates on the base commit has them removed, and the row lists the step under `base_artifacts`.
 """
 
 import dataclasses
@@ -102,7 +103,7 @@ def notes_free_tree(repo, base, log=None, *, plan=None):
     """Fingerprint against `base` with the log, committed notes paths, and the exact in-repo Markdown `plan`,
     if supplied and valid as a notes path, left out.
 
-    The plan digest is checked separately when the tick relies on phase-review evidence.
+    The plan digest is checked separately when the tick relies on phase evidence.
     """
     top = script_utils.repo_root(repo)
     if top is None or not base:
@@ -455,11 +456,13 @@ def plan_digest(plan):
 
 
 def write_targeted_evidence(
-    repo, run_id, log, tree, base, plan, phase, tested, base_failures=(), *, deferred_to_ci=False
+    repo, run_id, log, tree, base, plan, phase, tested, base_failures=(), base_artifacts=(), *, deferred_to_ci=False
 ):
     """Record completed targeted verification separately from full-check receipts. `base_failures` lists the steps
-    excused because every failure also fails on the base commit, each {"command", "base", "base_run", "tests"}; the
-    row carries the field only when it is not empty. `deferred_to_ci` marks a run whose targeted commands were
+    excused because every failure also fails on the base commit, each {"command", "base", "base_run", "tests"};
+    `base_artifacts` lists the steps whose new untracked files the same command also creates on the base commit and
+    that were removed, each {"command", "base", "base_run", "paths"}; a row carries each field only when it is not
+    empty. `deferred_to_ci` marks a run whose targeted commands were
     deferred by suites-on-github; such a row counts only when GitHub CI on the checked tree is green."""
     log = str(pathlib.Path(log).resolve())
     path = script_utils.git_path(repo, TARGETED_EVIDENCE_GIT_PATH)
@@ -480,6 +483,8 @@ def write_targeted_evidence(
         row["at"] = datetime.datetime.now(datetime.timezone.utc).timestamp()
         if base_failures:
             row["base_failures"] = list(base_failures)
+        if base_artifacts:
+            row["base_artifacts"] = list(base_artifacts)
         if deferred_to_ci:
             row["deferred_to_ci"] = True
         script_utils.append_jsonl(path, row)
@@ -501,7 +506,7 @@ def targeted_row_covers_tree(repo, row):
 
     The fingerprint excludes notes and the log, and may also exclude the exact in-repo Markdown plan when
     the receipt has a phase and plan digest. The digest is checked separately when the tick relies on
-    phase-review evidence.
+    phase evidence.
     """
     if not row.get("tree") or not row.get("notes_tree") or not row.get("log"):
         return False
@@ -532,7 +537,7 @@ def base_from_targeted_call(repo, scope):
 
     The fingerprint excludes notes and the log, and may also exclude the exact in-repo Markdown plan when
     the receipt has a phase and plan digest. The digest is checked separately when the tick relies on
-    phase-review evidence.
+    phase evidence.
     """
     rows = targeted_evidence_rows(repo)
     if len(rows) < 2:
@@ -597,23 +602,6 @@ def current_phase_evidence(repo, plan, phase, base, started=0):
         if ci_run.head_tree_runs_reason(repo):
             return None
     return row
-
-
-def record_phase_completion(repo, plan, phase, base):
-    """Bind a clean phase-review decision to its exact targeted-check attempt, not to branch credit."""
-    resolved_base = resolve_check_base(repo, base) or base
-    row = current_phase_evidence(repo, (pathlib.Path(repo) / plan).resolve(), phase, resolved_base)
-    path = script_utils.git_path(repo, "code-phase/targeted-review.json")
-    if not row or not path:
-        return False
-    script_utils.write_json_atomically(path, {"run_id": row["run_id"]})
-    return True
-
-
-def phase_review_completed(repo, plan, phase, base, started):
-    row = current_phase_evidence(repo, plan, phase, base, started)
-    path = script_utils.git_path(repo, "code-phase/targeted-review.json")
-    return bool(row and path and script_utils.read_json_object(path).get("run_id") == row["run_id"])
 
 
 def latest_phase_attempt(repo, plan, phase, base, started):

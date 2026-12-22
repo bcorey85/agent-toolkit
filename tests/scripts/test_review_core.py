@@ -934,12 +934,12 @@ class ReviewCoreFailureClassesTest(unittest.TestCase):
     def test_later_round_keeps_the_docs_reviewer(self):
         summary = {"files": ["app.py"], "added_lines": 1, "new_files": []}
         reviewers = review_core.select_reviewers(summary, round_num=2)
-        self.assertEqual(reviewers, ["code-reviewer", "docs-reviewer"])
+        self.assertEqual(reviewers, ["code-reviewer", "docs-reviewer", "smell-reviewer"])
 
-    def test_small_change_goes_to_the_code_reviewer_alone(self):
+    def test_small_change_goes_to_one_code_reviewer_beside_the_smell_reviewer(self):
         root, repo = self.make_repo()
         write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a - b\n")
-        self.assertEqual(self.start_reviewers(root, repo), ["code-reviewer", "docs-reviewer"])
+        self.assertEqual(self.start_reviewers(root, repo), ["code-reviewer", "docs-reviewer", "smell-reviewer"])
 
     def test_multi_file_change_of_enough_lines_splits_into_two_backend_lens_reviewers(self):
         root, repo = self.make_repo()
@@ -947,7 +947,7 @@ class ReviewCoreFailureClassesTest(unittest.TestCase):
         write_text(os.path.join(repo, "other.py"), "VALUE = 1\n" + "# note\n" * 6)
         self.assertEqual(
             self.start_reviewers(root, repo),
-            ["code-reviewer@backend-state", "code-reviewer@backend-inputs", "docs-reviewer"],
+            ["code-reviewer@backend-state", "code-reviewer@backend-inputs", "docs-reviewer", "smell-reviewer"],
         )
 
     def test_multi_file_change_with_a_ui_file_splits_into_two_ui_lens_reviewers(self):
@@ -957,7 +957,8 @@ class ReviewCoreFailureClassesTest(unittest.TestCase):
         write_text(os.path.join(repo, "src", "Button.tsx"), "export const B = 2;\n" + "// note\n" * 6)
         write_text(os.path.join(repo, "README.md"), "# Notes\n")
         self.assertEqual(
-            self.start_reviewers(root, repo), ["code-reviewer@ui-state", "code-reviewer@ui-inputs", "docs-reviewer"]
+            self.start_reviewers(root, repo),
+            ["code-reviewer@ui-state", "code-reviewer@ui-inputs", "docs-reviewer", "smell-reviewer"],
         )
 
     def test_mixed_ui_and_backend_change_gives_each_file_its_own_kind_lens(self):
@@ -996,17 +997,9 @@ class ReviewCoreFailureClassesTest(unittest.TestCase):
     def test_changed_test_file_adds_the_test_reviewer(self):
         root, repo = self.make_repo({"tests/test_app.py": "def test_add():\n    pass\n"})
         write_text(os.path.join(repo, "tests", "test_app.py"), "def test_add():\n    assert True\n")
-        self.assertEqual(self.start_reviewers(root, repo), ["code-reviewer", "docs-reviewer", "test-reviewer"])
-
-    def test_change_of_forty_added_lines_adds_the_smell_reviewer(self):
-        root, repo = self.make_repo()
-        write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a + b\n" + "# note\n" * 40)
-        self.assertEqual(self.start_reviewers(root, repo), ["code-reviewer", "docs-reviewer", "smell-reviewer"])
-
-    def test_new_file_adds_the_smell_reviewer_whatever_its_size(self):
-        root, repo = self.make_repo()
-        write_text(os.path.join(repo, "fresh.py"), "VALUE = 2\n")
-        self.assertEqual(self.start_reviewers(root, repo), ["code-reviewer", "docs-reviewer", "smell-reviewer"])
+        self.assertEqual(
+            self.start_reviewers(root, repo), ["code-reviewer", "docs-reviewer", "test-reviewer", "smell-reviewer"]
+        )
 
     def test_renamed_file_reads_as_the_plain_new_path_in_the_diff_summary(self):
         root, repo = self.make_repo()

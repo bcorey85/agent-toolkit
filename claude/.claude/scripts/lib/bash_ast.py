@@ -539,6 +539,18 @@ def read_command(text):
     )
 
 
+def and_steps(command):
+    """The text of each step of a command joined only by `&&`, or None when it joins its steps another way or cannot be
+    read. A subshell is one step."""
+    parsed = read_command(command)
+    return and_step_texts(parsed)
+
+
+def and_steps_or_whole(command):
+    """The `&&` steps of the command, or the stripped command as the one step when it joins its steps another way."""
+    return and_steps(command) or [command.strip()]
+
+
 def statement_at(parsed, node):
     """The statement a command node of `parsed.root` reads as, looked up by span through its wrappers."""
     while node is not None:

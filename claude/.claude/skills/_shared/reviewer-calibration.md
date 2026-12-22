@@ -1,10 +1,10 @@
-# Reviewer Calibration (single source of truth)
+# Reviewer Calibration
 
-Read by the reviewers: `smell-reviewer` and `complexity-reviewer` adopt all four sections below. `code-reviewer` carries its own copy of Verify the Premise Before Flagging; its opencode port reads this one. The two copies of that section change together. **Load-bearing headings**: the four `##` headings below are referenced BY NAME from every adopting agent (and their opencode ports). Renaming one requires updating all of them.
+`complexity-reviewer` adopts all four sections below, and the opencode `code-reviewer` port adopts Verify the Premise Before Flagging. The reviewers built by `build_reviewers.py` never read this file: their own shorter rules are in `reviewer/core.md`. **Load-bearing headings**: the four `##` headings below are referenced BY NAME from both adopting agents. Renaming one requires updating both.
 
 ## Calibration Anchor
 
-Grade each finding's level by `~/.claude/skills/_shared/severity-core.md` and, when you have one, your pack in `~/.claude/skills/_shared/severity-packs/`. Flag a `fix` with a concrete reproduction path and a suggested fix.
+Grade each finding's level by the Severity section of `~/.claude/skills/_shared/reviewer/core.md`. Flag a `fix` with a concrete reproduction path and a suggested fix.
 
 The default posture is restraint; a narrower scope is not a license for a lower bar.
 
@@ -24,7 +24,7 @@ Should NOT flag:
 - Magic numbers in test fixture data (deliberate literals are how fixtures work).
 - "Potential null deref" when the value comes from a constant or an upstream-validated source.
 
-**A premise you cannot confirm is an `ask`, as the core's Gate says.** Surface only what you'd defend against pushback; a guess with no traced path ("potential issue", "might want to") is never graded.
+**A premise you cannot confirm is an `ask`.** Surface only what you'd defend against pushback; a guess with no traced path ("potential issue", "might want to") is never graded.
 
 **Zero findings is a correct output.** Do not pad to look thorough.
 
@@ -41,7 +41,7 @@ If you cannot verify the premise, the finding is an `ask`, never a `fix`.
 
 ## Disposition
 
-Every finding carries **exactly one disposition**. The disposition names what should happen — not how bad it sounds. The level comes from the severity core's ladder, and its Consumer mapping table ties each level to a disposition.
+Every finding carries **exactly one disposition**. The disposition names what should happen — not how bad it sounds. The level comes from the reviewer core's ladder: a must-fix or should-fix is a `fix`, a nit is a `nit`.
 
 - **`fix`** — repair it now, and the repair needs no human ruling. You have named a
   concrete defect and the correction follows from it. Routed straight to a fix coder.
@@ -62,7 +62,7 @@ Every finding carries **exactly one disposition**. The disposition names what sh
 
 Plus **one orthogonal flag**, valid only on `fix`:
 
-- **`blocker`** — the finding grades must-fix on the severity core's ladder. This is the
+- **`blocker`** — the finding grades must-fix on the reviewer core's ladder. This is the
   only label that stops a phase; never add it for emphasis.
 
 **`blocker` needs the core's impact bar, not just reachability.** Name the precondition that has to hold.
@@ -96,7 +96,7 @@ If a category is empty, omit the section.
 
 For each finding you're about to flag, run the calibration question one more time:
 
-1. Which ladder rule in the severity core or my pack sets its level?
+1. Which ladder rule in the reviewer core sets its level?
 2. Is this a stated project convention, or my preference? If I'm citing a convention, did I re-read its exemption clause and confirm the code isn't exempt?
 3. Is the premise verified — right diff baseline, actual types/state, fresh typecheck, and a bad path that is actually reachable, not just theoretically possible?
 

@@ -83,6 +83,23 @@ def environment_from_assignments(assignments):
     return environment
 
 
+def literal_leading_assignments(command_lines):
+    """The literal `NAME=value` words that the command lines start with, the first line to set a name deciding it. A
+    word whose value expands or runs something is skipped on its own, and a line that is only assignments sets
+    nothing."""
+    import bash_ast
+
+    assignments = {}
+    for line in command_lines:
+        statements = bash_ast.read_command(line).statements
+        if not statements or not statements[0].words:
+            continue
+        for assignment in statements[0].assignments:
+            if ENV_ASSIGNMENT.fullmatch(assignment.raw) is not None:
+                assignments.setdefault(assignment.name, assignment.raw)
+    return list(assignments.values())
+
+
 def _single_assignment(parsed):
     """The one Assignment a readable command holds as its only statement, or None when it is anything else or its name
     is no environment name."""

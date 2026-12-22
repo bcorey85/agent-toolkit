@@ -225,6 +225,47 @@ class MergeGateChecksTest(MergeGateFixture):
         self.assert_failed_check(finished, "rule-meter")
         self.assertIn("a rule edit needs meter evidence", finished.stdout)
 
+    # The rule-texts check.
+
+    def lane_with_skill_edit(self, rule_meter_stub):
+        write(self.agent_evals, "bin/rule_meter.py", rule_meter_stub)
+        note_text = (
+            '---\ntype: "Change"\nkind: "fix"\nevidence: ["tests"]\n---\n\n'
+            "## Change\n- `claude/.claude/skills/x/SKILL.md`: wiring.\n\n## Result\nWiring fix.\n"
+        )
+        write(self.lane, "claude/.claude/skills/x/SKILL.md", "# Skill\nbody\n")
+        write(self.lane, NOTE_PATH, note_text)
+        git(self.lane, "add", "claude/.claude/skills/x/SKILL.md", NOTE_PATH)
+        git(self.lane, "commit", "-qm", "lane skill edit")
+        self.credit_lane()
+
+    def test_a_lane_is_refused_for_the_scenario_it_strands_and_not_for_one_stranded_at_the_base(self):
+        # TC01 is stranded in every tree; TC02 only in a tree that holds the lane's new skill.
+        self.lane_with_skill_edit(
+            "import pathlib, sys\n"
+            "toolkit = pathlib.Path(sys.argv[-1])\n"
+            "stranded = ['TC01']\n"
+            "if (toolkit / 'claude/.claude/skills/x/SKILL.md').exists():\n"
+            "    stranded.append('TC02')\n"
+            "for scenario in stranded:\n"
+            "    print(f'{scenario}: {toolkit} lost the rule text')\n"
+            "print(f'{len(stranded)} scenario(s) lost their root or rule text; retire or re-point them')\n"
+            "sys.exit(1)\n"
+        )
+        before = self.origin_master()
+        finished = self.run_gate()
+        self.assert_nothing_landed(finished, 1, before)
+        self.assert_failed_check(finished, "rule-texts")
+        self.assertIn("merge_gate:   TC02:", finished.stdout)
+        self.assertNotIn("merge_gate:   TC01:", finished.stdout)
+
+    def test_a_crashing_rule_text_check_refuses(self):
+        self.lane_with_skill_edit("raise RuntimeError('boom')\n")
+        before = self.origin_master()
+        finished = self.run_gate()
+        self.assert_nothing_landed(finished, 1, before)
+        self.assert_failed_check(finished, "rule-texts")
+
     # The other checks exit 1.
 
     def test_verify_branch_fails_with_no_credit(self):

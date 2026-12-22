@@ -24,16 +24,8 @@ NOT_RUN_PREFIX = "not run (expected red until Phase "
 STEP_SEPARATOR = " && "
 
 
-def and_steps(command):
-    """The text of each step of a command joined only by `&&`, or None when it joins its steps another way or cannot be
-    read. A subshell is one step."""
-    parsed = bash_ast.read_command(command)
-    return bash_ast.and_step_texts(parsed)
-
-
-def and_steps_or_whole(command):
-    """The `&&` steps of the command, or the stripped command as the one step when it joins its steps another way."""
-    return and_steps(command) or [command.strip()]
+and_steps = bash_ast.and_steps
+and_steps_or_whole = bash_ast.and_steps_or_whole
 
 
 def declared(plan_lines):

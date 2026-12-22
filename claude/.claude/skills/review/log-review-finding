@@ -70,7 +70,7 @@
 #
 #   kind=finding ONLY
 #     disposition=fix|ask|nit       what the reviewer said should happen
-#     level=must-fix|should-fix|nit (optional) the severity-core level; any other value is refused
+#     level=must-fix|should-fix|nit (optional) the reviewer core's level; any other value is refused
 #     rule_id=<pack>:<rule>         (optional) the severity rule, such as core:M3 or code:S1; a value
 #       off the ladder is refused. Both are checked by lib/review_row_vocab.py.
 #     strict=1                      (optional, never stored) a row the writer drops exits 3

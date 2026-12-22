@@ -80,14 +80,14 @@ Then proceed directly to the full review (step 4) — no gate, no prompt.
 
 ### 4. Dispatch the review
 
-Read `~/.claude/skills/_shared/severity-packs/peer.md` before dispatch.
+Read `~/.claude/skills/peer-review/comment-bar.md` before dispatch.
 
-Dispatch `code-reviewer` (no `model` with `+deep`; otherwise `model: "sonnet"`) and, in the same message, `docs-reviewer` (no `model`), each with:
+Dispatch `code-reviewer` (no `model` with `+deep`; otherwise `model: "sonnet"`) and, in the same message, `docs-reviewer` and `smell-reviewer` (no `model`), each with:
 
 - The worktree path as code root + exact changed-file list (never rediscover scope). >5 files → split on the largest natural boundary, parallel dispatch.
 - PR description + ticket summary/AC when found, as intent context. (AC _reconciliation_ stays in 4b.)
 - Existing review-thread locations from step 1, tagged: "already raised by another reviewer — do not re-report; note only if your disposition differs materially".
-- Framing: "Report-only peer review. Use `~/.claude/skills/_shared/severity-packs/peer.md` after grading. For a blocker, give the precondition and exact input or steps that reproduce it. No findings is a valid result."
+- Framing: "Report-only peer review. Use `~/.claude/skills/peer-review/comment-bar.md` after grading. For a blocker, give the precondition and exact input or steps that reproduce it. No findings is a valid result."
 
 ### 4b. Check the ticket and PR claims (main agent)
 
@@ -108,7 +108,7 @@ Across reviewer boundaries, trace changed behavior from a real caller through th
 
 Verify each claim yourself in the worktree, including AC verdicts and prior threads. Read the cited lines, callers and guards. Check counts and look for a test, contract or ticket decision that settles the question. Drop refuted claims silently.
 
-Grade what holds by `~/.claude/skills/_shared/severity-core.md` and the matching pack in `~/.claude/skills/_shared/severity-packs/` (`code.md` for behavior and docs, `smell.md` for structure, `test.md` for tests). Then apply the peer pack before presenting anything, regardless of source or severity.
+Grade what holds by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching pack in `~/.claude/skills/_shared/reviewer/packs/` (`code.md` for behavior, `docs.md` for prose, `smell.md` for structure, `test.md` for tests). Then apply the comment bar before presenting anything, regardless of source or severity.
 
 ### 5. Report the review
 

@@ -32,7 +32,10 @@ LOST_ROW = "lost"
 REF_PREFIX = "ref:"
 PRINT_ID_LENGTH = 16
 LOCK_TIMEOUT_SECONDS = 10
+SCRIPT = "hillclimb_reads.py"
+RUN_HEADER_PREFIX = "=== run "
 PRINT_MARK = re.compile(f"print ([0-9a-f]{{{PRINT_ID_LENGTH}}})")
+PRINT_MARK_BYTES = re.compile(PRINT_MARK.pattern.encode())
 
 
 def print_mark(print_id):

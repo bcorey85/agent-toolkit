@@ -14,7 +14,7 @@ Output: findings to `/review findings=`, a flywheel log row, a receipt line in i
 
 ## The audit
 
-Dispatch `test-intent-reviewer` (pinned; omit `model`) — **cull + weak scope** (`scope: cull` in its contract).
+Dispatch `test-reviewer` (pinned; omit `model`) — **cull + weak scope** (`scope: cull` in its contract).
 
 Hand it branch diff + oracle (spec + AC). Cull and WEAK findings → `/review`, with args that start with `findings=` and hold `lane: test-audit` after the findings. Then run the execution gate once, after the last change, unless that change came through `/review`: its loop already ran the gate.
 
@@ -41,7 +41,7 @@ Log the firing (non-blocking; skip if audit skipped):
   result=<clean|findings>
 ```
 
-Then log the per-finding rows with `gate=test-intent-reviewer lane=test-audit scope=branch-exit`, after dispositions are known (`actioned` real, not predicted). Zero-finding audits still log `kind=run`.
+Then log the per-finding rows with `gate=test-reviewer lane=test-audit scope=branch-exit`, after dispositions are known (`actioned` real, not predicted). Zero-finding audits still log `kind=run`.
 
 ```bash
 # Each row is its own plain Bash call by this path: no $HOME, variable, array or $(...).
@@ -51,11 +51,11 @@ Then log the per-finding rows with `gate=test-intent-reviewer lane=test-audit sc
 
 # ONE run row.
 ~/.claude/skills/review/log-review-finding kind=run lane=test-audit scope=branch-exit iter=<N> \
-  gate=test-intent-reviewer n_findings=<n> diff_base=<ref> result=<PASS|PASS_WITH_WARNINGS|NEEDS_CHANGES|NOT_DISPATCHED>
+  gate=test-reviewer n_findings=<n> diff_base=<ref> result=<PASS|PASS_WITH_WARNINGS|NEEDS_CHANGES|NOT_DISPATCHED>
 
 # ONE finding row per finding.
 ~/.claude/skills/review/log-review-finding kind=finding lane=test-audit scope=branch-exit iter=<N> \
-  gate=test-intent-reviewer disposition=<fix|ask|nit> [blocker=yes] \
+  gate=test-reviewer disposition=<fix|ask|nit> [blocker=yes] \
   class=<bug|smell|duplication|complexity|plan-drift|test-gap|weak-assertion|security|perf|correctness|docs|other> \
   <'file=<path>' line=<n>|file=unlocated> actioned=<fixed|skipped_fp|deferred|ask|none> \
   [level=<must-fix|should-fix|nit>] [rule_id=<pack>:<rule>] desc=- <<'DESC'
@@ -68,7 +68,7 @@ DESC
 
 - `class=` uses the escape vocabulary. Do not invent values — unknown ones store as `other` and are counted in the yield header.
 - **`other` is a last resort.** Reach for `docs` when the prose is wrong about the code (stale comment, wrong quantity, contradicting doc, over-cap volume).
-- **`level=` and `rule_id=`:** pass them only on a finding the auditor graded by `~/.claude/skills/_shared/severity-core.md`; otherwise omit both.
+- **`level=` and `rule_id=`:** pass them only on a finding the auditor graded by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`; otherwise omit both.
 - **`result=` is the gate's verdict, one of the four tokens above, with underscores.** The tool refuses any other value. Use `PASS` clean/intent-aligned, `NEEDS_CHANGES` gaps/residue, `NOT_DISPATCHED` surface-unmatched.
 - **`desc=-` carries the finding's text to finding-text.** The heredoc holds the auditor's title, a blank line, then the body exactly as written, never a summary. Leave `desc=` off ask-outcome calls. The text never goes inside the argument.
 - **Asks:** log an `actioned=ask` finding row with the same `file=` and `line=` as the ask's `file_line`. The caller reads the printed `finding_id=<id>` from the transcript and logs the outcome under it with `ask_outcome=`, which supersedes the ask row. The writer refuses an ask outcome with no `finding_id`.
@@ -89,7 +89,7 @@ Ad-hoc suite review, off the closing pipeline. Dispatch `test-reviewer` (omit `m
 
 Only the user starts it: never from another skill, a finding or a red suite. No path given → list the test folders and ask; never default to the whole suite.
 
-1. Dispatch `test-intent-reviewer` (omit `model`) with `scope: cull-all`, one dispatch per test file, or per 100 tests of a larger file. Pass the ticket, plan and `acceptance-criteria.md` paths that cover the code under test, or say "no criteria found".
+1. Dispatch `test-reviewer` (omit `model`) with `scope: cull-all`, one dispatch per test file, or per 100 tests of a larger file. Pass the ticket, plan and `acceptance-criteria.md` paths that cover the code under test, or say "no criteria found".
 2. Merge the reports. A named survivor with a `CULL-*` verdict in any report moves to keep.
 3. Confirm each `CULL-COVERED` with `mutation-tester`, one at a time: its mutation, and one test command that runs exactly the test to cut and the survivor. First check that the survivor enters the same entry point (same function, caller/wrapper, and filter path) as the test to cut, and that the mutation sits in the code the test to cut exercises rather than only in a shared downstream helper; if the survivor only exercises a shared helper or skips a wrapper or filter the cut test enters through, refuse the cut and move the test to keep without mutating. Read only `mutation-tester`'s verdict, failing test names, and failure kind (`assertion` vs `crash`); its paragraph on the cull decision does not apply here. The cut stands only when both pass the baseline and both fail under the mutation, the survivor on an assertion about that behavior. A crash, or any other result, moves the test to keep.
 4. Give the user the list: confirmed covered cuts, then minor cuts with the failure each stops catching, then `UNSURE` as kept. Stop for the user's ruling. Never aim for a count.

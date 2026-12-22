@@ -6,7 +6,7 @@ allowed-tools: [Bash, Read, Write, Glob, Grep, Agent, AskUserQuestion, Skill]
 
 # Close branch
 
-One pass over the finished branch: two reviewers read the same tree at once, one coder fixes their blocking findings, and the review loop reviews the whole branch, runs the full check and has plan-verifier check the criteria. Reviewers never edit.
+One pass over the finished branch: the structure reviewer reads the tree, one coder fixes its blocking findings, and the review loop reviews the whole branch, runs the full check and has plan-verifier check the criteria. Reviewers never edit.
 
 ## Step 1: scripts first
 
@@ -51,22 +51,21 @@ The ticket's ACs are always in scope, plan or no plan. Never check them yourself
 
 For a ticket-only run with no task dir: GitHub issues pass directly as `<criteria>` (each as its url or `owner/name#n`, space-separated) with no `00-ticket.md` written into the repo; any other ticket is fetched per `~/.claude/skills/_shared/jira-ticket.md` into `00-ticket.md` in the folder `bash ~/.claude/scripts/tools/resolve-task-dir.sh --branch-home` prints, and that folder is the task dir and the loop's `<criteria>`.
 
-## Step 2: two reviewers in parallel
+## Step 2: the structure reviewer
 
 Run `python3 ~/.claude/scripts/lib/close_state.py preflight . --base <base>` using the branch-exit check environment (no plan). Stop before dispatch on refusal.
 
-Send both `Agent` calls in ONE message. Omit `model` on each. Each reports and does not edit.
+Send one `Agent` call. Omit `model`. It reports and does not edit. The test reviewer runs in Step 4's review loop, which gives it the test-intent scope at branch exit.
 
 1. `smell-reviewer` — the finder prompt `branch-prep` printed, verbatim. Every finding carries `file:line`, and duplication names the sibling's `file:line`. A cast or `?? default` papering a fixable wide type is a finding.
-2. `test-intent-reviewer` — `scope: cull`, the branch diff (`git diff <base>` plus the untracked files), the spec path, and the `acceptance-criteria.md` path beside the plan.
 
-While they run, read the diff yourself for a surprise neither is placed to see (a behavior change, a dropped case, a cross-file break) and note each as a finding.
+While it runs, read the diff yourself for a surprise it is not placed to see (a behavior change, a dropped case, a cross-file break) and note each as a finding.
 
 ## Step 3: one fix coder (blocking items only)
 
-Merge the two reports, the hygiene and concentration findings and your own findings into one list, deduplicated by file and line. Each item keeps its file, line, source and proposed change. Split it into **blocking** (for the coder) and **non-blocking** (deferred to one follow-up item):
+Merge the smell report, the hygiene and concentration findings and your own findings into one list, deduplicated by file and line. Each item keeps its file, line, source and proposed change. Split it into **blocking** (for the coder) and **non-blocking** (deferred to one follow-up item):
 
-- **Blocking (goes to the coder):** items that grade must-fix by `~/.claude/skills/_shared/severity-core.md` (a reviewer's `[blocker]`, or your own finding by the same ladder), plus confirmed duplicate implementations of the same behavior that can be consolidated without changing a public contract or resolving a design ask (cite both sites and reuse one implementation, even when the copies agree). Any test an item asks for must meet the impact bar in `~/.claude/skills/_shared/severity-core.md` with no existing test catching it; never a private helper or verbatim wording/markdown test.
+- **Blocking (goes to the coder):** items that grade must-fix by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/` (a reviewer's `[blocker]`, or your own finding by the same ladder), plus confirmed duplicate implementations of the same behavior that can be consolidated without changing a public contract or resolving a design ask (cite both sites and reuse one implementation, even when the copies agree). Any test an item asks for must meet the core's impact bar with no existing test catching it; never a private helper or verbatim wording/markdown test.
 - **Non-blocking (deferred, not dispatched to the coder):** every remaining should-fix and nit item, out-of-bar test requests, feature creep, `OVERSIZED`/`TEST-FANOUT` cleanups, and `REQUIRES-MUTATION` culls. Group them into one follow-up item under `Open items` in Step 6.
 
 Before dispatch and on each reply, apply **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` to the findings, `OPEN QUESTIONS` and plan impacts. Reserve ticket AC changes and required approvals for the user. Take other authorized blocking proposals; defer non-blocking asks.

@@ -1,36 +1,118 @@
 {
   "claude-security-hooks": {
-    "enabled": true,
     "PreToolUse": [
       {
-        "matcher": "run_command",
         "hooks": [
           {
-            "type": "command",
             "command": "python3 ./hooks/claude-security-adapter.py bash",
-            "timeout": 30
+            "timeout": 30,
+            "type": "command"
           }
-        ]
+        ],
+        "matcher": "run_command"
       },
       {
-        "matcher": "read_file|view_file|view_file_outline|view_code_item|grep_search|find_by_name|list_dir",
         "hooks": [
           {
-            "type": "command",
             "command": "python3 ./hooks/claude-security-adapter.py read",
-            "timeout": 15
+            "timeout": 15,
+            "type": "command"
           }
-        ]
+        ],
+        "matcher": "read_file|view_file|view_file_outline|view_code_item|grep_search|find_by_name|list_dir"
       },
       {
-        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
         "hooks": [
           {
-            "type": "command",
             "command": "python3 ./hooks/claude-security-adapter.py write",
-            "timeout": 15
+            "timeout": 15,
+            "type": "command"
           }
-        ]
+        ],
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content"
+      }
+    ],
+    "enabled": true
+  },
+  "hcom-lifecycle": {
+    "PostInvocation": [
+      {
+        "command": "sh -c 'command -v hcom >/dev/null 2>&1 && ANTIGRAVITY_AGENT=1 exec hcom gemini-afteragent || exit 0'",
+        "description": "Signal ready for messages",
+        "name": "hcom-afteragent",
+        "timeout": 15,
+        "type": "command"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "sh -c 'command -v hcom >/dev/null 2>&1 && ANTIGRAVITY_AGENT=1 exec hcom gemini-aftertool || exit 0'",
+            "description": "Deliver messages after tools",
+            "name": "hcom-aftertool",
+            "timeout": 15,
+            "type": "command"
+          }
+        ],
+        "matcher": ".*"
+      }
+    ],
+    "PreInvocation": [
+      {
+        "command": "python3 ./hooks/hcom_once.py gemini-sessionstart",
+        "description": "Initialize hcom session",
+        "name": "hcom-sessionstart",
+        "timeout": 15,
+        "type": "command"
+      },
+      {
+        "command": "sh -c 'command -v hcom >/dev/null 2>&1 && ANTIGRAVITY_AGENT=1 exec hcom gemini-beforeagent || exit 0'",
+        "description": "Deliver pending messages",
+        "name": "hcom-beforeagent",
+        "timeout": 15,
+        "type": "command"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "sh -c 'command -v hcom >/dev/null 2>&1 && ANTIGRAVITY_AGENT=1 exec hcom gemini-beforetool || { printf %s eyJkZWNpc2lvbiI6ImFsbG93In0= | base64 -d; exit 0; }'",
+            "description": "Track tool execution",
+            "name": "hcom-beforetool",
+            "timeout": 15,
+            "type": "command"
+          }
+        ],
+        "matcher": ".*"
+      }
+    ],
+    "Stop": [
+      {
+        "command": "sh -c 'command -v hcom >/dev/null 2>&1 && ANTIGRAVITY_AGENT=1 exec hcom gemini-sessionend || { printf %s eyJkZWNpc2lvbiI6ImFsbG93In0= | base64 -d; exit 0; }'",
+        "description": "Disconnect from hcom",
+        "name": "hcom-sessionend",
+        "timeout": 15,
+        "type": "command"
+      }
+    ],
+    "SessionStart": [
+      {
+        "command": "python3 ./hooks/hcom_once.py gemini-sessionstart",
+        "description": "Initialize hcom session",
+        "name": "hcom-sessionstart",
+        "timeout": 15,
+        "type": "command"
+      }
+    ]
+  },
+  "herdr": {
+    "PreInvocation": [
+      {
+        "command": "sh -c '[ -f ./hooks/herdr-agent-state.sh ] && exec bash ./hooks/herdr-agent-state.sh session || printf {}'",
+        "timeout": 10,
+        "type": "command"
       }
     ]
   }

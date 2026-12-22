@@ -42,7 +42,6 @@ import stray_guard
 import untracked_listing
 import worktree_snapshot
 
-SMELL_MIN_ADDED_LINES = 40
 DEFAULT_MAX_ROUNDS = 2
 MIN_ROUNDS = 1
 MAX_CHECK_FIX_PASSES = 2
@@ -129,14 +128,14 @@ def round_plan(summary, round_num, scope, *, saved_reviewers=None):
     if scope == review_row_vocab.SCOPE_PHASE:
         return [], {}
     has_test = any("test" in os.path.basename(p).lower() or "/tests/" in f"/{p}" for p in files)
-    tests = ["test-reviewer"] if has_test else []
+    tests = ["test-reviewer"] if has_test or scope == review_row_vocab.SCOPE_BRANCH_EXIT else []
     split = round_num == 1 and len(files) > 1 and summary["added_lines"] >= review_loop_plan.LENS_SPLIT_MIN_LINES
     lenses = review_loop_plan.code_lenses(files) if split else {}
     reviewers = list(lenses) or ["code-reviewer"]
     reviewers.extend(["docs-reviewer", *tests])
     if summary.get("glossary"):
         reviewers.append("domain-language-reviewer")
-    if round_num == 1 and (summary["added_lines"] >= SMELL_MIN_ADDED_LINES or summary["new_files"]):
+    if round_num > 1 or scope != review_row_vocab.SCOPE_BRANCH_EXIT:
         reviewers.append("smell-reviewer")
     return reviewers, lenses
 

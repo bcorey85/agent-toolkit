@@ -15,8 +15,8 @@ Steps, in order:
      verified github.com/bcorey85/agent-evals PR on the requested base. Incoming paths are read against <main>'s
      HEAD so commits <main> has not pulled count too.
   4. Stop if a lane review is running. Merge <remote>/<base> into the lane if needed; resolve any reported
-     conflict there, commit the merge and rerun. After caller checks, push the lane branch and require green GitHub
-     CI on that exact commit. A run already red when the wait starts gets one rerun of failed jobs.
+     conflict there, commit the merge and rerun. After caller checks (run directly: a report only), push the lane
+     branch and require green GitHub CI on that exact commit. A run red when the wait starts gets one failed-job rerun.
      With --local-tests (fast-track hotfix lanes only), use a green suite receipt for the tree or run the local
      suite under a memory cap when available. A corrupt receipt or failed suite stops publication.
   5. The main-on-<base> check and the preflight run again, since <main> may have changed during the wait for the test
@@ -31,8 +31,7 @@ Steps, in order:
      require <main> to be clean, on <base> and tracking the verified remote base before and after fetching;
      a skipped or failed sync warns and exits 0. On the direct push path, use <main>'s configured upstream and return
      the sync's exit code (or 0 when there is no upstream).
-Every stop before step 7 prints the state, then `rerun: <command>` on its own line.
-Bad arguments print this text to stderr and exit 2."""
+Each stop before step 7 prints the state, then `rerun: <command>`. Bad arguments print this text to stderr, exit 2."""
 
 import argparse
 import contextlib
@@ -53,6 +52,7 @@ import file_lock
 import github_run
 import lane_pr
 import memory_cap_scope
+import rule_text_check
 import script_utils
 import suite_receipt
 import suite_receipts
@@ -780,6 +780,7 @@ def main(argv):
             main_checkout,
             args.remote,
             args.base,
+            check_pass=rule_text_check.direct_check_pass(remote_base_ref, "land_lane: "),
             test_source=test_source_for(args.local_tests),
             suite_command=args.suite,
         )

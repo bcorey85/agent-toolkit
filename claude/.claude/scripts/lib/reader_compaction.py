@@ -2,15 +2,17 @@
 it is in the tool_result row that carried the page to the reader. A print is lost when a `compact_boundary` system row
 or an `isCompactSummary` row follows that row in the same transcript file. The transcripts of a session are its
 top-level file and its subagent files (`run_transcripts.every_transcript_of`). Standard library, `run_transcripts`,
-`read_run_store`, `script_utils` and `transcript_lines`."""
+`read_run_store`, `script_utils`, `transcript_lines` and `transcript_rows`."""
 
 import collections
+import pathlib
 import re
 
 import read_run_store
 import run_transcripts
 import script_utils
 import transcript_lines
+import transcript_rows
 
 LOST = "lost"
 HELD = "held"
@@ -21,7 +23,10 @@ TOOL_RESULT_WORD = b"tool_result"
 GENERIC_WORD = b"GENERIC"
 COMPACT_WORDS = (COMPACT_BOUNDARY.encode(), b"isCompactSummary", b"CHECKPOINT")
 VERDICT_PRIORITY = {NOT_LOOKED_UP: 0, NO_TRANSCRIPT_HOLDS: 1, HELD: 2, LOST: 3}
-PRINT_HEADER = re.compile(read_run_store.PRINT_MARK.pattern.encode())
+PRINT_HEADER = read_run_store.PRINT_MARK_BYTES
+CONVERSATION_TYPES = (*script_utils.CONVERSATION_RECORD_TYPES, "USER_INPUT", "PLANNER_RESPONSE")
+SCRIPT_BYTES = re.escape(read_run_store.SCRIPT.encode())
+RUN_HEADER_BYTES = read_run_store.RUN_HEADER_PREFIX.encode()
 
 
 def _merge_fallback_verdicts(verdicts, updates):
@@ -146,3 +151,58 @@ def not_looked_up_line(pages):
         f"note: {pages} pages counted read with no look at their reader (the call had no session id, or the "
         "session has no transcript)"
     )
+
+
+def _is_own_reader_bytes(raw, run_id, print_ids):
+    """Whether transcript bytes belong to a reader subagent of `run_id`."""
+    run_bytes = run_id.encode()
+    if run_bytes in raw and (
+        b"for run " + run_bytes in raw
+        or RUN_HEADER_BYTES + run_bytes + b" " in raw
+        or re.search(SCRIPT_BYTES + rb"\s+(?:next|show|quote|moments)\s+" + run_bytes, raw)
+    ):
+        return True
+    if not print_ids:
+        return False
+    return any(match.decode() in print_ids for match in PRINT_HEADER.findall(raw))
+
+
+def _started_after_until(raw, until_epoch):
+    """Whether the transcript's first conversation row is stamped after `until_epoch`."""
+    if until_epoch is None:
+        return False
+    for row in transcript_rows.transcript_rows(raw):
+        record = row.record
+        if isinstance(record, dict) and record.get("type") in CONVERSATION_TYPES:
+            return row.epoch is not None and row.epoch > until_epoch
+    return False
+
+
+def is_excluded_new_subagent(entry, run_id, until_epoch, print_ids):
+    """Whether a newly discovered subagent entry is this run's own reader or started after `until_epoch`."""
+    if entry.get("top_level"):
+        return False
+    try:
+        raw = pathlib.Path(entry["path"]).read_bytes()
+    except OSError:
+        return False
+    return _is_own_reader_bytes(raw, run_id, print_ids) or _started_after_until(raw, until_epoch)
+
+
+def run_print_ids(run_id):
+    """All print ids recorded in `reads.jsonl` for `run_id`."""
+    rows = read_run_store.read_log_rows(run_id)
+    return {row["print_id"] for row in rows if row.get("kind") == read_run_store.PRINT_ROW and row.get("print_id")}
+
+
+def partition_new_entries(run, entries):
+    """Split newly discovered transcript entries into `(kept, excluded)` for `run`."""
+    print_ids = run_print_ids(run["run_id"])
+    kept = []
+    excluded = []
+    for entry in entries:
+        if is_excluded_new_subagent(entry, run["run_id"], run["until_epoch"], print_ids):
+            excluded.append(entry)
+        else:
+            kept.append(entry)
+    return kept, excluded

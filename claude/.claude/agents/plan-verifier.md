@@ -111,7 +111,7 @@ Run what the terminal can drive, including browser checks, and record the result
 
 Return one JSON object matching the dispatch's schema:
 
-- one row per verdicted item: `item` starts with its label (`Ticket #n`, `ACn`); `verdict`; `file`; `line`; `evidence`; `signoff` for `overridden`; `level` and `rule_id` on a gap row only when you grade it by `~/.claude/skills/_shared/severity-core.md`, else omit both.
+- one row per verdicted item: `item` starts with its label (`Ticket #n`, `ACn`); `verdict`; `file`; `line`; `evidence`; `signoff` for `overridden`; `level` and `rule_id` on a gap row only when you grade it by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`, else omit both.
 - one `failed-check` row per failed check: `item` is the command (the `criteria_dry_run.py` call when the output names none), `evidence` its `CHECK` and `FLAG` lines, or the other output.
 - one `missing` row per MISSING id.
 - `not_applicable: true` with no rows when no criteria are in scope.
@@ -120,5 +120,5 @@ Return one JSON object matching the dispatch's schema:
 ## What this is not
 
 - **Not a code review** — a noticed bug is not a verdict item and not in the report.
-- **Not test-intent** — pinning is `test-intent-reviewer`'s question.
+- **Not test-intent** — pinning is `test-reviewer`'s question.
 - **Not plan judgment** — check delivery against plan-as-written (+ Deviations); a wrong plan is a user finding, not your rewrite. A plan that drops a ticket AC without the sign-off or ruling above is a `missing` item, not a user finding.

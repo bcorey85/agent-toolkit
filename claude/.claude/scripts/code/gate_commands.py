@@ -296,7 +296,7 @@ def python_commands(
     commands = []
     ruff_command = ruff_check_command(repo_dir, runner)
     if ruff_command:
-        commands.append(f"{ruff_command} {{files:.py}}")
+        commands.append(f"{ruff_command} --force-exclude {{files:.py}}")
 
     if not derives_tests:
         return commands

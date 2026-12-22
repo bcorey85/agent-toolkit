@@ -113,6 +113,7 @@ from script_text import (
     is_string_list,
     json_string_list,
     last_per_name,
+    literal_leading_assignments,
     piped_stdin_text,
     positive_int,
     repo_name_from_url,
@@ -254,6 +255,14 @@ def run_agent_evals(script, arguments, error_type, cwd, timeout=None):
     if not path.is_file():
         raise FileNotFoundError(f"{path} is missing")
     return run_or_raise([sys.executable, str(path), *arguments], error_type, cwd=cwd, timeout=timeout)
+
+
+OUTPUT_TAIL_LINES = 20
+
+
+def output_lines(finished):
+    """The lines of what a finished command printed."""
+    return (finished.stdout + finished.stderr).strip().splitlines()
 
 
 def failed_run_message(step, finished):
