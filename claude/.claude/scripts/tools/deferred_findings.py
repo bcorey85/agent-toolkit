@@ -12,7 +12,7 @@ import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
 import script_utils
-from review_findings_file import finding_text_path, findings_path
+from review_findings_file import finding_text_path, findings_path, read_finding_texts
 
 
 def read_deferred_rows(path, repo, branch):
@@ -36,20 +36,6 @@ def read_deferred_rows(path, repo, branch):
             anonymous.append(row)
     latest_rows = [latest_by_id[fid] for fid in ordered_ids] + anonymous
     return [row for row in latest_rows if row.get("actioned") == "deferred"]
-
-
-def read_finding_texts(path):
-    if not path.is_file():
-        return {}
-    texts = {}
-    for row in script_utils.read_jsonl(path):
-        if not isinstance(row, dict):
-            continue
-        finding_id = row.get("finding_id")
-        text = row.get("text")
-        if finding_id and isinstance(text, str) and text.strip():
-            texts[finding_id] = script_utils.one_line(text)
-    return texts
 
 
 def main():

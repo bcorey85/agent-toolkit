@@ -1,12 +1,14 @@
 ---
 name: reflect
-description: Audit the current branch's changes against the engineering philosophy in ~/agent-evals/ENGINEERING.md and report each violation with its line and the principle it breaks. Read-only; changes no file. Use when the user types /reflect or asks to check a branch against the engineering philosophy.
+description: Audit the current branch's changes against the engineering philosophy in ~/agent-evals/ENGINEERING.md and report each violation with its line and the principle it breaks. Changes no file in the repo; its only write is its log rows. Use when the user types /reflect or asks to check a branch against the engineering philosophy.
 disable-model-invocation: true
 ---
 
 # Reflect
 
-Report where this branch's changes break `~/agent-evals/ENGINEERING.md`. Change no file.
+Report where this branch's changes break `~/agent-evals/ENGINEERING.md`. Change no file in the repo: the log rows are your only write.
+
+The rows go through `python3 ~/.claude/scripts/telemetry/reflect_rows.py <verb>`, run from the repo. On exit 2, fix the input and rerun. On exit 4, report the failure and go on without rerunning `log`: a rerun would write a second run row.
 
 ## Steps
 
@@ -16,23 +18,40 @@ Report where this branch's changes break `~/agent-evals/ENGINEERING.md`. Change 
    git rev-parse --show-toplevel && default=$(git symbolic-ref --short refs/remotes/origin/HEAD) && base=$(git merge-base HEAD "$default") && echo "$base" && git diff --stat "$base" && git -C "$(git rev-parse --show-toplevel)" ls-files --others --exclude-standard
    ```
 
-   The scope is `git diff <base>` (committed and uncommitted) plus the untracked files listed. If `origin/HEAD` is unset, the command stops at `git symbolic-ref`: run it again with `default` set by hand to `origin/main`, then `origin/master`. Done when you hold the base hash and the changed-file list. If that list is empty, say so and stop.
+   The scope is `git diff <base>` (committed and uncommitted) plus the untracked files listed. If `origin/HEAD` is unset, the command stops at `git symbolic-ref`: run it again with `default` set by hand to `origin/main`, then `origin/master`. Done when you hold the base hash and the changed-file list. If that list is empty, run `log --stopped`, say so and stop.
 
-2. **Read `~/agent-evals/ENGINEERING.md` in full.** Each finding quotes it, so read it now and never quote from memory. If the file is missing, say so and stop. Skip a section that cannot apply to this repo, such as the UI sections in a repo with no frontend, and name what you skipped in the report.
+2. **Read `~/agent-evals/ENGINEERING.md` in full.** Each finding quotes it, so read it now and never quote from memory. If the file is missing, run `log --stopped`, say so and stop. Skip a section that cannot apply to this repo, such as the UI sections in a repo with no frontend, and name what you skipped in the report.
 
 3. **Read the changes in context.** Read the full diff, then for each changed function, type or module read its callers and its nearest neighbors. Most violations (one rule with two homes, a misplaced owner, a name that drifts across layers) show only beside the code that existed before the branch. Done when every changed file has been read.
 
-4. **Judge each change against the document.** For each candidate:
+4. **Judge each change against the document.** First run `list`, which prints the violations already logged for this branch:
+   - An open one that is still there keeps its id.
+   - A declined one is left out of the findings; name it in one line.
+   - A fixed one that came back gets no id.
+   - For an open one whose code no longer breaks the rule, run `outcome --id <id> fixed`.
+
+   Then for each candidate:
    - Name the line and the exact sentence of ENGINEERING.md it breaks.
    - Say what a reader or maintainer pays for it: what they would misread, change in two places, or fail to find.
    - Drop it if you cannot name that cost, if the document's own example says that case is fine, or if a ticket, plan decision or repo rule settled it. Look for a decision log under `docs/plans/` on the branch before you flag a design choice.
 
    Count a change that the branch's ticket or plan does not ask for as an Autonomy violation (an out-of-scope edit).
 
-5. **Report.** Order findings by cost to the reader, highest first. Each finding has:
+5. **Log.** Run `log` once with every violation you are about to report, an empty list included, through a quoted heredoc:
+
+   ```bash
+   python3 ~/.claude/scripts/telemetry/reflect_rows.py log <<'EOF'
+   {"findings": [{"section": "UI state", "file": "src/a.ts", "line": 12, "component": "agent/coder", "pattern": "<one line>", "detail": "<quoted sentence, reader cost, fix>"}]}
+   EOF
+   ```
+
+   `section` is the nearest heading above the quoted sentence. `component` is what should have prevented the violation, as `<agent|skill|script|shared|rule|method>/<name>`; use `agent/coder` when none is clearer. Add `"finding_id"` only to reuse an open violation's id. `log` prints each violation's id, category and `file:line`.
+
+6. **Report.** Order findings by cost to the reader, highest first. Each finding has:
+   - its id
    - `path:line`
    - the principle, as `Section: "quoted sentence"`
    - what goes wrong for the reader
    - the smallest change that fixes it
 
-   After the findings, list the sections you skipped and why. If nothing survives step 4, say the branch has no violations. Never pad the report to have something to show. End by offering to hand the findings to `/review findings=`; never edit code yourself.
+   After the findings, list the sections you skipped and why. If nothing survives step 4, say the branch has no violations. Never pad the report to have something to show. End by offering to hand the findings to `/review findings=`, keeping each id in the args; never edit code yourself. When the user turns a violation down, run `outcome --id <id> declined`.

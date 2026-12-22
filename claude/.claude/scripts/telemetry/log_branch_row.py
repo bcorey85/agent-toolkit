@@ -329,14 +329,6 @@ def is_close_run(row):
     return row.get("scope") == review_scope_names.SCOPE_BRANCH_EXIT and row.get("lane") == CLOSE_LANE
 
 
-def latest_findings(rows):
-    """The newest row of each finding id; a row with no id stands for itself."""
-    latest = {}
-    for index, row in enumerate(row for row in rows if row.get("kind") == "finding"):
-        latest[row.get("finding_id") or f"row-{index}"] = row
-    return list(latest.values())
-
-
 def level_counts(findings, prefix, keep):
     counts = {}
     for level, suffix in LEVEL_SUFFIXES:
@@ -364,7 +356,7 @@ def review_fields(repo, names, failures):
         return {}
 
     runs = [row for row in rows if row.get("kind") == "run"]
-    findings = latest_findings(rows)
+    findings = review_findings_file.latest_findings(rows, "finding")
     close_runs = [row for row in runs if is_close_run(row)]
     fields = {"review_rounds": round_count(runs), "close_rounds": round_count(close_runs)}
     fields.update(level_counts(findings, "found", is_anything))
