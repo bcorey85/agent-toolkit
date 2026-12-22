@@ -7,7 +7,7 @@
 Run both from the repo root.
 
 `start`: on --new-run clears a gate a crashed run left, runs phase_start.py, sets the coder gate from
-gate_commands.py, and runs coder_packet.py (no packet with `-` as the plan). Records the phase in
+`coder_gate.py set --phase`, and runs coder_packet.py (no packet with `-` as the plan). Records the phase in
 `<run folder>/phase.json` and prints the phase base, the route line, then the packet between markers.
 
 `after-coder`: waits on the coder and prints its report once, with its plan-impact line (code_wait.py), settles its
@@ -168,15 +168,11 @@ def start_options(options):
     return start_flags, gate_evidence
 
 
-def set_coder_gate(repo, plan, phase):
-    """Set the coder gate from the phase's gate commands; return whether both steps ran."""
-    gate = run_script("gate_commands.py", [plan, phase], repo)
-    if stop_on_failure("gate_commands.py", gate):
-        return False
-    commands = [line for line in gate.stdout.splitlines() if line.strip()]
-    if not commands:
+def set_coder_gate(repo, plan):
+    """Set the coder gate for the bound phase; return False after printing the STOP line."""
+    if plan == NO_PLAN:
         return True
-    gate_set = run_script("coder_gate.py", ["set", *commands], repo)
+    gate_set = run_script("coder_gate.py", ["set", "--phase"], repo)
     if stop_on_failure("coder_gate.py set", gate_set):
         return False
     print_output(gate_set)
@@ -212,8 +208,6 @@ def start(repo, words):
     lines = started.stdout.splitlines()
     base = script_utils.last_nonblank_line(lines).strip()
 
-    if not set_coder_gate(repo, plan, phase):
-        return 1
     packet = None
     if plan != NO_PLAN:
         packet = run_script("coder_packet.py", [plan, phase, *gate_evidence], repo)
@@ -222,6 +216,8 @@ def start(repo, words):
 
     folder = run_folder(repo)
     script_utils.write_json_atomically(folder / PHASE_BINDING_FILE, {"plan": plan, "phase": phase, "base": base})
+    if not set_coder_gate(repo, plan):
+        return 1
     (folder / PROGRESS_FILE).unlink(missing_ok=True)
     print(f"Phase base: {base}")
     if packet is None:

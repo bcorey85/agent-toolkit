@@ -15,7 +15,17 @@ import toolkit_paths
 from coder_gate_test_support import CoderGateRepoCase
 
 SCRIPT = os.environ.get("FULL_CHECK_SCRIPT") or toolkit_paths.REVIEW_DIR / "full_check.py"
-UNITTEST_COMMAND = "python3 -m unittest test_app"
+UNITTEST_COMMAND = "python3 manage.py test test_app --noinput"
+# Stands in for Django's runner, so a changed test file gives a unittest-format command.
+MANAGE_PY = """import sys
+import unittest
+
+unittest.main(module=None, argv=["manage.py", *[word for word in sys.argv[2:] if word != "--noinput"]])
+"""
+# A listed lint script, which the targeted check runs as written.
+COUNTING_LINT = """with open(".git/starts", "a") as starts:
+    starts.write("start\\n")
+"""
 PLAN = "docs/plans/live/spec.md"
 # Each run adds a line to .git/starts. A marker file under .git makes the next run edit app.py, or end with no summary.
 COUNTING_TEST = """import os
@@ -131,11 +141,14 @@ class TargetedReviewCheckTest(unittest.TestCase):
         self.assertFalse((self.repo / "artifact.txt").exists())
 
     def test_passing_command_does_not_hide_another_command_that_ran_zero_tests(self):
-        (self.repo / "plan.md").write_text(
-            "# Plan\n\n## Phase 1: Verify\n\n#### Automated Verification:\n\n"
-            "- [ ] `python3 tests/parallel_tests.py test_other.py` passes\n"
-        )
-        completed = self.targeted("--plan", "plan.md", "--phase", "1")
+        (self.repo / "tests/parallel_tests.py").write_text("print('no tests ran')\n")
+        (self.repo / "pkg").mkdir()
+        (self.repo / "pkg/package.json").write_text('{"devDependencies": {"vitest": "1"}}')
+        (self.repo / "pkg/pnpm-lock.yaml").touch()
+        (self.repo / "pkg/a.test.ts").touch()
+        fake_pnpm = self._make_fake_bin("pnpm", "print('1 tests in 1 files, 0 failed')\n")
+        env = {**os.environ, "PATH": f"{fake_pnpm}{os.pathsep}{os.environ['PATH']}"}
+        completed = self.targeted(env=env)
         self.assertNotEqual(completed.returncode, 0, completed.stdout + completed.stderr)
         output = self.log.read_text()
         self.assertIn("1 tests in 1 files, 0 failed", output)
@@ -191,7 +204,7 @@ class TargetedReviewCheckTest(unittest.TestCase):
                     ),
                 },
                 ("--plan", "plan.md", "--phase", "1"),
-                'FOO="a b" python3 backend/manage.py test app.tests.test_models && true',
+                "FOO='a b' python3 backend/manage.py test app.tests.test_models --noinput",
             ),
             (
                 "root shell wrapper with no subfolder manage.py runs through its shell",
@@ -441,6 +454,8 @@ class LivePlanCase(CoderGateRepoCase):
         (self.repo / "app.py").write_text("VALUE = 1\n")
         (self.repo / ".gitignore").write_text("__pycache__/\n")
         (self.repo / "test_app.py").write_text(test_source)
+        (self.repo / "manage.py").write_text(MANAGE_PY)
+        (self.repo / "lint.py").write_text(COUNTING_LINT)
         for args in (("add", "-A"), ("commit", "-qm", "base")):
             subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True)
 
@@ -459,12 +474,58 @@ class LivePlanCase(CoderGateRepoCase):
             timeout=60,
         )
 
+    def change_test_file(self):
+        with (self.repo / "test_app.py").open("a") as test_file:
+            test_file.write("# changed\n")
+
     def run_count(self):
         return len((self.repo / ".git/starts").read_text().splitlines())
 
     def last_evidence(self):
         rows = (self.repo / ".git/full-check/targeted-evidence.jsonl").read_text().splitlines()
         return json.loads(rows[-1])
+
+
+class PhaseScopeTest(LivePlanCase):
+    def test_a_phase_that_changed_no_test_file_names_its_code_and_runs_no_plan_test_command(self):
+        wide_command = "python3 -m unittest discover"
+        self.commit_live_repo(wide_command, COUNTING_TEST)
+        (self.repo / "app.py").write_text("VALUE = 2\n")
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertIn(wide_command, completed.stdout)
+        self.assertFalse((self.repo / ".git/starts").exists(), completed.stdout)
+        self.assertEqual(self.last_evidence()["untested_code"], ["app.py"])
+
+
+class PhaseLintScopeTest(LivePlanCase):
+    def test_a_listed_folder_lint_judges_only_the_changed_files_in_that_folder(self):
+        (self.repo / "pkg").mkdir()
+        (self.repo / "pkg/old.py").write_text("import os\n")
+        (self.repo / "pkg/new.py").write_text("VALUE = 1\n")
+        self.commit_live_repo("ruff check --select F pkg", COUNTING_TEST)
+        (self.repo / "pkg/new.py").write_text("VALUE = 2\n")
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertIn("pkg/new.py", completed.stdout)
+
+    def test_a_listed_eslint_folder_with_a_changed_vue_file_runs_as_written(self):
+        (self.repo / "pkg").mkdir()
+        self.commit_live_repo("eslint pkg", COUNTING_TEST)
+        (self.repo / "pkg/view.vue").write_text("<template />\n")
+        eslint = self.repo / ".git/bin/eslint"
+        eslint.parent.mkdir()
+        eslint.write_text("#!/bin/sh\n")
+        eslint.chmod(0o755)
+
+        completed = self.targeted(PATH=f"{eslint.parent}{os.pathsep}{os.environ['PATH']}")
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertIn("command: eslint pkg\n", completed.stdout)
 
 
 class CommandRunReuseTest(LivePlanCase):
@@ -474,6 +535,8 @@ class CommandRunReuseTest(LivePlanCase):
         self.commit_live_repo(command, COUNTING_TEST)
         self.gate_set(command).check_returncode()
         (self.repo / "app.py").write_text("VALUE = 2\n")
+        if command == UNITTEST_COMMAND:
+            self.change_test_file()
         if marker:
             (self.repo / ".git" / marker).touch()
 
@@ -502,7 +565,7 @@ class CommandRunReuseTest(LivePlanCase):
 
         with self.subTest("a command that names the plan"):
             self.setUp()
-            self.hand_back(f"test -f {PLAN} && {UNITTEST_COMMAND}")
+            self.hand_back(f"test -f {PLAN} && python3 lint.py")
 
             self.assert_ran_again(self.targeted())
 
@@ -512,7 +575,7 @@ class CommandRunReuseTest(LivePlanCase):
         self.assert_ran_again(self.targeted())
 
     def test_a_command_that_names_an_ignored_variable_runs_again(self):
-        self.hand_back(f'test -n "$PWD" && {UNITTEST_COMMAND}')
+        self.hand_back('test -n "$PWD" && python3 lint.py')
 
         self.assert_ran_again(self.targeted())
 
@@ -568,6 +631,7 @@ class PutBackTest(LivePlanCase):
         suite = SUITE.format(repo=str(self.repo), body=body)
         self.commit_live_repo(UNITTEST_COMMAND, suite)
         (self.repo / "app.py").write_text("VALUE = 2\n")
+        self.change_test_file()
 
     def data_text(self):
         return (self.repo / "data.txt").read_text()

@@ -106,12 +106,14 @@ jobs:
             exit 1
           fi
 
-          base_paths=$(jq -c '[.tree[].path]' <<< "$base_tree")
-          added=$(jq -r --argjson base "$base_paths" '
+          # The list outgrows the 128 KiB that Linux allows for one argument, so jq reads it from a file.
+          base_paths_file=$(mktemp)
+          jq -c '[.tree[].path]' <<< "$base_tree" > "$base_paths_file"
+          added=$(jq -r --slurpfile base "$base_paths_file" '
             .tree[]
             | select(.type == "blob")
             | select(.path | test("^20[^/]*\\.md$"))
-            | select(.path as $p | any($base[]; . == $p) | not)
+            | select(.path as $p | any($base[0][]; . == $p) | not)
             | "\(.path) \(.sha)"
           ' <<< "$tip_tree" | sort)
           if [[ -z $added ]]; then

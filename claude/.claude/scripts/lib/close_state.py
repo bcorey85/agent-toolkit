@@ -6,6 +6,7 @@ import json
 import pathlib
 import urllib.parse
 
+import close_proof
 import format_files
 import gate_env
 import local_check
@@ -173,6 +174,9 @@ def prepare_cleanup(repo, path, args):
         excluded = f":(exclude,literal){plan.relative_to(repo)}"
         if require_git_output(repo, "diff", "--name-only", args.reviewed_tree, current, "--", ".", excluded):
             raise CloseError("work outside the ticked plan changed after review; review it before cleanup")
+    uncovered = close_proof.problem(repo, plan)
+    if uncovered:
+        raise CloseError(uncovered)
     write_state(path, state)
     return {"action": ACTION_CLEANUP, "adr": ADR_YES if required else ADR_NO, "task_dir": task}
 

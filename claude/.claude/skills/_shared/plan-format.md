@@ -65,6 +65,8 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
 - Every plan ends with the mandatory Close pass phase from
   `~/.claude/skills/_shared/closing-phases.md`, appended after the last feature
   phase and numbered continuously — in `## Phase Status` and as a full Phase section.
+- A whole-app or whole-suite regression command goes in the Close pass section, never in a feature phase;
+  `plan_check.py check --final` refuses one there.
 
 ## Reading a plan
 

@@ -470,6 +470,7 @@ def write_targeted_evidence(
     *,
     deferred_to_ci=False,
     reused=(),
+    untested_code=(),
 ):
     """Record completed targeted verification separately from full-check receipts. `base_failures` lists the steps
     excused because every failure also fails on the base commit, each {"command", "base", "base_run", "tests"};
@@ -477,7 +478,8 @@ def write_targeted_evidence(
     that were removed, each {"command", "base", "base_run", "paths"}; `reused` lists the steps judged from a recorded
     run, each {"command", "run_id", "source", "at"}; a row carries each field only when it is not empty.
     `deferred_to_ci` marks a run whose targeted commands were
-    deferred by suites-on-github; such a row counts only when GitHub CI on the checked tree is green."""
+    deferred by suites-on-github; such a row counts only when GitHub CI on the checked tree is green.
+    `untested_code` names the changed code files of a check that ran no test."""
     log = str(pathlib.Path(log).resolve())
     path = script_utils.git_path(repo, TARGETED_EVIDENCE_GIT_PATH)
     if path and tree:
@@ -503,6 +505,8 @@ def write_targeted_evidence(
             row["reused"] = list(reused)
         if deferred_to_ci:
             row["deferred_to_ci"] = True
+        if untested_code:
+            row["untested_code"] = list(untested_code)
         script_utils.append_jsonl(path, row)
 
 

@@ -279,8 +279,8 @@ def _github_run_result(run_row, passed):
     }
 
 
-def _matching_workflow_runs(repo, runs):
-    sha_matches = {}
+def _matching_workflow_runs(repo, runs, vouched=None):
+    sha_matches = {vouched: True} if vouched else {}
     newest_by_workflow = {}
     for run_row in runs:
         if not isinstance(run_row, dict):
@@ -298,10 +298,31 @@ def _matching_workflow_runs(repo, runs):
     return list(newest_by_workflow.values())
 
 
-def head_tree_run_state(repo):
+def suite_run(repo, head):
+    """(the newest unskipped push or dispatch run of the repo's suite workflow on `head`, or None, "") or (None, why
+    the runs cannot be read)."""
+    workflow = github_run.workflow_for(repo)
+    runs, why = _counted_workflow_runs(repo, workflow, ("--commit", head))
+    if why:
+        return None, why
+    for run in runs:
+        if run["headSha"] == head and run["conclusion"] != github_run.SKIPPED:
+            return run, ""
+    return None, ""
+
+
+def is_red(state):
+    """True when a head_tree_run_state is a finished run that failed."""
+    if state["passed"] or state["status"] != github_run.COMPLETED:
+        return False
+    return state["conclusion"] not in ("", *github_run.NO_VERDICT_CONCLUSIONS)
+
+
+def head_tree_run_state(repo, only_head=None):
     """GitHub Actions full-check state for `repo` when `gh` reports runs on HEAD or on a commit that differs from the
     current work tree only in notes paths; None when `gh` is absent, fails, or reports no matching run. Passes only
-    when every workflow with an unskipped run on a matching commit succeeded."""
+    when every workflow with an unskipped run on a matching commit succeeded. With `only_head`, only the runs on
+    that commit are read, and the caller vouches that the work tree matches it."""
     if shutil.which("gh") is None:
         return None
     branch = script_utils.current_branch(repo)
@@ -323,7 +344,9 @@ def head_tree_run_state(repo):
     )
     if why or not isinstance(runs, list):
         return None
-    workflows = _matching_workflow_runs(repo, runs)
+    if only_head:
+        runs = [row for row in runs if isinstance(row, dict) and row.get("headSha") == only_head]
+    workflows = _matching_workflow_runs(repo, runs, only_head)
     if not workflows:
         return None
     failed = [
