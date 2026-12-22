@@ -16,7 +16,7 @@ queue: "941"
 
 ## Change
 
-`skills/stage/SKILL.md` Phase 2 asks for up to three short sentences on each READ and ESCALATE entry: what the file is for and what changed, why it needs a human read, and what to check. A SKIM note says only what changed. `skills/code/phase-end-block.md` prints those notes in its Read first list in place of bare READ paths, and `stage.mjs` names the Phase 2 note in its closing line.
+`claude/.claude/skills/stage/SKILL.md` Phase 2 asks for up to three short sentences on each READ and ESCALATE entry: what the file is for and what changed, why it needs a human read, and what to check. A SKIM note says only what changed. `claude/.claude/skills/code/phase-end-block.md` prints those notes in its Read first list in place of bare READ paths, and `stage.mjs` names the Phase 2 note in its closing line.
 
 ## Evidence
 
