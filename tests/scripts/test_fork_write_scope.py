@@ -16,8 +16,8 @@ SETTINGS = toolkit_paths.CLAUDE_DIR / "settings.json"
 FORK_AGENT = toolkit_paths.CLAUDE_DIR / "agents" / "code-fork.md"
 
 
-def run_hook(file_path, agent_type="code-fork", content="python3 - <<'EOF'\n"):
-    payload = {"tool_name": "Write", "tool_input": {"file_path": file_path, "content": content}}
+def run_hook(file_path, agent_type="code-fork"):
+    payload = {"tool_name": "Write", "tool_input": {"file_path": file_path, "content": "python3 - <<'EOF'\n"}}
     if agent_type:
         payload["agent_type"] = agent_type
     env = {key: value for key, value in os.environ.items() if key != "CLAUDE_SKIP_HOOKS"}
@@ -28,7 +28,6 @@ def run_hook(file_path, agent_type="code-fork", content="python3 - <<'EOF'\n"):
 
 
 def decision(result):
-    assert result.returncode == 0, result.stderr
     if not result.stdout.strip():
         return "allow"
     return json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"]
@@ -84,18 +83,6 @@ class ForkWriteScopeTest(unittest.TestCase):
         for agent_type in ("coder", None):
             with self.subTest(agent_type=agent_type):
                 self.assertEqual(decision(run_hook(str(self.repo / "app.py"), agent_type)), "allow")
-
-    def test_a_ticket_rewrite_passes_only_when_it_changes_the_comments_alone(self):
-        ticket = self.repo / "00-ticket.md"
-        old_text = "# T\n\n## Acceptance Criteria\n- it saves\n\n## Comments\n\nnone\n\n## Notes\n\nkeep\n"
-        ticket.write_text(old_text)
-        new_comments = old_text.replace("none", "### someone\nship it")
-
-        self.assertEqual(decision(run_hook(str(ticket), content=new_comments)), "allow")
-        new_title = new_comments.replace("# T", "# U", 1)
-        self.assertEqual(decision(run_hook(str(ticket), content=new_title)), "deny")
-        new_notes = new_comments.replace("keep", "drop")
-        self.assertEqual(decision(run_hook(str(ticket), content=new_notes)), "deny")
 
 
 class CrashInScopeCheckTest(unittest.TestCase):

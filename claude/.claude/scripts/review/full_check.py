@@ -576,7 +576,7 @@ def main(argv, source=suites_on_github.DEFAULT_SOURCE):
     if args.targeted:
         if args.ci_gate or separator < len(argv):
             parser.error("--targeted does not take a CI gate or a handed command")
-        return full_check_targeted.run_targeted(args, parser, run_fn=run)
+        return full_check_targeted.run_targeted(args, parser, source, run_fn=run)
 
     declared = configured_check_command(args.repo, args.base)
     command_words = argv[separator + 1 :]

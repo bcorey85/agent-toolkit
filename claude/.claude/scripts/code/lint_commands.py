@@ -14,8 +14,8 @@ sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "code")]
 import check_scope
 import command_targets
 import makefile_text
+import memory_cap_scope
 import script_utils
-import whole_suite_steps
 from coder_gate_commands import FILES_PLACEHOLDER
 from launched_command import SHELL_INTERPRETERS, interpreter_family, resolved_command_words, script_operand_index
 from source_paths import SCRIPT_SUFFIXES
@@ -239,7 +239,7 @@ def listed_lint_commands(repo_dir, listed):
         command
         for command in listed
         if takes_listed_lint_command(command, repo_dir)
-        and not whole_suite_steps.whole_verification_command(command, str(repo_dir))
+        and not memory_cap_scope.whole_verification_command(command, str(repo_dir))
     ]
     derives_python_lint = not any(covers_python_lint(command) for command in kept)
     return kept, derives_python_lint

@@ -17,11 +17,11 @@ import coder_gate_commands
 import full_check_receipt
 import github_run
 import local_check
+import memory_cap_scope
 import notes_paths
 import plan_format
 import review_credit
 import script_utils
-import whole_suite_steps
 import worktree_snapshot
 
 STORE_GIT_PATH = "full-check/close-commands.jsonl"
@@ -76,7 +76,7 @@ class Checkout(NamedTuple):
 
 
 def is_owed(command, repo):
-    return check_scope.runs_tests(command) or whole_suite_steps.whole_verification_command(command, str(repo))
+    return check_scope.runs_tests(command) or memory_cap_scope.whole_verification_command(command, str(repo))
 
 
 def _missing_targets(command, repo):

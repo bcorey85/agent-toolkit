@@ -10,7 +10,6 @@ import tempfile
 import ci_run
 import plan_format
 import script_utils
-from plan_file_names import COMMENTS_HEADING
 
 TICKET_CRITERIA_HEADING = "## Done when"
 # Line 1 is the title, line 2 is blank, so the first Source line is line 3.
@@ -213,8 +212,8 @@ def comments_section(items):
         for comment in item.comments:
             blocks.append(f"### {comment.heading}\n{comment.body}".rstrip("\n"))
     if not blocks:
-        return f"{COMMENTS_HEADING}\n\nnone"
-    return "\n\n".join([COMMENTS_HEADING, *blocks])
+        return "## Comments\n\nnone"
+    return "\n\n".join(["## Comments", *blocks])
 
 
 def ticket_text(items):

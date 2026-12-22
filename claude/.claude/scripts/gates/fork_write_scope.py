@@ -8,9 +8,6 @@ code-fork writes only its own handoff, findings, run notes and stop files in the
 text, because the safety gate reads a heredoc's body as command text. Any other agent, and the main session, passes
 this check immediately.
 
-One Write outside a run folder passes: a rewrite of only the `## Comments` section of an existing `00-ticket.md` that
-leaves its criteria and issue sources as they were, which /close-branch makes inside a /code Close pass.
-
 Its stop.md Write is blocked when the run is a /code resume whose source changed with no review loop started
 (code/resume_review_gate.py). A changed tree is blocked once; an unreadable resume record or an unfingerprintable tree
 is blocked on every try until the review loop writes its state file. Once per resume it also blocks a stop.md whose
@@ -18,8 +15,8 @@ is blocked on every try until the review loop writes its state file. Once per re
 `Repeat stop: <step>` line.
 
 Fail-closed: a crash in the gate's own imports exits 2 and names the gate, for every Write. Any crash while judging a
-code-fork call exits 2 too. hook_input loads only for a code-fork call, and plan_format only for a code-fork Write to
-00-ticket.md: the imports of hook_input alone triple the hook's time, and every Write in every session runs this hook.
+code-fork call exits 2 too. hook_input loads only for a code-fork call: its imports triple the hook's time, and every
+Write in every session runs this hook.
 """
 
 import json
@@ -35,7 +32,6 @@ GATE_NAME = "fork-write-scope"
 import_guard.guard(GATE_NAME, __name__, tool="Write")
 from agent_names import FORK_AGENT_TYPE
 from code_run_names import RUN_FOLDER_NAME
-from plan_file_names import COMMENTS_HEADING, TICKET_FILE_NAME
 
 DENY_TEXT = (
     f"[{GATE_NAME}] code-fork writes only files in its run folder, the path `git rev-parse "
@@ -78,47 +74,9 @@ def resume_review_reason(file_path, content=""):
     return resume_review_gate.stop_write_deny_reason(resolved, content)
 
 
-def ticket_rewrite_problem(file_path, content):
-    """Why writing `content` to the ticket at file_path does more than rewrite its Comments section, or None when it
-    does only that."""
-    import plan_format
-
-    ticket = pathlib.Path(file_path).expanduser()
-    if ticket.is_symlink() or not ticket.is_file():
-        return "the ticket is not an existing regular file"
-    if not isinstance(content, str):
-        return "the Write holds no text"
-
-    old_text = ticket.read_bytes().decode("utf-8")
-    old_around = plan_format.text_around_section(old_text, COMMENTS_HEADING)
-    new_around = plan_format.text_around_section(content, COMMENTS_HEADING)
-    if old_around is None or new_around is None:
-        return f"the old and the new text must each hold exactly one `{COMMENTS_HEADING}` heading"
-    if old_around != new_around:
-        return f"it changes text outside the `{COMMENTS_HEADING}` section"
-
-    try:
-        old_criteria = plan_format.ticket_entries(old_text, str(ticket))
-        new_criteria = plan_format.ticket_entries(content, str(ticket))
-    except plan_format.PlanFormatError as error:
-        return f"the ticket's criteria cannot be read: {error}"
-    if old_criteria != new_criteria:
-        return "it changes the ticket's criteria"
-
-    # The criteria owner is read from `Source:` lines anywhere in the ticket. Line numbers move with the section.
-    old_lines = old_text.splitlines()
-    new_lines = content.splitlines()
-    old_sources = [(url, labels) for _number, url, labels in plan_format.issue_source_lines(old_lines)]
-    new_sources = [(url, labels) for _number, url, labels in plan_format.issue_source_lines(new_lines)]
-    if old_sources != new_sources:
-        return "it changes the ticket's issue `Source:` lines"
-    return None
-
-
 def write_deny_reason(payload, hook_input):
-    """The block text for a code-fork Write outside a run folder that is no ticket Comments rewrite, or for stop.md
-    of a /code resume whose source changed with no review loop started or that repeats the last stop unchanged,
-    else None."""
+    """The block text for a code-fork Write outside a run folder, or for stop.md of a /code resume
+    whose source changed with no review loop started or that repeats the last stop unchanged, else None."""
     tool_input = hook_input.tool_input_of(payload) or {}
     file_path = hook_input.edited_file_path(tool_input)
     if file_path and in_run_folder(file_path):
@@ -126,14 +84,6 @@ def write_deny_reason(payload, hook_input):
         if not isinstance(content, str):
             content = ""
         return resume_review_reason(file_path, content)
-    # The unstripped value: the name judged here must be the name the Write tool gets.
-    named_file = tool_input.get("file_path")
-    if isinstance(named_file, str) and os.path.basename(named_file) == TICKET_FILE_NAME:
-        problem = ticket_rewrite_problem(named_file, tool_input.get("content"))
-        if problem is None:
-            return None
-        deny_text = DENY_TEXT.format(file_path=named_file)
-        return f"{deny_text} Only a rewrite of its `{COMMENTS_HEADING}` section passes: {problem}."
     return DENY_TEXT.format(file_path=file_path or "The Write names no file and")
 
 

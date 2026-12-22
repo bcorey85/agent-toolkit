@@ -78,7 +78,7 @@ with open(here / "starts", "a") as starts:
     starts.write("start\\n")
 state = pathlib.Path(sys.argv[sys.argv.index("--state") + 1])
 (state.parent / "pid").write_text(str(os.getpid()))
-while here.is_dir() and not (here / "release").exists():
+while not (here / "release").exists():
     time.sleep(0.05)
 print('{"action": "done"}')
 """
@@ -91,7 +91,7 @@ here = pathlib.Path(__file__).parent
 with open(here / "starts", "a") as starts:
     starts.write(f"{os.getpid()}\\n")
 pathlib.Path("gone.txt").unlink(missing_ok=True)
-while here.is_dir() and not (here / "release").exists():
+while not (here / "release").exists():
     time.sleep(0.05)
 print("stub check ran")
 sys.exit(1)

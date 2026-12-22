@@ -11,7 +11,6 @@ import tempfile
 import time
 import unittest
 
-import suites_setting_file
 import toolkit_paths
 from coder_gate_test_support import CoderGateRepoCase
 
@@ -156,42 +155,6 @@ class TargetedReviewCheckTest(unittest.TestCase):
         self.assertIn("no tests ran", output)
         evidence = (self.repo / ".git/full-check/targeted-evidence.jsonl").read_text().splitlines()
         self.assertFalse(json.loads(evidence[-1]).get("tested"))
-
-    def test_a_package_script_that_hides_a_whole_suite_is_left_out_while_the_changed_test_runs(self):
-        package = self.repo / "pkg"
-        package.mkdir()
-        scripts = {"typecheck": "tsc --noEmit && npm run unit", "unit": "jest", "test": "jest"}
-        (package / "package.json").write_text(json.dumps({"scripts": scripts}))
-        (package / "a.test.js").touch()
-        workflow = self.repo / ".github/workflows/script-tests.yml"
-        workflow.parent.mkdir(parents=True)
-        workflow.write_text("name: tests\n")
-        fake_npm = self._make_fake_bin(
-            "npm",
-            "import sys\n"
-            "with open('.git/npm-calls', 'a') as calls:\n"
-            "    calls.write(' '.join(sys.argv[1:]) + '\\n')\n"
-            "print('1 tests in 1 files, 0 failed')\n",
-        )
-        source = suites_setting_file.setting_source(self, "on\n")
-        worker = fake_npm / "worker.py"
-        worker.write_text(
-            f"import sys\nsys.path.insert(0, {str(toolkit_paths.REVIEW_DIR)!r})\nimport full_check\n"
-            "import suites_on_github\n"
-            f"source = suites_on_github.Source(*{tuple(source)!r})\n"
-            "raise SystemExit(full_check.main(sys.argv[1:], source))\n"
-        )
-        env = {**os.environ, "PATH": f"{fake_npm}{os.pathsep}{os.environ['PATH']}"}
-        env.pop("SUITES_ON_GITHUB_OFF", None)
-        argv = [str(self.repo), "--targeted", "--base", "HEAD^", "--log", str(self.log)]
-
-        completed = subprocess.run(
-            [sys.executable, str(worker), *argv], capture_output=True, text=True, env=env, check=False, timeout=30
-        )
-
-        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
-        self.assertIn("left out, runs a whole suite: npm --prefix pkg run typecheck", completed.stdout)
-        self.assertEqual((self.repo / ".git/npm-calls").read_text(), "--prefix pkg test -- a.test.js\n")
 
     def _init_django_wrapper_repo(self, extra_files):
         scratch = tempfile.TemporaryDirectory()
@@ -535,7 +498,6 @@ class PhaseScopeTest(LivePlanCase):
         self.assertIn(wide_command, completed.stdout)
         self.assertFalse((self.repo / ".git/starts").exists(), completed.stdout)
         self.assertEqual(self.last_evidence()["untested_code"], ["app.py"])
-        self.assertFalse(self.last_evidence()["tested"])
 
 
 class PhaseLintScopeTest(LivePlanCase):

@@ -26,6 +26,7 @@ import harness_call
 import loop_credit
 import merge_free_base
 import notes_paths
+import plan_edit
 import plan_format
 import review_core
 import review_credit
@@ -609,6 +610,10 @@ def require_phase_evidence(payload, repo, target, base):
     resolved_plan = (pathlib.Path(repo) / plan).resolve()
     evidence = full_check_receipt.current_phase_evidence(repo, resolved_plan, phase, base)
     if evidence:
+        return
+    deferred_refusal = plan_edit.deferred_phase_refusal(repo, resolved_plan, phase, base)
+    if deferred_refusal:
+        payload["blocker"] = deferred_refusal
         return
     if target.already_checked:
         payload["blocker"] = "the previous phase review no longer covers the targeted check; review again"
