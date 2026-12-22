@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""reflect_rows.py: log, list, close and count the violations /reflect reports.
+"""reflect_rows.py: log, list, close and count the violations /reflect reports and the ones the user catches.
 
 usage: reflect_rows.py log [--stopped] [--repo <path>]     (the violations JSON is read from stdin)
+       reflect_rows.py catch [--repo <path>]               (the violations JSON is read from stdin)
        reflect_rows.py list [--repo <path>]
        reflect_rows.py outcome --id <id> fixed|declined [--repo <path>]
-       reflect_rows.py counts [--repo <path>]
-
-fix_loop_end.py imports attach_reflect_ids and record_outcomes, which tie a fix loop's findings to these rows.
+       reflect_rows.py counts
 
 log reads {"findings": [{"section", "file", "line", "component", "pattern", "detail", "finding_id"}]}, where
 finding_id is given only to report an open violation again. It writes one run row and one row per violation, and
-prints id, category and file:line per violation. --stopped writes a run row for a run that judged nothing.
+prints id, category and file:line per violation. --stopped writes a run row for a run that judged nothing. catch takes
+the same JSON, without finding_id, for violations the user caught: it writes no run row.
 
-list prints the current branch's violations. outcome records that one was fixed or declined. counts covers every
-repo in the file.
+list prints the current branch's violations. outcome records that one was fixed or declined; a newly declined one is
+also sent to agent-evals' sightings ledger. counts covers every repo in the file, the user's catches apart.
 
 Exit 0 on success, 2 for bad input with nothing written, 4 for a failed read or append, with the reason on stderr.
 """
@@ -41,10 +41,16 @@ GATE = "reflect"
 OPEN = "open"
 FIXED = "fixed"
 DECLINED = "declined"
+SOURCE_REFLECT = "reflect"
+SOURCE_USER = "user"
+SIGHTING_SOURCE = "declined /reflect violation"
+SIGHTING_TIMEOUT_SECONDS = 30
 ALLOWED_CHANGES = {OPEN: (FIXED, DECLINED), DECLINED: (FIXED,), FIXED: ()}
 COMPONENT = re.compile(r"(agent|skill|script|shared|rule|method)/\S+")
-COPIED_FIELDS = ("finding_id", "run_id", "category", "component", "file", "line", "branch")
+COPIED_FIELDS = ("finding_id", "run_id", "category", "component", "file", "line", "branch", "source")
 COUNT_COLUMNS = ("category", "violations", "per run", FIXED, DECLINED, OPEN)
+USER_COUNT_COLUMNS = ("category", "violations", FIXED, DECLINED, OPEN)
+USER_CATCH_MARK = "caught by the user"
 EXIT_BAD_INPUT = 2
 EXIT_FAILED = 4
 
@@ -65,6 +71,7 @@ class Violation(NamedTuple):
     pattern: str
     detail: str
     finding_id: str | None
+    source: str
 
 
 # ---- reads
@@ -105,6 +112,11 @@ def read_stored_rows():
         raise FailedError(f"could not read {path}: {error}") from error
 
     return script_utils.parse_jsonl(text)
+
+
+def source_of(row):
+    """Who found the violation; rows logged before the field existed are /reflect's."""
+    return row.get("source") or SOURCE_REFLECT
 
 
 def logged_violations(root):
@@ -184,7 +196,7 @@ def reuse_problem(finding_id, logged, branch):
     return None
 
 
-def violation_of(finding):
+def violation_of(finding, source):
     return Violation(
         category=category_slug(finding["section"]),
         component=finding["component"],
@@ -193,6 +205,7 @@ def violation_of(finding):
         pattern=finding["pattern"],
         detail=finding["detail"],
         finding_id=finding.get("finding_id") or None,
+        source=source,
     )
 
 
@@ -208,7 +221,7 @@ def reported_findings(text):
     return findings
 
 
-def checked_violations(findings, root, branch):
+def checked_violations(findings, root, branch, new_source):
     """The violations to log, or BadInputError naming every problem."""
     if not findings:
         return []
@@ -233,19 +246,27 @@ def checked_violations(findings, root, branch):
 
     if problems:
         raise BadInputError("\n".join(problems))
-    return [violation_of(finding) for finding in findings]
+    violations = []
+    for finding in findings:
+        finding_id = finding.get("finding_id")
+        # A violation reported again keeps who found it first: the newest row per id is the one counted.
+        source = source_of(logged[finding_id]) if finding_id else new_source
+        violations.append(violation_of(finding, source))
+    return violations
 
 
 def append_violation(root, run_id, finding_id, violation):
     fields = {
         "finding_id": finding_id,
-        "run_id": run_id,
         "category": violation.category,
         "component": violation.component,
         "file": violation.file,
         "line": violation.line,
         "outcome": OPEN,
+        "source": violation.source,
     }
+    if run_id is not None:
+        fields["run_id"] = run_id
     desc_argument = None
     if violation.finding_id is None:
         desc_argument = review_row_logger.desc_word(violation.pattern, violation.detail)
@@ -255,6 +276,20 @@ def append_violation(root, run_id, finding_id, violation):
 def report_not_logged(violation, reason):
     location = f"{violation.file}:{violation.line}"
     print(f"reflect_rows: not logged: {violation.category} {location}: {reason.strip()}", file=sys.stderr)
+
+
+def append_violations(root, violations, run_id=None):
+    """Appends each violation and prints its line; the exit code."""
+    exit_code = 0
+    for violation in violations:
+        finding_id = violation.finding_id or secrets.token_hex(8)
+        problem = append_violation(root, run_id, finding_id, violation)
+        if problem is not None:
+            report_not_logged(violation, problem)
+            exit_code = EXIT_FAILED
+            continue
+        print(finding_id, violation.category, f"{violation.file}:{violation.line}", sep="\t")
+    return exit_code
 
 
 def log_stopped_run(repo):
@@ -275,7 +310,7 @@ def run_log(args):
     root = required_repo_root(args.repo)
     findings = reported_findings(sys.stdin.read())
     branch = current_branch_or_none(root)
-    violations = checked_violations(findings, root, branch)
+    violations = checked_violations(findings, root, branch, SOURCE_REFLECT)
 
     run_id = secrets.token_hex(8)
     run_problem = send_reflect_row(root, "run", {"run_id": run_id, "n_findings": len(violations)})
@@ -284,16 +319,23 @@ def run_log(args):
             report_not_logged(violation, run_problem)
         raise FailedError(f"the run was not logged: {run_problem.strip()}")
 
-    exit_code = 0
-    for violation in violations:
-        finding_id = violation.finding_id or secrets.token_hex(8)
-        problem = append_violation(root, run_id, finding_id, violation)
-        if problem is not None:
-            report_not_logged(violation, problem)
-            exit_code = EXIT_FAILED
-            continue
-        print(finding_id, violation.category, f"{violation.file}:{violation.line}", sep="\t")
-    return exit_code
+    return append_violations(root, violations, run_id)
+
+
+# ---- catch
+
+
+def run_catch(args):
+    root = required_repo_root(args.repo)
+    findings = reported_findings(sys.stdin.read())
+    if not findings:
+        raise BadInputError("the findings list is empty: catch logs at least one violation")
+    if any(isinstance(finding, dict) and finding.get("finding_id") for finding in findings):
+        raise BadInputError("catch takes no finding_id: it logs new violations")
+
+    branch = current_branch_or_none(root)
+    violations = checked_violations(findings, root, branch, SOURCE_USER)
+    return append_violations(root, violations)
 
 
 # ---- list and outcome
@@ -321,7 +363,10 @@ def list_violations(args):
             row.get("component"),
         ]
         text = texts.get(row["finding_id"])
-        if text:
+        if source_of(row) == SOURCE_USER:
+            # The text column stays in place when there is no text.
+            columns.extend([text or "", USER_CATCH_MARK])
+        elif text:
             columns.append(text)
         print(*columns, sep="\t")
     return 0
@@ -333,17 +378,21 @@ def run_outcome(args):
     if row is None:
         raise BadInputError(f"{args.id} is not a violation logged in this repo")
 
-    if not change_outcome(root, row, args.outcome):
+    if row.get("outcome") == args.outcome:
         print("unchanged")
+        return 0
+
+    sighting_note = change_outcome(root, row, args.outcome)
+    if sighting_note:
+        print(f"reflect_rows: {sighting_note}", file=sys.stderr)
     return 0
 
 
 def change_outcome(root, row, outcome):
-    """Appends the new outcome of a logged violation; False when it already has it, so nothing is appended."""
+    """Appends the new outcome of a logged violation. Returns why a decline could not be sent as a sighting, else
+    None."""
     finding_id = row["finding_id"]
     current = row.get("outcome")
-    if current == outcome:
-        return False
     if outcome not in ALLOWED_CHANGES.get(current, ()):
         raise BadInputError(f"{finding_id} is {current} and cannot become {outcome}")
 
@@ -352,7 +401,41 @@ def change_outcome(root, row, outcome):
     problem = send_reflect_row(root, "finding", fields)
     if problem is not None:
         raise FailedError(f"the outcome of {finding_id} was not logged: {problem.strip()}")
-    return True
+
+    if outcome == DECLINED:
+        return send_sighting(row)
+    return None
+
+
+def send_sighting(row):
+    """Sends a declined violation's pattern to agent-evals' sightings ledger. Returns why that failed, else None:
+    also with the text switch off, no stored text, or no agent-evals on this machine."""
+    if not script_utils.telemetry_switch_on():
+        return None
+
+    finding_id = row["finding_id"]
+    failure = f"no sighting recorded for {finding_id}"
+    agent_evals = script_utils.agent_evals_dir()
+    gh_queue = agent_evals / "bin" / "gh_queue.py"
+    try:
+        if not gh_queue.is_file():
+            return None
+        patterns = review_findings_file.read_finding_titles(review_findings_file.finding_text_path())
+        pattern = patterns.get(finding_id)
+        if pattern is None:
+            return None
+
+        # The ledger's component names use hyphens where a script's file name has underscores.
+        component = str(row.get("component")).replace("_", "-")
+        command = [sys.executable, str(gh_queue), "sighting", "--components", component]
+        command += ["--source", SIGHTING_SOURCE, "--evidence", finding_id, "--", pattern]
+        result = script_utils.run_command_result(command, cwd=agent_evals, timeout=SIGHTING_TIMEOUT_SECONDS)
+    except OSError as error:
+        return f"{failure}: {error}"
+
+    if result.code != 0:
+        return f"{failure}: gh_queue.py exit {result.code}: {script_utils.one_line(result.output)}"
+    return None
 
 
 # ---- ids and outcomes of a fix loop
@@ -387,21 +470,13 @@ def attach_reflect_ids(items, root, branch):
         item["reflect_id"] = candidates[0]
 
 
-def loop_result_of(item, loop_findings):
-    """The loop-end finding of a seeded item, or None when no single one is."""
-    matches = [result for result in loop_findings if place_of(result) == place_of(item)]
-    if len(matches) > 1:
-        matches = [result for result in matches if result["title"] == item["title"]]
-    return matches[0] if len(matches) == 1 else None
-
-
 def settled_outcome(result):
     """The outcome a loop-end finding settles, or None when it leaves the violation as it is."""
     if result is None:
         return None
     if result["status"] == loop_end.FIXED:
         return FIXED
-    if result["status"] == loop_end.REJECTED and result.get("ruled_by") == "user":
+    if result["status"] == loop_end.REJECTED and result.get("ruled_by") == loop_end.RULED_BY_USER:
         return DECLINED
     return None
 
@@ -425,18 +500,22 @@ def record_outcomes(items, state):
             notes.append(f"reflect_id {finding_id} matches no logged violation")
             continue
 
-        result = loop_result_of(item, state["findings"])
+        result = loop_end.result_at(state["findings"], item["file"], item["line"], item["title"])
         outcome = settled_outcome(result)
         if outcome is None:
             if row.get("outcome") == OPEN:
                 notes.append(f"violation {finding_id} stays open")
             continue
+        if outcome == row.get("outcome"):
+            continue
 
         try:
-            change_outcome(root, row, outcome)
+            sighting_note = change_outcome(root, row, outcome)
         except (BadInputError, FailedError) as error:
             notes.append(str(error))
             continue
+        if sighting_note:
+            notes.append(sighting_note)
         logged[finding_id] = {**row, "outcome": outcome}
     return notes
 
@@ -445,10 +524,28 @@ def record_outcomes(items, state):
 
 
 def count_line(name, violations, counted_runs):
+    """One table row. With counted_runs None it has no per-run column."""
     outcomes = [row.get("outcome") for row in violations]
-    rate = f"{len(violations) / counted_runs:.2f}" if counted_runs else "-"
-    columns = [name, len(violations), rate, outcomes.count(FIXED), outcomes.count(DECLINED), outcomes.count(OPEN)]
+    columns = [name, len(violations)]
+    if counted_runs is not None:
+        rate = f"{len(violations) / counted_runs:.2f}" if counted_runs else "-"
+        columns.append(rate)
+    columns += [outcomes.count(FIXED), outcomes.count(DECLINED), outcomes.count(OPEN)]
     return "\t".join(str(column) for column in columns)
+
+
+def print_table(header, violations, sections, counted_runs=None):
+    by_category = {}
+    for row in violations:
+        by_category.setdefault(str(row.get("category")), []).append(row)
+
+    print("\t".join(header))
+    for category, rows_of_category in sorted(by_category.items(), key=lambda entry: (-len(entry[1]), entry[0])):
+        line = count_line(category, rows_of_category, counted_runs)
+        if sections is not None and category not in sections:
+            line += "\tnot a current section"
+        print(line)
+    print(count_line("total", violations, counted_runs))
 
 
 def run_counts(_args):
@@ -457,10 +554,9 @@ def run_counts(_args):
     stopped_runs = sum(1 for row in runs if row.get("n_findings") is None)
     counted_runs = len(runs) - stopped_runs
 
-    by_category = {}
     violations = review_findings_file.latest_findings(rows, FINDING_KIND)
-    for row in violations:
-        by_category.setdefault(str(row.get("category")), []).append(row)
+    reflect_violations = [row for row in violations if source_of(row) == SOURCE_REFLECT]
+    user_catches = [row for row in violations if source_of(row) == SOURCE_USER]
 
     try:
         sections = current_sections()
@@ -473,13 +569,11 @@ def run_counts(_args):
     print(f"stopped early: {stopped_runs}")
     if sections is None:
         print(f"{engineering_path()} is missing, so no category is checked against it")
-    print("\t".join(COUNT_COLUMNS))
-    for category, rows_of_category in sorted(by_category.items(), key=lambda entry: (-len(entry[1]), entry[0])):
-        line = count_line(category, rows_of_category, counted_runs)
-        if sections is not None and category not in sections:
-            line += "\tnot a current section"
-        print(line)
-    print(count_line("total", violations, counted_runs))
+    print_table(COUNT_COLUMNS, reflect_violations, sections, counted_runs)
+    if user_catches:
+        print()
+        print(f"{USER_CATCH_MARK} (not in the runs or rate above)")
+        print_table(USER_COUNT_COLUMNS, user_catches, sections)
     if skipped:
         print(f"skipped unreadable lines: {skipped}")
     return 0
@@ -499,6 +593,9 @@ def reflect_parser():
     log_verb.add_argument("--stopped", action="store_true", help="log a run that stopped early")
     log_verb.set_defaults(run=run_log)
 
+    catch_verb = verbs.add_parser("catch", parents=[repo_option], help="log violations the user caught")
+    catch_verb.set_defaults(run=run_catch)
+
     list_verb = verbs.add_parser("list", parents=[repo_option], help="print this branch's violations")
     list_verb.set_defaults(run=list_violations)
 
@@ -507,7 +604,7 @@ def reflect_parser():
     outcome_verb.add_argument("outcome", choices=(FIXED, DECLINED))
     outcome_verb.set_defaults(run=run_outcome)
 
-    counts_verb = verbs.add_parser("counts", parents=[repo_option], help="count violations by category")
+    counts_verb = verbs.add_parser("counts", help="count violations by category")
     counts_verb.set_defaults(run=run_counts)
     return parser
 

@@ -1,4 +1,4 @@
-"""Read the loop-end file /review writes for escape logging and Aikido replies."""
+"""Read the loop-end file /review writes, and match its findings to a file and line."""
 
 import json
 
@@ -8,6 +8,7 @@ SKIPPED = "skipped"
 REJECTED = "rejected"
 STATUSES = (FIXED, SKIPPED, REJECTED, "open", "advisory")
 FINDING_KEYS = ("file", "line", "title", "status")
+RULED_BY_USER = "user"
 
 
 class LoopEndError(Exception):
@@ -45,3 +46,23 @@ def load_loop_end(path):
         if not isinstance(item["line"], int):
             raise LoopEndError(f"{path}: findings[{index}] line must be a number")
     return loop_end
+
+
+def findings_at(findings, file_path, line):
+    """The findings on the file and line, a leading ./ ignored on both sides."""
+    place = (file_path.removeprefix("./"), line)
+    return [finding for finding in findings if (finding["file"].removeprefix("./"), finding["line"]) == place]
+
+
+def result_at(findings, file_path, line, title=None):
+    """The finding that says how the file and line ended, or None when none does. A title that matches narrows several
+    findings; those left must agree on status and ruled_by."""
+    matches = findings_at(findings, file_path, line)
+    if len(matches) > 1:
+        titled = [finding for finding in matches if finding["title"] == title]
+        matches = titled or matches
+
+    endings = {(finding["status"], finding.get("ruled_by")) for finding in matches}
+    if len(endings) != 1:
+        return None
+    return matches[0]
