@@ -19,6 +19,7 @@ import fork_transcript as ft
 import toolkit_paths
 
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
+import code_run_names
 import fork_review
 
 GATE = toolkit_paths.GATES_DIR / "turn_end_gate.py"
@@ -602,6 +603,40 @@ class ForkReviewGateTests(unittest.TestCase):
         self.write_records(ft.skill_record(), *failed, ft.text_record())
 
         self.assert_sent_back(self.run_gate())
+
+    def test_a_check_finished_in_a_later_wait_call_passes_the_hand_back(self):
+        self.make_repo(phase_done=False)
+        repo = str(self.repo)
+        log = self.root / "check.log"
+        wait = f"python3 ~/.claude/scripts/code/code_wait.py check {repo}"
+        flagged = f"{wait} -- --base HEAD --log {log}"
+        full_check = str(toolkit_paths.REVIEW_DIR / "full_check.py")
+        targeted = [sys.executable, "-B", full_check, repo, "--log", str(log), "--targeted", "--base", "HEAD"]
+        started = datetime.now(timezone.utc).isoformat()
+        subprocess.run(targeted, capture_output=True, text=True, check=True, cwd=repo)
+        finished = datetime.now(timezone.utc).isoformat()
+
+        def call(call_id, command, output, is_error):
+            return [
+                {**ft.tool_record("Bash", {"command": command}, call_id, repo), "timestamp": started},
+                {**ft.result_record(call_id, output, is_error), "timestamp": finished},
+            ]
+
+        start = ft.tool_record(
+            "Bash", {"command": "python3 ~/.claude/scripts/code/phase_start.py --new-run"}, "toolu_start", repo
+        )
+        change_file = call("toolu_change", "python3 ~/.claude/scripts/code/phase_change_file.py", "no check", False)
+        running = "Exit code 4\nStill working."
+        opening = [start, ft.coder_record(), *call("toolu_open", flagged, running, True)]
+        joined = f"Exit code 4\n{code_run_names.CHECK_JOINED_LINE}\nStill working."
+        later = [*call("toolu_join", flagged, joined, True), *call("toolu_bare", wait, "passed", False)]
+
+        self.write_records(ft.skill_record(), *opening, *change_file, ft.text_record())
+        self.assert_sent_back(self.run_gate())
+
+        fork_review.HOOK_FORK_READS.clear()
+        self.write_records(ft.skill_record(), *opening, *later, *change_file, ft.text_record())
+        self.assert_passes(self.run_gate())
 
     def test_a_change_note_filed_after_the_targeted_check_still_passes_a_planless_phase(self):
         self.make_repo(phase_done=False)

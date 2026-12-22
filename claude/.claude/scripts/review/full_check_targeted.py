@@ -1,5 +1,6 @@
 """Targeted changed-path check runner for review/full_check.py."""
 
+import datetime
 import os
 import pathlib
 import shlex
@@ -17,19 +18,27 @@ import bash_ast
 import check_output
 import check_scope
 import coder_gate_commands
+import command_runs
+import command_targets
 import expected_red
+import file_lock
 import format_files
 import full_check_receipt
 import gate_env
 import github_run
 import launched_command
 import pre_commit_format
+import process_group
 import script_utils
+import step_changes
 import suites_on_github
 import worktree_snapshot
 from full_check_base import (
     CHECK_COMMAND_ERROR_PREFIX,
     CHECK_ONLY_PASSED,
+    NO_RESULT_EXIT,
+    NO_RESULT_RESULTS,
+    NOT_RUN_INTERRUPTED,
     NOT_RUN_TIMEOUT,
     PASSED,
     empty_details,
@@ -38,6 +47,12 @@ from full_check_base import (
     is_setup_fault_result,
     print_result,
 )
+
+TARGETED_LOCK_GIT_PATH = "full-check/targeted.lock"
+
+
+class BaseRunNoResultError(Exception):
+    """A base run the check's verdict needs timed out or was killed, so the check has no result."""
 
 
 def targeted_phase_steps(repo, commands, plan, phase):
@@ -56,6 +71,8 @@ def targeted_phase_steps(repo, commands, plan, phase):
 def targeted_exit(result):
     if result in (PASSED, CHECK_ONLY_PASSED):
         return 0
+    if result in NO_RESULT_RESULTS:
+        return NO_RESULT_EXIT
     if (
         is_setup_fault_result(result)
         or is_environment_gap_result(result)
@@ -66,9 +83,18 @@ def targeted_exit(result):
 
 
 def targeted_setup_failed(check):
-    if check["exit_code"] != 2:
-        return False
-    parsed = bash_ast.read_command(check["cmd"])
+    return check["exit_code"] == 2 and _runs_targeted_check(check["cmd"])
+
+
+def targeted_no_result(check):
+    """Whether a targeted check ended with neither a pass nor a failure."""
+    exit_code = check["exit_code"]
+    no_result = exit_code == NO_RESULT_EXIT or process_group.is_stop_exit(exit_code)
+    return no_result and _runs_targeted_check(check["cmd"])
+
+
+def _runs_targeted_check(command):
+    parsed = bash_ast.read_command(command)
     if not parsed.readable:
         return False
     return any(
@@ -114,13 +140,15 @@ def judge_against_base(repo, command, step_output, base, timeout, env, run_fn):
         return None
 
     found = base_failure_run.base_blocks(repo, base, command, env, timeout, run_fn)
+    if found.unfinished == NOT_RUN_INTERRUPTED:
+        raise BaseRunNoResultError(found.reason)
     if found.row is None:
-        return BaseJudgment(False, None, None, f"targeted check: no base run was made: {found.reason}")
+        return BaseJudgment(False, None, None, f"targeted check: {found.reason}")
 
     row = found.row
     if row["blocks"] is None:
-        why = "timed out" if row["timed_out"] else "had no failure blocks to compare"
-        return BaseJudgment(False, None, None, f"targeted check: the base run of this command {why}")
+        note = "targeted check: the base run of this command had no failure blocks to compare"
+        return BaseJudgment(False, None, None, note)
 
     unmatched = sorted(key for key, value in head_blocks.items() if row["blocks"].get(key) != value)
     if unmatched:
@@ -138,62 +166,63 @@ class ArtifactJudgment(NamedTuple):
     note: str
 
 
-def _judge_created(repo, command, details, base, timeout, env, run_fn):
-    """None when the step created no file or also changed a tracked one. Else whether every created file is also
-    created by the same command on the base commit; those files are then removed from the tree. A store that cannot be
-    read, or a file that cannot be removed, raises ValueError or OSError."""
-    created = details.get("created")
-    if not created or details.get("changed") or details.get("rewrote_edited"):
-        return None
-
+def _judge_changes(repo, command, changes, base, timeout, env, run_fn):
+    """Whether the same command on the base commit leaves every changed file the same way (deleted, or with the same
+    content) and also creates every created one. A store that cannot be read raises ValueError or OSError."""
     found = base_failure_run.base_blocks(repo, base, command, env, timeout, run_fn)
+    if found.unfinished:
+        raise BaseRunNoResultError(found.reason)
     if found.row is None:
-        return ArtifactJudgment(False, None, f"targeted check: no base run was made: {found.reason}")
+        return ArtifactJudgment(False, None, f"targeted check: {found.reason}")
 
     row = found.row
-    if row["created"] is None:
-        return ArtifactJudgment(False, None, "targeted check: the base run of this command timed out")
+    on_base = row["changed"]
+    changed = sorted(
+        path
+        for path, digest in changes.changed.items()
+        if digest == worktree_snapshot.UNREADABLE or path not in on_base or on_base[path] != digest
+    )
+    created = sorted(set(changes.created) - set(row["created"]))
+    notes = []
+    if changed:
+        notes.append("targeted check: not changed the same way on the base commit: " + "; ".join(changed))
+    if created:
+        notes.append("targeted check: not created the same way on the base commit: " + "; ".join(created))
+    if notes:
+        return ArtifactJudgment(False, None, "\n".join(notes))
 
-    unmatched = sorted(set(created) - set(row["created"]))
-    if unmatched:
-        note = "targeted check: not created the same way on the base commit: " + "; ".join(unmatched)
-        return ArtifactJudgment(False, None, note)
-
-    removed = worktree_snapshot.remove_created(repo, created)
-    if sorted(removed) != sorted(created):
-        left = sorted(set(created) - set(removed))
-        return ArtifactJudgment(False, None, "targeted check: could not remove: " + "; ".join(left))
-
-    entry = {"command": command, "base": base, "base_run": row["run_id"], "paths": sorted(removed)}
+    entry = {"command": command, "base": base, "base_run": row["run_id"], "paths": changes.paths}
     return ArtifactJudgment(True, entry, "")
 
 
-def _passed_tests_on_same_head(repo, step, result, head):
-    if step.check_only or result != PASSED or not check_scope.runs_tests(step.command):
-        return False
-    return full_check_receipt.current_head(repo) == head
-
-
-def _tree_change_status(repo, log, tree, head, step, result, details, base, timeout, env, run_fn, base_artifacts):
-    """None when the step left the checked tree as it was, or changed it only by creating files the same command also
-    creates on the base commit: those are removed and their entry appended to `base_artifacts`. Else the exit status:
-    2 when the base evidence cannot be read or removal raises OSError, 1 when the tree stays changed, including a
-    created file that could not be removed."""
+def _tree_change_status(context, step, changes, dirty_files):
+    """None when the step left the checked tree as it was, or changed only files the same command also changes on the
+    base commit: those are put back and their entry appended to `context.base_artifacts`. Else the exit status: 2 when
+    the base evidence cannot be read, 1 when the tree stays changed."""
+    repo, log, tree, head = context.repo, context.log, context.tree, context.head
     if not _tree_changed(repo, log, tree, head):
         return None
 
     artifact = None
-    if _passed_tests_on_same_head(repo, step, result, head):
+    if not step.check_only and changes.paths and full_check_receipt.current_head(repo) == head:
         try:
-            artifact = _judge_created(repo, step.command, details, base, timeout, env, run_fn)
+            artifact = _judge_changes(
+                repo, step.command, changes, context.base, context.timeout, context.env, context.run_fn
+            )
         except (ValueError, OSError) as error:
             print(f"targeted check: base evidence unreadable: {error}")
             return 2
 
     if artifact and artifact.excused:
-        removed = ", ".join(artifact.entry["paths"])
-        print(f"targeted check: removed files the base run also creates: {removed}")
-        base_artifacts.append(artifact.entry)
+        try:
+            problem = step_changes.put_back(repo, changes, dirty_files)
+        except (OSError, script_utils.GitCallError) as error:
+            problem = f"could not put files back: {error}"
+        if problem:
+            print(f"targeted check: {problem}")
+        else:
+            _report_put_back(changes)
+            context.base_artifacts.append(artifact.entry)
     elif artifact:
         print(artifact.note)
 
@@ -201,6 +230,13 @@ def _tree_change_status(repo, log, tree, head, step, result, details, base, time
         print("targeted check: the command changed the checked tree")
         return 1
     return None
+
+
+def _report_put_back(changes):
+    if changes.changed:
+        print("targeted check: put back files the base run also changes: " + ", ".join(sorted(changes.changed)))
+    if changes.created:
+        print("targeted check: removed files the base run also creates: " + ", ".join(sorted(changes.created)))
 
 
 def _snapshot_entry(target):
@@ -232,35 +268,42 @@ def _restore_one_entry(repo, rel, entry):
     is_link, old_payload, old_mode = entry
     target = repo / rel
     if is_link:
-        if target.is_symlink() and os.readlink(target) == old_payload:
-            return False
         target.parent.mkdir(parents=True, exist_ok=True)
         _remove_path(target)
         os.symlink(old_payload, target)
-        return True
-    current_mode = stat.S_IMODE(target.lstat().st_mode) if target.is_file() and not target.is_symlink() else None
-    bytes_differ = current_mode is None or target.read_bytes() != old_payload
-    if not bytes_differ and current_mode == old_mode:
-        return False
+        return
+    is_regular = target.is_file() and not target.is_symlink()
+    bytes_differ = not is_regular or target.read_bytes() != old_payload
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.is_symlink() or target.is_dir():
         _remove_path(target)
     if bytes_differ:
         script_utils.write_text_atomically(target, old_payload)
     os.chmod(target, old_mode)
-    return True
 
 
-def _restore_modified_files(repo, saved, before):
-    modified = [rel for rel, entry in saved.items() if _restore_one_entry(repo, rel, entry)]
+def _restore_modified_files(repo, saved, before, backup_dir):
+    """Put back what differs after the pre-commit step, and return (paths put back, paths that could not be copied).
+    A person's edit cannot be told from a hook's change, so every file is copied first, and one failed copy leaves all
+    of them as they are."""
     changed, _rewrote, _created = worktree_snapshot.changes_since(before)
+    differing = [rel for rel, entry in saved.items() if _snapshot_entry(repo / rel) != entry]
     extra = [path for path in changed if path not in saved]
-    if extra:
-        script_utils.run_or_raise(
-            ["git", "--literal-pathspecs", "checkout", "--", *extra], script_utils.GitCallError, cwd=repo, check=True
-        )
-        modified.extend(extra)
-    return sorted(dict.fromkeys(modified))
+    paths = sorted([*differing, *extra])
+    if not paths:
+        return [], []
+
+    uncopied = step_changes.copy_before_put_back(repo, paths, backup_dir)
+    if uncopied:
+        names = ", ".join(uncopied)
+        print(f"targeted check: could not copy files before putting them back, nothing put back: {names}")
+        return [], uncopied
+
+    print(f"targeted check: putting back pre-commit step changes, copies in {backup_dir}: {', '.join(paths)}")
+    for rel in differing:
+        _restore_one_entry(repo, rel, saved[rel])
+    worktree_snapshot.restore_from_index(repo, extra)
+    return paths, []
 
 
 def _tree_changed(repo, log, tree, head):
@@ -283,30 +326,227 @@ class TargetedStep(NamedTuple):
         return self.hook_paths is not None
 
 
-def _run_step(repo, step, scratch_path, remaining, env, base, run_fn):
+def _run_step(context, step, backup_dir, remaining):
+    repo = context.repo
     before = worktree_snapshot.take(repo) if step.check_only else None
     saved = _snapshot_files(repo, step.hook_paths, before) if step.check_only else None
-    modified = []
+    restored, uncopied = [], []
+    restores = saved is not None
     try:
-        result, tail, details = run_fn(
-            repo, step.command, scratch_path, remaining, env=env, base=base, targeted=True, check_only=step.check_only
+        result, tail, details = context.run_fn(
+            repo,
+            step.command,
+            context.scratch_path,
+            remaining,
+            env=context.env,
+            base=context.base,
+            targeted=True,
+            check_only=step.check_only,
         )
+        # With no result, an edit made meanwhile cannot be told from the hooks' change.
+        restores = restores and targeted_exit(result) != NO_RESULT_EXIT
+    except process_group.StopRequested:
+        restores = False
+        raise
     finally:
-        if saved is not None:
-            modified = _restore_modified_files(repo, saved, before)
-    if modified:
-        restored = set(modified)
+        if restores:
+            restored, uncopied = _restore_modified_files(repo, saved, before, backup_dir)
+    if uncopied:
+        result = "failed (could not copy files before putting them back)"
+    if restored:
         for kind in ("changed", "rewrote_edited"):
             details[kind] = [path for path in details.get(kind, ()) if path not in restored]
         if targeted_exit(result) == 0:
             result = "failed (pre-commit hooks modified files)"
-    return result, tail, details, modified
+    return result, tail, details
 
 
-def _report_step(result, details, left_out, command, modified, judgment):
+class StepContext(NamedTuple):
+    """What every step of one targeted check shares."""
+
+    repo: pathlib.Path
+    log: pathlib.Path
+    scratch_path: str
+    env: dict
+    base: str
+    plan: str | None
+    run_fn: object
+    timeout: float
+    tree: str | None
+    head: str | None
+    left_out: list
+    output: object
+    backup_folder: pathlib.Path
+    reused: list
+    base_failures: list
+    base_artifacts: list
+
+
+class StepOutcome(NamedTuple):
+    status: int | None
+    result: str
+
+
+def _append_step_log(context, command):
+    context.output.write(f"$ {command}\n".encode())
+    with open(context.scratch_path, "rb") as step_log:
+        shutil.copyfileobj(step_log, context.output)
+    context.output.write(b"\n")
+
+
+def _reuse_step(context, step, state, remaining):
+    """The StepOutcome of the recorded run of the same command on the same tree and environment, added to
+    `context.reused`, or None when the command must run. A recorded run counts only as a fresh one would: its failures
+    and its file changes must be those of the base commit. A store that cannot be read raises ValueError or OSError."""
+    found = command_runs.find_reusable_run(state)
+    if found.env_differs:
+        print("targeted check: ran again, environment differs: " + ", ".join(found.env_differs))
+    if not found.run:
+        return None
+
+    repo, env, base = context.repo, context.env, context.base
+    result, _tail, details = context.run_fn(
+        repo, step.command, context.scratch_path, remaining, env=env, base=base, targeted=True, recorded=found.run
+    )
+    status = targeted_exit(result)
+    judgment = None
+    if status == 1:
+        judgment = judge_against_base(repo, step.command, found.run.output, base, context.timeout, env, context.run_fn)
+    excused = bool(judgment and judgment.excused)
+    if status and not excused:
+        return None
+
+    row = found.run.row
+    if row["changed"] or row["created"]:
+        changes = step_changes.StepChanges(row["changed"], dict.fromkeys(row["created"]))
+        artifact = _judge_changes(repo, step.command, changes, base, context.timeout, env, context.run_fn)
+        if not artifact.excused:
+            return None
+        context.base_artifacts.append(artifact.entry)
+
+    context.reused.append(_reuse_entry(step.command, row))
+    if excused:
+        details["base_failure"] = judgment.base_failure
+        context.base_failures.append(judgment.entry)
+    _append_step_log(context, step.command)
+    _report_step(result, details, context.left_out, step.command, judgment)
+    return StepOutcome(None, result)
+
+
+def _judge_step(context, step, result, tail, details, changes, dirty_files):
+    """The exit status that ends the check after a fresh run of `step`, or None to go on."""
+    repo, command, left_out = context.repo, step.command, context.left_out
+    status = targeted_exit(result)
+    judgment = None
+    if status == 1 and not step.check_only:
+        step_output = pathlib.Path(context.scratch_path).read_text(errors="replace")
+        try:
+            judgment = judge_against_base(
+                repo, command, step_output, context.base, context.timeout, context.env, context.run_fn
+            )
+        except (ValueError, OSError) as error:
+            print_result(result, details, left_out, command=command, label="targeted check")
+            print(f"targeted check: base evidence unreadable: {error}")
+            return 2
+    excused = bool(judgment and judgment.excused)
+    if excused:
+        details["base_failure"] = judgment.base_failure
+        context.base_failures.append(judgment.entry)
+    _report_step(result, details, left_out, command, judgment)
+    if status and not excused:
+        print(tail)
+        return status
+    return _tree_change_status(context, step, changes, dirty_files)
+
+
+def _run_fresh_step(context, step, state, backup_dir, remaining):
+    """Run `step`, judge it and record it for a later check. The pre-commit step restores its own files and is not
+    recorded."""
+    repo = context.repo
+    dirty_files = None if step.check_only else step_changes.save_dirty_files(repo, context.log, backup_dir)
+    try:
+        result, tail, details = _run_step(context, step, backup_dir, remaining)
+        changes = step_changes.left_by_step(repo, details)
+        _append_step_log(context, step.command)
+
+        finished = None
+        if not step.check_only and result != NOT_RUN_TIMEOUT:
+            output = pathlib.Path(context.scratch_path).read_text(errors="replace")
+            exit_code = details.get("exit_code")
+            finished = command_runs.finished_run(repo, exit_code, output, changes.changed, changes.created)
+        status = _judge_step(context, step, result, tail, details, changes, dirty_files)
+        # Recorded after the put-back: a row is written only for a tree that is as it was before the run.
+        if finished:
+            command_runs.record_finished_run(command_runs.TARGETED_CHECK, state, finished)
+    finally:
+        # A stopped step still needs its saved edits kept and named.
+        if dirty_files:
+            step_changes.settle_backup(dirty_files)
+    return StepOutcome(status, result)
+
+
+def _check_step(context, step, backup_dir, remaining):
+    """Reuse or run one command step. The pre-commit step always runs."""
+    if step.check_only:
+        return _run_fresh_step(context, step, None, backup_dir, remaining)
+
+    state = command_runs.state_before(context.repo, step.command, context.env, context.plan, context.log)
+    try:
+        reused = _reuse_step(context, step, state, remaining)
+    except (ValueError, OSError) as error:
+        print(f"targeted check: base evidence unreadable: {error}")
+        return StepOutcome(2, "")
+    if reused:
+        # A file edited while the base run went still voids the check.
+        no_changes = step_changes.StepChanges({}, {})
+        status = _tree_change_status(context, step, no_changes, None)
+        return StepOutcome(status, reused.result)
+    return _run_fresh_step(context, step, state, backup_dir, remaining)
+
+
+def _check_started_step(context, step, backup_dir, remaining):
+    """_check_step, putting back what a step that ends with no result deleted."""
+    before = worktree_snapshot.take(context.repo)
+    try:
+        outcome = _check_step(context, step, backup_dir, remaining)
+    except BaseRunNoResultError as error:
+        print(f"targeted check: {error}")
+        outcome = StepOutcome(NO_RESULT_EXIT, "")
+    except process_group.StopRequested:
+        _put_back_deleted(context, before)
+        raise
+    if outcome.status == NO_RESULT_EXIT:
+        _put_back_deleted(context, before)
+    return outcome
+
+
+def _put_back_deleted(context, before):
+    """Only a deleted file that was clean is safe to put back after a step with no result: an edit made meanwhile cannot
+    be told from the suite's change. The other changed paths are named."""
+    try:
+        restored = worktree_snapshot.restore_deleted(before)
+    except (OSError, script_utils.GitCallError) as error:
+        print(f"targeted check: could not put deleted files back: {error}")
+        restored = []
+    if restored:
+        print("targeted check: put back files the unfinished command deleted: " + ", ".join(restored))
+
+    changed, rewrote_edited, created = worktree_snapshot.changes_since(before)
+    paths = {*changed, *rewrote_edited, *created}
+    left = sorted(path for path in paths if (context.repo / path).resolve() != context.log)
+    if left:
+        print("targeted check: changed since the command began: " + ", ".join(left))
+
+
+def _reuse_entry(command, row):
+    """Print that `row` stood in for a run of `command`, and return its evidence entry."""
+    ran_at = datetime.datetime.fromtimestamp(row["at"], datetime.timezone.utc).isoformat(timespec="seconds")
+    print(f"targeted check: reused the {row['source']} run of {ran_at}: {command}")
+    return {"command": command, "run_id": row["run_id"], "source": row["source"], "at": row["at"]}
+
+
+def _report_step(result, details, left_out, command, judgment):
     print_result(result, details, left_out, command=command, label="targeted check")
-    if modified:
-        print("targeted check: pre-commit hooks modified files (restored for check): " + ", ".join(modified))
     if judgment and not judgment.excused:
         print(judgment.note)
 
@@ -329,19 +569,37 @@ def _run_pre_commit_fallback(repo, changed_paths, left_out, output):
 def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn, deferred_to_ci=False):
     """Check the deadline before each step and give executable steps the remaining time. Base comparisons and
     fallback lint use separate timeouts. Keep one log and judge commands separately, excusing a unittest-format
-    failure only if every failure block also fails the same way on the base commit. A green test step whose only change
-    to the tree is new files the same command also creates on the base commit has them removed and recorded."""
+    failure only if every failure block also fails the same way on the base commit. A passed or excused command whose
+    file changes the same command also makes on the base commit has them put back and recorded. A step with no result
+    ends the check with NO_RESULT_EXIT and no completion row."""
     deadline = time.monotonic() + args.timeout
     log = pathlib.Path(args.log).resolve()
     log.parent.mkdir(parents=True, exist_ok=True)
     tested = False
-    base_failures = []
-    base_artifacts = []
     tree = full_check_receipt.current_tree(repo, log)
     head = full_check_receipt.current_head(repo)
     git_dir = script_utils.git_path(repo, ".")
+    backup_folder = step_changes.backup_folder(repo)
     with tempfile.NamedTemporaryFile(dir=git_dir) as scratch, log.open("wb") as output:
-        for step in steps:
+        context = StepContext(
+            repo=repo,
+            log=log,
+            scratch_path=scratch.name,
+            env=env,
+            base=base,
+            plan=args.plan,
+            run_fn=run_fn,
+            timeout=args.timeout,
+            tree=tree,
+            head=head,
+            left_out=left_out,
+            output=output,
+            backup_folder=backup_folder / run_id,
+            reused=[],
+            base_failures=[],
+            base_artifacts=[],
+        )
+        for index, step in enumerate(steps):
             command = step.command
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -352,39 +610,16 @@ def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn
                     command=command or "pre-commit fallback",
                     label="targeted check",
                 )
-                return 1
+                return NO_RESULT_EXIT
             if command is None:
                 if _run_pre_commit_fallback(repo, step.hook_paths, left_out, output):
                     return 1
                 continue
-            result, tail, details, modified = _run_step(repo, step, scratch.name, remaining, env, base, run_fn)
-            output.write(f"$ {command}\n".encode())
-            with open(scratch.name, "rb") as step_log:
-                shutil.copyfileobj(step_log, output)
-            output.write(b"\n")
-            status = targeted_exit(result)
-            judgment = None
-            if status == 1 and not step.check_only:
-                step_output = pathlib.Path(scratch.name).read_text(errors="replace")
-                try:
-                    judgment = judge_against_base(repo, command, step_output, base, args.timeout, env, run_fn)
-                except (ValueError, OSError) as error:
-                    print_result(result, details, left_out, command=command, label="targeted check")
-                    print(f"targeted check: base evidence unreadable: {error}")
-                    return 2
-            if judgment and judgment.excused:
-                details["base_failure"] = judgment.base_failure
-                base_failures.append(judgment.entry)
-            _report_step(result, details, left_out, command, modified, judgment)
-            if status and not (judgment and judgment.excused):
-                print(tail)
-                return status
-            tested |= not step.check_only and result == PASSED and check_scope.runs_tests(command)
-            changed_status = _tree_change_status(
-                repo, log, tree, head, step, result, details, base, args.timeout, env, run_fn, base_artifacts
-            )
-            if changed_status:
-                return changed_status
+            outcome = _check_started_step(context, step, context.backup_folder / str(index), remaining)
+            if outcome.status:
+                return outcome.status
+            tested |= not step.check_only and outcome.result == PASSED and check_scope.runs_tests(command)
+    process_group.stop_requests.ignore()
     full_check_receipt.write_targeted_evidence(
         repo,
         run_id,
@@ -394,104 +629,12 @@ def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn
         args.plan,
         args.phase,
         tested,
-        base_failures=base_failures,
-        base_artifacts=base_artifacts,
+        base_failures=context.base_failures,
+        base_artifacts=context.base_artifacts,
         deferred_to_ci=deferred_to_ci,
+        reused=context.reused,
     )
     return 0
-
-
-_PATH_VALUE_OPTIONS = frozenset(
-    {"-c", "--config", "-k", "-m", "--ignore-path", "--ignore-pattern", "--settings", "--exclude"}
-)
-
-
-def _runner_prefix(words):
-    """(start index of runner in `words`, runner words) after wrappers and package exec prefixes, or (start, None)
-    for `<pkg-manager> test [--] ...`."""
-    tail = launched_command.command_after_wrappers(words)
-    if not tail:
-        return None
-    offset = len(words) - len(tail)
-    _, bare = check_scope.package_folder_split(tail)
-    exec_words = check_scope.package_exec_runner(bare)
-    if exec_words:
-        return len(words) - len(exec_words), exec_words
-    if bare and os.path.basename(bare[0]) in check_scope.PACKAGE_MANAGERS and bare[1:2] == ["test"]:
-        arg_start = len(words) - len(bare) + 2
-        if words[arg_start : arg_start + 1] == ["--"]:
-            arg_start += 1
-        return arg_start, None
-    return offset, tail
-
-
-def _target_arg_context(words, repo, cwd):
-    """(index of first target arg, target mode, base dir for target lookup) for a simple command, else None."""
-    prefix = _runner_prefix(words)
-    if prefix is None:
-        return None
-    runner_start, runner = prefix
-    if runner is None:
-        return runner_start, "path", cwd
-
-    program = os.path.basename(runner[0])
-    is_python = bool(check_scope.PYTHON_PROGRAM.fullmatch(program))
-    if len(runner) >= 3 and is_python and os.path.basename(runner[1]) == "manage.py" and runner[2] == "test":
-        return runner_start + 3, "django", (cwd / runner[1]).parent
-    if len(runner) >= 2 and program == "manage.py" and runner[1] == "test":
-        return runner_start + 2, "django", (cwd / runner[0]).parent
-    if len(runner) >= 2 and is_python and os.path.basename(runner[1]) == check_scope.TEST_RUNNER_SCRIPT:
-        return runner_start + 2, "parallel_tests", repo / "tests/scripts"
-    if len(runner) >= 3 and is_python and runner[1] == "-m":
-        skip = 4 if runner[2:4] == ["ruff", "check"] else 3
-        return runner_start + skip, "path", cwd
-    if len(runner) >= 2 and program in ("bash", "sh"):
-        return runner_start + 2, "path", cwd
-    if runner[:2] in (["vitest", "run"], ["ruff", "check"]):
-        return runner_start + 2, "path", cwd
-    return runner_start + 1, "path", cwd
-
-
-def _target_path(word, mode, target_dir):
-    if mode == "django":
-        return target_dir / (word.replace(".", "/") + ".py")
-    if mode == "parallel_tests":
-        return target_dir / word
-    return target_dir / word.partition("::")[0]
-
-
-def _strip_deleted_from_statement(repo, cwd, words, deleted):
-    """(kept words or None, whether any word was removed, whether the whole command must be dropped)."""
-    context = _target_arg_context(words, repo, cwd)
-    if context is None:
-        return words, False, False
-    arg_start, mode, target_dir = context
-    value_options = check_scope.MANAGE_TEST_VALUE_OPTIONS if mode == "django" else _PATH_VALUE_OPTIONS
-    kept = list(words[:arg_start])
-    removed = 0
-    remaining_targets = 0
-    skip_value = False
-    for word in words[arg_start:]:
-        if skip_value:
-            kept.append(word)
-            skip_value = False
-            continue
-        if word.startswith("-"):
-            kept.append(word)
-            skip_value = word in value_options
-            continue
-        candidate = _target_path(word, mode, target_dir)
-        if candidate.resolve() in deleted:
-            removed += 1
-            continue
-        if candidate.is_file():
-            remaining_targets += 1
-        kept.append(word)
-    if removed == 0:
-        return words, False, False
-    if remaining_targets == 0:
-        return None, True, True
-    return kept, True, False
 
 
 def _drop_deleted_targets(repo, base, commands):
@@ -503,28 +646,23 @@ def _drop_deleted_targets(repo, base, commands):
     filtered = []
     for command in commands:
         parsed = bash_ast.read_command(command)
-        if not parsed.readable or not parsed.statements:
+        statement = command_targets.runner_statement(parsed) if parsed.readable else None
+        if statement is None:
             filtered.append(command)
             continue
-        if len(parsed.statements) == 1:
-            cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
-            kept, changed_stmt, drop = _strip_deleted_from_statement(
-                repo, cwd, list(parsed.statements[0].all_words), deleted
-            )
-            if not drop:
-                filtered.append(shlex.join(kept) if changed_stmt else command)
-        elif len(parsed.statements) == 2 and parsed.statements[0].all_words[:1] == ["cd"]:
-            cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
-            kept, changed_stmt, drop = _strip_deleted_from_statement(
-                repo, cwd, list(parsed.statements[1].all_words), deleted
-            )
-            if not drop:
-                rebuilt = (
-                    f"{shlex.join(parsed.statements[0].all_words)} {parsed.statements[1].operator} {shlex.join(kept)}"
-                )
-                filtered.append(rebuilt if changed_stmt else command)
-        else:
+        cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
+        words = list(statement.all_words)
+        kept, changed_stmt, drop = command_targets.strip_deleted_from_statement(repo, cwd, words, deleted)
+        if drop:
+            continue
+        if not changed_stmt:
             filtered.append(command)
+            continue
+        rebuilt = shlex.join(kept)
+        if statement is not parsed.statements[0]:
+            cd_step = shlex.join(parsed.statements[0].all_words)
+            rebuilt = f"{cd_step} {statement.operator} {rebuilt}"
+        filtered.append(rebuilt)
     return filtered
 
 
@@ -539,14 +677,32 @@ def _pre_commit_plan(repo, base, env):
 
 
 def run_targeted(args, parser, source, *, run_fn):
-    """Run only commands derived for changed paths and never write a full-check receipt."""
-    import gate_commands
-
+    """Run only commands derived for changed paths and never write a full-check receipt. One targeted check of a repo
+    runs at a time, and a stop signal ends it with no result."""
     repo = pathlib.Path(args.repo).resolve()
     base = script_utils.git_output(repo, "rev-parse", "--verify", "--end-of-options", f"{args.base}^{{commit}}")
     if not base:
         parser.error("--targeted requires --base to name a commit")
+    try:
+        lock_path = script_utils.required_git_path(repo, TARGETED_LOCK_GIT_PATH)
+    except OSError as error:
+        parser.error(str(error))
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with process_group.stop_requests.raising(), file_lock.hold_exclusive(lock_path, args.timeout):
+            return _run_locked(args, parser, source, repo, base, run_fn)
+    except file_lock.LockTimeoutError as error:
+        print(f"targeted check: not run (another targeted check is still running): {error}")
+    except process_group.StopRequested:
+        print(f"targeted check: {NOT_RUN_INTERRUPTED}")
+    return NO_RESULT_EXIT
+
+
+def _run_locked(args, parser, source, repo, base, run_fn):
+    import gate_commands
+
     run_id = full_check_receipt.start_targeted_evidence(repo, base, args.plan, args.phase)
+    step_changes.name_left_backups(repo)
     try:
         env = gate_env.repo_check_env(repo, args.plan)
         commands = gate_commands.changed_gate_commands(repo, base, args.plan or gate_commands.NO_PLAN, args.phase, env)
@@ -564,6 +720,7 @@ def run_targeted(args, parser, source, *, run_fn):
         for entry in left_out:
             print("expected red: " + expected_red.entry_text(entry))
         tree = full_check_receipt.current_tree(repo, args.log)
+        process_group.stop_requests.ignore()
         full_check_receipt.write_targeted_evidence(
             repo, run_id, args.log, tree, base, args.plan, args.phase, False, deferred_to_ci=bool(deferred)
         )

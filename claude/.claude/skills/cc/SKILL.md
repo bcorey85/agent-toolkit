@@ -50,14 +50,29 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
 
    - **If `+show` was passed**, stop here. Do not answer, do not hand off to `/review`, do not resolve.
 
+   **A violation the user turns down.** When the user's own comment turns down a violation `/reflect` reported, put it in **skip** and record it:
+
+   ```bash
+   python3 ~/.claude/scripts/telemetry/reflect_rows.py list --repo "<repo-root>"
+   python3 ~/.claude/scripts/telemetry/reflect_rows.py outcome --id <id> declined --repo "<repo-root>"
+   ```
+
+   The comment is about a violation when it names its id, or sits at the file and line of exactly one `open` violation in `list`. A comment you yourself skip as a false positive, intentional or out of scope records nothing: the violation stays open.
+
 5. **Hand off the `change` entries to `/review findings=`.** Skip when the bucket is empty — an all-questions queue never invokes `/review`. Invoke the `/review` skill via the Skill tool (`skill: "review"`) with `args` that start with `findings=`, then:
-   - The `change` entries — each with `path`, `line`, `body`, and its `id`. Never pass a `question` entry to `/review`; a coder handed a question will answer it with a diff.
+   - The `change` entries — each with `path`, `line`, `body`, and its `id`. When a comment names a violation id, pass it as `reflect_id`. Never pass a `question` entry to `/review`; a coder handed a question will answer it with a diff.
    - Note these are **user-authored review comments** (explicit requests, not suggestions). Never pass source to `/review` or let it rank work. Mark each `change` entry user-reported, except a new requirement or change of direction.
    - Any `+fast` / `+deep` modifier parsed in step 1.
 
    Let `/review` run its full pipeline.
 
-5a. **Answer the `question` entries in conversation.** Answer at the depth asked. An answer that sends the user to the docs has not handled the comment. This is the whole handling for those entries; nothing is dispatched and no file changes.
+5a. **Answer the `question` entries in conversation and log the concept.** Answer at the depth asked. An answer that sends the user to the docs has not handled the comment. This is the whole handling for those entries; nothing is dispatched and no file changes.
+
+   For every answered `question` entry (and the question half of a hybrid `change`+question), distill the pure language or framework concept — never include work code, file paths, symbol names, or project details — and save it to the private learning log:
+
+   ```bash
+   python3 ~/.claude/scripts/tools/learning_log.py add --topic "<topic>" --question "<concept question>" --answer "<short conceptual answer>"
+   ```
 
 
 6. **Resolve handled entries.** Fire when **every entry is terminal** (`change` fixed, `question` answered, `skip` triaged) — even if `/review` still runs, even if it never ran. Never wait on a `/review` handoff.
@@ -71,4 +86,4 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
 
    Skip a call entirely when that source has no ids. Pass the `id` of every entry that was **fixed**, **answered**, or **skipped after triage** (note skip reasons in the summary). Do **NOT** pass ids of **deferred** entries — they stay in the queue for next time.
 
-7. **Summarize** for the user: which comments were fixed, which were answered, which were skipped (with reasons), which were deferred and why, and the stale-dropped count (if any). State that the resolve happened.
+7. **Summarize** for the user: which comments were fixed, which were answered (and how many were saved to the learning log), which were skipped (with reasons, and the id of any violation left open), which were deferred and why, and the stale-dropped count (if any). State that the resolve happened.

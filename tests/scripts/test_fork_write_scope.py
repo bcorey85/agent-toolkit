@@ -211,6 +211,12 @@ class ResumeReviewTest(unittest.TestCase):
 
         self.assertEqual(decision(self.write_stop()), "allow")
 
+    def test_a_close_branch_review_state_file_allows_the_stop(self):
+        self.edit_source()
+        (self.run_folder / "close-review-loop.md").write_text("round: 1\n")
+
+        self.assertEqual(decision(self.write_stop()), "allow")
+
     def test_no_edit_or_notes_only_allows_the_stop(self):
         self.assertEqual(decision(self.write_stop()), "allow")
         (self.repo / "docs").mkdir()

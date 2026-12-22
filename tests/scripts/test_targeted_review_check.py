@@ -3,14 +3,40 @@
 import json
 import os
 import pathlib
+import re
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 import toolkit_paths
+from coder_gate_test_support import CoderGateRepoCase
 
 SCRIPT = os.environ.get("FULL_CHECK_SCRIPT") or toolkit_paths.REVIEW_DIR / "full_check.py"
+UNITTEST_COMMAND = "python3 -m unittest test_app"
+PLAN = "docs/plans/live/spec.md"
+# Each run adds a line to .git/starts. A marker file under .git makes the next run edit app.py, or end with no summary.
+COUNTING_TEST = """import os
+import pathlib
+import unittest
+
+import app
+
+
+class AppTest(unittest.TestCase):
+    def test_value(self):
+        with open(".git/starts", "a") as starts:
+            starts.write("start\\n")
+        edit = pathlib.Path(".git/edit-app-once")
+        if edit.exists():
+            edit.unlink()
+            pathlib.Path("app.py").write_text("VALUE = 3\\n")
+        if pathlib.Path(".git/no-summary").exists():
+            os._exit(0)
+        self.assertGreater(app.VALUE, 0)
+"""
 
 
 class TargetedReviewCheckTest(unittest.TestCase):
@@ -298,6 +324,31 @@ class TargetedReviewCheckTest(unittest.TestCase):
             self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
             self.assertIn("Would reformat: app/views.py", completed.stdout + log.read_text())
 
+    def test_an_edit_made_during_the_pre_commit_step_can_be_recovered(self):
+        repo = self._init_django_wrapper_repo(
+            {".pre-commit-config.yaml": "repos: []\n", "app/views.py": "x=1\n", "manage.py": "exit 0\n"}
+        )
+        fake_bin = self._make_fake_bin(
+            "pre-commit", "import pathlib\npathlib.Path('app/views.py').write_text('edited meanwhile\\n')\n"
+        )
+        env = {**os.environ, "PATH": f"{fake_bin}{os.pathsep}{os.environ.get('PATH', '')}"}
+        log = repo / ".git/targeted.log"
+
+        completed = subprocess.run(
+            [sys.executable, str(SCRIPT), str(repo), "--targeted", "--base", "HEAD^", "--log", str(log)],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+            timeout=30,
+        )
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        folder = re.search(r"/\S*edit-backup/[\w/]+", completed.stdout)
+        self.assertIsNotNone(folder, completed.stdout)
+        copy = pathlib.Path(folder.group()) / "app/views.py"
+        self.assertEqual(copy.read_text(), "edited meanwhile\n")
+
     def test_targeted_check_omits_deleted_and_moved_files_from_eslint_and_tests(self):
         repo = self._init_django_wrapper_repo(
             {
@@ -375,3 +426,270 @@ class TargetedReviewCheckTest(unittest.TestCase):
             completed = run_targeted()
             self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
             self.assertFalse(invocations.exists())
+
+
+class LivePlanCase(CoderGateRepoCase):
+    """A repo whose plan lists one verification command, and the targeted check that runs it."""
+
+    def commit_live_repo(self, command, test_source):
+        plan = self.repo / PLAN
+        plan.parent.mkdir(parents=True)
+        plan.write_text(
+            "# Live\n\n## Phase 1: Value\n\n**File**: `app.py`\n\n### Success Criteria\n\n"
+            f"#### Automated Verification:\n\n- [ ] `{command}`\n"
+        )
+        (self.repo / "app.py").write_text("VALUE = 1\n")
+        (self.repo / ".gitignore").write_text("__pycache__/\n")
+        (self.repo / "test_app.py").write_text(test_source)
+        for args in (("add", "-A"), ("commit", "-qm", "base")):
+            subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True)
+
+    def targeted_argv(self, *extra):
+        arguments = [str(self.repo), "--targeted", "--base", "HEAD", "--log", str(self.repo / ".git/check.log")]
+        return [sys.executable, str(SCRIPT), *arguments, "--plan", PLAN, "--phase", "1", *extra]
+
+    def targeted(self, *extra, **variables):
+        return subprocess.run(
+            self.targeted_argv(*extra),
+            cwd=self.repo,
+            env={**self.env, **variables},
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+
+    def run_count(self):
+        return len((self.repo / ".git/starts").read_text().splitlines())
+
+    def last_evidence(self):
+        rows = (self.repo / ".git/full-check/targeted-evidence.jsonl").read_text().splitlines()
+        return json.loads(rows[-1])
+
+
+class CommandRunReuseTest(LivePlanCase):
+    """A command the hand-back gate ran, then the targeted check of the same phase."""
+
+    def hand_back(self, command=UNITTEST_COMMAND, marker=None):
+        self.commit_live_repo(command, COUNTING_TEST)
+        self.gate_set(command).check_returncode()
+        (self.repo / "app.py").write_text("VALUE = 2\n")
+        if marker:
+            (self.repo / ".git" / marker).touch()
+
+        handed_back = self.gate_hook()
+
+        self.assertEqual(handed_back.returncode, 0, handed_back.stdout + handed_back.stderr)
+        self.assertIn("HAND-BACK GATE: pass", handed_back.stdout)
+
+    def assert_ran_again(self, completed):
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertEqual(self.run_count(), 2, completed.stdout)
+        self.assertNotIn("reused", self.last_evidence())
+
+    def test_a_hand_back_pass_is_reused_after_a_plan_note(self):
+        with self.subTest("a note in the plan"):
+            self.hand_back()
+            with (self.repo / PLAN).open("a") as plan:
+                plan.write("\n- a note\n")
+
+            completed = self.targeted()
+
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            self.assertEqual(self.run_count(), 1, completed.stdout)
+            reused = self.last_evidence()["reused"]
+            self.assertEqual([entry["command"] for entry in reused], [UNITTEST_COMMAND])
+
+        with self.subTest("a command that names the plan"):
+            self.setUp()
+            self.hand_back(f"test -f {PLAN} && {UNITTEST_COMMAND}")
+
+            self.assert_ran_again(self.targeted())
+
+    def test_a_tree_edited_during_the_hand_back_is_not_reused(self):
+        self.hand_back(marker="edit-app-once")
+
+        self.assert_ran_again(self.targeted())
+
+    def test_a_command_that_names_an_ignored_variable_runs_again(self):
+        self.hand_back(f'test -n "$PWD" && {UNITTEST_COMMAND}')
+
+        self.assert_ran_again(self.targeted())
+
+    def test_a_code_edit_after_the_hand_back_runs_the_command_again(self):
+        self.hand_back()
+        (self.repo / "app.py").write_text("VALUE = 4\n")
+
+        self.assert_ran_again(self.targeted())
+
+    def test_a_changed_variable_runs_the_command_again(self):
+        self.hand_back()
+
+        completed = self.targeted(LIVE_SETTING="hidden-value")
+
+        self.assert_ran_again(completed)
+        self.assertIn("environment differs: LIVE_SETTING", completed.stdout)
+        self.assertNotIn("hidden-value", completed.stdout)
+
+    def test_a_hand_back_pass_with_no_test_summary_is_not_phase_evidence(self):
+        self.hand_back(marker="no-summary")
+
+        completed = self.targeted()
+
+        self.assertNotEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertNotIn("tree", self.last_evidence())
+
+
+# The work tree holds a .git folder and the base run's worktree a .git file.
+SUITE = """import os
+import pathlib
+import time
+import unittest
+
+import app
+
+ON_WORK_TREE = os.path.isdir(".git")
+REPO = pathlib.Path({repo!r})
+
+
+class AppTest(unittest.TestCase):
+    def test_value(self):
+        with (REPO / ".git/starts").open("a") as starts:
+            starts.write("start\\n")
+        {body}
+"""
+
+
+class PutBackTest(LivePlanCase):
+    """A suite that deletes or changes a tracked file, judged against the base commit."""
+
+    def commit_suite(self, body):
+        (self.repo / "data.txt").write_text("committed\n")
+        suite = SUITE.format(repo=str(self.repo), body=body)
+        self.commit_live_repo(UNITTEST_COMMAND, suite)
+        (self.repo / "app.py").write_text("VALUE = 2\n")
+
+    def data_text(self):
+        return (self.repo / "data.txt").read_text()
+
+    def assert_voided(self, completed):
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        self.assertNotIn("tree", self.last_evidence())
+
+    def test_a_tracked_file_the_base_suite_also_deletes_is_put_back(self):
+        self.commit_suite('os.remove("data.txt")\n        self.fail("broken on both")')
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertEqual(self.data_text(), "committed\n")
+        self.assertEqual(self.last_evidence()["base_artifacts"][0]["paths"], ["data.txt"])
+
+    def test_a_deletion_the_base_does_not_make_voids_the_phase(self):
+        self.commit_suite('if ON_WORK_TREE:\n            os.remove("data.txt")')
+
+        completed = self.targeted()
+
+        self.assert_voided(completed)
+        self.assertIn("data.txt", completed.stdout)
+
+    def test_a_change_the_base_makes_differently_voids_the_phase(self):
+        self.commit_suite('pathlib.Path("data.txt").write_text("work tree" if ON_WORK_TREE else "base")')
+
+        completed = self.targeted()
+
+        self.assert_voided(completed)
+        self.assertIn("data.txt", completed.stdout)
+        self.assertEqual(self.data_text(), "work tree")
+
+    def test_a_change_the_base_makes_the_same_way_is_put_back(self):
+        self.commit_suite('pathlib.Path("data.txt").write_text("same")')
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertEqual(self.data_text(), "committed\n")
+
+    def test_an_uncommitted_edit_the_suite_deletes_comes_back(self):
+        self.commit_suite('os.remove("data.txt")')
+        (self.repo / "data.txt").write_text("uncommitted\n")
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertEqual(self.data_text(), "uncommitted\n")
+        self.assertEqual(list((self.repo / ".git/full-check").glob("edit-backup/*")), [])
+
+    def test_an_edit_made_during_the_base_run_is_not_overwritten(self):
+        self.commit_suite(
+            'os.remove("data.txt")\n'
+            "        if not ON_WORK_TREE:\n"
+            '            (REPO / "data.txt").write_text("written meanwhile\\n")'
+        )
+
+        completed = self.targeted()
+
+        self.assert_voided(completed)
+        self.assertEqual(self.data_text(), "written meanwhile\n")
+
+    def test_a_failure_that_differs_from_the_base_only_in_random_values_is_excused(self):
+        self.commit_suite('import uuid\n        self.fail(f"order {uuid.uuid4()} is missing from {object()}")')
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+
+    def test_a_failure_with_another_value_than_the_base_is_refused(self):
+        self.commit_suite(
+            'import uuid\n        self.fail(f"order {uuid.uuid4()} has total {3 if ON_WORK_TREE else 4}")'
+        )
+
+        completed = self.targeted()
+
+        self.assert_voided(completed)
+
+    def test_a_timed_out_check_exits_3_and_leaves_no_evidence(self):
+        self.commit_suite('os.remove("data.txt")\n        time.sleep(30)')
+
+        completed = self.targeted("--timeout", "1")
+
+        self.assertEqual(completed.returncode, 3, completed.stdout + completed.stderr)
+        self.assertEqual(self.data_text(), "committed\n")
+        evidence = (self.repo / ".git/full-check/targeted-evidence.jsonl").read_text().splitlines()
+        self.assertEqual(len(evidence), 1, evidence)
+
+    def test_a_terminated_check_exits_3_and_stops_its_suite(self):
+        self.commit_suite(
+            'os.remove("data.txt")\n        (REPO / ".git/suite-pid").write_text(f"{os.getpid()}\\n")\n'
+            "        time.sleep(30)"
+        )
+        check = subprocess.Popen(
+            self.targeted_argv(), cwd=self.repo, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
+        self.addCleanup(check.kill)
+        pid_file = self.repo / ".git/suite-pid"
+        deadline = time.monotonic() + 30
+        while not (pid_file.exists() and pid_file.read_text().endswith("\n")):
+            self.assertLess(time.monotonic(), deadline, "the suite did not start")
+            self.assertIsNone(check.poll(), "the check ended before its suite started")
+            time.sleep(0.05)
+
+        check.send_signal(signal.SIGTERM)
+        output, errors = check.communicate(timeout=20)
+
+        self.assertEqual(check.returncode, 3, output + errors)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(pid_file.read_text()), 0)
+        self.assertEqual(self.data_text(), "committed\n")
+        self.assertNotIn("tree", self.last_evidence())
+
+    def test_a_failing_hand_back_run_the_base_shares_is_not_run_again(self):
+        self.commit_suite('self.fail("broken on both")')
+        self.gate_set(UNITTEST_COMMAND).check_returncode()
+        self.gate_hook()
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertEqual(self.run_count(), 2, completed.stdout)
+        self.assertEqual([entry["command"] for entry in self.last_evidence()["reused"]], [UNITTEST_COMMAND])

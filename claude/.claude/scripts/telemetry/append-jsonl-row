@@ -20,6 +20,7 @@
 #
 # Files, each overridden by the variable beside it:
 #   review_finding, review_run  ~/.claude/review-findings.jsonl  REVIEW_FINDINGS_FILE
+#   reflect_finding, reflect_run  ~/.claude/review-findings.jsonl  REVIEW_FINDINGS_FILE
 #   escape_text                 ~/.claude/escape-text.jsonl      ESCAPE_TEXT_FILE
 #     (log_escape.py writes escape catch text with miss_reason when available)
 #   finding_text                ~/.claude/finding-text.jsonl     FINDING_TEXT_FILE
@@ -33,6 +34,7 @@
 #     (close and eligible pushes append rows; the latest row per repo and branch supersedes earlier rows)
 # review_escape and escape_text rows carry schema_version 3.
 # review_run rows carry kind=run and review_finding rows kind=finding.
+# reflect_run rows carry kind=reflect-run and reflect_finding rows kind=reflect-finding, both schema_version 1.
 # Branch recaps and review runs record the installed dotfiles commit and its nearest first-parent semver release tag (v*).
 # A clean descendant has toolkit_release_exact=false. Missing tags or unknown revisions stay null.
 #
@@ -84,6 +86,8 @@ else
 case "$row_type" in
   review_finding) log_file="${REVIEW_FINDINGS_FILE:-$HOME/.claude/review-findings.jsonl}"; schema_version=3; kind=finding ;;
   review_run) log_file="${REVIEW_FINDINGS_FILE:-$HOME/.claude/review-findings.jsonl}"; schema_version=3; kind=run ;;
+  reflect_finding) log_file="${REVIEW_FINDINGS_FILE:-$HOME/.claude/review-findings.jsonl}"; schema_version=1; kind=reflect-finding ;;
+  reflect_run) log_file="${REVIEW_FINDINGS_FILE:-$HOME/.claude/review-findings.jsonl}"; schema_version=1; kind=reflect-run ;;
   review_metrics) log_file="${REVIEW_METRICS_FILE:-$HOME/.claude/review-metrics.jsonl}"; schema_version=2; kind="" ;;
   review_escape) log_file="${REVIEW_ESCAPES_FILE:-$HOME/.claude/review-escapes.jsonl}"; schema_version=3; kind="" ;;
   escape_text) log_file="${ESCAPE_TEXT_FILE:-$HOME/.claude/escape-text.jsonl}"; schema_version=3; kind="" ;;

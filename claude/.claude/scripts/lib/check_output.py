@@ -185,8 +185,20 @@ def root_prefix(path):
     return str(pathlib.Path(path).resolve()) + "/"
 
 
+# Values that differ on every run of the same failure.
+RANDOM_VALUE = re.compile(
+    r"(?<![0-9a-fA-F])[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(?![0-9a-fA-F])"
+    r"|\bat 0x[0-9a-fA-F]+"
+)
+
+
+def mask_random_values(text):
+    return RANDOM_VALUE.sub("<random>", text)
+
+
 def failure_signature(repo, command, output):
-    """Compare complete unfiltered unittest reports, ignoring only checkout roots in frames and elapsed time."""
+    """Compare complete unfiltered unittest reports, ignoring only checkout roots in frames, elapsed time and the
+    values `mask_random_values` masks."""
     if not UNITTEST_COMMAND.fullmatch(command) or "\ufffd" in output:
         return None
     report = output.rstrip("\n")
@@ -205,6 +217,7 @@ def failure_signature(repo, command, output):
     count = summary[1].split(" in ", 1)[0]
     report = report[:start] + count + report[end:]
     report = relative_traceback_frames(repo, report)
+    report = mask_random_values(report)
     return hashlib.sha256(f"{command}\0{report}".encode()).hexdigest()
 
 
@@ -306,7 +319,8 @@ def failure_blocks(root, output, left_out_dirs):
     U+FFFD, has not exactly one summary, the summary is `OK`, the summary reports `unexpected successes=`, its counts
     differ from the block counts, a header repeats or a block has no traceback. The summary may be followed by more
     lines. Only frames inside `root` count, as a path relative to it with the function and source text and no line
-    number; frames whose first folder is in `left_out_dirs` are dropped too."""
+    number; frames whose first folder is in `left_out_dirs` are dropped too. The values `mask_random_values` masks
+    do not count."""
     plain = strip_ansi(output)
     if "�" in plain:
         return None
@@ -337,7 +351,8 @@ def failure_blocks(root, output, left_out_dirs):
         if key in hashes or not segments:
             return None
         texts = [segment_text(segment, prefix, left_out_dirs) for segment in segments]
-        hashes[key] = hashlib.sha256("\0\0\0".join(texts).encode()).hexdigest()
+        block_text = mask_random_values("\0\0\0".join(texts))
+        hashes[key] = hashlib.sha256(block_text.encode()).hexdigest()
     return hashes
 
 

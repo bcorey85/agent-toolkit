@@ -15,6 +15,7 @@ import row_files
 from toolkit_paths import REVIEW_DIR, TELEMETRY_DIR
 
 SCRIPT = os.environ.get("FIX_LOOP_END_SCRIPT", str(REVIEW_DIR / "fix_loop_end.py"))
+REFLECT_ROWS = str(TELEMETRY_DIR / "reflect_rows.py")
 LOG_ESCAPE = os.environ.get("LOG_ESCAPE_SCRIPT", str(TELEMETRY_DIR / "log_escape.py"))
 
 GIT_ENV = {
@@ -151,6 +152,7 @@ class SeedAndEscapeTest(unittest.TestCase):
         credit_seed.seed(self.gate_dir, self.row_env["REVIEW_FINDINGS_FILE"], self.repo, credits, [run_row])
         self.findings_path = self.temp_root / "seeded-findings-1.json"
         self.state_path = self.temp_root / "loop-end-1.json"
+        self.telemetry = "1"
 
     def git(self, *args):
         return subprocess.run(
@@ -161,7 +163,7 @@ class SeedAndEscapeTest(unittest.TestCase):
         caller_env = {
             key: value
             for key, value in os.environ.items()
-            if key not in ("CLAUDE_TOOLKIT_TELEMETRY", "CLAUDE_CODE_SESSION_ID")
+            if key not in ("CLAUDE_TOOLKIT_TELEMETRY", "CLAUDE_CODE_SESSION_ID", "AGENT_EVALS_DIR")
         }
         return {
             **caller_env,
@@ -169,7 +171,7 @@ class SeedAndEscapeTest(unittest.TestCase):
             **self.row_env,
             "HOME": str(self.home),
             "REVIEW_GATE_DIR": str(self.gate_dir),
-            "CLAUDE_TOOLKIT_TELEMETRY": "1",
+            "CLAUDE_TOOLKIT_TELEMETRY": self.telemetry,
         }
 
     def run_script(self, *args):
@@ -293,6 +295,86 @@ class SeedAndEscapeTest(unittest.TestCase):
         rows = row_files.file_rows(self.row_env, "REVIEW_FINDINGS_FILE")
         before, after = [row for row in rows if row["kind"] == "finding"]
         self.assertEqual((after["finding_id"], after["actioned"]), (before["finding_id"], "fixed"))
+
+    def run_reflect(self, *args, stdin=""):
+        done = subprocess.run(
+            [sys.executable, REFLECT_ROWS, *args],
+            cwd=self.repo,
+            env=self.environment(),
+            input=stdin,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout.splitlines()
+
+    def log_violations(self, *lines):
+        engineering = self.home / "agent-evals" / "ENGINEERING.md"
+        engineering.parent.mkdir()
+        engineering.write_text("# Philosophy\n\n## Testing: what failure would this catch?\n")
+        common = {"section": "Testing", "file": "app.py", "component": "agent/coder"}
+        findings = [{**common, "line": line, "pattern": "planted", "detail": "planted"} for line in lines]
+        printed = self.run_reflect("log", stdin=json.dumps({"findings": findings}))
+        return [line.split("\t")[0] for line in printed]
+
+    def newest_violations(self):
+        rows = row_files.file_rows(self.row_env, "REVIEW_FINDINGS_FILE")
+        return {row["finding_id"]: row for row in rows if row["kind"] == "reflect-finding"}
+
+    def test_an_unreported_finding_with_telemetry_off_is_fixed_on_its_own_violation(self):
+        self.telemetry = "0"
+        (violation_id,) = self.log_violations(1)
+        self.write_findings([finding_item(user_reported=False, reflect_id=violation_id)])
+        self.write_state([{"file": "app.py", "line": 2, "title": "Wrong op", "status": "fixed"}])
+        self.assertEqual(self.seed().returncode, 0)
+
+        done = self.escape()
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        row = self.newest_violations()[violation_id]
+        self.assertEqual((row["outcome"], row["category"], row["component"]), ("fixed", "testing", "agent/coder"))
+
+    def test_a_reported_finding_on_a_violations_line_closes_it_and_counts_it_once(self):
+        self.log_violations(2)
+        self.write_findings([finding_item()])
+        self.write_state([{"file": "app.py", "line": 2, "title": "Wrong op", "status": "fixed"}])
+        self.assertEqual(self.seed().returncode, 0)
+
+        done = self.escape()
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("total\t1\t1.00\t1\t0\t0", self.run_reflect("counts"))
+
+    def test_a_rejected_finding_is_declined_only_when_the_user_ruled_it(self):
+        by_user, by_session = self.log_violations(1, 2)
+        self.write_findings(
+            [finding_item(line=1, reflect_id=by_user), finding_item(line=2, reflect_id=by_session)],
+        )
+        rejected = {"file": "app.py", "title": "Wrong op", "status": "rejected"}
+        self.write_state([{**rejected, "line": 1, "ruled_by": "user"}, {**rejected, "line": 2, "ruled_by": "session"}])
+        self.assertEqual(self.seed().returncode, 0)
+
+        done = self.escape()
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        newest = self.newest_violations()
+        self.assertEqual((newest[by_user]["outcome"], newest[by_session]["outcome"]), ("declined", "open"))
+        self.assertIn(by_session, " ".join(json.loads(done.stdout)["notes"]))
+
+    def test_an_outcome_that_cannot_be_appended_is_noted_and_escape_still_completes(self):
+        self.telemetry = "0"
+        (violation_id,) = self.log_violations(2)
+        self.write_findings([finding_item(reflect_id=violation_id)])
+        self.write_state([{"file": "app.py", "line": 2, "title": "Wrong op", "status": "fixed"}])
+        self.assertEqual(self.seed().returncode, 0)
+        os.chmod(self.row_env["REVIEW_FINDINGS_FILE"], 0o444)
+
+        done = self.escape()
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        notes = " ".join(json.loads(done.stdout)["notes"])
+        self.assertIn(violation_id, notes)
+        self.assertEqual(self.newest_violations()[violation_id]["outcome"], "open")
 
 
 if __name__ == "__main__":

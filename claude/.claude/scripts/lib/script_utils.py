@@ -66,6 +66,7 @@ from script_state_io import (
     move_aside,
     nearest_file_upward,
     normalize_path,
+    parse_jsonl,
     preloaded_skills_prompt,
     read_json_object,
     read_jsonl,
@@ -177,6 +178,14 @@ def git_path(cwd, name):
     if found is None:
         return None
     return pathlib.Path(found)
+
+
+def required_git_path(repo, name):
+    """`git_path`, raising OSError when git cannot say."""
+    found = git_path(repo, name)
+    if found is None:
+        raise OSError(f"git cannot name {name} for {repo}")
+    return found
 
 
 def path_is_under(path, prefix):

@@ -2,7 +2,7 @@
 
 `load(path)` returns an EscapeFindings, or raises EscapeFindingsError naming the item index and the field. The shared
 keys of each item go through review_core.validate_one_finding; this module adds user_reported (a bool) and the
-optional stage, line_commit and PR source id.
+optional stage, line_commit, reflect_id and PR source id.
 
 usage: escape_findings.py check <file>   exits 0 when the file loads, else prints the reason and exits 2.
 """
@@ -21,7 +21,7 @@ import review_core
 BAD_INPUT_EXIT = 2
 TOP_STRING_KEYS = ("stage", "line_commit", "branch", "seeded_at", "line_commit_failure")
 PR_ID_KEYS = ("comment_id", "review_id")
-ITEM_STRING_KEYS = ("stage", "line_commit")
+ITEM_STRING_KEYS = ("stage", "line_commit", "reflect_id")
 FIELD_IN_MESSAGE = re.compile(r"findings\[\d+\]\.(\w+)|key '(\w+)'")
 UNNAMED_FIELD = "finding"
 

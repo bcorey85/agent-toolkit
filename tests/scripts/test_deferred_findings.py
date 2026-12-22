@@ -25,7 +25,12 @@ class DeferredFindingsTest(unittest.TestCase):
         self.repo.mkdir()
         subprocess.run(["git", "init", "-b", "feat/x"], cwd=self.repo, check=True, capture_output=True)
         self.findings = self.folder / "review-findings.jsonl"
-        self.env = {**os.environ, "REVIEW_FINDINGS_FILE": str(self.findings)}
+        self.finding_text = self.folder / "finding-text.jsonl"
+        self.env = {
+            **os.environ,
+            "REVIEW_FINDINGS_FILE": str(self.findings),
+            "FINDING_TEXT_FILE": str(self.finding_text),
+        }
 
     def run_script(self, cwd=None):
         return subprocess.run(
@@ -78,6 +83,59 @@ class DeferredFindingsTest(unittest.TestCase):
 
         self.assertEqual(done.returncode, 0)
         self.assertIn("deferred: none", done.stdout)
+
+    def test_superseded_finding_id_drops_from_deferred(self):
+        rows = [
+            {
+                "kind": "finding",
+                "actioned": "deferred",
+                "repo": "demo-repo",
+                "branch": "feat/x",
+                "finding_id": "f1",
+                "gate": "smell-reviewer",
+                "class": "smell",
+                "file": "a.py",
+                "line": 10,
+            },
+            {
+                "kind": "finding",
+                "actioned": "fixed",
+                "repo": "demo-repo",
+                "branch": "feat/x",
+                "finding_id": "f1",
+                "gate": "smell-reviewer",
+                "class": "smell",
+                "file": "a.py",
+                "line": 10,
+            },
+        ]
+        self.findings.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+
+        done = self.run_script()
+
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("deferred: none", done.stdout)
+
+    def test_joins_description_from_finding_text_file(self):
+        finding = {
+            "kind": "finding",
+            "actioned": "deferred",
+            "repo": "demo-repo",
+            "branch": "feat/x",
+            "finding_id": "f9",
+            "gate": "branch-exit",
+            "class": "correctness",
+            "file": "b.py",
+            "line": 22,
+        }
+        text_row = {"finding_id": "f9", "text": "Wrong type\n\nField is str but passed None"}
+        self.findings.write_text(json.dumps(finding) + "\n")
+        self.finding_text.write_text(json.dumps(text_row) + "\n")
+
+        done = self.run_script()
+
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("f9\tbranch-exit\tcorrectness\tb.py\t22\tWrong type Field is str but passed None", done.stdout)
 
 
 if __name__ == "__main__":
