@@ -106,8 +106,10 @@ jobs:
             exit 1
           fi
 
-          base_paths=$(jq -c '[.tree[].path]' <<< "$base_tree")
-          added=$(jq -r --argjson base "$base_paths" '
+          # The list outgrows the 128 KiB that Linux allows for one argument, so jq reads it from a file.
+          base_paths_file=$(mktemp)
+          jq '.tree[].path' <<< "$base_tree" > "$base_paths_file"
+          added=$(jq -r --slurpfile base "$base_paths_file" '
             .tree[]
             | select(.type == "blob")
             | select(.path | test("^20[^/]*\\.md$"))
