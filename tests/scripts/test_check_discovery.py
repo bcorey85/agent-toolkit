@@ -467,6 +467,21 @@ class FrontendInSubfolderTest(unittest.TestCase):
         self.assertTrue(printed)
         self.assertEqual(first, second)
 
+    def test_repo_declared_lint_script_or_makefile_lint_replaces_plain_ruff_check(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            repo = pathlib.Path(scratch)
+            (repo / "pyproject.toml").write_text("[tool.ruff]\n")
+            (repo / "tests").mkdir()
+            (repo / "tests" / "lint.sh").write_text("#!/usr/bin/env bash\n")
+
+            self.assertEqual("bash tests/lint.sh && python3 -m pytest", check_discovery.discovered_check_command(repo))
+
+            (repo / "Makefile").write_text(".PHONY: lint\nlint:\n\t@echo ok\n")
+            with_make = check_discovery.discovered_check_command(repo)
+            self.assertIn("make lint", with_make)
+            self.assertNotIn("ruff check", with_make)
+            self.assertNotIn("tests/lint.sh", with_make)
+
 
 if __name__ == "__main__":
     unittest.main()

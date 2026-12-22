@@ -585,5 +585,53 @@ class WebLintProblemsTest(unittest.TestCase):
         )
 
 
+class PreCommitFallbackFormatPinTest(unittest.TestCase):
+    def test_pre_commit_fallback_skips_unmatched_ruff_format_and_runs_matched_pin_with_preview(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            repo = pathlib.Path(scratch) / "repo"
+            fake_bin = pathlib.Path(scratch) / "bin"
+            repo.mkdir()
+            fake_bin.mkdir()
+            (repo / ".pre-commit-config.yaml").write_text(TOP_LEVEL_EXCLUDE_CONFIG)
+            (repo / "app.py").write_text("x = 1\n")
+
+            host_calls = pathlib.Path(scratch) / "host-calls.txt"
+            host_ruff = fake_bin / "ruff"
+            host_ruff.write_text(
+                f'#!/bin/sh\nif [ "$1" = "--version" ]; then echo "ruff 0.17.6"; exit 0; fi\n'
+                f'echo "$@" >> {host_calls}\n'
+                f'if [ "$1" = "format" ]; then echo "Would reformat: app.py"; exit 1; fi\n'
+                f"exit 0\n"
+            )
+            host_ruff.chmod(0o755)
+
+            stderr = io.StringIO()
+            with mock.patch.dict(os.environ, {"PATH": str(fake_bin)}), contextlib.redirect_stderr(stderr):
+                problems = format_files.pre_commit_fallback_problems(str(repo), ["app.py"])
+
+            self.assertEqual(problems, [])
+            self.assertIn("skipping format check", stderr.getvalue())
+            self.assertEqual(
+                host_calls.read_text().splitlines(), ["check --no-fix --force-exclude --output-format concise app.py"]
+            )
+
+            venv_calls = pathlib.Path(scratch) / "venv-calls.txt"
+            venv_bin = repo / ".venv" / "bin"
+            venv_bin.mkdir(parents=True)
+            venv_ruff = venv_bin / "ruff"
+            venv_ruff.write_text(
+                f'#!/bin/sh\nif [ "$1" = "--version" ]; then echo "ruff 0.15.12"; exit 0; fi\n'
+                f'echo "$@" >> {venv_calls}\n'
+                f"exit 0\n"
+            )
+            venv_ruff.chmod(0o755)
+
+            with mock.patch.dict(os.environ, {"PATH": str(fake_bin)}):
+                matched_problems = format_files.pre_commit_fallback_problems(str(repo), ["app.py"])
+
+            self.assertEqual(matched_problems, [])
+            self.assertIn("format --check --force-exclude --preview app.py", venv_calls.read_text().splitlines())
+
+
 if __name__ == "__main__":
     unittest.main()

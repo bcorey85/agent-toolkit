@@ -1,0 +1,37 @@
+---
+type: "Change"
+change_type: "fixed"
+title: "Match gate lint and format checks to repo pin and declared lint command"
+description: "Skip pre-commit fallback ruff format --check with a printed warning when no local Ruff matches the repo pin, and honor repo lint scripts, Makefile lint targets, and plan-listed lint commands in gate_commands.py and check_discovery.py."
+generated: {"by": "agy/gemini-neon-medium", "at": "2026-12-21T22:02:26-06:00"}
+seq: 9
+origin: "session-report"
+kind: "fix"
+components: ["script/format-files", "script/gate-commands", "script/check-discovery"]
+evidence: ["issue-919"]
+watches: []
+test: "tests/scripts/test_format_files_lint.py::PreCommitFallbackFormatPinTest.test_pre_commit_fallback_skips_unmatched_ruff_format_and_runs_matched_pin_with_preview"
+queue: "919"
+---
+
+## Change
+
+- `lib/format_files.py`: `ruff_binary` adds `allow_fallback` and `skip_action`; `pre_commit_fallback_problems` requires a pin match for `ruff format --check` and prints `skipping format check` to stderr when no local Ruff matches the pre-commit rev, while keeping read-only PATH Ruff lint.
+- `code/gate_commands.py`: replaces the `is_toolkit_checkout` special case with generic `repo_lint_script` (`tests/lint.sh`, `scripts/lint.sh`), recognizes `ruff.toml`/`.ruff.toml` in `ruff_check_command`, and honors scoped lint commands listed in a plan's Automated Verification section instead of plain `ruff check`.
+- `code/check_discovery.py`: prefers repo lint scripts and Makefile `lint` targets over plain `ruff check`.
+
+## Evidence
+
+Issue #919: two 2026-12-21 sightings where fallback `ruff format --check` ran system Ruff against a pinned repo and where the coder hand-back gate ran plain `ruff check` instead of the repo's lint script (which enforces C901).
+
+## Result
+
+An unmatched Ruff pin skips `ruff format --check` with a stderr warning and produces no false format failure; a function over C901 in agent-toolkit fails the hand-back lint (`bash tests/lint.sh <file>`).
+
+## Watch
+
+-
+
+## Back-out
+
+Revert the commit on `format_files.py`, `gate_commands.py`, and `check_discovery.py`.

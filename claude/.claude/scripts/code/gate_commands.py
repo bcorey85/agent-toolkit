@@ -15,7 +15,6 @@ import check_scope
 import django_manage
 import gate_env
 import memory_cap_scope
-import one_script_change
 import plan_format
 import pytest_config
 import script_utils
@@ -229,11 +228,24 @@ def python_test_command(runner, test_paths, django_options, manage_script="manag
     return _join_shell_words([*manage_words, "test", *labels, *django_options, *prompt_options])
 
 
+REPO_LINT_SCRIPTS = ("tests/lint.sh", "scripts/lint.sh")
+RUFF_CONFIG_FILES = ("ruff.toml", ".ruff.toml")
+
+
+def repo_lint_script(repo_dir):
+    """The repo's own lint script relative to `repo_dir`, else None."""
+    for rel in REPO_LINT_SCRIPTS:
+        if (repo_dir / rel).is_file():
+            return rel
+    return None
+
+
 def ruff_check_command(repo_dir, runner):
     """`ruff check` through the runner (a bare system python gets none: ruff is usually its own program) when the
-    repo's pyproject.toml names ruff, else None."""
+    repo configures ruff (ruff.toml, .ruff.toml, or pyproject.toml naming ruff), else None."""
+    has_ruff_toml = any((repo_dir / name).is_file() for name in RUFF_CONFIG_FILES)
     pyproject = repo_dir / "pyproject.toml"
-    if not (pyproject.is_file() and "ruff" in pyproject.read_text()):
+    if not has_ruff_toml and not (pyproject.is_file() and "ruff" in pyproject.read_text()):
         return None
 
     program_words = [word for word in runner if not ENV_ASSIGNMENT.match(word)]
@@ -242,11 +254,24 @@ def ruff_check_command(repo_dir, runner):
     return shlex.join([*ruff_runner, "ruff", "check"])
 
 
-def runner_script_commands(repo_dir, python_paths, derives_tests):
-    """File-scoped toolkit lint and the named tests for repos with a runner script but no Python test config."""
+def python_lint_command(repo_dir, runner):
+    """The repo's declared lint script (`bash <script> {files:.py}`), else `ruff check --force-exclude {files:.py}`
+    when configured, else None."""
+    lint_script = repo_lint_script(repo_dir)
+    if lint_script:
+        return f"bash {lint_script} {{files:.py}}"
+    ruff_command = ruff_check_command(repo_dir, runner)
+    return f"{ruff_command} --force-exclude {{files:.py}}" if ruff_command else None
+
+
+def runner_script_commands(repo_dir, python_paths, derives_tests, *, derives_lint=True, env=None):
+    """File-scoped repo lint and the named tests for repos with a runner script but no Python test config."""
     commands = []
-    if one_script_change.is_toolkit_checkout(repo_dir):
-        commands.append(f"bash {one_script_change.LINT_FILE} {{files:.py}}")
+    if derives_lint:
+        runner_env = project_python_runner(repo_dir, env) or ["python3", "-m"]
+        lint_command = python_lint_command(repo_dir, runner_env)
+        if lint_command:
+            commands.append(lint_command)
     runner = repo_dir / "tests" / check_scope.TEST_RUNNER_SCRIPT
     if not derives_tests or not runner.is_file():
         return commands
@@ -262,7 +287,15 @@ def runner_script_commands(repo_dir, python_paths, derives_tests):
 
 
 def python_commands(
-    repo_dir, paths, listed_runner=None, listed_django=None, phase_lists_pytest=False, *, derives_tests, env=None
+    repo_dir,
+    paths,
+    listed_runner=None,
+    listed_django=None,
+    phase_lists_pytest=False,
+    *,
+    derives_tests,
+    derives_lint=True,
+    env=None,
 ):
     # Tests run through the phase's listed runner, else the repo's lock file or virtualenv, else python3. Ruff runs
     # through the same runner, except a bare system python, where ruff is usually its own program. The tests are
@@ -276,7 +309,7 @@ def python_commands(
         return []
 
     if not (has_config or manage_script):
-        return runner_script_commands(repo_dir, python_paths, derives_tests)
+        return runner_script_commands(repo_dir, python_paths, derives_tests, derives_lint=derives_lint, env=env)
 
     django_options = None
     if listed_django:
@@ -293,10 +326,8 @@ def python_commands(
     runner = listed_runner if listed_runner is not None else project_python_runner(repo_dir, env)
     if runner is None:
         runner = ["python3", "-m"]
-    commands = []
-    ruff_command = ruff_check_command(repo_dir, runner)
-    if ruff_command:
-        commands.append(f"{ruff_command} --force-exclude {{files:.py}}")
+    lint_command = python_lint_command(repo_dir, runner) if derives_lint else None
+    commands = [lint_command] if lint_command else []
 
     if not derives_tests:
         return commands
@@ -388,6 +419,34 @@ def cargo_commands(repo_dir, paths, derives_tests, *, targeted=False):
     return scoped + commands
 
 
+def _names_lint_script(command):
+    for words in resolved_command_words(command):
+        program = pathlib.PurePosixPath(words[0]).name
+        if "lint" in program.lower():
+            return True
+        if (
+            program in ("bash", "sh", "zsh")
+            and len(words) >= 2
+            and "lint" in pathlib.PurePosixPath(words[1]).name.lower()
+        ):
+            return True
+    return False
+
+
+def takes_listed_lint_command(command, repo_dir):
+    if check_scope.runs_tests(command) or runs_cargo(command):
+        return False
+    if not check_scope.is_readable(command) or check_scope.runs_whole_check(command, str(repo_dir)):
+        return False
+    return check_scope.is_check(command) or _names_lint_script(command)
+
+
+def _covers_python_lint(command):
+    if "python" in check_scope.runner_family(command):
+        return True
+    return _names_lint_script(command) or ".py" in command
+
+
 def takes_listed_test_command(command, repo_dir):
     # A listed test command the gate can store: `coder_gate.py set` refuses one that runs a whole suite, except the
     # repo's declared quality check, which listed_declared_check adds on its own.
@@ -458,14 +517,28 @@ def derive_gate_commands_for(repo_dir, paths, listed, env=None, *, include_chang
         commands += listed_cargo
     else:
         commands += scoped_clippy_commands(repo_dir, paths) + listed_cargo
+    listed_lint = [
+        command
+        for command in listed
+        if takes_listed_lint_command(command, repo_dir)
+        and (not include_changed_tests or not memory_cap_scope.whole_verification_command(command, str(repo_dir)))
+    ]
+    derives_python_lint = not any(_covers_python_lint(command) for command in listed_lint)
     phase_lists_pytest, listed_runner = check_scope.listed_pytest(listed)
     read_django = functools.partial(django_manage.repo_django_invocation, repo_dir)
     django_candidates = map(read_django, listed)
     listed_django = next(filter(None, django_candidates), None)
     commands += python_commands(
-        repo_dir, paths, listed_runner, listed_django, phase_lists_pytest, derives_tests=derives_python_tests, env=env
+        repo_dir,
+        paths,
+        listed_runner,
+        listed_django,
+        phase_lists_pytest,
+        derives_tests=derives_python_tests,
+        derives_lint=derives_python_lint,
+        env=env,
     )
-    commands += [command for command in listed_tests if command not in commands]
+    commands += [command for command in [*listed_lint, *listed_tests] if command not in commands]
     if not include_changed_tests:
         commands += listed_declared_check(repo_dir, listed, commands)
     return commands
