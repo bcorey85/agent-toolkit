@@ -515,7 +515,7 @@ if (runMode) {
   report.push("");
 
   report.push(
-    "Still yours: write the one-line note for each jump-queue row from the diff, run hunk-notes with the rows in order, and report any disagreement with a tier.",
+    "Still yours: write the Phase 2 note for each jump-queue row, run hunk-notes with the rows in order, and report any disagreement with a tier.",
   );
   process.stdout.write(report.join("\n") + "\n");
   process.exit(0);
