@@ -4,6 +4,7 @@ import json
 import os
 import re
 import unittest
+from unittest import mock
 
 from hillclimb_reads_test_support import (
     CHANGED_LINE,
@@ -432,25 +433,32 @@ class HillclimbReadsCheckTests(HillclimbReadsCase):
 
     def test_counting_verdict_is_held_when_any_counted_print_was_held(self):
         module = load_script_module()
+        run_id, _ = self.start()
         body = "x" * 40
         body_hash = module.read_run_store.text_hash(body)
-        rows = module.read_run_store.index_rows(
-            [
-                {"kind": "print", "item": "t1", "page": 1, "hash": body_hash, "print_id": "p1"},
-                {"kind": "print", "item": "t1", "page": 1, "hash": body_hash, "print_id": "p2"},
-                {
-                    "kind": "quote",
-                    "item": "t1",
-                    "page": 1,
-                    "page_hash": body_hash,
-                    "offset": 0,
-                    "length": 40,
-                    "hash": body_hash,
-                },
-            ]
-        )
-        verdicts = {"p1": module.reader_compaction.NOT_LOOKED_UP, "p2": module.reader_compaction.HELD}
-        verdict = module.reader_compaction.counting_verdict(rows, "t1", 1, body, verdicts, frozenset())
+        p1, p2 = "a" * 16, "b" * 16
+        self.write(f"{OTHER}.jsonl", [result_row(f"=== run {run_id} · print {p2} ===")])
+        reads_file = self.run_dir(run_id) / "reads.jsonl"
+        log_rows = [
+            {"kind": "print", "item": "t1", "page": 1, "hash": body_hash, "print_id": p1, "session": None},
+            {"kind": "print", "item": "t1", "page": 1, "hash": body_hash, "print_id": p2, "session": OTHER},
+            {
+                "kind": "quote",
+                "item": "t1",
+                "page": 1,
+                "page_hash": body_hash,
+                "offset": 0,
+                "length": 40,
+                "hash": body_hash,
+            },
+        ]
+        reads_file.write_text("".join(json.dumps(row) + "\n" for row in log_rows), encoding="utf-8")
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            run = module.read_run_store.load_run(run_id)
+            log = module.reader_compaction.ReadLog(run)
+        self.assertEqual(log.verdicts[p1], module.reader_compaction.NOT_LOOKED_UP)
+        self.assertEqual(log.verdicts[p2], module.reader_compaction.HELD)
+        verdict = log.counting_verdict(log.evidence("t1", 1, body))
         self.assertEqual(verdict, module.reader_compaction.HELD)
 
     def test_pages_whose_reader_was_not_looked_up_count_read_with_one_note_line(self):

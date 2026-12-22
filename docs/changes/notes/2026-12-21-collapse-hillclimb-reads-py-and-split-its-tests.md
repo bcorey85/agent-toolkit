@@ -16,7 +16,7 @@ queue: "895"
 
 ## Change
 
-Consolidated four repeated read-log and compaction-verdict lookup sites into `reader_compaction.ReadLog`, unified run-item discovery and lookup in `run_rendering`, and moved moment semantic validation and save-result formatting into `reader_moments`. Split `tests/scripts/test_hillclimb_reads.py` into shared `hillclimb_reads_test_support.py` plus three behavior test files, keeping all 91 tests and assertions intact.
+Consolidated four repeated read-log and compaction-verdict lookup sites into `reader_compaction.ReadLog` (dropping unused `counting_verdict`), unified run-item discovery and lookup in `run_rendering`, and moved moment semantic validation and save-result formatting into `reader_moments`. Split `tests/scripts/test_hillclimb_reads.py` into shared `hillclimb_reads_test_support.py` plus three behavior test files, keeping all 91 tests and assertions intact.
 
 ## Evidence
 

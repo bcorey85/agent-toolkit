@@ -227,12 +227,6 @@ def verdict_for_prints(prints, verdicts):
     return found[0] if found else None
 
 
-def counting_verdict(rows, item, page, body, verdicts, not_held):
-    """The reader verdict for one page of an indexed log."""
-    evidence = read_run_store.page_evidence(rows, item, page, body, not_held)
-    return verdict_for_prints(evidence.counted_prints, verdicts)
-
-
 class ReadLog:
     """Indexed read-log rows and reader compaction verdicts for one run."""
 
