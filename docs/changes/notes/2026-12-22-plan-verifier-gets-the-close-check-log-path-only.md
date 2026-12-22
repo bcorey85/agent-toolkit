@@ -11,6 +11,7 @@ components: ["skill/code"]
 evidence: ["issue #951"]
 watches: []
 test: ""
+asked: "2026-12-22T16:59:16Z: the user approved starting the work on #951, two snags when closing a branch, together with #944"
 queue: "951"
 ---
 

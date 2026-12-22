@@ -25,6 +25,7 @@ PLAN_FORMAT_FILES = (
     "plan_format.py",
     "plan_sections.py",
     "plan_criteria.py",
+    "plan_file_names.py",
     "plan_owner.py",
     "script_core.py",
     "script_text.py",
