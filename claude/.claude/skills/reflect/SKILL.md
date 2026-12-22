@@ -45,7 +45,7 @@ The rows go through `python3 ~/.claude/scripts/telemetry/reflect_rows.py <verb>`
    EOF
    ```
 
-   `component` is what should have prevented the violation, as `<agent|skill|script|shared|rule|method>/<name>`; use `agent/coder` when none is clearer. Add `"finding_id"` only to reuse an open violation's id. `log` prints each violation's id, category and `file:line`.
+   `section` is the nearest heading above the quoted sentence. `component` is what should have prevented the violation, as `<agent|skill|script|shared|rule|method>/<name>`; use `agent/coder` when none is clearer. Add `"finding_id"` only to reuse an open violation's id. `log` prints each violation's id, category and `file:line`.
 
 6. **Report.** Order findings by cost to the reader, highest first. Each finding has:
    - its id
