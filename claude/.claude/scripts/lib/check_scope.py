@@ -545,6 +545,11 @@ def is_readable(command):
     return simple_command_words(command) is not None
 
 
+def runs_cargo(command):
+    # True when a step of the command runs cargo once its wrappers are peeled.
+    return any(os.path.basename(words[0]) == "cargo" for words in step_words_after_wrappers(command))
+
+
 def runs_cargo_clippy(command):
     # True when a step of the command runs `cargo clippy` once its wrappers are peeled: `cd crate && cargo clippy`,
     # `nice -n 19 cargo +nightly clippy`. A quoted "cargo clippy" is one word of another command, so it is no run.
