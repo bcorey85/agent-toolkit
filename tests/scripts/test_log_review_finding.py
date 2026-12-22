@@ -156,6 +156,37 @@ class ReviewSnapshotTest(LoggerRepoCase):
         self.assertEqual(self.snapshot_refs(), [f"refs/review-snapshots/{run_row['run_id']}"])
 
 
+REFLECT_RUN_ARGS = ["kind=run", "gate=reflect", "run_id=run-1", "n_findings=1"]
+REFLECT_FINDING_ARGS = [
+    "kind=finding",
+    "gate=reflect",
+    "run_id=run-1",
+    "category=naming",
+    "component=agent/coder",
+    "file=kept.txt",
+    "line=1",
+    "outcome=open",
+]
+
+
+class ReflectRowTest(LoggerRepoCase):
+    def refs_and_objects(self):
+        refs = self.git("for-each-ref")
+        objects = self.git("cat-file", "--batch-all-objects", "--batch-check")
+        return refs, objects
+
+    def test_reflect_rows_on_a_dirty_tree_have_their_own_kinds_and_add_no_ref_or_git_object(self):
+        self.make_dirty()
+        before = self.refs_and_objects()
+        self.log(REFLECT_RUN_ARGS)
+        self.log(REFLECT_FINDING_ARGS)
+
+        self.assertEqual(self.refs_and_objects(), before)
+        rows = row_files.file_rows(self.row_env, "REVIEW_FINDINGS_FILE")
+        stored_kinds = [(row["kind"], row["schema_version"]) for row in rows]
+        self.assertEqual(stored_kinds, [("reflect-run", 1), ("reflect-finding", 1)])
+
+
 LOG_REVIEW_METRICS = LOG_REVIEW_FINDING.parent / "log-review-metrics"
 METRICS_ARGS = ["iter=1", "result=PASS"]
 
