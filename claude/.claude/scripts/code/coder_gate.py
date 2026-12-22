@@ -5,7 +5,8 @@
                                   and the variables each one runs with. The gate covers any coder.
   coder_gate.py set [--env NAME=value]... --phase
                                   store no command: each hand-back derives them (gate_commands.changed_gate_commands)
-                                  from the diff against the base in the run folder's phase.json.
+                                  from the diff against the base in the run folder's phase.json, after the targeted
+                                  check's pre-commit step (or its fallback) on the changed files.
   coder_gate.py summary           print each coder's last gate result
   coder_gate.py clear             print each coder's last gate result, then delete the gate
   coder_gate.py finish            run from the repo root right after the coder returns. No gate: prints "none set".
@@ -78,6 +79,7 @@ recorded."""
 import json
 import os
 import pathlib
+import re
 import sys
 import time
 
@@ -120,6 +122,7 @@ from coder_gate_commands import (
 from coder_gate_outcomes import (
     NARROWED_DENIAL_OPENING,
     RESULT_FAILED,
+    SetupFault,
     SortedFailures,
     command_lists_text,
     command_outcomes,
@@ -142,6 +145,12 @@ USAGE = (
 # `set --phase`, and the gate key that says the commands are derived at each run.
 PHASE_FLAG = "--phase"
 DERIVED_KEY = "derivedFromPhase"
+# The key of a derived run that lists the files of the fallback format check.
+FALLBACK_PATHS_KEY = "formatFallbackPaths"
+# The key of a derived run that names the pre-commit command, unset when the phase changed its config.
+FORMAT_COMMAND_KEY = "formatCommand"
+# What pre-commit prints when it breaks itself, as apart from a hook that fails.
+PRE_COMMIT_BROKE = re.compile(r"^(?:An unexpected error|An error) has occurred:", re.MULTILINE)
 MAX_DENIES = 3
 MAX_GATE_AGE_SECONDS = gate_env.MAX_GATE_AGE_SECONDS
 COMMAND_TIMEOUT_SECONDS = 1200
@@ -433,7 +442,53 @@ def _derived_gate(gate):
         )
     environment = gate_env.repo_check_env(repo_root, plan, overrides=gate.get("env", {}))
     derived = gate_commands.changed_gate_commands(pathlib.Path(repo_root), base, plan, phase, environment)
-    return {**gate, "commands": derived.commands}, derived.notes(derived.commands)
+    run_gate = _with_format_step(gate, derived.commands, base, environment)
+    return run_gate, derived.notes(derived.commands)
+
+
+def _with_format_step(gate, commands, base, environment):
+    # The phase check's pre-commit step, so a format fault reaches the coder that is still running. It goes first:
+    # the tests then run on the files as the hooks leave them.
+    sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent / "review"))
+    import full_check_targeted  # not at the top: the Bash hook loads this module on every call
+
+    step = full_check_targeted.pre_commit_plan(pathlib.Path(gate["repoRoot"]), base, environment)
+    if step is None:
+        return {**gate, "commands": commands}
+    if step.command is None:
+        return {**gate, "commands": commands, FALLBACK_PATHS_KEY: step.hook_paths}
+
+    run_gate = {**gate, "commands": [step.command, *commands]}
+    changed = script_utils.changed_files(pathlib.Path(gate["repoRoot"]), base, with_deleted=True)
+    # A change to the config can be what breaks pre-commit, and that one the coder can fix.
+    if full_check_targeted.pre_commit_format.PRE_COMMIT_CONFIG not in changed:
+        run_gate[FORMAT_COMMAND_KEY] = step.command
+    return run_gate
+
+
+def _with_broken_format_step_as_setup_fault(gate, sorted_failures):
+    # pre-commit breaking on its own (a hook install with no network) is nothing the coder can fix.
+    format_command = gate.get(FORMAT_COMMAND_KEY)
+    real_failures = []
+    setup_faults = list(sorted_failures.setup_faults)
+    for command, outcome, output in sorted_failures.real_failures:
+        if command == format_command and PRE_COMMIT_BROKE.search(output):
+            setup_faults.append(SetupFault(command, int(outcome.removeprefix("exit ")), output))
+        else:
+            real_failures.append(GateFailure(command, outcome, output))
+    return SortedFailures(real_failures, setup_faults, sorted_failures.command_errors)
+
+
+def _format_fallback_failures(gate):
+    # The phase check's read-only lint and format check, for a repo whose pre-commit cannot run.
+    paths = gate.get(FALLBACK_PATHS_KEY)
+    if not paths:
+        return []
+
+    import format_files  # not at the top: the Bash hook loads this module on every call
+
+    problems = format_files.pre_commit_fallback_problems(gate["repoRoot"], paths)
+    return [GateFailure(command, "exit 1", output) for command, output in problems]
 
 
 def _run_and_record(context, command, command_timeout, restored):
@@ -625,10 +680,16 @@ def _narrowed_result(gate, still_failing):
 
 
 def _full_result(gate, budget_seconds, restored):
+    clock = time.monotonic()
+    format_failures = _format_fallback_failures(gate)
+    if budget_seconds is not None:
+        budget_seconds -= time.monotonic() - clock
+
     (failures, skipped, timed_out, not_started), deleted = run_commands_restoring(gate, budget_seconds)
     restored.extend(deleted)
 
-    sorted_failures = sort_failures(failures, gate["repoRoot"])
+    sorted_failures = sort_failures([*format_failures, *failures], gate["repoRoot"])
+    sorted_failures = _with_broken_format_step_as_setup_fault(gate, sorted_failures)
     real_failures, setup_faults, command_errors = sorted_failures
     commands = command_outcomes(sorted_failures, timed_out, skipped, not_started)
     outcome = gate_outcome(real_failures, command_errors, setup_faults, timed_out, not_started)

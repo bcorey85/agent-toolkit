@@ -40,6 +40,7 @@ SUMMARY_LINES = (
     re.compile(r"^FAIL\t\S+.*$", re.MULTILINE),
 )
 # unittest and Django: `Ran N tests in Xs`, then `OK` or `FAILED (...)` on a later line.
+UNITTEST_TEST_LINE = re.compile(r"^(?P<name>test\w*) \((?P<owner>[\w.]+)\)", re.MULTILINE)
 UNITTEST_SUMMARY = re.compile(r"^(Ran ([1-9]\d*) tests? in [\d.]+s)\s*\n+\s*(OK\b[^\n]*|FAILED\b[^\n]*)", re.MULTILINE)
 # A command substitution `$(...)` or backticks: its runner's output goes into the outer command, not into its report.
 SUBSTITUTION = re.compile(r"\$\([^)]*\)|`[^`]*`")
@@ -66,6 +67,18 @@ def pytest_broken_count(plain):
         return None
     counts = PYTEST_BROKEN_COUNT.findall(summaries[0])
     return sum(int(count) for count in counts)
+
+
+def unittest_test_id(name, owner):
+    """The dotted id of the test `name (owner)`; Python before 3.11 leaves the method out of the owner."""
+    return owner if owner.endswith(f".{name}") else f"{owner}.{name}"
+
+
+def ran_test_ids(output):
+    """The ids of the tests a unittest or Django run at verbosity 2 names. A test with a docstring prints its result
+    on the next line, so only the name line is read."""
+    plain = strip_ansi(output)
+    return {unittest_test_id(found["name"], found["owner"]) for found in UNITTEST_TEST_LINE.finditer(plain)}
 
 
 def passed_test_count(output):
