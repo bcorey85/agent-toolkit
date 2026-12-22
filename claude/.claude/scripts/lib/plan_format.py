@@ -185,10 +185,12 @@ from plan_sections import (
     phase_spans,
     phase_status_entries,
     phase_status_rows,
+    phase_verification_rows,
     plain_verification_item_warnings,
     required_structure,
     runs_no_command,
     verification_commands,
+    verification_item,
     verification_list_items,
 )
 
@@ -692,6 +694,7 @@ __all__ = [
     "phase_spans",
     "phase_status_entries",
     "phase_status_rows",
+    "phase_verification_rows",
     "plain_verification_item_warnings",
     "plan_author_criteria_missing",
     "plan_criteria_owner",
@@ -709,5 +712,6 @@ __all__ = [
     "top_level_items",
     "unread_criterion_tokens",
     "verification_commands",
+    "verification_item",
     "verification_list_items",
 ]

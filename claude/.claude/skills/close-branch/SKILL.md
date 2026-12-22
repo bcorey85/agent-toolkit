@@ -135,7 +135,7 @@ Write the recap below to `<run folder>/close-recap.md` (`git rev-parse --path-fo
 <Report material changes to test expectations and why, separately from review or verification gaps. Omit if none.>
 
 ### Change map                    (from git diff --stat)
-### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; the loop's rounds, check and criteria result; credit recorded/not recorded; deferred close-pass rows)
+### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; the loop's rounds, check, close run with each answered command, and criteria result; credit recorded/not recorded; deferred close-pass rows)
 ### Helper search                 (the loop’s combined HELPER TRIAL: line, if any; not findings)
 ### Criteria changes              (each sign-off line rg printed: the AC, what changed, who signed, when)
 ### Concentration                 (paste concentration.py's Concentration gate: and Diff split: lines verbatim, including any TRIGGERED or OVERSIZED: verdict)
@@ -159,7 +159,7 @@ For an interactive `/code` Close pass, return here with the recap and Step 7 inp
 
 For an autonomous tick, first read and keep the ADR decision with `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <plan>`. Stop on refusal. Write only evidence and tick marks in the selected plan before deletion. In a `/code` Close pass, return the recap, Step 7 inputs, pre-tick ADR decision and recorded credit to the caller for its existing evidence and tick step. The caller continues below only after the tick succeeds.
 
-From the same branch checkout, before drafting or deleting, run `python3 ~/.claude/scripts/lib/close_state.py prepare-cleanup . --reviewed-tree <reviewed_tree>` with `--plan <absolute plan file>` and `--task-dir <absolute task folder>` when resolved in Step 1. If Step 1 used `--no-task` and no task was added, pass it again. After an autonomous tick, add `--after-tick --reviewed-adr <pre-tick yes|no>`. The guard permits differences only in the selected plan file and refuses a changed ADR decision. Use only the returned `task_dir`; stop on refusal. Commit any reviewed changes and approved cleanup, without adding unrelated changes.
+From the same branch checkout, before drafting or deleting, run `python3 ~/.claude/scripts/lib/close_state.py prepare-cleanup . --reviewed-tree <reviewed_tree>` with `--plan <absolute plan file>` and `--task-dir <absolute task folder>` when resolved in Step 1. If Step 1 used `--no-task` and no task was added, pass it again. After an autonomous tick, add `--after-tick --reviewed-adr <pre-tick yes|no>`. The guard permits differences only in the selected plan file and refuses a changed ADR decision. It also refuses while a plan test command lacks a close-run result on this tree; run the loop's Step 7 close run. Use only the returned `task_dir`; stop on refusal. Commit any reviewed changes and approved cleanup, without adding unrelated changes.
 
 - `adr: yes`: run `/adr close <task_dir>` (omit the path only when `task_dir` is null). Give it the selected plan, reviewed branch base and ticket source. Commit the checked ADR and any guarded deletion.
 - `adr: no`: with a returned folder run `python3 ~/.claude/skills/adr/scripts/adr_flow.py cleanup-close --task-dir <task_dir>`, then commit the deletion if tracked. Without a folder, skip deletion.

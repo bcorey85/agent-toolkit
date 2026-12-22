@@ -1,0 +1,235 @@
+"""Which test commands a plan owes at the close, the stored result of each, and whether it counts.
+
+review/close_commands.py writes the rows of `full-check/close-commands.jsonl` in the git dir. The credit guard
+(review/loop_credit.py), the done guard (lib/close_state.py) and tools/criteria_dry_run.py read them here. Rows never
+expire. A row counts for a tree that differs from its own only in paths that never move review credit, or in the plan
+file. A store or plan that cannot be read is a problem, never a pass."""
+
+import json
+import pathlib
+import time
+from typing import NamedTuple
+
+import check_scope
+import ci_run
+import coder_gate_commands
+import full_check_receipt
+import local_check
+import memory_cap_scope
+import notes_paths
+import plan_format
+import review_credit
+import script_utils
+import worktree_snapshot
+
+STORE_GIT_PATH = "full-check/close-commands.jsonl"
+
+PASSED = "passed"
+FAILED_AS_BASE = "failed as on the base"
+SETTLED = "settled by rerun"
+# The branch run finished and its comparison with the base has not.
+UNJUDGED = "not yet compared"
+FAILED = "failed"
+NOT_COMPARABLE = "not comparable"
+CANNOT_RUN = "cannot run here"
+ANSWERED = "answered by a person"
+MISSING = "no result"
+GREEN = (PASSED, FAILED_AS_BASE, SETTLED)
+SATISFIED = (*GREEN, ANSWERED)
+ANSWERABLE = (NOT_COMPARABLE, CANNOT_RUN)
+
+RESULT_ROW = "result"
+ANSWER_ROW = "answer"
+
+
+class PlanCommands(NamedTuple):
+    """`owed` commands must have a result. `moved` commands and `ci_verified` items are named as not owed. `blocked`
+    holds one line per item whose command cannot be read or whose named test file is gone."""
+
+    owed: list
+    moved: list
+    ci_verified: list
+    blocked: list
+
+
+class Status(NamedTuple):
+    verdict: str
+    reason: str = ""
+    row: dict | None = None
+
+
+def is_owed(command, repo):
+    return check_scope.runs_tests(command) or memory_cap_scope.whole_verification_command(command, str(repo))
+
+
+def _missing_targets(command, repo):
+    folder = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
+    paths = [target.split(check_scope.NODE_SEPARATOR, 1)[0] for target in check_scope.named_test_targets(command)]
+    return [path for path in paths if "/" in path and "*" not in path and not (folder / path).exists()]
+
+
+def _item_rows(lines, plan_name):
+    """(phase id or None, is a closing phase, item line) of every item to read."""
+    spans, _ = plan_format.phase_spans(lines)
+    if not spans:
+        return [(None, False, line) for _, line in plan_format.automated_verification_rows(lines, plan_name)]
+
+    rows = []
+    for phase_id, section in spans:
+        closing = bool(plan_format.closing_skill(section["title"]))
+        found = plan_format.phase_verification_rows(lines, section, closing, plan_name, phase_id)
+        rows.extend((phase_id, closing, line) for _, line in found)
+    return rows
+
+
+def plan_commands(repo, plan):
+    """The PlanCommands of the plan file `plan`, or an empty one for no plan."""
+    found = PlanCommands([], [], [], [])
+    if plan is None:
+        return found
+
+    text = pathlib.Path(plan).read_text()
+    moved_ids = {entry["number"] for entry in plan_format.moved_phases(text, str(plan))}
+    for phase_id, closing, line in _item_rows(text.splitlines(), str(plan)):
+        if plan_format.deferred_verification_tag(line) == "CI-verified":
+            found.ci_verified.append(plan_format.automated_item_text(line))
+        if plan_format.runs_no_command(line):
+            continue
+        command, problem = plan_format.verification_item(line, repo)
+        if command is None:
+            if _must_be_readable(line, closing):
+                found.blocked.append(f"cannot read the command of `{line.strip()}`: {problem}")
+            continue
+        if not is_owed(command, repo):
+            continue
+        if phase_id in moved_ids:
+            found.moved.append(command)
+        elif command not in found.owed:
+            _add_owed(found, command, repo)
+    return found
+
+
+def _must_be_readable(line, closing):
+    # A closing phase also lists checks in prose; only one that names a test command must be readable.
+    spans = script_utils.backticked_spans(line)
+    return not closing or any(check_scope.runs_tests(span) for span in spans)
+
+
+def _add_owed(found, command, repo):
+    gone = _missing_targets(command, repo)
+    if gone:
+        found.blocked.append(f"`{command}` names a test file that is gone: {', '.join(gone)}")
+    found.owed.append(command)
+
+
+def close_store_path(repo):
+    return script_utils.required_git_path(repo, STORE_GIT_PATH)
+
+
+def close_rows(repo):
+    path = close_store_path(repo)
+    if not path.exists():
+        return []
+
+    rows = []
+    for number, line in enumerate(path.read_text().splitlines(), 1):
+        try:
+            row = json.loads(line)
+            row["kind"], row["command"], row["tree"], row["head"]
+        except (json.JSONDecodeError, KeyError, TypeError) as error:
+            raise ValueError(f"{path}:{number}: not a close command row: {error!r}") from error
+        rows.append(row)
+    return rows
+
+
+def append_close_row(repo, kind, command, tree, **fields):
+    head = full_check_receipt.current_head(repo)
+    row = {"kind": kind, "command": command, "tree": tree, "head": head, "at": time.time(), **fields}
+    path = close_store_path(repo)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    script_utils.append_jsonl(path, row)
+    return row
+
+
+def _same_work(repo, saved_tree, tree, plan):
+    if saved_tree == tree:
+        return True
+    changed = script_utils.diff_paths(repo, saved_tree, tree)
+    if changed is None:
+        return False
+
+    notes_entries = notes_paths.reported_notes_list(repo, "close commands")
+    plan_file = pathlib.Path(plan).resolve() if plan else None
+    return not any(
+        review_credit.counts_for_credit(path, notes_entries) and (pathlib.Path(repo) / path).resolve() != plan_file
+        for path in changed
+    )
+
+
+def _met_by_full_check(repo, command):
+    """How the repo's full check already proves this command now, or "" when it does not."""
+    declared = local_check.declared_quality_check(repo)
+    if declared is None or declared.command != command:
+        return ""
+
+    problem, finished = full_check_receipt.latest_receipt(repo)
+    if not problem and finished.get("result") == PASSED:
+        return "the full-check receipt on this tree"
+    if not ci_run.head_tree_runs_reason(repo):
+        return "green CI on this HEAD"
+    return ""
+
+
+def command_status(repo, plan, command, tree):
+    """The Status of one command on `tree`."""
+    head = full_check_receipt.current_head(repo)
+    result = None
+    answer = None
+    for row in close_rows(repo):
+        if row["command"] != command or not _same_work(repo, row["tree"], tree, plan):
+            continue
+        if row["kind"] == RESULT_ROW:
+            result = row
+        elif row["head"] == head:
+            answer = row
+
+    if result and result["verdict"] in GREEN:
+        return Status(result["verdict"], result.get("reason", ""), result)
+    if answer and (result is None or result["verdict"] in ANSWERABLE):
+        return Status(ANSWERED, f"{answer['by']}: {answer['reason']}", answer)
+    proof = _met_by_full_check(repo, command)
+    if proof:
+        return Status(PASSED, proof, result)
+    if result:
+        return Status(result["verdict"], result.get("reason", ""), result)
+    return Status(MISSING)
+
+
+def status_line(command, status):
+    reason = f" ({status.reason})" if status.reason else ""
+    return f"{status.verdict}: `{command}`{reason}"
+
+
+def work_tree_id(repo):
+    tree = worktree_snapshot.work_tree_tree(repo)
+    if not tree:
+        raise ValueError(f"{repo}: the work tree cannot be fingerprinted")
+    return tree
+
+
+def problem(repo, plan):
+    """ "" when every command the plan owes has a result that counts on the current tree, else one line each."""
+    try:
+        commands = plan_commands(repo, plan)
+        lines = list(commands.blocked)
+        if commands.owed:
+            tree = work_tree_id(repo)
+            for command in commands.owed:
+                status = command_status(repo, plan, command, tree)
+                if status.verdict not in SATISFIED:
+                    lines.append(status_line(command, status))
+    except (plan_format.PlanFormatError, worktree_snapshot.WorkTreeTreeError, OSError, ValueError) as error:
+        return f"the close run cannot be checked: {error}"
+    if not lines:
+        return ""
+    return "the close run does not cover every plan test command (review/close_commands.py run):\n" + "\n".join(lines)

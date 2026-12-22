@@ -20,14 +20,18 @@ import os
 import pathlib
 import shlex
 import sys
+import types
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib")]
 import ci_run
+import close_proof
+import close_state
 import full_check_receipt
 import review_core
 import review_credit
 import review_row_vocab
 import round_cap_coverage
+import script_utils
 import verifier_rows
 
 CREDITED_REASONS = (
@@ -42,7 +46,7 @@ NO_WRITE_TEXT = "no credit was recorded: no default base ref, or the tree could 
 SCRIPT_PATH = str(pathlib.Path(__file__).resolve())
 
 
-def record_args(repo, base_ref, reason, criteria_run=False, review=None):
+def record_args(repo, base_ref, reason, criteria_run=False, review=None, plan=None, no_plan=False):
     """Argument list for `loop_credit.py record`, with separate reviewer arguments."""
     argv = ["record", str(repo), "--base", base_ref or "<base>", "--reason", reason]
     if review:
@@ -50,12 +54,17 @@ def record_args(repo, base_ref, reason, criteria_run=False, review=None):
         argv += ["--scope", review["scope"], "--reviewers", *reviewers]
     if criteria_run:
         argv.append("--criteria-run")
+    if plan:
+        argv += ["--plan", str(plan)]
+    if no_plan:
+        argv.append("--no-plan")
     return argv
 
 
-def record_command(repo, base_ref, reason, criteria_run=False, review=None):
+def record_command(repo, base_ref, reason, criteria_run=False, review=None, plan=None, no_plan=False):
     """Shell-safe `loop_credit.py record` command for handoffs and post-CI retries."""
-    return shlex.join(["python3", SCRIPT_PATH, *record_args(repo, base_ref, reason, criteria_run, review)])
+    argv = record_args(repo, base_ref, reason, criteria_run, review, plan, no_plan)
+    return shlex.join(["python3", SCRIPT_PATH, *argv])
 
 
 def ci_deferral_problem(repo):
@@ -101,18 +110,39 @@ def reason_refusal(repo, reason, criteria_run=False, base_ref=None, review=None)
     return None
 
 
-def record_credit(repo, base_ref, reason, by, criteria_run=False, review=None):
+def close_run_problem(repo, plan, no_plan):
+    """ "" when the branch's plan owes no test command without a result on this tree, else why. With no `plan` named,
+    the plan close_state.py resolves for the branch; `no_plan` is refused when it resolves one."""
+    root = script_utils.repo_root(repo)
+    if root is None:
+        return ""
+    root = pathlib.Path(root).resolve()
+    args = types.SimpleNamespace(plan=plan, task_dir=None, no_task=no_plan)
+    if plan:
+        args.task_dir = str((root / plan).parent)
+    try:
+        sources = close_state.close_sources(root, args)
+    except (close_state.CloseError, OSError, ValueError) as error:
+        return f"the branch's plan cannot be resolved: {error}"
+    return close_proof.problem(root, sources["plan"])
+
+
+def record_credit(repo, base_ref, reason, by, criteria_run=False, review=None, plan=None, no_plan=False):
     """'recorded', or why no credit was recorded."""
     refusal = reason_refusal(repo, reason, criteria_run, base_ref, review)
     if refusal:
         return refusal
-    return write_verified_credit(repo, base_ref, by, criteria_run, review)
+    return write_verified_credit(repo, base_ref, by, criteria_run, review, plan, no_plan)
 
 
-def write_verified_credit(repo, base_ref, by, criteria_run, review):
+def write_verified_credit(repo, base_ref, by, criteria_run, review, plan=None, no_plan=False):
     """Check the verifier record even when a base failure or round cap covered the suite."""
     if criteria_run:
         refusal = verifier_rows.credit_problem(repo)
+        if refusal:
+            return refusal
+    if review and review["scope"] == review_row_vocab.SCOPE_BRANCH_EXIT:
+        refusal = close_run_problem(repo, plan, no_plan)
         if refusal:
             return refusal
     written = review_credit.write_credit(repo, base_ref=base_ref, by=by, target=None, review=review)
@@ -143,6 +173,9 @@ def main(argv=None):
             "smell-reviewer",
         ),
     )
+    named = rec.add_mutually_exclusive_group()
+    named.add_argument("--plan")
+    named.add_argument("--no-plan", action="store_true")
     args = parser.parse_args(argv)
     if bool(args.scope) != bool(args.reviewers):
         parser.error("--scope and --reviewers go together")
@@ -153,8 +186,9 @@ def main(argv=None):
             parser.error("none cannot accompany reviewer names")
         review = {"scope": args.scope, "reviewers": sorted(roles - {"none"})}
     by = os.environ.get("CLAUDE_CODE_SESSION_ID") or "review-loop"
-    credit = record_credit(args.repo, args.base, args.reason, by, args.criteria_run, review)
-    command = record_command(args.repo, args.base, args.reason, args.criteria_run, review)
+    named_plan = (args.plan, args.no_plan)
+    credit = record_credit(args.repo, args.base, args.reason, by, args.criteria_run, review, *named_plan)
+    command = record_command(args.repo, args.base, args.reason, args.criteria_run, review, *named_plan)
     print(json.dumps({"credit": credit, "credit_command": command}))
     return 0 if credit == CREDIT_RECORDED else 1
 

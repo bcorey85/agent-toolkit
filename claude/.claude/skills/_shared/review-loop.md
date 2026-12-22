@@ -342,6 +342,12 @@ revalidates the matching failure. On any other nonzero exit or an unverified res
 retry in a fix round. A resume uses the result on the unchanged tree. Continue to Step 8 or credit after a pass or
 declared CI deferral; the credit command verifies any required CI.
 
+Then, also after a `pre-existing failure:` line, run the close run: `python3
+~/.claude/scripts/review/close_commands.py run '<repo>' --plan <plan> --base <base>` (`--no-plan` without a plan). On
+exit 4 repeat the same call. Exit 1 or 3 is `failed_check`. A command that is `cannot run here` or `not comparable`
+goes to the user with its reason; record the reply with `close_commands.py answer '<repo>' --plan <plan> --command
+<text> --reason <text> --by <who>`, then repeat `run`. Name each answered command in the result.
+
 ## Step 8 (close check with criteria): plan-verifier
 
 After the close check, dispatch ONE `plan-verifier` with this prompt:
@@ -358,7 +364,7 @@ close check: <result, command and path to close-check.log>
 ticket labels: <Ticket #n per ticket criterion, ACn instead when the ticket lacks a criteria section; omit without a ticket>
 criteria file ids: <each remaining id in acceptance-criteria.md>; one row per label or id, starting `item` with it
 run rules:
-- Beyond the plan's scoped verification, run only the file of a covering test the plan's commands do not run.
+- Run no plan test command: cite the close run's verdict on its `CHECK` line. Beyond the plan's other verification, run only the file of a covering test the plan's commands do not run.
 - Outside the plan's own commands, never run a test or command that snapshots, edits, creates or deletes files outside this checkout (the home config folders, sibling repos). A tool reading its own config (git, npm) is fine. A covering test file this forbids is not run: its AC can still be covered by reading the test; note that it was not run. A Manual Verification item whose command does this is human-only: do not run it.
 - Run every command in the foreground and read its output from the call. Start no background run, and leave no process running when you report. A Manual Verification item that needs a process left running (a server, a watcher) is human-only: do not start it.
 - Delete, move or kill nothing. Create no file yourself: your only write is a Manual Verification checkbox line, and command output you redirect to a file, which goes only under <run folder>. Test runs keep the default TMPDIR: never set TMPDIR.
@@ -421,7 +427,7 @@ A failed or empty snapshot is a blocker; do not resnapshot after handing back.
 After a successful close check, if the loop ends `action: done` with no blocker and no open finding, run `python3
 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --reason <reason> --scope <scope> --reviewers <names>`.
 Pass the reviewer names sent across all rounds from `<state>` as separate arguments (one per role, unquoted),
-or `none` if no reviewer ran. Add `--criteria-run` in `branch-exit` scope with criteria. It checks the full-check receipt and CI for the final tree and records the credit.
+or `none` if no reviewer ran. With a plan add `--plan <plan>`. Add `--criteria-run` in `branch-exit` scope with criteria. It checks the full-check receipt and CI for the final tree and records the credit.
 `credit` and `credit_command` are the values it prints (never hand-assemble `credit_command`). A credit refusal alone does not make a clean close loop fail; leave its explanation in the credit field, not in user-facing next steps. On a clean ending outside close, report `credit: reserved for
 /close-branch`; on a blocked ending, give the reason the loop stopped.
 
