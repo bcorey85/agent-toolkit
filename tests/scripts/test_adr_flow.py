@@ -9,6 +9,7 @@ import time
 import unittest
 
 import toolkit_paths
+from toolkit_paths import PLAN_FORMAT_LIB_MODULES
 
 CLAUDE_DIR = toolkit_paths.CLAUDE_DIR
 SCRIPT = pathlib.Path(os.environ.get("ADR_FLOW_PATH") or CLAUDE_DIR / "skills" / "adr" / "scripts" / "adr_flow.py")
@@ -21,21 +22,6 @@ RESOLVE_SCRIPT = pathlib.Path(
 TEMPLATE = pathlib.Path(os.environ.get("ADR_TEMPLATE") or CLAUDE_DIR / "skills" / "adr" / "adr-template.md")
 # adr_flow reads the ticket-key grammar from plan_format, which imports these.
 LIB_DIR = SCRIPT_UTILS.parent
-PLAN_FORMAT_FILES = (
-    "plan_format.py",
-    "plan_sections.py",
-    "plan_criteria.py",
-    "plan_file_names.py",
-    "plan_owner.py",
-    "script_core.py",
-    "script_text.py",
-    "script_state_io.py",
-    "source_text.py",
-    "ask_outcome_words.py",
-    "message_text.py",
-    "session_registry.py",
-    "process_group.py",
-)
 PLANS = "docs/plans"
 DECISIONS = "docs/decisions"
 
@@ -46,7 +32,7 @@ def install_into_home(home):
     for source, target in (
         (SCRIPT, installed),
         (SCRIPT_UTILS, home / ".claude" / "scripts" / "lib" / "script_utils.py"),
-        *[(LIB_DIR / name, home / ".claude" / "scripts" / "lib" / name) for name in PLAN_FORMAT_FILES],
+        *[(LIB_DIR / name, home / ".claude" / "scripts" / "lib" / name) for name in PLAN_FORMAT_LIB_MODULES],
         (RESOLVE_SCRIPT, home / ".claude" / "scripts" / "tools" / "resolve-task-dir.sh"),
         (TEMPLATE, home / ".claude" / "skills" / "adr" / "adr-template.md"),
     ):

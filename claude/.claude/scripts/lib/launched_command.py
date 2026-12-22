@@ -39,8 +39,6 @@ from launcher_options import (  # noqa: F401  (re-exported: callers import these
 
 GROUP_WORDS = {"{", "!", "if", "then", "elif", "else", "while", "until", "do"}
 SHELL_INTERPRETERS = {"sh", "bash", "zsh", "dash", "ksh"}
-# Programs a package script starts a runner through.
-SCRIPT_STARTERS = {"node", "cross-env"}
 # Other programs that run their arguments as commands, locally or on another host.
 ARGUMENT_RUNNER_PROGRAMS = ("eval", "su", "script", "ssh")
 # A command text that names one of these as a word may run code the parser does not read: a shell's `-c` text, an
@@ -251,16 +249,6 @@ def interpreter_family(word):
         if re.fullmatch(rules["name"], program, re.I):
             return family
     return None
-
-
-def command_after_script_starters(words, starters=SCRIPT_STARTERS, *, drop_flags=True):
-    """The words after each leading `starters` program and its NAME=value words, and with drop_flags after its flags."""
-    while words and os.path.basename(words[0]) in starters:
-        words = command_words.without_assignments(words[1:])
-        if drop_flags:
-            program_index = command_words.skip_options(words, 0, set())
-            words = words[program_index:]
-    return words
 
 
 def command_after_wrappers(words, peel_containers=True):

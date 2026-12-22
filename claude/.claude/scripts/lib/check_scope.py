@@ -8,15 +8,12 @@ whole test suite, lint or build, a targeted run, or none (command_check_scope). 
 RUNNER_VALUE_FLAGS reads none, not whole. A make target or a docker exec or run call is judged by the commands it
 runs (make is read from the Makefile text; a NAME=value argument, a missing Makefile or a missing target makes the
 scope "unresolved", which the coder gate refuses; make -n, -q, -t or -h runs no
-recipe line except one marked `+` or one that names `$(MAKE)`, which is not judged). A scan given `extra_whole` also
-reads the package.json script a package manager step runs (the body of a shell script file is never read). Runner
-wrappers (poetry,
+recipe line except one marked `+` or one that names `$(MAKE)`, which is not judged). Runner wrappers (poetry,
 pdm, pipenv or uv run, env, timeout and the like) are peeled first, so the command they run is the one judged."""
 
 import os
 import pathlib
 import shlex
-import sys
 from collections import namedtuple
 
 import bash_ast
@@ -311,9 +308,8 @@ def runs_only_ignored_tests(cargo_words):
 
 class CheckScan:
     # What a command line runs: the widest scope found, and the make recipe commands that run a whole suite.
-    # extra_whole(words, cwd, from_script) widens "whole"; with it, package.json scripts are read too.
-    def __init__(self, extra_whole=None):
-        self.extra_whole = extra_whole
+    def __init__(self, judge=None):
+        self.judge = judge
         self.scope = "none"
         self.whole_recipes = []
         self.visited_depths = {}
@@ -440,62 +436,13 @@ def scan_words(simple_command, scan, assigned_names):
         scan_make(simple_command._replace(words=words), scan)
         return
 
-    cwd, from_script = simple_command.cwd, simple_command.from_script
-    if scan.extra_whole:
-        followed = scan_package_script(simple_command._replace(words=words), scan)
-        # The script's own commands say what it runs; its name (`npm run lint`) says nothing here.
-        if followed and from_script:
-            return
-
-    if scan.extra_whole and scan.extra_whole(words, cwd, from_script):
-        scope = "whole"
-    elif from_script:
-        # Inside a package script only a test run is whole: a bare `tsc` or `eslint .` there still runs.
-        scope = "none"
+    if scan.judge:
+        scope = scan.judge(simple_command._replace(words=words), scan)
     else:
-        scope = direct_check_scope(words, cwd)
+        scope = direct_check_scope(words, simple_command.cwd)
     scan.note(scope)
     if scope == "whole" and simple_command.recipe:
         scan.whole_recipes.append((*simple_command.recipe, simple_command.written_command))
-
-
-def scan_package_script(simple_command, scan):
-    # True when the step runs a package.json script, whose commands are then scanned in the package's folder.
-    # Loaded here: the hooks must start fast.
-    from package_scripts import command_call, read_script, read_selected_scripts
-
-    flag_folder, bare_words = package_command_folder(simple_command.words)
-    call, selected = command_call(bare_words)
-    if call is None:
-        return False
-
-    folder = pathlib.Path(simple_command.cwd) / (flag_folder or "")
-    try:
-        # Every workspace the selector could pick is scanned; the step is then still read as written.
-        if selected:
-            for script in read_selected_scripts(folder, call):
-                scan_script(simple_command, call, script, scan)
-        script = read_script(folder / (call.folder or ""), call)
-    except (OSError, ValueError) as error:
-        step = simple_command.written_command
-        print(f"check_scope: cannot read the package script of `{step}`: {error}", file=sys.stderr)
-        scan.note("unresolved")
-        return True
-    if script is None:
-        return False
-
-    scan_script(simple_command, call, script, scan)
-    return True
-
-
-def scan_script(simple_command, call, script, scan):
-    depth = simple_command.depth + 1
-    visit_key = ("package script", script.folder, call)
-    if not scan.enter(visit_key, depth):
-        return
-
-    for command in script.commands:
-        scan_command(command, script.folder, scan, depth, simple_command.recipe, from_script=True)
 
 
 def scan_make(simple_command, scan):
@@ -543,7 +490,7 @@ def scan_target(target_scan, target, depth):
     for prerequisite in makefile.all_prerequisites(target):
         if makefile.has_rule(prerequisite):
             scan_target(target_scan, prerequisite, depth + 1)
-        elif scan.extra_whole and not (makefile_key[0] / prerequisite).is_file():
+        elif scan.judge and not (makefile_key[0] / prerequisite).is_file():
             scan.note("unresolved")
 
     directory = makefile_key[0]
@@ -552,8 +499,8 @@ def scan_target(target_scan, target, depth):
         scan_command(recipe_command, directory, scan, depth, recipe, from_script=target_scan.from_script)
 
 
-def scanned_command(command, cwd, *, extra_whole=None):
-    scan = CheckScan(extra_whole)
+def scanned_command(command, cwd, *, judge=None):
+    scan = CheckScan(judge)
     scan_command(command, cwd, scan)
     return scan
 
