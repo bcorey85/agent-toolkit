@@ -25,8 +25,8 @@ Any other failure, and jobs that cannot be read, count as red as before.
 Run 51100378416 ended as failure on attempts 1 and 2: the macOS job was cancelled with no steps and the summary job
 failed because of it. Attempt 3 passed on the same commit.
 
-Read against 27 failed attempts on GitHub, the rule named a job in 16. In each, GitHub gives that job runner id 0 and
-the error that no hosted runner acquired it. The other 11 still count as red.
+Read on 2026-12-22 against the 38 failed attempts among the last 200 script-tests.yml runs, the rule named a job in
+31. In each, GitHub gives that job runner id 0. The other 7 still count as red.
 
 ## Result
 
