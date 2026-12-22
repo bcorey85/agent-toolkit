@@ -37,7 +37,9 @@ An escape is a user-reported defect found after a qualifying review credit on th
 
    Exit 4 means a source or write failed. Report stderr; confirm a write only when the output confirms it.
 
-4. **Confirm** by echoing the logged fields, then stop. Never fixes — route through `/review findings=`.
+4. **Record a broken engineering principle.** When a finding is about how the code is written, not a wrong result, and the code breaks a sentence of `~/agent-evals/ENGINEERING.md`, run `python3 ~/.claude/scripts/telemetry/reflect_rows.py list`. When no violation there covers it, also run `reflect_rows.py catch` with the JSON of step 5 in `~/.claude/skills/reflect/SKILL.md` and no `finding_id`. Skip this step in prod mode or when the file is missing.
+
+5. **Confirm** by echoing the logged fields, then stop. Never fixes — route through `/review findings=`.
 
 ## Prod mode
 
