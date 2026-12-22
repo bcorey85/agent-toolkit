@@ -59,6 +59,10 @@ RUN_SCRIPT = re.compile(r"(^|/)tests/" + re.escape(RUN_SCRIPT_NAME) + "$")
 # A command that holds none of these words runs no test: skip the heavy check_scope import for it.
 TEST_WORDS = re.compile(r"test|jest|mocha|run\.sh", re.I)
 HELP_FLAGS = {"--help", "-h", "--version", "-V"}
+# Test runners that are no entry of check_runners.TEST_RUNNER_WORDS.
+NAMED_RUNNERS = {"rspec", "phpunit", "bats"}
+# Programs a package script starts a runner through.
+SCRIPT_STARTERS = {"node", "cross-env"}
 # The log every check block text names; gates import it, never a second copy.
 CHECK_LOG = "/tmp/check.log"
 LOG_REDIRECT = f"> {CHECK_LOG} 2>&1"
@@ -377,11 +381,22 @@ def foreground_full_suite(command):
     return any(step_is_full_suite(list(statement.all_words)) for statement in parsed.statements)
 
 
-# Wrappers that run the next program in the folder the shell is in.
+def by_runner_name(words):
+    """The words with a test runner called by its path (`node_modules/.bin/jest`) named as the runner."""
+    import check_runners  # pylint: disable=import-outside-toplevel
+
+    if not words:
+        return words
+    program = os.path.basename(words[0])
+    if program in check_runners.TEST_RUNNER_WORDS or program in NAMED_RUNNERS:
+        return [program, *words[1:]]
+    return words
+
+
 def scoped_whole_step(words):
     import check_scope  # pylint: disable=import-outside-toplevel
 
-    words = check_scope.launched_runner(words)
+    words = by_runner_name(check_scope.launched_runner(words))
     if not words:
         return False
     if step_is_full_suite(words):
@@ -389,7 +404,7 @@ def scoped_whole_step(words):
     program = os.path.basename(words[0])
     if program == "go" and check_scope.step_runs_tests(words):
         return check_scope.WHOLE_GO_MODULE in words and not check_scope.runner_names_part_of_suite(words)
-    runs_named_runner = program in {"rspec", "phpunit", "bats"} or (program == "dotnet" and words[1:2] == ["test"])
+    runs_named_runner = program in NAMED_RUNNERS or (program == "dotnet" and words[1:2] == ["test"])
     if program in check_scope.RUNNER_VALUE_FLAGS and (runs_named_runner or check_scope.step_runs_tests(words)):
         return not check_scope.runner_names_part_of_suite(words)
     has_package = any(word in {"-p", "--package"} or word.startswith("--package=") for word in words)
@@ -401,11 +416,125 @@ def scoped_whole_step(words):
     )
 
 
-def whole_verification_command(command, start_dir):
-    """Recognize whole suites in both direct checks and resolved Make recipes."""
+def script_runner_words(words):
+    """The words of a package script step from its program on, `node`, `cross-env` and package launchers peeled."""
     import check_scope  # pylint: disable=import-outside-toplevel
 
-    scan = check_scope.scanned_command(command, start_dir, extra_whole=scoped_whole_step)
+    while words and os.path.basename(words[0]) in SCRIPT_STARTERS:
+        words = command_words.without_assignments(words[1:])
+        while words and words[0].startswith("-"):
+            words = words[1:]
+    words = check_scope.launched_runner(words)
+    while words and words[0].startswith("-"):
+        words = words[1:]
+    if len(words) > 1 and words[0] in ("pnpm", "yarn") and words[1] in check_scope.CHECK_PROGRAMS:
+        words = words[1:]
+
+    pytest = check_scope.pytest_invocation(words)
+    if pytest:
+        return pytest.words
+    if words and words[0].endswith(".js"):
+        words = [words[0].removesuffix(".js"), *words[1:]]
+    return by_runner_name(words)
+
+
+def names_folder(word, cwd):
+    target = os.path.join(cwd, word)
+    if os.path.isfile(target):
+        return False
+    return os.path.isdir(target) or word.endswith("/") or any(character in word for character in "*?[")
+
+
+def narrows_to_test_files(arguments, cwd):
+    """True when a JS or pytest step names a test file, a test-name filter or a changed-files flag, and no folder."""
+    import check_scope  # pylint: disable=import-outside-toplevel
+    import source_paths  # pylint: disable=import-outside-toplevel
+
+    positionals = [word for word in arguments if not word.startswith("-") and word not in ("run", "watch")]
+    if any(names_folder(word, cwd) for word in positionals):
+        return False
+    if any(word.startswith(check_scope.CHANGED_FILES_FLAGS) for word in arguments):
+        return True
+    if check_scope.names_test_filter(shlex.join(arguments)):
+        return True
+    return any(source_paths.is_test_path(word.split(check_scope.NODE_SEPARATOR, 1)[0]) for word in positionals)
+
+
+def script_step_is_whole_suite(words, cwd):
+    """True for a package script step that runs a whole suite or folder of tests. A lint, type check or build step is
+    never one."""
+    import check_runners  # pylint: disable=import-outside-toplevel
+    import check_scope  # pylint: disable=import-outside-toplevel
+
+    words = script_runner_words(words)
+    if not words or HELP_FLAGS.intersection(words):
+        return False
+    if words[0] in check_runners.TEST_RUNNER_WORDS:
+        return not narrows_to_test_files(words[1:], cwd)
+
+    runs_tests = (
+        check_scope.program_runs_tests(words)
+        or check_runners.step_runs_unittest_format(words)
+        or runs_test_script(words)
+        or words[0] in NAMED_RUNNERS
+        or words[:2] == ["dotnet", "test"]
+    )
+    return runs_tests and scoped_whole_step(words)
+
+
+def no_file_test_arguments(words):
+    """(the runner, the words after the one that starts its run) for a `node --test`, `ava` or `playwright test` step,
+    else None."""
+    import check_runners  # pylint: disable=import-outside-toplevel
+
+    while words and os.path.basename(words[0]) == "cross-env":
+        words = command_words.without_assignments(words[1:])
+    # script_runner_words peels `node` and its flags, so node's own runner is read first.
+    if words and os.path.basename(words[0]) == "node" and check_runners.NODE_TEST_FLAG in words:
+        return "node", words[1:]
+
+    words = script_runner_words(words)
+    if len(words) > 1 and words[0] in ("pnpm", "yarn") and words[1] in check_runners.NO_FILE_SUITE_VALUE_FLAGS:
+        words = words[1:]
+    if not words:
+        return None
+
+    program = os.path.basename(words[0])
+    if program == "ava":
+        return program, words[1:]
+    if program == "playwright" and words[1:2] == [check_runners.PLAYWRIGHT_TEST_WORD]:
+        return program, words[2:]
+    return None
+
+
+def runs_suite_with_no_file(words, cwd):
+    """True when a `node --test`, `ava` or `playwright test` step names no test file, or names a folder."""
+    import check_runners  # pylint: disable=import-outside-toplevel
+
+    test_run = no_file_test_arguments(words)
+    if test_run is None or HELP_FLAGS.intersection(words):
+        return False
+
+    program, arguments = test_run
+    value_flags = check_runners.NO_FILE_SUITE_VALUE_FLAGS[program]
+    value_free_words = command_words.without_flag_values(arguments, value_flags)
+    positionals = [word for word in value_free_words if not word.startswith("-")]
+    return not positionals or any(names_folder(word, cwd) for word in positionals)
+
+
+def whole_step_in_scan(words, cwd, from_script):
+    if runs_suite_with_no_file(words, cwd):
+        return True
+    if from_script:
+        return script_step_is_whole_suite(words, cwd)
+    return scoped_whole_step(words)
+
+
+def whole_verification_command(command, start_dir):
+    """Recognize whole suites in direct checks, resolved Make recipes and package.json scripts."""
+    import check_scope  # pylint: disable=import-outside-toplevel
+
+    scan = check_scope.scanned_command(command, start_dir, extra_whole=whole_step_in_scan)
     return scan.runs_whole() or scan.scope == "unresolved"
 
 

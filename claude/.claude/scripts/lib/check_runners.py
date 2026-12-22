@@ -174,6 +174,23 @@ NEXTEST_IGNORED_ONLY_VALUES = {"only", "ignored-only"}
 # These runners take a subcommand first (cargo test, go vet, cargo nextest run), which is no scope.
 SUBCOMMAND_RUNNERS = ("cargo", "go", "dotnet")
 NEXTEST_SUBCOMMAND = ["nextest", "run"]
+# Runners that run their whole suite when given no test file, read only by a scan given `extra_whole`. By program: the
+# flags that take a value word, which is no file.
+NO_FILE_SUITE_VALUE_FLAGS = {
+    "node": word_set(
+        "-r --require --import --loader --experimental-loader --conditions --env-file --test-name-pattern "
+        "--test-skip-pattern --test-reporter --test-reporter-destination --test-concurrency --test-timeout "
+        "--test-shard"
+    ),
+    "ava": word_set("-c --concurrency -m --match -T --timeout --config --node-arguments"),
+    "playwright": word_set(
+        "-c --config -g --grep --grep-invert -j --workers --project --reporter --retries --timeout --global-timeout "
+        "--max-failures --output --shard --repeat-each --trace"
+    ),
+}
+# The word that starts a test run: `node --test` anywhere before the file, `playwright test` right after the program.
+NODE_TEST_FLAG = "--test"
+PLAYWRIGHT_TEST_WORD = "test"
 RUNNER_LAUNCHERS = (["npx"], ["bunx"], ["bundle", "exec"])
 # The flag with which each package manager runs a command in another folder.
 PACKAGE_FOLDER_FLAGS = {"npm": "--prefix", "pnpm": "-C", "yarn": "--cwd"}
