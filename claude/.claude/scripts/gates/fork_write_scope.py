@@ -38,12 +38,6 @@ DENY_TEXT = (
     "--path-format=absolute --git-path code-phase` prints. {file_path} is outside it. Send any other edit "
     "to a coder."
 )
-UNREADABLE_RESUME_TEXT = (
-    f"[{GATE_NAME}] the resume record {{resume_file}} cannot be checked ({{error}}), so stop.md "
-    "cannot be written. Run step 4's review loop (~/.claude/skills/_shared/review-loop.md, "
-    "--base <phase base>, the sha phase_start.py printed) on the resume diff; stop.md can be "
-    "written once the loop has written its state file, <run folder>/review-loop.md - blocked."
-)
 
 
 def git_dir_folder(file_path, folder_name):
@@ -76,14 +70,8 @@ def resume_review_reason(file_path, content=""):
         return None
     sys.path.insert(0, os.path.join(os.path.dirname(LIB_DIR), "code"))
     import resume_review_gate
-    import script_utils
 
-    try:
-        return resume_review_gate.resume_deny_reason(resolved, content)
-    except (resume_review_gate.ResumeRecordError, script_utils.GitCallError) as error:
-        # Fail-closed: the Write is blocked, and the text names the review that keeps the check.
-        resume_file = resolved.parent / resume_review_gate.RESUME_FILE
-        return UNREADABLE_RESUME_TEXT.format(resume_file=resume_file, error=error)
+    return resume_review_gate.stop_write_deny_reason(resolved, content)
 
 
 def write_deny_reason(payload, hook_input):

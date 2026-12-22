@@ -123,6 +123,26 @@ class ReviewDriverCreditTest(ReviewDriverHelpers, unittest.TestCase):
         refusal = self.credit_refusal_with_ci_runs([], criteria_run=True)
         self.assertIn("the full check defers to CI", refusal)
 
+    def test_a_phase_review_deferred_to_ci_is_blocked_with_the_steps_to_a_ci_run(self):
+        _, repo = self.make_repo()
+        plan = os.path.join(repo, "spec.md")
+        write_text(plan, "# Plan\n")
+        base = self.git(repo, "rev-parse", "HEAD")
+        log = os.path.join(repo, ".git", "targeted.log")
+        run_id = full_check_receipt.start_targeted_evidence(repo, base, "spec.md", "1")
+        tree = full_check_receipt.current_tree(repo, log)
+        full_check_receipt.write_targeted_evidence(
+            repo, run_id, log, tree, base, "spec.md", "1", False, deferred_to_ci=True
+        )
+        fake_gh.patch_path(self, stdout="[]")
+        driver = driver_module()
+        payload = {"reason": "no_actionable_findings"}
+        target = driver.ReviewTarget(base, "spec.md", "1", "phase")
+
+        driver.require_phase_evidence(payload, repo, target, base)
+
+        self.assertIn("push the branch", payload["blocker"])
+
     def test_zero_findings_end_runs_the_check_and_records_credit_without_a_planted_receipt(self):
         root, repo, env = self.subtract_repo()
 
