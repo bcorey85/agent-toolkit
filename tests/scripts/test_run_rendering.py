@@ -17,7 +17,7 @@ from unittest import mock
 from toolkit_paths import LIB_DIR
 
 sys.path.insert(0, str(LIB_DIR))
-import test_hillclimb_reads as reads
+import hillclimb_reads_test_support as reads
 import transcript_anchors
 import transcript_pages
 import transcript_time

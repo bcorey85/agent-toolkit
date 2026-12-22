@@ -7,7 +7,9 @@ import collections
 import os
 from typing import NamedTuple
 
+import page_groups
 import read_run_store
+import run_rendering
 import script_utils
 
 RUN_GROUP = "run"
@@ -187,3 +189,53 @@ def kinds_text(rows):
             part += f" (+{mechanical[kind]} mechanical)"
         parts.append(part)
     return f"kinds: {', '.join(parts) or 'none'}; harness {harness}"
+
+
+def _reader_moment(run, group, bodies, number, moment):
+    entry = run_rendering.require_item(run, moment["file"])
+    label = run_rendering.entry_label(entry)
+    page = moment["page"]
+    if page is None:
+        raise MomentsError(f"moment {number}: page is null; only group {RUN_GROUP} takes a null page")
+    owner = page_groups.group_of_page(run["groups"], entry["item"], page)
+    if owner != group:
+        raise MomentsError(f"moment {number}: page {page} of {label} is in group {owner}, not group {group}")
+    body = bodies.get((entry["item"], page))
+    if body is None:
+        raise MomentsError(f"moment {number}: {label} has no page {page}")
+    if moment["quote"] not in body:
+        raise MomentsError(f"moment {number}: the quote is not an exact substring of page {page} of {label}")
+    return {**moment, "file": label}
+
+
+def validate_reader_moments(run, group, bodies, moments):
+    """Check each moment of a reader's group against `bodies` ({(item, page): body}) and return label-normalized
+    moments."""
+    return [_reader_moment(run, group, bodies, number, moment) for number, moment in enumerate(moments, 1)]
+
+
+def _run_moment(run, saved_rows, number, moment):
+    if moment["page"] is not None:
+        raise MomentsError(f"moment {number}: page is {moment['page']}; group {RUN_GROUP} takes a null page")
+    entry = run_rendering.find_item(run, moment["file"])
+    label = run_rendering.entry_label(entry) if entry is not None else moment["file"]
+    if not matches_reader_moment(saved_rows, label, moment["row"], moment["quote"]):
+        raise MomentsError(
+            f"moment {number}: no moment of a reader's group has file {label}, row {moment['row']} and this quote"
+        )
+    return {**moment, "file": label}
+
+
+def validate_run_moments(run_id, run, moments, done):
+    """Check each moment of group `run` against saved reader moments; stops when `done` is given."""
+    if done:
+        raise MomentsError(f"group {RUN_GROUP} takes no --done: it has no pages to read")
+    saved_rows = load_moments(run_id)
+    return [_run_moment(run, saved_rows, number, moment) for number, moment in enumerate(moments, 1)]
+
+
+def saved_moments_text(group, result, done):
+    text = f"saved {result.saved} moments for group {group} ({result.already_saved} already saved)"
+    if done:
+        text += f"; group {group} is done, {result.group_total} in all"
+    return text + "\n"
