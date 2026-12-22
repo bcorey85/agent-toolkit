@@ -7,7 +7,6 @@ Owner of the review-row vocabulary. Import it; never list these values again.
 """
 
 import argparse
-import functools
 import pathlib
 import re
 import sys
@@ -39,24 +38,40 @@ FINDING_CLASSES = (
     "other",
 )
 
-PACKS_DIR = pathlib.Path(__file__).resolve().parents[2] / "skills" / "_shared" / "severity-packs"
-CORE_SOURCE = "core"
-RULE_SOURCES = (CORE_SOURCE, *sorted(pack.stem for pack in PACKS_DIR.glob("*.md")))
-RULE_ID_PATTERN = "^(" + "|".join(RULE_SOURCES) + r"):(M[1-9][0-9]*|S[1-9][0-9]*|N)$"
-RULE_ID_FORM = "<source>:M<n>, <source>:S<n> or <source>:N"
+REVIEWER_DIR = pathlib.Path(__file__).resolve().parents[2] / "skills" / "_shared" / "reviewer"
+RULE_GRADE = r"(M[1-9][0-9]*|S[1-9][0-9]*|N)"
+RULE_LINE = re.compile(rf"^- (([a-z]+):{RULE_GRADE}) ", re.MULTILINE)
 RULE_LEVELS = {"M": MUST_FIX, "S": SHOULD_FIX, "N": NIT}
 
 
-@functools.cache
-def rule_text(source):
-    path = PACKS_DIR.parent / "severity-core.md" if source == CORE_SOURCE else PACKS_DIR / f"{source}.md"
-    return path.read_text(encoding="utf-8")
+def _rule_order(rule_id):
+    grade = rule_id.partition(":")[2]
+    letter_rank = list(RULE_LEVELS).index(grade[0])
+    number = int(grade[1:] or 0)
+    return letter_rank, number
 
 
-@functools.cache
+def _read_defined_rules(reviewer_dir):
+    """Every defined rule ID, grouped by its prefix, which need not be the name of the file that defines it."""
+    packs = sorted(path for path in (reviewer_dir / "packs").iterdir() if path.suffix == ".md")
+    found = {}
+    for path in (reviewer_dir / "core.md", *packs):
+        text = path.read_text(encoding="utf-8")
+        for rule_id, source, _ in RULE_LINE.findall(text):
+            found.setdefault(source, set()).add(rule_id)
+    if not found:
+        raise RuntimeError(f"no '- <source>:<M<n>|S<n>|N> text' rule line in {reviewer_dir}")
+    return {source: sorted(rule_ids, key=_rule_order) for source, rule_ids in found.items()}
+
+
+DEFINED_RULES = _read_defined_rules(REVIEWER_DIR)
+RULE_SOURCES = tuple(DEFINED_RULES)
+RULE_ID_PATTERN = "^(" + "|".join(RULE_SOURCES) + f"):{RULE_GRADE}$"
+RULE_ID_FORM = "<source>:M<n>, <source>:S<n> or <source>:N"
+
+
 def defined_rules(source):
-    pattern = rf"^- ({re.escape(source)}:\S+) "
-    return re.findall(pattern, rule_text(source), re.MULTILINE)
+    return DEFINED_RULES[source]
 
 
 def defined_rule_level(rule_id):
@@ -187,21 +202,15 @@ def _check_one_finding(index, severity, rule_id, category):
 def check_labels(words):
     """Check a single dispatch before the live loop merges, filters or reroutes its findings."""
     parser = argparse.ArgumentParser(prog="review_row_vocab.py check-labels")
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--rules", choices=RULE_SOURCES, help="show core and the named severity pack")
-    mode.add_argument(
+    parser.add_argument(
         "--finding",
         nargs=3,
         action="append",
+        required=True,
         metavar=("SEVERITY", "RULE_ID", "CLASS"),
         help="one per finding; CLASS: " + ", ".join(FINDING_CLASSES),
     )
     args = parser.parse_args(words)
-    if args.rules:
-        print(rule_text(CORE_SOURCE))
-        if args.rules != CORE_SOURCE:
-            print(rule_text(args.rules))
-        return 0
     checked = []
     errors = []
     for index, (severity, rule_id, category) in enumerate(args.finding):

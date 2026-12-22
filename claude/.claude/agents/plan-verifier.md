@@ -111,7 +111,7 @@ Run what the terminal can drive, including browser checks, and record the result
 
 Return one JSON object matching the dispatch's schema:
 
-- one row per verdicted item: `item` starts with its label (`Ticket #n`, `ACn`); `verdict`; `file`; `line`; `evidence`; `signoff` for `overridden`; `level` and `rule_id` on a gap row only when you grade it by `~/.claude/skills/_shared/severity-core.md`, else omit both.
+- one row per verdicted item: `item` starts with its label (`Ticket #n`, `ACn`); `verdict`; `file`; `line`; `evidence`; `signoff` for `overridden`; `level` and `rule_id` on a gap row only when you grade it by the Severity section of `~/.claude/skills/_shared/reviewer/core.md`, else omit both.
 - one `failed-check` row per failed check: `item` is the command (the `criteria_dry_run.py` call when the output names none), `evidence` its `CHECK` and `FLAG` lines, or the other output.
 - one `missing` row per MISSING id.
 - `not_applicable: true` with no rows when no criteria are in scope.

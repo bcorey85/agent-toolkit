@@ -1,4 +1,4 @@
-# Pack: peer
+# Comment bar
 ## Scope
 For `/peer-review`, decide what warrants a comment after grading, including the main agent's own findings.
 ## max_level
