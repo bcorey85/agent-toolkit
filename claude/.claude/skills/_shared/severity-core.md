@@ -1,7 +1,8 @@
 # Severity core
 
-Every reviewer and every bench grader reads this file and its own pack in `severity-packs/`, except
-the Claude code-reviewer (`claude/.claude/agents/code-reviewer.md`), whose Rubric section condenses this file and the code and smell packs: change it with them.
+Bench graders, the complexity-reviewer, the opencode code-reviewer and every skill that grades a finding read this file
+and the matching pack in `severity-packs/`. The reviewers built by `build_reviewers.py` carry the same ladder in
+`reviewer/core.md` and `reviewer/packs/`: change the two together.
 Grade what the code or test does, not how loudly the finding says it.
 
 ## Gate: is it real?
@@ -10,11 +11,9 @@ the ticket text. A reviewer that cannot confirm it emits `ask`, with the level t
 `not-a-bug`. When a finding's claim holds only in part, grade the part that holds.
 
 ## Impact bar (used by the rules below and by every pack)
-- **Reach:** a person or job hits it through normal use: real inputs, normal timing, state the system makes. One
-  failed or slow outside call is normal. Two failures in a row, a hand-edited row or a race window is not.
-- **Cost:** data loss, a wrong stored record, a data exposure, a crash, a wrong result shown or returned, a blocked
-  flow, or a defect that ships with nothing that would catch it.
-A finding that meets both is a defect. Name the precondition that must hold.
+Normal use reaches it (one failed outside call is normal; two in a row, a hand-edited row or a race window is not), and
+it costs lost data, a wrong record or result, an exposure, a crash, a blocked flow, or a defect that ships unseen. Name
+the precondition that must hold.
 
 ## Ladder: answer top to bottom, stop at the first yes
 A matching rule sets the level. Never drop it because the finding is small or its fix is short. A rule matches only

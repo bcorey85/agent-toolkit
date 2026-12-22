@@ -1,6 +1,6 @@
-# Reviewer Calibration (single source of truth)
+# Reviewer Calibration
 
-Read by the reviewers: `smell-reviewer` and `complexity-reviewer` adopt all four sections below. `code-reviewer` carries its own copy of Verify the Premise Before Flagging; its opencode port reads this one. The two copies of that section change together. **Load-bearing headings**: the four `##` headings below are referenced BY NAME from every adopting agent (and their opencode ports). Renaming one requires updating all of them.
+`complexity-reviewer` adopts all four sections below, and the opencode `code-reviewer` port adopts Verify the Premise Before Flagging. The reviewers built by `build_reviewers.py` never read this file: their own shorter rules are in `reviewer/core.md`. **Load-bearing headings**: the four `##` headings below are referenced BY NAME from both adopting agents. Renaming one requires updating both.
 
 ## Calibration Anchor
 
