@@ -2,7 +2,7 @@
 
 phase_start.py --resume writes <run folder>/resume.json: {"repo", "head", "tree", "at", "denied"}, plus `work_tree` (the
 full work-tree fingerprint), `notes_length` (the run-notes.txt length now) and `feedback_digest` (the digest of the
-run-notes text added since the previous record). The code-fork's Write of stop.md asks resume_deny_reason first
+feedback this resume got). The code-fork's Write of stop.md asks resume_deny_reason first
 (gates/fork_write_scope.py): a resume whose tree moved with no review loop started in the run is blocked once; then a
 stop that repeats the previous stop's `To go on:` line with nothing changed is blocked once (`repeat_denied`) until it
 names a `Repeat stop:` step. A later phase_start.py --resume asks repeat_stop_unchanged before it moves stop.md aside.
@@ -65,9 +65,9 @@ def write_resume(run_folder, record):
     script_utils.write_text_atomically(pathlib.Path(run_folder) / RESUME_FILE, json.dumps(record, indent=2) + "\n")
 
 
-def record_resume(run_folder, repo):
-    """Write the resume record: the repo's HEAD and its reviewed tree against that HEAD, now. Raises when the repo has
-    no HEAD or cannot be fingerprinted."""
+def record_resume(run_folder, repo, note=""):
+    """Write the resume record: the repo's HEAD and its reviewed tree against that HEAD, now. `note` is the feedback
+    this resume got, already saved in run-notes.txt. Raises when the repo has no HEAD or cannot be fingerprinted."""
     head = script_utils.head_commit(repo)
     if head is None:
         raise script_utils.GitCallError(f"resume_review_gate: {repo} has no HEAD commit, so the resume has no base")
@@ -86,7 +86,6 @@ def record_resume(run_folder, repo):
         raise script_utils.GitCallError(f"resume_review_gate: {repo} is in no work tree")
 
     notes = run_notes_text(pathlib.Path(run_folder))
-    feedback = notes[previous_notes_length(run_folder) :]
     top, tree_hash = fingerprint
     record = {
         "repo": top,
@@ -96,7 +95,7 @@ def record_resume(run_folder, repo):
         "denied": False,
         "work_tree": work_tree,
         "notes_length": len(notes),
-        "feedback_digest": feedback_digest(feedback),
+        "feedback_digest": feedback_digest(note_line(note)),
     }
     write_resume(run_folder, record)
 
@@ -113,19 +112,9 @@ def feedback_digest(feedback):
     return hashlib.sha256(feedback.encode()).hexdigest()
 
 
-def previous_notes_length(run_folder):
-    """The run-notes length the last resume recorded, or 0 when there is no readable record that holds one."""
-    resume_file = pathlib.Path(run_folder) / RESUME_FILE
-    if not resume_file.is_file():
-        return 0
-    try:
-        record = read_resume(resume_file)
-    except ResumeRecordError:
-        return 0
-    length = record.get("notes_length")
-    if not isinstance(length, int):
-        return 0
-    return length
+def note_line(note):
+    """A note as the text it adds to run-notes.txt."""
+    return f"{note}\n" if note else ""
 
 
 def clear_resume(run_folder):
@@ -171,9 +160,10 @@ def unchanged_since_resume(record, repo):
     return reviewed_tree.work_tree_fingerprint(repo) == record["work_tree"]
 
 
-def repeat_stop_unchanged(run_folder, repo):
+def repeat_stop_unchanged(run_folder, repo, note):
     """True when stop.md of the run folder carries a `Repeat stop:` line and nothing changed since the last resume
-    record: same HEAD, same full work tree, and no feedback in run-notes.txt, or the same feedback as that resume got.
+    record: same HEAD, same full work tree, and no new feedback, or the same feedback as that resume got. New feedback
+    is what run-notes.txt gained since the record plus `note`, this resume's not yet saved one.
     Fail-open on purpose: a missing stop or record, a record without the repeat fields, or a read error lets the resume
     go on, with a stderr line for an error."""
     run_folder = pathlib.Path(run_folder)
@@ -190,7 +180,7 @@ def repeat_stop_unchanged(run_folder, repo):
             return False
         if not unchanged_since_resume(record, repo):
             return False
-        feedback = run_notes_text(run_folder)[record["notes_length"] :]
+        feedback = run_notes_text(run_folder)[record["notes_length"] :] + note_line(note)
     except (OSError, TypeError, ResumeRecordError, reviewed_tree.TreeFingerprintError) as error:
         print(f"resume_review_gate: repeat-stop check skipped, the resume goes on: {error}", file=sys.stderr)
         return False

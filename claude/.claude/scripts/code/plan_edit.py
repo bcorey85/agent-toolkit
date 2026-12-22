@@ -22,6 +22,7 @@ import full_check_receipt
 import github_run
 import iso_time
 import plan_format
+import resume_review_gate
 import review_credit
 import reviewed_tree
 import script_utils
@@ -124,9 +125,15 @@ def _require_close_recap(run_folder, phase_file, phase_id):
             f"Phase {phase_id} is a /close-branch phase and lacks {recap_file}; "
             "run /close-branch Step 6 to write the recap before tick"
         )
-    if recap_file.stat().st_mtime < phase_file.stat().st_mtime:
+    recap_time = recap_file.stat().st_mtime
+    if recap_time < phase_file.stat().st_mtime:
         raise ValueError(
             f"Phase {phase_id} is a /close-branch phase and {recap_file} is older than {phase_file.name}; "
+            "run /close-branch Step 6 to write a current recap before tick"
+        )
+    if resume_review_gate.review_state_since(run_folder, recap_time):
+        raise ValueError(
+            f"Phase {phase_id} is a /close-branch phase and {recap_file} is older than a review loop's state; "
             "run /close-branch Step 6 to write a current recap before tick"
         )
     recap_lines = recap_file.read_text(encoding="utf-8").splitlines()
