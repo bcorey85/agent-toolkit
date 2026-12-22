@@ -11,6 +11,7 @@ components: ["skill/stage", "skill/code"]
 evidence: ["user report", "live run"]
 watches: []
 proof: ["2026-12-22: a fresh agent given the new Phase 2 text and the diff of pull request 118 wrote 13 READ notes, and each says what the file is for, why it needs a read and what to check; an agent given the old text wrote 13 one-line summaries of the change.", "2026-12-22: two fresh agents given the final Phase 2 text wrote notes on made-up diffs; each ESCALATE note covered the row's reason, and each file that only declares types was named as such with the file that uses it, in the ESCALATE, READ and SKIM tiers."]
+asked: "2026-12-22T13:50:00Z: the user picked the /stage note wording (#941) and the repo name fix (#945) to do, from a list that described each one"
 queue: "941"
 ---
 

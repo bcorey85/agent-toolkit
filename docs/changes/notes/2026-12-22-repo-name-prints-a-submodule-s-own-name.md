@@ -11,6 +11,7 @@ components: ["script/repo-name"]
 evidence: ["session report"]
 watches: []
 test: "tests/scripts/test_repo_name.py::RepoNameTest.test_a_submodule_prints_its_own_name_from_its_checkout_and_a_linked_worktree"
+asked: "2026-12-22T13:50:00Z: the user picked the /stage note wording (#941) and the repo name fix (#945) to do, from a list that described each one"
 queue: "945"
 ---
 
