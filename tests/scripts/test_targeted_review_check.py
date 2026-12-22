@@ -632,6 +632,22 @@ class PutBackTest(LivePlanCase):
         self.assert_voided(completed)
         self.assertEqual(self.data_text(), "written meanwhile\n")
 
+    def test_a_failure_that_differs_from_the_base_only_in_random_values_is_excused(self):
+        self.commit_suite('import uuid\n        self.fail(f"order {uuid.uuid4()} is missing from {object()}")')
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+
+    def test_a_failure_with_another_value_than_the_base_is_refused(self):
+        self.commit_suite(
+            'import uuid\n        self.fail(f"order {uuid.uuid4()} has total {3 if ON_WORK_TREE else 4}")'
+        )
+
+        completed = self.targeted()
+
+        self.assert_voided(completed)
+
     def test_a_timed_out_check_exits_3_and_leaves_no_evidence(self):
         self.commit_suite('os.remove("data.txt")\n        time.sleep(30)')
 
