@@ -40,8 +40,8 @@ What the two checks only the scripts ran caught:
 
 Tests moved onto the live functions:
 
-- `test_loop_credit.py` (new), from `test_review_driver_credit.py`: clean end, HEAD-measured review, no passed check, three CI-deferred cases, branch exit with CI queued, the record command round trip, every finding skipped, a check the setting skipped, seven round-cap cases.
-- `test_review_credit.py`, from `test_review_driver_base.py`: seven cases of the default base of a standalone review. `standalone_base` had no other test.
+- `test_loop_credit.py` (new), from `test_review_driver_credit.py`: clean end, HEAD-measured review, no passed check, three CI-deferred cases, branch exit with CI queued, the record command round trip, every finding skipped, every ask rejected (new), a check the setting skipped, seven round-cap cases.
+- `test_review_credit.py`, from `test_review_driver_base.py`: six cases of the default base of a standalone review; the seventh (credit measured from the merge base) went, because another credit test covers it. `standalone_base` had no other test.
 - `test_verifier_rows_inputs.py`, from `test_review_driver_pi.py`: the two ticket-label cases.
 - `test_code_wait.py`: a check runs outside the caller's process tree, from the driver form of the same test.
 - `test_fork_review_gate.py`: nine cases that used the driver as their finished review now use a tick; `test_coder_gate.py`: two use a stop write; two replay fixtures use a tick, with the same expected decisions.
