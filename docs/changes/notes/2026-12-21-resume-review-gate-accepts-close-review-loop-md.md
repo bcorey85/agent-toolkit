@@ -11,6 +11,7 @@ components: ["skill/code", "script/phase-start"]
 evidence: ["issue #921"]
 watches: []
 test: "tests/scripts/test_fork_write_scope.py::ResumeReviewTest.test_a_close_branch_review_state_file_allows_the_stop"
+asked: "2026-12-21: User approved accepting close-review-loop.md as review evidence for a stop and landing despite the 2026-12-14 HOLD on run notes, which this change does not touch."
 queue: "921"
 ---
 

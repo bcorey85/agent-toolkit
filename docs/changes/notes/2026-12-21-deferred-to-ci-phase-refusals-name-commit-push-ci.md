@@ -11,6 +11,7 @@ components: ["skill/code", "script/review-loop"]
 evidence: ["issue #918"]
 watches: []
 test: "tests/scripts/test_plan_edit.py::PlanEditAndRelayCountsTests.test_tick_refuses_deferred_to_ci_phase_and_names_commit_push_ci_and_tick"
+asked: "2026-12-21: User approved landing the deferred-to-CI refusal in review_driver despite the 2026-11-22 HOLD on the stale prose check, which this change does not touch."
 queue: "918"
 ---
 
