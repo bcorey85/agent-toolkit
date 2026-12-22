@@ -182,6 +182,18 @@ def reopen_source_issue(main, pr_url):
     return f"{match.group(1)}#{match.group(2)}" if opened.returncode == 0 else ""
 
 
+def _judge_second_failure(main, repo, run):
+    unstarted = github_run.jobs_without_machine(main, repo, run)
+    if unstarted:
+        names = ", ".join(unstarted)
+        return (
+            "inconclusive",
+            f"master CI watch inconclusive (no GitHub machine for {names}, so master has no result "
+            f"from {names}; rerun it at {run.url})",
+        )
+    return "red", ""
+
+
 def _await_merged_run(main, repo, workflow, commit, filters, timeouts, clock):
     """Wait for the dispatched run on <commit>: ("green", ""), ("red", "") or ("inconclusive", phrase)."""
     started = clock.now()
@@ -208,7 +220,7 @@ def _await_merged_run(main, repo, workflow, commit, filters, timeouts, clock):
                 started = clock.now()
                 clock.sleep(github_run.POLL_SECONDS)
                 continue
-            return "red", ""
+            return _judge_second_failure(main, repo, runs[0])
         if waited >= timeouts.run:
             return (
                 "inconclusive",
@@ -288,8 +300,8 @@ def watch_merged_head(main, remote, base, commit, pr_url=""):
     Green returns (phrase, "green"); a completed red run (after one rerun of its failed jobs) reverts
     the commit through a separate PR, pauses the gate and reopens the source issue, returning
     (phrase, "reverted"). A revert that fails returns (phrase, "revert-failed"). Anything that cannot
-    be judged (no GitHub remote, no dispatch, no completed run in time) returns (phrase, "skipped")
-    and reverts nothing.
+    be judged (no GitHub remote, no dispatch, no completed run in time, only jobs that got no GitHub
+    machine) returns (phrase, "skipped") and reverts nothing.
     """
     if merge_gate_state.has_revert_row(commit):
         return f"master CI watch skipped ({commit[:7]} already reverted)", "skipped"
