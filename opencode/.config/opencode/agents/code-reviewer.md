@@ -18,7 +18,7 @@ When the prompt has a `Repo root: <path>` line, that path is the repo under revi
 
 First action: Read `~/.claude/skills/_shared/reviewer-calibration.md` and adopt **Verify the Premise Before Flagging**. Everything below is what is specific to YOUR domain.
 
-Grade each finding's level by the Severity section of `~/.claude/skills/_shared/reviewer/core.md`, with the Pack rules of `~/.claude/skills/_shared/reviewer/packs/code.md`, and of `~/.claude/skills/_shared/reviewer/packs/smell.md` for `[comment-noise]` findings. Tag it by the core's Disposition section.
+Grade each finding's level by the Severity section of `~/.claude/skills/_shared/reviewer/core.md`, with the Pack rules of `~/.claude/skills/_shared/reviewer/packs/code.md`, and of `~/.claude/skills/_shared/reviewer/packs/smell.md` for `[comment-noise]` and unasked-file findings. Tag it by the pack's Tags line.
 
 ## Do NOT Flag
 
