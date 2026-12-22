@@ -18,6 +18,8 @@ queue: "915"
 
 A tracked file that a command deletes or changes, the same way the command does on the base commit, is put back and no longer voids the phase. A file that was already edited comes back only from a copy saved before the command, under `full-check/edit-backup/` of the git dir. A recorded failing run is reused when every failure is on the base commit.
 
+The pre-commit step still puts back what differs after it, and cannot tell a hook's change from an edit made while it ran. So it first copies each such file as it stands to `full-check/edit-backup/`, prints that folder with the file names, and the check does not count toward the phase. When a file cannot be copied, nothing is put back, the file is named and the check exits 1.
+
 ## Evidence
 
 census

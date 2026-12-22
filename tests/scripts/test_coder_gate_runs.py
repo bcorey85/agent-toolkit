@@ -174,7 +174,9 @@ class FailedTestsFirstTests(CoderGateRepoCase):
     def write_test(self, name, body):
         imports = "import unittest\n\nimport app\n\n\n"
         text = f"{imports}class AppTest(unittest.TestCase):\n    def {name}(self):\n        {body}\n"
-        (self.repo / "test_app.py").write_text(text)
+        passing = '\n    def test_passing(self):\n        with open(".git/first-runs", "a") as runs:\n'
+        passing += '            runs.write("run\\n")\n'
+        (self.repo / "test_app.py").write_text(text + passing)
 
     def hand_back(self):
         done = self.gate_hook()
@@ -184,12 +186,17 @@ class FailedTestsFirstTests(CoderGateRepoCase):
     def second_command_runs(self):
         return len((self.repo / ".git/second-runs").read_text().splitlines())
 
+    def passing_test_runs(self):
+        return len((self.repo / ".git/first-runs").read_text().splitlines())
+
     def test_a_still_failing_test_denies_without_running_the_other_commands(self):
+        self.assertEqual(1, self.passing_test_runs())
         decision = self.hand_back()
 
         self.assertEqual("deny", decision["permissionDecision"])
         self.assertIn("only the tests that failed before", decision["permissionDecisionReason"])
         self.assertEqual(1, self.second_command_runs())
+        self.assertEqual(1, self.passing_test_runs())
 
         # A different size, so no cached bytecode of the old module is reused.
         (self.repo / "app.py").write_text("VALUE = 10\n")
@@ -197,6 +204,7 @@ class FailedTestsFirstTests(CoderGateRepoCase):
         self.assertEqual("allow", self.hand_back()["permissionDecision"])
         self.assertEqual("pass", self.stored_gate()["coders"]["a1"]["result"])
         self.assertEqual(2, self.second_command_runs())
+        self.assertEqual(2, self.passing_test_runs())
 
     def test_a_renamed_failing_test_goes_on_to_the_full_commands(self):
         self.write_test("test_value_renamed", "self.assertEqual(0, app.VALUE)")

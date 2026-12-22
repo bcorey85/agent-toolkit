@@ -268,32 +268,42 @@ def _restore_one_entry(repo, rel, entry):
     is_link, old_payload, old_mode = entry
     target = repo / rel
     if is_link:
-        if target.is_symlink() and os.readlink(target) == old_payload:
-            return False
         target.parent.mkdir(parents=True, exist_ok=True)
         _remove_path(target)
         os.symlink(old_payload, target)
-        return True
-    current_mode = stat.S_IMODE(target.lstat().st_mode) if target.is_file() and not target.is_symlink() else None
-    bytes_differ = current_mode is None or target.read_bytes() != old_payload
-    if not bytes_differ and current_mode == old_mode:
-        return False
+        return
+    is_regular = target.is_file() and not target.is_symlink()
+    bytes_differ = not is_regular or target.read_bytes() != old_payload
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.is_symlink() or target.is_dir():
         _remove_path(target)
     if bytes_differ:
         script_utils.write_text_atomically(target, old_payload)
     os.chmod(target, old_mode)
-    return True
 
 
-def _restore_modified_files(repo, saved, before):
-    modified = [rel for rel, entry in saved.items() if _restore_one_entry(repo, rel, entry)]
+def _restore_modified_files(repo, saved, before, backup_dir):
+    """Put back what differs after the pre-commit step, and return (paths put back, paths that could not be copied).
+    A person's edit cannot be told from a hook's change, so every file is copied first, and one failed copy leaves all
+    of them as they are."""
     changed, _rewrote, _created = worktree_snapshot.changes_since(before)
+    differing = [rel for rel, entry in saved.items() if _snapshot_entry(repo / rel) != entry]
     extra = [path for path in changed if path not in saved]
+    paths = sorted([*differing, *extra])
+    if not paths:
+        return [], []
+
+    uncopied = step_changes.copy_before_put_back(repo, paths, backup_dir)
+    if uncopied:
+        names = ", ".join(uncopied)
+        print(f"targeted check: could not copy files before putting them back, nothing put back: {names}")
+        return [], uncopied
+
+    print(f"targeted check: putting back pre-commit step changes, copies in {backup_dir}: {', '.join(paths)}")
+    for rel in differing:
+        _restore_one_entry(repo, rel, saved[rel])
     worktree_snapshot.restore_from_index(repo, extra)
-    modified.extend(extra)
-    return sorted(dict.fromkeys(modified))
+    return paths, []
 
 
 def _tree_changed(repo, log, tree, head):
@@ -316,14 +326,22 @@ class TargetedStep(NamedTuple):
         return self.hook_paths is not None
 
 
-def _run_step(repo, step, scratch_path, remaining, env, base, run_fn):
+def _run_step(context, step, backup_dir, remaining):
+    repo = context.repo
     before = worktree_snapshot.take(repo) if step.check_only else None
     saved = _snapshot_files(repo, step.hook_paths, before) if step.check_only else None
-    modified = []
+    restored, uncopied = [], []
     restores = saved is not None
     try:
-        result, tail, details = run_fn(
-            repo, step.command, scratch_path, remaining, env=env, base=base, targeted=True, check_only=step.check_only
+        result, tail, details = context.run_fn(
+            repo,
+            step.command,
+            context.scratch_path,
+            remaining,
+            env=context.env,
+            base=context.base,
+            targeted=True,
+            check_only=step.check_only,
         )
         # With no result, an edit made meanwhile cannot be told from the hooks' change.
         restores = restores and targeted_exit(result) != NO_RESULT_EXIT
@@ -332,14 +350,15 @@ def _run_step(repo, step, scratch_path, remaining, env, base, run_fn):
         raise
     finally:
         if restores:
-            modified = _restore_modified_files(repo, saved, before)
-    if modified:
-        restored = set(modified)
+            restored, uncopied = _restore_modified_files(repo, saved, before, backup_dir)
+    if uncopied:
+        result = "failed (could not copy files before putting them back)"
+    if restored:
         for kind in ("changed", "rewrote_edited"):
             details[kind] = [path for path in details.get(kind, ()) if path not in restored]
         if targeted_exit(result) == 0:
             result = "failed (pre-commit hooks modified files)"
-    return result, tail, details, modified
+    return result, tail, details
 
 
 class StepContext(NamedTuple):
@@ -410,11 +429,11 @@ def _reuse_step(context, step, state, remaining):
         details["base_failure"] = judgment.base_failure
         context.base_failures.append(judgment.entry)
     _append_step_log(context, step.command)
-    _report_step(result, details, context.left_out, step.command, [], judgment)
+    _report_step(result, details, context.left_out, step.command, judgment)
     return StepOutcome(None, result)
 
 
-def _judge_step(context, step, result, tail, details, modified, changes, dirty_files):
+def _judge_step(context, step, result, tail, details, changes, dirty_files):
     """The exit status that ends the check after a fresh run of `step`, or None to go on."""
     repo, command, left_out = context.repo, step.command, context.left_out
     status = targeted_exit(result)
@@ -433,7 +452,7 @@ def _judge_step(context, step, result, tail, details, modified, changes, dirty_f
     if excused:
         details["base_failure"] = judgment.base_failure
         context.base_failures.append(judgment.entry)
-    _report_step(result, details, left_out, command, modified, judgment)
+    _report_step(result, details, left_out, command, judgment)
     if status and not excused:
         print(tail)
         return status
@@ -446,9 +465,7 @@ def _run_fresh_step(context, step, state, backup_dir, remaining):
     repo = context.repo
     dirty_files = None if step.check_only else step_changes.save_dirty_files(repo, context.log, backup_dir)
     try:
-        result, tail, details, modified = _run_step(
-            repo, step, context.scratch_path, remaining, context.env, context.base, context.run_fn
-        )
+        result, tail, details = _run_step(context, step, backup_dir, remaining)
         changes = step_changes.left_by_step(repo, details)
         _append_step_log(context, step.command)
 
@@ -457,7 +474,7 @@ def _run_fresh_step(context, step, state, backup_dir, remaining):
             output = pathlib.Path(context.scratch_path).read_text(errors="replace")
             exit_code = details.get("exit_code")
             finished = command_runs.finished_run(repo, exit_code, output, changes.changed, changes.created)
-        status = _judge_step(context, step, result, tail, details, modified, changes, dirty_files)
+        status = _judge_step(context, step, result, tail, details, changes, dirty_files)
         # Recorded after the put-back: a row is written only for a tree that is as it was before the run.
         if finished:
             command_runs.record_finished_run(command_runs.TARGETED_CHECK, state, finished)
@@ -528,10 +545,8 @@ def _reuse_entry(command, row):
     return {"command": command, "run_id": row["run_id"], "source": row["source"], "at": row["at"]}
 
 
-def _report_step(result, details, left_out, command, modified, judgment):
+def _report_step(result, details, left_out, command, judgment):
     print_result(result, details, left_out, command=command, label="targeted check")
-    if modified:
-        print("targeted check: pre-commit hooks modified files (restored for check): " + ", ".join(modified))
     if judgment and not judgment.excused:
         print(judgment.note)
 

@@ -3,6 +3,7 @@
 import json
 import os
 import pathlib
+import re
 import signal
 import subprocess
 import sys
@@ -323,6 +324,31 @@ class TargetedReviewCheckTest(unittest.TestCase):
             self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
             self.assertIn("Would reformat: app/views.py", completed.stdout + log.read_text())
 
+    def test_an_edit_made_during_the_pre_commit_step_can_be_recovered(self):
+        repo = self._init_django_wrapper_repo(
+            {".pre-commit-config.yaml": "repos: []\n", "app/views.py": "x=1\n", "manage.py": "exit 0\n"}
+        )
+        fake_bin = self._make_fake_bin(
+            "pre-commit", "import pathlib\npathlib.Path('app/views.py').write_text('edited meanwhile\\n')\n"
+        )
+        env = {**os.environ, "PATH": f"{fake_bin}{os.pathsep}{os.environ.get('PATH', '')}"}
+        log = repo / ".git/targeted.log"
+
+        completed = subprocess.run(
+            [sys.executable, str(SCRIPT), str(repo), "--targeted", "--base", "HEAD^", "--log", str(log)],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+            timeout=30,
+        )
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        folder = re.search(r"/\S*edit-backup/[\w/]+", completed.stdout)
+        self.assertIsNotNone(folder, completed.stdout)
+        copy = pathlib.Path(folder.group()) / "app/views.py"
+        self.assertEqual(copy.read_text(), "edited meanwhile\n")
+
     def test_targeted_check_omits_deleted_and_moved_files_from_eslint_and_tests(self):
         repo = self._init_django_wrapper_repo(
             {
@@ -485,6 +511,11 @@ class CommandRunReuseTest(LivePlanCase):
 
         self.assert_ran_again(self.targeted())
 
+    def test_a_command_that_names_an_ignored_variable_runs_again(self):
+        self.hand_back(f'test -n "$PWD" && {UNITTEST_COMMAND}')
+
+        self.assert_ran_again(self.targeted())
+
     def test_a_code_edit_after_the_hand_back_runs_the_command_again(self):
         self.hand_back()
         (self.repo / "app.py").write_text("VALUE = 4\n")
@@ -561,6 +592,23 @@ class PutBackTest(LivePlanCase):
 
         self.assert_voided(completed)
         self.assertIn("data.txt", completed.stdout)
+
+    def test_a_change_the_base_makes_differently_voids_the_phase(self):
+        self.commit_suite('pathlib.Path("data.txt").write_text("work tree" if ON_WORK_TREE else "base")')
+
+        completed = self.targeted()
+
+        self.assert_voided(completed)
+        self.assertIn("data.txt", completed.stdout)
+        self.assertEqual(self.data_text(), "work tree")
+
+    def test_a_change_the_base_makes_the_same_way_is_put_back(self):
+        self.commit_suite('pathlib.Path("data.txt").write_text("same")')
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertEqual(self.data_text(), "committed\n")
 
     def test_an_uncommitted_edit_the_suite_deletes_comes_back(self):
         self.commit_suite('os.remove("data.txt")')

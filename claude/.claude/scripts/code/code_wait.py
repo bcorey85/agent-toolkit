@@ -422,7 +422,8 @@ def check_is_live(folder, run):
     try:
         return waited_check.is_live(folder, run)
     except process_group.ProcessQueryError as error:
-        sys.exit(f"code_wait: {error}")
+        print(f"code_wait: {error}", file=sys.stderr)
+        raise SystemExit(NO_RESULT_EXIT) from error
 
 
 def check_has_ended(folder, run, seconds):

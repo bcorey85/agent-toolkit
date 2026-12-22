@@ -188,6 +188,16 @@ class CheckWaitTest(unittest.TestCase):
 
         self.assertEqual(len(self.started_pids(3)), 3)
 
+    def test_a_check_of_another_phase_is_refused_while_one_runs(self):
+        self.flagged_check()
+        first_pid = self.started_pids(1)[0]
+
+        other = self.check("--", "--base", "HEAD", "--log", ".git/check.log", "--plan", "other.md", "--phase", "2")
+
+        self.assertEqual(other.returncode, 2, other.stderr)
+        self.assertEqual(len(self.started_pids(1)), 1)
+        self.assertTrue(code_wait.process_group.pid_is_alive(first_pid))
+
     def test_a_killed_check_returns_3(self):
         self.flagged_check()
         os.kill(self.started_pids(1)[0], signal.SIGKILL)

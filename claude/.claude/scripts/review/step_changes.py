@@ -1,8 +1,9 @@
-"""The files one step of the targeted check leaves different, the copies of the edits that were in the tree before it,
-and the put-back of both. A wrong restore loses uncommitted work, so every doubt puts nothing back. The caller decides
+"""The files one step of the targeted check leaves different, the copies that keep a put-back from losing an edit, and
+the put-back. A wrong restore loses uncommitted work, so every doubt puts nothing back. The caller decides
 whether the changes may be undone at all."""
 
 import contextlib
+import os
 import pathlib
 import sys
 from typing import NamedTuple
@@ -51,6 +52,13 @@ def save_dirty_files(repo, log, backup_dir):
     dirty = {path for path in worktree_snapshot.status_codes(repo) if (repo / path).resolve() != log}
     backup = file_backup.save_files(repo, dirty, backup_dir)
     return DirtyFiles(dirty, backup)
+
+
+def copy_before_put_back(repo, paths, backup_dir):
+    """Copy what each of `paths` holds now, and return those that exist and could not be copied."""
+    backup = file_backup.save_files(repo, paths, backup_dir)
+    present = {path for path in paths if os.path.lexists(repo / path)}
+    return sorted(present - set(backup.saved))
 
 
 def put_back(repo, changes, dirty_files):
