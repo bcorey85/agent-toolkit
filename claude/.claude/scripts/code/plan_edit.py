@@ -14,6 +14,7 @@ import shlex
 import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
+import ci_run
 import code_run_folder
 import code_run_names
 import concentration
@@ -135,6 +136,36 @@ def _require_close_recap(run_folder, phase_file, phase_id):
     _require_smoke_checklist_section(recap_file, sections)
 
 
+def deferred_phase_refusal(repo, plan, phase_id, base, started=0):
+    """When the latest targeted check for this phase matches the current tree and was deferred to CI, return the
+    refusal naming the CI status and the next steps (commit, push, wait for CI, tick); else None."""
+    attempt = full_check_receipt.latest_phase_attempt(repo, plan, phase_id, base, started)
+    if not (
+        attempt
+        and attempt.get("deferred_to_ci")
+        and attempt.get("plan_digest")
+        and attempt["plan_digest"] == full_check_receipt.plan_digest(plan)
+        and attempt.get("notes_tree")
+        and attempt["notes_tree"] == full_check_receipt.targeted_notes_tree(repo, attempt)
+    ):
+        return None
+    state = ci_run.head_tree_run_state(repo)
+    if state is not None and state["passed"]:
+        return None
+    tick_cmd = shlex.join(["python3", str(pathlib.Path(__file__).resolve()), "tick", str(plan), str(phase_id)])
+    if state is None:
+        ci_reason = "no GitHub run on this branch covers the work tree"
+        return (
+            f"Phase {phase_id} targeted checks are deferred to CI ({ci_reason}); "
+            f"commit the phase, push the branch, wait for the CI run on that commit to pass, "
+            f"then run `{tick_cmd}`"
+        )
+    return (
+        f"Phase {phase_id} targeted checks are deferred to CI ({state['reason']}); "
+        f"wait for a green CI run on this commit, then run `{tick_cmd}`"
+    )
+
+
 def _require_review(plan, phase_id):
     repo = script_utils.repo_root(plan.parent)
     base, phase_file = _require_phase_run(repo, plan, phase_id)
@@ -158,6 +189,9 @@ def _require_review(plan, phase_id):
     started = phase_file.stat().st_mtime
     if full_check_receipt.current_phase_evidence(repo, plan, phase_id, base, started):
         return
+    deferred_refusal = deferred_phase_refusal(repo, plan, phase_id, base, started)
+    if deferred_refusal:
+        raise ValueError(deferred_refusal)
     if full_check_receipt.phase_check_attempted(repo, plan, phase_id, base, started):
         rerun_argv = [
             "python3",

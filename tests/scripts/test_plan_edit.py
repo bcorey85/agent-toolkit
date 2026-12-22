@@ -451,6 +451,39 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         unknown_verb = self._run(PLAN_EDIT, "rewrite", str(plan), "anything")
         self.assertEqual(unknown_verb.returncode, 2)
 
+    def test_tick_refuses_deferred_to_ci_phase_and_names_commit_push_ci_and_tick(self):
+        plan = self.root / "spec.md"
+        plan.write_text(SAMPLE_PLAN)
+        base = self._start_phase(plan)
+        (self.root / "app.py").write_text("value = 1\n")
+        log = self.root / ".git/targeted.log"
+        with mock.patch.dict(os.environ, self.env):
+            run_id = full_check_receipt.start_targeted_evidence(self.root, base, plan.name, "1")
+            tree = full_check_receipt.current_tree(self.root, log)
+            full_check_receipt.write_targeted_evidence(
+                self.root, run_id, log, tree, base, plan.name, "1", False, deferred_to_ci=True
+            )
+        fake_bin = self.home / "bin"
+        fake_bin.mkdir(parents=True, exist_ok=True)
+        fake_gh = fake_bin / "gh"
+        fake_gh.write_text("#!/bin/sh\nprintf '[]\\n'\n")
+        fake_gh.chmod(0o755)
+        env = {**self.env, "PATH": f"{fake_bin}:{self.env['PATH']}"}
+        tick = subprocess.run(
+            [sys.executable, str(PLAN_EDIT), "tick", str(plan), "1"],
+            cwd=self.root,
+            env=env,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        self.assertEqual(tick.returncode, 2)
+        self.assertIn("- [ ] Phase 1: Core setup", plan.read_text())
+        stderr = tick.stderr.lower()
+        for step in ("commit", "push", "ci", "tick"):
+            self.assertIn(step, stderr)
+        self.assertNotIn("full_check.py", tick.stderr)
+
     def test_code_relay_prints_applied_skipped_and_open_counts_from_findings_record(self):
         repo = self.root / "repo"
         repo.mkdir()
