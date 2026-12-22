@@ -89,11 +89,6 @@ ALLOWED_HITS = [
     ("scripts/lib/plan_format.py", "PLAN_CHECK_OWNER_COMMAND = ", PRINTED),
     ("scripts/code/code_wait.py", "code_wait.py agent <agent id>", PRINTED),
     ("scripts/code/code_relay.py", "python3 ~/.claude/scripts/code/code_relay.py", PRINTED),
-    (
-        "scripts/review/review_loop_plan.py",
-        "graded by ~/.claude/skills/_shared/severity-core.md",
-        "reviewer prompt text, not a lookup",
-    ),
     ("scripts/gates/fork_write_scope.py", "review loop (~/.claude/skills/_shared/review-loop.md", PRINTED),
     ("scripts/lib/fork_review.py", "the review loop in `~/.claude/skills/_shared/review-loop.md`", PRINTED),
     ("scripts/review/open_child_gate.py", "code_wait.py agent <agentId>", PRINTED),
