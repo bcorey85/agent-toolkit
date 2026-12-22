@@ -51,9 +51,6 @@ GateRunReport = namedtuple("GateRunReport", ["coder", "seconds", "counts", "fail
 
 def _timeout_within_budget(budget_seconds, started):
     # The timeout for the next command, or None when too little budget is left for it to start.
-    if budget_seconds is None:
-        return COMMAND_TIMEOUT_SECONDS
-
     seconds_left = budget_seconds - (time.monotonic() - started)
     if seconds_left < MIN_COMMAND_SECONDS:
         return None
@@ -80,9 +77,7 @@ def _run_retrying_collision(command, repo_root, environment, command_timeout, bu
     if vitest_run_without_module_cache(command) is not None:
         command += " 2>&1"
     code, output = memory_cap_scope.run_capped_command(command, repo_root, environment, command_timeout)
-    seconds_left = float("inf")
-    if budget_seconds is not None:
-        seconds_left = budget_seconds - (time.monotonic() - started)
+    seconds_left = budget_seconds - (time.monotonic() - started)
     retry_seconds = collision_retry.collision_retry_seconds(code, output, seconds_left)
     if retry_seconds is None:
         return code, output, command_timeout
@@ -175,8 +170,8 @@ def _named_failed_tests(failures, repo_root):
 
 def run_commands(gate, budget_seconds, restored):
     # A command that hit the timeout gave no test result, so timed_out holds (command, output so
-    # far, the timeout it got), never failures. With a budget, each command gets at most the budget left, and a
-    # command that cannot start with MIN_COMMAND_SECONDS left is in not_started: no command runs past the budget.
+    # far, the timeout it got), never failures. Each command gets at most the budget left, and a command that cannot
+    # start with MIN_COMMAND_SECONDS left is in not_started: no command runs past the budget.
     # `restored` gets the tracked files a command deleted and the gate put back.
     run = CommandRun([], [], [], [])
     context = _gate_context(gate, budget_seconds)

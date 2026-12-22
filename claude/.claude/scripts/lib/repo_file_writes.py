@@ -3,14 +3,13 @@ them."""
 
 import os
 import re
-import tempfile
 
 import bash_ast_file_writes
+import hook_input
 import script_utils
 
-# A work tree under one of these is not judged unless it is the cwd's own: the temp dirs hold scratch repos,
-# ~/dev/evals holds bench repos.
-LEFT_OUT_ROOTS = (tempfile.gettempdir(), "/tmp", "~/dev/evals")
+# A work tree under here holds a bench repo, so like one in a temp dir it is not judged unless it is the cwd's own.
+BENCH_REPOS_ROOT = "~/dev/evals"
 
 _ENV_PATH = re.compile(r"(?:^|/)\.env(?:rc|(?:\.[a-zA-Z0-9]+)*)?$", re.I)
 _SAFE_ENV_SUFFIX = re.compile(r"\.(?:example|sample|template|dist|defaults|schema|test)$", re.I)
@@ -89,8 +88,11 @@ def _write_dest_paths(write):
 
 
 def _is_left_out(top):
-    roots = [os.path.realpath(os.path.expanduser(root)) for root in LEFT_OUT_ROOTS]
-    return any(script_utils.path_is_under(top, root) for root in roots)
+    if hook_input.is_under_temp_dir(top):
+        return True
+
+    bench_root = os.path.realpath(os.path.expanduser(BENCH_REPOS_ROOT))
+    return script_utils.path_is_under(top, bench_root)
 
 
 class _WorkTrees:
@@ -138,11 +140,11 @@ def _is_judged_write(write, path, dest_paths, top, allow_intra_repo_mv):
 
 def repo_file_writes(command, cwd, *, allow_intra_repo_mv=False):
     """The files `command`, run in cwd, writes (see `bash_ast_file_writes.ast_file_writes`): a path in the cwd's work
-    tree relative to its top, a path in another work tree (none under `LEFT_OUT_ROOTS`) as an absolute path. A path
-    inside a git directory (except `.git/hooks/` or any `mv` target), outside every work tree, or under an expansion is
-    left out. With `allow_intra_repo_mv`, a direct `mv` whose source resolves cleanly to an existing file/folder inside
-    the destination's work tree (outside `.git`) and whose destination (and moved descendants) touches no
-    repo-sensitive or `.git` path is allowed."""
+    tree relative to its top, a path in another work tree (none in a temp dir or under `BENCH_REPOS_ROOT`) as an
+    absolute path. A path inside a git directory (except `.git/hooks/` or any `mv` target), outside every work tree, or
+    under an expansion is left out. With `allow_intra_repo_mv`, a direct `mv` whose source resolves cleanly to an
+    existing file/folder inside the destination's work tree (outside `.git`) and whose destination (and moved
+    descendants) touches no repo-sensitive or `.git` path is allowed."""
     trees = _WorkTrees(cwd)
 
     def inspect_script(script_path):

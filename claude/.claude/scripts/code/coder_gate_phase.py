@@ -1,8 +1,6 @@
 """The commands a `coder_gate.py set --phase` gate derives at each run: gate_commands.changed_gate_commands over the
 diff against the base in the run folder's phase.json, after the targeted check's pre-commit step (or its fallback) on
-the changed files.
-
-coder_gate.py imports this module only where such a gate runs, with code/ and lib/ on sys.path."""
+the changed files."""
 
 import pathlib
 import re

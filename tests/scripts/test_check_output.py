@@ -411,7 +411,7 @@ class CheckOutputTest(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as tmp:
             gate = {"repoRoot": tmp, "commands": ["printf '\\033[1mNO TESTS RAN\\033[0m\\n'; : manage.py test app"]}
-            run = coder_gate_run.run_commands(gate, None, [])
+            run = coder_gate_run.run_commands(gate, 3000, [])
         self.assertEqual(len(run.failures), 1)
         self.assertEqual(run.failures[0].outcome, "exit 0")
         self.assertIn("NO TESTS RAN", run.failures[0].output)
@@ -472,7 +472,7 @@ class CheckVerdictTest(unittest.TestCase):
     def coder_gate_outcome(self, command, code, output):
         with mock.patch.object(script_utils, "run_process", return_value=(code, output, "")):
             gate = {"repoRoot": str(self.repo), "commands": [command]}
-            failures, _skipped, timed_out, _not_started = coder_gate_run.run_commands(gate, None, [])
+            failures, _skipped, timed_out, _not_started = coder_gate_run.run_commands(gate, 3000, [])
         with mock.patch.object(coder_gate_outcomes, "changed_files", return_value=[]):
             sorted_failures = coder_gate_outcomes.classify_failures(failures, str(self.repo))
         real_failures, setup_faults, command_errors = sorted_failures

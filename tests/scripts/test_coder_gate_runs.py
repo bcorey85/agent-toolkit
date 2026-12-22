@@ -29,7 +29,7 @@ class RunCommandsTests(unittest.TestCase):
 
     def run_gate_commands(self, *commands, env=None):
         gate = {"repoRoot": str(self.repo), "commands": list(commands), "env": env or {}}
-        return coder_gate_run.run_commands(gate, None, [])
+        return coder_gate_run.run_commands(gate, 3000, [])
 
     def started_command(self, cap_available):
         started = []
@@ -390,7 +390,7 @@ class PinnedInterpreterTests(unittest.TestCase):
     def test_run_commands_runs_a_tool_only_the_shims_hold(self):
         gate = {"repoRoot": str(self.linked), "commands": ["pinned-gate-tool"], "env": {}}
 
-        run = coder_gate_run.run_commands(gate, None, [])
+        run = coder_gate_run.run_commands(gate, 3000, [])
 
         self.assertEqual([], run.failures)
 
@@ -401,7 +401,7 @@ class PinnedInterpreterTests(unittest.TestCase):
             "env": {"PYENV_VERSION": "9.9"},
         }
 
-        run = coder_gate_run.run_commands(gate, None, [])
+        run = coder_gate_run.run_commands(gate, 3000, [])
 
         self.assertEqual([], run.failures)
 

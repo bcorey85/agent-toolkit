@@ -112,7 +112,7 @@ class CoderGateScriptWriteTests(unittest.TestCase):
         }
 
         # Both repos are in the temp dir, which is left out.
-        with mock.patch.object(repo_file_writes, "LEFT_OUT_ROOTS", ()):
+        with mock.patch.object(repo_file_writes, "_is_left_out", return_value=False):
             for command, written_paths in cases.items():
                 with self.subTest(command=command):
                     found = repo_file_writes.repo_file_writes(command, str(self.project))
