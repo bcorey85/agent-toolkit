@@ -29,8 +29,9 @@ The `jump-queue` block holds one JSON row per queue entry that has a `line` (`ti
 
 Read `~/.claude/skills/_shared/nvim-jump.md`, then make one `hunk-notes` call for the whole list: each row at its `line` with `--note "<TIER>: <note>"`. Write the note in plain words from the diff and the coder's handoff:
 
-- **READ and ESCALATE**: up to three short sentences: what the file is for and what changed in it; why it needs a human read (the decision, risk or assumption in it, and for ESCALATE the row's `reason`); what to check. For a file that only declares types, say so and name what uses it.
+- **READ and ESCALATE**: up to three short sentences: what the file is for and what changed in it; why it needs a human read (the decision, risk or assumption in it, and for ESCALATE the row's `reason`); what to check.
 - **SKIM**: what changed, in a few words.
+- **A file that only declares types**, in any tier: also say so and name what uses it.
 
 ### Phase 3: Report
 
