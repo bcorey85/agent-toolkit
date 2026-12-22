@@ -1,6 +1,6 @@
 """Whether a verification command, or a step of the package.json script it runs, runs a whole test suite.
 
-whole_verification_command scans the command with check_scope, with suite_scan_scope as the judge of each step: it
+whole_verification_command scans the command with check_scan, with suite_scan_scope as the judge of each step: it
 follows a package manager step into its package.json script (the body of a shell script file is never read)."""
 
 import os
@@ -9,9 +9,11 @@ import shlex
 import sys
 
 import check_runners
+import check_scan
 import check_scope
 import command_words
 import memory_cap_scope
+import named_test_targets
 import source_paths
 from package_scripts import command_call, read_script, read_selected_scripts
 
@@ -95,7 +97,7 @@ def narrows_to_test_files(runner, arguments, cwd):
         return True
     if check_scope.names_test_filter(shlex.join(arguments)):
         return True
-    return any(source_paths.is_test_path(word.split(check_scope.NODE_SEPARATOR, 1)[0]) for word in positionals)
+    return any(source_paths.is_test_path(word.split(named_test_targets.NODE_SEPARATOR, 1)[0]) for word in positionals)
 
 
 def script_step_is_whole_suite(words, cwd):
@@ -108,7 +110,7 @@ def script_step_is_whole_suite(words, cwd):
         return not narrows_to_test_files(words[0], words[1:], cwd)
 
     runs_tests = (
-        check_scope.program_runs_tests(words)
+        check_runners.program_runs_tests(words)
         or check_runners.step_runs_unittest_format(words)
         or memory_cap_scope.runs_test_script(words)
         or words[0] in check_runners.NAMED_RUNNERS
@@ -209,10 +211,10 @@ def scan_script(simple_command, call, script, scan):
         return
 
     for command in script.commands:
-        check_scope.scan_command(command, script.folder, scan, depth, simple_command.recipe, from_script=True)
+        check_scan.scan_command(command, script.folder, scan, depth, simple_command.recipe, from_script=True)
 
 
 def whole_verification_command(command, start_dir):
     """Recognize whole suites in direct checks, resolved Make recipes and package.json scripts."""
-    scan = check_scope.scanned_command(command, start_dir, judge=suite_scan_scope)
+    scan = check_scan.scanned_command(command, start_dir, judge=suite_scan_scope)
     return scan.runs_whole() or scan.scope == "unresolved"

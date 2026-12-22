@@ -18,7 +18,7 @@ import uuid
 import toolkit_paths
 
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
-import check_scope
+import check_runners
 import memory_cap_scope
 from stubs import write_stub
 from systemd_scope import systemd_scope_works
@@ -142,7 +142,7 @@ class MatcherTest(unittest.TestCase):
                 self.assertFalse(memory_cap_scope.uncapped_test_run(command), command)
         for words in (["./deploy.sh", "pytest"], ["tools/lint", "jest"]):
             with self.subTest(words=words):
-                self.assertFalse(check_scope.path_program_runs_tests(words), str(words))
+                self.assertFalse(check_runners.path_program_runs_tests(words), str(words))
 
 
 RUN_WITH_SCOPE = (

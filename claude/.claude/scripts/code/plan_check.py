@@ -25,6 +25,7 @@ import sys
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / folder) for folder in ("code", "lib", "review")]
 import check_scope
+import django_manage
 import domain_language
 import expected_red
 import full_check
@@ -101,7 +102,7 @@ def wide_phase_command_rows(plan_lines, plan_name, repo_dir, entries):
 
 
 def runs_wide(command, repo_dir):
-    django = check_scope.listed_django(command)
+    django = django_manage.listed_django(command)
     if django:
         words = check_scope.step_words_after_wrappers(command)[0]
         arguments = words[words.index("test") + 1 :]

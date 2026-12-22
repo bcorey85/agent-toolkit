@@ -17,6 +17,7 @@ import coder_gate_commands
 import full_check_receipt
 import github_run
 import local_check
+import named_test_targets
 import notes_paths
 import plan_format
 import review_credit
@@ -81,7 +82,8 @@ def is_owed(command, repo):
 
 def _missing_targets(command, repo):
     folder = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
-    paths = [target.split(check_scope.NODE_SEPARATOR, 1)[0] for target in check_scope.named_test_targets(command)]
+    targets = named_test_targets.named_test_targets(command)
+    paths = [target.split(named_test_targets.NODE_SEPARATOR, 1)[0] for target in targets]
     return [path for path in paths if "/" in path and "*" not in path and not (folder / path).exists()]
 
 

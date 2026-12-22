@@ -3,7 +3,7 @@
 A test run that allocates without bound takes the whole machine's memory and the kernel ends every session on it. A
 run inside `systemd-run --user --scope --slice=tests.slice -p MemoryMax=... -p MemorySwapMax=0` dies alone at its own
 cap, and the shared slice (the unit in the stowed systemd package) caps all test runs together. uncapped_test_run
-names such a command: a step that runs tests (check_scope.step_runs_tests), `tests/run.sh`, or a test program named
+names such a command: a step that runs tests (check_runners.step_runs_tests), `tests/run.sh`, or a test program named
 by a path (`./pytest`), with no systemd-run wrapper in front of it, or with a systemd-run wrapper that names no shared
 slice. Heredoc bodies and comments are not read (`bash_ast.read_command`). A step that asks for usage (`--help`,
 `-h`, `--version`, `-V`) runs nothing and is not one. Text `bash_ast.read_command` cannot read is not one either.
@@ -55,7 +55,7 @@ SHELLS = {"bash", "sh", "zsh"}
 LOOKUP_PATH_NAMES = {"PATH", "path"}
 RUN_SCRIPT_NAME = "run.sh"
 RUN_SCRIPT = re.compile(r"(^|/)tests/" + re.escape(RUN_SCRIPT_NAME) + "$")
-# A command that holds none of these words runs no test: skip the heavy check_scope import for it.
+# A command that holds none of these words runs no test: skip the heavy check_runners import for it.
 TEST_WORDS = re.compile(r"test|jest|mocha|run\.sh", re.I)
 HELP_FLAGS = {"--help", "-h", "--version", "-V"}
 # The log every check block text names; gates import it, never a second copy.
@@ -169,9 +169,11 @@ def step_is_uncapped_test_run(words):
 
 
 def runs_tests_in(words):
-    import check_scope  # pylint: disable=import-outside-toplevel
+    import check_runners  # pylint: disable=import-outside-toplevel
 
-    return check_scope.step_runs_tests(words) or runs_test_script(words) or check_scope.path_program_runs_tests(words)
+    return (
+        check_runners.step_runs_tests(words) or runs_test_script(words) or check_runners.path_program_runs_tests(words)
+    )
 
 
 def is_own_tests_path(word, name):
@@ -263,10 +265,10 @@ def _has_allowed_rewritable_paths(words):
     )
     if names_other_run_script:
         return False
-    import check_scope  # pylint: disable=import-outside-toplevel
+    import check_runners  # pylint: disable=import-outside-toplevel
 
-    runs_runner_script = check_scope.step_runs_test_runner_script(words)
-    return not (runs_runner_script and not is_own_tests_path(words[1], check_scope.TEST_RUNNER_SCRIPT))
+    runs_runner_script = check_runners.step_runs_test_runner_script(words)
+    return not (runs_runner_script and not is_own_tests_path(words[1], check_runners.TEST_RUNNER_SCRIPT))
 
 
 def _is_rewritable_step(statement):
@@ -286,9 +288,9 @@ def _is_rewritable_step(statement):
     if any(kind in ("subshell", "compound_statement") for kind, _part, _index in statement.compound):
         return False
 
-    import check_scope  # pylint: disable=import-outside-toplevel
+    import check_runners  # pylint: disable=import-outside-toplevel
 
-    return check_scope.program_runs_tests(words) or runs_test_script(words)
+    return check_runners.program_runs_tests(words) or runs_test_script(words)
 
 
 def is_rewritable_test_run(command):
@@ -330,9 +332,9 @@ def _discover_pattern(words, discover_value_options):
 
 def is_full_unittest_run(words):
     """True for `python -m unittest` with no module name, or `discover` without a concrete one-file pattern."""
-    import check_scope  # pylint: disable=import-outside-toplevel
+    import check_runners  # pylint: disable=import-outside-toplevel
 
-    if len(words) < 3 or words[1:3] != check_scope.UNITTEST_MODULE_WORDS:
+    if len(words) < 3 or words[1:3] != check_runners.UNITTEST_MODULE_WORDS:
         return False
 
     positional_words = [word for word in words[3:] if not word.startswith("-")]
@@ -340,7 +342,7 @@ def is_full_unittest_run(words):
         return True
     if positional_words[0] != "discover":
         return False
-    pattern = _discover_pattern(words[3:], check_scope.DISCOVER_VALUE_OPTIONS)
+    pattern = _discover_pattern(words[3:], check_runners.DISCOVER_VALUE_OPTIONS)
     return not pattern or any(ch in pattern for ch in "*?[")
 
 
@@ -356,14 +358,19 @@ def step_is_full_suite(words):
     if runs_test_script(final_words):
         return True
 
-    import check_scope  # pylint: disable=import-outside-toplevel
+    import check_runners  # pylint: disable=import-outside-toplevel
 
-    if not check_scope.step_runs_tests(final_words):
+    if not check_runners.step_runs_tests(final_words):
         return False
 
     if os.path.basename(final_words[0]).startswith("python"):
         final_words = ["python", *final_words[1:]]
-    return is_full_unittest_run(final_words) or check_scope.direct_check_scope(final_words) == "whole"
+    if is_full_unittest_run(final_words):
+        return True
+
+    import check_scope  # pylint: disable=import-outside-toplevel
+
+    return check_scope.direct_check_scope(final_words) == "whole"
 
 
 def foreground_full_suite(command):
@@ -465,22 +472,22 @@ def unittest_start_folder(words):
     if words[:1] == ["discover"]:
         words = words[1:]
 
-    import check_scope  # pylint: disable=import-outside-toplevel
+    import check_runners  # pylint: disable=import-outside-toplevel
 
-    value_options = {*check_scope.UNITTEST_START_OPTIONS, *check_scope.UNITTEST_PATTERN_OPTIONS}
+    value_options = {*check_runners.UNITTEST_START_OPTIONS, *check_runners.UNITTEST_PATTERN_OPTIONS}
     options, end = command_words.command_options(["unittest", *words], value_options)
     if end != len(words) + 1:
         return None
 
     start_folder = CURRENT_FOLDER
     for option, value in options:
-        if option not in check_scope.UNITTEST_FLAG_OPTIONS | value_options:
+        if option not in check_runners.UNITTEST_FLAG_OPTIONS | value_options:
             return None
         if option in value_options and value is None:
             return None
-        if option in check_scope.UNITTEST_PATTERN_OPTIONS and value not in check_scope.FULL_SUITE_PATTERNS:
+        if option in check_runners.UNITTEST_PATTERN_OPTIONS and value not in check_runners.FULL_SUITE_PATTERNS:
             return None
-        if option in check_scope.UNITTEST_START_OPTIONS:
+        if option in check_runners.UNITTEST_START_OPTIONS:
             start_folder = value
     return start_folder
 
@@ -488,18 +495,18 @@ def unittest_start_folder(words):
 def suite_place_word(words):
     """The word that says which repo a full-suite step runs in: the run script, the runner script, the start folder
     of a `unittest` run, or the current folder for a bare pytest. None for any other program."""
-    import check_scope  # pylint: disable=import-outside-toplevel
+    import check_runners  # pylint: disable=import-outside-toplevel
 
     if runs_test_script(words):
         return run_script_word(words)
-    if check_scope.step_runs_test_runner_script(words):
+    if check_runners.step_runs_test_runner_script(words):
         return words[1]
 
     program = os.path.basename(words[0])
-    is_python = check_scope.PYTHON_PROGRAM.fullmatch(program) is not None
-    if is_python and words[1:3] == check_scope.UNITTEST_MODULE_WORDS:
+    is_python = check_runners.PYTHON_PROGRAM.fullmatch(program) is not None
+    if is_python and words[1:3] == check_runners.UNITTEST_MODULE_WORDS:
         return unittest_start_folder(words[3:])
-    if is_python and words[1:] == check_scope.PYTEST_MODULE_WORDS:
+    if is_python and words[1:] == check_runners.PYTEST_MODULE_WORDS:
         return CURRENT_FOLDER
     if words == ["pytest"]:
         return CURRENT_FOLDER

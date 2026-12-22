@@ -1,5 +1,6 @@
 """Coder gate command scope and package manager folder flags."""
 
+import importlib
 import os
 import pathlib
 import subprocess
@@ -10,6 +11,7 @@ from unittest import mock
 from coder_gate_test_support import GIT_IDENTITY, CommandCheckScopeCase, load_check_scope, load_gate_module
 
 check_scope = load_check_scope()
+check_scan = importlib.import_module("check_scan")
 
 
 class CommandCheckScopeTests(CommandCheckScopeCase):
@@ -19,9 +21,9 @@ class CommandCheckScopeTests(CommandCheckScopeCase):
         def record_cwd(simple_command, scan, assigned_names):
             scanned_cwds[simple_command.written_command] = simple_command.cwd
 
-        with mock.patch.object(check_scope, "scan_words", record_cwd):
-            check_scope.scan_command("npm --prefix pkg exec -- vitest run x", self.project, check_scope.CheckScan())
-            check_scope.scan_command("pnpm -C pkg exec vitest run x", self.project, check_scope.CheckScan())
+        with mock.patch.object(check_scan, "scan_words", record_cwd):
+            check_scan.scan_command("npm --prefix pkg exec -- vitest run x", self.project, check_scan.CheckScan())
+            check_scan.scan_command("pnpm -C pkg exec vitest run x", self.project, check_scan.CheckScan())
 
         self.assertEqual(self.project, scanned_cwds["npm --prefix pkg exec -- vitest run x"])
         self.assertEqual(self.project / "pkg", scanned_cwds["pnpm -C pkg exec vitest run x"])
@@ -101,10 +103,10 @@ class CommandCheckScopeTests(CommandCheckScopeCase):
 
     def test_a_flagged_command_is_scanned_in_its_flag_folder_with_the_bare_words(self):
         scanned = []
-        scan = check_scope.CheckScan()
-        with mock.patch.object(check_scope, "scan_words", side_effect=lambda command, *_: scanned.append(command)):
-            check_scope.scan_command("pnpm -C pkg exec vitest run a.test.ts", str(self.project), scan)
-            check_scope.scan_command("cd pkg && pnpm exec vitest run a.test.ts", str(self.project), scan)
+        scan = check_scan.CheckScan()
+        with mock.patch.object(check_scan, "scan_words", side_effect=lambda command, *_: scanned.append(command)):
+            check_scan.scan_command("pnpm -C pkg exec vitest run a.test.ts", str(self.project), scan)
+            check_scan.scan_command("cd pkg && pnpm exec vitest run a.test.ts", str(self.project), scan)
 
         flagged, changed_directory = scanned
         self.assertEqual(self.project / "pkg", pathlib.Path(flagged.cwd))
@@ -123,10 +125,10 @@ class CommandCheckScopeTests(CommandCheckScopeCase):
         scanned = []
         for path_words in ("spec integration", "spec"):
             scanned.clear()
-            scan = check_scope.CheckScan()
-            with mock.patch.object(check_scope, "scan_words", side_effect=lambda command, *_: scanned.append(command)):
-                check_scope.scan_command(f"pnpm -C pkg exec pytest {path_words}", str(self.project), scan)
-                check_scope.scan_command(f"cd pkg && pnpm exec pytest {path_words}", str(self.project), scan)
+            scan = check_scan.CheckScan()
+            with mock.patch.object(check_scan, "scan_words", side_effect=lambda command, *_: scanned.append(command)):
+                check_scan.scan_command(f"pnpm -C pkg exec pytest {path_words}", str(self.project), scan)
+                check_scan.scan_command(f"cd pkg && pnpm exec pytest {path_words}", str(self.project), scan)
 
             flagged, changed_directory = scanned
             self.assertEqual(changed_directory.words, flagged.words, path_words)
@@ -510,9 +512,9 @@ class PackageFolderFlagTests(unittest.TestCase):
         for script in ("lint", "build", "typecheck", "test"):
             with self.subTest(script=script):
                 self.assertTrue(check_scope.is_check(f"yarn run {script}"))
-        self.assertEqual("whole", check_scope.command_check_scope("yarn run test", str(self.repo)))
-        self.assertEqual("whole", check_scope.command_check_scope("yarn run build", str(self.repo)))
-        self.assertEqual("targeted", check_scope.command_check_scope("yarn run test a.test.ts", str(self.repo)))
+        self.assertEqual("whole", check_scan.command_check_scope("yarn run test", str(self.repo)))
+        self.assertEqual("whole", check_scan.command_check_scope("yarn run build", str(self.repo)))
+        self.assertEqual("targeted", check_scan.command_check_scope("yarn run test a.test.ts", str(self.repo)))
 
     def test_a_script_run_with_a_folder_flag_scores_as_without_it(self):
         pairs = [
@@ -526,10 +528,10 @@ class PackageFolderFlagTests(unittest.TestCase):
         for flagged, plain in pairs:
             with self.subTest(flagged=flagged):
                 self.assertEqual(
-                    check_scope.command_check_scope(plain, str(self.repo)),
-                    check_scope.command_check_scope(flagged, str(self.repo)),
+                    check_scan.command_check_scope(plain, str(self.repo)),
+                    check_scan.command_check_scope(flagged, str(self.repo)),
                 )
-                self.assertNotEqual("none", check_scope.command_check_scope(flagged, str(self.repo)))
+                self.assertNotEqual("none", check_scan.command_check_scope(flagged, str(self.repo)))
         for command in ("npm --prefix pkg run typecheck", "pnpm -C pkg run typecheck", "yarn --cwd pkg run typecheck"):
             with self.subTest(command=command):
                 self.assertTrue(check_scope.is_check(command))
@@ -544,8 +546,8 @@ class PackageFolderFlagTests(unittest.TestCase):
         for flagged in flagged_commands:
             with self.subTest(flagged=flagged):
                 self.assertEqual(
-                    check_scope.command_check_scope(plain, str(self.repo)),
-                    check_scope.command_check_scope(flagged, str(self.repo)),
+                    check_scan.command_check_scope(plain, str(self.repo)),
+                    check_scan.command_check_scope(flagged, str(self.repo)),
                 )
                 self.assertTrue(check_scope.is_check(flagged))
 
@@ -557,8 +559,8 @@ class PackageFolderFlagTests(unittest.TestCase):
         )
         for command in commands:
             with self.subTest(command=command):
-                self.assertFalse(check_scope.runs_whole_check(command, str(self.repo)))
-                self.assertEqual("targeted", check_scope.command_check_scope(command, str(self.repo)))
+                self.assertFalse(check_scan.runs_whole_check(command, str(self.repo)))
+                self.assertEqual("targeted", check_scan.command_check_scope(command, str(self.repo)))
 
 
 if __name__ == "__main__":
