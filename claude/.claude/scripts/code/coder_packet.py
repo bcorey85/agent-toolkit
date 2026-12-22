@@ -1,6 +1,6 @@
 """Coder packet for one plan phase. Usage: coder_packet.py <plan> <phase number> [--gate-evidence "<text>"]
 
-Prints the scripted phase's coder packet: the plan's domain language, the plan line ranges to read, the acceptance
+Prints the phase's coder packet: the plan's domain language, the plan line ranges to read, the acceptance
 criteria, the existing files the phase names, the new files it names, one existing sibling per new file, the
 files outside the sibling's directory that the sibling imports, and the rest of any test helper directory among
 them. The coder reads all of it in its first response and does not explore. When the coder gate is set for the repo,

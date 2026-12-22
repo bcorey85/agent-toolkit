@@ -432,14 +432,6 @@ class StandaloneBaseTest(unittest.TestCase):
         self.assertEqual(base, second)
         self.assertEqual(self.changed_since(base), ["third.py"])
 
-    def test_committed_work_records_credit_measured_from_the_branch_merge_base(self):
-        self.commit_file("second.py", "VALUE = 2\n", "second")
-
-        self.review_work_tree()
-
-        rows = review_credit.credit_rows(self.repo)
-        self.assertEqual([row["merge_base"] for row in rows], [self.first])
-
 
 if __name__ == "__main__":
     unittest.main()

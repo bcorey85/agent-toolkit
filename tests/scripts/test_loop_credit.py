@@ -123,12 +123,18 @@ class RecordCreditTest(LoopCreditCase):
 
         self.assertEqual(self.record(loop_credit.ALL_FIXES_SKIPPED), "recorded")
 
+    def test_every_ask_rejected_is_credited_with_a_passed_check(self):
+        receipt_repo.plant_receipt(self.repo)
+
+        self.assertEqual(self.record("all_asks_rejected"), "recorded")
+
     def test_a_check_the_setting_skipped_is_credited_outside_branch_exit(self):
         self.plant_skipped_by_setting()
 
         self.assertEqual(self.record(), "recorded")
 
     def test_branch_exit_cannot_credit_a_setting_skip_while_ci_is_queued(self):
+        self.git("checkout", "-q", "app.py")
         run = fake_gh.run_list_entry(1, status="queued", conclusion="", sha=self.head)
         run["event"] = "push"
         fake_gh.patch_path(self, stdout=json.dumps([run]))
