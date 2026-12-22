@@ -2,6 +2,7 @@
 start time and resident memory, a SIGTERM for its group, and a start outside the caller's process tree with its exit
 status kept. It reads no toolkit state."""
 
+import contextlib
 import json
 import os
 import shlex
@@ -23,6 +24,70 @@ GROUP_STOPPED = "stopped"
 GROUP_STILL_RUNNING = "still_running"
 # The key of the JSON object start_detached's watcher writes when its command ends.
 RETURNCODE_KEY = "returncode"
+# The signals that stop a run from outside it, and the statuses a shell or wrapper reports for them. SIGHUP has no
+# status here: git exits 129 on a usage error.
+STOP_SIGNALS = (signal.SIGKILL, signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+SHELL_STOP_STATUSES = tuple(128 + number for number in (signal.SIGKILL, signal.SIGTERM, signal.SIGINT))
+
+
+class StopRequested(BaseException):
+    """A stop signal reached a run inside StopRequests.raising."""
+
+
+class StopRequests:
+    """Raises one StopRequested in the main thread for the first SIGTERM, SIGINT or SIGHUP. Later ones do nothing, so
+    they cannot cut the cleanup short."""
+
+    def __init__(self):
+        self._holds = 0
+        self._pending = False
+        self._closed = False
+
+    @contextlib.contextmanager
+    def raising(self):
+        """A signal that was ignored at the start stays ignored. The old handlers come back at the end."""
+        self._pending = False
+        self._closed = False
+        previous = {}
+        try:
+            for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+                if signal.getsignal(number) != signal.SIG_IGN:
+                    previous[number] = signal.signal(number, self._handle)
+            yield
+        finally:
+            self._closed = True
+            for number, handler in previous.items():
+                signal.signal(number, handler)
+
+    @contextlib.contextmanager
+    def held(self):
+        """Postpone a stop to the end of the block, so a process started in it is in its caller's hands first."""
+        self._holds += 1
+        try:
+            yield
+        finally:
+            self._holds -= 1
+            if self._pending and not self._holds and not self._closed:
+                self._stop()
+
+    def ignore(self):
+        """For a run whose result stands: a later signal no longer stops it."""
+        self._closed = True
+
+    def _handle(self, _number, _frame):
+        if self._closed:
+            return
+        if self._holds:
+            self._pending = True
+            return
+        self._stop()
+
+    def _stop(self):
+        self._closed = True
+        raise StopRequested
+
+
+stop_requests = StopRequests()
 
 
 class ProcessQueryError(OSError):
@@ -155,10 +220,12 @@ def stop_group(pid):
 
 
 class DetachedProcess(NamedTuple):
-    """A command start_detached started: the pid of its watcher and the file the watcher writes its exit status to."""
+    """A command start_detached started: the pid of its watcher, the file the watcher writes its exit status to and
+    the pid of the command, None when it did not start."""
 
     watcher_pid: int
     exit_file: str
+    command_pid: int | None = None
 
     def has_ended(self):
         if os.path.exists(self.exit_file):
@@ -183,10 +250,11 @@ def start_detached(argv, cwd, stdout_fd, stderr_fd, exit_file):
     os.close(write_end)
     os.waitpid(middle, 0)
     with os.fdopen(read_end) as reader:
-        watcher_pid = reader.read().strip()
-    if not watcher_pid.isdigit():
+        pids = reader.read().split()
+    if not pids or not pids[0].isdigit():
         raise DetachedStartError(f"the watcher of {shlex.join(argv)} did not start")
-    return DetachedProcess(int(watcher_pid), exit_file)
+    command_pid = int(pids[1]) if len(pids) > 1 else None
+    return DetachedProcess(int(pids[0]), exit_file, command_pid)
 
 
 def _run_watcher(argv, cwd, stdout_fd, stderr_fd, exit_file, pid_fd):
@@ -200,11 +268,12 @@ def _run_watcher(argv, cwd, stdout_fd, stderr_fd, exit_file, pid_fd):
         os.dup2(devnull, 0)
         os.dup2(stderr_fd, 1)
         os.dup2(stderr_fd, 2)
-        os.write(pid_fd, str(os.getpid()).encode())
-        os.close(pid_fd)
+        os.write(pid_fd, f"{os.getpid()} ".encode())
         child = subprocess.Popen(
             argv, cwd=cwd, stdin=devnull, stdout=stdout_fd, stderr=stderr_fd, start_new_session=True
         )
+        os.write(pid_fd, str(child.pid).encode())
+        os.close(pid_fd)
         returncode = child.wait()
         write_text_atomically(exit_file, json.dumps({RETURNCODE_KEY: returncode}) + "\n")
         os._exit(0)
@@ -221,6 +290,13 @@ def detached_returncode(exit_file):
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return returncode if isinstance(returncode, int) else None
+
+
+def is_stop_exit(returncode):
+    """Whether an exit code shows that a stop signal ended the command, not the command itself."""
+    if returncode < 0:
+        return -returncode in STOP_SIGNALS
+    return returncode in SHELL_STOP_STATUSES
 
 
 def returncode_text(returncode):

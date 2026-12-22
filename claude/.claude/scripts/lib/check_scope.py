@@ -545,6 +545,11 @@ def is_readable(command):
     return simple_command_words(command) is not None
 
 
+def runs_cargo(command):
+    # True when a step of the command runs cargo once its wrappers are peeled.
+    return any(os.path.basename(words[0]) == "cargo" for words in step_words_after_wrappers(command))
+
+
 def runs_cargo_clippy(command):
     # True when a step of the command runs `cargo clippy` once its wrappers are peeled: `cd crate && cargo clippy`,
     # `nice -n 19 cargo +nightly clippy`. A quoted "cargo clippy" is one word of another command, so it is no run.
@@ -607,7 +612,7 @@ def coverage_pytest(run):
 
 
 def pytest_invocation(words):
-    """Match bare `pytest` or a pytest module run by Python or `coverage run`.
+    """Match `pytest`, a path to it (which has no runner prefix), or a pytest module run by Python or `coverage run`.
     Coverage can itself be a Python module, but is not a launcher for Ruff."""
     called = program_words(words)
     if called and PYTHON_PROGRAM.fullmatch(os.path.basename(called[0])):
@@ -619,6 +624,8 @@ def pytest_invocation(words):
         called = called[module + 1 :]
     if called[:1] == ["pytest"]:
         return PytestInvocation(called, words[: len(words) - len(called)])
+    if called and os.path.basename(called[0]) == "pytest":
+        return PytestInvocation(["pytest", *called[1:]], None)
     if called[:2] == ["coverage", "run"]:
         return coverage_pytest(called[1:])
     return None

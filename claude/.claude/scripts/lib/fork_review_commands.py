@@ -1,8 +1,9 @@
 """fork_review_commands.py: bash command and stop-file parsing for code-fork transcripts.
 
 Parses code-fork Bash calls (`phase_start.py`, `plan_edit.py`, `full_check.py --targeted`, `review_driver.py`,
-`code_wait.py`) with `cd` directory tracking and shell-assignment expansion, and classifies incomplete-stop Write
-calls to `<run folder>/stop.md`. Consumed by `lib/fork_review_transcript.py` and `lib/fork_review.py`."""
+`code_wait.py review` and `code_wait.py check`) with `cd` directory tracking and shell-assignment expansion, and
+classifies incomplete-stop Write calls to `<run folder>/stop.md`. Consumed by `lib/fork_review_transcript.py` and
+`lib/fork_review.py`."""
 
 import dataclasses
 import os
@@ -17,8 +18,10 @@ from code_run_names import (
     REVIEW_DRIVER_SCRIPT,
     RUN_FOLDER_NAME,
     TARGETED_FLAG,
+    WAIT_CHECK_VERB,
     WAIT_REVIEW_VERB,
     WAIT_SCRIPT,
+    check_start,
     review_start_flags,
 )
 from command_words import (
@@ -52,6 +55,10 @@ class TargetedCheck:
     started: str | None
     finished: str | None = None
     failed: bool = False
+    # A `code_wait.py check` call: `bare` only waits, `joined` started nothing because the check already ran.
+    waited: bool = False
+    bare: bool = False
+    joined: bool = False
 
 
 def starts_review(command):
@@ -166,9 +173,9 @@ def placed_script_calls(command, cwd, script_name):
         for index, word in enumerate(words):
             if word_names_command(word, script_name):
                 arguments = words[index + 1 :]
-                if script_name == PHASE_START_SCRIPT or (
-                    script_name == FULL_CHECK_SCRIPT and TARGETED_FLAG in arguments
-                ):
+                is_targeted = script_name == FULL_CHECK_SCRIPT and TARGETED_FLAG in arguments
+                is_waited = script_name == WAIT_SCRIPT and arguments[:1] == [WAIT_CHECK_VERB]
+                if script_name == PHASE_START_SCRIPT or is_targeted or is_waited:
                     arguments = phase_call_words(parsed, placed_command, index)
                 calls.append((arguments, folder))
                 break
@@ -203,10 +210,37 @@ def targeted_check(line, words, folder, timestamp):
     )
 
 
+def waited_check_call(line, words, folder, timestamp):
+    """The TargetedCheck of a `code_wait.py check` call, from the words after the script. A bare call names only its
+    repo. The plan and log resolve against the call's folder, as code_wait.py resolves them."""
+    repo = call_path(folder, words[1]) if len(words) > 1 else None
+    start = check_start(words[1:])
+    if start is None:
+        return TargetedCheck(line, None, repo, None, None, None, timestamp, waited=True, bare=True)
+    _restart, flags = start
+    plan = option_value(flags, "--plan")
+    log = option_value(flags, "--log")
+    return TargetedCheck(
+        line=line,
+        base=option_value(flags, "--base"),
+        repo=repo,
+        plan=call_path(folder, plan),
+        phase=option_value(flags, "--phase"),
+        log=call_path(folder, log),
+        started=timestamp,
+        waited=True,
+    )
+
+
+# The closing quote of a quoted script path may sit between the script and its verb.
+UNREAD_CHECK_CALL = re.compile(rf"{re.escape(WAIT_SCRIPT)}[\"']?\s+{WAIT_CHECK_VERB}\b")
+
+
 def names_unread_script_call(command):
     """Whether the command text cannot be read as bash and names a script whose calls place the phase (its start, its
-    tick, its targeted check). Such a call gives `placed_script_calls` nothing, so the phase's end is unknown."""
+    tick, its targeted check, waited on or not). Such a call gives `placed_script_calls` nothing, so the phase's end
+    is unknown."""
     if read_command(command).readable:
         return False
     placing_scripts = (PHASE_START_SCRIPT, PLAN_EDIT_SCRIPT, FULL_CHECK_SCRIPT)
-    return any(script in command for script in placing_scripts)
+    return any(script in command for script in placing_scripts) or bool(UNREAD_CHECK_CALL.search(command))

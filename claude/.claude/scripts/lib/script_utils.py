@@ -180,6 +180,14 @@ def git_path(cwd, name):
     return pathlib.Path(found)
 
 
+def required_git_path(repo, name):
+    """`git_path`, raising OSError when git cannot say."""
+    found = git_path(repo, name)
+    if found is None:
+        raise OSError(f"git cannot name {name} for {repo}")
+    return found
+
+
 def path_is_under(path, prefix):
     # True when path is prefix itself or lies below it, compared as text so "ab" is not under "a".
     return path == prefix or path.startswith(prefix.rstrip("/") + "/")

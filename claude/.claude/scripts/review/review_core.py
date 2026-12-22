@@ -50,6 +50,7 @@ NO_ACTIONABLE_FINDINGS = "no_actionable_findings"
 ALL_ASKS_REJECTED = "all_asks_rejected"
 ALL_FIXES_SKIPPED = "all_fixes_skipped"
 CHECK_SETUP_FAULT = "check_setup_fault"
+CHECK_NO_RESULT = "check_no_result"
 MAX_ROUNDS_REACHED = "max_rounds_reached"
 CHANGE_GUTTED = "fix_gutted_change"
 SKIPPED = "skipped"
@@ -565,7 +566,11 @@ def check_final_tree(state):
         if state.get("review_scope") and check_result["exit_code"] != 0:
             import full_check
 
-            reason = CHECK_SETUP_FAULT if full_check.targeted_setup_failed(check_result) else CHECK_STILL_FAILING
+            reason = CHECK_STILL_FAILING
+            if full_check.targeted_setup_failed(check_result):
+                reason = CHECK_SETUP_FAULT
+            elif full_check.targeted_no_result(check_result):
+                reason = CHECK_NO_RESULT
             stop(state, reason, check_result["tail"])
 
 
@@ -648,6 +653,9 @@ def failed_check_step(state, check_result, unrunnable):
     """Return a fix_checks retry or stop the loop and leave action selection to finish_transition."""
     import full_check
 
+    if full_check.targeted_no_result(check_result):
+        stop(state, CHECK_NO_RESULT, f"the check gave no result: {check_result['tail']}")
+        return None
     if full_check.targeted_setup_failed(check_result):
         unrunnable = check_result["tail"] or "targeted check setup failed"
     if not unrunnable:

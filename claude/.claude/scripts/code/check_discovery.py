@@ -2,8 +2,9 @@
 
 In order: the Makefile `check` target (`make check`), the package.json `check` script (run with the repo's package
 manager), then the repo's lint, type check and tests, built from what gate_commands.py already reads:
-a package's lint and type-check scripts, ruff, and the repo's own test command (the Makefile `test` target, else the
-package.json `test` script). Only a repo that names no test command gets a guessed runner: its vitest or jest
+a package's lint and type-check scripts, the repo's lint command (the Makefile `lint` target as its own part, else a
+repo lint script, else ruff), and the repo's own test command (the Makefile `test` target, else the package.json
+`test` script). Only a repo that names no test command gets a guessed runner: its vitest or jest
 dependency, Django's `manage.py test` or pytest. The steps of one part join with `&&`. With changed paths, one pass
 (`classify_changed_paths`) classifies each non-notes path into touched part kinds and nested package step folders:
 a path under a nested package folder (not Python or notes) belongs to the package part alone (and selects that folder's
@@ -25,6 +26,7 @@ sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "code")]
 
 import django_manage
 import gate_commands
+import lint_commands
 import makefile_text
 import notes_paths
 import pytest_config
@@ -33,8 +35,9 @@ from check_parts import join_parts
 
 PACKAGE_PART = "package"
 PYTHON_PART = "python"
+LINT_PART = "lint"
 TESTS_PART = "tests"
-# One check part: its name (PACKAGE_PART, PYTHON_PART, TESTS_PART) and the steps that join with &&.
+# One check part: its name (PACKAGE_PART, PYTHON_PART, LINT_PART, TESTS_PART) and the steps that join with &&.
 CheckPart = namedtuple("CheckPart", ["name", "commands"])
 CHECK_TARGET = "check"
 TEST_TARGET = "test"
@@ -135,24 +138,23 @@ def _discovered_manage_script(repo_dir):
 
 
 def python_part_commands(repo_dir, guesses_tests, env=None):
-    """The ruff check and, when `guesses_tests`, the tests of a Python repo: `manage.py test` for a Django repo with
-    no pytest-django settings, else pytest."""
+    """The repo's Python lint and, when `guesses_tests`, the tests of a Python repo: `manage.py test` for a Django
+    repo with no pytest-django settings, else pytest."""
+    lint_script = lint_commands.repo_lint_script(repo_dir)
     runs_django = (repo_dir / "manage.py").is_file() and not pytest_config.has_django_settings(repo_dir)
     runs_pytest = (
         bool(pytest_config.pytest_options(repo_dir))
         or (repo_dir / "conftest.py").is_file()
         or (repo_dir / "tests").is_dir()
     )
-    if not (runs_django or runs_pytest):
+    if not (lint_script or runs_django or runs_pytest):
         return []
 
     runner = gate_commands.project_python_runner(repo_dir, env) or ["python3", "-m"]
-    commands = []
-    ruff_command = gate_commands.ruff_check_command(repo_dir, runner)
-    if ruff_command:
-        commands.append(ruff_command)
+    lint_command = lint_commands.discovered_python_lint_command(repo_dir, runner)
+    commands = [lint_command] if lint_command else []
 
-    if not guesses_tests:
+    if not guesses_tests or not (runs_django or runs_pytest):
         return commands
 
     if runs_django:
@@ -207,8 +209,9 @@ def classify_changed_paths(repo_dir, changed_paths):
 
 
 def discovered_parts(repo_dir, changed_paths=None):
-    """The CheckParts for the parts `changed_paths` touch (every part when None or empty). The repo's own test command
-    is a part of its own, run after the others, even when no guessed part is touched."""
+    """The CheckParts for the parts `changed_paths` touch (every part when None or empty). The repo's own Makefile
+    `lint` and test commands are parts of their own, even when no guessed part is touched."""
+    own_lint = lint_commands.makefile_lint_command(repo_dir)
     own_tests = repo_target_command(repo_dir, TEST_TARGET)
     guesses_tests = own_tests is None
     scope = classify_changed_paths(repo_dir, changed_paths)
@@ -219,6 +222,8 @@ def discovered_parts(repo_dir, changed_paths=None):
     parts = [
         part for part in candidates if part.commands and (scope.part_kinds is None or part.name in scope.part_kinds)
     ]
+    if own_lint:
+        parts.append(CheckPart(LINT_PART, [own_lint]))
     if own_tests:
         parts.append(CheckPart(TESTS_PART, [own_tests]))
     return parts

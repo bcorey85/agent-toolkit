@@ -46,7 +46,13 @@ REPEAT_DENY_TEXT = (
     "phase_start.py --resume (same HEAD, same work tree). Write it again with a `Repeat stop: <the one step that "
     "clears it>` line above `To go on:`."
 )
-REVIEW_STATE_FILES = ("review-core-state.json", "review-loop.md")
+REVIEW_STATE_FILES = ("review-core-state.json", "review-loop.md", "close-review-loop.md")
+UNREADABLE_RESUME_TEXT = (
+    "[fork-write-scope] the resume record {resume_file} cannot be checked ({error}), so stop.md "
+    "cannot be written. Run step 4's review loop (~/.claude/skills/_shared/review-loop.md, "
+    "--base <phase base>, the sha phase_start.py printed) on the resume diff; stop.md can be "
+    "written once the loop has written its state file, <run folder>/review-loop.md - blocked."
+)
 DENY_TEXT = (
     "[fork-write-scope] this /code resume changed source since phase_start.py --resume ({count} path(s): "
     "{shown}), and no review loop ran on it. Run step 4's review loop (_shared/review-loop.md, "
@@ -230,6 +236,19 @@ def resume_deny_reason(stop_path, content=""):
     if review_reason is not None:
         return review_reason
     return repeat_deny_reason(stop_path, content)
+
+
+def stop_write_deny_reason(stop_path, content=""):
+    """Shared stop.md gate for fork_write_scope.py and write_stop.py. Fail-closed on an unreadable resume record or
+    unfingerprintable tree."""
+    resolved = pathlib.Path(stop_path).expanduser().resolve()
+    if resolved.name != stop_file_names.STOP_FILE:
+        return None
+    try:
+        return resume_deny_reason(resolved, content)
+    except (ResumeRecordError, script_utils.GitCallError) as error:
+        resume_file = resolved.parent / RESUME_FILE
+        return UNREADABLE_RESUME_TEXT.format(resume_file=resume_file, error=error)
 
 
 def review_deny_reason(stop_path):
