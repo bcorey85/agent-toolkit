@@ -9,7 +9,7 @@ text, because the safety gate reads a heredoc's body as command text. Any other 
 this check immediately.
 
 One Write outside a run folder passes: a rewrite of only the `## Comments` section of an existing `00-ticket.md` that
-leaves its criteria as they were, which /close-branch makes inside a /code Close pass.
+leaves its criteria and issue sources as they were, which /close-branch makes inside a /code Close pass.
 
 Its stop.md Write is blocked when the run is a /code resume whose source changed with no review loop started
 (code/resume_review_gate.py). A changed tree is blocked once; an unreadable resume record or an unfingerprintable tree
@@ -32,11 +32,10 @@ sys.path.insert(0, LIB_DIR)
 import import_guard
 
 GATE_NAME = "fork-write-scope"
-COMMENTS_HEADING = "## Comments"
 import_guard.guard(GATE_NAME, __name__, tool="Write")
 from agent_names import FORK_AGENT_TYPE
 from code_run_names import RUN_FOLDER_NAME
-from plan_file_names import TICKET_FILE_NAME
+from plan_file_names import COMMENTS_HEADING, TICKET_FILE_NAME
 
 DENY_TEXT = (
     f"[{GATE_NAME}] code-fork writes only files in its run folder, the path `git rev-parse "
@@ -105,6 +104,14 @@ def ticket_rewrite_problem(file_path, content):
         return f"the ticket's criteria cannot be read: {error}"
     if old_criteria != new_criteria:
         return "it changes the ticket's criteria"
+
+    # The criteria owner is read from `Source:` lines anywhere in the ticket. Line numbers move with the section.
+    old_lines = old_text.splitlines()
+    new_lines = content.splitlines()
+    old_sources = [(url, labels) for _number, url, labels in plan_format.issue_source_lines(old_lines)]
+    new_sources = [(url, labels) for _number, url, labels in plan_format.issue_source_lines(new_lines)]
+    if old_sources != new_sources:
+        return "it changes the ticket's issue `Source:` lines"
     return None
 
 

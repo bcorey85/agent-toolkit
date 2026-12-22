@@ -17,7 +17,9 @@ queue: "951"
 
 ## Change
 
-`fork_write_scope.py` passes a code-fork Write to an existing `00-ticket.md` when the text outside its one `## Comments` section and the criteria read from the file are both unchanged. Every other write outside the run folder is refused as before.
+`fork_write_scope.py` passes a code-fork Write to an existing `00-ticket.md` when the text outside its one `## Comments` section, the criteria read from the file, and the issue sources (the url and labels of each `Source:` line) are all unchanged. Every other write outside the run folder is refused as before.
+
+Limit: a comment that quotes a `Source: <issue url>` line, or that has a line starting with `# ` or `## `, is refused.
 
 ## Evidence
 

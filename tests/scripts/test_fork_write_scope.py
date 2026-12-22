@@ -28,6 +28,7 @@ def run_hook(file_path, agent_type="code-fork", content="python3 - <<'EOF'\n"):
 
 
 def decision(result):
+    assert result.returncode == 0, result.stderr
     if not result.stdout.strip():
         return "allow"
     return json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"]
@@ -91,8 +92,8 @@ class ForkWriteScopeTest(unittest.TestCase):
         new_comments = old_text.replace("none", "### someone\nship it")
 
         self.assertEqual(decision(run_hook(str(ticket), content=new_comments)), "allow")
-        new_criterion = new_comments.replace("it saves", "it loads")
-        self.assertEqual(decision(run_hook(str(ticket), content=new_criterion)), "deny")
+        new_title = new_comments.replace("# T", "# U", 1)
+        self.assertEqual(decision(run_hook(str(ticket), content=new_title)), "deny")
 
 
 class CrashInScopeCheckTest(unittest.TestCase):
