@@ -607,7 +607,7 @@ def coverage_pytest(run):
 
 
 def pytest_invocation(words):
-    """Match bare `pytest` or a pytest module run by Python or `coverage run`.
+    """Match `pytest`, a path to it (which has no runner prefix), or a pytest module run by Python or `coverage run`.
     Coverage can itself be a Python module, but is not a launcher for Ruff."""
     called = program_words(words)
     if called and PYTHON_PROGRAM.fullmatch(os.path.basename(called[0])):
@@ -619,6 +619,8 @@ def pytest_invocation(words):
         called = called[module + 1 :]
     if called[:1] == ["pytest"]:
         return PytestInvocation(called, words[: len(words) - len(called)])
+    if called and os.path.basename(called[0]) == "pytest":
+        return PytestInvocation(["pytest", *called[1:]], None)
     if called[:2] == ["coverage", "run"]:
         return coverage_pytest(called[1:])
     return None

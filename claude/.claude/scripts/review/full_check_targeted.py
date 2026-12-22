@@ -641,7 +641,7 @@ def _drop_deleted_targets(repo, base, commands):
             )
             if not drop:
                 filtered.append(shlex.join(kept) if changed_stmt else command)
-        elif len(parsed.statements) == 2 and parsed.statements[0].all_words[:1] == ["cd"]:
+        elif len(parsed.statements) == 2 and list(parsed.statements[0].all_words[:1]) == ["cd"]:
             cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
             kept, changed_stmt, drop = command_targets.strip_deleted_from_statement(
                 repo, cwd, list(parsed.statements[1].all_words), deleted
