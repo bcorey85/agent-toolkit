@@ -25,7 +25,7 @@ user report
 
 ## Result
 
-In the proof run each skill's step ran as written and no user catch moved the run count. The `/escape` run also recorded a plain bug as a violation, so its step now covers only how the code is written. That narrowed sentence has not been run again.
+In the proof run each skill's step ran as written and no user catch moved the run count. The `/escape` run also recorded a plain bug as a violation, so its step now covers only how the code is written. In a second run with the narrowed step, a wrong-result defect recorded nothing, and a naming complaint reached `list` and recorded nothing, because a declined violation already covered it.
 
 ## Watch
 
