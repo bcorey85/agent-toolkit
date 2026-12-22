@@ -415,34 +415,40 @@ def send_sighting(row):
 
     finding_id = row["finding_id"]
     failure = f"no sighting recorded for {finding_id}"
-    agent_evals = script_utils.agent_evals_dir()
-    gh_queue = agent_evals / "bin" / "gh_queue.py"
     try:
-        if not gh_queue.is_file():
-            return None
-        patterns = review_findings_file.read_finding_titles(review_findings_file.finding_text_path())
-        pattern = patterns.get(finding_id)
-        if pattern is None:
-            return None
-
-        # The ledger's component names use hyphens where a script's file name has underscores.
-        component = str(row.get("component")).replace("_", "-")
-        command = [sys.executable, str(gh_queue), "sighting", "--components", component]
-        command += ["--source", SIGHTING_SOURCE, "--evidence", finding_id, "--", pattern]
-        result = script_utils.run_command_result(command, cwd=agent_evals, timeout=SIGHTING_TIMEOUT_SECONDS)
+        texts = review_findings_file.stored_finding_texts(review_findings_file.finding_text_path())
     except OSError as error:
         return f"{failure}: {error}"
 
-    if result.code != 0:
-        return f"{failure}: gh_queue.py exit {result.code}: {script_utils.one_line(result.output)}"
+    text = texts.get(finding_id)
+    if text is None:
+        return None
+
+    # The first line is the pattern; the rest is detail.
+    pattern = text.strip().splitlines()[0]
+    # The ledger's component names use hyphens where a script's file name has underscores.
+    component = str(row.get("component")).replace("_", "-")
+    arguments = ["sighting", "--components", component]
+    arguments += ["--source", SIGHTING_SOURCE, "--evidence", finding_id, "--", pattern]
+    try:
+        finished = script_utils.run_agent_evals(
+            "gh_queue.py",
+            arguments,
+            FailedError,
+            cwd=script_utils.agent_evals_dir(),
+            timeout=SIGHTING_TIMEOUT_SECONDS,
+        )
+    except FileNotFoundError:
+        return None
+    except (FailedError, OSError) as error:
+        return f"{failure}: {error}"
+
+    if finished.returncode != 0:
+        return f"{failure}: {script_utils.failed_run_message('gh_queue.py', finished)}"
     return None
 
 
 # ---- ids and outcomes of a fix loop
-
-
-def place_of(item):
-    return item["file"].removeprefix("./"), item["line"]
 
 
 def attach_reflect_ids(items, root, branch):
@@ -461,9 +467,9 @@ def attach_reflect_ids(items, root, branch):
         if row.get("branch") == branch and row.get("outcome") == OPEN:
             open_ids[(row.get("file"), row.get("line"))].append(row["finding_id"])
 
-    items_at = collections.Counter(place_of(item) for item in items)
+    items_at = collections.Counter(loop_end.place_of(item) for item in items)
     for item in items:
-        place = place_of(item)
+        place = loop_end.place_of(item)
         candidates = open_ids.get(place, [])
         if item.get("reflect_id") or items_at[place] > 1 or len(candidates) != 1:
             continue

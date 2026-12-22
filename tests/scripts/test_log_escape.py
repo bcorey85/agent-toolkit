@@ -211,8 +211,9 @@ class LogEscapeTest(unittest.TestCase):
         findings = [{**at_line, "title": "other", "status": "fixed"}, {**at_line, "title": TITLE, "status": "skipped"}]
         state = {"repo": str(self.repo), "reason": "clean", "blocker": None, "findings": findings}
         loop_end.write_text(json.dumps(state))
+        findings_file = self.write_findings([finding_item()])
 
-        done = self.run_writer("--findings", self.write_findings([finding_item()]), "--loop-end", str(loop_end))
+        done = self.run_writer("--findings", findings_file, "--loop-end", str(loop_end))
 
         self.assertEqual(done.returncode, 0, done.stderr)
         (row,) = row_files.local_rows(self.row_env, "review_finding")

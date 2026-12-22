@@ -47,8 +47,3 @@ def stored_finding_texts(path):
 
 def read_finding_texts(path):
     return {finding_id: script_utils.one_line(text) for finding_id, text in stored_finding_texts(path).items()}
-
-
-def read_finding_titles(path):
-    """{finding id: the first line of its text}, which leaves the detail out."""
-    return {finding_id: text.strip().splitlines()[0] for finding_id, text in stored_finding_texts(path).items()}
