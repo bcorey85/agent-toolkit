@@ -25,7 +25,7 @@ The review loop runs inside the code-fork, so there is no separate loop process 
 
 ## Result
 
-A wiring edit: no rule changed, so no meter run.
+A wiring edit: no rule changed, so no meter run. The preamble row in `docs/rule-anchors.md` carries the new hash.
 
 ## Watch
 
