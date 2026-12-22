@@ -12,7 +12,7 @@ evidence: ["user rule", "procedure run"]
 watches: []
 test: ""
 asked: "2026-12-21: asked by the user (one file per rule, never a second copy; go on #908)"
-proof: ["2026-12-21: a code-reviewer and a docs-reviewer were run on this branch with the new prompt line and no --rules call; both graded every finding by the Severity section and Pack rules in their own instructions, said so in the report, and passed check-labels --finding with exit 0."]
+proof: ["2026-12-21: a code-reviewer and a docs-reviewer were run on this branch with the new prompt line and no --rules call; both gave each finding a valid rule ID and passed check-labels --finding with exit 0. The code-reviewer's report says it graded by the Severity section and Pack rules in its own instructions; the docs-reviewer's does not say which text it graded by."]
 unmeasured: "No bench ran the live review loop with one ladder in place of two; the built reviewer agents are byte-identical, and what leaves is a second, older wording of the same rules."
 overlap: "none: 2026-12-21-shared-reviewer-core-cut-from-2-207-to-1-422-words changed the core's text; this note changes no reviewer agent and removes the other copy"
 queue: "908"
