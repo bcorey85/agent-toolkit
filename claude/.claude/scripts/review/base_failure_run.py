@@ -3,9 +3,10 @@
 The targeted check (review/full_check_targeted.py) asks `base_blocks` whether the failures of a step also fail on the
 base commit, which tracked files the command changes or deletes there (`changed`) and which untracked files it creates
 (`created`). The run happens at most once per (base, command, environment digest): its result row is stored in
-`full-check/base-failures.jsonl` of the repo's git dir, and every later ask with the same key reuses it, a timed-out
-run included. A row from another environment, an old row with no digest, or an old row with no `changed` or `created`
-is never reused. A command that uses a variable the digest leaves out reuses only a row this process wrote.
+`full-check/base-failures.jsonl` of the repo's git dir, and every later ask with the same key reuses it. A run that
+timed out or was killed by a stop signal stores no row, so the next ask runs the base again. A row from another
+environment, an old timed-out row, an old row with no digest, or an old row with no `changed` or `created` is never
+reused. A command that uses a variable the digest leaves out reuses only a row this process wrote.
 
 The worktree lives under `full-check/base-run/` of the git dir and is gone once `git worktree list` no longer lists it.
 It is removed after every run, also on error or timeout, and a leftover one from a killed run is swept before the next.
@@ -26,7 +27,7 @@ import check_output
 import check_scope
 import script_utils
 import worktree_snapshot
-from full_check_base import NOT_RUN_TIMEOUT
+from full_check_base import NO_RESULT_RESULTS, NOT_RUN_TIMEOUT
 from gate_env import env_digest, uses_excluded_variable
 
 STORE_GIT_PATH = "full-check/base-failures.jsonl"
@@ -37,8 +38,11 @@ _OWN_RUN_IDS = set()
 
 
 class BaseResult(NamedTuple):
+    """`unfinished` is the NO_RESULT_RESULTS value of a base run that ended with no result, else empty."""
+
     row: dict | None
     reason: str
+    unfinished: str = ""
 
 
 def store_path(repo):
@@ -101,10 +105,10 @@ def read_rows(path):
 
 
 def recorded_row(rows, base, command, digest):
-    """The newest row for this base, command and environment digest, or None. A row with no digest, no `changed` key or
-    no `created` key never matches; `created: null` (a timed-out run) does."""
+    """The newest row for this base, command and environment digest, or None. A timed-out row and a row with no digest,
+    no `changed` key or no `created` key never match."""
     for row in reversed(rows):
-        if "created" not in row or "changed" not in row:
+        if "created" not in row or "changed" not in row or row["timed_out"]:
             continue
         if row["base"] == base and row["command"] == command and row.get("env_digest") == digest:
             return row
@@ -179,26 +183,24 @@ def link_env_dirs(repo, worktree, dirs):
 
 
 def run_on_worktree(repo, worktree, base, command, env, timeout, run_fn):
-    """The row of one run of `command` in `worktree`, not yet stored."""
+    """The BaseResult of one run of `command` in `worktree`, its row not yet stored."""
     digest = env_digest(env)
     dirs = env_dirs(repo, command)
     link_env_dirs(repo, worktree, dirs)
     log_file = worktree.parent / f"{worktree.name}.log"
     try:
         result, _tail, details = run_fn(worktree, command, str(log_file), timeout, env=env, base=base, targeted=True)
-        timed_out = result == NOT_RUN_TIMEOUT
-        blocks = None
-        changed = None
-        created = None
-        if not timed_out:
-            output = log_file.read_text(errors="replace")
-            blocks = check_output.failure_blocks(worktree, output, dirs)
-            touched = [*details["changed"], *details["rewrote_edited"]]
-            changed = worktree_snapshot.file_hashes(worktree, touched)
-            created = sorted(details["created"])
+        if result in NO_RESULT_RESULTS:
+            ending = "timed out" if result == NOT_RUN_TIMEOUT else "was killed by a stop signal"
+            return BaseResult(None, f"the base run of this command {ending}", result)
+        output = log_file.read_text(errors="replace")
+        blocks = check_output.failure_blocks(worktree, output, dirs)
+        touched = [*details["changed"], *details["rewrote_edited"]]
+        changed = worktree_snapshot.file_hashes(worktree, touched)
+        created = sorted(details["created"])
     finally:
         log_file.unlink(missing_ok=True)
-    return {
+    row = {
         "run_id": uuid.uuid4().hex,
         "base": base,
         "command": command,
@@ -206,18 +208,19 @@ def run_on_worktree(repo, worktree, base, command, env, timeout, run_fn):
         "blocks": blocks,
         "changed": changed,
         "created": created,
-        "timed_out": timed_out,
+        "timed_out": False,
         "at": time.time(),
     }
+    return BaseResult(row, "")
 
 
 def base_blocks(repo, base, command, env, timeout, run_fn):
     """BaseResult(row, reason): the stored row of `command` on the base commit under the environment `env` (digest in
     `env_digest`), run once per base, command and environment digest when none exists. The row's `blocks` are
-    check_output.failure_blocks of the run (None when it timed out or its report cannot be compared), its `changed`
-    the hash of each tracked file the run changed, None for a deleted one, and its `created` the sorted untracked files
-    the run left in the worktree (both None when it timed out).
-    With no row, `reason` says why no base run was made (the git error). `run_fn` is review/full_check.run."""
+    check_output.failure_blocks of the run (None when its report cannot be compared), its `changed` the hash of each
+    tracked file the run changed, None for a deleted one, and its `created` the sorted untracked files the run left in
+    the worktree. With no row, `reason` says why: the git error, or how the run ended with no result, which
+    `unfinished` then names. `run_fn` is review/full_check.run."""
     path = store_path(repo)
     recorded = recorded_row(read_rows(path), base, command, env_digest(env))
     if recorded and (not uses_excluded_variable(command) or recorded["run_id"] in _OWN_RUN_IDS):
@@ -229,12 +232,14 @@ def base_blocks(repo, base, command, env, timeout, run_fn):
     worktree = folder / uuid.uuid4().hex
     added = script_utils.run_git(repo, "worktree", "add", "--detach", str(worktree), base)
     if added.returncode != 0:
-        return BaseResult(None, added.stderr.strip() or f"git worktree add exited {added.returncode}")
+        why = added.stderr.strip() or f"git worktree add exited {added.returncode}"
+        return BaseResult(None, f"no base run was made: {why}")
 
     try:
-        row = run_on_worktree(repo, worktree, base, command, env, timeout, run_fn)
+        ran = run_on_worktree(repo, worktree, base, command, env, timeout, run_fn)
     finally:
         remove_worktree(repo, worktree)
-    script_utils.append_jsonl(path, row)
-    _OWN_RUN_IDS.add(row["run_id"])
-    return BaseResult(row, "")
+    if ran.row:
+        script_utils.append_jsonl(path, ran.row)
+        _OWN_RUN_IDS.add(ran.row["run_id"])
+    return ran

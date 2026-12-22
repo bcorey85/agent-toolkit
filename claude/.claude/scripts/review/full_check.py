@@ -9,9 +9,12 @@ skipped under `Full suite: CI` or the suites-on-GitHub setting), inside the shar
 available. Prints `full check: <result>` (`passed`, `passed (check only; CI runs the full suite)`, `unverified`,
 `failed`, `setup fault`, or `not run (...)`), `summary:`, `tree:`, and `command:`, and writes the full-check receipt
 (lib/full_check_receipt.py). With `--targeted`, runs only changed-path commands and writes targeted evidence instead.
-Exit 0, 1 on failure or setup fault, 2 on usage error."""
+Exit 0, 1 on failure or setup fault, 2 on usage error. With `--targeted`: 0 when it passed or every failure is on the
+base, 1 on a failure or a tree that stays changed, 2 on a setup fault or usage error, 3 on no result (timed out,
+interrupted, a suite killed by a stop signal, or the wait for another targeted check ran out)."""
 
 import argparse
+import contextlib
 import os
 import pathlib
 import shlex
@@ -34,6 +37,7 @@ import full_check_targeted
 import gate_env
 import github_run
 import memory_cap_scope
+import process_group
 import reviewed_tree
 import script_utils
 import suites_on_github
@@ -56,6 +60,7 @@ from full_check_base import (
     LINT_RULE_LINE,
     NOT_RUN_CALLER_SKIPPED,
     NOT_RUN_CI,
+    NOT_RUN_INTERRUPTED,
     NOT_RUN_NO_CHECK,
     NOT_RUN_NO_PART,
     NOT_RUN_SETTING_SKIPPED,
@@ -86,7 +91,7 @@ from full_check_base import (
 from full_check_base import (
     is_unverified as is_unverified,
 )
-from full_check_targeted import targeted_setup_failed  # noqa: F401
+from full_check_targeted import targeted_no_result, targeted_setup_failed  # noqa: F401
 from test_run_output import MAX_RUNNER_SUMMARIES, passed_test_count, runner_summaries
 from worktree_snapshot import CHANGE_KINDS, changes_since, take
 
@@ -99,24 +104,36 @@ def run_check_command(repo, check_command, log, timeout, env, on_start):
     log_path = pathlib.Path(log)
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with log_path.open("w") as handle:
-        process = subprocess.Popen(
-            command,
-            shell=use_shell,
-            cwd=repo,
-            stdout=handle,
-            stderr=subprocess.STDOUT,
-            stdin=subprocess.DEVNULL,
-            env=env,
-            start_new_session=True,
-        )
-        if on_start:
-            on_start(process.pid)
+        process = None
         try:
+            with process_group.stop_requests.held():
+                process = subprocess.Popen(
+                    command,
+                    shell=use_shell,
+                    cwd=repo,
+                    stdout=handle,
+                    stderr=subprocess.STDOUT,
+                    stdin=subprocess.DEVNULL,
+                    env=env,
+                    start_new_session=True,
+                )
+                if on_start:
+                    on_start(process.pid)
             return process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            os.killpg(process.pid, signal.SIGKILL)
-            process.wait()
+            kill_check(process)
             return None
+        except process_group.StopRequested:
+            if process:
+                kill_check(process)
+            raise
+
+
+def kill_check(process):
+    # The stop can land after the command was reaped, when its group is already gone.
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(process.pid, signal.SIGKILL)
+    process.wait()
 
 
 def run_check_command_retrying_collision(repo, check_command, log, timeout, env, on_start):
@@ -319,8 +336,9 @@ def run(
     all_summaries = runner_summaries(output, limit=None)
     details["summaries"] = all_summaries[:MAX_RUNNER_SUMMARIES]
     verdict = check_output.check_verdict(check_command, exit_code, output)
-    if verdict == check_output.NOT_RUN:
-        return finish(NOT_RUN_TIMEOUT, tail, None)
+    unfinished = unfinished_result(verdict, exit_code, targeted)
+    if unfinished:
+        return finish(unfinished, tail, exit_code)
     if exit_code == 0:
         # An exit 0 satisfies the receipt unless the runner's summary reports failures (a swallowed red suite) or the
         # run ran no test: the output says so and shows no passed test. A step or package that ran none beside tests
@@ -339,6 +357,15 @@ def run(
     result, failure_lines = failed_run_result(repo, base or DEFAULT_DIFF_BASE, exit_code, output, tail)
     signature = failure_evidence(repo, check_command, log, base, start, result, output, details, env)
     return finish(result, failure_lines, exit_code)
+
+
+def unfinished_result(verdict, exit_code, targeted):
+    """The result of a command that ran to no verdict, else None. Only a targeted run reads a stop signal that way."""
+    if verdict == check_output.NOT_RUN:
+        return NOT_RUN_TIMEOUT
+    if targeted and process_group.is_stop_exit(exit_code):
+        return NOT_RUN_INTERRUPTED
+    return None
 
 
 def comparison_start(repo, log, command, eligible):

@@ -3,9 +3,11 @@
 import json
 import os
 import pathlib
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 import toolkit_paths
@@ -416,10 +418,13 @@ class LivePlanCase(CoderGateRepoCase):
         for args in (("add", "-A"), ("commit", "-qm", "base")):
             subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True)
 
-    def targeted(self, **variables):
+    def targeted_argv(self, *extra):
         arguments = [str(self.repo), "--targeted", "--base", "HEAD", "--log", str(self.repo / ".git/check.log")]
+        return [sys.executable, str(SCRIPT), *arguments, "--plan", PLAN, "--phase", "1", *extra]
+
+    def targeted(self, *extra, **variables):
         return subprocess.run(
-            [sys.executable, str(SCRIPT), *arguments, "--plan", PLAN, "--phase", "1"],
+            self.targeted_argv(*extra),
             cwd=self.repo,
             env={**self.env, **variables},
             capture_output=True,
@@ -507,6 +512,7 @@ class CommandRunReuseTest(LivePlanCase):
 # The work tree holds a .git folder and the base run's worktree a .git file.
 SUITE = """import os
 import pathlib
+import time
 import unittest
 
 import app
@@ -577,6 +583,41 @@ class PutBackTest(LivePlanCase):
 
         self.assert_voided(completed)
         self.assertEqual(self.data_text(), "written meanwhile\n")
+
+    def test_a_timed_out_check_exits_3_and_leaves_no_evidence(self):
+        self.commit_suite('os.remove("data.txt")\n        time.sleep(30)')
+
+        completed = self.targeted("--timeout", "1")
+
+        self.assertEqual(completed.returncode, 3, completed.stdout + completed.stderr)
+        self.assertEqual(self.data_text(), "committed\n")
+        evidence = (self.repo / ".git/full-check/targeted-evidence.jsonl").read_text().splitlines()
+        self.assertEqual(len(evidence), 1, evidence)
+
+    def test_a_terminated_check_exits_3_and_stops_its_suite(self):
+        self.commit_suite(
+            'os.remove("data.txt")\n        (REPO / ".git/suite-pid").write_text(f"{os.getpid()}\\n")\n'
+            "        time.sleep(30)"
+        )
+        check = subprocess.Popen(
+            self.targeted_argv(), cwd=self.repo, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
+        self.addCleanup(check.kill)
+        pid_file = self.repo / ".git/suite-pid"
+        deadline = time.monotonic() + 30
+        while not (pid_file.exists() and pid_file.read_text().endswith("\n")):
+            self.assertLess(time.monotonic(), deadline, "the suite did not start")
+            self.assertIsNone(check.poll(), "the check ended before its suite started")
+            time.sleep(0.05)
+
+        check.send_signal(signal.SIGTERM)
+        output, errors = check.communicate(timeout=20)
+
+        self.assertEqual(check.returncode, 3, output + errors)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(pid_file.read_text()), 0)
+        self.assertEqual(self.data_text(), "committed\n")
+        self.assertNotIn("tree", self.last_evidence())
 
     def test_a_failing_hand_back_run_the_base_shares_is_not_run_again(self):
         self.commit_suite('self.fail("broken on both")')

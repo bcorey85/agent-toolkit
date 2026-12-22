@@ -513,7 +513,8 @@ class BaseFailureStoreKeyTests(unittest.TestCase):
 
     def run_fn(self, worktree, command, log_file, timeout, env=None, base=None, targeted=False):
         self.calls += 1
-        return full_check_base.NOT_RUN_TIMEOUT, "", ""
+        pathlib.Path(log_file).write_text("")
+        return full_check_base.PASSED, "", full_check_base.empty_details()
 
     def ask(self, env):
         return base_failure_run.base_blocks(self.repo, self.base, self.COMMAND, env, 60, self.run_fn)

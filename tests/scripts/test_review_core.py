@@ -108,6 +108,24 @@ class ReviewCoreFailureClassesTest(unittest.TestCase):
         self.assertEqual(len(ver["next"]["fixed"]), 0)
         self.assertEqual(len(ver["next"]["open"]), 1)
 
+    def test_a_check_with_no_result_stops_without_a_fix_pass(self):
+        root, repo = self.make_repo()
+        write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a - b\n")
+        state = os.path.join(root, "state.json")
+        runner = os.path.join(root, "full_check.py")
+        write_text(runner, "raise SystemExit(3)\n")
+        check = f"{sys.executable} {runner} . --targeted"
+        run_core("start", "--repo", repo, "--base", "HEAD", "--state", state, "--check", check)
+        fpath = os.path.join(root, "f.json")
+        write_findings(fpath, [{"file": "app.py", "line": 2, "severity": "fix", "title": "Wrong op", "detail": "+"}])
+        run_core("record", "--state", state, "--in", fpath)
+        write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a + b  # fixed\n")
+
+        _rc, ver, _ = run_core("verify", "--state", state)
+
+        self.assertEqual(ver["next"]["action"], "done")
+        self.assertEqual(ver["next"]["reason"], "check_no_result")
+
     def test_self_committed_fix_counts_as_fix_against_base_commit(self):
         root, repo = self.make_repo()
         write_text(os.path.join(repo, "app.py"), "def add(a, b):\n    return a - b\n")
