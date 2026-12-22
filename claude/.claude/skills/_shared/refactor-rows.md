@@ -18,7 +18,7 @@ One per finder finding. The heredoc is the only addition to the plain call: it c
 DESC
 ```
 
-Add `level` and `rule_id` only when you graded the finding by `~/.claude/skills/_shared/severity-core.md`; otherwise omit both.
+Add `level` and `rule_id` only when you graded the finding by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`; otherwise omit both.
 
 A `[plan-structure]` finding is `disposition=ask`; it is `actioned=fixed` only after a ruling and then adds `ask_decided_by=<user|session>`. The ruling row passes `finding_id=<id>` as the ask row printed it, without the `desc=-` heredoc.
 

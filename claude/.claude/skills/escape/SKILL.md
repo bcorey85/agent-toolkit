@@ -14,7 +14,7 @@ An escape is a user-reported defect found after a qualifying review credit on th
    - `file`, `line` — where the defect is.
    - `severity` `fix`; `title` — one line, specific enough to be legible in 3 months; `detail`.
    - `class` — one of the classes `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --help` lists (`complexity` = code that need not have existed; `docs` = prose that is false or stale about the code: a comment, docstring, doc, ADR or run-time description, even when the code is right).
-   - `level` — `must-fix` | `should-fix` | `nit`, graded by `~/.claude/skills/_shared/severity-core.md`; `rule_id` (`<pack>:<rule>`) required.
+   - `level` — `must-fix` | `should-fix` | `nit`, graded by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`; `rule_id` (`<pack>:<rule>`) required.
    - `user_reported: true`.
    - `stage` — where it was found: `pr-human` for a person's read of a PR, `cc` only for a `/cc` comment. Prod mode stamps its own.
    - `lane` — optional planning lane (`eng-spec`/`code`/`other`); ask when ambiguous.
