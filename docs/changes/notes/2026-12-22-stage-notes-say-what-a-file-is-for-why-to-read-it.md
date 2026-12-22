@@ -16,7 +16,7 @@ queue: "941"
 
 ## Change
 
-`claude/.claude/skills/stage/SKILL.md` Phase 2 asks for up to three short sentences on each READ and ESCALATE entry: what the file is for and what changed, why it needs a human read, and what to check. A SKIM note says only what changed. `claude/.claude/skills/code/phase-end-block.md` prints those notes in its Read first list in place of bare READ paths, and `stage.mjs` names the Phase 2 note in its closing line.
+`claude/.claude/skills/stage/SKILL.md` Phase 2 asks for up to three short sentences on each READ and ESCALATE entry: what the file is for and what changed, why it needs a human read, and what to check. A SKIM note says only what changed. `claude/.claude/skills/code/phase-end-block.md` prints those notes in its Read first list in place of bare READ paths, and `stage.mjs` names the Phase 2 note in its closing line. `claude/.claude/skills/_shared/nvim-jump.md` keeps a note to one line unless the calling skill sets its length.
 
 ## Evidence
 
@@ -32,4 +32,4 @@ One run per wording, with no coder handoff and no post to the review pane. The d
 
 ## Back-out
 
-Revert the two skill files and the closing line of `stage.mjs`.
+Revert the three skill files and the closing line of `stage.mjs`.
