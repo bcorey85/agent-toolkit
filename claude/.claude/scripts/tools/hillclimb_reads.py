@@ -88,34 +88,6 @@ def parse_bound(text, flag):
     return moment.timestamp()
 
 
-def item_id_of(transcript_file):
-    """The item id of a transcript: `transcript:` and its path below the projects or agy brain folder. The prefix keeps
-    an id from starting with `-`, so a command line reads it as a positional word."""
-    path = pathlib.Path(transcript_file)
-    projects = session_registry.projects_dir()
-    if path.is_relative_to(projects):
-        relative = path.relative_to(projects).as_posix()
-        return f"{run_rendering.TRANSCRIPT}:{relative}"
-    brain = agy_transcripts.brain_dir()
-    if path.is_relative_to(brain):
-        relative = path.relative_to(brain).as_posix()
-        return f"{run_rendering.TRANSCRIPT}:agy/{relative}"
-    relative = path.relative_to(projects).as_posix()
-    return f"{run_rendering.TRANSCRIPT}:{relative}"
-
-
-def transcript_entry(transcript):
-    """The run.json entry of a transcript file."""
-    return {
-        "item": item_id_of(transcript.path),
-        "kind": run_rendering.TRANSCRIPT,
-        "path": str(transcript.path),
-        "session": transcript.session_id,
-        "agent_type": page_text.escape_text(transcript.agent_type),
-        "top_level": transcript.top_level,
-    }
-
-
 def resolve_sessions(scope, heads, until_epoch, since_epoch):
     """(session ids, notes) of a scope: the explicit ids, or the current session and the lane sessions it started
     before `until_epoch` (None: any time). A file last written before `since_epoch` is old to the lane search."""
@@ -151,33 +123,6 @@ def discover(run):
     sessions, notes = resolve_sessions(run["scope"], heads, run["until_epoch"], run["since_epoch"])
     files = run_transcripts.collect_run_files(sessions, heads, run["since_epoch"])
     return files, notes
-
-
-def new_transcript_entries(run, files):
-    """The run.json entries of the transcripts of `files` that the run does not hold yet."""
-    known = {entry["item"] for entry in run["items"]}
-    return [
-        transcript_entry(transcript) for transcript in files.transcripts if item_id_of(transcript.path) not in known
-    ]
-
-
-def add_discovered(run, files):
-    """Add non-excluded new transcripts of `files` to the run, update file facts, and return excluded entries."""
-    kept, excluded = reader_compaction.partition_new_entries(run, new_transcript_entries(run, files))
-    run["items"].extend(kept)
-    apply_file_facts(run, files)
-    return excluded
-
-
-def apply_file_facts(run, files):
-    """Set the run's stored files, bench count and other files from `files`."""
-    run["stored_files"] = [
-        {"session": stored.session_id, "project": stored.project, "name": stored.name, "path": str(stored.path)}
-        for stored in files.stored
-        if not run_transcripts.written_before(stored.path, run["since_epoch"])
-    ]
-    run["bench"] = {"count": files.bench_count, "bytes": files.bench_bytes}
-    run["other_files"] = [[str(path), size] for path, size in files.other_files]
 
 
 # ---- printing ---------------------------------------------------------------------------------------------------
@@ -366,7 +311,7 @@ def new_run(args):
         run["until"] = iso_time.utc_millisecond_text(now)
         run["until_epoch"] = epoch_of_timestamp(run["until"])
         run["until_recorded"] = True
-    excluded = add_discovered(run, files)
+    excluded = run_rendering.add_discovered(run, files)
     return run, notes, excluded
 
 
@@ -394,7 +339,7 @@ def cmd_list(args):
             raise UsageError("`list --run` takes no session ids, --since or --until")
         run = read_run_store.load_run(args.run)
         files, notes = discover(run)
-        excluded = add_discovered(run, files)
+        excluded = run_rendering.add_discovered(run, files)
         summaries = run_rendering.settle(run, excluded=excluded)
     else:
         run, notes, excluded = new_run(args)
@@ -405,26 +350,6 @@ def cmd_list(args):
         return DONE
     print("stdout could not be written; the list is not shown (the run is saved)", file=sys.stderr)
     return STOPPED
-
-
-def find_item(run, target):
-    """The entry that `target` names: an item id, or the file name of one transcript. None when it names none; a file
-    name that two transcripts share is a stop."""
-    for entry in run["items"]:
-        if entry["item"] == target:
-            return entry
-    transcripts = run_rendering.transcript_entries(run)
-    named = [entry for entry in transcripts if pathlib.Path(entry["path"]).name == target]
-    if len(named) > 1:
-        raise StopError(f"{target} names {len(named)} transcripts; give one of: " + ", ".join(e["item"] for e in named))
-    return named[0] if named else None
-
-
-def require_item(run, target):
-    entry = find_item(run, target)
-    if entry is None:
-        raise StopError(f"run {run['run_id']} has no transcript {target}; `list --run {run['run_id']}` names them")
-    return entry
 
 
 def read_quote(argument):
@@ -445,29 +370,6 @@ def require_rendering(run, entry):
     return rendering
 
 
-def fallback_sessions_of(run):
-    """Sessions of the run to search when a print row carries no session id (for example in agy, where
-    CLAUDE_CODE_SESSION_ID is unset)."""
-    scope = run.get("scope") or {}
-    sessions = []
-    for candidate in (scope.get("current"), *(scope.get("explicit") or ())):
-        if candidate and candidate not in sessions:
-            sessions.append(candidate)
-    return sessions
-
-
-def reader_verdicts(run, rows):
-    """{print id: verdict} for each print with no `lost` row, from a look at its reader. Writes nothing. `rows` is the
-    list from `read_log_rows`."""
-    prints = read_run_store.unlost_prints(rows)
-    return reader_compaction.look_up(prints, run["since_epoch"], fallback_sessions_of(run))
-
-
-def not_held_ids(verdicts):
-    """The print ids whose verdict says that no transcript holds the print."""
-    return {print_id for print_id, verdict in verdicts.items() if verdict == reader_compaction.NO_TRANSCRIPT_HOLDS}
-
-
 class GroupPage(NamedTuple):
     """One page of a group: its item's entry, its 0-based page_index and its body."""
 
@@ -481,7 +383,7 @@ def group_pages(run, group):
     bodies."""
     pages = []
     for item, first_page, last_page in run["groups"][group]:
-        entry = require_item(run, item)
+        entry = run_rendering.require_item(run, item)
         rendering = require_rendering(run, entry)
         bodies = rendering.bodies()
         del rendering
@@ -491,12 +393,12 @@ def group_pages(run, group):
     return pages
 
 
-def next_target(pages, rows, not_held):
+def next_target(pages, log):
     """Return the first page with `NO_QUOTE` and its evidence, otherwise the first unread page and its evidence.
     Return `None` if all pages are read."""
     first = None
     for page in pages:
-        evidence = read_run_store.page_evidence(rows, page.entry["item"], page.page_index + 1, page.body, not_held)
+        evidence = log.evidence(page.entry["item"], page.page_index + 1, page.body)
         if evidence.unread_reason == read_run_store.NO_QUOTE:
             return page, evidence
         if first is None and evidence.unread_reason is not None:
@@ -544,14 +446,11 @@ def cmd_next(args):
     if args.group not in run["groups"]:
         raise StopError(f"run {args.run} has no group {args.group}; groups: {', '.join(run['groups'])}")
     quote = read_quote(args.quote)
-    run_rows = read_run_store.read_log_rows(args.run)
-    verdicts = reader_verdicts(run, run_rows)
-    not_held = not_held_ids(verdicts)
+    log = reader_compaction.ReadLog(run)
     pages = group_pages(run, args.group)
     quoted_page = None
     while True:
-        rows = read_run_store.index_rows(read_run_store.read_log_rows(args.run))
-        target = next_target(pages, rows, not_held)
+        target = next_target(pages, log)
         if target is None:
             return emit_result(group_read_text(run, args.run, args.group))
         (entry, index, body), evidence = target
@@ -572,6 +471,7 @@ def cmd_next(args):
         read_run_store.record_quote(args.run, entry["item"], index + 1, quote, body)
         quoted_page = f"page {index + 1} of {label}"
         quote = None
+        log.reload_rows()
 
 
 def require_page(run, entry, page):
@@ -584,7 +484,7 @@ def require_page(run, entry, page):
 
 def cmd_show(args):
     run = read_run_store.load_run(args.run)
-    entry = find_item(run, args.target)
+    entry = run_rendering.find_item(run, args.target)
     if entry is None:
         return show_repeat(run, args)
     if len(args.rest) != 1 or not args.rest[0].isdecimal():
@@ -624,13 +524,11 @@ def find_ref_text(run, ref):
 
 def cmd_quote(args):
     run = read_run_store.load_run(args.run)
-    entry = require_item(run, args.transcript)
+    entry = run_rendering.require_item(run, args.transcript)
     rendering = require_page(run, entry, args.page)
     body = rendering.bodies()[args.page - 1]
-    run_rows = read_run_store.read_log_rows(args.run)
-    not_held = not_held_ids(reader_verdicts(run, run_rows))
-    rows = read_run_store.index_rows(run_rows)
-    if not read_run_store.is_printed(rows, entry["item"], args.page, body, not_held):
+    log = reader_compaction.ReadLog(run)
+    if not log.is_printed(entry["item"], args.page, body):
         label = run_rendering.entry_label(entry)
         raise StopError(f"page {args.page} of {label} was not printed as it renders now; `show` it first")
     quote = read_quote(args.quote)
@@ -643,10 +541,7 @@ def cmd_quote(args):
 
 def require_group_read(run_id, run, group, pages):
     """Stop when a page of the group is unread, as `next` would judge it."""
-    run_rows = read_run_store.read_log_rows(run_id)
-    not_held = not_held_ids(reader_verdicts(run, run_rows))
-    rows = read_run_store.index_rows(run_rows)
-    target = next_target(pages, rows, not_held)
+    target = next_target(pages, reader_compaction.ReadLog(run))
     if target is None:
         return
     page, _evidence = target
@@ -655,72 +550,6 @@ def require_group_read(run_id, run, group, pages):
         f"group {group} has an unread page: page {page.page_index + 1} of {label}; "
         f"run `next {run_id} {group}` before --done"
     )
-
-
-def reader_moment(run, group, bodies, number, moment):
-    """The moment with its file as a label, when its item exists, its page is in `group` and its quote is on the
-    page. `bodies` is {(item, page): body} of the group. `number` counts the moments of the call."""
-    entry = require_item(run, moment["file"])
-    label = run_rendering.entry_label(entry)
-    page = moment["page"]
-    if page is None:
-        raise StopError(f"moment {number}: page is null; only group {reader_moments.RUN_GROUP} takes a null page")
-    owner = page_groups.group_of_page(run["groups"], entry["item"], page)
-    if owner != group:
-        raise StopError(f"moment {number}: page {page} of {label} is in group {owner}, not group {group}")
-    body = bodies.get((entry["item"], page))
-    if body is None:
-        raise StopError(f"moment {number}: {label} has no page {page}")
-    if moment["quote"] not in body:
-        raise StopError(f"moment {number}: the quote is not an exact substring of page {page} of {label}")
-    return {**moment, "file": label}
-
-
-def reader_group_moments(run_id, run, group, moments, done):
-    """The checked moments of a reader's group; a stop when one fails or, with `done`, a page is unread."""
-    pages = group_pages(run, group)
-    bodies = {(page.entry["item"], page.page_index + 1): page.body for page in pages}
-    checked = []
-    for number, moment in enumerate(moments, 1):
-        checked.append(reader_moment(run, group, bodies, number, moment))
-    if done:
-        require_group_read(run_id, run, group, pages)
-    return checked
-
-
-def run_moment(run, saved_rows, number, moment):
-    """The moment of group `run` with its file as a label, when its (file, row, quote) is that of a reader's moment."""
-    if moment["page"] is not None:
-        raise StopError(
-            f"moment {number}: page is {moment['page']}; group {reader_moments.RUN_GROUP} takes a null page"
-        )
-    entry = find_item(run, moment["file"])
-    label = moment["file"]
-    if entry is not None:
-        label = run_rendering.entry_label(entry)
-    if not reader_moments.matches_reader_moment(saved_rows, label, moment["row"], moment["quote"]):
-        raise StopError(
-            f"moment {number}: no moment of a reader's group has file {label}, row {moment['row']} and this quote"
-        )
-    return {**moment, "file": label}
-
-
-def run_group_moments(run_id, run, moments, done):
-    """The checked moments of group `run`; a stop when one fails or `done` is given."""
-    if done:
-        raise StopError(f"group {reader_moments.RUN_GROUP} takes no --done: it has no pages to read")
-    saved_rows = reader_moments.load_moments(run_id)
-    checked = []
-    for number, moment in enumerate(moments, 1):
-        checked.append(run_moment(run, saved_rows, number, moment))
-    return checked
-
-
-def saved_moments_text(group, result, done):
-    text = f"saved {result.saved} moments for group {group} ({result.already_saved} already saved)"
-    if done:
-        text += f"; group {group} is done, {result.group_total} in all"
-    return text + "\n"
 
 
 def cmd_moments(args):
@@ -734,49 +563,24 @@ def cmd_moments(args):
     if not moments and not args.done:
         raise StopError("no moment lines on stdin or in --json and no --done; give one JSON object per line, or --done")
     if group == reader_moments.RUN_GROUP:
-        checked = run_group_moments(args.run, run, moments, args.done)
+        checked = reader_moments.validate_run_moments(args.run, run, moments, args.done)
     else:
-        checked = reader_group_moments(args.run, run, group, moments, args.done)
+        pages = group_pages(run, group)
+        bodies = {(page.entry["item"], page.page_index + 1): page.body for page in pages}
+        checked = reader_moments.validate_reader_moments(run, group, bodies, moments)
+        if args.done:
+            require_group_read(args.run, run, group, pages)
     result = reader_moments.save_group(args.run, group, checked, args.done)
-    return emit_result(saved_moments_text(group, result, args.done))
-
-
-def counting_verdict(rows, item, page, body, verdicts, not_held):
-    """The reader verdict for one page of an indexed log."""
-    evidence = read_run_store.page_evidence(rows, item, page, body, not_held)
-    return verdict_for_prints(evidence.counted_prints, verdicts)
-
-
-def verdict_for_prints(prints, verdicts):
-    """HELD when any counted print was held, else the first verdict; None when no print counts."""
-    found = [verdicts.get(row.get("print_id")) for row in prints]
-    if reader_compaction.HELD in found:
-        return reader_compaction.HELD
-    return found[0] if found else None
-
-
-def look_up_readers(run):
-    """Look up the reader of each print that has no `lost` row, append one `lost` row for each print a compaction
-    followed, and return {print id: verdict}."""
-    run_id = run["run_id"]
-    rows = read_run_store.read_log_rows(run_id)
-    prints = read_run_store.unlost_prints(rows)
-    verdicts = reader_compaction.look_up(prints, run["since_epoch"], fallback_sessions_of(run))
-    for print_row in prints:
-        if verdicts.get(print_row["print_id"]) == reader_compaction.LOST:
-            read_run_store.record_lost(run_id, print_row)
-    return verdicts
+    return emit_result(reader_moments.saved_moments_text(group, result, args.done))
 
 
 class CheckTally:
     """Accumulate check results in list order while each rendering is alive."""
 
-    def __init__(self, run, verdicts):
+    def __init__(self, run, log):
         self.groups = run["groups"]
         self.covered = page_groups.covered_pages(self.groups)
-        self.rows = read_run_store.index_rows(read_run_store.read_log_rows(run["run_id"]))
-        self.verdicts = verdicts
-        self.not_held = not_held_ids(verdicts)
+        self.log = log
         self.problems = []
         self.read_pages = 0
         self.total_pages = 0
@@ -794,12 +598,12 @@ class CheckTally:
             if page > covered:
                 unread.append((page, read_run_store.NO_GROUP))
                 continue
-            evidence = read_run_store.page_evidence(self.rows, item, page, body, self.not_held)
+            evidence = self.log.evidence(item, page, body)
             if evidence.unread_reason is not None:
                 unread.append((page, evidence.unread_reason))
                 continue
             self.read_pages += 1
-            if verdict_for_prints(evidence.counted_prints, self.verdicts) == reader_compaction.NOT_LOOKED_UP:
+            if self.log.counting_verdict(evidence) == reader_compaction.NOT_LOOKED_UP:
                 self.not_looked_up += 1
         return unread
 
@@ -846,9 +650,9 @@ def cmd_check(args):
     run = read_run_store.load_run(args.run)
     files, notes = discover(run)
     named = set()
-    new_items = run_rendering.collect_new_items(run, new_transcript_entries(run, files), named)
-    apply_file_facts(run, files)
-    tally = CheckTally(run, look_up_readers(run))
+    new_items = run_rendering.collect_new_items(run, run_rendering.new_transcript_entries(run, files), named)
+    run_rendering.apply_file_facts(run, files)
+    tally = CheckTally(run, reader_compaction.ReadLog(run, record_lost=True))
     run_rendering.set_labels(run)
     for entry, rendering in run_rendering.iter_items(run, run["items"], named):
         tally.take(run, entry, rendering)
