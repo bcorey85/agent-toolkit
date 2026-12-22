@@ -118,7 +118,7 @@ COLLAPSE_NOT_HOTFIX_DETAIL = (
 SETTLED_RULING_DETAIL = (
     "the change note's `asked` needs a user ruling dated after that finding, or its `proof` a newer finding"
 )
-RUN_CLOSE_BRANCH = "run /close-branch or review_driver.py --base <base>"
+RUN_CLOSE_BRANCH = "run /close-branch"
 NO_CREDIT_DETAIL = f"no branch review is logged for this tree; {RUN_CLOSE_BRANCH}"
 RULE_METER_DETAIL = (
     "a rule edit needs meter evidence in its change note's Result section (on/off counts), "

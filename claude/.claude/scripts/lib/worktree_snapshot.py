@@ -10,7 +10,6 @@ import pathlib
 import shutil
 import tempfile
 
-from numstat import changed_lines_by_path
 from script_utils import GitCallError, git_output, git_path, repo_root, run_or_raise
 
 UNTRACKED = "??"
@@ -19,8 +18,6 @@ UNREADABLE = "unreadable"
 # A rename or copy entry in `git status --porcelain -z`, in the index column or the work tree column, is followed by a
 # second entry that holds the old path.
 RENAME_CODES = ("R", "C")
-# How many paths one `git hash-object` call gets, so a big dirty tree stays under the OS argument limit.
-HASH_CHUNK_SIZE = 1000
 # The three lists changes_since returns, in order.
 CHANGE_KINDS = ("changed", "rewrote_edited", "created")
 
@@ -77,43 +74,6 @@ def file_hash(root, path):
 def file_hashes(root, paths):
     """{path: file_hash} of each of `paths`."""
     return {path: file_hash(root, path) for path in paths}
-
-
-def working_tree_changes(root):
-    """{path: {"code", "hash", "added", "deleted", "new"}} of every dirty or untracked file against HEAD, from one scan.
-
-    code is the two-letter status. hash is the git blob hash of the content the path reads now (what
-    `git hash-object <path>` prints): a symlink to a file hashes as that file's bytes, not as the link text. It is None
-    when nothing readable as a file is there: the path is gone, is a folder, or is a symlink to nothing. added and
-    deleted are git's numstat counts for a tracked file (0 for a binary one) and, for an untracked file, its whole
-    line count as bytes.splitlines counts it (\\n, \\r and \\r\\n each end a line). new is True for an untracked file
-    and one added to the index, intent-to-add included. A renamed file is listed under its new path only, with just
-    the lines the rename edited: a pure rename adds none."""
-    root = pathlib.Path(root)
-    codes = status_codes(root)
-    counts = changed_lines_by_path(git_output(root, "diff", "--numstat", "-z", "--find-renames", "HEAD") or "")
-    existing = [path for path in codes if (root / path).is_file()]
-
-    # An untracked file that cannot be read stops the scan with the OS error.
-    for path in existing:
-        if codes[path] == UNTRACKED:
-            counts[path] = (len((root / path).read_bytes().splitlines()), 0)
-
-    printed_lines = []
-    for start in range(0, len(existing), HASH_CHUNK_SIZE):
-        printed = git_output(root, "hash-object", "--", *existing[start : start + HASH_CHUNK_SIZE])
-        if printed is None:
-            raise RuntimeError(f"`git hash-object` failed in {root} for the dirty files")
-
-        printed_lines.extend(printed.splitlines())
-
-    blob_hashes = dict(zip(existing, printed_lines, strict=True))
-    changes = {}
-    for path, code in codes.items():
-        added, deleted = counts.get(path, (0, 0))
-        is_new = code == UNTRACKED or "A" in code
-        changes[path] = {"code": code, "hash": blob_hashes.get(path), "added": added, "deleted": deleted, "new": is_new}
-    return changes
 
 
 class WorkTreeTreeError(RuntimeError):

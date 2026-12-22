@@ -1,5 +1,6 @@
 """Checks for lib/review_credit.py: merge-base code-path review credit across merges and doc commits."""
 
+import importlib
 import json
 import os
 import pathlib
@@ -299,6 +300,145 @@ class WholeBranchBaseRefTest(unittest.TestCase):
         found = review_credit.whole_branch_base_ref(self.repo, folded)
 
         self.assertEqual(found, folded)
+
+
+class StandaloneBaseTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.directory, ignore_errors=True)
+        self.repo = pathlib.Path(self.directory) / "repo"
+        self.repo.mkdir()
+        environment = {
+            **os.environ,
+            "HOME": str(pathlib.Path(self.directory) / "home"),
+            "REVIEW_GATE_DIR": str(pathlib.Path(self.directory) / "state"),
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_SYSTEM": os.devnull,
+        }
+        patcher = mock.patch.dict(os.environ, environment)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.git("init", "-q")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        sys.path.insert(0, str(toolkit_paths.TOOLS_DIR))
+        self.merge_gate = importlib.import_module("merge_gate")
+        self.first = self.commit_file("app.py", "a + b\n", "init")
+        self.git("update-ref", "refs/remotes/origin/master", "HEAD")
+
+    def git(self, *args):
+        finished = subprocess.run(["git", *args], cwd=self.repo, check=True, capture_output=True, text=True)
+        return finished.stdout.strip()
+
+    def write(self, name, content):
+        (self.repo / name).write_text(content)
+
+    def commit_file(self, name, content, message):
+        self.write(name, content)
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def base(self):
+        found, _reason = review_credit.standalone_base(self.repo)
+        return found
+
+    def changed_since(self, commit):
+        return self.git("diff", "--name-only", commit).splitlines()
+
+    def review_work_tree(self):
+        """Credit the work tree as a standalone review of it would."""
+        self.assertIsNotNone(review_credit.write_credit(self.repo, base_ref=self.base(), target=None))
+
+    def review_then_commit(self, name, content, message):
+        self.write(name, content)
+        self.review_work_tree()
+        return self.commit_file(name, content, message)
+
+    def test_a_commit_holding_more_than_the_reviewed_tree_gives_the_branch_merge_base(self):
+        self.write("app.py", "a - b\n")
+        self.review_work_tree()
+        self.commit_file("second.py", "VALUE = 2\n", "second")
+
+        self.assertEqual(self.base(), self.first)
+
+    def test_a_branch_with_no_credit_covers_its_commits_and_the_uncommitted_work(self):
+        self.commit_file("second.py", "VALUE = 2\n", "second")
+        self.write("app.py", "a - b\n")
+
+        base = self.base()
+
+        self.assertEqual(base, self.first)
+        self.assertEqual(self.changed_since(base), ["app.py", "second.py"])
+
+    def test_after_a_conflicted_merge_of_master_the_base_is_the_branch_merge_base(self):
+        self.git("checkout", "-q", "-b", "feature")
+        self.commit_file("app.py", "a * b\n", "feature change")
+        self.assertIsNotNone(review_credit.write_credit(self.repo, target="HEAD"))
+        self.git("checkout", "-q", "-b", "upstream", self.first)
+        self.commit_file("app.py", "a - b\n", "master change")
+        self.git("update-ref", "refs/remotes/origin/master", "HEAD")
+        self.git("checkout", "-q", "feature")
+        merged = subprocess.run(
+            ["git", "merge", "-q", "--no-edit", "origin/master"], cwd=self.repo, capture_output=True
+        )
+        self.assertNotEqual(merged.returncode, 0)
+        self.commit_file("app.py", "a % b\n", "resolve the conflict")
+        merge_base = self.git("merge-base", "origin/master", "HEAD")
+        self.assertEqual(review_credit.check_credit(self.repo).status, review_credit.CREDIT_CHANGED)
+
+        found, reason = review_credit.standalone_base(self.repo)
+
+        self.assertIn("cannot be folded", reason)
+        # The fold writes a new commit on each call, so its sha varies with the commit time: compare what is measured.
+        expected = review_credit.merge_free_base.merge_free_base(self.repo, merge_base)
+        self.assertEqual(self.git("rev-parse", f"{found}^{{tree}}"), self.git("rev-parse", f"{expected}^{{tree}}"))
+        self.assertEqual(self.changed_since(found), self.changed_since(expected))
+
+    def test_a_clean_merge_of_master_leaves_the_merged_and_reviewed_files_out(self):
+        self.git("checkout", "-q", "-b", "feature")
+        self.review_then_commit("app.py", "a - b\n", "reviewed")
+        self.git("checkout", "-q", "-b", "upstream", self.first)
+        self.commit_file("master_only.py", "VALUE = 9\n", "master change")
+        self.git("update-ref", "refs/remotes/origin/master", "HEAD")
+        self.git("checkout", "-q", "feature")
+        self.git("merge", "-q", "--no-edit", "origin/master")
+        self.commit_file("after.py", "VALUE = 4\n", "after the merge")
+
+        self.assertEqual(self.changed_since(self.base()), ["after.py"])
+
+    def test_after_a_credited_review_only_the_commits_since_the_reviewed_commit_are_covered(self):
+        reviewed = self.review_then_commit("app.py", "a - b\n", "reviewed")
+        head = self.commit_file("second.py", "VALUE = 2\n", "second")
+
+        base = self.base()
+
+        self.assertEqual(base, reviewed)
+        self.assertEqual(self.changed_since(base), ["second.py"])
+        self.review_work_tree()
+        credit = self.merge_gate.read_branch_credit(self.repo)
+        checked = self.merge_gate.check_verify_branch(credit, head, str(self.repo), "origin/master", head)
+        self.assertEqual(len(checked.details), 1)
+        self.assertIn("does not contain", checked.details[0])
+        self.assertEqual(review_credit.check_credit(self.repo).status, review_credit.CREDIT_MATCHED)
+
+    def test_two_credited_reviews_measure_from_the_newest_reviewed_commit(self):
+        self.review_then_commit("app.py", "a - b\n", "first")
+        second = self.review_then_commit("second.py", "VALUE = 2\n", "second")
+        self.commit_file("third.py", "VALUE = 3\n", "third")
+
+        base = self.base()
+
+        self.assertEqual(base, second)
+        self.assertEqual(self.changed_since(base), ["third.py"])
+
+    def test_committed_work_records_credit_measured_from_the_branch_merge_base(self):
+        self.commit_file("second.py", "VALUE = 2\n", "second")
+
+        self.review_work_tree()
+
+        rows = review_credit.credit_rows(self.repo)
+        self.assertEqual([row["merge_base"] for row in rows], [self.first])
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plan-verifier verdict rows: the inputs a verifier is given, the checks on what it returns, and the logged rows.
 
-Library: resolve_inputs, verifier_prompt, record_verdict, checklist; review/review_driver.py --criteria calls them.
+Library: resolve_inputs, verifier_prompt, record_verdict, checklist.
 CLI: verifier_rows.py record --repo <repo> --base <commit> --criteria <ticket|dir|plan> --report <file> [--branch <b>]
   Records the verifier's JSON reply or a legacy Markdown report and stores the verdict in the branch's state.
   `--branch` defaults to the branch of the checkout. Prints {"criteria": <result>, "gaps": n, "deferred": m}.
@@ -30,12 +30,8 @@ import queue_ticket_text
 import script_utils
 import verifier_report
 from review_row_vocab import (
-    LEVEL_KEY,
-    LEVELS,
     RESULT_NEEDS_CHANGES,
     RESULT_PASS,
-    RULE_ID_KEY,
-    RULE_ID_PATTERN,
 )
 from verifier_rows_store import (
     LEADING_MARKS,
@@ -93,30 +89,6 @@ __all__ = [
 
 VERIFIER_OUTPUT_FOLDER = "verify-output"
 VERDICTS = verifier_report.VERDICTS
-VERDICT_SCHEMA = {
-    "type": "object",
-    "required": ["rows"],
-    "properties": {
-        "rows": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "required": ["item", "verdict", "evidence"],
-                "properties": {
-                    "item": {"type": "string"},
-                    "verdict": {"enum": list(VERDICTS)},
-                    "file": {"type": "string"},
-                    "line": {"anyOf": [{"type": "integer"}, {"type": "string"}]},
-                    "evidence": {"type": "string"},
-                    "signoff": {"type": "string"},
-                    LEVEL_KEY: {"enum": list(LEVELS)},
-                    RULE_ID_KEY: {"type": "string", "pattern": RULE_ID_PATTERN},
-                },
-            },
-        },
-        "not_applicable": {"type": "boolean"},
-    },
-}
 NOT_VERDICTED = "not verdicted by plan-verifier"
 LEADING_INT = re.compile(r"^\s*(\d+)")
 HOTSPOT_COUNT = 5

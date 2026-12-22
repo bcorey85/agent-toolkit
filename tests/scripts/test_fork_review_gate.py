@@ -84,84 +84,12 @@ class ForkReviewGateTests(unittest.TestCase):
 
         self.assert_sent_back(self.run_gate())
 
-    def test_fork_that_ran_review_start_then_wait_review_passes(self):
-        self.write_records(
-            ft.skill_record(),
-            ft.coder_record(),
-            ft.bash_record(ft.REVIEW_START_COMMAND),
-            ft.bash_record(ft.WAIT_REVIEW_COMMAND),
-            ft.text_record(),
-        )
-
-        self.assert_passes(self.run_gate())
-
-    def test_fork_that_started_its_review_through_the_wait_script_passes(self):
-        start = "python3 ~/.claude/scripts/code/code_wait.py review /repo -- --harness claude --base abc123"
-        self.write_records(ft.skill_record(), ft.coder_record(), ft.bash_record(start), ft.text_record())
-
-        self.assert_passes(self.run_gate())
-
-    def test_review_start_and_wait_in_one_call_passes(self):
-        both = f"{ft.REVIEW_START_COMMAND} && {ft.WAIT_REVIEW_COMMAND}"
-        self.write_records(ft.skill_record(), ft.coder_record(), ft.bash_record(both), ft.text_record())
-
-        self.assert_passes(self.run_gate())
-
-    def code_phase_records(self, after_coder_output):
-        command = "python3 ~/.claude/scripts/code/code_phase.py"
-        return [
-            ft.bash_record(f"{command} start /repo/plan.md 1"),
-            ft.coder_record(),
-            *ft.bash_records(f"{command} after-coder {AGENT_ID}", after_coder_output),
-        ]
-
-    def test_an_after_coder_call_that_started_the_review_passes(self):
-        output = f"The report.\n{fork_review.REVIEW_RUNS_LINE}\nTICKED: Phase 1"
-        self.write_records(ft.skill_record(), *self.code_phase_records(output), ft.text_record())
-
-        self.assert_passes(self.run_gate())
-
-    def test_a_stored_after_coder_result_is_read_from_its_file(self):
-        stored = self.root / "stored.txt"
-        stored.write_text(f"The long report.\n{fork_review.REVIEW_RUNS_LINE}\nTICKED: Phase 1")
-        records = self.code_phase_records("<persisted-output>\nThe long")
-        records[-1]["toolUseResult"] = {"persistedOutputPath": str(stored)}
-        self.write_records(ft.skill_record(), *records, ft.text_record())
-
-        self.assert_passes(self.run_gate())
-
-    def test_a_backgrounded_after_coder_call_is_read_from_its_notified_output(self):
-        output_file = self.root / "task.output"
-        output_file.write_text(f"{fork_review.REVIEW_RUNS_LINE}\nTICKED: Phase 1")
-        records = self.code_phase_records("Command was moved to the background (ID: b1) after running for 180s.")
-        records[-1]["toolUseResult"] = {"backgroundTaskId": "b1"}
-        prompt = (
-            "<task-notification>\n<task-id>b1</task-id>\n<tool-use-id>toolu_1</tool-use-id>\n"
-            f"<output-file>{output_file}</output-file>\n<status>completed</status>\n</task-notification>"
-        )
-        notification = {"type": "attachment", "attachment": {"type": "queued_command", "prompt": prompt}}
-        self.write_records(ft.skill_record(), *records, notification, ft.text_record())
-
-        self.assert_passes(self.run_gate())
-
-    def test_an_after_coder_call_that_failed_the_coder_gate_is_sent_back(self):
-        output = "NEXT: SendMessage the coder the gate output above."
-        self.write_records(ft.skill_record(), *self.code_phase_records(output), ft.text_record())
-
-        self.assert_sent_back(self.run_gate())
-
-    def test_a_second_phase_started_by_code_phase_with_no_review_is_sent_back(self):
-        reviewed_phase = self.code_phase_records(fork_review.REVIEW_RUNS_LINE)
-        second_phase = self.code_phase_records("Still working.")[:2]
-        self.write_records(ft.skill_record(), *reviewed_phase, *second_phase, ft.text_record())
-
-        self.assert_sent_back(self.run_gate())
-
     def test_review_before_the_coder_dispatch_is_sent_back(self):
+        self.make_repo(phase_done=True)
         self.write_records(
             ft.skill_record(),
-            ft.bash_record(ft.REVIEW_START_COMMAND),
-            ft.bash_record(ft.WAIT_REVIEW_COMMAND),
+            self.phase_start_record(),
+            *self.tick_records(),
             ft.coder_record(),
             ft.text_record(),
         )
@@ -210,13 +138,13 @@ class ForkReviewGateTests(unittest.TestCase):
         self.assert_sent_back(self.run_gate())
 
     def test_multi_phase_second_phase_coded_without_review_is_sent_back(self):
+        self.make_repo(phase_done=True, phases=2)
         self.write_records(
             ft.skill_record(),
-            ft.bash_record(ft.PHASE_START_NEW_RUN_COMMAND),
+            self.phase_start_record(),
             ft.coder_record(),
-            ft.bash_record(ft.REVIEW_START_COMMAND),
-            ft.bash_record(ft.WAIT_REVIEW_COMMAND),
-            ft.bash_record(ft.PHASE_START_COMMAND),
+            *self.tick_records(),
+            self.phase_start_record("2"),
             ft.coder_record(),
             ft.text_record(),
         )
@@ -224,16 +152,14 @@ class ForkReviewGateTests(unittest.TestCase):
         self.assert_sent_back(self.run_gate())
 
     def test_api_request_blob_repeating_review_calls_is_no_review(self):
-        review_start = ft.bash_record(ft.REVIEW_START_COMMAND)
-        review_wait = ft.bash_record(ft.WAIT_REVIEW_COMMAND)
-        blob_copies = [{**record, "type": "api-request-blob"} for record in (review_start, review_wait)]
+        self.make_repo(phase_done=True, phases=2)
+        blob_copies = [{**record, "type": "api-request-blob"} for record in self.tick_records("2")]
         self.write_records(
             ft.skill_record(),
-            ft.bash_record(ft.PHASE_START_NEW_RUN_COMMAND),
+            self.phase_start_record(),
             ft.coder_record(),
-            review_start,
-            review_wait,
-            ft.bash_record(ft.PHASE_START_COMMAND),
+            *self.tick_records(),
+            self.phase_start_record("2"),
             ft.coder_record(),
             *blob_copies,
             ft.text_record(),
@@ -242,16 +168,15 @@ class ForkReviewGateTests(unittest.TestCase):
         self.assert_sent_back(self.run_gate())
 
     def test_multi_phase_every_phase_reviewed_passes(self):
+        self.make_repo(phase_done=True, phases=2)
         self.write_records(
             ft.skill_record(),
-            ft.bash_record(ft.PHASE_START_NEW_RUN_COMMAND),
+            self.phase_start_record(),
             ft.coder_record(),
-            ft.bash_record(ft.REVIEW_START_COMMAND),
-            ft.bash_record(ft.WAIT_REVIEW_COMMAND),
-            ft.bash_record(ft.PHASE_START_COMMAND),
+            *self.tick_records(),
+            self.phase_start_record("2"),
             ft.coder_record(),
-            ft.bash_record(ft.REVIEW_START_COMMAND),
-            ft.bash_record(ft.WAIT_REVIEW_COMMAND),
+            *self.tick_records("2"),
             ft.text_record(),
         )
 
@@ -275,11 +200,12 @@ class ForkReviewGateTests(unittest.TestCase):
         self.assert_sent_back(self.run_gate())
 
     def test_a_phase_start_call_that_cannot_be_read_as_bash_is_sent_back(self):
+        self.make_repo(phase_done=True)
         self.write_records(
             ft.skill_record(),
+            self.phase_start_record(),
             ft.coder_record(),
-            ft.bash_record(ft.REVIEW_START_COMMAND),
-            ft.bash_record(ft.WAIT_REVIEW_COMMAND),
+            *self.tick_records(),
             ft.bash_record(ft.PHASE_START_COMMAND + " --phase plan.md 2; ls *(.)"),
             ft.text_record(),
         )
@@ -287,25 +213,27 @@ class ForkReviewGateTests(unittest.TestCase):
         self.assert_sent_back(self.run_gate())
 
     def test_mid_phase_phase_start_call_before_the_review_passes(self):
+        self.make_repo(phase_done=True)
+        read_state = ft.tool_record("Bash", {"command": ft.PHASE_START_COMMAND}, "toolu_read", str(self.repo))
         self.write_records(
             ft.skill_record(),
+            self.phase_start_record(),
             ft.coder_record(),
-            ft.bash_record(ft.PHASE_START_COMMAND),
-            ft.bash_record(ft.REVIEW_START_COMMAND),
-            ft.bash_record(ft.WAIT_REVIEW_COMMAND),
+            read_state,
+            *self.tick_records(),
             ft.text_record(),
         )
 
         self.assert_passes(self.run_gate())
 
     def test_resumed_fork_with_a_tick_coder_before_its_first_phase_start_passes(self):
+        self.make_repo(phase_done=True)
         self.write_records(
             ft.skill_record(),
             ft.coder_record(),
-            ft.bash_record(ft.PHASE_START_COMMAND),
+            self.phase_start_record(),
             ft.coder_record(),
-            ft.bash_record(ft.REVIEW_START_COMMAND),
-            ft.bash_record(ft.WAIT_REVIEW_COMMAND),
+            *self.tick_records(),
             ft.text_record(),
         )
 
@@ -329,24 +257,26 @@ class ForkReviewGateTests(unittest.TestCase):
         self.assert_passes(done)
         self.assertEqual("", done.stderr, "the gate crashed and failed open")
 
-    def test_two_coders_before_the_review_start_and_wait_pass(self):
+    def test_two_coders_before_the_review_pass(self):
+        self.make_repo(phase_done=True)
         self.write_records(
             ft.skill_record(),
+            self.phase_start_record(),
             ft.coder_record(),
             ft.coder_record(),
-            ft.bash_record(ft.REVIEW_START_COMMAND),
-            ft.bash_record(ft.WAIT_REVIEW_COMMAND),
+            *self.tick_records(),
             ft.text_record(),
         )
 
         self.assert_passes(self.run_gate())
 
     def test_tick_coder_after_the_review_passes(self):
+        self.make_repo(phase_done=True)
         self.write_records(
             ft.skill_record(),
+            self.phase_start_record(),
             ft.coder_record(),
-            ft.bash_record(ft.REVIEW_START_COMMAND),
-            ft.bash_record(ft.WAIT_REVIEW_COMMAND),
+            *self.tick_records(),
             ft.coder_record(),
             ft.text_record(),
         )
@@ -494,38 +424,31 @@ class ForkReviewGateTests(unittest.TestCase):
             env={**os.environ, **GIT_IDENTITY},
         )
 
-    def make_repo(self, phase_done):
+    def make_repo(self, phase_done, phases=1):
         self.repo = self.root / "repo"
         self.repo.mkdir()
         self.git("init", "-q")
         mark = "x" if phase_done else " "
+        numbers = range(1, phases + 1)
+        status = "".join(f"- [{mark}] Phase {number}: Build (risk: low)\n" for number in numbers)
+        sections = "".join(f"\n## Phase {number}: Build\n\n### Success Criteria\n\n- [ ] done\n" for number in numbers)
         self.plan = self.repo / "spec.md"
-        self.plan.write_text(
-            f"# Plan\n\n## Phase Status\n\n- [{mark}] Phase 1: Build (risk: low)\n\n"
-            "## Phase 1: Build\n\n### Success Criteria\n\n- [ ] done\n"
-        )
+        self.plan.write_text(f"# Plan\n\n## Phase Status\n\n{status}{sections}")
         self.git("add", "-A")
         self.git("commit", "-qm", "base")
         (self.repo / "app.py").write_text("print(1)\n")
 
+    def phase_start_record(self, phase="1"):
+        command = f"python3 ~/.claude/scripts/code/phase_start.py --new-run --phase {self.plan} {phase}"
+        return ft.tool_record("Bash", {"command": command}, "toolu_start", str(self.repo))
+
+    def tick_records(self, phase="1"):
+        command = f"python3 ~/.claude/scripts/code/plan_edit.py tick {self.plan} {phase}"
+        call = ft.tool_record("Bash", {"command": command}, "toolu_tick", str(self.repo))
+        return [call, ft.result_record("toolu_tick", "ticked")]
+
     def planned_phase_records(self, tick_phase="1"):
-        repo = str(self.repo)
-        return [
-            ft.tool_record(
-                "Bash",
-                {"command": f"python3 ~/.claude/scripts/code/phase_start.py --new-run --phase {self.plan} 1"},
-                "toolu_start",
-                repo,
-            ),
-            ft.coder_record(),
-            ft.tool_record(
-                "Bash",
-                {"command": f"python3 ~/.claude/scripts/code/plan_edit.py tick {self.plan} {tick_phase}"},
-                "toolu_tick",
-                repo,
-            ),
-            ft.result_record("toolu_tick", "ticked"),
-        ]
+        return [self.phase_start_record(), ft.coder_record(), *self.tick_records(tick_phase)]
 
     def test_a_planned_phase_counts_as_reviewed_only_once_its_plan_marks_it_done(self):
         for phase_done, tick_phase, passes in ((True, "1", True), (False, "1", False), (True, "2", False)):

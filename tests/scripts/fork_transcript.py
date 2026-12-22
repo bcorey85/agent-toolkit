@@ -5,11 +5,6 @@ import json
 import pathlib
 
 FIXTURE = pathlib.Path(__file__).resolve().parent / "fixtures" / "code_fork_no_review.jsonl"
-REVIEW_START_COMMAND = (
-    "python3 ~/.claude/scripts/review/review_driver.py --harness claude --repo . --base abc123 "
-    "--state /tmp/run/review-core-state.json"
-)
-WAIT_REVIEW_COMMAND = "python3 ~/.claude/scripts/code/code_wait.py review"
 WAIT_AGENT_COMMAND = "python3 ~/.claude/scripts/code/code_wait.py agent a1"
 PHASE_START_NEW_RUN_COMMAND = "python3 ~/.claude/scripts/code/phase_start.py --new-run"
 PHASE_START_COMMAND = "python3 ~/.claude/scripts/code/phase_start.py"
@@ -48,12 +43,6 @@ def result_record(call_id, output, is_error=False):
 
 def bash_record(command):
     return tool_record("Bash", {"command": command})
-
-
-def bash_records(command, output):
-    """A Bash call and the result the harness records for it."""
-    result = {"type": "tool_result", "tool_use_id": "toolu_1", "content": output}
-    return [bash_record(command), {"type": "user", "message": {"role": "user", "content": [result]}}]
 
 
 def coder_record(subagent_type="coder"):
