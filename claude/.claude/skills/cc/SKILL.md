@@ -57,7 +57,13 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
 
    Let `/review` run its full pipeline.
 
-5a. **Answer the `question` entries in conversation.** Answer at the depth asked. An answer that sends the user to the docs has not handled the comment. This is the whole handling for those entries; nothing is dispatched and no file changes.
+5a. **Answer the `question` entries in conversation and log the concept.** Answer at the depth asked. An answer that sends the user to the docs has not handled the comment. This is the whole handling for those entries; nothing is dispatched and no file changes.
+
+   For every answered `question` entry (and the question half of a hybrid `change`+question), distill the pure language or framework concept — never include work code, file paths, symbol names, or project details — and save it to the private learning log:
+
+   ```bash
+   python3 ~/.claude/scripts/tools/learning_log.py add --topic "<topic>" --question "<concept question>" --answer "<short conceptual answer>"
+   ```
 
 
 6. **Resolve handled entries.** Fire when **every entry is terminal** (`change` fixed, `question` answered, `skip` triaged) — even if `/review` still runs, even if it never ran. Never wait on a `/review` handoff.
@@ -71,4 +77,4 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
 
    Skip a call entirely when that source has no ids. Pass the `id` of every entry that was **fixed**, **answered**, or **skipped after triage** (note skip reasons in the summary). Do **NOT** pass ids of **deferred** entries — they stay in the queue for next time.
 
-7. **Summarize** for the user: which comments were fixed, which were answered, which were skipped (with reasons), which were deferred and why, and the stale-dropped count (if any). State that the resolve happened.
+7. **Summarize** for the user: which comments were fixed, which were answered (and how many were saved to the learning log), which were skipped (with reasons), which were deferred and why, and the stale-dropped count (if any). State that the resolve happened.
