@@ -49,6 +49,7 @@ TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(TOOLS_DIR.parent / "lib"), str(TOOLS_DIR.parent / "code")]
 import code_wait
 import file_lock
+import git_calls
 import github_run
 import lane_pr
 import memory_cap_scope
@@ -64,10 +65,7 @@ PR_MERGE_CONFIRM_POLL_SECONDS = 2.0
 LAND_LOCK_FILE = "land-lane.lock"
 LAND_LOCK_TIMEOUT_SECONDS = github_run.RUN_TIMEOUT_SECONDS
 SUITE_COMMAND = "bash tests/run.sh"
-REPO_SUITE_CANDIDATES = (
-    ("tests/run.sh", "bash tests/run.sh"),
-    ("bin/test_all.sh", "sh bin/test_all.sh"),
-)
+REPO_SUITE_CANDIDATES = (("tests/run.sh", "bash tests/run.sh"), ("bin/test_all.sh", "sh bin/test_all.sh"))
 DEFAULT_BASE = "master"
 DEFAULT_REMOTE = "origin"
 EVALS_REPO = "github.com/bcorey85/agent-evals"
@@ -86,8 +84,7 @@ SUITE_FLAG = "--suite"
 
 
 class LandError(Exception):
-    """A stop: the message names the state; main prints the recovery command after it. `to_user` is True when only
-    the user can go on."""
+    """A stop naming the state (`to_user` is True when only the user can go on)."""
 
     def __init__(self, message, to_user=False):
         super().__init__(message)
@@ -155,9 +152,8 @@ def dirty_merge_paths(repo, revision):
 
 
 def preflight(main, *incoming):
-    """Stop when local changes in <main> overlap paths changed by the supplied lane or selected base revisions.
-    Compare each revision against <main>'s HEAD; both names of a rename count. A direct main sync uses its
-    configured upstream, which can differ from these revisions."""
+    """Stop when local changes in <main> overlap paths changed by the supplied lane or base revisions against
+    <main>'s HEAD (both names of a rename count; a direct main sync may use a different configured upstream)."""
     overlapping = set()
     for revision in incoming:
         overlapping.update(dirty_merge_paths(main, revision))
@@ -171,9 +167,8 @@ def preflight(main, *incoming):
 
 
 def merge_if_behind(lane, base_ref, remote_base):
-    """Step 4, the merge half: the summary phrase. `base_ref` is the full ref, so a tag or branch named like
-    <remote>/<base> cannot stand in for it. A lane behind it gets the merge; a conflict is left open and raised, any
-    other failure is reported as itself. `remote_base` is the name the messages print."""
+    """Step 4, merge half: merge full ref `base_ref` if behind, leaving conflicts open; `remote_base` is for
+    messages."""
     if script_utils.is_ancestor(lane, base_ref, "HEAD"):
         return "no merge"
     merged = land_git(lane, "merge", "--no-edit", base_ref, check=False)
@@ -212,15 +207,10 @@ def stop_on_unfinished_merge(lane):
     raise LandError(f"{lane} has a merge in progress; commit the resolved merge, then rerun land_lane")
 
 
-def remote_base_ref(remote_base):
-    """The full ref of <remote>/<base>, so a tag or branch named like it cannot stand in for it."""
-    return f"refs/remotes/{remote_base}"
-
-
 def receipt_covers_tree(lane, remote_base):
     """True when suite_receipt.check says the lane HEAD needs no suite run; an unreadable receipt is a stop."""
     try:
-        code, _message = suite_receipt.check(lane, "HEAD", remote_base_ref(remote_base))
+        code, _message = suite_receipt.check(lane, "HEAD", git_calls.remote_base_ref(remote_base))
     except suite_receipts.ReceiptRowError as error:
         raise LandError(f"{error}; repair or remove that row") from error
     except suite_receipts.ReceiptError as error:
@@ -319,8 +309,7 @@ def read_lane_state(lane):
 
 
 def stop_if_lane_moved(lane, vouched):
-    """The commit that the test result vouched for is the one to push; a lane that committed, switched branch or left
-    changes behind during the suite or the GitHub run means the push would send untested work."""
+    """Stop if the lane moved or got dirty during tests, so untested work is never pushed."""
     now = read_lane_state(lane)
     if now != vouched:
         raise LandError(
@@ -342,9 +331,8 @@ class LandedPass(NamedTuple):
 
 
 def stop_on_tracked_plan_files(lane, base_ref):
-    """Stop when the lane adds a tracked file under docs/plans/ and `base_ref` tracks none there, printing the line
-    that removes only the added files from the index. A repo whose base already tracks its plans (agent-evals) lands
-    its plan files."""
+    """Stop when the lane adds tracked files under docs/plans/ that `base_ref` does not track (repos whose base
+    already tracks plans, like agent-evals, land them)."""
     base_plans = land_git_text(lane, "ls-tree", base_ref, "--", TRACKED_PLANS_DIR)
     if base_plans:
         return
@@ -375,7 +363,7 @@ def land_once(
     post-test checks and publication, including `on_pr_publish` before merge confirmation."""
     attempt = LandingAttempt(lane, main, remote, base)
     remote_base = f"{remote}/{base}"
-    base_ref = remote_base_ref(remote_base)
+    base_ref = git_calls.remote_base_ref(remote_base)
     stop_on_unfinished_merge(lane)
     stop_on_dirty_lane(lane)
     state = read_lane_state(lane)
@@ -749,6 +737,22 @@ def test_source_for(local_tests):
     return LOCAL_SUITE if local_tests else GITHUB_RUN
 
 
+def print_land(text):
+    for line in text.splitlines():
+        print(f"land_lane: {line}")
+
+
+def direct_check_pass(lane, remote_base, _vouched, _repo):
+    """Print rule-text findings on a direct run without stopping the user-approved landing."""
+    base_ref = git_calls.remote_base_ref(remote_base)
+    paths = script_utils.diff_paths(lane, f"{base_ref}..HEAD")
+    if paths is None:
+        return print_land(f"rule texts not checked: git diff {base_ref}..HEAD failed in {lane}")
+    report = rule_text_check.check_lane(lane, base_ref, paths)
+    for text in (*report.notes, *report.refusals):
+        print_land(text)
+
+
 def main(argv):
     if script_utils.help_requested(argv):
         print(__doc__)
@@ -780,20 +784,16 @@ def main(argv):
             main_checkout,
             args.remote,
             args.base,
-            check_pass=rule_text_check.direct_check_pass(remote_base_ref, "land_lane: "),
+            check_pass=direct_check_pass,
             test_source=test_source_for(args.local_tests),
             suite_command=args.suite,
         )
     except LandError as stop:
-        print(f"land_lane: {stop_message(stop, lane, main_checkout)}")
+        print_land(stop_message(stop, lane, main_checkout))
         print(f"rerun: {rerun_command}")
         return 1
-
-    def say(text):
-        print(f"land_lane: {text}")
-
-    say(landing_summary(landed, args.remote, args.base))
-    return sync_main_after_landing(main_checkout, args.remote, args.base, landed, say)
+    print_land(landing_summary(landed, args.remote, args.base))
+    return sync_main_after_landing(main_checkout, args.remote, args.base, landed, print_land)
 
 
 if __name__ == "__main__":
