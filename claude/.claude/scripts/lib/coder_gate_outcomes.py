@@ -124,6 +124,10 @@ def restored_note(coder):
     return RESTORED_NOTE.format(paths=", ".join(restored))
 
 
+def scope_note(coder):
+    return "".join(f"\nHAND-BACK GATE SCOPE: {line}" for line in coder.get("notes", []))
+
+
 def missing_path_line(command, output, repo_root):
     # The output line that names a path missing from the work tree where the command ran, else None.
     missing = missing_path(output.splitlines())
@@ -228,7 +232,11 @@ def denial(failures, narrowed=False):
     if narrowed:
         opening = NARROWED_DENIAL_OPENING
     failed = failure_text(failures)
-    return f"{opening}\n\n{failed}\n\nFix these. Do not run the checks yourself. Then call SubagentHandback again."
+    advice = (
+        "Fix these, running the tests you need while you work, then call SubagentHandback again: the gate runs lint "
+        "and the changed test files."
+    )
+    return f"{opening}\n\n{failed}\n\n{advice}"
 
 
 def stamped_handback(tool_input, coder, budget_seconds):
@@ -253,7 +261,7 @@ def stamped_handback(tool_input, coder, budget_seconds):
                 command=command, detail=detail, timeout_seconds=command_timeout, tool_note=tool_note
             )
         stamp += heading.format(budget_seconds=budget_seconds) + lines + advice
-    stamp += restored_note(coder)
+    stamp += restored_note(coder) + scope_note(coder)
     stamped_input = dict(tool_input)
     stamped_input["message"] = str(tool_input.get("message", "")) + stamp
     return {

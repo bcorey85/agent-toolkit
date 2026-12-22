@@ -22,6 +22,12 @@ CRATE_MANIFEST = "--manifest-path crate/Cargo.toml"
 CRATE_CLIPPY = f"cargo clippy --all-targets {CRATE_MANIFEST} -- -D warnings"
 
 
+def derive(repo, phase):
+    paths = gate_commands.plan_format.named_paths(phase, repo)
+    listed = gate_commands.plan_format.verification_commands(phase, repo)
+    return gate_commands.derive_gate_commands_for(repo, paths, listed)
+
+
 class GateCommandsTestCase(unittest.TestCase):
     def new_repo(self, repo_files):
         folder = tempfile.TemporaryDirectory()
@@ -57,43 +63,23 @@ class CargoCommandsTest(GateCommandsTestCase):
 
                 self.assertEqual(wanted, gate_commands.cargo_commands(repo, [path], derives_tests=True))
 
-    def test_a_phase_that_lists_cargo_test_without_clippy_gets_a_scoped_clippy_first(self):
-        repo = self.new_repo({"Cargo.toml": '[package]\nname = "root"\n', "src/lib.rs": ""})
-        phase = "**File**: `src/a.rs`\n\n#### Automated Verification:\n\n- [ ] **Tests**: unit - `cargo test --lib`\n"
-
-        commands = gate_commands.derive_gate_commands(repo, phase)
-
-        self.assertEqual(["cargo clippy --lib --bins --tests -- -D warnings", "cargo test --lib"], commands)
-
     def helper_phase_commands(self, verification_line):
         repo = self.new_repo(
             {"crate/Cargo.toml": '[package]\nname = "crate"\n', "crate/src/lib.rs": "", "crate/tests/common/mod.rs": ""}
         )
         phase = f"**File**: `crate/tests/common/mod.rs`\n\n#### Automated Verification:\n\n{verification_line}\n"
-        return gate_commands.derive_gate_commands(repo, phase)
+        return derive(repo, phase)
 
-    def test_listed_cargo_commands_behind_wrappers_and_after_a_cd_are_taken(self):
+    def test_a_listed_cargo_check_behind_wrappers_runs_and_a_listed_cargo_test_does_not(self):
         nextest = "nice -n 19 env CARGO_BUILD_JOBS=4 cargo nextest run --lib -E 'test(orders_total)'"
         check = "taskset -c 0-5 nice -n 19 env CARGO_BUILD_JOBS=4 cargo check --all-targets"
-        # A `cd` the phase's author wrote: the gate itself derives no `cd`.
-        after_cd = "cd crate && cargo test --test orders"
-        cases = [
-            (
-                "wrappers",
-                f"- [ ] Orders total passes: `{nextest}`\n- [ ] Crate builds: `{check}`",
-                [f"cargo clippy --tests {CRATE_MANIFEST} -- -D warnings", nextest, check],
-            ),
-            (
-                "cd",
-                f"- [ ] Orders test passes: `{after_cd}`",
-                [f"cargo clippy --tests {CRATE_MANIFEST} -- -D warnings", after_cd],
-            ),
-        ]
-        for label, verification_line, expected in cases:
-            with self.subTest(label):
-                commands = self.helper_phase_commands(verification_line)
 
-                self.assertEqual(expected, [command for command in commands if "cargo" in command])
+        commands = self.helper_phase_commands(f"- [ ] Orders total passes: `{nextest}`\n- [ ] Crate builds: `{check}`")
+
+        self.assertEqual(
+            [CRATE_CLIPPY, f"cargo test --tests {CRATE_MANIFEST}", check],
+            [command for command in commands if "cargo" in command],
+        )
 
     def test_derived_cargo_commands_are_kept_when_the_listed_command_lists_no_cargo_run(self):
         listed = {
@@ -222,7 +208,7 @@ class CargoCommandsTest(GateCommandsTestCase):
             commands,
         )
 
-    def test_a_phase_that_lists_its_own_clippy_gets_no_derived_clippy(self):
+    def test_a_listed_clippy_runs_beside_the_derived_clippy(self):
         repo = self.new_repo({"crate/Cargo.toml": '[package]\nname = "crate"\n', "crate/src/lib.rs": ""})
         phase = (
             "**File**: `crate/tests/orders.rs`\n\n#### Automated Verification:\n\n"
@@ -230,20 +216,12 @@ class CargoCommandsTest(GateCommandsTestCase):
             "- [ ] Orders test passes: `cargo test --test orders`\n"
         )
 
-        commands = gate_commands.derive_gate_commands(repo, phase)
+        commands = derive(repo, phase)
 
-        self.assertEqual(["cargo clippy --test orders -- -D warnings", "cargo test --test orders"], commands)
-
-    def test_a_quoted_cargo_clippy_in_a_listed_command_still_gets_the_scoped_clippy(self):
-        repo = self.new_repo({"crate/Cargo.toml": '[package]\nname = "crate"\n', "crate/src/lib.rs": ""})
-        phase = (
-            "**File**: `crate/tests/orders.rs`\n\n#### Automated Verification:\n\n"
-            "- [ ] Orders test passes: `cargo test --test orders -- 'cargo clippy'`\n"
+        self.assertEqual(
+            [CRATE_CLIPPY, f"cargo test --test orders {CRATE_MANIFEST}", "cargo clippy --test orders -- -D warnings"],
+            commands,
         )
-
-        commands = gate_commands.derive_gate_commands(repo, phase)
-
-        self.assertIn(f"cargo clippy --test orders {CRATE_MANIFEST} -- -D warnings", commands)
 
 
 class ScriptPackageCommandsTest(GateCommandsTestCase):
@@ -257,7 +235,7 @@ class ScriptPackageCommandsTest(GateCommandsTestCase):
         )
         phase = "**File**: `pkg/src/a.ts`\n"
 
-        commands = gate_commands.derive_gate_commands(repo, phase)
+        commands = derive(repo, phase)
 
         self.assertEqual(["pnpm -C pkg exec tsc --noEmit", "pnpm -C pkg exec eslint {files:.ts}"], commands[:2])
 
@@ -280,7 +258,7 @@ class PackageBinaryCommandTest(GateCommandsTestCase):
         )
         repo = self.new_repo({"pkg/package.json": package_json, "pkg/tsconfig.json": "{}", "pkg/src/a.ts": ""})
 
-        commands = gate_commands.derive_gate_commands(repo, "**File**: `pkg/src/a.ts`\n")
+        commands = derive(repo, "**File**: `pkg/src/a.ts`\n")
 
         self.assertEqual([], [command for command in commands if " exec " in command])
 
@@ -290,7 +268,7 @@ class NestedPackageManagerTest(GateCommandsTestCase):
         package_json = json.dumps({"devDependencies": {"eslint": "9"}})
         repo = self.new_repo({"pkg/pnpm-lock.yaml": "", "pkg/package.json": package_json, "pkg/src/a.ts": ""})
 
-        commands = gate_commands.derive_gate_commands(repo, "**File**: `pkg/src/a.ts`\n")
+        commands = derive(repo, "**File**: `pkg/src/a.ts`\n")
 
         self.assertEqual(["pnpm -C pkg exec eslint {files:.ts}"], commands)
 
@@ -309,7 +287,7 @@ class RootBinaryCommandsTest(GateCommandsTestCase):
                     {**lock_files, "package.json": package_json, "tsconfig.json": "{}", "src/a.ts": ""}
                 )
 
-                commands = gate_commands.derive_gate_commands(repo, "**File**: `src/a.ts`\n")
+                commands = derive(repo, "**File**: `src/a.ts`\n")
 
                 self.assertEqual(wanted, commands)
                 for command in commands:
@@ -326,7 +304,7 @@ class FolderFlagCommandsTest(GateCommandsTestCase):
             }
         )
 
-        commands = gate_commands.derive_gate_commands(repo, "**File**: `pkg/src/a.ts`\n")
+        commands = derive(repo, "**File**: `pkg/src/a.ts`\n")
 
         self.assertEqual(["pnpm -C pkg run typecheck", "pnpm -C pkg exec eslint {files:.ts}"], commands)
 
@@ -340,7 +318,7 @@ class FolderFlagCommandsTest(GateCommandsTestCase):
             with self.subTest(manager=manager):
                 repo = self.new_repo({**lock_files, "pkg/package.json": package_json, "pkg/src/a.ts": ""})
 
-                commands = gate_commands.derive_gate_commands(repo, "**File**: `pkg/src/a.ts`\n")
+                commands = derive(repo, "**File**: `pkg/src/a.ts`\n")
 
                 self.assertEqual(wanted, commands)
 
@@ -357,7 +335,7 @@ class FolderFlagCommandsTest(GateCommandsTestCase):
         )
         phase = "**File**: `pkg/src/a.ts`\n**File**: `crate/src/lib.rs`\n"
 
-        commands = gate_commands.derive_gate_commands(repo, phase)
+        commands = derive(repo, phase)
 
         self.assertEqual(
             [
@@ -401,7 +379,7 @@ class FolderFlagCommandsTest(GateCommandsTestCase):
         repo = self.new_repo({"Cargo.toml": "", "src/lib.rs": ""})
         section = "- **File**: `src/lib.rs`\n- [ ] Suite passes: `cargo test`\n"
 
-        commands = gate_commands.derive_gate_commands(repo, section)
+        commands = derive(repo, section)
 
         self.assertNotIn("cargo test", commands)
         self.assertIn("cargo test --lib --bins", commands)

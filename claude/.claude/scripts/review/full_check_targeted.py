@@ -49,6 +49,8 @@ from full_check_base import (
 )
 
 TARGETED_LOCK_GIT_PATH = "full-check/targeted.lock"
+# What a lint or type step that passed prints in a repo that runs no suite in CI.
+NO_CI_CHECK_PASSED = "passed (check only)"
 
 
 class BaseRunNoResultError(Exception):
@@ -429,7 +431,7 @@ def _reuse_step(context, step, state, remaining):
         details["base_failure"] = judgment.base_failure
         context.base_failures.append(judgment.entry)
     _append_step_log(context, step.command)
-    _report_step(result, details, context.left_out, step.command, judgment)
+    _report_step(repo, result, details, context.left_out, step.command, judgment)
     return StepOutcome(None, result)
 
 
@@ -452,7 +454,7 @@ def _judge_step(context, step, result, tail, details, changes, dirty_files):
     if excused:
         details["base_failure"] = judgment.base_failure
         context.base_failures.append(judgment.entry)
-    _report_step(result, details, left_out, command, judgment)
+    _report_step(repo, result, details, left_out, command, judgment)
     if status and not excused:
         print(tail)
         return status
@@ -545,8 +547,15 @@ def _reuse_entry(command, row):
     return {"command": command, "run_id": row["run_id"], "source": row["source"], "at": row["at"]}
 
 
-def _report_step(result, details, left_out, command, judgment):
-    print_result(result, details, left_out, command=command, label="targeted check")
+def _shown_result(repo, result):
+    if result == CHECK_ONLY_PASSED and not full_suite_runs_in_ci(repo):
+        return NO_CI_CHECK_PASSED
+    return result
+
+
+def _report_step(repo, result, details, left_out, command, judgment):
+    shown = _shown_result(repo, result)
+    print_result(shown, details, left_out, command=command, label="targeted check")
     if judgment and not judgment.excused:
         print(judgment.note)
 
@@ -554,9 +563,8 @@ def _report_step(result, details, left_out, command, judgment):
 def _run_pre_commit_fallback(repo, changed_paths, left_out, output):
     problems = format_files.pre_commit_fallback_problems(str(repo), changed_paths)
     if not problems:
-        print_result(
-            CHECK_ONLY_PASSED, empty_details(), left_out, command="pre-commit fallback", label="targeted check"
-        )
+        shown = _shown_result(repo, CHECK_ONLY_PASSED)
+        print_result(shown, empty_details(), left_out, command="pre-commit fallback", label="targeted check")
         return 0
     for command, problem_output in problems:
         output.write(f"$ {command}\n{problem_output}\n\n".encode())
@@ -566,7 +574,9 @@ def _run_pre_commit_fallback(repo, changed_paths, left_out, output):
     return 1
 
 
-def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn, deferred_to_ci=False):
+def run_targeted_steps(
+    repo, steps, args, base, env, left_out, run_id, *, run_fn, deferred_to_ci=False, untested_code=()
+):
     """Check the deadline before each step and give executable steps the remaining time. Base comparisons and
     fallback lint use separate timeouts. Keep one log and judge commands separately, excusing a unittest-format
     failure only if every failure block also fails the same way on the base commit. A passed or excused command whose
@@ -633,6 +643,7 @@ def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn
         base_artifacts=context.base_artifacts,
         deferred_to_ci=deferred_to_ci,
         reused=context.reused,
+        untested_code=untested_code,
     )
     return 0
 
@@ -705,13 +716,17 @@ def _run_locked(args, parser, source, repo, base, run_fn):
     step_changes.name_left_backups(repo)
     try:
         env = gate_env.repo_check_env(repo, args.plan)
-        commands = gate_commands.changed_gate_commands(repo, base, args.plan or gate_commands.NO_PLAN, args.phase, env)
-        commands = _drop_deleted_targets(repo, base, commands)
+        plan = args.plan or gate_commands.NO_PLAN
+        derived = gate_commands.changed_gate_commands(repo, base, plan, args.phase, env)
+        commands = _drop_deleted_targets(repo, base, derived.commands)
         commands, left_out = targeted_phase_steps(repo, commands, args.plan, args.phase)
         commands, deferred = local_targeted_commands(repo, commands, source)
         pre_commit = _pre_commit_plan(repo, base, env)
     except (OSError, ValueError) as error:
         return parser.error(f"targeted check configuration ({args.plan or repo}): {error}")
+    for line in derived.notes(commands):
+        print(f"targeted check: {line}")
+    untested_code = derived.untested_code(commands)
     if not commands and pre_commit is None:
         if deferred:
             print("targeted check: deferred to CI (no local command ran)")
@@ -722,7 +737,16 @@ def _run_locked(args, parser, source, repo, base, run_fn):
         tree = full_check_receipt.current_tree(repo, args.log)
         process_group.stop_requests.ignore()
         full_check_receipt.write_targeted_evidence(
-            repo, run_id, args.log, tree, base, args.plan, args.phase, False, deferred_to_ci=bool(deferred)
+            repo,
+            run_id,
+            args.log,
+            tree,
+            base,
+            args.plan,
+            args.phase,
+            False,
+            deferred_to_ci=bool(deferred),
+            untested_code=untested_code,
         )
         return 0
     for command in commands:
@@ -735,5 +759,14 @@ def _run_locked(args, parser, source, repo, base, run_fn):
     if pre_commit:
         steps.append(pre_commit)
     return run_targeted_steps(
-        repo, steps, args, base, env, left_out, run_id, run_fn=run_fn, deferred_to_ci=bool(deferred)
+        repo,
+        steps,
+        args,
+        base,
+        env,
+        left_out,
+        run_id,
+        run_fn=run_fn,
+        deferred_to_ci=bool(deferred),
+        untested_code=untested_code,
     )

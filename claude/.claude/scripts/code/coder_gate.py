@@ -3,6 +3,9 @@
   coder_gate.py set [--env NAME=value]... <command>...
                                   store the check commands the gate runs, each one shell command from the repo root,
                                   and the variables each one runs with. The gate covers any coder.
+  coder_gate.py set [--env NAME=value]... --phase
+                                  store no command: each hand-back derives them (gate_commands.changed_gate_commands)
+                                  from the diff against the base in the run folder's phase.json.
   coder_gate.py summary           print each coder's last gate result
   coder_gate.py clear             print each coder's last gate result, then delete the gate
   coder_gate.py finish            run from the repo root right after the coder returns. No gate: prints "none set".
@@ -124,6 +127,7 @@ from coder_gate_outcomes import (
     failure_text,
     gate_outcome,
     restored_note,
+    scope_note,
 )
 from coder_gate_outcomes import (
     setup_fault_note as setup_fault_note,
@@ -131,7 +135,13 @@ from coder_gate_outcomes import (
 from repo_file_writes import repo_file_writes
 from script_utils import changed_files
 
-USAGE = "usage: coder_gate.py set [--env NAME=value]... <command>... | summary | clear | finish | hook | bash-hook"
+USAGE = (
+    "usage: coder_gate.py set [--env NAME=value]... (--phase | <command>...) | summary | clear | finish | hook | "
+    "bash-hook"
+)
+# `set --phase`, and the gate key that says the commands are derived at each run.
+PHASE_FLAG = "--phase"
+DERIVED_KEY = "derivedFromPhase"
 MAX_DENIES = 3
 MAX_GATE_AGE_SECONDS = gate_env.MAX_GATE_AGE_SECONDS
 COMMAND_TIMEOUT_SECONDS = 1200
@@ -202,17 +212,43 @@ def read_gate(gate_file):
     return gate
 
 
-def set_gate(commands, gate_assignments=()):
+def _gate_target():
+    # (the gate file, the repo root) that `set` writes for.
     gate_file = gate_path(".")
     if gate_file is None:
         sys.exit("coder-gate: not inside a git repo")
+
+    repo_root = script_utils.git_output(".", "rev-parse", "--show-toplevel")
+    if repo_root is None:
+        sys.exit("coder-gate: set must run inside a git work tree")
+    return gate_file, repo_root
+
+
+def _store_gate(gate_file, repo_root, fields, gate_assignments):
+    try:
+        environment = script_utils.environment_from_assignments(gate_assignments)
+    except ValueError as error:
+        sys.exit(f"coder-gate: --env {error}")
+    gate = {"repoRoot": repo_root, **fields, "env": environment, "setAt": time.time(), "coders": {}}
+    script_utils.write_text_atomically(gate_file, json.dumps(gate, indent=1))
+    write_session_pointer(os.environ.get("CLAUDE_CODE_SESSION_ID"), gate_file)
+
+
+def set_phase_gate(gate_assignments=()):
+    gate_file, repo_root = _gate_target()
+    binding = _phase_binding(repo_root)
+    if not all(binding.get(key) for key in ("plan", "phase", "base")):
+        sys.exit("coder-gate: set --phase needs a bound phase; run `phase_start.py --phase <plan> <N>` first")
+    _store_gate(gate_file, repo_root, {DERIVED_KEY: True, "commands": []}, gate_assignments)
+    print("coder gate set: commands are derived from the phase's changes at each hand-back")
+
+
+def set_gate(commands, gate_assignments=()):
+    gate_file, repo_root = _gate_target()
     if not commands:
         sys.exit("coder-gate: set needs at least one command")
 
     # The gate runs each command from the repo root, so the commands are judged from there.
-    repo_root = script_utils.git_output(".", "rev-parse", "--show-toplevel")
-    if repo_root is None:
-        sys.exit("coder-gate: set must run inside a git work tree")
     import local_check  # not at the top: the Bash hook loads this module on every call
 
     declared = local_check.declared_quality_check(repo_root)
@@ -241,13 +277,7 @@ def set_gate(commands, gate_assignments=()):
             "changes, or use {files} or {tests}. The full check runs at /close-branch." + declared_line
         )
 
-    try:
-        environment = script_utils.environment_from_assignments(gate_assignments)
-    except ValueError as error:
-        sys.exit(f"coder-gate: --env {error}")
-    gate = {"repoRoot": repo_root, "commands": commands, "env": environment, "setAt": time.time(), "coders": {}}
-    script_utils.write_text_atomically(gate_file, json.dumps(gate, indent=1))
-    write_session_pointer(os.environ.get("CLAUDE_CODE_SESSION_ID"), gate_file)
+    _store_gate(gate_file, repo_root, {"commands": commands}, gate_assignments)
     print(f"coder gate set: {len(commands)} command(s)")
 
 
@@ -263,6 +293,7 @@ def report_gate(verb):
 
     for coder in gate["coders"].values():
         print(f"coder gate: {coder['result']} after {coder['runs']} run(s), {command_lists_text(coder)}")
+        print(scope_note(coder), end="")
     if not gate["coders"]:
         print("coder gate: never ran, no coder handed back through it")
     if verb != "summary":
@@ -290,7 +321,7 @@ def finish_gate(gate_file, checked_gate):
     finish = report.coder
     print(
         f"coder gate: no coder handed back through the hook; ran the stored commands: {finish['result']} after "
-        f"{finish['runs']} run(s), {command_lists_text(finish)}{restored_note(finish)}"
+        f"{finish['runs']} run(s), {command_lists_text(finish)}{restored_note(finish)}{scope_note(finish)}"
     )
     if finish.get("narrowed"):
         print(NARROWED_DENIAL_OPENING)
@@ -365,15 +396,44 @@ def _run_retrying_collision(command, repo_root, environment, command_timeout, bu
 GateContext = namedtuple("GateContext", ["repo_root", "environment", "plan", "budget_seconds", "started"])
 
 
-def _bound_plan(repo_root):
-    # The plan bound to this phase, so the gate builds the environment and the tree the targeted check builds.
+def _phase_binding(repo_root):
+    # The run folder's phase.json (plan, phase, base), empty when there is none.
     import code_run_folder  # not at the top: the Bash hook loads this module on every call
 
     folder = code_run_folder.phase_dir_or_none(repo_root)
     if folder is None:
-        return None
-    binding = script_utils.read_json_object(folder / code_run_names.PHASE_BINDING_FILE, report_torn=True)
-    return binding.get("plan")
+        return {}
+    return script_utils.read_json_object(folder / code_run_names.PHASE_BINDING_FILE, report_torn=True) or {}
+
+
+def _bound_plan(repo_root):
+    # The plan bound to this phase, so the gate builds the environment and the tree the targeted check builds.
+    return _phase_binding(repo_root).get("plan")
+
+
+class PhaseBindingError(Exception):
+    """phase.json names no phase the commands can be derived from, so the gate denies."""
+
+
+def _derived_gate(gate):
+    # (the gate with this run's commands, the lines that say what they leave out).
+    import gate_commands  # not at the top: the Bash hook loads this module on every call
+
+    repo_root = gate["repoRoot"]
+    binding = _phase_binding(repo_root)
+    plan, phase, base = (binding.get(key) for key in ("plan", "phase", "base"))
+    commit = None
+    if base:
+        commit = script_utils.git_output(repo_root, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}")
+    if not (plan and phase and commit):
+        raise PhaseBindingError(
+            f"The hand-back gate cannot derive its checks: phase.json in the run folder must name a plan, a phase and "
+            f"a base commit, and holds plan={plan!r}, phase={phase!r}, base={base!r}. Run `phase_start.py --phase "
+            f"<plan> <N>`, then hand back again."
+        )
+    environment = gate_env.repo_check_env(repo_root, plan, overrides=gate.get("env", {}))
+    derived = gate_commands.changed_gate_commands(pathlib.Path(repo_root), base, plan, phase, environment)
+    return {**gate, "commands": derived.commands}, derived.notes(derived.commands)
 
 
 def _run_and_record(context, command, command_timeout, restored):
@@ -626,7 +686,10 @@ def _run_gate_under_lock(gate_file, checked_gate, agent_id, hook_started=None):
             budget_seconds -= time.monotonic() - hook_started
         records = gate if agent_id is None else gate["coders"]
         record_key = FINISH_KEY if agent_id is None else agent_id
-        report = _run_stored_gate(gate, budget_seconds, records.get(record_key, {}))
+        run_gate, notes = _derived_gate(gate) if gate.get(DERIVED_KEY) else (gate, [])
+        report = _run_stored_gate(run_gate, budget_seconds, records.get(record_key, {}))
+        if notes:
+            report.coder["notes"] = notes
         records[record_key] = report.coder
         script_utils.write_text_atomically(gate_file, json.dumps(gate, indent=1))
     log_gate_run(gate, report.coder, report.seconds, report.counts)
@@ -666,7 +729,11 @@ def run_hook():
         return
 
     agent_id = event.get("agent_id") or "unknown"
-    report = _run_gate_under_lock(gate_file, checked_gate, agent_id, hook_started)
+    try:
+        report = _run_gate_under_lock(gate_file, checked_gate, agent_id, hook_started)
+    except PhaseBindingError as error:
+        hook_input.emit_decision("deny", str(error))
+        return
     if report is None:
         return
 
@@ -736,10 +803,16 @@ def main():
     verb = sys.argv[1] if len(sys.argv) > 1 else ""
     if verb == "set":
         env_assignments, commands = _parse_set_arguments(sys.argv[2:])
-        set_gate(commands, env_assignments)
+        if commands == [PHASE_FLAG]:
+            set_phase_gate(env_assignments)
+        else:
+            set_gate(commands, env_assignments)
         return
     if verb in ("summary", "clear", "finish"):
-        report_gate(verb)
+        try:
+            report_gate(verb)
+        except PhaseBindingError as error:
+            sys.exit(f"coder-gate: {error}")
         return
     if verb == "hook":
         hook_input.run_gate(run_hook)

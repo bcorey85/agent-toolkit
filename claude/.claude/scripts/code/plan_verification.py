@@ -8,7 +8,13 @@ import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
 import plan_format
-from plan_sections import SHELL_CODE_PROBLEM, starts_like_a_program_here, verification_command, verification_item
+from plan_sections import (
+    SHELL_CODE_PROBLEM,
+    phase_verification_rows,
+    starts_like_a_program_here,
+    verification_command,
+    verification_item,
+)
 
 __all__ = [
     "SHELL_CODE_PROBLEM",
@@ -34,17 +40,6 @@ VERIFICATION_ITEM_SHAPE = (
 def verification_item_problem(line, repo_dir):
     _, problem = verification_item(line, repo_dir)
     return problem
-
-
-def phase_verification_rows(plan_lines, section, closing, plan_name, phase_id):
-    # (index, line) of the checkbox items to check in one phase section, indexes relative to the section. A closing
-    # phase has no Automated Verification heading, so every checkbox line in it counts.
-    section_lines = plan_lines[section["start"] : section["end"]]
-    if closing:
-        return [(index, line) for index, line in enumerate(section_lines) if plan_format.AUTOMATED_ITEM.match(line)]
-    return plan_format.automated_verification_rows(
-        section_lines, plan_name, section["start"] + 1, strict=True, phase=phase_id
-    )
 
 
 def _phase_verification_problems(plan_lines, plan_name, repo_dir, entry):

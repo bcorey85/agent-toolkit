@@ -27,6 +27,18 @@ class CoderGateEnvironmentTests(CoderGateRepoCase):
         self.assertEqual("", done.stdout)
         self.assertEqual("", done.stderr)
 
+    def test_a_derived_gate_denies_when_the_phase_base_is_no_commit(self):
+        folder = self.repo / ".git/code-phase"
+        folder.mkdir()
+        binding = {"plan": "spec.md", "phase": "1", "base": "0" * 40}
+        (folder / "phase.json").write_text(json.dumps(binding))
+        self.gate_set("--phase").check_returncode()
+
+        done = self.gate_hook()
+
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertEqual("deny", json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"])
+
     def test_set_stores_each_variable_with_its_value_unquoted(self):
         done = self.gate_set(
             "--env",

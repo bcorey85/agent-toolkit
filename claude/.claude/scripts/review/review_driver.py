@@ -299,7 +299,7 @@ def review_evidence(state_path):
     return (base if isinstance(base, str) and base else None), review
 
 
-def record_review_credit(action, repo, base_ref, harness, criteria=None, review=None):
+def record_review_credit(action, repo, base_ref, harness, criteria=None, review=None, plan=None):
     """Never reuse an earlier verdict if this attempt failed before publishing one."""
     if criteria and criteria.get("error"):
         return "criteria verification failed"
@@ -308,7 +308,7 @@ def record_review_credit(action, repo, base_ref, harness, criteria=None, review=
     if refusal:
         return refusal
     by = os.environ.get("CLAUDE_CODE_SESSION_ID") or f"review-driver/{harness}"
-    return loop_credit.write_verified_credit(repo, base_ref, by, criteria_run, review)
+    return loop_credit.write_verified_credit(repo, base_ref, by, criteria_run, review, plan, no_plan=not plan)
 
 
 def moved_credit_paths(repo, saved_tree, now_tree):
@@ -711,8 +711,9 @@ def main(argv=None):
     else:
         if criteria is not None:
             payload["criteria"] = run_criteria_stage(args.harness, args.repo, base, criteria, vars(args), payload)
+        review_plan = (saved or {}).get("plan", plan)
         payload["credit"] = record_review_credit(
-            payload, args.repo, base, args.harness, payload.get("criteria"), review
+            payload, args.repo, base, args.harness, payload.get("criteria"), review, review_plan
         )
     print(json.dumps(payload, indent=2))
     return 0

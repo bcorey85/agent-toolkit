@@ -195,7 +195,11 @@ def _require_review(plan, phase_id):
     if reviewed_tree.tree_fingerprint(repo, base=base) == reviewed_tree.NO_CHANGE_FINGERPRINT:
         return
     started = phase_file.stat().st_mtime
-    if full_check_receipt.current_phase_evidence(repo, plan, phase_id, base, started):
+    evidence = full_check_receipt.current_phase_evidence(repo, plan, phase_id, base, started)
+    if evidence:
+        untested = evidence.get("untested_code")
+        if untested:
+            print(f"Phase {phase_id}: no tests ran; changed code files: {', '.join(untested)}")
         return
     deferred_refusal = deferred_phase_refusal(repo, plan, phase_id, base, started)
     if deferred_refusal:

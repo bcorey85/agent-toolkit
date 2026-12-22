@@ -1,19 +1,24 @@
 """Choosing the lint command for a repo or plan phase: repo lint scripts, ruff check, Makefile lint, and
 plan-listed lint commands. Shared by code/gate_commands.py and code/check_discovery.py."""
 
+import os
 import pathlib
 import re
 import shlex
 import sys
+from typing import NamedTuple
 
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "code")]
 
 import check_scope
+import command_targets
 import makefile_text
 import memory_cap_scope
 import script_utils
+from coder_gate_commands import FILES_PLACEHOLDER
 from launched_command import SHELL_INTERPRETERS, interpreter_family, resolved_command_words, script_operand_index
+from source_paths import SCRIPT_SUFFIXES
 
 REPO_LINT_SCRIPTS = ("tests/lint.sh", "scripts/lint.sh")
 RUFF_CONFIG_FILES = ("ruff.toml", ".ruff.toml")
@@ -22,6 +27,108 @@ LINT_TARGET = "lint"
 PYTHON_LINT_IN_SCRIPT = re.compile(r"\b(?:ruff|flake8|pylint)\b")
 SCRIPT_ACCEPTS_ARGS = re.compile(r"\$(?:@|\*|#|1\b|\{@|\{\*|\{1\b)")
 LINT_SCRIPT_SUFFIXES = (".sh", ".py")
+TYPE_CHECKERS = {"tsc", "mypy", "pyright"}
+
+
+class Linter(NamedTuple):
+    """What a linter's command line needs for its targets to be replaced. An option in neither set may take a value."""
+
+    suffixes: tuple
+    value_options: frozenset
+    flags: frozenset
+    # Suffixes it reads only with a plugin, which the command line does not show.
+    plugin_suffixes: tuple = ()
+
+
+_PYTHON_SELECTION = frozenset(
+    {"--select", "--ignore", "--extend-select", "--extend-ignore", "--config", "--exclude", "--extend-exclude"}
+)
+LINTERS = {
+    "ruff": Linter(
+        (".py", ".pyi", ".ipynb"),
+        _PYTHON_SELECTION | {"--line-length", "--per-file-ignores", "--target-version", "--output-format"},
+        frozenset({"--force-exclude", "--no-cache", "--no-fix", "--fix", "--preview", "--statistics", "--quiet", "-q"}),
+    ),
+    "flake8": Linter(
+        (".py", ".pyi"),
+        _PYTHON_SELECTION | {"--max-line-length", "--max-complexity", "--per-file-ignores", "--format"},
+        frozenset({"--count", "--statistics", "--show-source", "--quiet", "-q"}),
+    ),
+    "pylint": Linter(
+        (".py", ".pyi"),
+        frozenset({"--rcfile", "--disable", "--enable", "--max-line-length", "--ignore", "--output-format", "-j"}),
+        frozenset({"--exit-zero"}),
+    ),
+    "eslint": Linter(
+        (*SCRIPT_SUFFIXES, ".cjs", ".cts"),
+        frozenset(
+            {"-c", "--config", "--max-warnings", "-f", "--format", "--rule", "--ignore-path", "--ignore-pattern"}
+        ),
+        frozenset({"--quiet", "--cache", "--fix", "--report-unused-disable-directives", "--color", "--no-color"}),
+        plugin_suffixes=(".vue", ".svelte", ".astro", ".md", ".mdx", ".html", ".json"),
+    ),
+}
+
+
+class NarrowedLint(NamedTuple):
+    """The command to run, or None for no run, and the line that says what happened to it, or ""."""
+
+    command: str | None
+    note: str
+
+
+def _takes_only_known_options(arguments, linter):
+    skips_value = False
+    for word in arguments:
+        if skips_value:
+            skips_value = False
+        elif word == "--":
+            return False
+        elif word in linter.value_options:
+            skips_value = True
+        elif word.startswith("-") and "=" not in word and word not in linter.flags:
+            return False
+    return True
+
+
+def narrowed_lint(command, repo_dir, changed):
+    """`command` with its targets replaced by the files of `changed` (repo-relative, deleted ones included) that lie in
+    them and that its linter reads. A command that cannot be narrowed safely stays as written."""
+    as_written = NarrowedLint(command, f"lint left as written: {command}")
+    if FILES_PLACEHOLDER.search(command):
+        return NarrowedLint(command, "")
+
+    value_options = frozenset().union(*(linter.value_options for linter in LINTERS.values()))
+    parts = command_targets.read_targets(command, repo_dir, value_options)
+    if parts is None:
+        return as_written
+    if parts.program in TYPE_CHECKERS:
+        return NarrowedLint(command, "")
+    linter = LINTERS.get(parts.program)
+    if linter is None or not parts.targets or not _takes_only_known_options(parts.arguments, linter):
+        return as_written
+
+    gone = {(repo_dir / path).resolve() for path in changed if not (repo_dir / path).is_file()}
+    targets = [(parts.folder / target).resolve() for target in parts.targets]
+    if not all(target.exists() or target in gone for target in targets):
+        return as_written
+
+    changed_paths = [(repo_dir / path).resolve() for path in changed]
+    in_targets = [
+        path for path in changed_paths if path.is_file() and any(path.is_relative_to(target) for target in targets)
+    ]
+    if any(path.suffix in linter.plugin_suffixes for path in in_targets):
+        return as_written
+
+    folder = parts.folder.resolve()
+    files = [os.path.relpath(path, folder) for path in in_targets if path.suffix in linter.suffixes]
+    if not files:
+        return NarrowedLint(None, f"lint not run, no changed file it reads is in its targets: {command}")
+
+    if parts.program == "ruff" and "--force-exclude" not in parts.arguments:
+        files = ["--force-exclude", *files]
+    narrowed = command_targets.replace_targets(command, repo_dir, files, linter.value_options)
+    return NarrowedLint(narrowed, "")
 
 
 def repo_lint_script(repo_dir, *, file_scoped=False):
@@ -126,13 +233,13 @@ def covers_python_lint(command):
     return _names_lint_script(command) or any(_is_python_lint_step(words) for words in resolved_command_words(command))
 
 
-def listed_lint_commands(repo_dir, listed, *, include_changed_tests=False):
+def listed_lint_commands(repo_dir, listed):
     """(kept listed lint commands, whether derived Python lint should still run)."""
     kept = [
         command
         for command in listed
         if takes_listed_lint_command(command, repo_dir)
-        and (not include_changed_tests or not memory_cap_scope.whole_verification_command(command, str(repo_dir)))
+        and not memory_cap_scope.whole_verification_command(command, str(repo_dir))
     ]
     derives_python_lint = not any(covers_python_lint(command) for command in kept)
     return kept, derives_python_lint
