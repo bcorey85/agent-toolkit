@@ -538,7 +538,7 @@ class CheckVerdictTest(unittest.TestCase):
 
 
 class CommandClassificationTest(unittest.TestCase):
-    """check_scope answers every command question once; each former decider reads its answer."""
+    """check_scope and check_scan answer every command question once; each former decider reads their answer."""
 
     def setUp(self):
         temp_directory = tempfile.TemporaryDirectory()
