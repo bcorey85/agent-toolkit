@@ -22,8 +22,14 @@ LOCKFILE_NAMES = {
     "composer.lock",
     "go.sum",
     "bun.lockb",
+    "bun.lock",
+    "npm-shrinkwrap.json",
+    "pdm.lock",
+    "Pipfile.lock",
 }
 DEPENDENCY_MANIFEST_NAMES = {"package.json", "pnpm-workspace.yaml", "pyproject.toml"}
+# Manifests that only a repo with no lockfile has to treat as its list of packages.
+UNLOCKED_MANIFEST_NAMES = {"setup.py", "setup.cfg", "Pipfile", "environment.yml"}
 SCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs")
 INDEX_NAMES = {"index.js", "index.jsx", "index.ts", "index.tsx", "index.mjs", "index.cjs", "__init__.py"}
 STYLE_SUFFIXES = (".css", ".scss", ".sass", ".less", ".styl", ".pcss")
@@ -78,6 +84,12 @@ def is_dependency_file(path):
     DEPENDENCY_MANIFEST_NAMES, or a requirements file."""
     name = path.rsplit("/", 1)[-1]
     return name in LOCKFILE_NAMES or name in DEPENDENCY_MANIFEST_NAMES or is_requirements_file(name)
+
+
+def is_unlocked_dependency_file(path):
+    """What counts as a dependency file when the repo tracks no lockfile: `is_dependency_file` and the Python and conda
+    manifests the phase scope check leaves out."""
+    return is_dependency_file(path) or path.rsplit("/", 1)[-1] in UNLOCKED_MANIFEST_NAMES
 
 
 def is_python_path(path):

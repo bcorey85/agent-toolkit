@@ -1,0 +1,36 @@
+---
+type: "Change"
+change_type: "fixed"
+title: "A base failure excuses nothing when the base run would use the branch's code or packages"
+description: "The phase check and the close run refuse to excuse a failure when the base run would import the checkout, when the branch changed the dependencies, or when the command names the checkout. The base run now works in a temp folder under a lock and prints a start line."
+generated: {"by": "claude-code/claude-sonnet-5-6", "at": "2026-12-22T17:51:07-06:00"}
+seq: 8
+origin: "session-report"
+kind: "fix"
+components: ["script/full-check", "script/close-commands"]
+evidence: []
+watches: []
+test: "tests/scripts/test_base_comparison.py"
+queue: "776"
+asked: "2026-12-22T17:51:07-06:00: the user said to work through every open non-bench queue item"
+---
+
+## Change
+
+`review/base_environment.py` holds the guards, and both checks ask it before a base failure excuses anything. The base worktree moved from `.git/full-check/base-run` to a temp folder of the checkout, with one lock per checkout.
+
+## Evidence
+
+The phase check had no guard against an editable install, and neither check looked at changed dependencies. jest finds no test in a worktree under `.git`.
+
+## Result
+
+Both refusals are tested through the phase check and the close run.
+
+## Watch
+
+-
+
+## Back-out
+
+-

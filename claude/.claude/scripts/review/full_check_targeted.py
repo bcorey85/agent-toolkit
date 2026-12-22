@@ -13,6 +13,7 @@ from typing import NamedTuple
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib", "../code")]
 
+import base_environment
 import base_failure_run
 import bash_ast
 import check_output
@@ -124,7 +125,12 @@ def judge_against_base(repo, command, step_output, base, timeout, env, run_fn):
     if not head_blocks:
         return None
 
-    found = base_failure_run.base_blocks(repo, base, command, env, timeout, run_fn)
+    problem = base_environment.comparison_problem(repo, base, command, env)
+    if problem:
+        return BaseJudgment(False, None, None, f"targeted check: {problem}")
+
+    why = f"it fails here with {len(head_blocks)} failed tests"
+    found = base_failure_run.base_blocks(repo, base, command, env, timeout, run_fn, why=why)
     if found.unfinished == NOT_RUN_INTERRUPTED:
         raise BaseRunNoResultError(found.reason)
     if found.row is None:
@@ -154,7 +160,12 @@ class ArtifactJudgment(NamedTuple):
 def _judge_changes(repo, command, changes, base, timeout, env, run_fn):
     """Whether the same command on the base commit leaves every changed file the same way (deleted, or with the same
     content) and also creates every created one. A store that cannot be read raises ValueError or OSError."""
-    found = base_failure_run.base_blocks(repo, base, command, env, timeout, run_fn)
+    problem = base_environment.comparison_problem(repo, base, command, env)
+    if problem:
+        return ArtifactJudgment(False, None, f"targeted check: {problem}")
+
+    why = "it changed files here"
+    found = base_failure_run.base_blocks(repo, base, command, env, timeout, run_fn, why=why)
     if found.unfinished:
         raise BaseRunNoResultError(found.reason)
     if found.row is None:

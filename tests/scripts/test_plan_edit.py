@@ -477,7 +477,7 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
             capture_output=True,
             text=True,
         )
-        self.assertNotIn(".git/full-check/base-run/", worktrees.stdout)
+        self.assertNotIn("base-run-", worktrees.stdout)
 
     def test_plan_edit_adds_deviation_ticks_phase_and_refuses_bad_edits(self):
         plan = self.root / "spec.md"

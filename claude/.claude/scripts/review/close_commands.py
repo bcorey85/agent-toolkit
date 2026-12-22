@@ -21,14 +21,13 @@ import uuid
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib", "../code")]
 
+import base_environment
 import base_failure_run
 import check_output
 import check_scope
 import close_proof
-import coder_gate_commands
 import command_cover
 import command_targets
-import editable_installs
 import failed_test_rerun
 import file_lock
 import full_check
@@ -52,9 +51,6 @@ RUN_EXIT_GIT_PATH = "full-check/close-run.exit"
 LOG_FOLDER_GIT_PATH = "full-check/close-logs"
 WORKTREE_FOLDER_GIT_PATH = "full-check/close-run"
 SNAPSHOT_REF = "refs/close-commands/snapshot"
-# Linked into a comparison worktree, never copied.
-ENVIRONMENT_FOLDERS = frozenset({".venv", "venv", "node_modules"})
-CACHE_FOLDER = "__pycache__"
 SCRIPT_RUNNERS = frozenset({"npm", "pnpm", "yarn", "bun", "make"})
 LINT_SCRIPT_WORDS = frozenset({"lint", "typecheck", "type-check"})
 
@@ -278,9 +274,11 @@ class CloseRun:
             elif no_result:
                 raise no_result
 
-        leak = self.checkout_leak(command) if verdict in close_proof.GREEN else ""
-        if leak:
-            reason = f"`{command}` could not be compared with the base: {leak} imports the checkout's code"
+        problem = ""
+        if verdict in close_proof.GREEN:
+            problem = base_environment.comparison_problem(self.repo, self.base, command, self.env)
+        if problem:
+            reason = f"`{command}` could not be compared with the base: {problem}"
             return self.record(command, tree, close_proof.NOT_COMPARABLE, reason, log)
         return self.record(command, tree, verdict, reason, log, rejudge=rejudge)
 
@@ -299,32 +297,12 @@ class CloseRun:
     def timeout_reason(self):
         return f"it did not finish within {self.timeout} s; run again with a longer --timeout"
 
-    def checkout_leak(self, command):
-        """What would make the base run the checkout's code, or "": an absolute PYTHONPATH entry, or an editable
-        install in the linked environment folders or in the environment of a program the command starts."""
-        for entry in self.env.get("PYTHONPATH", "").split(os.pathsep):
-            # A relative entry resolves in the worktree.
-            if os.path.isabs(entry) and pathlib.Path(entry).resolve().is_relative_to(self.repo):
-                return f"the PYTHONPATH entry {entry}"
-        folder = pathlib.Path(coder_gate_commands.command_directory(command, str(self.repo)))
-        environments = [
-            self.repo / entry
-            for entry in [*_ignored_folders(self.repo), *_named_links(self.repo, command)]
-            if pathlib.PurePosixPath(entry).name in ENVIRONMENT_FOLDERS
-        ]
-        for words in check_scope.step_words_after_wrappers(command):
-            program = words[0] if words else ""
-            found = str(folder / program) if "/" in program else shutil.which(program, path=self.env.get("PATH"))
-            if found:
-                # Not resolved: a virtual environment's python is a link to the system one.
-                environments.append(pathlib.Path(found).parent.parent)
-        return editable_installs.checkout_import(self.repo, environments)
-
     def compare_failed_tests(self, command, output):
         """(verdict, reason) after running only the failed tests on the final tree and on the base, side by side."""
         not_compared = f"`{command}` could not be compared with the base"
-        folders = _ignored_folders(self.repo)
-        left_out = [folder for folder in folders if pathlib.PurePosixPath(folder).name in ENVIRONMENT_FOLDERS]
+        folders = base_environment.ignored_folders(self.repo)
+        environment_names = base_environment.ENVIRONMENT_FOLDERS
+        left_out = [folder for folder in folders if pathlib.PurePosixPath(folder).name in environment_names]
         original = check_output.failure_blocks(self.repo, output, left_out)
         selectors = failed_test_rerun.failed_tests(command, output, self.repo)
         if not original or not selectors:
@@ -401,25 +379,6 @@ def _copy_failure(error):
     return str(error)
 
 
-def _listed_paths(repo, *arguments):
-    finished = script_utils.run_git(repo, "ls-files", "-z", "--others", "--exclude-standard", *arguments)
-    if finished.returncode != 0:
-        raise CloseStopError(f"git ls-files failed in {repo}: {finished.stderr.strip()}")
-    return [entry.rstrip("/") for entry in finished.stdout.split("\0") if entry]
-
-
-def _ignored_folders(repo):
-    entries = _listed_paths(repo, "--ignored", "--directory")
-    return [entry for entry in entries if (repo / entry).is_dir() and pathlib.PurePosixPath(entry).name != CACHE_FOLDER]
-
-
-def _named_links(repo, command):
-    """The untracked symlinks a word of the command names or goes through."""
-    words = [word for step in check_scope.step_words_after_wrappers(command) for word in step]
-    links = [entry for entry in _listed_paths(repo) if (repo / entry).is_symlink()]
-    return [link for link in links if any(word == link or word.startswith(f"{link}/") for word in words)]
-
-
 def _fill_worktree(repo, worktree, folders, links):
     for entry in [*folders, *links]:
         source = repo / entry
@@ -427,11 +386,12 @@ def _fill_worktree(repo, worktree, folders, links):
         if target.exists() or target.is_symlink():
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
-        if entry in links or source.name in ENVIRONMENT_FOLDERS:
+        if entry in links or source.name in base_environment.ENVIRONMENT_FOLDERS:
             target.symlink_to(source.resolve())
             continue
         # Links are followed, so a test cannot write into the checkout through a copied one.
-        shutil.copytree(source, target, ignore=shutil.ignore_patterns(CACHE_FOLDER), ignore_dangling_symlinks=True)
+        ignored = shutil.ignore_patterns(base_environment.CACHE_FOLDER)
+        shutil.copytree(source, target, ignore=ignored, ignore_dangling_symlinks=True)
 
 
 @contextlib.contextmanager
@@ -440,7 +400,7 @@ def _comparison_worktrees(repo, base, command, folders):
     folder = script_utils.required_git_path(repo, WORKTREE_FOLDER_GIT_PATH)
     folder.mkdir(parents=True, exist_ok=True)
     base_failure_run.sweep_leftovers(repo, folder)
-    links = _named_links(repo, command)
+    links = base_environment.named_links(repo, command)
     snapshot = worktree_snapshot.save_snapshot(repo, SNAPSHOT_REF)
     worktrees = []
     try:

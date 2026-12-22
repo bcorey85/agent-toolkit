@@ -9,15 +9,20 @@ environment, an old timed-out row, an old row with no digest, or an old row with
 is never reused (without `masked`, its block hashes include random values). A command that uses a variable the digest
 leaves out reuses only a row this process wrote.
 
-The worktree lives under `full-check/base-run/` of the git dir and is gone once `git worktree list` no longer lists it.
-It is removed after every run, also on error or timeout, and a leftover one from a killed run is swept before the next.
+The worktree lives in a temp folder of this checkout's git dir, outside `.git` because jest finds no test under it, and
+is gone once `git worktree list` no longer lists it. It is removed after every run, also on error or timeout, and a
+leftover one from a killed run is swept before the next. One lock per checkout covers the store lookup through the row
+write.
 Fail policy: the base never excuses a failure unless its blocks matched; a store that cannot be read or written raises
 ValueError or OSError, which the caller turns into a setup fault. A worktree that cannot be made or removed is reported
 and never raised past the run's own result."""
 
+import hashlib
 import json
+import os
 import pathlib
 import sys
+import tempfile
 import time
 import uuid
 from typing import NamedTuple
@@ -26,13 +31,14 @@ sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder
 
 import check_output
 import check_scope
+import file_lock
 import script_utils
 import worktree_snapshot
 from full_check_base import NO_RESULT_RESULTS, NOT_RUN_TIMEOUT
 from gate_env import env_digest, uses_excluded_variable
 
 STORE_GIT_PATH = "full-check/base-failures.jsonl"
-BASE_RUN_GIT_PATH = "full-check/base-run"
+LOCK_GIT_PATH = "full-check/base-run.lock"
 WORKTREE_LINE_PREFIX = "worktree "
 # The run ids of the rows this process wrote.
 _OWN_RUN_IDS = set()
@@ -133,7 +139,25 @@ def env_dirs(repo, command):
 
 
 def owned_folder(repo):
-    return script_utils.required_git_path(repo, BASE_RUN_GIT_PATH)
+    """The temp folder of this checkout's base runs; each linked worktree has its own, so no sweep reaches another's."""
+    git_dir = script_utils.git_output(repo, "rev-parse", "--absolute-git-dir")
+    if not git_dir:
+        raise OSError(f"git cannot name the git dir of {repo}")
+    digest = hashlib.sha256(git_dir.encode()).hexdigest()[:12]
+    temp_dir = pathlib.Path(tempfile.gettempdir()).resolve()
+    return temp_dir / f"base-run-{digest}"
+
+
+def claim_folder(folder):
+    """Make `folder` for this user alone, or return why it cannot be used: the temp folder is shared."""
+    if not folder.is_symlink():
+        folder.mkdir(mode=0o700, exist_ok=True)
+    if folder.is_symlink():
+        return f"{folder} is a symlink"
+    if folder.lstat().st_uid != os.getuid():
+        return f"{folder} belongs to another user"
+    folder.chmod(0o700)
+    return ""
 
 
 def listed_worktrees(repo):
@@ -212,27 +236,41 @@ def run_on_worktree(repo, worktree, base, command, env, timeout, run_fn):
     return BaseResult(row, "")
 
 
-def base_blocks(repo, base, command, env, timeout, run_fn):
+def base_blocks(repo, base, command, env, timeout, run_fn, *, why=""):
     """BaseResult(row, reason): the stored row of `command` on the base commit under the environment `env` (digest in
     `env_digest`), run once per base, command and environment digest when none exists. The row's `blocks` are
     check_output.failure_blocks of the run (None when its report cannot be compared), its `changed` the hash of each
     tracked file the run changed, None for a deleted one, and its `created` the sorted untracked files the run left in
     the worktree. With no row, `reason` says why: the git error, or how the run ended with no result, which
-    `unfinished` then names. `run_fn` is review/full_check.run."""
+    `unfinished` then names. `run_fn` is review/full_check.run. `why` goes into the line printed before a new run."""
+    lock_path = script_utils.required_git_path(repo, LOCK_GIT_PATH)
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with file_lock.hold_exclusive(lock_path, timeout):
+            return _recorded_or_run(repo, base, command, env, timeout, run_fn, why)
+    except file_lock.LockTimeoutError as error:
+        print(f"base failure run: {error}", file=sys.stderr)
+        return BaseResult(None, "another base run of this checkout is still running", NOT_RUN_TIMEOUT)
+
+
+def _recorded_or_run(repo, base, command, env, timeout, run_fn, why):
     path = store_path(repo)
     recorded = recorded_row(read_rows(path), base, command, env_digest(env))
     if recorded and (not uses_excluded_variable(command) or recorded["run_id"] in _OWN_RUN_IDS):
         return BaseResult(recorded, "")
 
     folder = owned_folder(repo)
-    folder.mkdir(parents=True, exist_ok=True)
+    refusal = claim_folder(folder)
+    if refusal:
+        return BaseResult(None, f"no base run was made: {refusal}")
     sweep_leftovers(repo, folder)
     worktree = folder / uuid.uuid4().hex
     added = script_utils.run_git(repo, "worktree", "add", "--detach", str(worktree), base)
     if added.returncode != 0:
-        why = added.stderr.strip() or f"git worktree add exited {added.returncode}"
-        return BaseResult(None, f"no base run was made: {why}")
+        problem = added.stderr.strip() or f"git worktree add exited {added.returncode}"
+        return BaseResult(None, f"no base run was made: {problem}")
 
+    print(f"base run: started `{command}` on {base[:8]}: {why}", flush=True)
     try:
         ran = run_on_worktree(repo, worktree, base, command, env, timeout, run_fn)
     finally:
