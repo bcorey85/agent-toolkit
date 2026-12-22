@@ -19,6 +19,7 @@ import check_output
 import check_scope
 import coder_gate_commands
 import command_runs
+import command_targets
 import expected_red
 import format_files
 import full_check_receipt
@@ -552,99 +553,6 @@ def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn
     return 0
 
 
-_PATH_VALUE_OPTIONS = frozenset(
-    {"-c", "--config", "-k", "-m", "--ignore-path", "--ignore-pattern", "--settings", "--exclude"}
-)
-
-
-def _runner_prefix(words):
-    """(start index of runner in `words`, runner words) after wrappers and package exec prefixes, or (start, None)
-    for `<pkg-manager> test [--] ...`."""
-    tail = launched_command.command_after_wrappers(words)
-    if not tail:
-        return None
-    offset = len(words) - len(tail)
-    _, bare = check_scope.package_folder_split(tail)
-    exec_words = check_scope.package_exec_runner(bare)
-    if exec_words:
-        return len(words) - len(exec_words), exec_words
-    if bare and os.path.basename(bare[0]) in check_scope.PACKAGE_MANAGERS and bare[1:2] == ["test"]:
-        arg_start = len(words) - len(bare) + 2
-        if words[arg_start : arg_start + 1] == ["--"]:
-            arg_start += 1
-        return arg_start, None
-    return offset, tail
-
-
-def _target_arg_context(words, repo, cwd):
-    """(index of first target arg, target mode, base dir for target lookup) for a simple command, else None."""
-    prefix = _runner_prefix(words)
-    if prefix is None:
-        return None
-    runner_start, runner = prefix
-    if runner is None:
-        return runner_start, "path", cwd
-
-    program = os.path.basename(runner[0])
-    is_python = bool(check_scope.PYTHON_PROGRAM.fullmatch(program))
-    if len(runner) >= 3 and is_python and os.path.basename(runner[1]) == "manage.py" and runner[2] == "test":
-        return runner_start + 3, "django", (cwd / runner[1]).parent
-    if len(runner) >= 2 and program == "manage.py" and runner[1] == "test":
-        return runner_start + 2, "django", (cwd / runner[0]).parent
-    if len(runner) >= 2 and is_python and os.path.basename(runner[1]) == check_scope.TEST_RUNNER_SCRIPT:
-        return runner_start + 2, "parallel_tests", repo / "tests/scripts"
-    if len(runner) >= 3 and is_python and runner[1] == "-m":
-        skip = 4 if runner[2:4] == ["ruff", "check"] else 3
-        return runner_start + skip, "path", cwd
-    if len(runner) >= 2 and program in ("bash", "sh"):
-        return runner_start + 2, "path", cwd
-    if runner[:2] in (["vitest", "run"], ["ruff", "check"]):
-        return runner_start + 2, "path", cwd
-    return runner_start + 1, "path", cwd
-
-
-def _target_path(word, mode, target_dir):
-    if mode == "django":
-        return target_dir / (word.replace(".", "/") + ".py")
-    if mode == "parallel_tests":
-        return target_dir / word
-    return target_dir / word.partition("::")[0]
-
-
-def _strip_deleted_from_statement(repo, cwd, words, deleted):
-    """(kept words or None, whether any word was removed, whether the whole command must be dropped)."""
-    context = _target_arg_context(words, repo, cwd)
-    if context is None:
-        return words, False, False
-    arg_start, mode, target_dir = context
-    value_options = check_scope.MANAGE_TEST_VALUE_OPTIONS if mode == "django" else _PATH_VALUE_OPTIONS
-    kept = list(words[:arg_start])
-    removed = 0
-    remaining_targets = 0
-    skip_value = False
-    for word in words[arg_start:]:
-        if skip_value:
-            kept.append(word)
-            skip_value = False
-            continue
-        if word.startswith("-"):
-            kept.append(word)
-            skip_value = word in value_options
-            continue
-        candidate = _target_path(word, mode, target_dir)
-        if candidate.resolve() in deleted:
-            removed += 1
-            continue
-        if candidate.is_file():
-            remaining_targets += 1
-        kept.append(word)
-    if removed == 0:
-        return words, False, False
-    if remaining_targets == 0:
-        return None, True, True
-    return kept, True, False
-
-
 def _drop_deleted_targets(repo, base, commands):
     """Remove deleted-file arguments from targeted commands; drop a command whose only file targets were deleted."""
     changed = script_utils.changed_files(repo, base, with_deleted=True)
@@ -659,14 +567,14 @@ def _drop_deleted_targets(repo, base, commands):
             continue
         if len(parsed.statements) == 1:
             cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
-            kept, changed_stmt, drop = _strip_deleted_from_statement(
+            kept, changed_stmt, drop = command_targets.strip_deleted_from_statement(
                 repo, cwd, list(parsed.statements[0].all_words), deleted
             )
             if not drop:
                 filtered.append(shlex.join(kept) if changed_stmt else command)
         elif len(parsed.statements) == 2 and parsed.statements[0].all_words[:1] == ["cd"]:
             cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
-            kept, changed_stmt, drop = _strip_deleted_from_statement(
+            kept, changed_stmt, drop = command_targets.strip_deleted_from_statement(
                 repo, cwd, list(parsed.statements[1].all_words), deleted
             )
             if not drop:

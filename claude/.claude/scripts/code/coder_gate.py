@@ -65,7 +65,12 @@ never reads that record. A failure whose output names a path
 that does not exist where the command ran (pytest's `file or directory not found`, python's `can't open file`, a shell
 or `cd` error) is a command error: the command is wrong, not the code. It never blocks the call or counts toward the
 cap, a run whose only failures are command errors has the result "command-error", and the stamp names each one with its
-missing-path line."""
+missing-path line.
+
+A denial stores the failed tests of each failure that lib/failed_test_rerun.py can name, and that coder's next run first
+runs only them, inside the same budget. A sent test that fails again by name denies (it counts toward the cap) and
+every other command is stored as not-run. Any other outcome goes on to all stored commands. The narrowed run is never
+recorded."""
 
 import json
 import os
@@ -110,7 +115,9 @@ from coder_gate_commands import (
     whole_recipe_lines,
 )
 from coder_gate_outcomes import (
+    NARROWED_DENIAL_OPENING,
     RESULT_FAILED,
+    SortedFailures,
     command_lists_text,
     command_outcomes,
     denial,
@@ -285,6 +292,9 @@ def finish_gate(gate_file, checked_gate):
         f"coder gate: no coder handed back through the hook; ran the stored commands: {finish['result']} after "
         f"{finish['runs']} run(s), {command_lists_text(finish)}{restored_note(finish)}"
     )
+    if finish.get("narrowed"):
+        print(NARROWED_DENIAL_OPENING)
+
     if finish["result"] == "deny":
         print(failure_text(report.failures))
         print(
@@ -392,6 +402,70 @@ def _run_and_record(context, command, command_timeout, restored):
     return final_code, final_output, used_timeout
 
 
+def _gate_context(gate, budget_seconds):
+    repo_root = gate["repoRoot"]
+    plan = _bound_plan(repo_root)
+    environment = gate_env.repo_check_env(repo_root, plan, overrides=gate.get("env", {}))
+    return GateContext(repo_root, environment, plan, budget_seconds, time.monotonic())
+
+
+# The earlier failed tests that fail again: their failures, and {command: selectors} of those tests.
+StillFailing = namedtuple("StillFailing", ["failures", "failed_tests"])
+
+
+def _run_failed_tests_first(gate, budget_seconds, earlier_failed_tests, restored):
+    # Runs each command against only the tests it failed before. Nothing here is recorded for the targeted check.
+    still_failing = StillFailing([], {})
+    if not earlier_failed_tests:
+        return still_failing
+
+    import command_targets  # not at the top: the Bash hook loads this module on every call
+    import failed_test_rerun
+
+    context = _gate_context(gate, budget_seconds)
+    for command, selectors in earlier_failed_tests.items():
+        filled_command = fill_files(command, context.repo_root)
+        if filled_command is None:
+            continue
+        narrowed = command_targets.replace_targets(filled_command, context.repo_root, selectors)
+        command_timeout = _timeout_within_budget(context.budget_seconds, context.started)
+        if narrowed is None or command_timeout is None:
+            continue
+
+        before = worktree_snapshot.take(context.repo_root)
+        code, output, _used_timeout = _run_retrying_collision(
+            narrowed, context.repo_root, context.environment, command_timeout, context.budget_seconds, context.started
+        )
+        restored.extend(worktree_snapshot.restore_deleted(before))
+
+        verdict = check_output.check_verdict(command, code, output)
+        failure = _failure_of(command, code, output, verdict)
+        if failure is None:
+            continue
+        real_failures = sort_failures([failure], context.repo_root).real_failures
+        failing_now = set(failed_test_rerun.failed_tests(narrowed, output, context.repo_root))
+        repeated = [selector for selector in selectors if selector in failing_now]
+        if real_failures and repeated:
+            still_failing.failures.extend(real_failures)
+            still_failing.failed_tests[command] = repeated
+    return still_failing
+
+
+def _named_failed_tests(failures, repo_root):
+    # {command: selectors} of the failures whose failed tests can be named.
+    import failed_test_rerun  # not at the top: the Bash hook loads this module on every call
+
+    named = {}
+    for command, _outcome, output in failures:
+        filled_command = fill_files(command, repo_root)
+        if filled_command is None:
+            continue
+        selectors = failed_test_rerun.failed_tests(filled_command, output, repo_root)
+        if selectors:
+            named[command] = selectors
+    return named
+
+
 def run_commands(gate, budget_seconds=None, restored=None):
     # A command that hit the timeout gave no test result, so timed_out holds (command, output so
     # far, the timeout it got), never failures. With a budget, each command gets at most the budget left, and a
@@ -399,18 +473,14 @@ def run_commands(gate, budget_seconds=None, restored=None):
     # `restored`, when given, gets the tracked files a command deleted and the gate put back.
     run = CommandRun([], [], [], [])
     restored = [] if restored is None else restored
-    repo_root = gate["repoRoot"]
-    plan = _bound_plan(repo_root)
-    environment = gate_env.repo_check_env(repo_root, plan, overrides=gate.get("env", {}))
-    started = time.monotonic()
-    context = GateContext(repo_root, environment, plan, budget_seconds, started)
+    context = _gate_context(gate, budget_seconds)
     for command in gate["commands"]:
         filled_command = fill_files(command, gate["repoRoot"])
         if filled_command is None:
             run.skipped.append(command)
             continue
 
-        command_timeout = _timeout_within_budget(budget_seconds, started)
+        command_timeout = _timeout_within_budget(budget_seconds, context.started)
         if command_timeout is None:
             run.not_started.append(command)
             continue
@@ -482,27 +552,61 @@ def _apply_outcome(coder, outcome):
     coder["denies"] += 1
 
 
-def _run_stored_gate(gate, budget_seconds, earlier):
-    # Runs the gate's commands and reports the run. The run's record carries over only the run and deny counts of
-    # `earlier`; a record stored in an older format loses its old command lists.
-    started = time.time()
-    (failures, skipped, timed_out, not_started), restored = run_commands_restoring(gate, budget_seconds)
-    seconds = round(time.time() - started)
+# What one gate run found, before it is counted against the coder. `failed_tests` is {command: selectors}.
+GateResult = namedtuple("GateResult", ["commands", "outcome", "counts", "failures", "failed_tests"])
+
+
+def _narrowed_result(gate, still_failing):
+    not_run = [command for command in gate["commands"] if command not in still_failing.failed_tests]
+    sorted_failures = SortedFailures(still_failing.failures, [], [])
+    commands = command_outcomes(sorted_failures, [], [], not_run=not_run)
+    counts = GateCounts(len(still_failing.failures), 0, 0, 0)
+    return GateResult(commands, RESULT_FAILED, counts, still_failing.failures, still_failing.failed_tests)
+
+
+def _full_result(gate, budget_seconds, restored):
+    (failures, skipped, timed_out, not_started), deleted = run_commands_restoring(gate, budget_seconds)
+    restored.extend(deleted)
 
     sorted_failures = sort_failures(failures, gate["repoRoot"])
     real_failures, setup_faults, command_errors = sorted_failures
+    commands = command_outcomes(sorted_failures, timed_out, skipped, not_started)
+    outcome = gate_outcome(real_failures, command_errors, setup_faults, timed_out, not_started)
+    counts = GateCounts(len(real_failures), len(timed_out), len(setup_faults), len(not_started))
+    failed_tests = _named_failed_tests(real_failures, gate["repoRoot"])
+    return GateResult(commands, outcome, counts, real_failures, failed_tests)
+
+
+def _run_stored_gate(gate, budget_seconds, earlier):
+    # Runs the earlier failed tests, then unless they still fail the gate's commands. The run's record carries over only
+    # the run and deny counts of `earlier`; a record stored in an older format loses its old command lists.
+    started = time.time()
+    clock = time.monotonic()
+    restored = []
+    still_failing = _run_failed_tests_first(gate, budget_seconds, earlier.get("failed_tests", {}), restored)
+    if still_failing.failures:
+        result = _narrowed_result(gate, still_failing)
+    else:
+        seconds_left = budget_seconds
+        if seconds_left is not None:
+            seconds_left -= time.monotonic() - clock
+        result = _full_result(gate, seconds_left, restored)
+    seconds = round(time.time() - started)
+
     record = {
         "runs": earlier.get("runs", 0) + 1,
         "denies": earlier.get("denies", 0),
         "result": "none",
-        "commands": command_outcomes(sorted_failures, timed_out, skipped, not_started),
+        "commands": result.commands,
     }
     if restored:
-        record["restored"] = restored
-    outcome = gate_outcome(real_failures, command_errors, setup_faults, timed_out, not_started)
-    _apply_outcome(record, outcome)
-    counts = GateCounts(len(real_failures), len(timed_out), len(setup_faults), len(not_started))
-    return GateRunReport(record, seconds, counts, real_failures)
+        record["restored"] = sorted(set(restored))
+    if still_failing.failures:
+        record["narrowed"] = True
+    _apply_outcome(record, result.outcome)
+    if record["result"] == "deny" and result.failed_tests:
+        record["failed_tests"] = result.failed_tests
+    return GateRunReport(record, seconds, result.counts, result.failures)
 
 
 def _run_gate_under_lock(gate_file, checked_gate, agent_id, hook_started=None):
@@ -567,7 +671,8 @@ def run_hook():
         return
 
     if report.coder["result"] == "deny":
-        hook_input.emit_decision("deny", denial(report.failures) + restored_note(report.coder))
+        reason = denial(report.failures, narrowed=report.coder.get("narrowed", False))
+        hook_input.emit_decision("deny", reason + restored_note(report.coder))
         return
 
     tool_input = event.get("tool_input") or {}

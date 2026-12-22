@@ -10,7 +10,7 @@ import time
 import unittest
 from unittest import mock
 
-from coder_gate_test_support import GATE_SCRIPT, GIT_IDENTITY, load_gate_module
+from coder_gate_test_support import GATE_SCRIPT, GIT_IDENTITY, CoderGateRepoCase, load_gate_module
 
 
 class RunCommandsTests(unittest.TestCase):
@@ -158,6 +158,50 @@ class RunCommandsTests(unittest.TestCase):
         self.assertIn("before", output)
         time.sleep(3)
         self.assertFalse(marker.exists())
+
+
+class FailedTestsFirstTests(CoderGateRepoCase):
+    """After a denial the gate runs the failed tests before any stored command."""
+
+    def setUp(self):
+        super().setUp()
+        self.write_test("test_value", "self.assertGreater(app.VALUE, 0)")
+        (self.repo / "app.py").write_text("VALUE = 0\n")
+        done = self.gate_set("python3 -m unittest test_app", "echo run >> .git/second-runs")
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertEqual("deny", self.hand_back()["permissionDecision"])
+
+    def write_test(self, name, body):
+        imports = "import unittest\n\nimport app\n\n\n"
+        text = f"{imports}class AppTest(unittest.TestCase):\n    def {name}(self):\n        {body}\n"
+        (self.repo / "test_app.py").write_text(text)
+
+    def hand_back(self):
+        done = self.gate_hook()
+        self.assertEqual(0, done.returncode, done.stderr)
+        return json.loads(done.stdout)["hookSpecificOutput"]
+
+    def second_command_runs(self):
+        return len((self.repo / ".git/second-runs").read_text().splitlines())
+
+    def test_a_still_failing_test_denies_without_running_the_other_commands(self):
+        decision = self.hand_back()
+
+        self.assertEqual("deny", decision["permissionDecision"])
+        self.assertIn("only the tests that failed before", decision["permissionDecisionReason"])
+        self.assertEqual(1, self.second_command_runs())
+
+        # A different size, so no cached bytecode of the old module is reused.
+        (self.repo / "app.py").write_text("VALUE = 10\n")
+
+        self.assertEqual("allow", self.hand_back()["permissionDecision"])
+        self.assertEqual("pass", self.stored_gate()["coders"]["a1"]["result"])
+        self.assertEqual(2, self.second_command_runs())
+
+    def test_a_renamed_failing_test_goes_on_to_the_full_commands(self):
+        self.write_test("test_value_renamed", "self.assertEqual(0, app.VALUE)")
+
+        self.assertEqual("allow", self.hand_back()["permissionDecision"])
 
 
 class SessionPointerTests(unittest.TestCase):
