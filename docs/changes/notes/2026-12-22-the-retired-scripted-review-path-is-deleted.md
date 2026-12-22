@@ -20,7 +20,7 @@ queue: "395"
 
 - Deleted: `code/code_phase.py`; `review/review_driver.py`, `review_core.py`, `review_core_cli.py`, `stray_guard.py`, `harness_call.py`, `review_loop_plan.py`, `review_rows.py`; `lib/change_removal.py`, `path_summary.py`, `ruled_change_text.py`, `signoff_lines.py`.
 - Moved: the four loop-end reasons that earn credit into `review/loop_credit.py`; `validate_one_finding` into `lib/escape_findings.py`.
-- Trimmed: the `review` verb of `code_wait.py`; the findings-count line of `code_relay.py` (only the driver wrote its input); the loop stop, `loop` key and `--repo` of `fork_children.py`; the driver and after-coder reading in `fork_review.py`, `fork_review_commands.py` and `fork_review_transcript.py`; helpers left with no caller. Refusals in `merge_gate.py` and `round_cap_coverage.py` no longer name a retired script; no check changed.
+- Trimmed: the `review` verb of `code_wait.py`; the findings-count line of `code_relay.py` (only the driver wrote its input); the loop stop, `loop` key and `--repo` of `fork_children.py`; the driver and after-coder reading in `fork_review.py`, `fork_review_commands.py` and `fork_review_transcript.py`; and many helpers left with no caller. Some such helpers remain in `lib/verifier_rows.py`, `lib/finding_paths.py`, `lib/source_text.py`, `lib/full_check_receipt.py`, `lib/process_group.py`, `lib/review_row_vocab.py`, `code/coder_report.py`, `review/full_check_targeted.py` and the plan modules; they are left for a follow-up. Refusals in `merge_gate.py` and `round_cap_coverage.py` no longer name a retired script; no check changed.
 - `code_wait.running_review_pid` stays because `land_lane.py` calls it, but no script writes its pid file now.
 
 A session could, and now cannot:
