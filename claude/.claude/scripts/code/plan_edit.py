@@ -50,7 +50,7 @@ def _require_phase_run(repo, plan, phase_id):
     folder = code_run_folder.phase_dir_or_none(repo) if repo else None
     if folder is None:
         raise ValueError(f"{plan}: no /code run; start the phase in the plan's checkout")
-    phase_file = folder / "phase.json"
+    phase_file = folder / code_run_names.PHASE_BINDING_FILE
     phase = script_utils.read_json_object(phase_file)
     base = phase.get("base")
     saved = phase.get("plan")
@@ -181,9 +181,9 @@ def _require_review(plan, phase_id):
         raise ValueError(
             f"Phase {phase_id} lacks a passing targeted check of the current tree; rerun `{shlex.join(rerun_argv)}`. "
             f"Exit {still_running} means the check still runs: repeat `{shlex.join(wait_argv)}` until it exits with "
-            f"another code, and never read {still_running} as a pass or a failure. After exit 3 make the first call "
-            f"again. After any repair, add {code_run_names.CHECK_RESTART_FLAG} before the "
-            f"`{code_run_names.CHECK_FLAGS_MARK}`."
+            f"another code, and never read {still_running} as a pass or a failure. After exit 3, make the first call "
+            f"again once; stop on a second exit 3. After any repair, add "
+            f"{code_run_names.CHECK_RESTART_FLAG} before the `{code_run_names.CHECK_FLAGS_MARK}`."
         )
     credit = review_credit.check_credit(repo, target=None).record
     if credit and isinstance(credit.get("at"), str) and isinstance(credit.get("merge_base"), str):

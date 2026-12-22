@@ -121,10 +121,10 @@ def _names_existing_target(word, target_dir):
     return any((target_dir / name).is_file() for name in module_names)
 
 
-def _runner_statement(parsed):
-    """The command's one statement, or the one after its leading `cd ... &&`, else None."""
+def runner_statement(parsed):
+    """The command's one statement, or the one after its leading `cd ... &&` or `cd ...;`, else None."""
     statements = parsed.statements
-    if len(statements) == 2 and list(statements[0].all_words[:1]) == ["cd"] and statements[1].operator == "&&":
+    if len(statements) == 2 and list(statements[0].all_words[:1]) == ["cd"] and statements[1].operator in ("&&", ";"):
         statements = statements[1:]
     if len(statements) != 1 or statements[0].compound:
         return None
@@ -152,7 +152,7 @@ def replace_targets(command, repo, targets):
     parsed = bash_ast.read_command(command)
     if not parsed.readable:
         return None
-    statement = _runner_statement(parsed)
+    statement = runner_statement(parsed)
     if statement is None:
         return None
 

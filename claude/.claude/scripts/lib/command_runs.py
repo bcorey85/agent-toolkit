@@ -238,11 +238,9 @@ def _read_rows(path):
 
 
 def _store_row(repo, row, output):
-    path = script_utils.git_path(repo, STORE_GIT_PATH)
-    folder = script_utils.git_path(repo, LOG_FOLDER_GIT_PATH)
-    lock_path = script_utils.git_path(repo, LOCK_GIT_PATH)
-    if path is None or folder is None or lock_path is None:
-        raise OSError(f"git cannot name {STORE_GIT_PATH} for {repo}")
+    path = script_utils.required_git_path(repo, STORE_GIT_PATH)
+    folder = script_utils.required_git_path(repo, LOG_FOLDER_GIT_PATH)
+    lock_path = script_utils.required_git_path(repo, LOCK_GIT_PATH)
 
     folder.mkdir(parents=True, exist_ok=True)
     with file_lock.hold_exclusive(lock_path, LOCK_SECONDS):

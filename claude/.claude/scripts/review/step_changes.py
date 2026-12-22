@@ -44,10 +44,7 @@ def left_by_step(repo, details):
 
 
 def backup_folder(repo):
-    folder = script_utils.git_path(repo, EDIT_BACKUP_GIT_PATH)
-    if folder is None:
-        raise OSError(f"git cannot name {EDIT_BACKUP_GIT_PATH} for {repo}")
-    return folder
+    return script_utils.required_git_path(repo, EDIT_BACKUP_GIT_PATH)
 
 
 def save_dirty_files(repo, log, backup_dir):

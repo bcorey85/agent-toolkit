@@ -7,13 +7,12 @@ import check_output
 import check_scope
 import command_words
 from ansi_text import strip_ansi
+from test_run_output import pytest_broken_count
 
 # `test_x (mod.Class.test_x)`, the older `test_x (mod.Class)`, and either with a subtest suffix.
 UNITTEST_HEADER = re.compile(r"(?:FAIL|ERROR): (?P<name>\w+) \((?P<owner>[\w.]+)\)(?: .*)?")
 # A fixture's header names no test: its owner, the class or the module, is what runs it again.
 FIXTURE_NAMES = frozenset({"setUpClass", "tearDownClass", "setUpModule", "tearDownModule"})
-PYTEST_SUMMARY = re.compile(r"^(?:=+ )?(?P<counts>\d+ \w+(?:, \d+ \w+)*) in [\d.]+s\b", re.MULTILINE)
-PYTEST_BROKEN_COUNT = re.compile(r"(\d+) (?:failed|errors?)\b")
 PYTEST_NODE_LINE = re.compile(r"^(?:FAILED|ERROR) (?P<node>[^\s\[]+::[^\s\[]+)(?=\[| - |$)", re.MULTILINE)
 
 
@@ -59,11 +58,10 @@ def _unittest_selectors(output, repo_root):
 
 def _pytest_selectors(output):
     plain = strip_ansi(output)
-    summaries = list(PYTEST_SUMMARY.finditer(plain))
-    if len(summaries) != 1:
+    broken = pytest_broken_count(plain)
+    if broken is None:
         return []
 
-    broken = sum(int(count) for count in PYTEST_BROKEN_COUNT.findall(summaries[0]["counts"]))
     nodes = PYTEST_NODE_LINE.findall(plain)
     if len(nodes) != broken:
         return []

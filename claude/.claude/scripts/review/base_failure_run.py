@@ -46,10 +46,7 @@ class BaseResult(NamedTuple):
 
 
 def store_path(repo):
-    path = script_utils.git_path(repo, STORE_GIT_PATH)
-    if path is None:
-        raise OSError(f"git cannot name {STORE_GIT_PATH} for {repo}")
-    return path
+    return script_utils.required_git_path(repo, STORE_GIT_PATH)
 
 
 def parse_row(path, number, line):
@@ -133,10 +130,7 @@ def env_dirs(repo, command):
 
 
 def owned_folder(repo):
-    path = script_utils.git_path(repo, BASE_RUN_GIT_PATH)
-    if path is None:
-        raise OSError(f"git cannot name {BASE_RUN_GIT_PATH} for {repo}")
-    return path
+    return script_utils.required_git_path(repo, BASE_RUN_GIT_PATH)
 
 
 def listed_worktrees(repo):

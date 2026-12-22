@@ -631,28 +631,23 @@ def _drop_deleted_targets(repo, base, commands):
     filtered = []
     for command in commands:
         parsed = bash_ast.read_command(command)
-        if not parsed.readable or not parsed.statements:
+        statement = command_targets.runner_statement(parsed) if parsed.readable else None
+        if statement is None:
             filtered.append(command)
             continue
-        if len(parsed.statements) == 1:
-            cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
-            kept, changed_stmt, drop = command_targets.strip_deleted_from_statement(
-                repo, cwd, list(parsed.statements[0].all_words), deleted
-            )
-            if not drop:
-                filtered.append(shlex.join(kept) if changed_stmt else command)
-        elif len(parsed.statements) == 2 and list(parsed.statements[0].all_words[:1]) == ["cd"]:
-            cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
-            kept, changed_stmt, drop = command_targets.strip_deleted_from_statement(
-                repo, cwd, list(parsed.statements[1].all_words), deleted
-            )
-            if not drop:
-                rebuilt = (
-                    f"{shlex.join(parsed.statements[0].all_words)} {parsed.statements[1].operator} {shlex.join(kept)}"
-                )
-                filtered.append(rebuilt if changed_stmt else command)
-        else:
+        cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
+        words = list(statement.all_words)
+        kept, changed_stmt, drop = command_targets.strip_deleted_from_statement(repo, cwd, words, deleted)
+        if drop:
+            continue
+        if not changed_stmt:
             filtered.append(command)
+            continue
+        rebuilt = shlex.join(kept)
+        if statement is not parsed.statements[0]:
+            cd_step = shlex.join(parsed.statements[0].all_words)
+            rebuilt = f"{cd_step} {statement.operator} {rebuilt}"
+        filtered.append(rebuilt)
     return filtered
 
 
@@ -673,9 +668,10 @@ def run_targeted(args, parser, source, *, run_fn):
     base = script_utils.git_output(repo, "rev-parse", "--verify", "--end-of-options", f"{args.base}^{{commit}}")
     if not base:
         parser.error("--targeted requires --base to name a commit")
-    lock_path = script_utils.git_path(repo, TARGETED_LOCK_GIT_PATH)
-    if lock_path is None:
-        parser.error(f"git cannot name {TARGETED_LOCK_GIT_PATH} for {repo}")
+    try:
+        lock_path = script_utils.required_git_path(repo, TARGETED_LOCK_GIT_PATH)
+    except OSError as error:
+        parser.error(str(error))
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         with process_group.stop_requests.raising(), file_lock.hold_exclusive(lock_path, args.timeout):
