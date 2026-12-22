@@ -1,0 +1,178 @@
+"""The target words of a check command (files, folders, node ids and dotted test labels): which words they are, the
+command without the deleted ones, and the command with others in their place."""
+
+import os
+import pathlib
+import shlex
+
+import bash_ast
+import check_scope
+import coder_gate_commands
+import command_words
+import launched_command
+
+_PATH_VALUE_OPTIONS = frozenset(
+    {"-c", "--config", "-k", "-m", "--ignore-path", "--ignore-pattern", "--settings", "--exclude"}
+)
+
+
+def _runner_prefix(words):
+    """(start index of runner in `words`, runner words) after wrappers and package exec prefixes, or (start, None)
+    for `<pkg-manager> test [--] ...`."""
+    tail = launched_command.command_after_wrappers(words)
+    if not tail:
+        return None
+    offset = len(words) - len(tail)
+    _, bare = check_scope.package_folder_split(tail)
+    exec_words = check_scope.package_exec_runner(bare)
+    if exec_words:
+        return len(words) - len(exec_words), exec_words
+    if bare and os.path.basename(bare[0]) in check_scope.PACKAGE_MANAGERS and bare[1:2] == ["test"]:
+        arg_start = len(words) - len(bare) + 2
+        if words[arg_start : arg_start + 1] == ["--"]:
+            arg_start += 1
+        return arg_start, None
+    return offset, tail
+
+
+def _target_arg_context(words, repo, cwd):
+    """(index of first target arg, target mode, base dir for target lookup) for a simple command, else None."""
+    prefix = _runner_prefix(words)
+    if prefix is None:
+        return None
+    runner_start, runner = prefix
+    if runner is None:
+        return runner_start, "path", cwd
+
+    program = os.path.basename(runner[0])
+    is_python = bool(check_scope.PYTHON_PROGRAM.fullmatch(program))
+    if len(runner) >= 3 and is_python and os.path.basename(runner[1]) == "manage.py" and runner[2] == "test":
+        return runner_start + 3, "django", (cwd / runner[1]).parent
+    if len(runner) >= 2 and program == "manage.py" and runner[1] == "test":
+        return runner_start + 2, "django", (cwd / runner[0]).parent
+    if len(runner) >= 2 and is_python and os.path.basename(runner[1]) == check_scope.TEST_RUNNER_SCRIPT:
+        return runner_start + 2, "parallel_tests", repo / "tests/scripts"
+    if len(runner) >= 3 and is_python and runner[1] == "-m":
+        skip = 4 if runner[2:4] == ["ruff", "check"] else 3
+        return runner_start + skip, "path", cwd
+    if len(runner) >= 2 and program in ("bash", "sh"):
+        return runner_start + 2, "path", cwd
+    if runner[:2] in (["vitest", "run"], ["ruff", "check"]):
+        return runner_start + 2, "path", cwd
+    return runner_start + 1, "path", cwd
+
+
+def _value_options(mode):
+    return check_scope.MANAGE_TEST_VALUE_OPTIONS if mode == "django" else _PATH_VALUE_OPTIONS
+
+
+def _target_path(word, mode, target_dir):
+    if mode == "django":
+        return target_dir / (word.replace(".", "/") + ".py")
+    if mode == "parallel_tests":
+        return target_dir / word
+    return target_dir / word.partition("::")[0]
+
+
+def strip_deleted_from_statement(repo, cwd, words, deleted):
+    """(kept words or None, whether any word was removed, whether the whole command must be dropped)."""
+    context = _target_arg_context(words, repo, cwd)
+    if context is None:
+        return words, False, False
+    arg_start, mode, target_dir = context
+    value_options = _value_options(mode)
+    kept = list(words[:arg_start])
+    removed = 0
+    remaining_targets = 0
+    skip_value = False
+    for word in words[arg_start:]:
+        if skip_value:
+            kept.append(word)
+            skip_value = False
+            continue
+        if word.startswith("-"):
+            kept.append(word)
+            skip_value = word in value_options
+            continue
+        candidate = _target_path(word, mode, target_dir)
+        if candidate.resolve() in deleted:
+            removed += 1
+            continue
+        if candidate.is_file():
+            remaining_targets += 1
+        kept.append(word)
+    if removed == 0:
+        return words, False, False
+    if remaining_targets == 0:
+        return None, True, True
+    return kept, True, False
+
+
+def _names_existing_target(word, target_dir):
+    """Whether the word names a file or folder, or is a dotted label of a module or package."""
+    if (target_dir / word.partition("::")[0]).exists():
+        return True
+    parts = word.split(".")
+    if not all(part.isidentifier() for part in parts):
+        return False
+    if target_dir.joinpath(*parts).is_dir():
+        return True
+    module_names = ["/".join(parts[:end]) + ".py" for end in range(1, len(parts) + 1)]
+    return any((target_dir / name).is_file() for name in module_names)
+
+
+def runner_statement(parsed):
+    """The command's one statement, or the one after its leading `cd ... &&` or `cd ...;`, else None."""
+    statements = parsed.statements
+    if len(statements) == 2 and list(statements[0].all_words[:1]) == ["cd"] and statements[1].operator in ("&&", ";"):
+        statements = statements[1:]
+    if len(statements) != 1 or statements[0].compound:
+        return None
+    return statements[0]
+
+
+def _spliced(text, spans, replacement):
+    """`text` with `replacement` in the place of the first (start, end) byte span and the other spans cut out. An
+    empty span inserts."""
+    encoded = text.encode()
+    pieces = []
+    end_of_last = 0
+    for index, (start, end) in enumerate(spans):
+        pieces.append(encoded[end_of_last:start])
+        if index == 0:
+            pieces.append(replacement.encode())
+        end_of_last = end
+    pieces.append(encoded[end_of_last:])
+    return b"".join(pieces).decode()
+
+
+def replace_targets(command, repo, targets):
+    """The command with `targets` in the place of its own target words; its `cd`, wrapper and options stay. None when
+    the command has no single runner step, or a word it would replace names no existing file, folder or label."""
+    parsed = bash_ast.read_command(command)
+    if not parsed.readable:
+        return None
+    statement = runner_statement(parsed)
+    if statement is None:
+        return None
+
+    words = list(statement.all_words)
+    cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
+    context = _target_arg_context(words, pathlib.Path(repo), cwd)
+    if context is None:
+        return None
+    arg_start, mode, target_dir = context
+    value_options = _value_options(mode)
+    operands = command_words.operand_positions(words[arg_start:], lambda word: word in value_options)
+    positions = [arg_start + operand for operand in operands]
+    if not all(_names_existing_target(words[position], target_dir) for position in positions):
+        return None
+
+    replacement = shlex.join(targets)
+    nodes = [statement.word_nodes[position - len(statement.assignments)] for position in positions]
+    spans = [(node.start, node.end) for node in nodes]
+    if not spans:
+        last_end = statement.word_nodes[-1].end
+        spans = [(last_end, last_end)]
+        replacement = " " + replacement
+    return _spliced(parsed.text, spans, replacement)

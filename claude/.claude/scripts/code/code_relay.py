@@ -53,7 +53,11 @@ from stop_lines import GO_ON_PREFIX, go_on_line
 RELAYED_FILE = "relayed"
 BOUNCED_FILE = "bounced"
 RESUME_WORD = "resume"
-PHASE_START_MARKERS = (code_run_names.PHASE_BASE_FILE, resume_review_gate.RESUME_FILE, "phase.json")
+PHASE_START_MARKERS = (
+    code_run_names.PHASE_BASE_FILE,
+    resume_review_gate.RESUME_FILE,
+    code_run_names.PHASE_BINDING_FILE,
+)
 RULE = (
     "Say the text between the markers as your whole reply, word for word. Make no other tool call before the "
     "user's next message: no search, read, edit or check of the fork's work. A fix goes back through "

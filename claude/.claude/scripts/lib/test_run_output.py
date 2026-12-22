@@ -14,11 +14,16 @@ VITEST_COUNTS = re.compile(r"^[ \t]*Tests[ \t]+(no tests|\d+ \w+(?: \| \d+ \w+)*
 MAX_RUNNER_SUMMARIES = 5
 # The mark node --test's spec reporter prints in front of a summary line.
 INFO_MARK = "\N{INFORMATION SOURCE}"
+# Pytest's summary line with the `=` bars, then without them: no line matches both.
+PYTEST_SUMMARY_LINES = (
+    re.compile(r"^=+ .*\b\d+ (?:passed|failed|errors?)\b.* in [\d.:]+s.*=+$", re.MULTILINE),
+    re.compile(r"^(?:\d+ \w+, )*\d+ (?:passed|failed|errors?)\b.* in [\d.:]+s\b.*$", re.MULTILINE),
+)
+PYTEST_BROKEN_COUNT = re.compile(r"(\d+) (?:failed|errors?)\b")
 # The one-line summaries: pytest (with or without the `=` bars), vitest, jest, mocha, cargo, bun, playwright,
 # node --test and the dotfiles suite runner.
 SUMMARY_LINES = (
-    re.compile(r"^=+ .*\b\d+ (?:passed|failed|errors?)\b.* in [\d.:]+s.*=+$", re.MULTILINE),
-    re.compile(r"^\d+ (?:passed|failed|errors?)\b.* in [\d.:]+s\b.*$", re.MULTILINE),
+    *PYTEST_SUMMARY_LINES,
     re.compile(r"^Tests:\s.*\btotal\b.*$", re.MULTILINE),
     re.compile(r"^[ \t]*[1-9]\d* passing\b.*$", re.MULTILINE),
     re.compile(r"^test result: (?:FAILED\. |\w+\. (?=[1-9]))\d+ passed.*$", re.MULTILINE),
@@ -49,6 +54,18 @@ def vitest_test_counts(output):
 
 def vitest_summaries(plain):
     return VITEST_COUNTS.finditer(plain)
+
+
+def pytest_broken_count(plain):
+    """The failed plus error count of pytest's summary line in colour-free output, None unless there is exactly one
+    summary line."""
+    summaries = []
+    for pattern in PYTEST_SUMMARY_LINES:
+        summaries += pattern.findall(plain)
+    if len(summaries) != 1:
+        return None
+    counts = PYTEST_BROKEN_COUNT.findall(summaries[0])
+    return sum(int(count) for count in counts)
 
 
 def passed_test_count(output):

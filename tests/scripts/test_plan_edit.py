@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+import fake_gh
 import toolkit_paths
 
 CODE_DIR = pathlib.Path(os.environ.get("CODE_SCRIPT_DIR") or toolkit_paths.CODE_DIR)
@@ -325,6 +326,26 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         self.assertEqual(tick.returncode, 0, tick.stdout + tick.stderr)
         self.assertFalse((self.root / ".git/full-check/receipts.jsonl").exists())
 
+    def test_tick_refuses_a_pass_once_a_later_targeted_check_has_started(self):
+        plan = self.root / "spec.md"
+        plan.write_text(SAMPLE_PLAN)
+        base = self._start_phase(plan)
+        (self.root / "app.py").write_text("value = 1\n")
+        log = self.root / ".git/targeted.log"
+        log.write_text("")
+        run_id = full_check_receipt.start_targeted_evidence(self.root, base, str(plan), "1")
+        tree = full_check_receipt.current_tree(self.root, log)
+        full_check_receipt.write_targeted_evidence(self.root, run_id, log, tree, base, str(plan), "1", False)
+        started = (self.root / ".git/code-phase/phase.json").stat().st_mtime
+        passed = full_check_receipt.current_phase_evidence(self.root, plan.resolve(), "1", base, started)
+        self.assertIsNotNone(passed)
+
+        full_check_receipt.start_targeted_evidence(self.root, base, str(plan), "1")
+        tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
+
+        self.assertNotEqual(tick.returncode, 0, tick.stdout + tick.stderr)
+        self.assertEqual(plan.read_text(), SAMPLE_PLAN)
+
     def test_deferred_targeted_evidence_requires_green_ci_and_unchanged_tree(self):
         plan = self.root / "spec.md"
         plan.write_text(SAMPLE_PLAN)
@@ -451,6 +472,52 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         unknown_verb = self._run(PLAN_EDIT, "rewrite", str(plan), "anything")
         self.assertEqual(unknown_verb.returncode, 2)
 
+    def _tick_deferred_phase(self, run_status=None, run_conclusion=""):
+        """Tick a phase deferred to CI; with `run_status`, commit the work and have gh list that one run on HEAD."""
+        plan = self.root / "spec.md"
+        plan.write_text(SAMPLE_PLAN)
+        base = self._start_phase(plan)
+        (self.root / "app.py").write_text("value = 1\n")
+        log = self.root / ".git/targeted.log"
+        with mock.patch.dict(os.environ, self.env):
+            run_id = full_check_receipt.start_targeted_evidence(self.root, base, plan.name, "1")
+            tree = full_check_receipt.current_tree(self.root, log)
+            full_check_receipt.write_targeted_evidence(
+                self.root, run_id, log, tree, base, plan.name, "1", False, deferred_to_ci=True
+            )
+        runs = []
+        if run_status:
+            for args in (("add", "app.py"), ("commit", "-qm", "work")):
+                subprocess.run(["git", *args], cwd=self.root, env=self.env, check=True)
+            head = subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=self.root, env=self.env, check=True, capture_output=True, text=True
+            ).stdout.strip()
+            runs = [fake_gh.run_list_entry(7, status=run_status, conclusion=run_conclusion, sha=head)]
+        gh_folder = fake_gh.patch_path(self, stdout=json.dumps(runs))
+        self.env["PATH"] = f"{gh_folder}{os.pathsep}{self.env['PATH']}"
+        tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
+        self.assertEqual(tick.returncode, 2)
+        self.assertIn("- [ ] Phase 1: Core setup", plan.read_text())
+        return tick.stderr
+
+    def test_tick_refuses_deferred_to_ci_phase_and_names_commit_push_ci_and_tick(self):
+        stderr = self._tick_deferred_phase()
+
+        self.assertRegex(stderr, r"(?s)commit the phase.*push the branch.*wait for the CI run.*plan_edit\.py tick")
+        self.assertNotIn("full_check.py", stderr)
+
+    def test_tick_of_deferred_phase_waits_while_the_ci_run_is_in_progress(self):
+        stderr = self._tick_deferred_phase("in_progress")
+
+        self.assertRegex(stderr, r"GitHub run 7 is in_progress.*wait for a green CI run.*plan_edit\.py tick")
+        self.assertNotIn("full_check.py", stderr)
+
+    def test_tick_of_deferred_phase_asks_for_a_fix_when_the_ci_run_failed(self):
+        stderr = self._tick_deferred_phase("completed", "failure")
+
+        self.assertRegex(stderr, r"fix the cause.*commit, push.*wait for the new run.*plan_edit\.py tick")
+        self.assertNotIn("wait for a green CI run", stderr)
+
     def test_code_relay_prints_applied_skipped_and_open_counts_from_findings_record(self):
         repo = self.root / "repo"
         repo.mkdir()
@@ -513,7 +580,8 @@ class BaseFailureStoreKeyTests(unittest.TestCase):
 
     def run_fn(self, worktree, command, log_file, timeout, env=None, base=None, targeted=False):
         self.calls += 1
-        return full_check_base.NOT_RUN_TIMEOUT, "", ""
+        pathlib.Path(log_file).write_text("")
+        return full_check_base.PASSED, "", full_check_base.empty_details()
 
     def ask(self, env):
         return base_failure_run.base_blocks(self.repo, self.base, self.COMMAND, env, 60, self.run_fn)

@@ -43,7 +43,13 @@ import review_core
 import review_loop_plan
 import run_notes_owner
 import script_utils
-from code_run_names import AFTER_CODER_VERB, DRIVER_FLAGS_MARK, PHASE_START_VERB, REVIEW_RUNS_LINE
+from code_run_names import (
+    AFTER_CODER_VERB,
+    DRIVER_FLAGS_MARK,
+    PHASE_BINDING_FILE,
+    PHASE_START_VERB,
+    REVIEW_RUNS_LINE,
+)
 from loop_credit import CLOSE_CHECK_REQUIRED
 from plan_format import SPEC_FILE_NAME
 from review_driver import CREDIT_RECORDED, model_for_role
@@ -55,7 +61,6 @@ NO_PLAN = "-"
 NO_AGENT = "-"
 START_FLAGS = ("--new-run", "--resume")
 GATE_EVIDENCE_FLAG = "--gate-evidence"
-PHASE_FILE = "phase.json"
 PROGRESS_FILE = "after-coder.json"
 REVIEW_FLAGS = ("--harness", "claude", "--full-check", "--max-rounds", "2", "--rule-asks", "--scope", SCOPE_PHASE)
 # A call with fewer seconds left than this ends before the coder gate's checks, which can run long and must finish
@@ -216,7 +221,7 @@ def start(repo, words):
             return 1
 
     folder = run_folder(repo)
-    script_utils.write_json_atomically(folder / PHASE_FILE, {"plan": plan, "phase": phase, "base": base})
+    script_utils.write_json_atomically(folder / PHASE_BINDING_FILE, {"plan": plan, "phase": phase, "base": base})
     (folder / PROGRESS_FILE).unlink(missing_ok=True)
     print(f"Phase base: {base}")
     if packet is None:
@@ -548,9 +553,9 @@ def current_progress(saved, agent_id, extra_flags):
 def after_coder(repo, words):
     agent_id, extra_flags = after_coder_arguments(words)
     folder = run_folder(repo)
-    phase_record = read_json(folder / PHASE_FILE)
+    phase_record = read_json(folder / PHASE_BINDING_FILE)
     if phase_record is None:
-        raise UsageError(f"no {folder / PHASE_FILE}: run `code_phase.py {PHASE_START_VERB}` first")
+        raise UsageError(f"no {folder / PHASE_BINDING_FILE}: run `code_phase.py {PHASE_START_VERB}` first")
     saved = read_json(folder / PROGRESS_FILE)
     progress = current_progress(saved, agent_id, extra_flags).copy()
     # Printed first as well: the transcript keeps only the head of a large result.

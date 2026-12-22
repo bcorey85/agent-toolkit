@@ -28,6 +28,12 @@ SKIPPED = "skipped"
 # The gate's time budget ran out before the command could start: it gave no test result, as a timeout gives none.
 NOT_STARTED = "not-started"
 NOT_STARTED_DETAIL = "the gate's time budget was used up before this command could start"
+# Only the earlier failed tests ran, and they still fail: this command was left out of the run.
+NOT_RUN = "not-run"
+NOT_RUN_DETAIL = "only the tests that failed before ran, and they still fail"
+NARROWED_DENIAL_OPENING = (
+    "The hand-back gate ran only the tests that failed before, and they still fail. The other checks were not run."
+)
 # The outcome of a whole gate run, in the result vocabulary the coder stores.
 RESULT_FAILED = "failed"
 RESULT_COMMAND_ERROR = "command-error"
@@ -41,6 +47,7 @@ CLEAR_COMMAND_OUTCOMES = (
     (SETUP_FAULT, "setup fault (no test result)"),
     (COMMAND_ERROR, "command error (missing path)"),
     (NOT_STARTED, "not started (time budget used up)"),
+    (NOT_RUN, "not run (earlier failed tests still fail)"),
     (SKIPPED, "skipped"),
 )
 # The stamp section of each kind of command that gave no test result: (outcome, heading, closing advice, line format
@@ -79,6 +86,13 @@ NO_RESULT_STAMP_SECTIONS = (
         "started:",
         "\nThe gate got no test result from these commands; they are not among the failures. The commands before them "
         "were too slow. Run the repo's own test command for these files.",
+        "\n  `{command}`",
+    ),
+    (
+        NOT_RUN,
+        "\nHAND-BACK GATE NOT RUN: only the tests that failed before were run, and they still fail, so these commands "
+        "were not run:",
+        "\nThe gate got no test result from these commands; they are not among the failures.",
         "\n  `{command}`",
     ),
 )
@@ -173,7 +187,7 @@ def gate_outcome(real_failures, command_errors, setup_faults, timed_out, not_sta
     return RESULT_PASS
 
 
-def command_outcomes(sorted_failures, timed_out, skipped, not_started=()):
+def command_outcomes(sorted_failures, timed_out, skipped, not_started=(), not_run=()):
     # The coder's {command: {"outcome": ..., "detail": ...}} map for every command that did not pass.
     outcomes = {}
     for command, _outcome, _output in sorted_failures.real_failures:
@@ -194,6 +208,8 @@ def command_outcomes(sorted_failures, timed_out, skipped, not_started=()):
         outcomes[command] = {"outcome": COMMAND_ERROR, "detail": missing_line}
     for command in not_started:
         outcomes[command] = {"outcome": NOT_STARTED, "detail": NOT_STARTED_DETAIL}
+    for command in not_run:
+        outcomes[command] = {"outcome": NOT_RUN, "detail": NOT_RUN_DETAIL}
     for command in skipped:
         outcomes[command] = {"outcome": SKIPPED, "detail": ""}
     return outcomes
@@ -207,13 +223,12 @@ def failure_text(failures):
     return "\n\n".join(chunks)
 
 
-def denial(failures):
+def denial(failures, narrowed=False):
+    opening = "The hand-back gate ran the phase's checks and they failed."
+    if narrowed:
+        opening = NARROWED_DENIAL_OPENING
     failed = failure_text(failures)
-    return (
-        "The hand-back gate ran the phase's checks and they failed.\n\n"
-        + failed
-        + "\n\nFix these. Do not run the checks yourself. Then call SubagentHandback again."
-    )
+    return f"{opening}\n\n{failed}\n\nFix these. Do not run the checks yourself. Then call SubagentHandback again."
 
 
 def stamped_handback(tool_input, coder, budget_seconds):

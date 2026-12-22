@@ -3,19 +3,22 @@ at a time. A transcript prints only the rows near its anchors (`transcript_ancho
 or None)` and drops the rendering before it makes the next one; each consumer deletes its own name for it. A rendering
 of None means the item's file or text is gone. A transcript last written before the run's window is not opened: it
 renders as an empty text. Only new stored items depend on which files the transcripts name; existing items keep
-their place even when later named. Standard library, `number_runs`, `page_groups`, `page_text`,
-`read_run_store`, `run_transcripts`, `transcript_anchors` and `transcript_pages`."""
+their place even when later named. Standard library, `agy_transcripts`, `number_runs`, `page_groups`, `page_text`,
+`read_run_store`, `reader_compaction`, `run_transcripts`, `session_registry`, `transcript_anchors` and
+`transcript_pages`."""
 
 import collections
 import pathlib
 from typing import NamedTuple
 
+import agy_transcripts
 import number_runs
 import page_groups
 import page_text
 import read_run_store
 import reader_compaction
 import run_transcripts
+import session_registry
 import transcript_anchors
 import transcript_pages
 
@@ -251,3 +254,78 @@ def item_groups(run):
             if name not in found[item]:
                 found[item].append(name)
     return found
+
+
+def item_id_of(transcript_file):
+    """The item id of a transcript: `transcript:` and its path below the projects or agy brain folder. The prefix keeps
+    an id from starting with `-`, so a command line reads it as a positional word."""
+    path = pathlib.Path(transcript_file)
+    projects = session_registry.projects_dir()
+    if path.is_relative_to(projects):
+        return f"{TRANSCRIPT}:{path.relative_to(projects).as_posix()}"
+    brain = agy_transcripts.brain_dir()
+    if path.is_relative_to(brain):
+        return f"{TRANSCRIPT}:agy/{path.relative_to(brain).as_posix()}"
+    return f"{TRANSCRIPT}:{path.relative_to(projects).as_posix()}"
+
+
+def transcript_entry(transcript):
+    """The run.json entry of a transcript file."""
+    return {
+        "item": item_id_of(transcript.path),
+        "kind": TRANSCRIPT,
+        "path": str(transcript.path),
+        "session": transcript.session_id,
+        "agent_type": page_text.escape_text(transcript.agent_type),
+        "top_level": transcript.top_level,
+    }
+
+
+def new_transcript_entries(run, files):
+    """The run.json entries of the transcripts of `files` that the run does not hold yet."""
+    known = {entry["item"] for entry in run["items"]}
+    return [
+        transcript_entry(transcript) for transcript in files.transcripts if item_id_of(transcript.path) not in known
+    ]
+
+
+def apply_file_facts(run, files):
+    """Set the run's stored files, bench count and other files from `files`."""
+    run["stored_files"] = [
+        {"session": stored.session_id, "project": stored.project, "name": stored.name, "path": str(stored.path)}
+        for stored in files.stored
+        if not run_transcripts.written_before(stored.path, run["since_epoch"])
+    ]
+    run["bench"] = {"count": files.bench_count, "bytes": files.bench_bytes}
+    run["other_files"] = [[str(path), size] for path, size in files.other_files]
+
+
+def add_discovered(run, files):
+    """Add non-excluded new transcripts of `files` to the run, update file facts, and return excluded entries."""
+    kept, excluded = reader_compaction.partition_new_entries(run, new_transcript_entries(run, files))
+    run["items"].extend(kept)
+    apply_file_facts(run, files)
+    return excluded
+
+
+def find_item(run, target):
+    """The entry that `target` names: an item id, or the file name of one transcript. None when it names none; a file
+    name that two transcripts share is a stop."""
+    for entry in run["items"]:
+        if entry["item"] == target:
+            return entry
+    named = [entry for entry in transcript_entries(run) if pathlib.Path(entry["path"]).name == target]
+    if len(named) > 1:
+        items = ", ".join(entry["item"] for entry in named)
+        raise read_run_store.RunStoreError(f"{target} names {len(named)} transcripts; give one of: {items}")
+    return named[0] if named else None
+
+
+def require_item(run, target):
+    """The entry that `target` names, or RunStoreError when the run holds no such transcript."""
+    entry = find_item(run, target)
+    if entry is None:
+        raise read_run_store.RunStoreError(
+            f"run {run['run_id']} has no transcript {target}; `list --run {run['run_id']}` names them"
+        )
+    return entry
