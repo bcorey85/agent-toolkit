@@ -74,6 +74,9 @@ if arguments[:2] == ["run", "list"]:
         sequence, position = state["after_rerun"], counters["list"] - counters["rerun_from"]
     index = min(position, len(sequence)) - 1
     answer(sequence[index], commit)
+if arguments[:2] == ["run", "view"] and "jobs" in state:
+    print(json.dumps({{"jobs": state["jobs"]}}))
+    sys.exit(0)
 if arguments[:2] == ["issue", "view"] and "viewed_issue" in state:
     print(json.dumps(state["viewed_issue"]))
     sys.exit(0)
@@ -144,8 +147,8 @@ class GhStub:
     def set_state(self, **state):
         """Replace the state: `list` (the answers of successive `run list` calls; the last repeats),
         `after_dispatch` (the answers once `workflow run` succeeded), `after_rerun` (the answers once `run rerun` ran;
-        without it `run rerun` is refused), `dispatch_exit`, `dispatch_stderr` and `hooks`
-        ({call number: shell command run during that `run list` call})."""
+        without it `run rerun` is refused), `jobs` (the jobs `run view` prints), `dispatch_exit`, `dispatch_stderr`
+        and `hooks` ({call number: shell command run during that `run list` call})."""
         (self.folder / "state.json").write_text(json.dumps(state))
         (self.folder / "counter.json").unlink(missing_ok=True)
 

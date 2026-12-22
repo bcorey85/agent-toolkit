@@ -23,6 +23,23 @@ import merge_gate_test_support as fixtures
 from gh_stub import FAILED, GIT_ENV, GREEN, GhStub, listing, run_entry
 
 REVERT_RELATIVE = f"{fixtures.SCRIPTS_RELATIVE}/tools/merge_gate_revert.py"
+NO_MACHINE_JOB = {"name": "macos", "status": "completed", "conclusion": "cancelled", "steps": []}
+FAILED_PART_JOB = {
+    "name": "part (1)",
+    "status": "completed",
+    "conclusion": "failure",
+    "steps": [{"name": "Run one part of the script tests", "conclusion": "failure"}],
+}
+SUMMARY_JOB = {
+    "name": "script-tests",
+    "status": "completed",
+    "conclusion": "failure",
+    "steps": [
+        {"name": "Set up job", "conclusion": "success"},
+        {"name": "Fail unless every part and the macOS job succeeded", "conclusion": "failure"},
+        {"name": "Check that the parts ran every test once", "conclusion": "skipped"},
+    ],
+}
 
 
 class MergeGateRevertTest(unittest.TestCase):
@@ -350,6 +367,45 @@ class MergeGateRevertTest(unittest.TestCase):
         self.assertNotIn("broken.txt", fixtures.git(self.main, "ls-tree", "--name-only", head).splitlines())
         self.assertTrue(any(f"repos/{repo}/pulls/2/merge -f sha={head}" in call for call in self.gh.calls()))
         self.assertEqual(self.origin_master(), later)
+
+    def watch_failing_twice(self, jobs):
+        first_attempt = run_entry(1, FAILED)
+        second_attempt = run_entry(1, FAILED, attempt=2)
+        self.gh.set_state(
+            list=[listing(first_attempt)],
+            after_rerun=[listing(second_attempt)],
+            jobs=jobs,
+        )
+        with unittest.mock.patch.object(merge_gate_revert.github_run, "POLL_SECONDS", 0):
+            return merge_gate_revert.watch_merged_head(str(self.main), "origin", "master", "d" * 40)
+
+    def test_watch_job_without_a_machine_pauses_and_reverts_nothing(self):
+        before = self.origin_master()
+        with (
+            unittest.mock.patch.object(merge_gate_revert, "land_rollback") as rollback,
+            unittest.mock.patch.object(merge_gate_revert.collapse_queue, "run_gh_queue") as queue,
+        ):
+            phrase, action = self.watch_failing_twice([NO_MACHINE_JOB, SUMMARY_JOB])
+        self.assertEqual(action, "skipped", phrase)
+        self.assertIn("macos", phrase)
+        self.assertIn("https://example.invalid/runs/1", phrase)
+        self.assertIsNone(merge_gate_state.pause_reason())
+        rollback.assert_not_called()
+        queue.assert_not_called()
+        self.assertEqual(self.origin_master(), before)
+        self.assertTrue(any("run view 1" in call and "--attempt 2" in call for call in self.gh.calls()))
+
+    def test_watch_real_failure_beside_a_job_without_a_machine_still_reverts(self):
+        with (
+            unittest.mock.patch.object(
+                merge_gate_revert, "land_rollback", return_value=("9", unittest.mock.Mock(pr="https://x/pull/3"))
+            ) as rollback,
+            unittest.mock.patch.object(merge_gate_revert.collapse_queue, "run_gh_queue"),
+        ):
+            phrase, action = self.watch_failing_twice([FAILED_PART_JOB, NO_MACHINE_JOB, SUMMARY_JOB])
+        self.assertEqual(action, "reverted", phrase)
+        rollback.assert_called_once()
+        self.assertIsNotNone(merge_gate_state.pause_reason())
 
     def test_watch_skips_without_a_github_remote(self):
         commit = "c" * 40
