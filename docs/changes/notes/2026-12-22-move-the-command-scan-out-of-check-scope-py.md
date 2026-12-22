@@ -17,7 +17,7 @@ queue: "963"
 
 ## Change
 
-A split with no behavior change. `lib/check_scope.py` keeps the questions about one step's words. The scan of a whole command line through folders, docker calls and make recipes moves to `lib/check_scan.py`. The reader of the test files that a command names moves to `lib/named_test_targets.py`, and the reader of a leading Django step to `code/django_manage.py`. Callers import runner facts from `lib/check_runners.py` where `check_scope.py` only passed them on, except `TEST_RUNNER_SCRIPT` and `MANAGE_TEST_VALUE_OPTIONS`: `check_scope.py` still passes those two on, and some callers still read them through it.
+A split with no behavior change. `lib/check_scope.py` keeps the questions about one step's words. The scan of a whole command line through folders, docker calls and make recipes moves to `lib/check_scan.py`. The reader of the test files that a command names moves to `lib/named_test_targets.py`, and the reader of a leading Django step to `code/django_manage.py`. Callers import runner facts from `lib/check_runners.py` where `check_scope.py` only passed them on, except `TEST_RUNNER_SCRIPT`, `MANAGE_TEST_VALUE_OPTIONS` and `PACKAGE_MANAGERS`: `check_scope.py` still passes those three on, and some callers still read them through it.
 
 Four functions are gone. `gate_commands.scoped_clippy_commands` had no caller but its tests. `check_scope.runs_cargo_clippy` parsed words again that its caller already had; `step_runs_cargo_clippy` reads those words. `memory_cap_scope.is_rewritable_test_run` only said whether `capped_command` gives a command, so the hook now calls that once. `check_scope.test_root_directories` only forwarded to `pytest_config.configured_test_roots`.
 
