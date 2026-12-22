@@ -112,14 +112,9 @@ def _is_python_lint_step(words):
     return program == "make" and LINT_TARGET in words[1:]
 
 
-def runs_cargo(command):
-    """True when a step of the command runs cargo once its wrappers are peeled."""
-    return any(pathlib.PurePosixPath(words[0]).name == "cargo" for words in resolved_command_words(command))
-
-
 def takes_listed_lint_command(command, repo_dir):
     """True when a plan-listed command is a scoped lint command the coder gate should keep."""
-    if check_scope.runs_tests(command) or runs_cargo(command):
+    if check_scope.runs_tests(command) or check_scope.runs_cargo(command):
         return False
     if not check_scope.is_readable(command) or check_scope.runs_whole_check(command, str(repo_dir)):
         return False

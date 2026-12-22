@@ -258,33 +258,28 @@ def python_commands(
     # files, no pytest-django settings sit beside it or at the root and the phase lists no pytest command; otherwise
     # pytest.
     python_paths = [p for p in paths if p.endswith(".py")]
+    manage_script = nearest_manage_script(repo_dir, python_paths)
+    has_config = any((repo_dir / name).is_file() for name in ("pyproject.toml", "pytest.ini", "setup.cfg", "manage.py"))
     if not python_paths:
         return []
 
-    manage_script = nearest_manage_script(repo_dir, python_paths)
-    has_config = any((repo_dir / name).is_file() for name in ("pyproject.toml", "pytest.ini", "setup.cfg", "manage.py"))
-    if not (has_config or manage_script):
+    runner = listed_django.runner if listed_django else listed_runner
+    if runner is None:
         runner = project_python_runner(repo_dir, env) or ["python3", "-m"]
-        lint_command = lint_commands.python_lint_command(repo_dir, runner) if derives_lint else None
-        return ([lint_command] if lint_command else []) + runner_script_commands(repo_dir, python_paths, derives_tests)
+    lint_command = lint_commands.python_lint_command(repo_dir, runner) if derives_lint else None
+    commands = [lint_command] if lint_command else []
+
+    if not (has_config or manage_script):
+        return commands + runner_script_commands(repo_dir, python_paths, derives_tests)
 
     django_options = None
     if listed_django:
-        listed_runner = listed_django.runner
         django_options = listed_django.test.options
-        manage_script = django_manage.resolve_listed_manage(
-            repo_dir, listed_django.test.script, manage_script, listed_runner
-        )
+        manage_script = django_manage.resolve_listed_manage(repo_dir, listed_django.test.script, manage_script, runner)
     elif not phase_lists_pytest and manage_script:
         manage_dir = (repo_dir / manage_script).parent
         if not pytest_config.has_django_settings(repo_dir) and not pytest_config.has_django_settings(manage_dir):
             django_options = []
-
-    runner = listed_runner if listed_runner is not None else project_python_runner(repo_dir, env)
-    if runner is None:
-        runner = ["python3", "-m"]
-    lint_command = lint_commands.python_lint_command(repo_dir, runner) if derives_lint else None
-    commands = [lint_command] if lint_command else []
 
     if not derives_tests:
         return commands
@@ -428,7 +423,7 @@ def derive_gate_commands_for(repo_dir, paths, listed, env=None, *, include_chang
     listed_cargo = [
         command
         for command in listed
-        if lint_commands.runs_cargo(command) and not memory_cap_scope.whole_verification_command(command, str(repo_dir))
+        if check_scope.runs_cargo(command) and not memory_cap_scope.whole_verification_command(command, str(repo_dir))
     ]
     lists_clippy = any(check_scope.runs_cargo_clippy(command) for command in listed_cargo)
     if include_changed_tests:
