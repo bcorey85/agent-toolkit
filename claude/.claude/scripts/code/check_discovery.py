@@ -26,6 +26,7 @@ sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "code")]
 
 import django_manage
 import gate_commands
+import lint_commands
 import makefile_text
 import notes_paths
 import pytest_config
@@ -39,7 +40,6 @@ TESTS_PART = "tests"
 # One check part: its name (PACKAGE_PART, PYTHON_PART, LINT_PART, TESTS_PART) and the steps that join with &&.
 CheckPart = namedtuple("CheckPart", ["name", "commands"])
 CHECK_TARGET = "check"
-LINT_TARGET = "lint"
 TEST_TARGET = "test"
 
 
@@ -137,24 +137,10 @@ def _discovered_manage_script(repo_dir):
     return subfolders[0] if len(subfolders) == 1 else "manage.py"
 
 
-def _makefile_target_command(repo_dir, target):
-    makefile = makefile_text.load_makefile(repo_dir)
-    return f"make {target}" if makefile is not None and makefile.has_rule(target) else None
-
-
-def _python_lint_command(repo_dir, runner):
-    if _makefile_target_command(repo_dir, LINT_TARGET):
-        return None
-    lint_script = gate_commands.repo_lint_script(repo_dir)
-    if lint_script:
-        return f"bash {lint_script}"
-    return gate_commands.ruff_check_command(repo_dir, runner)
-
-
 def python_part_commands(repo_dir, guesses_tests, env=None):
     """The repo's Python lint and, when `guesses_tests`, the tests of a Python repo: `manage.py test` for a Django
     repo with no pytest-django settings, else pytest."""
-    lint_script = gate_commands.repo_lint_script(repo_dir)
+    lint_script = lint_commands.repo_lint_script(repo_dir)
     runs_django = (repo_dir / "manage.py").is_file() and not pytest_config.has_django_settings(repo_dir)
     runs_pytest = (
         bool(pytest_config.pytest_options(repo_dir))
@@ -165,10 +151,8 @@ def python_part_commands(repo_dir, guesses_tests, env=None):
         return []
 
     runner = gate_commands.project_python_runner(repo_dir, env) or ["python3", "-m"]
-    commands = []
-    lint_command = _python_lint_command(repo_dir, runner)
-    if lint_command:
-        commands.append(lint_command)
+    lint_command = lint_commands.discovered_python_lint_command(repo_dir, runner)
+    commands = [lint_command] if lint_command else []
 
     if not guesses_tests or not (runs_django or runs_pytest):
         return commands
@@ -227,7 +211,7 @@ def classify_changed_paths(repo_dir, changed_paths):
 def discovered_parts(repo_dir, changed_paths=None):
     """The CheckParts for the parts `changed_paths` touch (every part when None or empty). The repo's own Makefile
     `lint` and test commands are parts of their own, even when no guessed part is touched."""
-    own_lint = _makefile_target_command(repo_dir, LINT_TARGET)
+    own_lint = lint_commands.makefile_lint_command(repo_dir)
     own_tests = repo_target_command(repo_dir, TEST_TARGET)
     guesses_tests = own_tests is None
     scope = classify_changed_paths(repo_dir, changed_paths)

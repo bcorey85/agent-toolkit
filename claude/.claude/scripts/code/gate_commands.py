@@ -14,11 +14,11 @@ sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "code")]
 import check_scope
 import django_manage
 import gate_env
+import lint_commands
 import memory_cap_scope
 import plan_format
 import pytest_config
 import script_utils
-from launched_command import resolved_command_words, script_operand_index
 from source_paths import SCRIPT_SUFFIXES, is_runnable_test_file
 
 # The plan argument that stands for a task with no plan file.
@@ -34,7 +34,6 @@ PYTHON_RUNNERS = (
     ("pdm.lock", ["pdm", "run"]),
     ("Pipfile.lock", ["pipenv", "run"]),
 )
-ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 # `manage.py test` asks before it deletes a test database a killed run left behind; the gate has no one to answer.
 NO_INPUT_OPTIONS = {"--noinput", "--no-input"}
 
@@ -195,7 +194,7 @@ def django_test_label(test_path, manage_dir):
 def _join_shell_words(words):
     parts = []
     for word in words:
-        if ENV_ASSIGNMENT.match(word):
+        if script_utils.ENV_ASSIGNMENT_NAME.match(word):
             name, _, value = word.partition("=")
             parts.append(f"{name}={shlex.quote(value)}")
         else:
@@ -228,62 +227,18 @@ def python_test_command(runner, test_paths, django_options, manage_script="manag
     return _join_shell_words([*manage_words, "test", *labels, *django_options, *prompt_options])
 
 
-REPO_LINT_SCRIPTS = ("tests/lint.sh", "scripts/lint.sh")
-RUFF_CONFIG_FILES = ("ruff.toml", ".ruff.toml")
-
-
-def repo_lint_script(repo_dir):
-    """The repo's own lint script relative to `repo_dir`, else None."""
-    for rel in REPO_LINT_SCRIPTS:
-        if (repo_dir / rel).is_file():
-            return rel
-    return None
-
-
-def ruff_check_command(repo_dir, runner):
-    """`ruff check` through the runner (a bare system python gets none: ruff is usually its own program) when the
-    repo configures ruff (ruff.toml, .ruff.toml, or pyproject.toml naming ruff), else None."""
-    has_ruff_toml = any((repo_dir / name).is_file() for name in RUFF_CONFIG_FILES)
-    pyproject = repo_dir / "pyproject.toml"
-    if not has_ruff_toml and not (pyproject.is_file() and "ruff" in pyproject.read_text()):
-        return None
-
-    program_words = [word for word in runner if not ENV_ASSIGNMENT.match(word)]
-    runs_system_python = program_words[:1] in (["python"], ["python3"])
-    ruff_runner = [] if runs_system_python else runner
-    return shlex.join([*ruff_runner, "ruff", "check"])
-
-
-def python_lint_command(repo_dir, runner):
-    """The repo's declared lint script (`bash <script> {files:.py}`), else `ruff check --force-exclude {files:.py}`
-    when configured, else None."""
-    lint_script = repo_lint_script(repo_dir)
-    if lint_script:
-        return f"bash {lint_script} {{files:.py}}"
-    ruff_command = ruff_check_command(repo_dir, runner)
-    return f"{ruff_command} --force-exclude {{files:.py}}" if ruff_command else None
-
-
-def runner_script_commands(repo_dir, python_paths, derives_tests, *, derives_lint=True, env=None):
-    """File-scoped repo lint and the named tests for repos with a runner script but no Python test config."""
-    commands = []
-    if derives_lint:
-        runner_env = project_python_runner(repo_dir, env) or ["python3", "-m"]
-        lint_command = python_lint_command(repo_dir, runner_env)
-        if lint_command:
-            commands.append(lint_command)
+def runner_script_commands(repo_dir, python_paths, derives_tests):
+    """Named tests for repos with a runner script but no Python test config."""
     runner = repo_dir / "tests" / check_scope.TEST_RUNNER_SCRIPT
     if not derives_tests or not runner.is_file():
-        return commands
+        return []
 
     names = [
         pathlib.PurePosixPath(path).name
         for path in python_paths
         if pathlib.PurePosixPath(path).parent == pathlib.PurePosixPath("tests/scripts") and is_runnable_test_file(path)
     ]
-    if names:
-        commands.append(shlex.join(["python3", f"tests/{check_scope.TEST_RUNNER_SCRIPT}", *names]))
-    return commands
+    return [shlex.join(["python3", f"tests/{check_scope.TEST_RUNNER_SCRIPT}", *names])] if names else []
 
 
 def python_commands(
@@ -303,13 +258,15 @@ def python_commands(
     # files, no pytest-django settings sit beside it or at the root and the phase lists no pytest command; otherwise
     # pytest.
     python_paths = [p for p in paths if p.endswith(".py")]
-    manage_script = nearest_manage_script(repo_dir, python_paths)
-    has_config = any((repo_dir / name).is_file() for name in ("pyproject.toml", "pytest.ini", "setup.cfg", "manage.py"))
     if not python_paths:
         return []
 
+    manage_script = nearest_manage_script(repo_dir, python_paths)
+    has_config = any((repo_dir / name).is_file() for name in ("pyproject.toml", "pytest.ini", "setup.cfg", "manage.py"))
     if not (has_config or manage_script):
-        return runner_script_commands(repo_dir, python_paths, derives_tests, derives_lint=derives_lint, env=env)
+        runner = project_python_runner(repo_dir, env) or ["python3", "-m"]
+        lint_command = lint_commands.python_lint_command(repo_dir, runner) if derives_lint else None
+        return ([lint_command] if lint_command else []) + runner_script_commands(repo_dir, python_paths, derives_tests)
 
     django_options = None
     if listed_django:
@@ -326,7 +283,7 @@ def python_commands(
     runner = listed_runner if listed_runner is not None else project_python_runner(repo_dir, env)
     if runner is None:
         runner = ["python3", "-m"]
-    lint_command = python_lint_command(repo_dir, runner) if derives_lint else None
+    lint_command = lint_commands.python_lint_command(repo_dir, runner) if derives_lint else None
     commands = [lint_command] if lint_command else []
 
     if not derives_tests:
@@ -419,41 +376,6 @@ def cargo_commands(repo_dir, paths, derives_tests, *, targeted=False):
     return scoped + commands
 
 
-PYTHON_LINT_PROGRAMS = {"flake8", "pylint"}
-
-
-def _names_lint_script(command):
-    for words in resolved_command_words(command):
-        index = script_operand_index(words)
-        if index is None:
-            continue
-        operand = words[index]
-        if (index > 0 or "/" in operand) and "lint" in pathlib.PurePosixPath(operand).name.lower():
-            return True
-    return False
-
-
-def _is_python_lint_step(words):
-    program = pathlib.PurePosixPath(words[0]).name.lower()
-    if program == "ruff":
-        return "check" in words[1:]
-    if program in PYTHON_LINT_PROGRAMS:
-        return True
-    return program == "make" and "lint" in words[1:]
-
-
-def takes_listed_lint_command(command, repo_dir):
-    if check_scope.runs_tests(command) or runs_cargo(command):
-        return False
-    if not check_scope.is_readable(command) or check_scope.runs_whole_check(command, str(repo_dir)):
-        return False
-    return check_scope.is_check(command) or _names_lint_script(command)
-
-
-def _covers_python_lint(command):
-    return _names_lint_script(command) or any(_is_python_lint_step(words) for words in resolved_command_words(command))
-
-
 def takes_listed_test_command(command, repo_dir):
     # A listed test command the gate can store: `coder_gate.py set` refuses one that runs a whole suite, except the
     # repo's declared quality check, which listed_declared_check adds on its own.
@@ -461,13 +383,6 @@ def takes_listed_test_command(command, repo_dir):
     if listed_django is not None and not listed_django.test.targeted:
         return False
     return check_scope.runs_tests(command) and not check_scope.runs_whole_check(command, str(repo_dir))
-
-
-def runs_cargo(command):
-    # True when a step of the command runs cargo once its wrappers are peeled: `cd crate && cargo test`,
-    # `CARGO_BUILD_JOBS=4 cargo check`, `nice -n 19 env CARGO_BUILD_JOBS=4 cargo nextest run`. False for text the
-    # shell splitter cannot read.
-    return any(pathlib.PurePosixPath(words[0]).name == "cargo" for words in resolved_command_words(command))
 
 
 def test_command_families(command):
@@ -513,7 +428,7 @@ def derive_gate_commands_for(repo_dir, paths, listed, env=None, *, include_chang
     listed_cargo = [
         command
         for command in listed
-        if runs_cargo(command) and not memory_cap_scope.whole_verification_command(command, str(repo_dir))
+        if lint_commands.runs_cargo(command) and not memory_cap_scope.whole_verification_command(command, str(repo_dir))
     ]
     lists_clippy = any(check_scope.runs_cargo_clippy(command) for command in listed_cargo)
     if include_changed_tests:
@@ -524,13 +439,9 @@ def derive_gate_commands_for(repo_dir, paths, listed, env=None, *, include_chang
         commands += listed_cargo
     else:
         commands += scoped_clippy_commands(repo_dir, paths) + listed_cargo
-    listed_lint = [
-        command
-        for command in listed
-        if takes_listed_lint_command(command, repo_dir)
-        and (not include_changed_tests or not memory_cap_scope.whole_verification_command(command, str(repo_dir)))
-    ]
-    derives_python_lint = not any(_covers_python_lint(command) for command in listed_lint)
+    listed_lint, derives_python_lint = lint_commands.listed_lint_commands(
+        repo_dir, listed, include_changed_tests=include_changed_tests
+    )
     phase_lists_pytest, listed_runner = check_scope.listed_pytest(listed)
     read_django = functools.partial(django_manage.repo_django_invocation, repo_dir)
     django_candidates = map(read_django, listed)

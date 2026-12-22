@@ -17,8 +17,9 @@ queue: "919"
 ## Change
 
 - `lib/format_files.py`: `ruff_binary` adds `allow_fallback`; `pre_commit_fallback_problems` requires a pin match for `ruff format --check` and prints `skipping format check` to stderr when no local Ruff matches the pre-commit rev, while keeping read-only PATH Ruff lint.
-- `code/gate_commands.py`: replaces the `is_toolkit_checkout` special case with generic `repo_lint_script` (`tests/lint.sh`, `scripts/lint.sh`), recognizes `ruff.toml`/`.ruff.toml` in `ruff_check_command`, and honors scoped lint commands listed in a plan's Automated Verification section instead of plain `ruff check`.
-- `code/check_discovery.py`: prefers repo lint scripts and Makefile `lint` targets over plain `ruff check`.
+- `code/lint_commands.py`: new module owning lint-command selection (`repo_lint_script`, `makefile_lint_command`, `ruff_check_command`, `python_lint_command`, `discovered_python_lint_command`, and `listed_lint_commands`).
+- `code/gate_commands.py`: delegates Python and listed lint-command selection to `code/lint_commands.py`, removing the `is_toolkit_checkout` special case and reducing `gate_commands.py` below its master line count.
+- `code/check_discovery.py`: delegates Makefile `lint`, repo lint script, and ruff discovery to `code/lint_commands.py`.
 
 ## Evidence
 
