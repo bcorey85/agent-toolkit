@@ -15,6 +15,7 @@ CODE_RELAY = CODE_DIR / "code_relay.py"
 sys.path.insert(0, str(CODE_DIR.parent / "lib"))
 sys.path.insert(0, str(CODE_DIR.parent / "review"))
 import base_failure_run  # noqa: E402
+import ci_run  # noqa: E402
 import full_check_base  # noqa: E402
 import full_check_receipt  # noqa: E402
 import review_credit  # noqa: E402
@@ -397,7 +398,9 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         evidence.write_text("\n".join([*earlier_rows, old_row]) + "\n")
         started = (self.root / ".git/code-phase/phase.json").stat().st_mtime
 
-        self.assertIsNone(full_check_receipt.current_phase_evidence(self.root, plan.resolve(), "1", base, started))
+        with mock.patch.object(ci_run, "head_tree_runs_reason", return_value=""):
+            counted = full_check_receipt.current_phase_evidence(self.root, plan.resolve(), "1", base, started)
+        self.assertIsNone(counted)
 
     def test_unchanged_resume_preserves_phase_binding_mtime_so_pre_stop_credit_can_tick(self):
         plan = self.root / "spec.md"

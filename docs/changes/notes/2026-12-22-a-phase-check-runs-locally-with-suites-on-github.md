@@ -21,7 +21,7 @@ The whole-suite reader that phase checks and the close share now reads the body 
 
 `full_check.py --targeted` no longer reads the suites-on-GitHub setting: it runs every command that is left. `plan_edit.py tick` and the review driver no longer accept a row marked as deferred to CI, green CI or not. The close, the full check, review credit and landing keep their rules.
 
-Limits: the body of a shell script file such as `tests/lint.sh` is not read. The tests of one Rust crate or one Go package may still run locally. Script forms that are still misread, so a whole suite could start: an unknown package manager flag with a separate value before the script name (`pnpm --color never -r test`), and npm's attached `-w<name>`. A runner that no table names is not seen as a test run.
+Limits: the body of a shell script file such as `tests/lint.sh` is not read. The tests of one Rust crate or one Go package may still run locally. Script forms that are still misread, so a whole suite could start: an unknown package manager flag with a separate value before the script name (`pnpm --color never -r test`), and npm's attached `-w<name>`. A runner that no table names is not seen as a test run. A list flag of jest at the end of a script, and a folder flag that the table does not list, leave the changed test out of the phase check.
 
 ## Evidence
 

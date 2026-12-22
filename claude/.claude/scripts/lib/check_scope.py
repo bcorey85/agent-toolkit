@@ -325,6 +325,17 @@ class CheckScan:
     def runs_whole(self):
         return self.scope == "whole"
 
+    def enter(self, visit_key, depth):
+        # False when this visit must stop. A visit at a shallower depth has already read everything under it.
+        scanned_depth = self.visited_depths.get(visit_key)
+        if scanned_depth is not None and scanned_depth <= depth:
+            return False
+        if depth > MAX_MAKE_DEPTH:
+            self.note("unresolved")
+            return False
+        self.visited_depths[visit_key] = depth
+        return True
+
 
 # One simple command being scanned. written_command is the command as written, with its NAME=value words and any
 # docker call; words are the same command with the NAME=value words dropped, which is what gets judged.
@@ -480,13 +491,8 @@ def scan_package_script(simple_command, scan):
 def scan_script(simple_command, call, script, scan):
     depth = simple_command.depth + 1
     visit_key = ("package script", script.folder, call)
-    scanned_depth = scan.visited_depths.get(visit_key)
-    if scanned_depth is not None and scanned_depth <= depth:
+    if not scan.enter(visit_key, depth):
         return
-    if depth > MAX_MAKE_DEPTH:
-        scan.note("unresolved")
-        return
-    scan.visited_depths[visit_key] = depth
 
     for command in script.commands:
         scan_command(command, script.folder, scan, depth, simple_command.recipe, from_script=True)
@@ -530,15 +536,8 @@ def scan_target(target_scan, target, depth):
     makefile_key = target_scan.makefile_key
     scan = target_scan.scan
     visit_key = (*makefile_key, target, target_scan.from_script)
-    # A target scanned at a shallower depth has had all of its prerequisites and recipe read.
-    scanned_depth = scan.visited_depths.get(visit_key)
-    if scanned_depth is not None and scanned_depth <= depth:
+    if not scan.enter(visit_key, depth):
         return
-
-    if depth > MAX_MAKE_DEPTH:
-        scan.note("unresolved")
-        return
-    scan.visited_depths[visit_key] = depth
 
     # A prerequisite with no rule is a file, not a target.
     for prerequisite in makefile.all_prerequisites(target):

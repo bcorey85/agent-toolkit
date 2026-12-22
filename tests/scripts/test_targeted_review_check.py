@@ -535,6 +535,7 @@ class PhaseScopeTest(LivePlanCase):
         self.assertIn(wide_command, completed.stdout)
         self.assertFalse((self.repo / ".git/starts").exists(), completed.stdout)
         self.assertEqual(self.last_evidence()["untested_code"], ["app.py"])
+        self.assertFalse(self.last_evidence()["tested"])
 
 
 class PhaseLintScopeTest(LivePlanCase):

@@ -6,8 +6,8 @@ import pathlib
 import shlex
 from collections import namedtuple
 
-from check_runners import PACKAGE_FOLDER_FLAGS, PACKAGE_SCRIPT_RUNNERS, PACKAGE_VERBS
-from command_words import without_flag_values, word_set
+from check_runners import PACKAGE_FOLDER_FLAGS, PACKAGE_SCRIPT_RUNNERS, PACKAGE_VERBS, RUN_VERBS
+from command_words import skip_options, without_flag_values, word_set
 
 MANIFEST_NAME = "package.json"
 TRACKED_MANIFEST_PATHSPECS = (f":(top){MANIFEST_NAME}", f":(top)*/{MANIFEST_NAME}")
@@ -32,7 +32,6 @@ PNPM_RECURSIVE_VERBS = {"recursive", "multi", "m"}
 PNPM_OTHER_VALUE_FLAGS = word_set("--reporter --loglevel --workspace-concurrency")
 YARN_WORKSPACE_VERBS = {"workspace", "workspaces"}
 YARN_FOREACH_VALUE_FLAGS = word_set("--from --include --exclude -j --jobs")
-RUN_VERBS = {"run", "run-script"}
 TEST_VERBS = {"test", "t", "tst"}
 # These also run a script named as the verb itself (`yarn check`).
 SHORTHAND_PROGRAMS = {"pnpm", "yarn"}
@@ -44,13 +43,6 @@ ScriptCall = namedtuple("ScriptCall", ["name", "arguments", "folder"])
 PackageScript = namedtuple("PackageScript", ["folder", "commands"])
 # `selected`: the command picks workspaces or an unresolved folder, so any package.json may hold the script.
 CommandCall = namedtuple("CommandCall", ["call", "selected"])
-
-
-def without_leading_flags(words):
-    index = 0
-    while index < len(words) and words[index].startswith("-"):
-        index += 1
-    return words[index:]
 
 
 def split_npm_folder_flag(words):
@@ -82,12 +74,14 @@ def script_call(words):
     if program == "npm":
         folder, words = split_npm_folder_flag(words)
 
-    rest = without_leading_flags(words[1:])
+    verb_index = skip_options(words, 1, set())
+    rest = words[verb_index:]
     if not rest:
         return None
     verb = rest[0]
     if verb in RUN_VERBS:
-        rest = without_leading_flags(rest[1:])
+        name_index = skip_options(rest, 1, set())
+        rest = rest[name_index:]
         name = rest[0] if rest else None
     elif program == "bun":
         # `bun test` is bun's own runner, not the package's script.
@@ -150,14 +144,16 @@ def split_selectors(program, words):
 def yarn_workspace_call(words):
     """The `yarn ...` words each workspace runs for `yarn workspace X ...` or `yarn workspaces run|foreach ...`, else
     None."""
-    rest = without_leading_flags(words[1:])
+    verb_index = skip_options(words, 1, set())
+    rest = words[verb_index:]
     if rest[:1] == ["workspace"]:
         return ["yarn", *rest[2:]]
     if rest[:2] == ["workspaces", "run"]:
         return ["yarn", "run", *rest[2:]]
     if rest[:2] == ["workspaces", "foreach"]:
         value_free_words = without_flag_values(rest[2:], YARN_FOREACH_VALUE_FLAGS)
-        return ["yarn", *without_leading_flags(value_free_words)]
+        script_index = skip_options(value_free_words, 0, set())
+        return ["yarn", *value_free_words[script_index:]]
     return None
 
 
@@ -187,9 +183,12 @@ def read_scripts(manifest):
 
 
 def nearest_manifest(folder):
+    from script_utils import nearest_file_upward  # Loaded here: the hooks must start fast.
+
     folder = pathlib.Path(folder)
-    candidates = (candidate / MANIFEST_NAME for candidate in (folder, *folder.parents))
-    return next((candidate for candidate in candidates if candidate.is_file()), None)
+    # The anchor is the filesystem root, or "." for a relative folder.
+    top = pathlib.Path(folder.anchor)
+    return nearest_file_upward(folder, MANIFEST_NAME, top)
 
 
 def tracked_manifests(folder):

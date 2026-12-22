@@ -188,6 +188,14 @@ NO_FILE_SUITE_VALUE_FLAGS = {
         "--max-failures --output --shard --repeat-each --trace"
     ),
 }
+# By runner: the flags that take ONE folder as a separate value, which names no tests. A flag that takes a list is left
+# out: it also swallows the file words after it.
+FOLDER_VALUE_FLAGS = {
+    "jest": word_set("--rootDir --coverageDirectory --cacheDirectory"),
+    "vitest": word_set(
+        "-r --root --dir --coverage.reportsDirectory --coverage.htmlDir --fsModuleCachePath --attachmentsDir"
+    ),
+}
 # The word that starts a test run: `node --test` anywhere before the file, `playwright test` right after the program.
 NODE_TEST_FLAG = "--test"
 PLAYWRIGHT_TEST_WORD = "test"
@@ -207,6 +215,8 @@ WHOLE_PACKAGE_PATHS = {".", "./"}
 # The memory cap and check detection count even a runner word in argument position.
 JS_RUNNER_WORDS = ("vitest", "jest", "mocha")
 TEST_RUNNER_WORDS = ("pytest", *JS_RUNNER_WORDS)
+# Test runners that are no entry of TEST_RUNNER_WORDS.
+NAMED_RUNNERS = {"rspec", "phpunit", "bats"}
 # A repo's own runner script, which takes the names of the test files to run (`python3 tests/parallel_tests.py x.py`).
 TEST_RUNNER_SCRIPT = "parallel_tests.py"
 # The wide text reading of a test runner: a runner word, `cargo test`, `go test`, `bun test`, or a package manager
@@ -252,6 +262,8 @@ CHECK_SUBCOMMANDS = {
     "make": {"test", "lint", "check", "typecheck"},
 }
 PACKAGE_SCRIPT_RUNNERS = {"npm", "pnpm", "yarn", "bun"}
+# The package-manager verbs that run the script named by the next word.
+RUN_VERBS = {"run", "run-script"}
 # Package-manager verbs that add, remove or change a package: a test word after one names a package.
 PACKAGE_VERBS = {"install", "i", "ci", "add", "remove", "uninstall", "rm", "update", "link", "upgrade", "up", "un"}
 # Programs that add a package or look one up. One of these programs given a verb of PACKAGE_VERBS_AND_LOOKUPS is a
@@ -338,7 +350,7 @@ def test_word_is_subcommand(program, words):
     if len(words) > 1 and TEST_WORD.match(words[1]):
         return True
 
-    if program in PACKAGE_SCRIPT_RUNNERS and len(words) > 2 and words[1] in ("run", "run-script"):
+    if program in PACKAGE_SCRIPT_RUNNERS and len(words) > 2 and words[1] in RUN_VERBS:
         return bool(TEST_WORD.match(words[2]))
 
     return False
