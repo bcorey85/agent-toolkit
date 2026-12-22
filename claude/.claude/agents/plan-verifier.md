@@ -82,8 +82,8 @@ it is a failed check; `CLOSING` lines are not run. The script exits 1 whenever a
 code says nothing at branch end: read only the lines.
 
 
-Always add `--scoped-only` to that call. It runs no plan test command, and you run none: a `CHECK` line
-`CLOSE_RUN_<VERDICT>` cites the close run. `PASSED`, `FAILED_AS_ON_THE_BASE` and `SETTLED_BY_RERUN` pass.
+Always add `--scoped-only` to that call. A `CHECK` line `CLOSE_RUN_<VERDICT>` cites the close run; never run that
+command yourself. An Agent-run test has no such line and is yours to run. `PASSED`, `FAILED_AS_ON_THE_BASE` and `SETTLED_BY_RERUN` pass.
 `ANSWERED_BY_A_PERSON` is cited as answered, never as passed. Any other verdict is a failed check. Do not run any
 whole-suite Agent-run or Manual Verification command yourself; cite the close run or the `close check:` when it covers
 that command, otherwise report the missing evidence.

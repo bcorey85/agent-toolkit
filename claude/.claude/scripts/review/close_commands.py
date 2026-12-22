@@ -21,16 +21,19 @@ import uuid
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib", "../code")]
 
 import base_failure_run
-import bash_ast
 import check_output
 import check_scope
 import close_proof
+import coder_gate_commands
 import command_targets
+import editable_installs
 import failed_test_rerun
 import file_lock
 import full_check
+import full_check_base
 import full_check_targeted
 import gate_env
+import lint_commands
 import plan_format
 import process_group
 import script_utils
@@ -49,6 +52,8 @@ SNAPSHOT_REF = "refs/close-commands/snapshot"
 # Linked into a comparison worktree, never copied.
 ENVIRONMENT_FOLDERS = frozenset({".venv", "venv", "node_modules"})
 CACHE_FOLDER = "__pycache__"
+SCRIPT_RUNNERS = frozenset({"npm", "pnpm", "yarn", "bun", "make"})
+LINT_SCRIPT_WORDS = frozenset({"lint", "typecheck", "type-check"})
 
 WAIT_SECONDS = 540
 DEFAULT_COMMAND_TIMEOUT = 3600
@@ -75,9 +80,10 @@ class CloseRun:
         self.log_folder = script_utils.required_git_path(repo, LOG_FOLDER_GIT_PATH)
         self.log_folder.mkdir(parents=True, exist_ok=True)
 
-    def record(self, command, tree, verdict, reason="", log=None):
+    def record(self, command, tree, verdict, reason="", log=None, *, rejudge=False):
         fields = {"verdict": verdict, "reason": reason, "base": self.base, "env_digest": self.env_digest}
         fields["log"] = str(log) if log else ""
+        fields["rejudge"] = rejudge
         close_proof.append_close_row(self.repo, close_proof.RESULT_ROW, command, tree, **fields)
         return close_proof.Status(verdict, reason)
 
@@ -88,9 +94,8 @@ class CloseRun:
         if status.verdict in close_proof.SATISFIED:
             return status
 
-        refusal = _shape_refusal(command)
-        if refusal:
-            return close_proof.Status(close_proof.FAILED, refusal)
+        if close_proof.shape_refusal(command):
+            return status
         kept, _deferred = full_check_targeted.local_targeted_commands(
             self.repo, [command], suites_on_github.DEFAULT_SOURCE
         )
@@ -108,7 +113,7 @@ class CloseRun:
         row = status.row
         if not row or not row.get("log") or not pathlib.Path(row["log"]).is_file():
             return None
-        if status.verdict == close_proof.UNJUDGED:
+        if status.verdict == close_proof.UNJUDGED or row.get("rejudge"):
             return pathlib.Path(row["log"])
         same_environment = row.get("env_digest") == self.env_digest
         if status.verdict == close_proof.FAILED and same_environment:
@@ -128,19 +133,18 @@ class CloseRun:
         )
         changes = step_changes.left_by_step(repo, details)
         if changes.paths:
-            problem = step_changes.put_back(repo, changes, dirty_files)
-            if problem:
-                raise CloseStopError(f"`{command}` changed files that cannot be put back: {problem}")
-            print(f"close run: put back the files the command changed: {', '.join(changes.paths)}")
+            self.undo_changes(command, run_id, changes, dirty_files)
         step_changes.settle_backup(dirty_files)
         if script_utils.head_commit(repo) != head or close_proof.work_tree_id(repo) != tree:
             raise CloseStopError(f"`{command}` changed the checked tree or HEAD")
 
+        if result == full_check_base.NOT_RUN_TIMEOUT:
+            return self.record(command, tree, close_proof.CANNOT_RUN, self.timeout_reason(), log)
         status = full_check_targeted.targeted_exit(result)
         if status == full_check_targeted.NO_RESULT_EXIT:
             raise NoResultError(result)
         if status == 0:
-            return self.record(command, tree, close_proof.PASSED, log=log)
+            return self.record(command, tree, close_proof.PASSED, _edit_warning(changes), log)
         print(tail)
         if status == 2:
             return self.record(command, tree, close_proof.CANNOT_RUN, result, log)
@@ -148,6 +152,20 @@ class CloseRun:
             return self.record(command, tree, close_proof.NOT_COMPARABLE, result, log)
         self.record(command, tree, close_proof.UNJUDGED, result, log)
         return self.judge(command, tree, log)
+
+    def undo_changes(self, command, run_id, changes, dirty_files):
+        """Put back what the command changed. An edit a person made during the run looks like the command's own, so
+        what is undone is kept."""
+        repo = self.repo
+        kept_dir = step_changes.backup_folder(repo) / f"close-{run_id}-undone"
+        uncopied = step_changes.copy_before_put_back(repo, changes.paths, kept_dir)
+        if uncopied:
+            raise CloseStopError(f"`{command}` changed files that cannot be copied: {', '.join(uncopied)}")
+        print(f"close run: what these files held before the put-back is in {kept_dir}")
+        problem = step_changes.put_back(repo, changes, dirty_files)
+        if problem:
+            raise CloseStopError(f"`{command}` changed files that cannot be put back: {problem}")
+        print(f"close run: put back the files the command changed: {', '.join(changes.paths)}")
 
     def judge(self, command, tree, log):
         output = log.read_text(errors="replace")
@@ -158,11 +176,46 @@ class CloseRun:
         except full_check_targeted.BaseRunNoResultError as error:
             raise NoResultError(str(error)) from error
         if judgment and judgment.excused:
-            tests = "; ".join(judgment.entry["tests"])
-            return self.record(command, tree, close_proof.FAILED_AS_BASE, tests, log)
+            verdict, reason = close_proof.FAILED_AS_BASE, "; ".join(judgment.entry["tests"])
+        else:
+            try:
+                verdict, reason = self.compare_failed_tests(command, output)
+            except TimeoutError:
+                reason = f"the comparison with the base: {self.timeout_reason()}"
+                return self.record(command, tree, close_proof.NOT_COMPARABLE, reason, log, rejudge=True)
+            except (OSError, shutil.Error) as error:
+                reason = f"`{command}` could not be compared with the base: {_copy_failure(error)}"
+                return self.record(command, tree, close_proof.NOT_COMPARABLE, reason, log)
 
-        verdict, reason = self.compare_failed_tests(command, output)
+        leak = self.checkout_leak(command) if verdict in close_proof.GREEN else ""
+        if leak:
+            reason = f"`{command}` could not be compared with the base: {leak} imports the checkout's code"
+            return self.record(command, tree, close_proof.NOT_COMPARABLE, reason, log)
         return self.record(command, tree, verdict, reason, log)
+
+    def timeout_reason(self):
+        return f"it did not finish within {self.timeout} s; run again with a longer --timeout"
+
+    def checkout_leak(self, command):
+        """What would make the base run the checkout's code, or "": an absolute PYTHONPATH entry, or an editable
+        install in the linked environment folders or in the environment of a program the command starts."""
+        for entry in self.env.get("PYTHONPATH", "").split(os.pathsep):
+            # A relative entry resolves in the worktree.
+            if os.path.isabs(entry) and pathlib.Path(entry).resolve().is_relative_to(self.repo):
+                return f"the PYTHONPATH entry {entry}"
+        folder = pathlib.Path(coder_gate_commands.command_directory(command, str(self.repo)))
+        environments = [
+            self.repo / entry
+            for entry in [*_ignored_folders(self.repo), *_named_links(self.repo, command)]
+            if pathlib.PurePosixPath(entry).name in ENVIRONMENT_FOLDERS
+        ]
+        for words in check_scope.step_words_after_wrappers(command):
+            program = words[0] if words else ""
+            found = str(folder / program) if "/" in program else shutil.which(program, path=self.env.get("PATH"))
+            if found:
+                # Not resolved: a virtual environment's python is a link to the system one.
+                environments.append(pathlib.Path(found).parent.parent)
+        return editable_installs.checkout_import(self.repo, environments)
 
     def compare_failed_tests(self, command, output):
         """(verdict, reason) after running only the failed tests on the final tree and on the base, side by side."""
@@ -200,6 +253,8 @@ class CloseRun:
             worktree, command, str(log), self.timeout, env=self.env, base=self.base, targeted=True
         )
         status = full_check_targeted.targeted_exit(result)
+        if result == full_check_base.NOT_RUN_TIMEOUT:
+            raise TimeoutError(result)
         if status == full_check_targeted.NO_RESULT_EXIT:
             raise NoResultError(result)
         if status == 0:
@@ -209,13 +264,38 @@ class CloseRun:
         return check_output.failure_blocks(self.repo, output, left_out)
 
 
-def _shape_refusal(command):
-    parsed = bash_ast.read_command(command)
-    if not parsed.readable or any(statement.operator not in {"", "&&"} for statement in parsed.statements):
-        return "its steps must propagate failure with &&"
-    if len(check_scope.test_steps(command)) > 1:
-        return "list each test command separately"
-    return ""
+def _edit_warning(changes):
+    if not changes.changed:
+        return ""
+    changed = ", ".join(sorted(changes.changed))
+    return f"may include an edit made during the run; it left these changed: {changed}"
+
+
+def _is_lint_or_type_check(command):
+    if lint_commands.covers_python_lint(command):
+        return True
+    steps = [words for words in check_scope.step_words_after_wrappers(command) if words and words[0] != "cd"]
+    return bool(steps) and all(_is_lint_step(words) for words in steps)
+
+
+def _is_lint_step(words):
+    words = check_scope.launched_runner(words)
+    if "-m" in words:
+        words = words[words.index("-m") + 1 :]
+    if not words:
+        return False
+    words = [pathlib.PurePath(words[0]).name, *words[1:]]
+    if suites_on_github.words_after_start(words, suites_on_github.LINT_PROGRAMS) is not None:
+        return True
+    script = words[2:3] if words[1:2] == ["run"] else words[1:2]
+    return words[0] in SCRIPT_RUNNERS and bool(script) and script[0] in LINT_SCRIPT_WORDS
+
+
+def _copy_failure(error):
+    """The paths a failed copy names; shutil.Error carries (source, target, why) for each."""
+    if isinstance(error, shutil.Error):
+        return "; ".join(f"{source}: {why}" for source, _target, why in error.args[0][:3])
+    return str(error)
 
 
 def _listed_paths(repo, *arguments):
@@ -275,6 +355,12 @@ def _comparison_worktrees(repo, base, command, folders):
         script_utils.run_git(repo, "update-ref", "-d", SNAPSHOT_REF)
 
 
+def _print_uncounted(commands):
+    for command in dict.fromkeys(commands):
+        if not _is_lint_or_type_check(command):
+            print(f"not counted as a test command, not run here: `{command}`")
+
+
 def run_owed_commands(repo, plan, base, timeout):
     """The worker's run of every owed command."""
     commands = close_proof.plan_commands(repo, plan)
@@ -284,8 +370,9 @@ def run_owed_commands(repo, plan, base, timeout):
         print(f"owed: `{command}`")
     for command in commands.moved:
         print(f"not owed, its phase moved: `{command}`")
-    for item in commands.ci_verified:
-        print(f"not owed, CI-verified: {item}")
+    for item in commands.not_owed:
+        print(f"not owed, {item}")
+    _print_uncounted(commands.uncounted)
     for line in commands.blocked:
         print(f"close run: {line}")
 

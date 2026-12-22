@@ -10,6 +10,7 @@ import pathlib
 import time
 from typing import NamedTuple
 
+import bash_ast
 import check_scope
 import ci_run
 import coder_gate_commands
@@ -43,13 +44,15 @@ ANSWER_ROW = "answer"
 
 
 class PlanCommands(NamedTuple):
-    """`owed` commands must have a result. `moved` commands and `ci_verified` items are named as not owed. `blocked`
-    holds one line per item whose command cannot be read or whose named test file is gone."""
+    """`owed` commands must have a result. `moved` commands and `not_owed` items (`<tag>: <item>`, run by CI, an agent
+    or a person) are named as not owed. `blocked` holds one line per item whose command cannot be read, that holds
+    more than one test command, or whose named test file is gone. `uncounted` holds the commands not read as tests."""
 
     owed: list
     moved: list
-    ci_verified: list
+    not_owed: list
     blocked: list
+    uncounted: list
 
 
 class Status(NamedTuple):
@@ -84,23 +87,27 @@ def _item_rows(lines, plan_name):
 
 def plan_commands(repo, plan):
     """The PlanCommands of the plan file `plan`, or an empty one for no plan."""
-    found = PlanCommands([], [], [], [])
+    found = PlanCommands([], [], [], [], [])
     if plan is None:
         return found
 
     text = pathlib.Path(plan).read_text()
     moved_ids = {entry["number"] for entry in plan_format.moved_phases(text, str(plan))}
     for phase_id, closing, line in _item_rows(text.splitlines(), str(plan)):
-        if plan_format.deferred_verification_tag(line) == "CI-verified":
-            found.ci_verified.append(plan_format.automated_item_text(line))
+        spans = script_utils.backticked_spans(line)
+        tests = [span for span in spans if is_owed(span, repo)]
+        _name_tagged(found, line, tests)
         if plan_format.runs_no_command(line):
             continue
         command, problem = plan_format.verification_item(line, repo)
         if command is None:
-            if _must_be_readable(line, closing):
+            if _must_be_readable(spans, closing):
                 found.blocked.append(f"cannot read the command of `{line.strip()}`: {problem}")
             continue
+        if any(span != command for span in tests):
+            found.blocked.append(f"write one test command per item: `{line.strip()}`")
         if not is_owed(command, repo):
+            found.uncounted.append(command)
             continue
         if phase_id in moved_ids:
             found.moved.append(command)
@@ -109,10 +116,29 @@ def plan_commands(repo, plan):
     return found
 
 
-def _must_be_readable(line, closing):
-    # A closing phase also lists checks in prose; only one that names a test command must be readable.
-    spans = script_utils.backticked_spans(line)
-    return not closing or any(check_scope.runs_tests(span) for span in spans)
+def _name_tagged(found, line, tests):
+    """Name an item someone else runs: every CI-verified one, and the others when they hold a test command."""
+    tag = plan_format.deferred_verification_tag(line)
+    if tag == "CI-verified" or (tag and tests):
+        found.not_owed.append(f"{tag}: {plan_format.automated_item_text(line)}")
+
+
+def _must_be_readable(spans, closing):
+    """Whether an item with no readable command could hide a test. A lint or type check cannot, and a closing phase
+    also lists checks in prose."""
+    if any(check_scope.runs_tests(span) for span in spans):
+        return True
+    return not closing and not any(check_scope.is_check(span) for span in spans)
+
+
+def shape_refusal(command):
+    """Why the close cannot run `command` as written, or ""."""
+    parsed = bash_ast.read_command(command)
+    if not parsed.readable or any(statement.operator not in {"", "&&"} for statement in parsed.statements):
+        return "its steps must propagate failure with &&"
+    if len(check_scope.test_steps(command)) > 1:
+        return "list each test command separately"
+    return ""
 
 
 def _add_owed(found, command, repo):
@@ -202,6 +228,9 @@ def command_status(repo, plan, command, tree):
         return Status(PASSED, proof, result)
     if result:
         return Status(result["verdict"], result.get("reason", ""), result)
+    refusal = shape_refusal(command)
+    if refusal:
+        return Status(FAILED, f"{refusal}; edit the plan item")
     return Status(MISSING)
 
 

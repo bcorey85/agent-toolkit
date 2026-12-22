@@ -117,14 +117,29 @@ def close_run_problem(repo, plan, no_plan):
     if root is None:
         return ""
     root = pathlib.Path(root).resolve()
-    args = types.SimpleNamespace(plan=plan, task_dir=None, no_task=no_plan)
     if plan:
-        args.task_dir = str((root / plan).parent)
+        if not (root / plan).is_file():
+            return f"no plan file at {root / plan}"
+        return close_proof.problem(root, root / plan)
     try:
-        sources = close_state.close_sources(root, args)
+        found = resolved_plan(root, no_plan)
     except (close_state.CloseError, OSError, ValueError) as error:
-        return f"the branch's plan cannot be resolved: {error}"
-    return close_proof.problem(root, sources["plan"])
+        return f"the branch's plan cannot be resolved: {error}; pass --plan <path> or --no-plan"
+    if found and no_plan:
+        return f"--no-plan, but the branch has the plan {found}; pass --plan <path>"
+    return close_proof.problem(root, found)
+
+
+def resolved_plan(root, no_plan):
+    """The plan close_state.py resolves for the branch, or None. With `no_plan`, unrelated plans are not an error."""
+    args = types.SimpleNamespace(plan=None, task_dir=None, no_task=False)
+    try:
+        return close_state.close_sources(root, args)["plan"]
+    except close_state.CloseError:
+        if not no_plan:
+            raise
+    args.no_task = True
+    return close_state.close_sources(root, args)["plan"]
 
 
 def record_credit(repo, base_ref, reason, by, criteria_run=False, review=None, plan=None, no_plan=False):

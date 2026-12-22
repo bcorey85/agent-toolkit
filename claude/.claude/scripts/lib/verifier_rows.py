@@ -126,8 +126,8 @@ FOLDER_MODES = ("dir", PLAN_ONLY_MODE)
 HASH_ISSUE_REF = re.compile(r"^#(\d+)$")
 GITHUB_REMOTE = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?$")
 VERIFIER_RUN_RULES = (
-    "Run no test command the plan lists: the close run did, and `criteria_dry_run.py --scoped-only` prints its "
-    "verdict to cite. Run the plan's other Automated Verification commands as written. Beyond those, run only the "
+    "Run no test command that `criteria_dry_run.py --scoped-only` gives a `CLOSE_RUN_` line: the close run did; cite "
+    "that verdict. Run the plan's other Automated Verification commands as written. Beyond those, run only the "
     "file of a covering test that the plan's commands do not run. Run no other test and no suite sweep of your own.",
     "Outside the plan's own commands, never run a test or command that snapshots, edits, creates or deletes files "
     "outside this checkout (the home config folders, sibling repos). A tool reading its own config (git, npm) is "

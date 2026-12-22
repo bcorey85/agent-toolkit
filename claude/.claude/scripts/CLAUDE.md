@@ -28,6 +28,7 @@ Before you add a parser, rule, status, store or classifier, run `rg` for the fac
 - The selectors that run a command's failed tests again (`failed_tests`; Django, `-m unittest` with labels, pytest): `lib/failed_test_rerun.py`.
 - When two runs had the same environment (`env_digest`, `env_hashes`, `uses_excluded_variable`) and how long a gate result counts (`MAX_GATE_AGE_SECONDS`): `lib/gate_env.py`.
 - Which plan test commands the close owes (`plan_commands`, `is_owed`), the stored result of each (`full-check/close-commands.jsonl`) and whether it counts on a tree (`command_status`, `problem`): `lib/close_proof.py`. Running them, comparing a failure with the base and recording a person's answer: `review/close_commands.py` (`run`, `problem`, `answer`). `review/loop_credit.py` (branch-exit), `lib/close_state.py` `prepare-cleanup` and `tools/criteria_dry_run.py --scoped-only` read the results.
+- Whether a Python environment imports a checkout's code through a `.pth` or editable install (`checkout_import`): `lib/editable_installs.py`.
 - Hand-back rows (open-child and taskstop deny records; `record`, `was_recorded`, `session_rows`): `review/handback_store.py`.
 - A PLAN-IMPACT block or `plan_impact` object (keys, values, the fixed form, the `check` command, the JSON-schema fragment): `lib/plan_impact.py` (`read`, `record_from_fields`, `PlanImpact`). Never read the block with another regex.
 - Untracked files read as text lines or marked symlink, not a file or binary: `lib/untracked_listing.py`.

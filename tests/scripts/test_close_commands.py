@@ -174,6 +174,41 @@ class CloseCommandsTest(unittest.TestCase):
         self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
         self.assertEqual((self.repo / "gone.txt").read_text(), "tracked")
         self.assertEqual((self.repo / "edited.txt").read_text(), "uncommitted edit")
+        self.assertIn("may include an edit", ran.stdout)
+        # A person's edit made during the run looks the same, so what was undone is kept.
+        undone = list((self.repo / ".git/full-check/edit-backup").glob("*-undone/**/edited.txt"))
+        self.assertEqual([copy.read_text() for copy in undone], ["by the test"])
+
+    def test_a_failure_is_not_matched_to_a_base_that_imports_the_checkout(self):
+        body = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_broken(self):\n        self.fail()\n"
+        self.commit({".gitignore": ".venv/\n", "test_app.py": body})
+        self.start_branch()
+        self.commit({PLAN: self.plan("python3 -m unittest test_app")})
+        site_packages = self.repo / ".venv/lib/python3/site-packages"
+        site_packages.mkdir(parents=True)
+        (site_packages / "__editable__.app.pth").write_text(f"{self.repo}\n")
+
+        ran = self.close_run()
+
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+        self.assertIn("not comparable", ran.stdout)
+
+        (site_packages / "__editable__.app.pth").unlink()
+        self.env["PYTHONPATH"] = str(self.repo)
+        self.commit({"app.py": "x = 1\n"})
+        self.assertIn("PYTHONPATH entry", self.close_run().stdout)
+
+    def test_a_second_test_command_in_one_item_is_not_dropped(self):
+        self.commit({"test_app.py": PASSING, "test_more.py": PASSING})
+        self.start_branch()
+        two = self.plan("python3 -m unittest test_app").rstrip() + " and `python3 -m unittest test_more`\n"
+        self.commit({PLAN: two + "- [ ] **Built**: it verifies — `python3 -m this`\n"})
+
+        ran = self.close_run()
+
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+        self.assertIn("test_more", ran.stdout)
+        self.assertIn("not run here: `python3 -m this`", ran.stdout)
 
 
 if __name__ == "__main__":
