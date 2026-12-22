@@ -179,13 +179,15 @@ class CloseRun:
         print(f"close run: running `{command}`", flush=True)
         before = worktree_snapshot.take(repo)
         groups = []
+        # Unbuffered, so migration output cannot glue onto a test's line. The stored digest stays that of self.env.
+        env = {**self.env, "PYTHONUNBUFFERED": "1"} if command in self.shared_runs.values() else self.env
         try:
             result, tail, details = full_check.run(
                 repo,
                 self.executed(command),
                 str(log),
                 self.timeout,
-                env=self.env,
+                env=env,
                 base=self.base,
                 targeted=True,
                 on_start=groups.append,

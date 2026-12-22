@@ -246,7 +246,8 @@ class CloseCommandsTest(unittest.TestCase):
             "import pathlib\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_code(self):\n"
             "        self.assertEqual(pathlib.Path('code.txt').read_text(), '0')\n"
         )
-        self.commit({**files, "code.txt": "0"})
+        # A test only the no-label command names, so the shared run shows what that command loads itself.
+        self.commit({**files, "code.txt": "0", "test_top.py": PASSING})
         self.start_branch()
         item = f"- [ ] **Test-verified**: it passes — `{wide}`\n"
         self.commit({PLAN: self.plan(narrow) + item})
@@ -290,6 +291,19 @@ class CloseCommandsTest(unittest.TestCase):
         self.assertEqual(answered.returncode, 0, answered.stdout + answered.stderr)
         problem = self.run_script(SCRIPT, "problem", str(self.repo), "--plan", PLAN)
         self.assertEqual(problem.returncode, 0, problem.stdout)
+
+    def test_a_wide_label_gets_no_credit_for_tests_a_narrower_label_loaded(self):
+        _runs, files = self.django_project("stock")
+        self.commit(files)
+        self.start_branch()
+        # No __init__.py in stock/tests, so discovery of `stock` never reaches the module.
+        two_tests = PASSING + "\n    def test_more(self):\n        pass\n"
+        item = "- [ ] **Test-verified**: it passes — `python3 manage.py test stock.tests.test_new`\n"
+        self.commit({"stock/tests/test_new.py": two_tests, PLAN: self.plan("python3 manage.py test stock") + item})
+
+        ran = self.close_run()
+
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
 
     def test_a_label_for_an_absent_class_is_not_proven_by_a_wider_command(self):
         _runs, files = self.django_project("stock")

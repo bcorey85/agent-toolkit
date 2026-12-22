@@ -236,13 +236,24 @@ def with_django_labels(command, repo, labels):
     return _spliced(step.text, spans, shlex.join(labels))
 
 
+def django_verbosity(options):
+    """The verbosity the options of `manage.py test` set, or None."""
+    for index, word in enumerate(options):
+        if word in ("-v", "--verbosity"):
+            return "".join(options[index + 1 : index + 2])
+        if word.startswith("--verbosity="):
+            return word.partition("=")[2]
+        if word.startswith("-v"):
+            return word[2:]
+    return None
+
+
 def with_django_verbosity(command, repo):
     """The `manage.py test` command made to name each test it runs, or as it is when it sets a verbosity."""
     step = _runner_step(command, repo)
     if step is None or step.mode != "django":
         return command
-    options = step.words[step.arg_start :]
-    if any(word.startswith(("-v", "--verbosity")) for word in options):
+    if django_verbosity(step.words[step.arg_start :]) is not None:
         return command
 
     statement = step.statement
