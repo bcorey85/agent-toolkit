@@ -242,14 +242,13 @@ class MergeGateChecksTest(MergeGateFixture):
     def test_a_lane_is_refused_for_the_scenario_it_strands_and_not_for_one_stranded_at_the_base(self):
         # TC01 is stranded in every tree; TC02 only in a tree that holds the lane's new skill.
         self.lane_with_skill_edit(
-            "import pathlib, sys\n"
+            "import json, pathlib, sys\n"
+            "assert '--json' in sys.argv\n"
             "toolkit = pathlib.Path(sys.argv[-1])\n"
-            "stranded = ['TC01']\n"
+            "stranded = [{'id': 'TC01', 'reason': f'{toolkit} lost the rule text'}]\n"
             "if (toolkit / 'claude/.claude/skills/x/SKILL.md').exists():\n"
-            "    stranded.append('TC02')\n"
-            "for scenario in stranded:\n"
-            "    print(f'{scenario}: {toolkit} lost the rule text')\n"
-            "print(f'{len(stranded)} scenario(s) lost their root or rule text; retire or re-point them')\n"
+            "    stranded.append({'id': 'TC02', 'reason': f'{toolkit} lost the rule text'})\n"
+            "print(json.dumps(stranded))\n"
             "sys.exit(1)\n"
         )
         before = self.origin_master()
@@ -261,6 +260,15 @@ class MergeGateChecksTest(MergeGateFixture):
 
     def test_a_crashing_rule_text_check_refuses(self):
         self.lane_with_skill_edit("raise RuntimeError('boom')\n")
+        before = self.origin_master()
+        finished = self.run_gate()
+        self.assert_nothing_landed(finished, 1, before)
+        self.assert_failed_check(finished, "rule-texts")
+
+    def test_rule_meter_without_json_flag_refuses(self):
+        self.lane_with_skill_edit(
+            "import sys\nprint('error: unrecognized arguments: --json', file=sys.stderr)\nsys.exit(2)\n"
+        )
         before = self.origin_master()
         finished = self.run_gate()
         self.assert_nothing_landed(finished, 1, before)

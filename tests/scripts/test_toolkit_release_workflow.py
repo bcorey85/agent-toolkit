@@ -70,6 +70,21 @@ class ToolkitReleaseWorkflowTest(unittest.TestCase):
         expected_body = "Level: minor\n\n### Removed\n\n- Remove a thing\n\n### Fixed\n\n- Fix a thing\n"
         self.assertEqual(create["body"], expected_body)
 
+    def test_base_list_longer_than_one_argument_is_released(self):
+        linux_argument_limit = 128 * 1024
+        names = [f"2026-01-02-{number:04}-{'x' * 200}.md" for number in range(700)]
+        self.assertGreater(len(json.dumps(names)), linux_argument_limit)
+        for name in names:
+            self.write_note(name, "added", "Already released")
+        self.tags["v1.2.3"]["rev"] = self.commit("many notes")
+
+        self.write_note("2026-02-01-fixed.md", "fixed", "Fix a thing")
+        tip, result = self.release("auto")
+        self.assertEqual(result.returncode, 0, result.output)
+        self.assertEqual(self.posts(result), [{"kind": "post_ref", "ref": "refs/tags/v1.2.4", "sha": tip}])
+        [create] = self.creates(result)
+        self.assertEqual(create["body"], "Level: patch\n\n### Fixed\n\n- Fix a thing\n")
+
     def test_breaking_change_file_gives_major(self):
         self.write_note("2026-02-01-removed.md", "removed", "Remove a skill", breaking=True)
         self.write_note("2026-02-02-fixed.md", "fixed", "Fix a thing")
