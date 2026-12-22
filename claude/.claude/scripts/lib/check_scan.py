@@ -2,7 +2,7 @@
 (command_check_scope). The line is walked through `cd` steps, package folder flags, docker calls and make recipes. A
 make target or a docker exec or run call is judged by the commands it runs (make is read from the Makefile text; a
 NAME=value argument, a missing Makefile or a missing target makes the scope "unresolved", which the coder gate
-refuses; make -n, -q, -t or -h runs no recipe line except one marked `+` or one that names `$(MAKE)`, which is not
+lets through; make -n, -q, -t or -h runs no recipe line except one marked `+` or one that names `$(MAKE)`, which is not
 judged). Runner wrappers (poetry, pdm, pipenv or uv run, env, timeout and the like) are peeled first, so the command
 they run is the one judged."""
 
@@ -199,8 +199,8 @@ def scanned_command(command, cwd, *, judge=None):
 
 def command_check_scope(command, cwd):
     # "whole" when the command runs a whole test suite, lint or build, "targeted" when it runs one on named files,
-    # "unresolved" when what it runs cannot be read from the text (the coder gate refuses it), else "none". A make
-    # target or docker exec is judged by the commands it runs.
+    # "unresolved" when what it runs cannot be read from the text, else "none". A make target or docker exec is judged
+    # by the commands it runs.
     return scanned_command(command, cwd).scope
 
 

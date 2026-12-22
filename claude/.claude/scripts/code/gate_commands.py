@@ -326,7 +326,6 @@ def targets_by_crate(repo_dir, paths):
 
 
 def cargo_commands(repo_dir, paths, derives_tests):
-    # Run Clippy and tests together for each crate.
     commands = []
     for crate, tests in targets_by_crate(repo_dir, paths).items():
         crate_rel = script_utils.directory_relative_to(repo_dir, crate)
