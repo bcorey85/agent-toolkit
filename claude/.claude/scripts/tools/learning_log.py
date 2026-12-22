@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""learning_log.py: private conceptual learning log with weekly digest and SM-2 spaced repetition.
+"""learning_log.py: private conceptual learning log with weekly digest and spaced-repetition scheduling.
 
 Stores entries in ${XDG_DATA_HOME:-$HOME/.local/share}/cc-learning/log.jsonl (override via CC_LEARNING_LOG).
 Schema omits repo/file/line/branch fields by design so work-machine logs hold concepts only.
@@ -277,7 +277,7 @@ def _learning_log_parser():
     p_due.add_argument("--today", type=parse_iso_date, default=None)
     p_due.set_defaults(func=cmd_due)
 
-    p_grade = sub.add_parser("grade", help="apply an SM-2 rating (1-4) to a card by id")
+    p_grade = sub.add_parser("grade", help="apply a spaced-repetition rating (1-4) to a card by id")
     p_grade.add_argument("id")
     p_grade.add_argument("rating", type=int, choices=VALID_RATINGS)
     p_grade.add_argument("--today", type=parse_iso_date, default=None)
