@@ -359,7 +359,9 @@ class SeedAndEscapeTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         newest = self.newest_violations()
         self.assertEqual((newest[by_user]["outcome"], newest[by_session]["outcome"]), ("declined", "open"))
-        self.assertIn(by_session, " ".join(json.loads(done.stdout)["notes"]))
+        report = json.loads(done.stdout)
+        notes = " ".join(report["notes"])
+        self.assertIn(by_session, notes)
 
     def test_an_outcome_that_cannot_be_appended_is_noted_and_escape_still_completes(self):
         self.telemetry = "0"
@@ -372,7 +374,8 @@ class SeedAndEscapeTest(unittest.TestCase):
         done = self.escape()
 
         self.assertEqual(done.returncode, 0, done.stderr)
-        notes = " ".join(json.loads(done.stdout)["notes"])
+        report = json.loads(done.stdout)
+        notes = " ".join(report["notes"])
         self.assertIn(violation_id, notes)
         self.assertEqual(self.newest_violations()[violation_id]["outcome"], "open")
 

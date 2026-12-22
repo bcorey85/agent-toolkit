@@ -64,7 +64,8 @@ def aikido_target(spec):
     comment_id = comment_id.strip()
     if not separator or not path or not line.strip().isdigit() or not comment_id.isdigit():
         raise argparse.ArgumentTypeError(f"--aikido {spec!r} is not <path>:<line>=<numeric comment id>")
-    return {"path": script_utils.normalize_path(path), "line": int(line), "comment_id": comment_id}
+    path = path.strip().strip("`'\"").removeprefix("./")
+    return {"path": path, "line": int(line), "comment_id": comment_id}
 
 
 def read_pr_comments(path):
@@ -236,18 +237,21 @@ def command_escape(args):
 
 
 def aikido_reply(state, target):
-    """The reply text for one Aikido comment: fixed, ignored with the skip or ruling reason, or not fixed."""
-    end_reason = state["reason"]
-    for item in state["findings"]:
-        if (script_utils.normalize_path(item["file"]), item["line"]) != (target["path"], target["line"]):
-            continue
-        if item["status"] == loop_end.FIXED:
-            return f"Fixed — {script_utils.one_line(item['title'], 160)}"
-        if item["status"] in (loop_end.REJECTED, loop_end.SKIPPED):
-            reason = item.get("reason") or f"{item['status']} in review"
-            return f"@AikidoSec ignore: {script_utils.one_line(reason, 200)}"
-        return f"Not fixed in this pass: {end_reason} — {script_utils.one_line(item['title'], 160)}"
-    return f"Not fixed in this pass: {end_reason} — no matching finding"
+    """The reply text for one Aikido comment: fixed, ignored with the skip or ruling reason, not fixed, or mixed."""
+    not_fixed = f"Not fixed in this pass: {state['reason']}"
+    findings = state["findings"]
+    if not loop_end.findings_at(findings, target["path"], target["line"]):
+        return f"{not_fixed} — no matching finding"
+
+    item = loop_end.result_at(findings, target["path"], target["line"])
+    if item is None:
+        return "Mixed result: the findings on this line ended differently; see the review result"
+    if item["status"] == loop_end.FIXED:
+        return f"Fixed — {script_utils.one_line(item['title'], 160)}"
+    if item["status"] in (loop_end.REJECTED, loop_end.SKIPPED):
+        reason = item.get("reason") or f"{item['status']} in review"
+        return f"@AikidoSec ignore: {script_utils.one_line(reason, 200)}"
+    return f"{not_fixed} — {script_utils.one_line(item['title'], 160)}"
 
 
 def pr_number_arg(value):

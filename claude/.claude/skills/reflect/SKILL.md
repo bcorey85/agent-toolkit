@@ -54,4 +54,6 @@ The rows go through `python3 ~/.claude/scripts/telemetry/reflect_rows.py <verb>`
    - what goes wrong for the reader
    - the smallest change that fixes it
 
-   After the findings, list the sections you skipped and why. If nothing survives step 4, say the branch has no violations. Never pad the report to have something to show. End by offering to hand the findings to `/review findings=`, keeping each id in the args; never edit code yourself. When the user turns a violation down, run `outcome --id <id> declined`.
+   After the findings, list the sections you skipped and why. If nothing survives step 4, say the branch has no violations. Never pad the report to have something to show. End by offering to hand the findings to `/review findings=`, keeping each id in the args; never edit code yourself. When the user turns a violation down, run `outcome --id <id> declined`. It also sends the pattern to the sightings ledger, so never run `gh_queue.py sighting` for it yourself.
+
+   When the user names a violation you missed, record it with `catch`, which reads the step 5 JSON without `finding_id`. Never use `log` for it: `log` adds a run and credits the find to `/reflect`.
