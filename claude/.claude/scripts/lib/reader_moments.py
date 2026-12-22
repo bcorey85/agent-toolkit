@@ -1,7 +1,7 @@
 """reader_moments.py: the moments file of one hillclimb read run, `<run folder>/moments.jsonl`. Owner of the file and
 its only writer; every other module reads it through `load_moments`. It is the one state file of a run that holds
-transcript text (the moments' quotes, and the call targets in mechanical lines). Standard library, `read_run_store`
-and `script_utils`."""
+transcript text (the moments' quotes, and the call targets in mechanical lines). Standard library, `page_groups`,
+`read_run_store`, `run_rendering` and `script_utils`."""
 
 import collections
 import os

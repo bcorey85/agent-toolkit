@@ -3,8 +3,9 @@ at a time. A transcript prints only the rows near its anchors (`transcript_ancho
 or None)` and drops the rendering before it makes the next one; each consumer deletes its own name for it. A rendering
 of None means the item's file or text is gone. A transcript last written before the run's window is not opened: it
 renders as an empty text. Only new stored items depend on which files the transcripts name; existing items keep
-their place even when later named. Standard library, `number_runs`, `page_groups`, `page_text`,
-`read_run_store`, `run_transcripts`, `transcript_anchors` and `transcript_pages`."""
+their place even when later named. Standard library, `agy_transcripts`, `number_runs`, `page_groups`, `page_text`,
+`read_run_store`, `reader_compaction`, `run_transcripts`, `session_registry`, `transcript_anchors` and
+`transcript_pages`."""
 
 import collections
 import pathlib
