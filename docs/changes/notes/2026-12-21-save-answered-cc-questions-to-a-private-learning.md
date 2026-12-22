@@ -6,10 +6,11 @@ description: "Answered /cc questions are distilled into language/framework conce
 generated: {"by": "antigravity/gemini-4-neon", "at": "2026-12-21T21:58:37-06:00"}
 seq: 10
 origin: "user"
-kind: "user-rule"
+kind: "procedure-rule"
 components: ["skill/cc"]
-evidence: ["user request", "tests"]
+evidence: ["user request", "procedure run", "tests"]
 watches: []
+proof: ["2026-12-21 CLI smoke on learning_log.py: add wrote id=18e79254 with no project fields, digest printed the python/typing group with Logged: 1 | Due for review: 1, and due listed 18e79254 due 2026-12-21; tests/scripts/test_learning_log.py (4 tests) passed."]
 asked: "2026-12-20: the user asked to keep answered /cc questions in a private concept-only learning log with a weekly digest and spaced-repetition scheduling, with scope ruled 2026-12-21"
 unmeasured: "Private local learning log and CLI with no work-log metric"
 queue: "880"
