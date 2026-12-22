@@ -369,9 +369,11 @@ class MergeGateRevertTest(unittest.TestCase):
         self.assertEqual(self.origin_master(), later)
 
     def watch_failing_twice(self, jobs):
+        first_attempt = run_entry(1, FAILED)
+        second_attempt = run_entry(1, FAILED, attempt=2)
         self.gh.set_state(
-            list=[listing(run_entry(1, FAILED))],
-            after_rerun=[listing(run_entry(1, FAILED, attempt=2))],
+            list=[listing(first_attempt)],
+            after_rerun=[listing(second_attempt)],
             jobs=jobs,
         )
         with unittest.mock.patch.object(merge_gate_revert.github_run, "POLL_SECONDS", 0):

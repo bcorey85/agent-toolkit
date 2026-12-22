@@ -209,7 +209,7 @@ def _await_merged_run(main, repo, workflow, commit, filters, timeouts, clock):
         if runs and runs[0].status == github_run.COMPLETED:
             if runs[0].conclusion == github_run.SUCCESS:
                 return "green", ""
-            if runs[0].conclusion != "failure":
+            if runs[0].conclusion != github_run.FAILURE:
                 return "inconclusive", f"master CI watch inconclusive ({runs[0].conclusion})"
             if rerun is None:
                 rerun = runs[0]

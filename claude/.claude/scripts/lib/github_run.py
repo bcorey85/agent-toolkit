@@ -41,7 +41,7 @@ CANCELLED = "cancelled"
 # The first step of the summary job of script-tests.yml. It exits before the job's own later check runs.
 SUMMARY_GATE_STEP = "Fail unless every part and the macOS job succeeded"
 # A finished run with one of these conclusions says nothing about the branch.
-NO_VERDICT_CONCLUSIONS = ("cancelled", "neutral", "stale")
+NO_VERDICT_CONCLUSIONS = (CANCELLED, "neutral", "stale")
 RUN_LIMIT = 20
 RUN_FIELDS = "databaseId,headSha,event,status,conclusion,url,attempt"
 GH_RETRY_SECONDS = (15, 30, 60)
@@ -198,10 +198,6 @@ def dispatch_run(lane, repo, workflow, branch):
         )
 
 
-def got_no_machine(job):
-    return job["status"] == COMPLETED and job["conclusion"] == CANCELLED and job["steps"] == []
-
-
 def failed_only_on_other_jobs(job):
     """True for a summary job whose one step that did not pass is the one that reads the other jobs' results."""
     if job["status"] != COMPLETED or job["conclusion"] != FAILURE:
@@ -221,7 +217,8 @@ def jobs_without_machine(lane, repo, run):
         jobs = json.loads(viewed.stdout)["jobs"]
         unstarted = []
         for job in jobs:
-            if got_no_machine(job):
+            no_machine = job["status"] == COMPLETED and job["conclusion"] == CANCELLED and job["steps"] == []
+            if no_machine:
                 unstarted.append(job["name"])
                 continue
             if job["status"] == COMPLETED and job["conclusion"] == SUCCESS:
