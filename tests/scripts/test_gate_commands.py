@@ -35,6 +35,12 @@ def django_phase(verification=""):
     return phase
 
 
+def derive(repo, phase):
+    paths = gate_commands.plan_format.named_paths(phase, repo)
+    listed = gate_commands.plan_format.verification_commands(phase, repo)
+    return gate_commands.derive_gate_commands_for(repo, paths, listed)
+
+
 class GateCommandsTestCase(unittest.TestCase):
     def new_repo(self, repo_files):
         folder = tempfile.TemporaryDirectory()
@@ -56,7 +62,7 @@ class PythonCommandsTest(GateCommandsTestCase):
                 "- [ ] **Tests**: models pass - `DJANGO_SETTINGS_MODULE=app.test poetry run pytest tests/`\n",
                 [
                     "DJANGO_SETTINGS_MODULE=app.test poetry run ruff check --force-exclude {files:.py}",
-                    "DJANGO_SETTINGS_MODULE=app.test poetry run pytest tests/",
+                    "DJANGO_SETTINGS_MODULE=app.test poetry run pytest tests/test_models.py",
                 ],
             ),
             (
@@ -99,7 +105,7 @@ class PythonCommandsTest(GateCommandsTestCase):
                 {"pyproject.toml": RUFF_CONFIG, "uv.lock": ""},
                 "**File**: `app/models.py`\n\n#### Automated Verification:\n\n"
                 "- [ ] **Tests**: models pass - `cd api && poetry run pytest tests/`\n",
-                ["uv run ruff check --force-exclude {files:.py}", "cd api && poetry run pytest tests/"],
+                ["uv run ruff check --force-exclude {files:.py}", "uv run pytest {tests:.py}"],
             ),
             (
                 "a manage.py in the subfolder above the phase files runs manage.py test from there",
@@ -115,7 +121,7 @@ class PythonCommandsTest(GateCommandsTestCase):
                 {"pyproject.toml": RUFF_CONFIG},
                 "**File**: `tests/test_models.py`\n\n#### Automated Verification:\n\n"
                 "- [ ] **Tests**: models pass - `python -m pytest tests/`\n",
-                ["ruff check --force-exclude {files:.py}", "python -m pytest tests/"],
+                ["ruff check --force-exclude {files:.py}", "python -m pytest tests/test_models.py"],
             ),
         ]
 
@@ -125,7 +131,7 @@ class PythonCommandsTest(GateCommandsTestCase):
                 if label.startswith("a manage.py in the subfolder"):
                     (repo / "backend/package.json").write_text('{"scripts": {"typecheck": "tsc"}}')
 
-                self.assertEqual(expected, gate_commands.derive_gate_commands(repo, phase))
+                self.assertEqual(expected, derive(repo, phase))
 
     def test_a_django_repo_with_pytest_django_settings_keeps_pytest(self):
         settings_files = {
@@ -137,7 +143,7 @@ class PythonCommandsTest(GateCommandsTestCase):
             with self.subTest(name=name):
                 repo = self.new_repo({"manage.py": "", "pyproject.toml": "", name: text})
 
-                commands = gate_commands.derive_gate_commands(repo, django_phase())
+                commands = derive(repo, django_phase())
 
                 self.assertEqual(["python3 -m pytest app/tests/test_models.py"], commands)
 
@@ -149,18 +155,7 @@ class PythonCommandsTest(GateCommandsTestCase):
             "**File**: `pkg/src/a.test.ts`\n\n#### Automated Verification:\n\n- [ ] **Tests**: all pass - `npm test`\n"
         )
 
-        self.assertEqual(["pnpm -C pkg exec vitest run src/a.test.ts"], gate_commands.derive_gate_commands(repo, phase))
-
-    def test_a_listed_make_target_replaces_the_derived_vitest_command(self):
-        repo = self.new_repo({"pkg/package.json": '{"devDependencies": {"vitest": "1"}}', "pkg/src/.keep": ""})
-        phase = (
-            "**File**: `pkg/src/a.consistency.test.ts`\n\n#### Automated Verification:\n\n"
-            '- [ ] **Tests**: consistency - `make test-consistency ARGS="src/a.consistency.test.ts"`\n'
-        )
-
-        self.assertEqual(
-            ['make test-consistency ARGS="src/a.consistency.test.ts"'], gate_commands.derive_gate_commands(repo, phase)
-        )
+        self.assertEqual(["pnpm -C pkg exec vitest run src/a.test.ts"], derive(repo, phase))
 
 
 ROOT_AND_NESTED_FILES = {
@@ -176,8 +171,8 @@ class RootFilesTest(GateCommandsTestCase):
     def test_a_phase_that_names_repo_root_files_gets_the_gate_a_nested_phase_gets(self):
         repo = self.new_repo(ROOT_AND_NESTED_FILES)
 
-        root = gate_commands.derive_gate_commands(repo, "- `app.py`\n- `test_app.py`\n")
-        nested = gate_commands.derive_gate_commands(repo, "- `pkg/b.py`\n- `tests/test_b.py`\n")
+        root = derive(repo, "- `app.py`\n- `test_app.py`\n")
+        nested = derive(repo, "- `pkg/b.py`\n- `tests/test_b.py`\n")
 
         self.assertEqual(["ruff check --force-exclude {files:.py}", "python3 -m pytest test_app.py"], root)
         self.assertEqual(["ruff check --force-exclude {files:.py}", "python3 -m pytest tests/test_b.py"], nested)
@@ -185,7 +180,7 @@ class RootFilesTest(GateCommandsTestCase):
     def test_a_bare_dotted_name_that_is_no_repo_root_file_adds_no_command(self):
         repo = self.new_repo(ROOT_AND_NESTED_FILES)
 
-        commands = gate_commands.derive_gate_commands(repo, "Use `os.path` on `row.ts` and `test_gone.py`.\n")
+        commands = derive(repo, "Use `os.path` on `row.ts` and `test_gone.py`.\n")
 
         self.assertEqual([], commands)
 
@@ -197,74 +192,11 @@ class RootFilesTest(GateCommandsTestCase):
         self.assertEqual(["src/routes/+page.svelte"], paths)
 
 
-class GateCommandsCliTest(GateCommandsTestCase):
-    def run_cli(self, repo, *args, env=None):
-        subprocess.run(["git", "init", "-q", str(repo)], check=True)
-        return subprocess.run(
-            [sys.executable, str(toolkit_paths.CODE_DIR / "gate_commands.py"), *args],
-            cwd=repo,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
-
-    def test_a_listed_command_equal_to_the_declared_quality_check_is_printed(self):
-        chain = "python3 -m pytest && python3 -m pytest tests"
-        plan = f"## Phase 1: First\n\n#### Automated Verification:\n\n- [ ] **Tests**: all pass - `{chain}`\n"
-        repo = self.new_repo({"docs/plans/p/spec.md": plan})
-        home = self.new_repo({".claude/CLAUDE.local.md": f"Quality check ({repo.name}): `{chain}`\n"})
-
-        done = self.run_cli(repo, "docs/plans/p/spec.md", "1", env={**os.environ, "HOME": str(home)})
-
-        self.assertIn(chain, done.stdout.splitlines())
-
-    def test_the_plan_phase_prints_one_gate_command_per_line(self):
-        repo = self.new_repo(
-            {
-                "pyproject.toml": RUFF_CONFIG,
-                "docs/plans/p/spec.md": "## Phase 1: First\n\n**File**: `app/models.py`\n",
-            }
-        )
-
-        done = self.run_cli(repo, "docs/plans/p/spec.md", "1")
-
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(
-            ["ruff check --force-exclude {files:.py}", "python3 -m pytest {tests:.py}"], done.stdout.splitlines()
-        )
-
-    def test_one_phase_leaves_out_the_test_files_of_another_phase(self):
-        repo = self.new_repo(
-            {
-                "pyproject.toml": RUFF_CONFIG,
-                "docs/plans/p/spec.md": (
-                    "## Phase 1: First\n\n**File**: `app/models.py`\n\n"
-                    "## Phase 2: Second\n\n**File**: `tests/test_two.py`\n"
-                ),
-            }
-        )
-
-        first = self.run_cli(repo, "docs/plans/p/spec.md", "1")
-        second = self.run_cli(repo, "docs/plans/p/spec.md", "2")
-
-        self.assertIn("python3 -m pytest {tests:.py}", first.stdout.splitlines())
-        self.assertNotIn("tests/test_two.py", first.stdout)
-        self.assertIn("python3 -m pytest tests/test_two.py", second.stdout.splitlines())
-
-    def test_a_dash_for_the_plan_prints_no_command(self):
-        repo = self.new_repo({"pyproject.toml": RUFF_CONFIG})
-
-        done = self.run_cli(repo, "-", "1")
-
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual("", done.stdout.strip())
-
-
 class PythonRunnerTest(GateCommandsTestCase):
     def test_python_commands_run_through_the_virtualenv_python(self):
         repo = self.new_repo({"pyproject.toml": RUFF_CONFIG, ".venv/bin/python": ""})
 
-        commands = gate_commands.python_commands(repo, ["app/a.py", "tests/test_a.py"], derives_tests=True)
+        commands = gate_commands.python_commands(repo, ["app/a.py", "tests/test_a.py"])
 
         self.assertEqual(
             [
@@ -286,14 +218,15 @@ class PythonRunnerTest(GateCommandsTestCase):
             with self.subTest(listed=listed):
                 repo = self.new_repo({"manage.py": ""})
 
-                self.assertEqual([expected], gate_commands.derive_gate_commands(repo, django_phase(listed)))
+                self.assertEqual([expected], derive(repo, django_phase(listed)))
 
-    def test_a_listed_manage_py_test_that_excludes_a_tag_is_taken_verbatim(self):
+    def test_a_listed_manage_py_test_that_excludes_a_tag_keeps_the_exclusion(self):
         for listed in ("python manage.py test --exclude-tag slow", "python manage.py test --exclude-tag=slow"):
             with self.subTest(listed=listed):
                 repo = self.new_repo({"manage.py": ""})
 
-                self.assertEqual([listed], gate_commands.derive_gate_commands(repo, django_phase(listed)))
+                expected = listed.replace("test ", "test app.tests.test_models ") + " --noinput"
+                self.assertEqual([expected], derive(repo, django_phase(listed)))
 
     def test_a_phase_that_lists_a_whole_suite_pytest_keeps_pytest_in_a_django_repo(self):
         for listed, expected in (
@@ -303,19 +236,7 @@ class PythonRunnerTest(GateCommandsTestCase):
             with self.subTest(listed=listed):
                 repo = self.new_repo({"manage.py": "", "pyproject.toml": ""})
 
-                self.assertEqual([expected], gate_commands.derive_gate_commands(repo, django_phase(listed)))
-
-    def test_a_listed_test_command_that_changes_directory_is_taken_verbatim(self):
-        repo = self.new_repo({"pyproject.toml": "", "poetry.lock": ""})
-        phase = (
-            "**File**: `backend/app/tests/test_models.py`\n\n#### Automated Verification:\n\n"
-            "- [ ] **Tests**: models pass - `cd backend && poetry run python manage.py test app.tests`\n"
-        )
-
-        commands = gate_commands.derive_gate_commands(repo, phase)
-
-        self.assertIn("cd backend && poetry run python manage.py test app.tests", commands)
-        self.assertEqual([], [command for command in commands if "pytest" in command or "vitest" in command])
+                self.assertEqual([expected], derive(repo, django_phase(listed)))
 
     def test_a_django_phase_runs_the_tests_module_it_names(self):
         repo = self.new_repo({"manage.py": ""})
@@ -324,7 +245,7 @@ class PythonRunnerTest(GateCommandsTestCase):
             "**File**: `app/orders_test.py`\n"
         )
 
-        commands = gate_commands.derive_gate_commands(repo, phase)
+        commands = derive(repo, phase)
 
         self.assertIn("python3 manage.py test app.tests app.tests_views --noinput", commands)
 
@@ -377,7 +298,7 @@ class CoderTestFilesTest(GateCommandsTestCase):
     def filled_command(self, repo_files, phase, marker):
         repo = self.new_repo(repo_files)
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
-        commands = gate_commands.derive_gate_commands(repo, phase)
+        commands = derive(repo, phase)
         test_command = next(command for command in commands if marker in command)
         return coder_gate.fill_files(test_command, str(repo))
 
@@ -465,9 +386,7 @@ class CoderTestFilesTest(GateCommandsTestCase):
                 with self.subTest(with_root_shell=with_root_shell, launcher=launcher):
                     repo = self.new_repo(files)
                     (repo / "backend/scripts/in-venv").chmod(0o755)
-                    commands = gate_commands.derive_gate_commands_for(
-                        repo, ["backend/app/tests/test_api.py"], [listed], include_changed_tests=True
-                    )
+                    commands = gate_commands.derive_gate_commands_for(repo, ["backend/app/tests/test_api.py"], [listed])
                     filled = [
                         coder_gate_commands.fill_files(cmd, str(repo), paths=["backend/app/tests/test_api.py"])
                         for cmd in commands
@@ -483,9 +402,7 @@ class CoderTestFilesTest(GateCommandsTestCase):
         repo = self.new_repo(base_files)
         (repo / "backend/scripts/in-venv").chmod(0o755)
         project_listed = "uv run --project=backend python backend/manage.py test --settings app.test"
-        commands = gate_commands.derive_gate_commands_for(
-            repo, ["backend/app/tests/test_api.py"], [project_listed], include_changed_tests=True
-        )
+        commands = gate_commands.derive_gate_commands_for(repo, ["backend/app/tests/test_api.py"], [project_listed])
         filled = [
             coder_gate_commands.fill_files(cmd, str(repo), paths=["backend/app/tests/test_api.py"]) for cmd in commands
         ]
@@ -506,9 +423,7 @@ class CoderTestFilesTest(GateCommandsTestCase):
                 "app/models.py": "VALUE = 1\n",
             }
         )
-        commands = gate_commands.derive_gate_commands_for(
-            repo, ["migrations/0001_initial.py", "app/models.py"], [], include_changed_tests=False
-        )
+        commands = gate_commands.derive_gate_commands_for(repo, ["migrations/0001_initial.py", "app/models.py"], [])
         ruff_cmd = coder_gate_commands.fill_files(
             commands[0], str(repo), paths=["migrations/0001_initial.py", "app/models.py"]
         )
@@ -529,7 +444,7 @@ class CoderTestFilesTest(GateCommandsTestCase):
                 "app/models.py": "",
             }
         )
-        script_commands = gate_commands.derive_gate_commands(repo_with_script, "**File**: `app/models.py`\n")
+        script_commands = derive(repo_with_script, "**File**: `app/models.py`\n")
         self.assertEqual(["bash tests/lint.sh {files:.py}", "python3 -m pytest {tests:.py}"], script_commands)
 
         repo_with_plan_lint = self.new_repo({"pyproject.toml": RUFF_CONFIG, "app/models.py": ""})
@@ -537,7 +452,7 @@ class CoderTestFilesTest(GateCommandsTestCase):
             "**File**: `app/models.py`\n\n#### Automated Verification:\n\n"
             "- [ ] **Lint**: complexity clean — `ruff check --select C901 app/models.py`\n"
         )
-        plan_commands = gate_commands.derive_gate_commands(repo_with_plan_lint, phase)
+        plan_commands = derive(repo_with_plan_lint, phase)
         self.assertEqual(
             ["python3 -m pytest {tests:.py}", "ruff check --select C901 app/models.py"],
             plan_commands,

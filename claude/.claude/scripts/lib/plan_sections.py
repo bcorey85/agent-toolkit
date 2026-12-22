@@ -586,6 +586,15 @@ def automated_verification_rows(lines, name="plan", first_line=1, strict=False, 
     return verification_items
 
 
+def phase_verification_rows(plan_lines, section, closing, plan_name, phase_id):
+    # (index, line) of the checkbox items to check in one phase section, indexes relative to the section. A closing
+    # phase has no Automated Verification heading, so every checkbox line in it counts.
+    section_lines = plan_lines[section["start"] : section["end"]]
+    if closing:
+        return [(index, line) for index, line in enumerate(section_lines) if AUTOMATED_ITEM.match(line)]
+    return automated_verification_rows(section_lines, plan_name, section["start"] + 1, strict=True, phase=phase_id)
+
+
 def plain_verification_item_warnings(lines, name="plan", first_line=1):
     """One `name:line: warning:` row for each top-level list item under Automated Verification that is not a checkbox,
     which automated_verification_rows reads as an open box."""

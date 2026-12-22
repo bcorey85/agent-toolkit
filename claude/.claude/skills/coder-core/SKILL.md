@@ -84,7 +84,7 @@ After independent search, before checks or hand-back, run `python3 ~/.claude/ski
 
 Before you hand back, read your diff as its reviewer will and delete every line the ticket, its tests and the rules do not need: a re-check of input already validated, a type nobody else names, a comment that restates the code, a test whose case another test already covers. Rerun the checks after you delete.
 
-Gated checks use `SubagentHandback`. A denial grants no authority. Fix authorized failures and retry. For held repairs, return an incomplete final reply with failures and questions. Without a gate:
+Gated: self-test, then `SubagentHandback`. A denial grants no authority. Fix authorized failures and retry. For held repairs, return an incomplete final reply with failures and questions. Without a gate:
 
 - Run typecheck, lint and tests on changed files only: phase command (replace whole-suite with scoped repo runner), else documented runner (`CLAUDE.md`, `Makefile`, package scripts), else `pytest`.
 - Collection errors or zero tests fail. Never run full suites, whole-package lint or builds. Run multi-minute files by test name or in the background.

@@ -4,6 +4,7 @@ command without the deleted ones, and the command with others in their place."""
 import os
 import pathlib
 import shlex
+from typing import NamedTuple
 
 import bash_ast
 import check_scope
@@ -57,7 +58,7 @@ def _target_arg_context(words, repo, cwd):
         return runner_start + skip, "path", cwd
     if len(runner) >= 2 and program in ("bash", "sh"):
         return runner_start + 2, "path", cwd
-    if runner[:2] in (["vitest", "run"], ["ruff", "check"]):
+    if [program, *runner[1:2]] in (["vitest", "run"], ["ruff", "check"]):
         return runner_start + 2, "path", cwd
     return runner_start + 1, "path", cwd
 
@@ -146,13 +147,28 @@ def _spliced(text, spans, replacement):
     return b"".join(pieces).decode()
 
 
-def replace_targets(command, repo, targets):
-    """The command with `targets` in the place of its own target words; its `cd`, wrapper and options stay. None when
-    the command has no single runner step, or a word it would replace names no existing file, folder or label."""
+class CommandTargets(NamedTuple):
+    """The parts of a command with one runner step. `folder` is the one its targets are read from."""
+
+    program: str
+    arguments: list
+    targets: list
+    folder: pathlib.Path
+
+
+class _RunnerStep(NamedTuple):
+    text: str
+    statement: object
+    words: list
+    arg_start: int
+    mode: str
+    target_dir: pathlib.Path
+
+
+def _runner_step(command, repo):
+    """The command's one runner step and where its targets start, or None when it has no such step."""
     parsed = bash_ast.read_command(command)
-    if not parsed.readable:
-        return None
-    statement = runner_statement(parsed)
+    statement = runner_statement(parsed) if parsed.readable else None
     if statement is None:
         return None
 
@@ -161,11 +177,36 @@ def replace_targets(command, repo, targets):
     context = _target_arg_context(words, pathlib.Path(repo), cwd)
     if context is None:
         return None
-    arg_start, mode, target_dir = context
-    value_options = _value_options(mode)
+    return _RunnerStep(parsed.text, statement, words, *context)
+
+
+def read_targets(command, repo, value_options):
+    """The CommandTargets of the command, or None when it has no single runner step."""
+    step = _runner_step(command, repo)
+    if step is None:
+        return None
+    words, arg_start = step.words, step.arg_start
+    named_by = arg_start - 2 if words[arg_start - 1] == "check" else arg_start - 1
+    arguments = words[arg_start:]
+    operands = command_words.operand_positions(arguments, lambda word: word in value_options)
+    targets = [arguments[position] for position in operands]
+    return CommandTargets(os.path.basename(words[named_by]), arguments, targets, step.target_dir)
+
+
+def replace_targets(command, repo, targets, value_options=None):
+    """The command with `targets` in the place of its own target words; its `cd`, wrapper and options stay. None when
+    the command has no single runner step, or a word it would replace names no existing file, folder or label.
+    `value_options` are the program's options that take a value; given, a replaced word is not checked."""
+    step = _runner_step(command, repo)
+    if step is None:
+        return None
+    text, statement, words, arg_start, mode, target_dir = step
+    checks_words = value_options is None
+    if checks_words:
+        value_options = _value_options(mode)
     operands = command_words.operand_positions(words[arg_start:], lambda word: word in value_options)
     positions = [arg_start + operand for operand in operands]
-    if not all(_names_existing_target(words[position], target_dir) for position in positions):
+    if checks_words and not all(_names_existing_target(words[position], target_dir) for position in positions):
         return None
 
     replacement = shlex.join(targets)
@@ -175,4 +216,4 @@ def replace_targets(command, repo, targets):
         last_end = statement.word_nodes[-1].end
         spans = [(last_end, last_end)]
         replacement = " " + replacement
-    return _spliced(parsed.text, spans, replacement)
+    return _spliced(text, spans, replacement)
