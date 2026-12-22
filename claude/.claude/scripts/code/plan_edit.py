@@ -159,22 +159,31 @@ def _require_review(plan, phase_id):
     if full_check_receipt.current_phase_evidence(repo, plan, phase_id, base, started):
         return
     if full_check_receipt.phase_check_attempted(repo, plan, phase_id, base, started):
-        rerun_argv = [
+        wait_argv = [
             "python3",
-            str(pathlib.Path(__file__).resolve().parent.parent / "review" / "full_check.py"),
+            str(pathlib.Path(__file__).resolve().parent / code_run_names.WAIT_SCRIPT),
+            code_run_names.WAIT_CHECK_VERB,
             str(repo),
-            "--log",
-            str(phase_file.parent / "check.log"),
-            "--targeted",
+        ]
+        rerun_argv = [
+            *wait_argv,
+            code_run_names.CHECK_FLAGS_MARK,
             "--base",
             base,
+            "--log",
+            str(phase_file.parent / "check.log"),
             "--plan",
             str(plan),
             "--phase",
             str(phase_id),
         ]
+        still_running = code_run_names.CHECK_STILL_RUNNING_EXIT
         raise ValueError(
-            f"Phase {phase_id} lacks a passing targeted check of the current tree; rerun `{shlex.join(rerun_argv)}`"
+            f"Phase {phase_id} lacks a passing targeted check of the current tree; rerun `{shlex.join(rerun_argv)}`. "
+            f"Exit {still_running} means the check still runs: repeat `{shlex.join(wait_argv)}` until it exits with "
+            f"another code, and never read {still_running} as a pass or a failure. After exit 3 make the first call "
+            f"again. After any repair, add {code_run_names.CHECK_RESTART_FLAG} before the "
+            f"`{code_run_names.CHECK_FLAGS_MARK}`."
         )
     credit = review_credit.check_credit(repo, target=None).record
     if credit and isinstance(credit.get("at"), str) and isinstance(credit.get("merge_base"), str):

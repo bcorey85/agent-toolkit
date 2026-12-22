@@ -282,10 +282,12 @@ Then verify, in this order:
    `.begin()`, `for update`, `savepoint`, `atomic`, a name ending in `lock` or `mutex`), and did not write it elsewhere,
    put every file of the pass back from `<pre-pass tree>`, drop only the `strays` entries this pass added (those with this round's `round<r>-strays.diff`), and end the loop: reason `fix_removed_guard`. When the diff at the loop's start added lines
    and the passes together removed half or more of them, end the loop: reason `fix_gutted_change`.
-4. **Targeted check.** Run `python3 ~/.claude/scripts/review/full_check.py '<repo>' --log '<run folder>/check.log'
-   --targeted --base <base>`, plus `--plan '<plan>' --phase <N>` when both exist. Exit 2 ends the loop:
-   reason `check_setup_fault`. Exit 3 means no result: run the same command again once, end the loop on a second exit 3 with
-   reason `check_no_result`, and never record it as `failed_check`. Exit 0 with a `pre-existing failure: <commit>` line means that step's failures all
+4. **Targeted check.** Run `python3 ~/.claude/scripts/code/code_wait.py check '<repo>' -- --base <base>
+   --log '<run folder>/check.log'`, plus `--plan '<plan>' --phase <N>` when both exist. Exit 4 means the check still
+   runs: repeat `python3 ~/.claude/scripts/code/code_wait.py check '<repo>'` until it exits with another code, and
+   never read 4 as a pass or a failure. After any repair, the flagged call takes `--restart` before the `--`. Exit 2
+   ends the loop: reason `check_setup_fault`. Exit 3 means no result: make the flagged call again once, end the loop
+   on a second exit 3 with reason `check_no_result`, and never record it as `failed_check`. Exit 0 with a `pre-existing failure: <commit>` line means that step's failures all
    fail the same way on the base commit: report it in the result as a pre-existing failure, never as `failed_check`,
    and send no repair packet. Record any other failure as `failed_check` in `<state>` until a later check covers it.
    If its repair is held, do not retry; finish the ticket checks and dispositions below before returning to the caller.

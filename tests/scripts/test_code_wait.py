@@ -84,6 +84,121 @@ print('{"action": "done"}')
 """
 
 
+# A full_check.py stand-in: records its start and pid, deletes the tracked file `gone.txt`, waits for `release`
+# beside it, exits 1.
+STUB_CHECK = """import os, pathlib, sys, time
+here = pathlib.Path(__file__).parent
+with open(here / "starts", "a") as starts:
+    starts.write(f"{os.getpid()}\\n")
+pathlib.Path("gone.txt").unlink(missing_ok=True)
+while not (here / "release").exists():
+    time.sleep(0.05)
+print("stub check ran")
+sys.exit(1)
+"""
+# code_wait.py as a process of its own, as a Bash call runs it: the watcher of a check must show `code_wait.py` in its
+# command line. It waits not at all and runs the stub beside it.
+CHECK_LAUNCHER = """import importlib.util, pathlib, sys
+spec = importlib.util.spec_from_file_location("code_wait", {script!r})
+code_wait = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(code_wait)
+wait_file = pathlib.Path({wait_file!r})
+code_wait.WAIT_SECONDS = float(wait_file.read_text()) if wait_file.is_file() else 0
+code_wait.POLL_SECONDS = 0.05
+code_wait.FULL_CHECK = pathlib.Path({stub!r})
+sys.exit(code_wait.main(["code_wait.py", *sys.argv[1:]]))
+"""
+
+
+class CheckWaitTest(unittest.TestCase):
+    def setUp(self):
+        self.repo = temp_dir(self)
+        init_repo(self.repo)
+        (self.repo / "app.py").write_text("value = 1\n")
+        (self.repo / "gone.txt").write_text("kept\n")
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
+        stub_dir = temp_dir(self)
+        stub = stub_dir / "full_check.py"
+        stub.write_text(STUB_CHECK)
+        self.starts = stub_dir / "starts"
+        self.release = stub_dir / "release"
+        self.wait_file = stub_dir / "wait-seconds"
+        self.launcher = stub_dir / "code_wait.py"
+        script = str(toolkit_paths.CODE_DIR / "code_wait.py")
+        launcher_text = CHECK_LAUNCHER.format(script=script, wait_file=str(self.wait_file), stub=str(stub))
+        self.launcher.write_text(launcher_text)
+        self.addCleanup(self.release.touch)
+
+    def git(self, *arguments):
+        subprocess.run(["git", "-C", str(self.repo), *arguments], check=True)
+
+    def check(self, *words):
+        return subprocess.run(
+            [sys.executable, str(self.launcher), "check", str(self.repo), *words],
+            cwd=self.repo,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def flagged_check(self, *before_mark):
+        return self.check(*before_mark, "--", "--base", "HEAD", "--log", ".git/check.log")
+
+    def started_pids(self, count):
+        def pids():
+            lines = self.starts.read_text().split() if self.starts.is_file() else []
+            return lines if len(lines) >= count else None
+
+        found = code_wait.script_utils.wait_for(pids, 20, 0.05)
+        self.assertTrue(found, f"the stub did not start {count} times")
+        return [int(pid) for pid in found]
+
+    def test_a_second_check_call_joins_and_returns_the_check_s_exit_code(self):
+        first = self.flagged_check()
+        deleted = code_wait.script_utils.wait_for(lambda: not (self.repo / "gone.txt").exists(), 20, 0.05)
+        self.assertTrue(deleted, "the stub deleted no file")
+        second = self.flagged_check()
+        self.release.touch()
+        self.wait_file.write_text("20")
+        last = self.check()
+
+        self.assertEqual((first.returncode, second.returncode, last.returncode), (4, 4, 1), last.stderr)
+        self.assertIn(code_wait.code_run_names.CHECK_JOINED_LINE, second.stdout)
+        self.assertIn("stub check ran", last.stdout)
+        self.assertEqual(len(self.started_pids(1)), 1)
+
+    def test_a_check_on_an_older_tree_is_stopped_and_started_again(self):
+        self.flagged_check()
+        first_pid = self.started_pids(1)[0]
+        (self.repo / "app.py").write_text("value = 2\n")
+        second = self.flagged_check()
+        self.started_pids(2)
+
+        self.assertEqual(second.returncode, 4, second.stderr)
+        self.assertFalse(code_wait.process_group.pid_is_alive(first_pid))
+
+        (self.repo / "added.py").write_text("value = 3\n")
+        joined = self.flagged_check()
+
+        self.assertIn(code_wait.code_run_names.CHECK_JOINED_LINE, joined.stdout)
+        self.assertIn("added.py", joined.stdout)
+
+        self.flagged_check("--restart")
+
+        self.assertEqual(len(self.started_pids(3)), 3)
+
+    def test_a_killed_check_returns_3(self):
+        self.flagged_check()
+        os.kill(self.started_pids(1)[0], signal.SIGKILL)
+        self.wait_file.write_text("20")
+
+        ended = self.check()
+
+        self.assertEqual(ended.returncode, 3, ended.stderr)
+        self.assertIn("SIGKILL", ended.stdout)
+
+
 class WaitAgentTest(unittest.TestCase):
     def setUp(self):
         self.projects = temp_dir(self)
