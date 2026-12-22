@@ -14,6 +14,7 @@ import command_words
 import git_subcommand_options
 import launched_command
 import memory_cap_scope
+import named_test_targets
 import source_paths
 
 # Any non-empty value forces the setting off before the file is read. No value turns it on.
@@ -181,7 +182,7 @@ def is_named_test_step(words, folder):
     argument_paths = [os.path.join(folder, word) for word in arguments]
     if any(os.path.isdir(argument_path) for argument_path in argument_paths):
         return False
-    test_file = arguments[0].split(check_scope.NODE_SEPARATOR, 1)[0]
+    test_file = arguments[0].split(named_test_targets.NODE_SEPARATOR, 1)[0]
     test_path = os.path.join(folder, test_file)
     present = os.path.isfile(test_path) and source_paths.is_runnable_test_file(test_file)
     return present and check_scope.direct_check_scope(words, folder) == "targeted"

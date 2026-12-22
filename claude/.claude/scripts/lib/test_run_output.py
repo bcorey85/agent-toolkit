@@ -5,7 +5,8 @@ import re
 
 import bash_ast
 from ansi_text import strip_ansi
-from check_scope import names_test_filter, names_test_runner, runs_tests
+from check_runners import names_test_runner
+from check_scope import names_test_filter, runs_tests
 
 # `N passed` (pytest, vitest, jest, playwright, cargo), `N passing` (mocha), `N pass` (bun).
 PASSED_TESTS = re.compile(r"([1-9]\d*) pass(?:ed|ing)?\b")

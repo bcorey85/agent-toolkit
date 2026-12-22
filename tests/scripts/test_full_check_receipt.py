@@ -15,7 +15,7 @@ import toolkit_paths
 
 sys.path.insert(0, str(toolkit_paths.REVIEW_DIR))
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
-import check_scope
+import check_scan
 import full_check
 import full_check_receipt
 import reviewed_tree
@@ -263,7 +263,7 @@ class ReceiptValidityTest(ReceiptTestCase):
         }
         for step, expected in cases.items():
             with self.subTest(step=step):
-                self.assertEqual(expected, check_scope.step_check_scope(step, pathlib.Path(self.repo)))
+                self.assertEqual(expected, check_scan.step_check_scope(step, pathlib.Path(self.repo)))
 
     def test_a_subshell_step_with_an_and_inside_gets_one_step_row_with_the_scope_of_its_real_part(self):
         pathlib.Path(self.repo, "frontend").mkdir()

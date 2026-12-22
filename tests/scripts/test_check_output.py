@@ -15,6 +15,7 @@ sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 sys.path.insert(0, str(toolkit_paths.REVIEW_DIR))
 sys.path.insert(0, str(toolkit_paths.CODE_DIR))
 import check_output
+import check_scan
 import check_scope
 import criteria_verdict
 import full_check
@@ -537,7 +538,7 @@ class CheckVerdictTest(unittest.TestCase):
 
 
 class CommandClassificationTest(unittest.TestCase):
-    """check_scope answers every command question once; each former decider reads its answer."""
+    """check_scope and check_scan answer every command question once; each former decider reads their answer."""
 
     def setUp(self):
         temp_directory = tempfile.TemporaryDirectory()
@@ -550,9 +551,9 @@ class CommandClassificationTest(unittest.TestCase):
                 self.assertEqual(runs_tests, check_scope.runs_tests(command))
                 self.assertEqual(families, check_scope.runner_family(command))
                 self.assertEqual(is_check, check_scope.is_check(command))
-                self.assertEqual(scope, check_scope.command_check_scope(command, self.repo))
+                self.assertEqual(scope, check_scan.command_check_scope(command, self.repo))
                 runs_whole = scope == "whole"
-                self.assertEqual(runs_whole, check_scope.runs_whole_check(command, self.repo))
+                self.assertEqual(runs_whole, check_scan.runs_whole_check(command, self.repo))
                 self.assertEqual(
                     command != "cat run.log" and command != "! pytest x",
                     check_output.prints_own_runner_summary(command),
@@ -569,7 +570,7 @@ class CommandClassificationTest(unittest.TestCase):
             ("python3 tests/parallel_tests.py", "whole"),
         ):
             with self.subTest(scope=command):
-                self.assertEqual(scope, check_scope.command_check_scope(command, self.repo))
+                self.assertEqual(scope, check_scan.command_check_scope(command, self.repo))
         prints = set(PRINTS_SUMMARY.splitlines())
         for command in QUOTES_SUMMARY.splitlines() + PRINTS_SUMMARY.splitlines():
             with self.subTest(prints=command):
@@ -613,17 +614,19 @@ class CommandClassificationTest(unittest.TestCase):
                 self.assertFalse(test_run_output.matches_no_test(command, 0, no_pass))
         quoted = 'echo "cargo test x"'
         self.assertFalse(check_scope.runs_tests(quoted))
-        self.assertEqual("none", check_scope.command_check_scope(quoted, self.repo))
-        self.assertFalse(check_scope.runs_whole_check(quoted, self.repo))
+        self.assertEqual("none", check_scan.command_check_scope(quoted, self.repo))
+        self.assertFalse(check_scan.runs_whole_check(quoted, self.repo))
         self.assertFalse(check_scope.names_test_filter(quoted))
         for command in ("echo 'cargo clippy' && cargo test --test orders", "git grep -n 'cargo clippy' -- crate"):
-            self.assertFalse(check_scope.runs_cargo_clippy(command))
+            steps = check_scope.step_words_after_wrappers(command)
+            self.assertFalse(any(check_scope.step_runs_cargo_clippy(words) for words in steps))
         for command in (
             "cd crate && nice -n 19 cargo +nightly clippy --lib",
             "cargo --locked clippy --lib",
             "cargo --manifest-path crate/Cargo.toml clippy",
         ):
-            self.assertTrue(check_scope.runs_cargo_clippy(command))
+            steps = check_scope.step_words_after_wrappers(command)
+            self.assertTrue(any(check_scope.step_runs_cargo_clippy(words) for words in steps))
         for command in CHECKS.splitlines():
             with self.subTest(check=command):
                 self.assertTrue(check_scope.is_check(command))

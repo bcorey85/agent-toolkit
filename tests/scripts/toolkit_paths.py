@@ -96,6 +96,7 @@ CODER_GATE_LIB_MODULES = (
     "test_run_output.py",
     "check_output.py",
     "check_scope.py",
+    "check_scan.py",
     "check_runners.py",
     "numstat.py",
     "source_paths.py",
