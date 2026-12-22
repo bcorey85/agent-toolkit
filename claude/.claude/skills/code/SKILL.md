@@ -75,8 +75,8 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
      ```
 
    - If the phase's Phase Status line carries `— gate:` and the task text holds no release (who sent it, when, and what it released), STOP: name the gate condition and the release it needs (who, when, what it releases). If the task text holds the release, put the line `Gate evidence: <who>, <when>: <what was released, in your own words>` and `The caller released this phase's gate with the evidence above. Proceed with the phase; do not ask for the release again.` at the top of the coder's prompt.
-   - Dispatch the coder for that one phase only, with the phase's Automated Verification gate in its instructions. Re-read the phase's Phase Status line first: its `(risk: …)` tag fills block B's Risk line.
-   - Before the phase ends, check that its scoped `#### Automated Verification` commands passed. Leave whole-suite and `#### Manual Verification` items to `/close-branch`. A phase with no Success Criteria is a plan defect; say so before advancing. A prohibition check (`git grep <pattern>` returns zero hits) is yours to run with Bash after the review loop ends done and log; on a real hit, dispatch a coder to set the phase's Phase Status line back to `- [ ]`, then STOP naming the hit:
+   - Dispatch the coder for that one phase only, with the phase's Automated Verification lint and type checks in its instructions. Re-read the phase's Phase Status line first: its `(risk: …)` tag fills block B's Risk line.
+   - Before the phase ends, check that its scoped non-test `#### Automated Verification` commands passed. Leave every test command and the `#### Manual Verification` items to `/close-branch`. A phase with no Success Criteria is a plan defect; say so before advancing. A prohibition check (`git grep <pattern>` returns zero hits) is yours to run with Bash after the review loop ends done and log; on a real hit, dispatch a coder to set the phase's Phase Status line back to `- [ ]`, then STOP naming the hit:
 
      ```bash
      bash ~/.claude/scripts/telemetry/log-scan repo=<basename> scan=prohibition \
@@ -95,7 +95,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
    - On the first dispatch, also run `python3 ~/.claude/scripts/tools/toolkit_brief.py` unless blinded. Keep the weekly notes to yourself. Continue on empty output or error.
    - Make `<run folder>` with `mkdir -p`. On a fresh run (not a resume), run `python3 ~/.claude/scripts/code/coder_gate.py clear`.
    - Record the phase base once at Start: run `python3 ~/.claude/scripts/code/phase_start.py --phase <plan> <N>` (omit `--phase <plan> <N>` without a plan file). Add `--new-run` for the first phase of a fresh run or `--resume` to continue a stopped phase; add `--note-from-launch` for run notes. On exit code 3 (a repeat stop: nothing changed since the last resume), end at once with the same `<run folder>/stop.md` it printed and dispatch nothing. On any other non-zero exit, STOP with its output.
-   - Set the hand-back gate: run `python3 ~/.claude/scripts/code/gate_commands.py <plan> <N>` (skip with no plan file). When it prints commands, run `python3 ~/.claude/scripts/code/coder_gate.py set <each command, quoted>`. On a non-zero exit from either, STOP with its output.
+   - Set the hand-back gate: run `python3 ~/.claude/scripts/code/coder_gate.py set --phase` (skip with no plan file). On a non-zero exit, STOP with its output.
    - Find the phase's line range: `rg -n '^## ' <plan>`.
 
    The coder's prompt, in this order:
@@ -131,7 +131,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
    1. In your first response, Read every plan range and every file above, in parallel, in that one response.
    2. Do not re-read them. Do not explore with cat, rg, grep, ls or find. Open a file outside this list only for a question it does not answer, such as where a field is set or whether a helper already exists.
    3. Plan all edits first. Then make them with as many Edit and Write calls per response as you can, in parallel.
-   4. <gate set:> Run the `coder-core` helper lookup on applicable edits. Follow its `SubagentHandback` instructions for gated checks and denied handbacks; do not run those checks yourself.
+   4. <gate set:> Run the `coder-core` helper lookup on applicable edits. Pick and run your own tests while working. Do not run the plan's test commands: the gate runs lint and the changed test files at hand-back.
       <no gate:> Run the phase's checks once, after all edits, as your directives say.
    ```
 
