@@ -523,7 +523,11 @@ class CoderTestFilesTest(GateCommandsTestCase):
 
     def test_declared_repo_or_plan_lint_command_replaces_plain_ruff_check(self):
         repo_with_script = self.new_repo(
-            {"pyproject.toml": RUFF_CONFIG, "tests/lint.sh": "#!/usr/bin/env bash\n", "app/models.py": ""}
+            {
+                "pyproject.toml": RUFF_CONFIG,
+                "tests/lint.sh": '#!/usr/bin/env bash\nruff check "$@"\n',
+                "app/models.py": "",
+            }
         )
         script_commands = gate_commands.derive_gate_commands(repo_with_script, "**File**: `app/models.py`\n")
         self.assertEqual(["bash tests/lint.sh {files:.py}", "python3 -m pytest {tests:.py}"], script_commands)

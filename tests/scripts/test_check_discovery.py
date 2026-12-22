@@ -472,7 +472,7 @@ class FrontendInSubfolderTest(unittest.TestCase):
             repo = pathlib.Path(scratch)
             (repo / "pyproject.toml").write_text("[tool.ruff]\n")
             (repo / "tests").mkdir()
-            (repo / "tests" / "lint.sh").write_text("#!/usr/bin/env bash\n")
+            (repo / "tests" / "lint.sh").write_text('#!/usr/bin/env bash\nruff check "$@"\n')
 
             self.assertEqual("bash tests/lint.sh && python3 -m pytest", check_discovery.discovered_check_command(repo))
 

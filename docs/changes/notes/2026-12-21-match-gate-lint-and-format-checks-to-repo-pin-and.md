@@ -35,4 +35,4 @@ An unmatched Ruff pin skips `ruff format --check` with a stderr warning and prod
 
 ## Back-out
 
-Revert the commit on `format_files.py`, `gate_commands.py`, and `check_discovery.py`.
+Revert the commit on `format_files.py`, `gate_commands.py`, `check_discovery.py`, and remove `lint_commands.py`.
