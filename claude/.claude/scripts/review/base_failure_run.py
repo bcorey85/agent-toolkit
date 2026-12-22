@@ -4,7 +4,8 @@ The targeted check (review/full_check_targeted.py) asks `base_blocks` whether th
 base commit, and which untracked files the command creates there (`created`). The run happens at most once per (base,
 command, environment digest): its result row is stored in `full-check/base-failures.jsonl` of the repo's git dir, and
 every later ask with the same key reuses it, a timed-out run included. A row from another environment, an old row with
-no digest, or an old row with no `created` is never reused.
+no digest, or an old row with no `created` is never reused. A command that uses a variable the digest leaves out
+reuses only a row this process wrote.
 
 The worktree lives under `full-check/base-run/` of the git dir and is gone once `git worktree list` no longer lists it.
 It is removed after every run, also on error or timeout, and a leftover one from a killed run is swept before the next.
@@ -12,9 +13,7 @@ Fail policy: the base never excuses a failure unless its blocks matched; a store
 ValueError or OSError, which the caller turns into a setup fault. A worktree that cannot be made or removed is reported
 and never raised past the run's own result."""
 
-import hashlib
 import json
-import os
 import pathlib
 import sys
 import time
@@ -27,43 +26,18 @@ import check_output
 import check_scope
 import script_utils
 from full_check_base import NOT_RUN_TIMEOUT
+from gate_env import env_digest, uses_excluded_variable
 
 STORE_GIT_PATH = "full-check/base-failures.jsonl"
 BASE_RUN_GIT_PATH = "full-check/base-run"
 WORKTREE_LINE_PREFIX = "worktree "
-VOLATILE_ENV_NAMES = frozenset(
-    {
-        "PWD",
-        "OLDPWD",
-        "SHLVL",
-        "_",
-        "TERM_SESSION_ID",
-        "ITERM_SESSION_ID",
-        "WINDOWID",
-        "TMUX",
-        "TMUX_PANE",
-        "STY",
-        "KITTY_WINDOW_ID",
-        "WEZTERM_PANE",
-        "ALACRITTY_WINDOW_ID",
-        "WT_SESSION",
-        "SSH_TTY",
-    }
-)
+# The run ids of the rows this process wrote.
+_OWN_RUN_IDS = set()
 
 
 class BaseResult(NamedTuple):
     row: dict | None
     reason: str
-
-
-def env_digest(env):
-    """sha256 of the environment a base run gets (`env`, or os.environ when None) without the VOLATILE_ENV_NAMES, so a
-    row recorded under another environment is never taken for this one."""
-    actual = os.environ if env is None else env
-    stable = {name: value for name, value in actual.items() if name not in VOLATILE_ENV_NAMES}
-    encoded = json.dumps(stable, sort_keys=True).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
 
 
 def store_path(repo):
@@ -232,7 +206,7 @@ def base_blocks(repo, base, command, env, timeout, run_fn):
     With no row, `reason` says why no base run was made (the git error). `run_fn` is review/full_check.run."""
     path = store_path(repo)
     recorded = recorded_row(read_rows(path), base, command, env_digest(env))
-    if recorded:
+    if recorded and (not uses_excluded_variable(command) or recorded["run_id"] in _OWN_RUN_IDS):
         return BaseResult(recorded, "")
 
     folder = owned_folder(repo)
@@ -248,4 +222,5 @@ def base_blocks(repo, base, command, env, timeout, run_fn):
     finally:
         remove_worktree(repo, worktree)
     script_utils.append_jsonl(path, row)
+    _OWN_RUN_IDS.add(row["run_id"])
     return BaseResult(row, "")

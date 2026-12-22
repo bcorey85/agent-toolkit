@@ -57,9 +57,11 @@ setup-fault: it never blocks the call or counts toward the cap, a run with only 
 "setup-fault", and the stamp names each one with its output tail. Two exit-0 runs still block: one whose runner summary
 counts failures, and a filtered run that matched no test. A denial lists the failing tests above the output tail. With
 no gate, a gate older than 6 hours, or another agent type, the hand-back goes through untouched. The commands run in
-the environment gate_env.repo_check_env gives (the personal gate-env file and the plans' variables, the stored --env
-over them) and in the shared memory-capped slice. A tracked file that was clean before the run and is gone after it is
-put back from the index, and the stamp, the denial or the finish output names it. A failure whose output names a path
+the environment gate_env.repo_check_env gives (the personal gate-env file and the variables of the plan bound to the
+phase, the stored --env over them) and in the shared memory-capped slice. A tracked file that was clean before a command
+and is gone after it is put back from the index, and the stamp, the denial or the finish output names it. Each finished
+command that left the tree as it found it is recorded (lib/command_runs.py) for the targeted check to reuse; the gate
+never reads that record. A failure whose output names a path
 that does not exist where the command ran (pytest's `file or directory not found`, python's `can't open file`, a shell
 or `cd` error) is a command error: the command is wrong, not the code. It never blocks the call or counts toward the
 cap, a run whose only failures are command errors has the result "command-error", and the stamp names each one with its
@@ -82,6 +84,7 @@ import import_guard
 guarded_tool = "SubagentHandback" if sys.argv[1:2] == ["hook"] else "Bash"
 release_import_guard = import_guard.guard("coder-gate", __name__, tool=guarded_tool)
 import check_output
+import code_run_names
 import coder_gate_outcomes
 import collision_retry
 import file_lock
@@ -123,9 +126,7 @@ from script_utils import changed_files
 
 USAGE = "usage: coder_gate.py set [--env NAME=value]... <command>... | summary | clear | finish | hook | bash-hook"
 MAX_DENIES = 3
-# The /code skill clears the gate after its coder hands back, and again at its start, which drops a gate a crashed
-# run left behind. The age is the backstop: it stops such a gate from outliving a working day.
-MAX_GATE_AGE_SECONDS = 6 * 3600
+MAX_GATE_AGE_SECONDS = gate_env.MAX_GATE_AGE_SECONDS
 COMMAND_TIMEOUT_SECONDS = 1200
 # The timeout of the SubagentHandback hook that runs the gate (settings.json). Claude Code kills the hook at it and the
 # hand-back then passes with no verdict.
@@ -351,13 +352,58 @@ def _run_retrying_collision(command, repo_root, environment, command_timeout, bu
     return code, output, retry_timeout
 
 
-def run_commands(gate, budget_seconds=None):
+GateContext = namedtuple("GateContext", ["repo_root", "environment", "plan", "budget_seconds", "started"])
+
+
+def _bound_plan(repo_root):
+    # The plan bound to this phase, so the gate builds the environment and the tree the targeted check builds.
+    import code_run_folder  # not at the top: the Bash hook loads this module on every call
+
+    folder = code_run_folder.phase_dir_or_none(repo_root)
+    if folder is None:
+        return None
+    binding = script_utils.read_json_object(folder / code_run_names.PHASE_BINDING_FILE, report_torn=True)
+    return binding.get("plan")
+
+
+def _run_and_record(context, command, command_timeout, restored):
+    # (exit code, output, the timeout the last run used). Deleted tracked files are put back after each command, so
+    # the next one runs on the tree this one found.
+    import command_runs  # not at the top: the Bash hook loads this module on every call
+
+    before = worktree_snapshot.take(context.repo_root)
+    state = command_runs.state_before(context.repo_root, command, context.environment, context.plan)
+    code, output, used_timeout = _run_retrying_collision(
+        command, context.repo_root, context.environment, command_timeout, context.budget_seconds, context.started
+    )
+    retry_timeout = _timeout_within_budget(context.budget_seconds, context.started)
+    final_code, final_output = retry_stale_vitest(
+        command, context.repo_root, context.environment, retry_timeout, code, output
+    )
+
+    changed, rewrote_edited, created = worktree_snapshot.changes_since(before)
+    finished = command_runs.finished_run(
+        context.repo_root, final_code, final_output, [*changed, *rewrote_edited], created
+    )
+    restored.extend(worktree_snapshot.restore_deleted(before))
+    # A pass of the cache-off retry is not a pass of the command as written.
+    if final_code == code:
+        command_runs.record_finished_run(command_runs.HAND_BACK_GATE, state, finished)
+    return final_code, final_output, used_timeout
+
+
+def run_commands(gate, budget_seconds=None, restored=None):
     # A command that hit the timeout gave no test result, so timed_out holds (command, output so
     # far, the timeout it got), never failures. With a budget, each command gets at most the budget left, and a
     # command that cannot start with MIN_COMMAND_SECONDS left is in not_started: no command runs past the budget.
+    # `restored`, when given, gets the tracked files a command deleted and the gate put back.
     run = CommandRun([], [], [], [])
-    environment = gate_env.repo_check_env(gate["repoRoot"], overrides=gate.get("env", {}))
+    restored = [] if restored is None else restored
+    repo_root = gate["repoRoot"]
+    plan = _bound_plan(repo_root)
+    environment = gate_env.repo_check_env(repo_root, plan, overrides=gate.get("env", {}))
     started = time.monotonic()
+    context = GateContext(repo_root, environment, plan, budget_seconds, started)
     for command in gate["commands"]:
         filled_command = fill_files(command, gate["repoRoot"])
         if filled_command is None:
@@ -369,12 +415,7 @@ def run_commands(gate, budget_seconds=None):
             run.not_started.append(command)
             continue
 
-        code, output, used_timeout = _run_retrying_collision(
-            filled_command, gate["repoRoot"], environment, command_timeout, budget_seconds, started
-        )
-        code, output = retry_stale_vitest(
-            filled_command, gate["repoRoot"], environment, _timeout_within_budget(budget_seconds, started), code, output
-        )
+        code, output, used_timeout = _run_and_record(context, filled_command, command_timeout, restored)
         verdict = check_output.check_verdict(command, code, output)
         if verdict == check_output.NOT_RUN:
             run.timed_out.append((command, output, used_timeout))
@@ -388,10 +429,9 @@ def run_commands(gate, budget_seconds=None):
 
 def run_commands_restoring(gate, budget_seconds):
     # (run_commands' result, the tracked files the run deleted and the gate put back).
-    before = worktree_snapshot.take(gate["repoRoot"])
-    run = run_commands(gate, budget_seconds)
-    restored = worktree_snapshot.restore_deleted(before)
-    return run, restored
+    restored = []
+    run = run_commands(gate, budget_seconds, restored)
+    return run, sorted(set(restored))
 
 
 def sort_failures(failures, repo_root):

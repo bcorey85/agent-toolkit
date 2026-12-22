@@ -1,5 +1,6 @@
 """Targeted changed-path check runner for review/full_check.py."""
 
+import datetime
 import os
 import pathlib
 import shlex
@@ -17,6 +18,7 @@ import bash_ast
 import check_output
 import check_scope
 import coder_gate_commands
+import command_runs
 import expected_red
 import format_files
 import full_check_receipt
@@ -303,6 +305,70 @@ def _run_step(repo, step, scratch_path, remaining, env, base, run_fn):
     return result, tail, details, modified
 
 
+class StepContext(NamedTuple):
+    """What every step of one targeted check shares."""
+
+    repo: pathlib.Path
+    log: pathlib.Path
+    scratch_path: str
+    env: dict
+    base: str
+    plan: str | None
+    run_fn: object
+    reused: list
+
+
+def _record_step(context, state, details):
+    """Record a finished fresh step for a later check to reuse."""
+    output = pathlib.Path(context.scratch_path).read_text(errors="replace")
+    changed = [*details.get("changed", ()), *details.get("rewrote_edited", ())]
+    finished = command_runs.finished_run(
+        context.repo, details.get("exit_code"), output, changed, details.get("created", ())
+    )
+    command_runs.record_finished_run(command_runs.TARGETED_CHECK, state, finished)
+
+
+def _run_or_reuse_step(context, step, remaining):
+    """_run_step's result for one step, or that of the recorded run of the same command on the same tree and
+    environment, which is added to `context.reused`. A recorded run that does not judge as a pass is run again. The
+    pre-commit step always runs."""
+    repo, env, base = context.repo, context.env, context.base
+    if step.check_only:
+        return _run_step(repo, step, context.scratch_path, remaining, env, base, context.run_fn)
+
+    state = command_runs.state_before(repo, step.command, env, context.plan, context.log)
+    found = command_runs.find_reusable_run(state)
+    if found.run:
+        result, tail, details = context.run_fn(
+            repo,
+            step.command,
+            context.scratch_path,
+            remaining,
+            env=env,
+            base=base,
+            targeted=True,
+            recorded=found.run,
+        )
+        if targeted_exit(result) == 0:
+            context.reused.append(_reuse_entry(step.command, found.run.row))
+            return result, tail, details, []
+    if found.env_differs:
+        print("targeted check: ran again, environment differs: " + ", ".join(found.env_differs))
+
+    ran = _run_step(repo, step, context.scratch_path, remaining, env, base, context.run_fn)
+    result, _tail, details, _modified = ran
+    if result != NOT_RUN_TIMEOUT:
+        _record_step(context, state, details)
+    return ran
+
+
+def _reuse_entry(command, row):
+    """Print that `row` stood in for a run of `command`, and return its evidence entry."""
+    ran_at = datetime.datetime.fromtimestamp(row["at"], datetime.timezone.utc).isoformat(timespec="seconds")
+    print(f"targeted check: reused the {row['source']} run of {ran_at}: {command}")
+    return {"command": command, "run_id": row["run_id"], "source": row["source"], "at": row["at"]}
+
+
 def _report_step(result, details, left_out, command, modified, judgment):
     print_result(result, details, left_out, command=command, label="targeted check")
     if modified:
@@ -337,10 +403,12 @@ def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn
     tested = False
     base_failures = []
     base_artifacts = []
+    reused = []
     tree = full_check_receipt.current_tree(repo, log)
     head = full_check_receipt.current_head(repo)
     git_dir = script_utils.git_path(repo, ".")
     with tempfile.NamedTemporaryFile(dir=git_dir) as scratch, log.open("wb") as output:
+        context = StepContext(repo, log, scratch.name, env, base, args.plan, run_fn, reused)
         for step in steps:
             command = step.command
             remaining = deadline - time.monotonic()
@@ -357,7 +425,7 @@ def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn
                 if _run_pre_commit_fallback(repo, step.hook_paths, left_out, output):
                     return 1
                 continue
-            result, tail, details, modified = _run_step(repo, step, scratch.name, remaining, env, base, run_fn)
+            result, tail, details, modified = _run_or_reuse_step(context, step, remaining)
             output.write(f"$ {command}\n".encode())
             with open(scratch.name, "rb") as step_log:
                 shutil.copyfileobj(step_log, output)
@@ -397,6 +465,7 @@ def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn
         base_failures=base_failures,
         base_artifacts=base_artifacts,
         deferred_to_ci=deferred_to_ci,
+        reused=reused,
     )
     return 0
 

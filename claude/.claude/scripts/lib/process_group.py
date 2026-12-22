@@ -23,6 +23,10 @@ GROUP_STOPPED = "stopped"
 GROUP_STILL_RUNNING = "still_running"
 # The key of the JSON object start_detached's watcher writes when its command ends.
 RETURNCODE_KEY = "returncode"
+# The signals that stop a run from outside it, and the statuses a shell or wrapper reports for them. SIGHUP has no
+# status here: git exits 129 on a usage error.
+STOP_SIGNALS = (signal.SIGKILL, signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+SHELL_STOP_STATUSES = tuple(128 + number for number in (signal.SIGKILL, signal.SIGTERM, signal.SIGINT))
 
 
 class ProcessQueryError(OSError):
@@ -221,6 +225,13 @@ def detached_returncode(exit_file):
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return returncode if isinstance(returncode, int) else None
+
+
+def is_stop_exit(returncode):
+    """Whether an exit code shows that a stop signal ended the command, not the command itself."""
+    if returncode < 0:
+        return -returncode in STOP_SIGNALS
+    return returncode in SHELL_STOP_STATUSES
 
 
 def returncode_text(returncode):

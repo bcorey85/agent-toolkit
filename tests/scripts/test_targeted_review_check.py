@@ -9,8 +9,31 @@ import tempfile
 import unittest
 
 import toolkit_paths
+from coder_gate_test_support import CoderGateRepoCase
 
 SCRIPT = os.environ.get("FULL_CHECK_SCRIPT") or toolkit_paths.REVIEW_DIR / "full_check.py"
+UNITTEST_COMMAND = "python3 -m unittest test_app"
+PLAN = "docs/plans/live/spec.md"
+# Each run adds a line to .git/starts. A marker file under .git makes the next run edit app.py, or end with no summary.
+COUNTING_TEST = """import os
+import pathlib
+import unittest
+
+import app
+
+
+class AppTest(unittest.TestCase):
+    def test_value(self):
+        with open(".git/starts", "a") as starts:
+            starts.write("start\\n")
+        edit = pathlib.Path(".git/edit-app-once")
+        if edit.exists():
+            edit.unlink()
+            pathlib.Path("app.py").write_text("VALUE = 3\\n")
+        if pathlib.Path(".git/no-summary").exists():
+            os._exit(0)
+        self.assertGreater(app.VALUE, 0)
+"""
 
 
 class TargetedReviewCheckTest(unittest.TestCase):
@@ -375,3 +398,100 @@ class TargetedReviewCheckTest(unittest.TestCase):
             completed = run_targeted()
             self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
             self.assertFalse(invocations.exists())
+
+
+class CommandRunReuseTest(CoderGateRepoCase):
+    """A command the hand-back gate ran, then the targeted check of the same phase."""
+
+    def hand_back(self, command=UNITTEST_COMMAND, marker=None):
+        plan = self.repo / PLAN
+        plan.parent.mkdir(parents=True)
+        plan.write_text(
+            "# Live\n\n## Phase 1: Value\n\n**File**: `app.py`\n\n### Success Criteria\n\n"
+            f"#### Automated Verification:\n\n- [ ] `{command}`\n"
+        )
+        (self.repo / "app.py").write_text("VALUE = 1\n")
+        (self.repo / ".gitignore").write_text("__pycache__/\n")
+        (self.repo / "test_app.py").write_text(COUNTING_TEST)
+        for args in (("add", "-A"), ("commit", "-qm", "base")):
+            subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True)
+        self.gate_set(command).check_returncode()
+        (self.repo / "app.py").write_text("VALUE = 2\n")
+        if marker:
+            (self.repo / ".git" / marker).touch()
+
+        handed_back = self.gate_hook()
+
+        self.assertEqual(handed_back.returncode, 0, handed_back.stdout + handed_back.stderr)
+        self.assertIn("HAND-BACK GATE: pass", handed_back.stdout)
+
+    def targeted(self, **variables):
+        arguments = [str(self.repo), "--targeted", "--base", "HEAD", "--log", str(self.repo / ".git/check.log")]
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), *arguments, "--plan", PLAN, "--phase", "1"],
+            cwd=self.repo,
+            env={**self.env, **variables},
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+
+    def run_count(self):
+        return len((self.repo / ".git/starts").read_text().splitlines())
+
+    def last_evidence(self):
+        rows = (self.repo / ".git/full-check/targeted-evidence.jsonl").read_text().splitlines()
+        return json.loads(rows[-1])
+
+    def assert_ran_again(self, completed):
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertEqual(self.run_count(), 2, completed.stdout)
+        self.assertNotIn("reused", self.last_evidence())
+
+    def test_a_hand_back_pass_is_reused_after_a_plan_note(self):
+        with self.subTest("a note in the plan"):
+            self.hand_back()
+            with (self.repo / PLAN).open("a") as plan:
+                plan.write("\n- a note\n")
+
+            completed = self.targeted()
+
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            self.assertEqual(self.run_count(), 1, completed.stdout)
+            reused = self.last_evidence()["reused"]
+            self.assertEqual([entry["command"] for entry in reused], [UNITTEST_COMMAND])
+
+        with self.subTest("a command that names the plan"):
+            self.setUp()
+            self.hand_back(f"test -f {PLAN} && {UNITTEST_COMMAND}")
+
+            self.assert_ran_again(self.targeted())
+
+    def test_a_tree_edited_during_the_hand_back_is_not_reused(self):
+        self.hand_back(marker="edit-app-once")
+
+        self.assert_ran_again(self.targeted())
+
+    def test_a_code_edit_after_the_hand_back_runs_the_command_again(self):
+        self.hand_back()
+        (self.repo / "app.py").write_text("VALUE = 4\n")
+
+        self.assert_ran_again(self.targeted())
+
+    def test_a_changed_variable_runs_the_command_again(self):
+        self.hand_back()
+
+        completed = self.targeted(LIVE_SETTING="hidden-value")
+
+        self.assert_ran_again(completed)
+        self.assertIn("environment differs: LIVE_SETTING", completed.stdout)
+        self.assertNotIn("hidden-value", completed.stdout)
+
+    def test_a_hand_back_pass_with_no_test_summary_is_not_phase_evidence(self):
+        self.hand_back(marker="no-summary")
+
+        completed = self.targeted()
+
+        self.assertNotEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertNotIn("tree", self.last_evidence())
