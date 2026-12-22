@@ -66,6 +66,7 @@ from script_state_io import (
     move_aside,
     nearest_file_upward,
     normalize_path,
+    parse_jsonl,
     preloaded_skills_prompt,
     read_json_object,
     read_jsonl,

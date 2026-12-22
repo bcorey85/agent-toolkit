@@ -521,15 +521,28 @@ def read_jsonl(path, *, strict_read=False):
         if strict_read:
             return []
         raise FileNotFoundError(f"{path}: disappeared during read") from error
+    object_rows, _skipped = parse_jsonl(text)
+    return object_rows
+
+
+def parse_jsonl(text):
+    """(object rows, how many non-blank lines were torn or not an object)."""
     object_rows = []
+    skipped = 0
     for line in text.split("\n"):
+        if not line.strip():
+            continue
+
         try:
             row = json.loads(line)
         except ValueError:
+            skipped += 1
             continue
         if isinstance(row, dict):
             object_rows.append(row)
-    return object_rows
+        else:
+            skipped += 1
+    return object_rows, skipped
 
 
 def nearest_file_upward(start_directory, file_name, stop_directory):
