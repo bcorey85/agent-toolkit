@@ -41,7 +41,7 @@ Never put a command prefix or file list in a plain string variable (`$N cargo te
 
 ## Read the plan phase-scoped
 
-With a coder packet, follow its reading list and rules.
+With a reading list in the prompt, follow it and its rules.
 Otherwise read shared sections before Phase 1, your `## Phase N:` and `## Testing Strategy` only. Skip siblings; needing their internals is a `PLAN-IMPACT`.
 
 ## Check the plan against the code it names
