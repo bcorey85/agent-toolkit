@@ -521,6 +521,28 @@ class CoderTestFilesTest(GateCommandsTestCase):
         self.assertIn("app/models.py", failed.stdout)
         self.assertNotIn("migrations/0001_initial.py", failed.stdout)
 
+    def test_declared_repo_or_plan_lint_command_replaces_plain_ruff_check(self):
+        repo_with_script = self.new_repo(
+            {
+                "pyproject.toml": RUFF_CONFIG,
+                "tests/lint.sh": '#!/usr/bin/env bash\nruff check "$@"\n',
+                "app/models.py": "",
+            }
+        )
+        script_commands = gate_commands.derive_gate_commands(repo_with_script, "**File**: `app/models.py`\n")
+        self.assertEqual(["bash tests/lint.sh {files:.py}", "python3 -m pytest {tests:.py}"], script_commands)
+
+        repo_with_plan_lint = self.new_repo({"pyproject.toml": RUFF_CONFIG, "app/models.py": ""})
+        phase = (
+            "**File**: `app/models.py`\n\n#### Automated Verification:\n\n"
+            "- [ ] **Lint**: complexity clean — `ruff check --select C901 app/models.py`\n"
+        )
+        plan_commands = gate_commands.derive_gate_commands(repo_with_plan_lint, phase)
+        self.assertEqual(
+            ["python3 -m pytest {tests:.py}", "ruff check --select C901 app/models.py"],
+            plan_commands,
+        )
+
 
 TINY_TEST = (
     "import unittest\n\n\nclass TinyTest(unittest.TestCase):\n"

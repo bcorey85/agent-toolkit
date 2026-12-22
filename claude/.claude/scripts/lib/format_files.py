@@ -338,9 +338,10 @@ def ruff_matches(repo, binary, version):
     return code == 0 and output.split()[:2] == ["ruff", version]
 
 
-def ruff_binary(repo, revisions, *, fix):
-    """Use PATH as before unless pre-commit pins Ruff. Only a verified match may write; if the pin is
-    unavailable, keep the existing read-only PATH lint rather than hiding its failures."""
+def ruff_binary(repo, revisions, *, fix, allow_fallback=None):
+    """Use PATH as before unless pre-commit pins Ruff. Only a verified match may write or check formatting;
+    when `allow_fallback` is true (default when `fix` is false), keep read-only PATH lint rather than hiding
+    its failures. Always print to stderr when a pin has no matching binary."""
     on_path = "ruff" if shutil.which("ruff") else None
     if not revisions:
         return on_path
@@ -352,9 +353,13 @@ def ruff_binary(repo, revisions, *, fix):
                 return binary
         if on_path and ruff_matches(repo, on_path, version):
             return on_path
-    action = "skipping autofix" if fix else "linting with PATH Ruff" if on_path else "skipping lint"
+    can_fallback = (not fix) if allow_fallback is None else allow_fallback
+    if can_fallback:
+        action = "linting with PATH Ruff" if on_path else "skipping lint"
+    else:
+        action = "skipping autofix" if fix else "skipping format check"
     print(f"format_files: no Ruff matches pre-commit rev {', '.join(sorted(revisions))}; {action}", file=sys.stderr)
-    return None if fix else on_path
+    return on_path if can_fallback else None
 
 
 def files_seen_by_hooks(hooks, hook_ids, python_files):
@@ -640,8 +645,10 @@ def pre_commit_fallback_problems(repo, paths):
     if not files.python or not repo_formats_with_ruff(repo, pre_commit):
         return problems
     format_files_list = ruff_targets(repo, files.python, pre_commit).format
-    ruff = ruff_binary(repo, pre_commit.ruff_revisions(), fix=False)
-    if not format_files_list or not ruff:
+    if not format_files_list:
+        return problems
+    ruff = ruff_binary(repo, pre_commit.ruff_revisions(), fix=False, allow_fallback=False)
+    if not ruff:
         return problems
     format_args = ruff_hook_args(pre_commit.ruff_hooks, (RUFF_FORMAT_HOOK_ID,), RUFF_FORMAT_SKIP_ARGS)
     command = [ruff, "format", "--check", "--force-exclude", *format_args, *format_files_list]
