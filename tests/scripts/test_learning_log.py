@@ -151,7 +151,10 @@ class LearningLogTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0)
         self.assertIn("Reviewed 1 of 2", done.stdout)
         remaining = self.run_cmd("due", "--today", "2026-12-21")
-        self.assertEqual(len(remaining.stdout.strip().splitlines()), 1)
+        self.assertEqual(remaining.returncode, 0)
+        lines = remaining.stdout.strip().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertIn("\tpython/async\t", lines[0])
 
 
 if __name__ == "__main__":
