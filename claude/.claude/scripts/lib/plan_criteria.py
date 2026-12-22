@@ -6,10 +6,9 @@ import pathlib
 import re
 
 import script_utils
-from plan_file_names import TICKET_FILE_NAME
+from plan_file_names import SPEC_FILE_NAME, TICKET_FILE_NAME
 from plan_sections import (
     DEVIATIONS_HEADING,
-    SPEC_FILE_NAME,
     NoCriteriaHeadingError,
     PlanFormatError,
     phase_spans,

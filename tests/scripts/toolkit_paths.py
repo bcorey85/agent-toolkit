@@ -70,6 +70,7 @@ HOOK_INPUT_LIB_MODULES = (
 PLAN_FORMAT_LIB_MODULES = (
     "plan_format.py",
     "plan_sections.py",
+    "plan_automated_items.py",
     "plan_criteria.py",
     "plan_file_names.py",
     "plan_owner.py",
