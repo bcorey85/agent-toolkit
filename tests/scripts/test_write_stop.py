@@ -3,14 +3,21 @@
 run: python3 tests/parallel_tests.py test_write_stop.py
 """
 
+import contextlib
+import io
 import os
 import pathlib
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import toolkit_paths
+
+sys.path.insert(0, str(toolkit_paths.CODE_DIR))
+import resume_review_gate
+import write_stop
 
 WRITE_STOP = pathlib.Path(os.environ.get("WRITE_STOP") or toolkit_paths.CODE_DIR / "write_stop.py")
 
@@ -73,17 +80,28 @@ class WriteStopTests(unittest.TestCase):
         self.assertTrue(stop_file.is_file())
         self.assertEqual(stop_file.read_text(), "Phase 1 done.\n\nTo go on: /code resume\n")
 
+    def test_named_file_is_written_beside_an_unchanged_stop_md(self):
+        self.assertEqual(self._run(content="previous stop\n").returncode, 0)
+        res = self._run("review-loop.md", content="round: 1\n")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual((self.run_folder / "review-loop.md").read_text(), "round: 1\n")
+        self.assertEqual((self.run_folder / "stop.md").read_text(), "previous stop\n")
+
     def test_rejects_paths_and_disallowed_file_names(self):
         for bad in ("../stop.md", "/tmp/stop.md", "resume.json", "loop-dir"):
-            with self.subTest(bad=bad):
-                res = self._run(bad, content="bad\n")
-                self.assertEqual(res.returncode, 2)
-                self.assertFalse((self.run_folder / bad).exists() if "/" not in bad else False)
+            stderr = io.StringIO()
+            # Empty stdin keeps a broken allowlist from writing into the real run folder.
+            with self.subTest(bad=bad), mock.patch("sys.stdin", io.StringIO()), contextlib.redirect_stderr(stderr):
+                self.assertEqual(write_stop.main([bad]), 2)
+                self.assertIn("not an allowed", stderr.getvalue())
+
+    def test_empty_stdin_keeps_the_previous_stop(self):
+        self.assertEqual(self._run(content="previous stop\n").returncode, 0)
+        res = self._run(content="")
+        self.assertEqual(res.returncode, 2)
+        self.assertEqual((self.run_folder / "stop.md").read_text(), "previous stop\n")
 
     def test_enforces_resume_review_gate_on_stop_md(self):
-        sys.path.insert(0, str(toolkit_paths.CODE_DIR))
-        self.addCleanup(sys.path.remove, str(toolkit_paths.CODE_DIR))
-        import resume_review_gate
 
         self.run_folder.mkdir(parents=True, exist_ok=True)
         resume_review_gate.record_resume(self.run_folder, self.worktree)

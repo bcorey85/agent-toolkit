@@ -16,7 +16,7 @@ queue: "920"
 
 ## Change
 
-Added `claude/.claude/scripts/code/write_stop.py` accepting only a fixed allowlist of skill-owned run-folder file names (never a path), writing to the current worktree's run folder, and sharing `resume_review_gate.stop_write_deny_reason` with `claude/.claude/scripts/gates/fork_write_scope.py`. Added a procedure line to `claude/.claude/skills/code/SKILL.md` to pipe into `write_stop.py` only when Write refuses a run-folder file with the worktree-isolation message.
+Added `claude/.claude/scripts/code/write_stop.py` accepting only a fixed allowlist of skill-owned run-folder file names (never a path), refusing empty stdin, writing to the current worktree's run folder, and sharing `resume_review_gate.stop_write_deny_reason` with `claude/.claude/scripts/gates/fork_write_scope.py`. Added a procedure line to `claude/.claude/skills/code/SKILL.md` to pipe into `write_stop.py` only when Write refuses a run-folder file with the worktree-isolation message.
 
 ## Evidence
 

@@ -19,6 +19,7 @@ import code_run_folder
 import code_run_names
 import concentration
 import full_check_receipt
+import github_run
 import iso_time
 import plan_format
 import review_credit
@@ -137,8 +138,8 @@ def _require_close_recap(run_folder, phase_file, phase_id):
 
 
 def deferred_phase_refusal(repo, plan, phase_id, base, started=0):
-    """When the latest targeted check for this phase matches the current tree and was deferred to CI, return the
-    refusal naming the CI status and the next steps (commit, push, wait for CI, tick); else None."""
+    """Return the refusal, with its next steps, when the latest targeted check for this phase was deferred to CI, its
+    plan digest and notes tree still match, and no passed CI run covers the tree; else None."""
     attempt = full_check_receipt.latest_phase_attempt(repo, plan, phase_id, base, started)
     if not (
         attempt
@@ -159,6 +160,13 @@ def deferred_phase_refusal(repo, plan, phase_id, base, started=0):
             f"Phase {phase_id} targeted checks are deferred to CI ({ci_reason}); "
             f"commit the phase, push the branch, wait for the CI run on that commit to pass, "
             f"then run `{tick_cmd}`"
+        )
+    if state["status"] == github_run.COMPLETED:
+        return (
+            f"Phase {phase_id} targeted checks are deferred to CI ({state['reason']}) and that run did not pass; "
+            f"read the failed run, fix the cause, rerun the targeted check, commit, push, "
+            f"wait for the new run to pass, then run `{tick_cmd}`. "
+            f"If the run was cancelled or flaky, rerun it instead and wait for it to pass"
         )
     return (
         f"Phase {phase_id} targeted checks are deferred to CI ({state['reason']}); "

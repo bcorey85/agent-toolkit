@@ -55,6 +55,9 @@ def main(argv=None):
     folder.mkdir(parents=True, exist_ok=True)
     target = (folder / args.name).resolve()
     content = sys.stdin.read()
+    if not content.strip():
+        print("write_stop: stdin is empty; nothing written", file=sys.stderr)
+        return 2
 
     deny = resume_review_gate.stop_write_deny_reason(target, content)
     if deny:

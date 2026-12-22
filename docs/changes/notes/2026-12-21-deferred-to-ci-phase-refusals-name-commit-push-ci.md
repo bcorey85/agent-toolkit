@@ -16,7 +16,7 @@ queue: "918"
 
 ## Change
 
-Added `plan_edit.deferred_phase_refusal` and called it from both `plan_edit.py tick` and `review_driver.require_phase_evidence` so a deferred-to-CI phase check refuses with the CI state and the next steps (commit the phase, push the branch, wait for the CI run on that commit to pass, then run `plan_edit.py tick`).
+Added `plan_edit.deferred_phase_refusal` and called it from both `plan_edit.py tick` and `review_driver.require_phase_evidence` so a deferred-to-CI phase check refuses with the CI state and the next steps (commit the phase, push the branch, wait for the CI run on that commit to pass, then run `plan_edit.py tick`). When the CI run has completed without passing, the refusal says to read it, fix the cause, rerun the targeted check, commit, push and wait for the new run, or to rerun a cancelled or flaky run.
 
 ## Evidence
 
