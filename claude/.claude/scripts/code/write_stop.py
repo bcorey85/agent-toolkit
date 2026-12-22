@@ -15,6 +15,7 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / folder) for folder in ("lib", "code")]
 
 import code_run_folder
+import code_run_names
 import resume_review_gate
 import script_utils
 import stop_file_names
@@ -24,7 +25,7 @@ ALLOWED_FILES = frozenset(
         stop_file_names.STOP_FILE,
         stop_file_names.REVIEW_STOP_FILE,
         "close-review-stop.md",
-        "close-recap.md",
+        code_run_names.CLOSE_RECAP_FILE,
         "close-review-loop.md",
         "close-review-notes.txt",
         "review-loop.md",
@@ -45,7 +46,7 @@ def main(argv=None):
         help=f"run-folder file name to write (default: {stop_file_names.STOP_FILE})",
     )
     args = parser.parse_args(argv)
-    if "/" in args.name or "\\" in args.name or args.name not in ALLOWED_FILES:
+    if args.name not in ALLOWED_FILES:
         allowed = ", ".join(sorted(ALLOWED_FILES))
         print(f"write_stop: {args.name!r} is not an allowed run-folder file name (allowed: {allowed})", file=sys.stderr)
         return 2
