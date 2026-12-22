@@ -174,8 +174,8 @@ NEXTEST_IGNORED_ONLY_VALUES = {"only", "ignored-only"}
 # These runners take a subcommand first (cargo test, go vet, cargo nextest run), which is no scope.
 SUBCOMMAND_RUNNERS = ("cargo", "go", "dotnet")
 NEXTEST_SUBCOMMAND = ["nextest", "run"]
-# Runners that run their whole suite when given no test file, read only by lib/whole_suite_steps.py. By program: the
-# flags that take a value word, which is no file.
+# Runners that run their whole suite when given no test file. By program: the flags that take a value word, which is
+# no file.
 NO_FILE_SUITE_VALUE_FLAGS = {
     "node": word_set(
         "-r --require --import --loader --experimental-loader --conditions --env-file --test-name-pattern "

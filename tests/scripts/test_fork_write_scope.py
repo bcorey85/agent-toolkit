@@ -87,13 +87,15 @@ class ForkWriteScopeTest(unittest.TestCase):
 
     def test_a_ticket_rewrite_passes_only_when_it_changes_the_comments_alone(self):
         ticket = self.repo / "00-ticket.md"
-        old_text = "# T\n\n## Acceptance Criteria\n- it saves\n\n## Comments\n\nnone\n"
+        old_text = "# T\n\n## Acceptance Criteria\n- it saves\n\n## Comments\n\nnone\n\n## Notes\n\nkeep\n"
         ticket.write_text(old_text)
         new_comments = old_text.replace("none", "### someone\nship it")
 
         self.assertEqual(decision(run_hook(str(ticket), content=new_comments)), "allow")
         new_title = new_comments.replace("# T", "# U", 1)
         self.assertEqual(decision(run_hook(str(ticket), content=new_title)), "deny")
+        new_notes = new_comments.replace("keep", "drop")
+        self.assertEqual(decision(run_hook(str(ticket), content=new_notes)), "deny")
 
 
 class CrashInScopeCheckTest(unittest.TestCase):

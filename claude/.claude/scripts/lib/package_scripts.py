@@ -8,6 +8,8 @@ from collections import namedtuple
 
 from check_runners import PACKAGE_FOLDER_FLAGS, PACKAGE_SCRIPT_RUNNERS, PACKAGE_VERBS, RUN_VERBS
 from command_words import skip_options, without_flag_values, word_set
+from script_core import git_output
+from script_utils import nearest_file_upward
 
 MANIFEST_NAME = "package.json"
 TRACKED_MANIFEST_PATHSPECS = (f":(top){MANIFEST_NAME}", f":(top)*/{MANIFEST_NAME}")
@@ -183,8 +185,6 @@ def read_scripts(manifest):
 
 
 def nearest_manifest(folder):
-    from script_utils import nearest_file_upward  # Loaded here: the hooks must start fast.
-
     folder = pathlib.Path(folder)
     # The anchor is the filesystem root, or "." for a relative folder.
     top = pathlib.Path(folder.anchor)
@@ -193,8 +193,6 @@ def nearest_manifest(folder):
 
 def tracked_manifests(folder):
     """Every package.json git tracks in the repo of `folder`. OSError when git cannot list them."""
-    from script_core import git_output  # Loaded here: only a selector call asks git.
-
     listing = git_output(folder, "ls-files", "-z", "--", *TRACKED_MANIFEST_PATHSPECS, timeout=LIST_TIMEOUT_SECONDS)
     if listing is None:
         raise OSError(f"`git ls-files` failed in {folder}")
@@ -202,8 +200,8 @@ def tracked_manifests(folder):
 
 
 def read_selected_scripts(folder, call):
-    """The PackageScript of `call` in each tracked package.json and in the nearest one upward that has the script.
-    OSError or ValueError when a file or the file list cannot be read."""
+    """The PackageScript of `call` in each tracked package.json and in the nearest package.json upward, when it holds
+    the script. OSError or ValueError when a file or the file list cannot be read."""
     candidates = [*tracked_manifests(folder), nearest_manifest(folder)]
     manifests = {pathlib.Path(os.path.normpath(candidate)) for candidate in candidates if candidate}
     # A tracked file may be deleted from the work tree.
