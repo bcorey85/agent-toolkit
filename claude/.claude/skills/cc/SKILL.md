@@ -57,20 +57,10 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
    python3 ~/.claude/scripts/telemetry/reflect_rows.py outcome --id <id> declined --repo "<repo-root>"
    ```
 
-   The comment is about a violation when it names its id, or sits at the file and line of exactly one `open` violation in `list`. `outcome` also sends the pattern to the sightings ledger; never send it yourself. A comment you yourself skip as a false positive, intentional or out of scope records nothing: the violation stays open.
-
-   **A violation the user caught.** When a **change** comment is about how the code is written, not a wrong result, check it against `~/agent-evals/ENGINEERING.md` (skip this when the file is missing). When the code breaks a sentence there and `list` shows no violation for it, record it before step 5, with the JSON of step 5 in `~/.claude/skills/reflect/SKILL.md` and no `finding_id`:
-
-   ```bash
-   python3 ~/.claude/scripts/telemetry/reflect_rows.py catch --repo "<repo-root>" <<'EOF'
-   {"findings": [...]}
-   EOF
-   ```
-
-   Pass the id it prints as the entry's `reflect_id`. A failed `catch` never holds up the fix: name it in the summary.
+   The comment is about a violation when it names its id, or sits at the file and line of exactly one `open` violation in `list`. A comment you yourself skip as a false positive, intentional or out of scope records nothing: the violation stays open.
 
 5. **Hand off the `change` entries to `/review findings=`.** Skip when the bucket is empty — an all-questions queue never invokes `/review`. Invoke the `/review` skill via the Skill tool (`skill: "review"`) with `args` that start with `findings=`, then:
-   - The `change` entries — each with `path`, `line`, `body`, and its `id`. When a comment names a violation id, or `catch` printed one for it, pass it as `reflect_id`. Never pass a `question` entry to `/review`; a coder handed a question will answer it with a diff.
+   - The `change` entries — each with `path`, `line`, `body`, and its `id`. When a comment names a violation id, pass it as `reflect_id`. Never pass a `question` entry to `/review`; a coder handed a question will answer it with a diff.
    - Note these are **user-authored review comments** (explicit requests, not suggestions). Never pass source to `/review` or let it rank work. Mark each `change` entry user-reported, except a new requirement or change of direction.
    - Any `+fast` / `+deep` modifier parsed in step 1.
 

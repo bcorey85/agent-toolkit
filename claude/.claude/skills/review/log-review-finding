@@ -47,7 +47,7 @@
 #     passes kind=run or kind=finding. The row saves no snapshot: it adds no ref
 #     and no git object to the repo, so it carries no snapshot= on a dirty tree.
 #     kind=run      run_id, n_findings (null for a run that stopped early)
-#     kind=finding  finding_id, run_id, category, component, file, line, outcome, source, desc
+#     kind=finding  finding_id, run_id, category, component, file, line, outcome, desc
 #     branch, head and dirty are read from git, as for every gate.
 #
 #   kind=run ONLY

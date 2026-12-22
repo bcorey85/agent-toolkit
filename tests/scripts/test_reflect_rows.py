@@ -78,8 +78,7 @@ class ReflectRowsTest(unittest.TestCase):
         )
 
     def log(self, *findings):
-        payload = json.dumps({"findings": list(findings)})
-        done = self.run_script("log", stdin=payload)
+        done = self.run_script("log", stdin=json.dumps({"findings": list(findings)}))
         self.assertEqual(done.returncode, 0, done.stderr)
         return [line.split("\t")[0] for line in done.stdout.splitlines()]
 
@@ -96,8 +95,7 @@ class ReflectRowsTest(unittest.TestCase):
     def test_an_unknown_section_exits_2_and_writes_no_row(self):
         findings = [finding("UI state", "a.py"), finding("Naming", "b.py")]
 
-        payload = json.dumps({"findings": findings})
-        done = self.run_script("log", stdin=payload)
+        done = self.run_script("log", stdin=json.dumps({"findings": findings}))
 
         self.assertEqual(done.returncode, 2, done.stderr)
         self.assertEqual(row_files.file_rows(self.row_env, "REVIEW_FINDINGS_FILE"), [])
@@ -159,78 +157,11 @@ class ReflectRowsTest(unittest.TestCase):
         self.row_env["REVIEW_FINDINGS_FILE"] = str(unwritable)
         findings = [finding("UI state", "a.py"), finding("Testing", "b.py")]
 
-        payload = json.dumps({"findings": findings})
-        done = self.run_script("log", stdin=payload)
+        done = self.run_script("log", stdin=json.dumps({"findings": findings}))
 
         self.assertEqual(done.returncode, 4, done.stderr)
         self.assertIn("not logged: ui-state a.py:3", done.stderr)
         self.assertIn("not logged: testing b.py:3", done.stderr)
-
-    def catch(self, *findings):
-        payload = json.dumps({"findings": list(findings)})
-        done = self.run_script("catch", stdin=payload)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        return [line.split("\t")[0] for line in done.stdout.splitlines()]
-
-    def test_a_user_catch_is_counted_apart_from_the_runs_and_the_rate(self):
-        self.log(finding("UI state", "a.py"))
-        self.catch(finding("Testing", "b.py"))
-
-        done = self.run_script("counts")
-
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(
-            done.stdout.splitlines(),
-            [
-                "counted runs: 1",
-                "stopped early: 0",
-                "category\tviolations\tper run\tfixed\tdeclined\topen",
-                "ui-state\t1\t1.00\t0\t0\t1",
-                "total\t1\t1.00\t0\t0\t1",
-                "",
-                "caught by the user (not in the runs or rate above)",
-                "category\tviolations\tfixed\tdeclined\topen",
-                "testing\t1\t0\t0\t1",
-                "total\t1\t0\t0\t1",
-            ],
-        )
-
-    def test_a_user_catch_reported_again_by_a_run_stays_the_users(self):
-        (violation_id,) = self.catch(finding("Testing", "b.py"))
-
-        self.log(finding("Testing", "b.py", finding_id=violation_id))
-
-        done = self.run_script("counts")
-        self.assertIn("total\t0\t0.00\t0\t0\t0", done.stdout.splitlines())
-        self.assertIn("total\t1\t0\t0\t1", done.stdout.splitlines())
-
-    def test_an_outcome_on_a_user_catch_keeps_it_the_users(self):
-        (violation_id,) = self.catch(finding("Testing", "b.py"))
-
-        fixed = self.run_script("outcome", "--id", violation_id, "fixed")
-        self.assertEqual(fixed.returncode, 0, fixed.stderr)
-
-        done = self.run_script("counts")
-        self.assertIn("total\t0\t-\t0\t0\t0", done.stdout.splitlines())
-        self.assertIn("total\t1\t1\t0\t0", done.stdout.splitlines())
-
-    def test_a_violation_declined_twice_sends_its_pattern_as_one_sighting(self):
-        self.row_env["CLAUDE_TOOLKIT_TELEMETRY"] = "1"
-        calls = self.temp_root / "sightings.jsonl"
-        stub = self.engineering.parent / "bin" / "gh_queue.py"
-        stub.parent.mkdir()
-        stub.write_text(f"import json, sys\nprint(json.dumps(sys.argv[1:]), file=open({str(calls)!r}, 'a'))\n")
-        (violation_id,) = self.log(finding("UI state", "a.py"))
-
-        for _ in range(2):
-            declined = self.run_script("outcome", "--id", violation_id, "declined")
-            self.assertEqual(declined.returncode, 0, declined.stderr)
-
-        (call,) = calls.read_text().splitlines()
-        arguments = json.loads(call)
-        self.assertEqual((arguments[0], arguments[-1]), ("sighting", "planted pattern of a.py"))
-        self.assertEqual(arguments[arguments.index("--components") + 1], "agent/coder")
-        self.assertNotIn("planted detail", call)
 
 
 if __name__ == "__main__":

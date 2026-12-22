@@ -30,8 +30,7 @@ def latest_findings(rows, kind):
     return list(latest.values())
 
 
-def stored_finding_texts(path):
-    """{finding id: its text as stored}, blank texts left out."""
+def read_finding_texts(path):
     if not path.is_file():
         return {}
     texts = {}
@@ -41,9 +40,5 @@ def stored_finding_texts(path):
         finding_id = row.get("finding_id")
         text = row.get("text")
         if finding_id and isinstance(text, str) and text.strip():
-            texts[finding_id] = text
+            texts[finding_id] = script_utils.one_line(text)
     return texts
-
-
-def read_finding_texts(path):
-    return {finding_id: script_utils.one_line(text) for finding_id, text in stored_finding_texts(path).items()}

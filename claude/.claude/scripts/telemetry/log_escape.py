@@ -139,11 +139,11 @@ def credit_edge(root, findings, stage, line_commit, failed, now=None):
 
 
 class EscapeWriter:
-    def __init__(self, root, lane, findings, loop_findings):
+    def __init__(self, root, lane, findings, fixed_lines):
         self.root = root
         self.lane = lane
         self.findings = findings
-        self.loop_findings = loop_findings
+        self.fixed_lines = fixed_lines
         self.repo_name = script_utils.repo_name(root)
         self.summary = Summary()
         self.now = datetime.datetime.now(datetime.timezone.utc)
@@ -360,8 +360,7 @@ class EscapeWriter:
     def write_pre_credit(self, ctx, finding_id, prior):
         item = ctx.item
         finding_id = finding_id or secrets.token_hex(8)
-        result = loop_end.result_at(self.loop_findings, item["file"], item["line"], item["title"])
-        action = FIXED if result and result["status"] == loop_end.FIXED else OPEN
+        action = FIXED if (item["file"], item["line"]) in self.fixed_lines else OPEN
         if prior and prior.get("actioned") == FIXED:
             action = FIXED
         if prior and prior.get("actioned") == action and set(prior.get("failed", [])) == set(ctx.failed):
@@ -410,6 +409,15 @@ def pre_credit_arguments(ctx, action, finding_id, *, with_text):
     return arguments
 
 
+def fixed_lines_of(state):
+    """The (file, line) pairs the loop-end file lists as fixed."""
+    return {
+        (finding["file"].removeprefix("./"), finding["line"])
+        for finding in state["findings"]
+        if finding["status"] == loop_end.FIXED
+    }
+
+
 def log_findings(findings_path, loop_end_path, lane, *, check=False) -> tuple[int, dict | str]:
     """Return the exit code and summary, off notice or empty response for either CLI."""
     try:
@@ -431,8 +439,8 @@ def log_findings(findings_path, loop_end_path, lane, *, check=False) -> tuple[in
         print(f"log_escape: {repo}: not inside a git work tree", file=sys.stderr)
         return EXIT_FAILED, ""
 
-    loop_findings = state["findings"] if state else []
-    writer = EscapeWriter(root, lane, findings, loop_findings)
+    fixed_lines = fixed_lines_of(state) if state else set()
+    writer = EscapeWriter(root, lane, findings, fixed_lines)
     writer.log_all()
     return (EXIT_FAILED if writer.summary.failed else 0), writer.summary.as_json()
 

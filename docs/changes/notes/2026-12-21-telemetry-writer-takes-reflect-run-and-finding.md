@@ -12,7 +12,7 @@ evidence: ["user rule"]
 watches: []
 test: "tests/scripts/test_log_review_finding.py::ReflectRowTest.test_reflect_rows_on_a_dirty_tree_have_their_own_kinds_and_add_no_ref_or_git_object"
 asked: "2026-12-21: asked by the user (log the engineering violations /reflect reports)"
-unmeasured: "no work-log metric reads reflect rows"
+unmeasured: "no work-log metric reads reflect rows, and /reflect does not send them yet"
 queue: "936"
 ---
 
@@ -26,7 +26,7 @@ A snapshot adds a ref and git objects to the repo, and a `/reflect` run has to l
 
 ## Result
 
-Reflect rows are stored apart from review rows. `/reflect` sends them through `reflect_rows.py`.
+Reflect rows are stored apart from review rows. `/reflect` does not send them yet.
 
 ## Watch
 

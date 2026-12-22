@@ -205,20 +205,6 @@ class LogEscapeTest(unittest.TestCase):
         rows = row_files.local_rows(self.row_env, "review_finding")
         self.assertEqual({row["line"]: row["actioned"] for row in rows}, {7: "fixed", 9: "none"})
 
-    def test_a_skipped_finding_on_a_line_with_a_fixed_one_is_not_stored_as_fixed(self):
-        loop_end = self.temp_root / "loop-end.json"
-        at_line = {"file": "src/a.py", "line": 7}
-        findings = [{**at_line, "title": "other", "status": "fixed"}, {**at_line, "title": TITLE, "status": "skipped"}]
-        state = {"repo": str(self.repo), "reason": "clean", "blocker": None, "findings": findings}
-        loop_end.write_text(json.dumps(state))
-        findings_file = self.write_findings([finding_item()])
-
-        done = self.run_writer("--findings", findings_file, "--loop-end", str(loop_end))
-
-        self.assertEqual(done.returncode, 0, done.stderr)
-        (row,) = row_files.local_rows(self.row_env, "review_finding")
-        self.assertEqual(row["actioned"], "none")
-
     def test_a_detached_head_with_tied_branches_exits_4_naming_branch(self):
         self.git("branch", "tied-branch")
         self.git("checkout", "-q", "--detach")
