@@ -16,7 +16,7 @@ queue: "945"
 
 ## Change
 
-`tools/repo-name` asks a git common dir that is not named `.git` for its checkout and prints that folder's name. A bare common dir, a plain repo, its worktrees and a folder outside git print what they did before.
+`tools/repo-name` asks a git common dir that is not named `.git` for its checkout and prints that folder's name. A bare common dir, a plain repo, its worktrees and a folder outside git print what they did before, also inside a git hook, where git exports GIT_DIR.
 
 ## Evidence
 
