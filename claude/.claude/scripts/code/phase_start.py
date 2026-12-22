@@ -442,12 +442,13 @@ def save_run_note(run_folder, note, is_new_run, run_id):
     if not note:
         return
     notes_path = run_folder / stop_file_names.RUN_NOTES_FILE
+    added_text = resume_review_gate.note_line(note)
     if is_new_run or not notes_path.is_file():
-        script_utils.write_text_atomically(notes_path, note + "\n")
+        script_utils.write_text_atomically(notes_path, added_text)
         run_notes_owner.stamp_notes(run_folder, run_id)
         return
     existing = notes_path.read_text(encoding="utf-8").rstrip("\r\n")
-    merged = f"{existing}\n{note}\n" if existing else f"{note}\n"
+    merged = f"{existing}\n{added_text}" if existing else added_text
     script_utils.write_text_atomically(notes_path, merged)
     run_notes_owner.stamp_notes(run_folder, run_id)
 
