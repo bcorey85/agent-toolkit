@@ -5,8 +5,9 @@ base commit, which tracked files the command changes or deletes there (`changed`
 (`created`). The run happens at most once per (base, command, environment digest): its result row is stored in
 `full-check/base-failures.jsonl` of the repo's git dir, and every later ask with the same key reuses it. A run that
 timed out or was killed by a stop signal stores no row, so the next ask runs the base again. A row from another
-environment, an old timed-out row, an old row with no digest, or an old row with no `changed` or `created` is never
-reused. A command that uses a variable the digest leaves out reuses only a row this process wrote.
+environment, an old timed-out row, an old row with no digest, or an old row with no `changed`, `created` or `masked`
+is never reused (without `masked`, its block hashes include random values). A command that uses a variable the digest
+leaves out reuses only a row this process wrote.
 
 The worktree lives under `full-check/base-run/` of the git dir and is gone once `git worktree list` no longer lists it.
 It is removed after every run, also on error or timeout, and a leftover one from a killed run is swept before the next.
@@ -103,9 +104,9 @@ def read_rows(path):
 
 def recorded_row(rows, base, command, digest):
     """The newest row for this base, command and environment digest, or None. A timed-out row and a row with no digest,
-    no `changed` key or no `created` key never match."""
+    no `changed` key, no `created` key or no `masked` key never match."""
     for row in reversed(rows):
-        if "created" not in row or "changed" not in row or row["timed_out"]:
+        if "created" not in row or "changed" not in row or "masked" not in row or row["timed_out"]:
             continue
         if row["base"] == base and row["command"] == command and row.get("env_digest") == digest:
             return row
@@ -200,6 +201,7 @@ def run_on_worktree(repo, worktree, base, command, env, timeout, run_fn):
         "command": command,
         "env_digest": digest,
         "blocks": blocks,
+        "masked": True,
         "changed": changed,
         "created": created,
         "timed_out": False,
