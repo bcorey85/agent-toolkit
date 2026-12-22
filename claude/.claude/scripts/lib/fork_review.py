@@ -6,7 +6,8 @@ missing. A phase counts as reviewed on a finished review or an incomplete stop, 
 transcript (`lib/fork_review_transcript.py`, over `lib/fork_review_commands.py`); the last phase's work tree is read
 too. A shell-expanded base comes from the verified targeted receipt of the call, not from a shell parser placeholder.
 It fails open on the transcript: one that is missing, unreadable or another agent's is never judged. It fails closed
-on a call of phase_start.py, plan_edit.py or full_check.py that cannot be read as bash: the phase is not reviewed.
+on a call of phase_start.py, plan_edit.py, full_check.py or `code_wait.py check` that cannot be read as bash: the
+phase is not reviewed.
 gates/turn_end_gate.py (SubagentStop) and code/coder_gate.py `hook` (SubagentHandback) call it, and neither checks
 the event name here."""
 
@@ -178,8 +179,8 @@ def last_segment_gaps(segment):
         return []
     if after(segment.unread_call_lines, segment.coder_line):
         return [
-            "a call of phase_start.py, plan_edit.py or full_check.py after the coder cannot be read as bash, so "
-            "the phase's end is unknown"
+            "a call of phase_start.py, plan_edit.py, full_check.py or `code_wait.py check` after the coder cannot be "
+            "read as bash, so the phase's end is unknown"
         ]
     if after(segment.stop_lines, segment.coder_line) or driver_reviewed(segment):
         return []

@@ -18,6 +18,7 @@ import script_utils
 import stored_result
 from code_run_names import (
     AFTER_CODER_VERB,
+    CHECK_JOINED_LINE,
     FULL_CHECK_SCRIPT,
     PHASE_CHANGE_FILE_SCRIPT,
     PHASE_SCRIPT,
@@ -27,6 +28,7 @@ from code_run_names import (
     REVIEW_RUNS_LINE,
     TARGETED_FLAG,
     TICK_VERB,
+    WAIT_CHECK_VERB,
     WAIT_REVIEW_VERB,
     WAIT_SCRIPT,
 )
@@ -39,6 +41,7 @@ from fork_review_commands import (
     placed_script_calls,
     starts_review,
     targeted_check,
+    waited_check_call,
 )
 from launched_command import script_call_arguments
 
@@ -134,9 +137,37 @@ def phase_ticks(segment):
     ]
 
 
+def continues_check(previous, check):
+    """Whether `check` is one more `code_wait.py check` call of the check `previous` stands for."""
+    if not (previous.waited and check.waited) or previous.repo != check.repo:
+        return False
+    if check.bare:
+        return True
+    return (previous.base, previous.plan, previous.phase) == (check.base, check.plan, check.phase)
+
+
+def chained_checks(checks):
+    """The targeted checks by call order, the consecutive wait calls of one check folded into one: it starts at the
+    first call and ends as the last one did. A chain that opens on a call that started nothing names no base."""
+    chained = []
+    for check in sorted(checks, key=lambda check: check.line):
+        previous = chained[-1] if chained else None
+        if previous and continues_check(previous, check):
+            # Only a call that started a run names the log that run writes.
+            log = previous.log if check.bare or check.joined else check.log
+            chained[-1] = dataclasses.replace(
+                previous, line=check.line, log=log, finished=check.finished, failed=check.failed
+            )
+        elif check.joined:
+            chained.append(dataclasses.replace(check, base=None))
+        else:
+            chained.append(check)
+    return chained
+
+
 def last_phase_check(segment):
     """The latest targeted attempt by call order, even if an earlier attempt finished later."""
-    checks = (check for check in reversed(segment.checks) if check.line > segment.coder_line)
+    checks = (check for check in reversed(chained_checks(segment.checks)) if check.line > segment.coder_line)
     return max(checks, key=lambda check: check.line, default=None)
 
 
@@ -242,12 +273,17 @@ class ForkReader:
                 plan = os.path.join(folder or segment.repo or "", os.path.expanduser(call[1]))
                 ends.append(Tick(line_number, plan, call[2] if len(call) >= 3 else None))
         timestamp = record.get("timestamp")
+        checks = []
         for call, folder in placed_script_calls(command, cwd, FULL_CHECK_SCRIPT):
             if TARGETED_FLAG in call:
-                check = targeted_check(line_number, call, folder, timestamp)
-                ends.append(check)
-                segment.pending_check_lines.add(line_number)
-                segment.repo = segment.repo or folder
+                checks.append((targeted_check(line_number, call, folder, timestamp), folder))
+        for call, folder in placed_script_calls(command, cwd, WAIT_SCRIPT):
+            if call[:1] == [WAIT_CHECK_VERB]:
+                checks.append((waited_check_call(line_number, call, folder, timestamp), folder))
+        for check, folder in checks:
+            ends.append(check)
+            segment.pending_check_lines.add(line_number)
+            segment.repo = segment.repo or folder
         if ends:
             self.pending_ends[call_id] = (segment, tuple(ends))
         if any("--branch" not in call for call in script_call_arguments(command, PHASE_CHANGE_FILE_SCRIPT)):
@@ -271,7 +307,8 @@ class ForkReader:
         task_id = tool_result.get("backgroundTaskId") if isinstance(tool_result, dict) else None
         if not is_error and task_id and self.track_background_check(call_id, task_id):
             return
-        self.read_end_result(call_id, is_error, line_number, record)
+        output = loop_transcript.text_of(block.get("content"))
+        self.read_end_result(call_id, is_error, line_number, record, output)
         pending = self.pending.get(call_id)
         if pending is None:
             return
@@ -292,8 +329,9 @@ class ForkReader:
         self.background_checks[task_id] = call_id
         return True
 
-    def read_end_result(self, call_id, is_error, line_number, record):
-        """Only successful ticks count; retain failed checks so they cannot look like no check was run."""
+    def read_end_result(self, call_id, is_error, line_number, record, output=None):
+        """Only successful ticks count; retain failed checks so they cannot look like no check was run. `output` is
+        None for a background call, whose flagged check call then counts as one that started nothing."""
         pending = self.pending.get(call_id)
         if pending is not None and pending.kind == "change_file" and not is_error:
             pending.segment.change_file_lines.append(line_number)
@@ -309,7 +347,8 @@ class ForkReader:
                     segment.stop_lines.clear()
             else:
                 segment.pending_check_lines.discard(end.line)
-                segment.checks.append(dataclasses.replace(end, finished=timestamp, failed=is_error))
+                joined = end.waited and not end.bare and (output is None or CHECK_JOINED_LINE in output)
+                segment.checks.append(dataclasses.replace(end, finished=timestamp, failed=is_error, joined=joined))
 
     @staticmethod
     def take_after_coder_output(segment, line_number, output):

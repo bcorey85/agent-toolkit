@@ -74,6 +74,11 @@ def file_hash(root, path):
         return UNREADABLE
 
 
+def file_hashes(root, paths):
+    """{path: file_hash} of each of `paths`."""
+    return {path: file_hash(root, path) for path in paths}
+
+
 def working_tree_changes(root):
     """{path: {"code", "hash", "added", "deleted", "new"}} of every dirty or untracked file against HEAD, from one scan.
 
@@ -219,10 +224,16 @@ def restore_deleted(before):
 
     root = before["root"]
     deleted = [path for path in changed if not os.path.lexists(root / path)]
-    if deleted:
-        # Literal pathspecs: a name holding `*` or `[` would otherwise also match, and reset, other files.
-        run_or_raise(["git", "--literal-pathspecs", "checkout", "--", *deleted], GitCallError, cwd=root, check=True)
+    restore_from_index(root, deleted)
     return deleted
+
+
+def restore_from_index(root, paths):
+    """Put each of `paths` (relative to `root`) back as the index holds it. A failed git call raises GitCallError."""
+    if not paths:
+        return
+    # Literal pathspecs: a name holding `*` or `[` would otherwise also match, and reset, other files.
+    run_or_raise(["git", "--literal-pathspecs", "checkout", "--", *paths], GitCallError, cwd=root, check=True)
 
 
 if __name__ == "__main__":

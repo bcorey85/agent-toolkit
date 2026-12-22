@@ -39,6 +39,11 @@ CHECK_COMMAND_ERROR_PREFIX = "not run (check-command error: "
 ENVIRONMENT_GAP_PREFIX = "not run (environment gap: "
 NOT_RUN_CI = full_check_receipt.NOT_RUN_CI
 NOT_RUN_TIMEOUT = "not run (timeout)"
+# A stop signal ended the targeted check or a suite it ran.
+NOT_RUN_INTERRUPTED = "not run (interrupted)"
+NO_RESULT_RESULTS = (NOT_RUN_TIMEOUT, NOT_RUN_INTERRUPTED)
+# The targeted check's exit code when it has no result, neither a pass nor a failure.
+NO_RESULT_EXIT = 3
 # The caller ruled that a CI run is the test gate: the result names that run.
 NOT_RUN_CALLER_CI_PREFIX = "not run (CI gate: "
 # Joins the CI-gate result and the reason the named run does not verify the tree.

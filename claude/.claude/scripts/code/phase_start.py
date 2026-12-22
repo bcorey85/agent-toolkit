@@ -574,7 +574,7 @@ def _record_with_meta(base_record, run_id, launch_stamp, plan_path):
 
 
 def _write_phase_binding(run_folder, phase_args, base, *, run_id=None, preserve_matching=False):
-    phase_file = run_folder / "phase.json"
+    phase_file = run_folder / code_run_names.PHASE_BINDING_FILE
     (run_folder / "after-coder.json").unlink(missing_ok=True)
     if not phase_args:
         phase_file.unlink(missing_ok=True)

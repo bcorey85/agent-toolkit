@@ -326,6 +326,26 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         self.assertEqual(tick.returncode, 0, tick.stdout + tick.stderr)
         self.assertFalse((self.root / ".git/full-check/receipts.jsonl").exists())
 
+    def test_tick_refuses_a_pass_once_a_later_targeted_check_has_started(self):
+        plan = self.root / "spec.md"
+        plan.write_text(SAMPLE_PLAN)
+        base = self._start_phase(plan)
+        (self.root / "app.py").write_text("value = 1\n")
+        log = self.root / ".git/targeted.log"
+        log.write_text("")
+        run_id = full_check_receipt.start_targeted_evidence(self.root, base, str(plan), "1")
+        tree = full_check_receipt.current_tree(self.root, log)
+        full_check_receipt.write_targeted_evidence(self.root, run_id, log, tree, base, str(plan), "1", False)
+        started = (self.root / ".git/code-phase/phase.json").stat().st_mtime
+        passed = full_check_receipt.current_phase_evidence(self.root, plan.resolve(), "1", base, started)
+        self.assertIsNotNone(passed)
+
+        full_check_receipt.start_targeted_evidence(self.root, base, str(plan), "1")
+        tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
+
+        self.assertNotEqual(tick.returncode, 0, tick.stdout + tick.stderr)
+        self.assertEqual(plan.read_text(), SAMPLE_PLAN)
+
     def test_deferred_targeted_evidence_requires_green_ci_and_unchanged_tree(self):
         plan = self.root / "spec.md"
         plan.write_text(SAMPLE_PLAN)
@@ -560,7 +580,8 @@ class BaseFailureStoreKeyTests(unittest.TestCase):
 
     def run_fn(self, worktree, command, log_file, timeout, env=None, base=None, targeted=False):
         self.calls += 1
-        return full_check_base.NOT_RUN_TIMEOUT, "", ""
+        pathlib.Path(log_file).write_text("")
+        return full_check_base.PASSED, "", full_check_base.empty_details()
 
     def ask(self, env):
         return base_failure_run.base_blocks(self.repo, self.base, self.COMMAND, env, 60, self.run_fn)
