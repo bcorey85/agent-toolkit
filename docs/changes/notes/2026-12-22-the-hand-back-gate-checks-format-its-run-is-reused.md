@@ -11,7 +11,7 @@ components: ["skill/code", "script/coder-gate"]
 evidence: ["user rule"]
 watches: []
 test: ""
-asked: "2026-12-22: approved by the user (reuse a passed test run, check format in the hand-back gate, limit the coder to tests of the code it changed)"
+asked: "2026-12-22T14:29:41-06:00: approved by the user (reuse a passed test run, check format in the hand-back gate, limit the coder to tests of the code it changed)"
 proof: []
 unmeasured: "No run has used the new test-scope line or the format step yet; ships on the user's ruling."
 overlap: "none: the 2026-12-22 lint-and-changed-test-files change set what the gate runs; this one sets what the coder runs while working"

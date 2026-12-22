@@ -11,6 +11,7 @@ components: ["skill/close-branch", "shared/review-loop", "script/criteria-dry-ru
 evidence: ["r1-T14 WH-200 run"]
 watches: []
 test: "tests/scripts/test_close_commands.py::test_a_label_for_an_absent_class_is_not_proven_by_a_wider_command"
+asked: "2026-12-22T14:26:18-06:00: after the r1-T14 timing, the user asked why the hours of repeated test runs are still not fixed"
 unmeasured: "Minutes saved on a whole close are not timed yet."
 queue: "962"
 ---
