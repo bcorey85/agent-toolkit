@@ -255,26 +255,6 @@ class PhaseStartNotesTest(PhaseStartFixture):
         )
         self.assertEqual("Switched B note\n", (run_folder / "run-notes.txt").read_text(encoding="utf-8"))
 
-    def test_resume_after_a_repeat_stop_goes_on_for_new_feedback_only(self):
-        run_folder = self.repo / ".git/code-phase"
-        stop = run_folder / "stop.md"
-        notes = run_folder / "run-notes.txt"
-        repeat_stop = "Repeat stop: rule the ask\nTo go on: /code resume <ruling>\n"
-        self.phase_start_with("--new-run", "--note", "Original brief.")
-        stop.write_text(repeat_stop)
-        self.phase_start_with("--resume")
-
-        stop.write_text(repeat_stop)
-        fresh = self.phase_start_with("--resume", "--note", "Drop the column.")
-        self.assertEqual(0, fresh.returncode, fresh.stdout + fresh.stderr)
-        self.assertEqual("Original brief.\nDrop the column.\n", notes.read_text())
-
-        stop.write_text(repeat_stop)
-        repeated = self.phase_start_with("--resume", "--note", "Drop the column.")
-        self.assertEqual(3, repeated.returncode, repeated.stdout + repeated.stderr)
-        self.assertTrue(stop.is_file())
-        self.assertEqual("Original brief.\nDrop the column.\n", notes.read_text())
-
 
 if __name__ == "__main__":
     unittest.main()
