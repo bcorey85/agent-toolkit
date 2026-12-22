@@ -19,7 +19,7 @@ queue: "955"
 
 `code/coder_gate.py` keeps the verbs, the lock, both hooks and the log. The state file and session pointer move to `lib/coder_gate_state.py`, running the commands to `lib/coder_gate_run.py`, and what a `set --phase` gate derives to `code/coder_gate_phase.py`. Deleted: `run_commands_restoring`, `sort_failures`, the re-exports only tests read, and the unused defaults.
 
-`lib/repo_file_writes.py` judges each shell write against the work tree that holds its target, not only the cwd's. Work trees under the temp dirs and `~/dev/evals` are left out unless they are the cwd's own (ruled by loga, 2026-12-22).
+`lib/repo_file_writes.py` judges each shell write against the work tree that holds its target, not only the cwd's. Work trees under the temp dirs and `~/dev/evals` are left out unless they are the cwd's own (ruled by loga, 2026-12-22). A Python script's write into the work tree that holds the script is left out. Every Python script is read, so its write into another judged work tree is reported.
 
 Follow-ups: a denial from a gate with explicit commands says the stored commands run again; a listed `npx eslint <folder>` is narrowed to the changed files; `.githooks/change-file-check` prints `--root`.
 
@@ -39,6 +39,12 @@ Known limits, all still allowed:
 ## Result
 
 Replay of 10304 real coder and code-fork Bash calls: 8 verdicts change, all allow to deny. Each is a scratch script that edits a tracked file of another worktree. 12 scripted gate runs give the same output, exit codes, stored state and log rows, apart from the reworded denial and one traceback that names the new module.
+
+Re-run on the final code after the review fixes: the same 8 changes and the same 12 outputs.
+
+Close-pass list of #915, checked on this tree: (1) the `run_commands_restoring` pass-through and (3) the repeated lazy-import comment are fixed here. Still open: (2) `StepContext.backup_folder` has one reader; (4) `settle_backup` deletes copies only when no saved file differs, so one a formatter changed is kept and `name_left_backups` prints it on every later run; (5) `fork_review_transcript.read_end_result` counts a flagged check that ran in the background as one that started nothing; (6) the concentration gate still asks for `/refactor simplify` on `lib`.
+
+Use of `lib/failed_test_rerun.py` in the work logs: 0 runs can be counted. The logs end on 2026-12-18 and the rerun landed on 2026-12-21, and a log row does not mark a narrowed run. What the logs do show, over 1,062 work rows since 2026-10-19: 81 second or later runs that were denied again or hit the cap took 3,285 s in all, about 41 s each. That is the most a rerun could have saved. Nothing is cut.
 
 ## Watch
 

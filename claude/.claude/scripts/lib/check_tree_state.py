@@ -245,7 +245,7 @@ def _target_in_check_scope(target, real_top, cwd_root, ref_roots):
 
 def statement_writes(command, cwd, parsed):
     """List of (statement_index, resolved_target_path) for every file write in `command`."""
-    writes = bash_ast_file_writes.ast_file_writes(command, cwd, inspect_script=lambda _path: True) or []
+    writes = bash_ast_file_writes.ast_file_writes(command, cwd) or []
     found = []
     for write in writes:
         char_start = _byte_to_char_offset(command, write.start)

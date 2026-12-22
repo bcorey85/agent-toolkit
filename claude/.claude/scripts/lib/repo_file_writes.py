@@ -8,9 +8,6 @@ import bash_ast_file_writes
 import hook_input
 import script_utils
 
-# A work tree under here holds a bench repo, so like one in a temp dir it is not judged unless it is the cwd's own.
-BENCH_REPOS_ROOT = "~/dev/evals"
-
 _ENV_PATH = re.compile(r"(?:^|/)\.env(?:rc|(?:\.[a-zA-Z0-9]+)*)?$", re.I)
 _SAFE_ENV_SUFFIX = re.compile(r"\.(?:example|sample|template|dist|defaults|schema|test)$", re.I)
 _SENSITIVE_PATHS = (
@@ -88,10 +85,11 @@ def _write_dest_paths(write):
 
 
 def _is_left_out(top):
+    # Like a work tree in a temp dir, a bench repo is not judged unless it is the cwd's own.
     if hook_input.is_under_temp_dir(top):
         return True
 
-    bench_root = os.path.realpath(os.path.expanduser(BENCH_REPOS_ROOT))
+    bench_root = str(script_utils.bench_repos_root())
     return script_utils.path_is_under(top, bench_root)
 
 
@@ -138,30 +136,34 @@ def _is_judged_write(write, path, dest_paths, top, allow_intra_repo_mv):
     return not (allow_intra_repo_mv and _is_allowed_intra_repo_mv(write, dest_paths, top, git_dir))
 
 
+def _is_scripts_own_write(write, top, trees):
+    if not write.script:
+        return False
+    script_top = trees.judging(write.script)
+    if script_top != top:
+        return False
+    git_dir = os.path.join(top, ".git")
+    return not script_utils.path_is_under(write.script, git_dir)
+
+
 def repo_file_writes(command, cwd, *, allow_intra_repo_mv=False):
     """The files `command`, run in cwd, writes (see `bash_ast_file_writes.ast_file_writes`): a path in the cwd's work
-    tree relative to its top, a path in another work tree (none in a temp dir or under `BENCH_REPOS_ROOT`) as an
+    tree relative to its top, a path in another work tree (none in a temp dir or the bench repos folder) as an
     absolute path. A path inside a git directory (except `.git/hooks/` or any `mv` target), outside every work tree, or
-    under an expansion is left out. With `allow_intra_repo_mv`, a direct `mv` whose source resolves cleanly to an
-    existing file/folder inside the destination's work tree (outside `.git`) and whose destination (and moved
-    descendants) touches no repo-sensitive or `.git` path is allowed."""
+    under an expansion is left out, as is a Python script's write into the work tree that holds the script. With
+    `allow_intra_repo_mv`, a direct `mv` whose source resolves cleanly to an existing file/folder inside the
+    destination's work tree (outside `.git`) and whose destination (and moved descendants) touches no repo-sensitive
+    or `.git` path is allowed."""
     trees = _WorkTrees(cwd)
-
-    def inspect_script(script_path):
-        # A script in a judged work tree is a project tool, not a scratch script.
-        top = trees.judging(script_path)
-        if top is None:
-            return True
-        git_dir = os.path.join(top, ".git")
-        return script_utils.path_is_under(script_path, git_dir)
-
-    writes = bash_ast_file_writes.ast_file_writes(command, cwd, inspect_script=inspect_script) or []
+    writes = bash_ast_file_writes.ast_file_writes(command, cwd) or []
     written = []
     for write in writes:
         dest_paths = _write_dest_paths(write)
         for path in dest_paths:
             top = trees.judging(path)
             if top is None or not _is_judged_write(write, path, dest_paths, top, allow_intra_repo_mv):
+                continue
+            if _is_scripts_own_write(write, top, trees):
                 continue
             written.append(os.path.relpath(path, top) if top == trees.own() else path)
     return list(dict.fromkeys(written))
