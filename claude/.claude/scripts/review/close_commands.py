@@ -6,7 +6,8 @@
     close_commands.py answer <repo> (--plan <path> | --no-plan) --command <text> --reason <text> --by <who>
 
 `run` works detached and waits up to 540 s, then exits 4; the same call joins the live run. Exit 0 when every command
-is green or answered, 1 on a failure or a stop, 3 when a command ended with no result."""
+is green, answered or deferred to a green CI, 1 on a failure or a stop, 3 when a command ended with no result, 4 also
+while CI has not finished."""
 
 import argparse
 import contextlib
@@ -56,6 +57,8 @@ SCRIPT_RUNNERS = frozenset({"npm", "pnpm", "yarn", "bun", "make"})
 LINT_SCRIPT_WORDS = frozenset({"lint", "typecheck", "type-check"})
 
 WAIT_SECONDS = 540
+CI_GRACE_SECONDS = 120
+CI_POLL_SECONDS = 15
 DEFAULT_COMMAND_TIMEOUT = 3600
 EXIT_GREEN, EXIT_FAILED, EXIT_NO_RESULT, EXIT_STILL_RUNNING = 0, 1, 3, 4
 
@@ -79,6 +82,25 @@ class CloseRun:
         self.env_digest = gate_env.env_digest(self.env)
         self.log_folder = script_utils.required_git_path(repo, LOG_FOLDER_GIT_PATH)
         self.log_folder.mkdir(parents=True, exist_ok=True)
+        # Short of the caller's wait, so the caller reads the verdicts.
+        self.ci_deadline = time.monotonic() + WAIT_SECONDS - CI_POLL_SECONDS
+
+    def wait_for_ci(self, commands):
+        """(command, Status) of each command left to CI, polled while a run is pending or may still start."""
+        started = time.monotonic()
+        while True:
+            tree = close_proof.work_tree_id(self.repo)
+            in_grace = time.monotonic() - started < CI_GRACE_SECONDS
+            statuses = []
+            for command in commands:
+                status = close_proof.command_status(self.repo, self.plan, command, tree)
+                if status.awaiting and in_grace:
+                    status = status._replace(verdict=close_proof.CI_PENDING)
+                statuses.append((command, status))
+            pending = any(status.verdict == close_proof.CI_PENDING for _, status in statuses)
+            if not pending or time.monotonic() >= self.ci_deadline:
+                return statuses
+            time.sleep(CI_POLL_SECONDS)
 
     def record(self, command, tree, verdict, reason="", log=None, *, rejudge=False):
         fields = {"verdict": verdict, "reason": reason, "base": self.base, "env_digest": self.env_digest}
@@ -99,6 +121,9 @@ class CloseRun:
         kept, _deferred = full_check_targeted.local_targeted_commands(
             self.repo, [command], suites_on_github.DEFAULT_SOURCE
         )
+        if not kept and full_check_base.full_suite_runs_in_ci(self.repo):
+            self.record(command, tree, close_proof.DEFERRED)
+            return close_proof.command_status(self.repo, self.plan, command, tree)
         if not kept:
             reason = "the suites-on-GitHub setting keeps it from running on this machine"
             return self.record(command, tree, close_proof.CANNOT_RUN, reason)
@@ -128,13 +153,27 @@ class CloseRun:
         backup_dir = step_changes.backup_folder(repo) / f"close-{run_id}"
         dirty_files = step_changes.save_dirty_files(repo, log, backup_dir)
         print(f"close run: running `{command}`", flush=True)
-        result, tail, details = full_check.run(
-            repo, command, str(log), self.timeout, env=self.env, base=self.base, targeted=True
-        )
-        changes = step_changes.left_by_step(repo, details)
-        if changes.paths:
-            self.undo_changes(command, run_id, changes, dirty_files)
-        step_changes.settle_backup(dirty_files)
+        before = worktree_snapshot.take(repo)
+        groups = []
+        try:
+            result, tail, details = full_check.run(
+                repo,
+                command,
+                str(log),
+                self.timeout,
+                env=self.env,
+                base=self.base,
+                targeted=True,
+                on_start=groups.append,
+            )
+            changes = step_changes.left_by_step(repo, details)
+            with process_group.stop_requests.held():
+                if changes.paths:
+                    self.undo_changes(command, run_id, changes, dirty_files)
+                step_changes.settle_backup(dirty_files)
+        except process_group.StopRequested:
+            self.undo_after_stop(command, run_id, before, groups, dirty_files)
+            raise
         if script_utils.head_commit(repo) != head or close_proof.work_tree_id(repo) != tree:
             raise CloseStopError(f"`{command}` changed the checked tree or HEAD")
 
@@ -152,6 +191,24 @@ class CloseRun:
             return self.record(command, tree, close_proof.NOT_COMPARABLE, result, log)
         self.record(command, tree, close_proof.UNJUDGED, result, log)
         return self.judge(command, tree, log)
+
+    def undo_after_stop(self, command, run_id, before, groups, dirty_files):
+        """Put back what a stopped command changed. Only the first stop signal raises, so a later one cannot cut
+        this short. A failure is printed, so the run still ends as stopped."""
+        copies = f"your copies are under {step_changes.backup_folder(self.repo)} (close-{run_id}*)"
+        if groups and not process_group.wait_until_group_gone(groups[-1], process_group.STOP_WAIT_SECONDS):
+            print(f"close run: `{command}` still has processes running, nothing put back; {copies}")
+            return
+        kinds = zip(("changed", "rewrote_edited", "created"), worktree_snapshot.changes_since(before), strict=True)
+        changes = step_changes.left_by_step(self.repo, dict(kinds))
+        if not changes.paths:
+            return
+        try:
+            self.undo_changes(command, run_id, changes, dirty_files)
+        except (CloseStopError, OSError, script_utils.GitCallError) as error:
+            print(f"close run: {error}; files: {', '.join(changes.paths)}; {copies}")
+            return
+        step_changes.settle_backup(dirty_files)
 
     def undo_changes(self, command, run_id, changes, dirty_files):
         """Put back what the command changed. An edit a person made during the run looks like the command's own, so
@@ -382,16 +439,35 @@ def run_owed_commands(repo, plan, base, timeout):
 
     close_run = CloseRun(repo, plan, base, timeout)
     step_changes.name_left_backups(repo)
-    for command in commands.owed:
+    return _settle_owed(close_run, commands.owed, code)
+
+
+def _settle_owed(close_run, owed, code):
+    waiting = []
+    for command in owed:
         try:
             status = close_run.settle_command(command)
         except NoResultError as error:
             print(f"close run: no result: `{command}` ({error})", flush=True)
             code = code or EXIT_NO_RESULT
             continue
+        if status.verdict == close_proof.CI_PENDING or status.awaiting:
+            waiting.append(command)
+            continue
         print(close_proof.status_line(command, status), flush=True)
-        if status.verdict not in close_proof.SATISFIED:
-            code = EXIT_FAILED
+        code = _exit_after(code, status)
+    # Waited for last, so CI never delays a command that runs here.
+    for command, status in close_run.wait_for_ci(waiting):
+        print(close_proof.status_line(command, status), flush=True)
+        code = _exit_after(code, status)
+    return code
+
+
+def _exit_after(code, status):
+    if status.verdict == close_proof.CI_PENDING:
+        return code or EXIT_STILL_RUNNING
+    if status.verdict not in close_proof.SATISFIED:
+        return EXIT_FAILED
     return code
 
 
@@ -435,7 +511,7 @@ def start_or_join(repo, argv):
         print("close run: still running; repeat the same command to join it")
         return EXIT_STILL_RUNNING
     code = process_group.detached_returncode(exit_path)
-    return code if code in (EXIT_GREEN, EXIT_FAILED) else EXIT_NO_RESULT
+    return code if code in (EXIT_GREEN, EXIT_FAILED, EXIT_STILL_RUNNING) else EXIT_NO_RESULT
 
 
 def report_problem(repo, plan):
@@ -459,7 +535,8 @@ def record_answer(repo, plan, args):
         raise CloseStopError(f"the plan owes no command `{args.command}`")
     tree = close_proof.work_tree_id(repo)
     status = close_proof.command_status(repo, plan, args.command, tree)
-    if status.verdict not in close_proof.ANSWERABLE:
+    # An unfinished CI run takes an answer too, though nothing asks for one.
+    if status.verdict not in (*close_proof.ANSWERABLE, close_proof.CI_PENDING):
         allowed = " or ".join(close_proof.ANSWERABLE)
         raise CloseStopError(f"only a command that is {allowed} takes an answer; {args.command!r} is {status.verdict}")
     if not args.reason.strip() or not args.by.strip():

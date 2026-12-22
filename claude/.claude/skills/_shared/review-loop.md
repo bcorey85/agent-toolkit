@@ -344,7 +344,7 @@ declared CI deferral; the credit command verifies any required CI.
 
 Then, also after a `pre-existing failure:` line, run the close run: `python3
 ~/.claude/scripts/review/close_commands.py run '<repo>' --plan <plan> --base <base>` (`--no-plan` without a plan). On
-exit 4 repeat the same call. Exit 1 or 3 is `failed_check`; after a timeout pass a longer `--timeout <seconds>`. A command that is `cannot run here` or `not comparable`
+exit 4 (also CI still pending) repeat the same call. Exit 1 or 3 is `failed_check`; after a timeout pass a longer `--timeout <seconds>`. A command that is `cannot run here` or `not comparable`
 goes to the user with its reason; record the reply with `close_commands.py answer '<repo>' --plan <plan> --command
 <text> --reason <text> --by <who>`, then repeat `run`. Name each answered command in the result.
 

@@ -15,6 +15,7 @@ import check_scope
 import ci_run
 import coder_gate_commands
 import full_check_receipt
+import github_run
 import local_check
 import memory_cap_scope
 import notes_paths
@@ -35,8 +36,12 @@ NOT_COMPARABLE = "not comparable"
 CANNOT_RUN = "cannot run here"
 ANSWERED = "answered by a person"
 MISSING = "no result"
+# The stored row of a command the suites-on-GitHub setting leaves to CI; CI is read again at every status.
+DEFERRED = "deferred to CI"
+CI_PENDING = "waiting for CI"
+CI_UNREACHABLE = "CI cannot cover this checkout"
 GREEN = (PASSED, FAILED_AS_BASE, SETTLED)
-SATISFIED = (*GREEN, ANSWERED)
+SATISFIED = (*GREEN, DEFERRED, ANSWERED)
 ANSWERABLE = (NOT_COMPARABLE, CANNOT_RUN)
 
 RESULT_ROW = "result"
@@ -59,6 +64,15 @@ class Status(NamedTuple):
     verdict: str
     reason: str = ""
     row: dict | None = None
+    # CI may still start the run this status misses.
+    awaiting: bool = False
+
+
+class Checkout(NamedTuple):
+    repo: pathlib.Path
+    plan: pathlib.Path | None
+    tree: str
+    head: str
 
 
 def is_owed(command, repo):
@@ -206,6 +220,61 @@ def _met_by_full_check(repo, command):
     return ""
 
 
+def _unreachable_by_ci(checkout, row):
+    """The Status when CI cannot have run on this checkout's code, else None."""
+    repo, head = checkout.repo, checkout.head
+    head_tree = script_utils.git_output(repo, "rev-parse", "HEAD^{tree}")
+    if not head_tree or not _same_work(repo, head_tree, checkout.tree, checkout.plan):
+        return Status(CI_UNREACHABLE, "there is an uncommitted change; commit and push it", row)
+    if not script_utils.git_output(repo, "for-each-ref", "--count=1", "--contains", "HEAD", "refs/remotes"):
+        return Status(CI_UNREACHABLE, f"HEAD {head} is not pushed", row)
+    if not script_utils.current_branch(repo):
+        return Status(CANNOT_RUN, "HEAD is detached, so its CI runs cannot be read", row)
+    return None
+
+
+def _deferred_status(checkout, row):
+    """The Status of a command left to CI, read once from the runs on HEAD itself."""
+    repo, head = checkout.repo, checkout.head
+    unreachable = _unreachable_by_ci(checkout, row)
+    if unreachable:
+        return unreachable
+
+    run, why = ci_run.suite_run(repo, head)
+    if why:
+        return Status(CANNOT_RUN, why, row)
+    others = ci_run.head_tree_run_state(repo, only_head=head)
+    if others and ci_run.is_red(others):
+        return Status(FAILED, others["reason"], row)
+    if run is None:
+        workflow = github_run.workflow_for(repo)
+        return Status(CANNOT_RUN, f"no {workflow} run on HEAD {head}", row, awaiting=True)
+
+    named = f"CI run {run['databaseId']}"
+    if run["status"] != github_run.COMPLETED:
+        return Status(CI_PENDING, f"{named} is {run['status']}", row)
+    if run["conclusion"] in github_run.NO_VERDICT_CONCLUSIONS:
+        return Status(CANNOT_RUN, f"{named} ended {run['conclusion']}", row)
+    if run["conclusion"] != github_run.SUCCESS:
+        return Status(FAILED, f"{named} concluded {run['conclusion']}", row)
+    if others is None:
+        return Status(CANNOT_RUN, f"the other workflows on HEAD {head} cannot be read", row)
+    return Status(DEFERRED, f"green on {head}", row)
+
+
+def _status_from_rows(checkout, result, answer):
+    """The Status the stored rows settle by themselves or with CI, else None."""
+    if result and result["verdict"] in GREEN:
+        return Status(result["verdict"], result.get("reason", ""), result)
+    answered = Status(ANSWERED, f"{answer['by']}: {answer['reason']}", answer) if answer else None
+    if result and result["verdict"] == DEFERRED:
+        status = _deferred_status(checkout, result)
+        return answered if answered and status.verdict in (CI_PENDING, CANNOT_RUN) else status
+    if answered and (result is None or result["verdict"] in ANSWERABLE):
+        return answered
+    return None
+
+
 def command_status(repo, plan, command, tree):
     """The Status of one command on `tree`."""
     head = full_check_receipt.current_head(repo)
@@ -219,10 +288,9 @@ def command_status(repo, plan, command, tree):
         elif row["head"] == head:
             answer = row
 
-    if result and result["verdict"] in GREEN:
-        return Status(result["verdict"], result.get("reason", ""), result)
-    if answer and (result is None or result["verdict"] in ANSWERABLE):
-        return Status(ANSWERED, f"{answer['by']}: {answer['reason']}", answer)
+    settled = _status_from_rows(Checkout(repo, plan, tree, head), result, answer)
+    if settled:
+        return settled
     proof = _met_by_full_check(repo, command)
     if proof:
         return Status(PASSED, proof, result)
@@ -235,6 +303,8 @@ def command_status(repo, plan, command, tree):
 
 
 def status_line(command, status):
+    if status.verdict == DEFERRED:
+        return f"{DEFERRED}, {status.reason}: `{command}`"
     reason = f" ({status.reason})" if status.reason else ""
     return f"{status.verdict}: `{command}`{reason}"
 

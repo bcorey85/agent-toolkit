@@ -10,6 +10,8 @@ import tempfile
 import time
 import unittest
 
+import fake_gh
+import suites_setting_file
 import toolkit_paths
 
 SCRIPT = pathlib.Path(os.environ.get("CLOSE_COMMANDS_SCRIPT") or toolkit_paths.REVIEW_DIR / "close_commands.py")
@@ -179,6 +181,85 @@ class CloseCommandsTest(unittest.TestCase):
         undone = list((self.repo / ".git/full-check/edit-backup").glob("*-undone/**/edited.txt"))
         self.assertEqual([copy.read_text() for copy in undone], ["by the test"])
 
+    def test_a_command_left_to_ci_counts_only_once_ci_is_green_on_head(self):
+        self.commit({"test_one.py": PASSING, ".github/workflows/script-tests.yml": "name: tests\n"})
+        self.commit({"CLAUDE.md": "Full suite: CI\n"})
+        self.start_branch()
+        self.commit({PLAN: self.plan("python3 -m unittest discover")})
+        head = self.git("rev-parse", "HEAD")
+        self.git("update-ref", "refs/remotes/origin/feature/task", head)
+        source = suites_setting_file.setting_source(self, "on\n")
+        worker = self.tmp / "worker.py"
+        worker.write_text(
+            f"import sys\nsys.path.insert(0, {str(SCRIPT.parent)!r})\nimport close_commands\n"
+            f"import suites_on_github\nsuites_on_github.DEFAULT_SOURCE = suites_on_github.Source(*{tuple(source)!r})\n"
+            "close_commands.WAIT_SECONDS, close_commands.CI_POLL_SECONDS, close_commands.CI_GRACE_SECONDS = 1, 0.1, 0\n"
+            "raise SystemExit(close_commands.main(sys.argv[1:]))\n"
+        )
+        self.env.pop("SUITES_ON_GITHUB_OFF", None)
+        run = ("run", str(self.repo), "--plan", PLAN, "--base", "main", "--worker")
+        answer = ("answer", str(self.repo), "--plan", PLAN, "--command", "python3 -m unittest discover")
+
+        def entry(workflow, status="completed", conclusion="success"):
+            run_row = fake_gh.run_list_entry(1, workflow, status, conclusion, head)
+            return {**run_row, "event": "push"}
+
+        def github_says(status, conclusion, suite=True):
+            rows = [entry("tests", status, conclusion)] if suite else [entry("lint")]
+            # Only the query that names the suite's workflow leaves the other runs out.
+            of_suite = json.dumps(rows if suite else [])
+            prefix = f"case \"$*\" in *--workflow*) printf '%s' '{of_suite}'; exit 0;; esac\n"
+            fake_gh.patch_path(self, stdout=json.dumps(rows), body_prefix=prefix)
+            self.env["PATH"] = os.environ["PATH"]
+
+        github_says("completed", "success", suite=False)
+        lint_only = self.run_script(worker, *run)
+        self.assertEqual(lint_only.returncode, 1, lint_only.stdout + lint_only.stderr)
+        self.assertIn("cannot run here", lint_only.stdout)
+
+        github_says("in_progress", "")
+        pending = self.run_script(worker, *run)
+        self.assertEqual(pending.returncode, 4, pending.stdout + pending.stderr)
+        self.assertEqual(self.run_script(SCRIPT, "problem", str(self.repo), "--plan", PLAN).returncode, 1)
+
+        github_says("completed", "failure")
+        refused = self.run_script(SCRIPT, *answer, "--reason", "local run", "--by", "me")
+        self.assertEqual(refused.returncode, 1, refused.stdout)
+
+        github_says("completed", "success")
+        plan_file = self.repo / PLAN
+        plan_file.write_text(plan_file.read_text().replace("- [ ] Phase 1", "- [x] Phase 1"))
+        problem = self.run_script(SCRIPT, "problem", str(self.repo), "--plan", PLAN)
+        self.assertEqual(problem.returncode, 0, problem.stdout)
+        self.assertIn(f"deferred to CI, green on {head}", problem.stdout)
+        self.assertNotIn("passed:", problem.stdout)
+
+    def test_a_stopped_command_gets_its_deleted_file_back(self):
+        waiting = self.tmp / "waiting"
+        body = (
+            "import os\nimport time\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_waits(self):\n"
+            f"        os.remove('gone.txt')\n        open({str(waiting)!r}, 'w').close()\n        time.sleep(90)\n"
+        )
+        self.commit({"test_one.py": PASSING, "test_two.py": body, "gone.txt": "tracked"})
+        self.start_branch()
+        plan = self.plan("python3 -m unittest test_one")
+        self.commit({PLAN: plan + "- [ ] **Waits**: it passes — `python3 -m unittest test_two`\n"})
+
+        argv = [sys.executable, str(SCRIPT), "run", str(self.repo), "--plan", PLAN, "--base", "main"]
+        with subprocess.Popen(argv, cwd=self.repo, env=self.env, stdout=subprocess.PIPE, text=True) as caller:
+            deadline = time.monotonic() + 60
+            while not waiting.exists():
+                self.assertLess(time.monotonic(), deadline, "the second command never started")
+                time.sleep(0.1)
+            state = json.loads((self.repo / ".git/full-check/close-run.json").read_text())
+            os.kill(state["command_pid"], signal.SIGTERM)
+            output, _ = caller.communicate(timeout=60)
+        self.assertEqual(caller.returncode, 3, output)
+        self.assertEqual((self.repo / "gone.txt").read_text(), "tracked")
+
+        problem = self.run_script(SCRIPT, "problem", str(self.repo), "--plan", PLAN)
+        self.assertIn("passed: `python3 -m unittest test_one`", problem.stdout)
+
     def test_a_failure_is_not_matched_to_a_base_that_imports_the_checkout(self):
         body = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_broken(self):\n        self.fail()\n"
         self.commit({".gitignore": ".venv/\n", "test_app.py": body})
@@ -192,6 +273,18 @@ class CloseCommandsTest(unittest.TestCase):
 
         self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
         self.assertIn("not comparable", ran.stdout)
+
+        answered = self.run_script(
+            SCRIPT,
+            *("answer", str(self.repo), "--plan", PLAN, "--command", "python3 -m unittest test_app"),
+            *("--reason", "checked by hand", "--by", "me"),
+        )
+        self.assertEqual(answered.returncode, 0, answered.stdout)
+        problem = self.run_script(SCRIPT, "problem", str(self.repo), "--plan", PLAN)
+        for after in (self.close_run(), problem):
+            self.assertEqual(after.returncode, 0, after.stdout)
+            self.assertIn("answered by a person", after.stdout)
+            self.assertNotIn("passed:", after.stdout)
 
         (site_packages / "__editable__.app.pth").unlink()
         self.env["PYTHONPATH"] = str(self.repo)
