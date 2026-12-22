@@ -8,7 +8,7 @@ seq: 1
 origin: "session-report"
 kind: "fix"
 components: ["script/repo-name"]
-evidence: ["user report"]
+evidence: ["session report"]
 watches: []
 test: "tests/scripts/test_repo_name.py::RepoNameTest.test_a_submodule_prints_its_own_name_from_its_checkout_and_a_linked_worktree"
 queue: "945"
