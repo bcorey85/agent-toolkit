@@ -38,8 +38,10 @@ Asks for you:
 
 Read first (/stage queue, blast-radius order):
   ESCALATE:
-  - <path> — <classifier reason>
-  READ / SKIM:
+  - <path> — <its /stage note>
+  READ:
+  - <path> — <its /stage note>
+  SKIM:
   - <path>
 Staged mechanically (<n>) — invariant-verified, skip.
 
@@ -67,7 +69,7 @@ All phases complete. Next: read the queue, stage what you've read, then commit i
 
 Verification items come from the just-finished phase's `#### Manual Verification:` section, split by the `agent-verified` / `human-only` tags. When that section is empty, omit both lists and replace step 1 with "Read the /stage queue."
 
-Skill-invoke `/stage` to build the "Read first" queue and render it verbatim, in its order. The behavior delta comes from the coder's handoff (absent one, derive it from the diff and mark `derived from diff`).
+Skill-invoke `/stage` to build the "Read first" queue and render every entry in its order. A `/stage` note is the one its Phase 2 defines, without the tier; write one for a deleted READ or ESCALATE file too, since the jump list leaves it out. The behavior delta comes from the coder's handoff (absent one, derive it from the diff and mark `derived from diff`).
 
 Use phase evidence already in hand for material surprises and limits in ordinary use, even if intended. Distinguish intended limits from defects and verification gaps from established behavior. Keep this list outside the behavior delta cap; omit it when empty.
 
