@@ -107,9 +107,7 @@ from agent_names import FORK_AGENT_TYPE
 from ansi_text import strip_ansi
 from check_runners import names_django_test_run
 from check_scan import scanned_command
-from coder_gate_commands import (
-    command_directory as command_directory,
-)
+from coder_gate_commands import command_directory as command_directory
 from coder_gate_commands import (
     fill_files,
     refusal_kind,
