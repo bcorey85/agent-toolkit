@@ -103,7 +103,7 @@ def finished_run(repo, exit_code, output, changed_paths, created):
     root = script_utils.repo_root(repo)
     changed = {}
     if root is not None:
-        changed = {path: worktree_snapshot.file_hash(root, path) for path in changed_paths}
+        changed = worktree_snapshot.file_hashes(root, changed_paths)
     return FinishedRun(exit_code, output, changed, sorted(created))
 
 
@@ -134,7 +134,8 @@ def record_finished_run(source, state, finished):
 
 
 def find_reusable_run(state):
-    """The newest row of this command on this tree and environment, when it passed and changed nothing."""
+    """The newest row of this command on this tree and environment. Its exit code and file changes are the caller's to
+    judge."""
     nothing = Lookup(None, [])
     if not state.head or not state.tree or _reads_beyond_the_key(state):
         return nothing
@@ -157,11 +158,11 @@ def find_reusable_run(state):
     digest = gate_env.env_digest(state.env)
     same_environment = [row for row in same_place if row.get("env_digest") == digest]
     if same_environment:
-        return Lookup(_clean_pass(state.repo, same_environment[-1]), [])
+        return Lookup(_recorded_run(state.repo, same_environment[-1]), [])
     if not same_place:
         return nothing
 
-    other = _clean_pass(state.repo, same_place[-1])
+    other = _recorded_run(state.repo, same_place[-1])
     if other is None:
         return nothing
     differs = gate_env.differing_env_names(other.row["env"], gate_env.env_hashes(state.env))
@@ -193,13 +194,11 @@ def _is_recordable(state, finished):
     return code == 0 or check_output.failure_blocks(state.repo, finished.output, ()) is not None
 
 
-def _clean_pass(repo, row):
-    """The row with its output, or None when it is incomplete, too old, not a clean pass or has lost its log."""
+def _recorded_run(repo, row):
+    """The row with its output, or None when it is incomplete, too old or has lost its log."""
     if not all(isinstance(row.get(name), expected) for name, expected in ROW_TYPES.items()):
         return None
     if time.time() - row["at"] > gate_env.MAX_GATE_AGE_SECONDS:
-        return None
-    if row["exit"] != 0 or row["changed"] or row["created"]:
         return None
 
     folder = script_utils.git_path(repo, LOG_FOLDER_GIT_PATH)

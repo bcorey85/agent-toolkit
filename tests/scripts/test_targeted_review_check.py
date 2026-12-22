@@ -400,10 +400,10 @@ class TargetedReviewCheckTest(unittest.TestCase):
             self.assertFalse(invocations.exists())
 
 
-class CommandRunReuseTest(CoderGateRepoCase):
-    """A command the hand-back gate ran, then the targeted check of the same phase."""
+class LivePlanCase(CoderGateRepoCase):
+    """A repo whose plan lists one verification command, and the targeted check that runs it."""
 
-    def hand_back(self, command=UNITTEST_COMMAND, marker=None):
+    def commit_live_repo(self, command, test_source):
         plan = self.repo / PLAN
         plan.parent.mkdir(parents=True)
         plan.write_text(
@@ -412,18 +412,9 @@ class CommandRunReuseTest(CoderGateRepoCase):
         )
         (self.repo / "app.py").write_text("VALUE = 1\n")
         (self.repo / ".gitignore").write_text("__pycache__/\n")
-        (self.repo / "test_app.py").write_text(COUNTING_TEST)
+        (self.repo / "test_app.py").write_text(test_source)
         for args in (("add", "-A"), ("commit", "-qm", "base")):
             subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True)
-        self.gate_set(command).check_returncode()
-        (self.repo / "app.py").write_text("VALUE = 2\n")
-        if marker:
-            (self.repo / ".git" / marker).touch()
-
-        handed_back = self.gate_hook()
-
-        self.assertEqual(handed_back.returncode, 0, handed_back.stdout + handed_back.stderr)
-        self.assertIn("HAND-BACK GATE: pass", handed_back.stdout)
 
     def targeted(self, **variables):
         arguments = [str(self.repo), "--targeted", "--base", "HEAD", "--log", str(self.repo / ".git/check.log")]
@@ -443,6 +434,22 @@ class CommandRunReuseTest(CoderGateRepoCase):
     def last_evidence(self):
         rows = (self.repo / ".git/full-check/targeted-evidence.jsonl").read_text().splitlines()
         return json.loads(rows[-1])
+
+
+class CommandRunReuseTest(LivePlanCase):
+    """A command the hand-back gate ran, then the targeted check of the same phase."""
+
+    def hand_back(self, command=UNITTEST_COMMAND, marker=None):
+        self.commit_live_repo(command, COUNTING_TEST)
+        self.gate_set(command).check_returncode()
+        (self.repo / "app.py").write_text("VALUE = 2\n")
+        if marker:
+            (self.repo / ".git" / marker).touch()
+
+        handed_back = self.gate_hook()
+
+        self.assertEqual(handed_back.returncode, 0, handed_back.stdout + handed_back.stderr)
+        self.assertIn("HAND-BACK GATE: pass", handed_back.stdout)
 
     def assert_ran_again(self, completed):
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
@@ -495,3 +502,89 @@ class CommandRunReuseTest(CoderGateRepoCase):
 
         self.assertNotEqual(completed.returncode, 0, completed.stdout + completed.stderr)
         self.assertNotIn("tree", self.last_evidence())
+
+
+# The work tree holds a .git folder and the base run's worktree a .git file.
+SUITE = """import os
+import pathlib
+import unittest
+
+import app
+
+ON_WORK_TREE = os.path.isdir(".git")
+REPO = pathlib.Path({repo!r})
+
+
+class AppTest(unittest.TestCase):
+    def test_value(self):
+        with (REPO / ".git/starts").open("a") as starts:
+            starts.write("start\\n")
+        {body}
+"""
+
+
+class PutBackTest(LivePlanCase):
+    """A suite that deletes or changes a tracked file, judged against the base commit."""
+
+    def commit_suite(self, body):
+        (self.repo / "data.txt").write_text("committed\n")
+        suite = SUITE.format(repo=str(self.repo), body=body)
+        self.commit_live_repo(UNITTEST_COMMAND, suite)
+        (self.repo / "app.py").write_text("VALUE = 2\n")
+
+    def data_text(self):
+        return (self.repo / "data.txt").read_text()
+
+    def assert_voided(self, completed):
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        self.assertNotIn("tree", self.last_evidence())
+
+    def test_a_tracked_file_the_base_suite_also_deletes_is_put_back(self):
+        self.commit_suite('os.remove("data.txt")\n        self.fail("broken on both")')
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertEqual(self.data_text(), "committed\n")
+        self.assertEqual(self.last_evidence()["base_artifacts"][0]["paths"], ["data.txt"])
+
+    def test_a_deletion_the_base_does_not_make_voids_the_phase(self):
+        self.commit_suite('if ON_WORK_TREE:\n            os.remove("data.txt")')
+
+        completed = self.targeted()
+
+        self.assert_voided(completed)
+        self.assertIn("data.txt", completed.stdout)
+
+    def test_an_uncommitted_edit_the_suite_deletes_comes_back(self):
+        self.commit_suite('os.remove("data.txt")')
+        (self.repo / "data.txt").write_text("uncommitted\n")
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertEqual(self.data_text(), "uncommitted\n")
+        self.assertEqual(list((self.repo / ".git/full-check").glob("edit-backup/*")), [])
+
+    def test_an_edit_made_during_the_base_run_is_not_overwritten(self):
+        self.commit_suite(
+            'os.remove("data.txt")\n'
+            "        if not ON_WORK_TREE:\n"
+            '            (REPO / "data.txt").write_text("written meanwhile\\n")'
+        )
+
+        completed = self.targeted()
+
+        self.assert_voided(completed)
+        self.assertEqual(self.data_text(), "written meanwhile\n")
+
+    def test_a_failing_hand_back_run_the_base_shares_is_not_run_again(self):
+        self.commit_suite('self.fail("broken on both")')
+        self.gate_set(UNITTEST_COMMAND).check_returncode()
+        self.gate_hook()
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertEqual(self.run_count(), 2, completed.stdout)
+        self.assertEqual([entry["command"] for entry in self.last_evidence()["reused"]], [UNITTEST_COMMAND])
