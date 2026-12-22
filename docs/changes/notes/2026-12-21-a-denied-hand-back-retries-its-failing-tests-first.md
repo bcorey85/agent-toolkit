@@ -12,6 +12,7 @@ evidence: ["census"]
 watches: []
 test: "tests/scripts/test_coder_gate_runs.py::FailedTestsFirstTests.test_a_still_failing_test_denies_without_running_the_other_commands"
 queue: "915"
+asked: "2026-12-21: the user asked for the test checks that keep rerunning (#915) to be fixed before morning"
 ---
 
 ## Change

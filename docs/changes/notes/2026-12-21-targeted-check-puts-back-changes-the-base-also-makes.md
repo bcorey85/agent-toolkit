@@ -12,6 +12,7 @@ evidence: ["census"]
 watches: []
 test: "tests/scripts/test_targeted_review_check.py::PutBackTest.test_a_tracked_file_the_base_suite_also_deletes_is_put_back"
 queue: "915"
+asked: "2026-12-21: the user asked for the test checks that keep rerunning (#915) to be fixed before morning"
 ---
 
 ## Change

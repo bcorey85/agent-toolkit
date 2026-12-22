@@ -12,6 +12,7 @@ evidence: ["census"]
 watches: []
 test: "tests/scripts/test_targeted_review_check.py::CommandRunReuseTest.test_a_hand_back_pass_is_reused_after_a_plan_note"
 queue: "915"
+asked: "2026-12-21: the user asked for the test checks that keep rerunning (#915) to be fixed before morning"
 ---
 
 ## Change
