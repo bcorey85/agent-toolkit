@@ -361,6 +361,21 @@ class SeedAndEscapeTest(unittest.TestCase):
         self.assertEqual((newest[by_user]["outcome"], newest[by_session]["outcome"]), ("declined", "open"))
         self.assertIn(by_session, " ".join(json.loads(done.stdout)["notes"]))
 
+    def test_an_outcome_that_cannot_be_appended_is_noted_and_escape_still_completes(self):
+        self.telemetry = "0"
+        (violation_id,) = self.log_violations(2)
+        self.write_findings([finding_item(reflect_id=violation_id)])
+        self.write_state([{"file": "app.py", "line": 2, "title": "Wrong op", "status": "fixed"}])
+        self.assertEqual(self.seed().returncode, 0)
+        os.chmod(self.row_env["REVIEW_FINDINGS_FILE"], 0o444)
+
+        done = self.escape()
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        notes = " ".join(json.loads(done.stdout)["notes"])
+        self.assertIn(violation_id, notes)
+        self.assertEqual(self.newest_violations()[violation_id]["outcome"], "open")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -128,6 +128,29 @@ class ReflectRowsTest(unittest.TestCase):
             ],
         )
 
+    def test_a_run_that_finds_nothing_is_a_counted_run(self):
+        self.log()
+
+        done = self.run_script("counts")
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("counted runs: 1", done.stdout.splitlines())
+        self.assertIn("stopped early: 0", done.stdout.splitlines())
+
+    def test_with_the_text_switch_on_a_declined_violation_lists_its_pattern(self):
+        self.row_env["CLAUDE_TOOLKIT_TELEMETRY"] = "1"
+        (violation_id,) = self.log(finding("UI state", "a.py"))
+        declined = self.run_script("outcome", "--id", violation_id, "declined")
+        self.assertEqual(declined.returncode, 0, declined.stderr)
+
+        done = self.run_script("list")
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        (line,) = done.stdout.splitlines()
+        self.assertTrue(line.startswith(f"{violation_id}\tdeclined\t"), line)
+        self.assertIn("agent/coder", line)
+        self.assertIn("planted pattern of a.py", line)
+
     def test_a_findings_file_that_cannot_be_written_exits_4_and_names_each_violation(self):
         unwritable = self.temp_root / "a-folder"
         unwritable.mkdir()
