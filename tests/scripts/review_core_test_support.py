@@ -8,12 +8,10 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from review_driver_test_support import write_text
+from review_driver_test_support import graded, write_text
 from toolkit_paths import LIB_DIR, REVIEW_DIR
 
 SCRIPT = os.environ.get("REVIEW_CORE_SCRIPT", str(REVIEW_DIR / "review_core.py"))
-GRADES = {"advisory": ("nit", "core:N", "other")}
-DEFAULT_GRADE = ("should-fix", "core:S4", "bug")
 IMPORTS_APP = f"{sys.executable} -B -c 'import app'"
 BROKEN_ADD = "def add(a, b):\n    return a - b\n"
 WRONG_OP = {"file": "app.py", "line": 2, "severity": "fix", "title": "Wrong op", "detail": "+"}
@@ -25,11 +23,6 @@ def run_core(*args):
     proc = subprocess.run([sys.executable, SCRIPT, *args], capture_output=True, text=True)
     payload = json.loads(proc.stdout) if proc.stdout.strip() else None
     return proc.returncode, payload, proc.stderr
-
-
-def graded(finding):
-    level, rule_id, finding_class = GRADES.get(finding["severity"], DEFAULT_GRADE)
-    return {"level": level, "rule_id": rule_id, "class": finding_class, **finding}
 
 
 def write_findings(path, findings):
@@ -107,12 +100,12 @@ class ReviewCoreHelpers:
         write_findings(fpath, findings)
         return run_core("record", "--state", state, "--in", fpath)
 
-    def start_recorded(self, findings=None, *, edit=None, extra_files=None, start_args=()):
+    def start_recorded(self, findings, *, edit=None, extra_files=None, start_args=()):
         """Create a repo, apply edits, run `start`, and record findings; return (root, repo, state, rec)."""
         root, repo = self.make_repo(extra_files)
         for rel_path, content in ({"app.py": BROKEN_ADD} if edit is None else edit).items():
             write_text(os.path.join(repo, rel_path), content)
         state = os.path.join(root, "state.json")
         run_core("start", "--repo", repo, "--base", "HEAD", "--state", state, *start_args)
-        _rc, rec, _ = self.record_findings(root, state, [WRONG_OP] if findings is None else findings)
+        _rc, rec, _ = self.record_findings(root, state, findings)
         return root, repo, state, rec
