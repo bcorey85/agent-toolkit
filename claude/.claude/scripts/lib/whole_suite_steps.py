@@ -13,6 +13,7 @@ import check_scope
 import command_words
 import memory_cap_scope
 import source_paths
+from package_scripts import command_call, read_script, read_selected_scripts
 
 # Programs a package script starts a runner through.
 SCRIPT_STARTERS = {"node", "cross-env"}
@@ -177,9 +178,6 @@ def suite_scan_scope(simple_command, scan):
 
 def scan_package_script(simple_command, scan):
     # True when the step runs a package.json script, whose commands are then scanned in the package's folder.
-    # Loaded here: the hooks must start fast.
-    from package_scripts import command_call, read_script, read_selected_scripts
-
     flag_folder, bare_words = check_scope.package_command_folder(simple_command.words)
     call, selected = command_call(bare_words)
     if call is None:

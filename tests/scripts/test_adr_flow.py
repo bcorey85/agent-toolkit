@@ -20,7 +20,6 @@ RESOLVE_SCRIPT = pathlib.Path(
     os.environ.get("ADR_RESOLVE_SCRIPT") or CLAUDE_DIR / "scripts" / "tools" / "resolve-task-dir.sh"
 )
 TEMPLATE = pathlib.Path(os.environ.get("ADR_TEMPLATE") or CLAUDE_DIR / "skills" / "adr" / "adr-template.md")
-# adr_flow reads the ticket-key grammar from plan_format, which imports these.
 LIB_DIR = SCRIPT_UTILS.parent
 PLANS = "docs/plans"
 DECISIONS = "docs/decisions"
