@@ -68,7 +68,7 @@ DESC
 
 - `class=` uses the escape vocabulary. Do not invent values — unknown ones store as `other` and are counted in the yield header.
 - **`other` is a last resort.** Reach for `docs` when the prose is wrong about the code (stale comment, wrong quantity, contradicting doc, over-cap volume).
-- **`level=` and `rule_id=`:** pass them only on a finding the auditor graded by `~/.claude/skills/_shared/severity-core.md`; otherwise omit both.
+- **`level=` and `rule_id=`:** pass them only on a finding the auditor graded by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`; otherwise omit both.
 - **`result=` is the gate's verdict, one of the four tokens above, with underscores.** The tool refuses any other value. Use `PASS` clean/intent-aligned, `NEEDS_CHANGES` gaps/residue, `NOT_DISPATCHED` surface-unmatched.
 - **`desc=-` carries the finding's text to finding-text.** The heredoc holds the auditor's title, a blank line, then the body exactly as written, never a summary. Leave `desc=` off ask-outcome calls. The text never goes inside the argument.
 - **Asks:** log an `actioned=ask` finding row with the same `file=` and `line=` as the ask's `file_line`. The caller reads the printed `finding_id=<id>` from the transcript and logs the outcome under it with `ask_outcome=`, which supersedes the ask row. The writer refuses an ask outcome with no `finding_id`.

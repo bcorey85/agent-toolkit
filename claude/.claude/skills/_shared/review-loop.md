@@ -171,7 +171,7 @@ End every reviewer prompt with:
 
 ```
 You are read-only: do NOT edit any files and do NOT dispatch subagents.
-Every finding carries file:line, class and rule_id under a Fix, Ask or Nit heading. The code-reviewer grades by its own Rubric. Other reviewers get the ladder and their pack with `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --rules <pack>` (docs: code, domain-language: core, test: test, smell: smell).
+Every finding carries file:line, class and rule_id under a Fix, Ask or Nit heading. Grade by the Severity section and the Pack rules in your own instructions.
 Use a listed rule_id (examples: core:M3, code:S1). A Fix takes an M or S rule, a Nit an N rule. Give no level.
 class: one of bug, smell, duplication, complexity, plan-drift, test-gap, weak-assertion, security, perf, correctness, docs, other. test-gap and weak-assertion take a test: rule or core:M2.
 Before you hand back, check every finding in one call, with fix, ask or advisory for Fix, Ask or Nit, and correct your report until it exits 0:
