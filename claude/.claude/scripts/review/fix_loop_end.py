@@ -3,10 +3,12 @@
 
   seed    --findings FILE [--repo PATH] [--pr-comments FILE]
                                stamp the escape findings JSON (seeded_at, line_commit, each item's stage and, for a PR
-                               comment or review, its own commit), and capture prior review credit before the loop;
-                               rewrite FILE once, or write nothing on bad input
+                               comment or review, its own commit), capture prior review credit before the loop, and
+                               attach the reflect_id of an open /reflect violation; rewrite FILE once, or write
+                               nothing on bad input
   escape  --state FILE [--lane LANE]
-                               log the seeded findings through log_escape.py; exits with the writer's code
+                               record the outcomes of the seeded /reflect violations, then log the seeded findings
+                               through log_escape.py; exits with the writer's code
   reply   --state FILE --aikido "<path>:<line>=<comment id>"... [--pr N]
                                reply to each Aikido PR comment on the finished loop's outcome, once
 
@@ -14,10 +16,12 @@ escape and reply read the `loop-end-<stamp>.json` file /review writes:
 
   {"repo": "<absolute root>", "reason": "<loop end reason>", "blocker": "<text>" | null,
    "findings": [{"file": "<repo path>", "line": <n>, "title": "<title>",
-                 "status": "fixed|skipped|rejected|open|advisory", "reason": "<skip or reject reason>"}]}
+                 "status": "fixed|skipped|rejected|open|advisory", "reason": "<skip or reject reason>",
+                 "ruled_by": "user|session" (rejected only)}]}
 
 escape reads the seeded findings from `seeded-findings-<stamp>.json` beside the `loop-end-<stamp>.json` state (a state
-not named `loop-end-*` pairs with `<state stem>-seeded-findings.json`).
+not named `loop-end-*` pairs with `<state stem>-seeded-findings.json`). A seeded item may carry `reflect_id`, the id of
+the /reflect violation it reports.
 """
 
 import argparse
@@ -34,6 +38,7 @@ import escape_findings
 import iso_time
 import log_escape
 import loop_end
+import reflect_rows
 import script_utils
 import worktree_snapshot
 
@@ -183,6 +188,7 @@ def command_seed(args):
     payload["seeded_at"] = now.isoformat(timespec="milliseconds")
     stamp_snapshot(payload, root, now)
     stamp_credit(payload, root, iso_time.parse_zoned_iso_timestamp(payload["seeded_at"]))
+    reflect_rows.attach_reflect_ids(payload["findings"], root, payload.get("branch"))
     script_utils.write_json_atomically(args.findings, payload)
     report = {"seeded": len(payload["findings"]), "line_commit": payload.get("line_commit")}
     if "line_commit_failure" in payload:
@@ -200,6 +206,17 @@ def seeded_findings_path(state_path):
     return state.with_name(state.stem + SEEDED_STEM_SUFFIX)
 
 
+def reflect_notes(seeded_path, state_path):
+    """Records the outcomes of the seeded /reflect violations and returns the report notes."""
+    try:
+        seeded = escape_findings.load(seeded_path)
+        state = loop_end.load_loop_end(state_path)
+    except (escape_findings.EscapeFindingsError, loop_end.LoopEndError) as error:
+        print(f"fix_loop_end escape: reflect outcomes not recorded: {error}", file=sys.stderr)
+        return []
+    return reflect_rows.record_outcomes(seeded.items, state)
+
+
 def command_escape(args):
     """Runs the escape writer on the seeded file and returns its exit code, 4 included."""
     seeded = seeded_findings_path(args.state)
@@ -207,11 +224,13 @@ def command_escape(args):
         print(f"fix_loop_end escape: no seeded findings file at {seeded}", file=sys.stderr)
         return EXIT_BAD_INPUT
 
+    notes = reflect_notes(seeded, args.state)
     code, result = log_escape.log_findings(seeded, args.state, args.lane)
     report = {"exit": code, "writer": result}
     if code == log_escape.EXIT_FAILED:
-        note = "A source or append failed; report the reason and continue."
-        report["notes"] = [note]
+        notes.append("A source or append failed; report the reason and continue.")
+    if notes:
+        report["notes"] = notes
     print(json.dumps(report, indent=2))
     return code
 

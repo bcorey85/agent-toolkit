@@ -6,6 +6,8 @@ usage: reflect_rows.py log [--stopped] [--repo <path>]     (the violations JSON 
        reflect_rows.py outcome --id <id> fixed|declined [--repo <path>]
        reflect_rows.py counts [--repo <path>]
 
+fix_loop_end.py imports attach_reflect_ids and record_outcomes, which tie a fix loop's findings to these rows.
+
 log reads {"findings": [{"section", "file", "line", "component", "pattern", "detail", "finding_id"}]}, where
 finding_id is given only to report an open violation again. It writes one run row and one row per violation, and
 prints id, category and file:line per violation. --stopped writes a run row for a run that judged nothing.
@@ -17,6 +19,7 @@ Exit 0 on success, 2 for bad input with nothing written, 4 for a failed read or 
 """
 
 import argparse
+import collections
 import json
 import pathlib
 import re
@@ -27,6 +30,7 @@ from typing import NamedTuple
 TELEMETRY_DIR = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(TELEMETRY_DIR.parent / "lib")]
 import branch_identity
+import loop_end
 import review_findings_file
 import review_row_logger
 import script_utils
@@ -329,19 +333,112 @@ def run_outcome(args):
     if row is None:
         raise BadInputError(f"{args.id} is not a violation logged in this repo")
 
-    current = row.get("outcome")
-    if current == args.outcome:
+    if not change_outcome(root, row, args.outcome):
         print("unchanged")
-        return 0
-    if args.outcome not in ALLOWED_CHANGES.get(current, ()):
-        raise BadInputError(f"{args.id} is {current} and cannot become {args.outcome}")
+    return 0
+
+
+def change_outcome(root, row, outcome):
+    """Appends the new outcome of a logged violation; False when it already has it, so nothing is appended."""
+    finding_id = row["finding_id"]
+    current = row.get("outcome")
+    if current == outcome:
+        return False
+    if outcome not in ALLOWED_CHANGES.get(current, ()):
+        raise BadInputError(f"{finding_id} is {current} and cannot become {outcome}")
 
     fields = {key: row[key] for key in COPIED_FIELDS if row.get(key) is not None}
-    fields["outcome"] = args.outcome
+    fields["outcome"] = outcome
     problem = send_reflect_row(root, "finding", fields)
     if problem is not None:
-        raise FailedError(f"the outcome of {args.id} was not logged: {problem.strip()}")
-    return 0
+        raise FailedError(f"the outcome of {finding_id} was not logged: {problem.strip()}")
+    return True
+
+
+# ---- ids and outcomes of a fix loop
+
+
+def place_of(item):
+    return item["file"].removeprefix("./"), item["line"]
+
+
+def attach_reflect_ids(items, root, branch):
+    """Sets reflect_id on each seeded item that sits alone on the file and line of exactly one open violation."""
+    branch = branch or current_branch_or_none(root)
+    if branch is None:
+        return
+    try:
+        logged = logged_violations(root)
+    except FailedError as error:
+        print(f"reflect_rows: no reflect_id attached: {error}", file=sys.stderr)
+        return
+
+    open_ids = collections.defaultdict(list)
+    for row in logged.values():
+        if row.get("branch") == branch and row.get("outcome") == OPEN:
+            open_ids[(row.get("file"), row.get("line"))].append(row["finding_id"])
+
+    items_at = collections.Counter(place_of(item) for item in items)
+    for item in items:
+        place = place_of(item)
+        candidates = open_ids.get(place, [])
+        if item.get("reflect_id") or items_at[place] > 1 or len(candidates) != 1:
+            continue
+        item["reflect_id"] = candidates[0]
+
+
+def loop_result_of(item, loop_findings):
+    """The loop-end finding of a seeded item, or None when no single one is."""
+    matches = [result for result in loop_findings if place_of(result) == place_of(item)]
+    if len(matches) > 1:
+        matches = [result for result in matches if result["title"] == item["title"]]
+    return matches[0] if len(matches) == 1 else None
+
+
+def settled_outcome(result):
+    """The outcome a loop-end finding settles, or None when it leaves the violation as it is."""
+    if result is None:
+        return None
+    if result["status"] == loop_end.FIXED:
+        return FIXED
+    if result["status"] == loop_end.REJECTED and result.get("ruled_by") == "user":
+        return DECLINED
+    return None
+
+
+def record_outcomes(items, state):
+    """Records what a finished fix loop settled for each seeded item with a reflect_id; returns the report notes."""
+    reflect_items = [item for item in items if item.get("reflect_id")]
+    if not reflect_items:
+        return []
+    try:
+        root = required_repo_root(state["repo"])
+        logged = logged_violations(root)
+    except (BadInputError, FailedError) as error:
+        return [f"reflect outcomes not recorded: {error}"]
+
+    notes = []
+    for item in reflect_items:
+        finding_id = item["reflect_id"]
+        row = logged.get(finding_id)
+        if row is None:
+            notes.append(f"reflect_id {finding_id} matches no logged violation")
+            continue
+
+        result = loop_result_of(item, state["findings"])
+        outcome = settled_outcome(result)
+        if outcome is None:
+            if row.get("outcome") == OPEN:
+                notes.append(f"violation {finding_id} stays open")
+            continue
+
+        try:
+            change_outcome(root, row, outcome)
+        except (BadInputError, FailedError) as error:
+            notes.append(str(error))
+            continue
+        logged[finding_id] = {**row, "outcome": outcome}
+    return notes
 
 
 # ---- counts

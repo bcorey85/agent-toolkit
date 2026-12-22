@@ -3,7 +3,7 @@
 Analyze the flywheel from five logs. Before you count a log, read its writer's usage header for the fields, and get its file from `~/.claude/scripts/telemetry/append-jsonl-row --local-path <type>`.
 
 - **Catches**: `review_metrics`, by `~/.claude/skills/review/log-review-metrics`. Never report `comment_noise`, nor `class_closed` or `fixed_classes` on rows dated before 2026-09-01.
-- **Per-finding rows**: `review_run` and `review_finding`, by `~/.claude/skills/review/log-review-finding`. Keep only the newest row per `finding_id` before any count; use append order for rows with the same `date`.
+- **Per-finding rows**: `review_run` and `review_finding`, by `~/.claude/skills/review/log-review-finding`. Keep only the newest row per `finding_id` before any count; use append order for rows with the same `date`. Leave out `kind=reflect-run` and `kind=reflect-finding` rows: `/reflect` writes them to the same file, and no count here covers them.
 - **Finding text**: `finding_text` rows in `finding-text.jsonl`, also by `log-review-finding`, joined to `review_finding` rows by `finding_id`. Keep only the newest row per `finding_id`. A finding logged without text has none.
 - **Escapes**: `review_escape`, by `~/.claude/scripts/telemetry/log_escape.py`. Read current `level` and `rule_id` from the primary escape row, not `escape_text`. Use `severity` on legacy rows only.
 - **Scans**: `scan_run`, by `~/.claude/scripts/telemetry/log-scan`.
