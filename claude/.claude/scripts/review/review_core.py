@@ -41,6 +41,7 @@ import standing_rulings
 import stray_guard
 import untracked_listing
 import worktree_snapshot
+from loop_end import RULED_BY_SESSION, RULED_BY_USER, RULERS
 
 DEFAULT_MAX_ROUNDS = 2
 MIN_ROUNDS = 1
@@ -67,9 +68,6 @@ ACCEPT = "accept"
 REJECT = "reject"
 VALID_RULINGS = (ACCEPT, REJECT)
 SKIPPED_BY_CODER = "coder"
-RULED_BY_USER = "user"
-RULED_BY_SESSION = "session"
-RULERS = (RULED_BY_USER, RULED_BY_SESSION)
 # Two findings make the same claim when their titles are at least this much alike (`text_similarity`).
 SAME_CLAIM_RATIO = 0.6
 # The statuses of an earlier round's finding that a repeat of each status merges into: an advisory already shown, an
