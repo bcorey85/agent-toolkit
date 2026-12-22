@@ -204,6 +204,16 @@ class ReflectRowsTest(unittest.TestCase):
         self.assertIn("total\t0\t0.00\t0\t0\t0", done.stdout.splitlines())
         self.assertIn("total\t1\t0\t0\t1", done.stdout.splitlines())
 
+    def test_an_outcome_on_a_user_catch_keeps_it_the_users(self):
+        (violation_id,) = self.catch(finding("Testing", "b.py"))
+
+        fixed = self.run_script("outcome", "--id", violation_id, "fixed")
+        self.assertEqual(fixed.returncode, 0, fixed.stderr)
+
+        done = self.run_script("counts")
+        self.assertIn("total\t0\t-\t0\t0\t0", done.stdout.splitlines())
+        self.assertIn("total\t1\t1\t0\t0", done.stdout.splitlines())
+
     def test_a_violation_declined_twice_sends_its_pattern_as_one_sighting(self):
         self.row_env["CLAUDE_TOOLKIT_TELEMETRY"] = "1"
         calls = self.temp_root / "sightings.jsonl"
@@ -219,6 +229,7 @@ class ReflectRowsTest(unittest.TestCase):
         (call,) = calls.read_text().splitlines()
         arguments = json.loads(call)
         self.assertEqual((arguments[0], arguments[-1]), ("sighting", "planted pattern of a.py"))
+        self.assertEqual(arguments[arguments.index("--components") + 1], "agent/coder")
         self.assertNotIn("planted detail", call)
 
 

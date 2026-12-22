@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""reflect_rows.py: log, list, close and count the violations /reflect reports and the ones the user catches.
+"""reflect_rows.py: log, catch, list, outcome and count the violations /reflect reports and the ones the user catches.
 
 usage: reflect_rows.py log [--stopped] [--repo <path>]     (the violations JSON is read from stdin)
        reflect_rows.py catch [--repo <path>]               (the violations JSON is read from stdin)
@@ -46,7 +46,7 @@ SOURCE_USER = "user"
 SIGHTING_SOURCE = "declined /reflect violation"
 SIGHTING_TIMEOUT_SECONDS = 30
 ALLOWED_CHANGES = {OPEN: (FIXED, DECLINED), DECLINED: (FIXED,), FIXED: ()}
-COMPONENT = re.compile(r"(agent|skill|script|shared|rule|method)/\S+")
+COMPONENT = re.compile(r"(agent|skill|script|shared|rule|method)/[a-z0-9][a-z0-9._-]*")
 COPIED_FIELDS = ("finding_id", "run_id", "category", "component", "file", "line", "branch", "source")
 COUNT_COLUMNS = ("category", "violations", "per run", FIXED, DECLINED, OPEN)
 USER_COUNT_COLUMNS = ("category", "violations", FIXED, DECLINED, OPEN)
@@ -168,7 +168,8 @@ def finding_problems(finding, sections):
         problems.append(f"section {section!r} is not a current section (current: {', '.join(sections.values())})")
     component = finding.get("component")
     if not isinstance(component, str) or not COMPONENT.fullmatch(component):
-        problems.append(f"component {component!r} is not <agent|skill|script|shared|rule|method>/<name>")
+        form = "<agent|skill|script|shared|rule|method>/<name>, the name in lower-case letters, digits, '.', '_' or '-'"
+        problems.append(f"component {component!r} is not {form}")
     line = finding.get("line")
     if not script_utils.is_int(line) or line < 1:
         problems.append(f"line {line!r} is not a positive whole number")

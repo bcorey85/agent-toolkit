@@ -18,7 +18,7 @@ queue: "952"
 
 ## Change
 
-When `reflect_rows.py` appends a declined row, from `outcome` or at the end of a fix loop, it runs `gh_queue.py sighting` in agent-evals with the first line of the stored finding text and the component, underscores written as hyphens. It sends nothing with the text switch off, with no stored text or with no agent-evals. A failed send is reported and does not fail the decline.
+When `reflect_rows.py` appends a declined row, from `outcome` or at the end of a fix loop, it runs `gh_queue.py sighting` in agent-evals with the first line of the stored finding text and the component, underscores written as hyphens. It sends nothing with the text switch off, with no stored text or with no agent-evals. A failed send is reported and does not fail the decline. `log` and `catch` refuse a component name the ledger would not take.
 
 ## Evidence
 
@@ -26,7 +26,7 @@ user rule
 
 ## Result
 
-A second sighting of a declined pattern can be recognized. No repo name, branch or file path is sent.
+A second sighting of a declined pattern can be recognized. No repo name or branch is sent. The pattern is sent as the reflect run wrote it, so a file path that the pattern names is sent too.
 
 ## Watch
 

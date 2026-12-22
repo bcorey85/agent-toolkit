@@ -16,7 +16,7 @@ queue: "952"
 
 ## Change
 
-`lib/loop_end.py` owns the match of loop-end findings to a file and line, for the reflect outcomes, the pre-credit escape and the Aikido reply. A matching title narrows several findings; those left count only when they agree on status and `ruled_by`. The Aikido reply says the findings on that line ended differently when they do, and it no longer cuts a path at a space.
+`lib/loop_end.py` owns the match of loop-end findings to a file and line, for the reflect outcomes, the pre-credit escape and the Aikido reply. A matching title narrows several findings; those left count only when they agree on status and `ruled_by`. The Aikido reply reports a mixed result when the findings on that line ended differently, and it no longer cuts a path at a space.
 
 ## Evidence
 

@@ -237,7 +237,7 @@ def command_escape(args):
 
 
 def aikido_reply(state, target):
-    """The reply text for one Aikido comment: fixed, ignored with the skip or ruling reason, or not fixed."""
+    """The reply text for one Aikido comment: fixed, ignored with the skip or ruling reason, not fixed, or mixed."""
     not_fixed = f"Not fixed in this pass: {state['reason']}"
     findings = state["findings"]
     if not loop_end.findings_at(findings, target["path"], target["line"]):
@@ -245,7 +245,7 @@ def aikido_reply(state, target):
 
     item = loop_end.result_at(findings, target["path"], target["line"])
     if item is None:
-        return f"{not_fixed} — the findings on that line ended differently"
+        return "Mixed result: the findings on this line ended differently; see the review result"
     if item["status"] == loop_end.FIXED:
         return f"Fixed — {script_utils.one_line(item['title'], 160)}"
     if item["status"] in (loop_end.REJECTED, loop_end.SKIPPED):
