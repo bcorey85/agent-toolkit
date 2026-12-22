@@ -24,7 +24,7 @@ import gate_env
 import memory_cap_scope
 import worktree_snapshot
 from ansi_text import strip_ansi
-from check_scope import names_django_test_run
+from check_runners import names_django_test_run
 from coder_gate_commands import fill_files, retry_stale_vitest, vitest_run_without_module_cache
 from coder_gate_outcomes import (
     RESULT_FAILED,

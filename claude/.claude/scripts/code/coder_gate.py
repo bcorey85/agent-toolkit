@@ -52,7 +52,7 @@ import gate_env
 import hook_input
 import script_utils
 from agent_names import FORK_AGENT_TYPE
-from check_scope import scanned_command
+from check_scan import scanned_command
 from coder_gate_commands import refusal_kind, whole_package_reason, whole_recipe_lines
 from coder_gate_outcomes import (
     NARROWED_DENIAL_OPENING,
