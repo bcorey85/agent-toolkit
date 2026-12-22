@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """deferred_findings.py: print the deferred-findings queue of the current repo and branch from review-findings.jsonl.
 
-Reads REVIEW_FINDINGS_FILE (default ~/.claude/review-findings.jsonl) and prints deferred finding rows
-(`kind == "finding"`, `actioned == "deferred"`) for the current git checkout's repo and branch.
+Reads REVIEW_FINDINGS_FILE (default ~/.claude/review-findings.jsonl), takes the newest row per finding_id,
+and prints rows still at `actioned == "deferred"` for the current git checkout's repo and branch.
+Descriptions come from `row["desc"]` or FINDING_TEXT_FILE (default ~/.claude/finding-text.jsonl) by finding_id.
 """
 
 import os
@@ -11,19 +12,44 @@ import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
 import script_utils
-from review_findings_file import findings_path
+from review_findings_file import finding_text_path, findings_path
 
 
 def read_deferred_rows(path, repo, branch):
-    return [
-        row
-        for row in script_utils.read_jsonl(path)
-        if isinstance(row, dict)
-        and row.get("kind") == "finding"
-        and row.get("actioned") == "deferred"
-        and row.get("repo") == repo
-        and row.get("branch") == branch
-    ]
+    latest_by_id = {}
+    ordered_ids = []
+    anonymous = []
+    for row in script_utils.read_jsonl(path):
+        if (
+            not isinstance(row, dict)
+            or row.get("kind") != "finding"
+            or row.get("repo") != repo
+            or row.get("branch") != branch
+        ):
+            continue
+        finding_id = row.get("finding_id")
+        if finding_id:
+            if finding_id not in latest_by_id:
+                ordered_ids.append(finding_id)
+            latest_by_id[finding_id] = row
+        else:
+            anonymous.append(row)
+    latest_rows = [latest_by_id[fid] for fid in ordered_ids] + anonymous
+    return [row for row in latest_rows if row.get("actioned") == "deferred"]
+
+
+def read_finding_texts(path):
+    if not path.is_file():
+        return {}
+    texts = {}
+    for row in script_utils.read_jsonl(path):
+        if not isinstance(row, dict):
+            continue
+        finding_id = row.get("finding_id")
+        text = row.get("text")
+        if finding_id and isinstance(text, str) and text.strip():
+            texts[finding_id] = script_utils.one_line(text)
+    return texts
 
 
 def main():
@@ -44,15 +70,19 @@ def main():
     if not rows:
         print(f"deferred: none for {repo}@{branch}")
         return 0
+    texts = read_finding_texts(finding_text_path())
     print("# deferred")
     for row in rows:
+        finding_id = str(row.get("finding_id") or "")
+        raw_desc = row.get("desc") or texts.get(finding_id) or ""
+        desc = script_utils.one_line(str(raw_desc)) if raw_desc else ""
         cols = [
-            str(row.get("finding_id") or row.get("date") or ""),
+            finding_id or str(row.get("date") or ""),
             str(row.get("gate") or ""),
             str(row.get("class") or ""),
             str(row.get("file") or ""),
             str(row.get("line") or ""),
-            str(row.get("desc") or ""),
+            desc,
         ]
         print("\t".join(cols))
     return 0

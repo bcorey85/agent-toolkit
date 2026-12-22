@@ -206,3 +206,51 @@ def partition_new_entries(run, entries):
         else:
             kept.append(entry)
     return kept, excluded
+
+
+def fallback_sessions_of(run):
+    """Sessions of the run to search when a print row carries no session id (for example in agy, where
+    CLAUDE_CODE_SESSION_ID is unset)."""
+    scope = run.get("scope") or {}
+    sessions = []
+    for candidate in (scope.get("current"), *(scope.get("explicit") or ())):
+        if candidate and candidate not in sessions:
+            sessions.append(candidate)
+    return sessions
+
+
+def verdict_for_prints(prints, verdicts):
+    """HELD when any counted print was held, else the first verdict; None when no print counts."""
+    found = [verdicts.get(row.get("print_id")) for row in prints]
+    if HELD in found:
+        return HELD
+    return found[0] if found else None
+
+
+class ReadLog:
+    """Indexed read-log rows and reader compaction verdicts for one run."""
+
+    def __init__(self, run, *, record_lost=False):
+        self.run_id = run["run_id"]
+        rows = read_run_store.read_log_rows(self.run_id)
+        prints = read_run_store.unlost_prints(rows)
+        self.verdicts = look_up(prints, run["since_epoch"], fallback_sessions_of(run))
+        if record_lost:
+            for print_row in prints:
+                if self.verdicts.get(print_row["print_id"]) == LOST:
+                    read_run_store.record_lost(self.run_id, print_row)
+            rows = read_run_store.read_log_rows(self.run_id)
+        self.rows = read_run_store.index_rows(rows)
+        self.not_held = {pid for pid, verdict in self.verdicts.items() if verdict == NO_TRANSCRIPT_HOLDS}
+
+    def reload_rows(self):
+        self.rows = read_run_store.index_rows(read_run_store.read_log_rows(self.run_id))
+
+    def evidence(self, item, page, body):
+        return read_run_store.page_evidence(self.rows, item, page, body, self.not_held)
+
+    def is_printed(self, item, page, body):
+        return read_run_store.is_printed(self.rows, item, page, body, self.not_held)
+
+    def counting_verdict(self, evidence):
+        return verdict_for_prints(evidence.counted_prints, self.verdicts)

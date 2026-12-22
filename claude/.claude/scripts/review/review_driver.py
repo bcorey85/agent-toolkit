@@ -26,6 +26,7 @@ import harness_call
 import loop_credit
 import merge_free_base
 import notes_paths
+import plan_edit
 import plan_format
 import review_core
 import review_credit
@@ -597,7 +598,7 @@ def parse_args(argv):
     return args
 
 
-def record_phase_result(payload, repo, target, base):
+def require_phase_evidence(payload, repo, target, base):
     """Block a clean scoped review with no targeted-check evidence on the current tree; never write credit."""
     if target.scope != review_row_vocab.SCOPE_PHASE or payload.get("reason") not in CREDITED_REASONS:
         return
@@ -606,8 +607,13 @@ def record_phase_result(payload, repo, target, base):
         return
     if not target.already_checked and (payload.get("blocker") or payload.get("open")):
         return
-    evidence = full_check_receipt.current_phase_evidence(repo, (pathlib.Path(repo) / plan).resolve(), phase, base)
+    resolved_plan = (pathlib.Path(repo) / plan).resolve()
+    evidence = full_check_receipt.current_phase_evidence(repo, resolved_plan, phase, base)
     if evidence:
+        return
+    deferred_refusal = plan_edit.deferred_phase_refusal(repo, resolved_plan, phase, base)
+    if deferred_refusal:
+        payload["blocker"] = deferred_refusal
         return
     if target.already_checked:
         payload["blocker"] = "the previous phase review no longer covers the targeted check; review again"
@@ -700,7 +706,7 @@ def main(argv=None):
     payload = drive_review(args.harness, args.repo, args.state, vars(args), action, args.rule_asks)
     base, review = review_evidence(args.state)
     if target.scope:
-        record_phase_result(payload, args.repo, target, base)
+        require_phase_evidence(payload, args.repo, target, base)
         payload["credit"] = loop_credit.CLOSE_CHECK_REQUIRED
     else:
         if criteria is not None:

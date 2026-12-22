@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from test_hillclimb_reads import (
+from hillclimb_reads_test_support import (
     LONG_LINE,
     PERSISTED,
     SCRIPT,
