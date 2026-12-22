@@ -360,7 +360,7 @@ ticket: <criteria label>
 plan: <plan or none>
 decision log: <task dir>/03-decisions.md (when present; read for sign-offs)
 diff scope: base <base>; `git diff <base>` covers committed and uncommitted changes
-close check: <result, command and path to close-check.log>
+close check: <result and command; add the path to close-check.log only when that file exists>
 ticket labels: <Ticket #n per ticket criterion, ACn instead when the ticket lacks a criteria section; omit without a ticket>
 criteria file ids: <each remaining id in acceptance-criteria.md>; one row per label or id, starting `item` with it
 run rules:

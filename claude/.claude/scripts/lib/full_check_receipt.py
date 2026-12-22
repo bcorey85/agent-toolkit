@@ -468,7 +468,6 @@ def write_targeted_evidence(
     base_failures=(),
     base_artifacts=(),
     *,
-    deferred_to_ci=False,
     reused=(),
     untested_code=(),
 ):
@@ -477,8 +476,6 @@ def write_targeted_evidence(
     `base_artifacts` lists the steps whose new untracked files the same command also creates on the base commit and
     that were removed, each {"command", "base", "base_run", "paths"}; `reused` lists the steps judged from a recorded
     run, each {"command", "run_id", "source", "at"}; a row carries each field only when it is not empty.
-    `deferred_to_ci` marks a run whose targeted commands were
-    deferred by suites-on-github; such a row counts only when GitHub CI on the checked tree is green.
     `untested_code` names the changed code files of a check that ran no test."""
     log = str(pathlib.Path(log).resolve())
     path = script_utils.git_path(repo, TARGETED_EVIDENCE_GIT_PATH)
@@ -503,8 +500,6 @@ def write_targeted_evidence(
             row["base_artifacts"] = list(base_artifacts)
         if reused:
             row["reused"] = list(reused)
-        if deferred_to_ci:
-            row["deferred_to_ci"] = True
         if untested_code:
             row["untested_code"] = list(untested_code)
         script_utils.append_jsonl(path, row)
@@ -605,8 +600,7 @@ def review_test_evidence(repo, before, scoped):
 
 
 def current_phase_evidence(repo, plan, phase, base, started=0):
-    """Find the latest check evidence only if it covers the current phase tree.
-    A row deferred to CI counts only when GitHub CI on the checked tree is green."""
+    """Find the latest check evidence only if it covers the current phase tree."""
     row = latest_phase_attempt(repo, plan, phase, base, started)
     if not (
         row
@@ -616,11 +610,9 @@ def current_phase_evidence(repo, plan, phase, base, started=0):
         and row["notes_tree"] == targeted_notes_tree(repo, row)
     ):
         return None
+    # An older check wrote this for commands it left to CI and never ran.
     if row.get("deferred_to_ci"):
-        import ci_run
-
-        if ci_run.head_tree_runs_reason(repo):
-            return None
+        return None
     return row
 
 
