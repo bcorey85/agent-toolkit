@@ -49,8 +49,9 @@ newer than the session's last relayed stop (lib/code_stop_record.py), and that s
 names both and the stop's recorded `To go on:` line (`/code resume <repo top>` for a finished stop).
 `--resume` checks for staleness before the repeat-stop check; a stale resume skips it. Otherwise, before anything
 is moved or written, it exits 3 (REPEAT_STOP_EXIT) when stop.md carries a `Repeat stop:` line and nothing changed
-since the last resume record (same HEAD, same full work tree, and no new feedback in run-notes.txt or the same
-feedback as that resume got). It prints stop.md and leaves it in place. Missing fields or a read error let it go on.
+since the last resume record (same HEAD, same full work tree, and no new feedback, or the same feedback as that
+resume got; this start's note counts as feedback). It prints stop.md and leaves it in place. Missing fields or a read
+error let it go on.
 An existing <git dir>/code-phase/stop.md is renamed to stop.prev.md first (review-stop.md stays: review_launch
 moves it), and an existing handoff.txt to handoff.prev.txt, so a review start never reads an earlier phase's
 hand-off as this phase's; loop-dir goes to loop-dir.prev, so a wait never returns an earlier phase's packet before
@@ -347,11 +348,11 @@ def write_record(repo, record):
     script_utils.write_text_atomically(folder / START_FILE, json.dumps(record, indent=2) + "\n")
 
 
-def record_resume_or_exit(run_folder, repo):
+def record_resume_or_exit(run_folder, repo, note):
     """Writes resume.json after the start record. A git fault there removes any stale resume.json (it would hold an
     older head and tree) and exits non-zero naming what was written, with no base printed."""
     try:
-        resume_review_gate.record_resume(run_folder, repo)
+        resume_review_gate.record_resume(run_folder, repo, note)
     except script_utils.GitCallError as error:
         resume_review_gate.clear_resume(run_folder)
         sys.exit(
@@ -437,19 +438,16 @@ def parse_phase_start_args(argv):
     return parser.parse_args(argv)
 
 
-def save_run_note(run_folder, raw_note, is_new_run, run_id):
-    if raw_note is None:
-        return
-    cleaned = raw_note.rstrip("\r\n")
-    if not cleaned:
+def save_run_note(run_folder, note, is_new_run, run_id):
+    if not note:
         return
     notes_path = run_folder / stop_file_names.RUN_NOTES_FILE
     if is_new_run or not notes_path.is_file():
-        script_utils.write_text_atomically(notes_path, cleaned + "\n")
+        script_utils.write_text_atomically(notes_path, note + "\n")
         run_notes_owner.stamp_notes(run_folder, run_id)
         return
     existing = notes_path.read_text(encoding="utf-8").rstrip("\r\n")
-    merged = f"{existing}\n{cleaned}\n" if existing else f"{cleaned}\n"
+    merged = f"{existing}\n{note}\n" if existing else f"{note}\n"
     script_utils.write_text_atomically(notes_path, merged)
     run_notes_owner.stamp_notes(run_folder, run_id)
 
@@ -494,7 +492,7 @@ def retire_previous_run(folder, new_run, resume):
     return had_stop
 
 
-def prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, plan_path):
+def prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, plan_path, note):
     """Return the folder, whether it held a stop, the eligible prior run (empty if none), and the base snapshot.
     Only a retained snapshot is the prior record itself."""
     if is_new_run or is_resume:
@@ -511,7 +509,7 @@ def prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, plan_path):
             sys.exit(refusal)
         kept = read_kept_record(repo)
         stale_reason = stale_run_reason(kept, fresh_stamp, plan_path)
-        if stale_reason is None and resume_review_gate.repeat_stop_unchanged(run_folder, repo):
+        if stale_reason is None and resume_review_gate.repeat_stop_unchanged(run_folder, repo, note):
             stop_text = (run_folder / stop_file_names.STOP_FILE).read_text()
             print(stop_text)
             sys.exit(REPEAT_STOP_EXIT)
@@ -525,9 +523,6 @@ def prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, plan_path):
     script_utils.move_aside(run_folder, code_run_names.HANDOFF_FILE, code_run_names.PREVIOUS_HANDOFF_FILE, CALLER)
     script_utils.move_aside(run_folder, stop_file_names.LOOP_DIR_FILE, stop_file_names.PREVIOUS_LOOP_DIR_FILE, CALLER)
     script_utils.move_aside(run_folder, code_run_names.SCOPE_FILE, code_run_names.PREVIOUS_SCOPE_FILE, CALLER)
-    script_utils.move_aside(
-        run_folder, code_run_names.CLOSE_RECAP_FILE, code_run_names.PREVIOUS_CLOSE_RECAP_FILE, CALLER
-    )
     if not is_resume:
         resume_review_gate.clear_resume(run_folder)
         kept = read_kept_record(repo)
@@ -671,7 +666,11 @@ def main():
 
     plan_path = _plan_arg_path(args.phase)
     fresh_stamp = current_fresh_launch_stamp(own_session_id, repo)
-    run_folder, had_stop, prior, snapshot = prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, plan_path)
+    raw_note = _resolve_note(args, launch_note)
+    note = (raw_note or "").rstrip("\r\n")
+    run_folder, had_stop, prior, snapshot = prepare_run_folder(
+        repo, is_new_run, is_resume, fresh_stamp, plan_path, note
+    )
     base = snapshot["head"]
     kept_id = prior.get("run_id")
     run_id = kept_id or uuid.uuid4().hex
@@ -683,13 +682,12 @@ def main():
     set_aside_foreign_notes(run_folder, run_id, had_stop)
     if kept_id is None:
         script_utils.move_aside(run_folder, code_run_names.RULINGS_FILE, code_run_names.PREVIOUS_RULINGS_FILE, CALLER)
+    save_run_note(run_folder, note, is_new_run, run_id)
     if is_resume:
-        record_resume_or_exit(run_folder, repo)
+        record_resume_or_exit(run_folder, repo, note)
     same_run_resume = is_resume and kept_id is not None and snapshot is prior
     _write_phase_binding(run_folder, args.phase, base, run_id=run_id, preserve_matching=same_run_resume)
     script_utils.write_text_atomically(run_folder / code_run_names.PHASE_BASE_FILE, base + "\n")
-    raw_note = _resolve_note(args, launch_note)
-    save_run_note(run_folder, raw_note, is_new_run, run_id)
     print(base)
     return 0
 
