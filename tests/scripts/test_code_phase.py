@@ -70,7 +70,7 @@ class CodePhaseTest(unittest.TestCase):
         step = f"{name} {args[0]}" if name in ("coder_gate.py", "plan_edit.py") else name
         self.step_calls.append(step)
         self.step_args[step] = list(args)
-        outputs = {"phase_start.py": f"{BASE}\n", "gate_commands.py": "pytest x\n", "coder_packet.py": "packet\n"}
+        outputs = {"phase_start.py": f"{BASE}\n", "coder_packet.py": "packet\n"}
         return script_core.ProcessResult(self.step_codes.get(step, 0), outputs.get(name, ""), "")
 
     def code_phase(self, *words):

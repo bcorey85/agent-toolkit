@@ -5,7 +5,6 @@ import functools
 import os
 import pathlib
 import re
-import shlex
 
 import check_scope
 from coder_gate_commands import wrapper_directory
@@ -151,20 +150,6 @@ def resolve_listed_manage(repo_dir, listed_manage, fallback, runner=None):
     return repo_rel
 
 
-def _splice_word(command, node, replacement):
-    source = command.encode("utf-8", errors="replace")
-    spliced = source[: node.start] + shlex.quote(replacement).encode("utf-8") + source[node.end :]
-    return spliced.decode("utf-8", errors="replace")
-
-
-def _fallback_python_manage(repo_dir, python_paths):
-    real_manage = nearest_manage_script(repo_dir, python_paths)
-    if real_manage and is_python_manage_script(repo_dir / real_manage):
-        return real_manage
-    subfolders = subfolder_python_manage_scripts(repo_dir)
-    return subfolders[0] if len(subfolders) == 1 else None
-
-
 def _literal_word(node):
     return not (has_substitution_or_tilde(node) or unquoted_expanding_word(node))
 
@@ -234,23 +219,3 @@ def _repo_launcher_arguments(repo_dir, statement, called):
 def repo_django_invocation(repo_dir, command):
     """Read a leading Django candidate, with filesystem lookup for an explicitly named repo launcher."""
     return check_scope.listed_django(command, launcher_args=functools.partial(_repo_launcher_arguments, repo_dir))
-
-
-def resolved_listed_manage_command(repo_dir, command, python_paths):
-    """Rewrite a listed `<python> <non-python manage.py> test ...` to use the real subfolder manage.py or its shell."""
-    listed = repo_django_invocation(repo_dir, command)
-    if not listed:
-        return command
-    runner_dir = wrapper_directory(repo_dir, listed.runner)
-    if runner_dir is None:
-        return command
-    listed_path = runner_dir / listed.test.script
-    if not listed_path.is_file() or is_python_manage_script(listed_path):
-        return command
-    real_manage = _fallback_python_manage(repo_dir, python_paths)
-    if real_manage:
-        return _splice_word(command, listed.script_node, _path_from_directory(repo_dir, runner_dir, real_manage))
-    shell = wrapper_shell(listed_path)
-    if shell:
-        return _splice_word(command, listed.python_node, shell)
-    return command

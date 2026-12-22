@@ -8,6 +8,9 @@ Phase <N> complete. Risk: <the phase's risk tag; high when untagged>. Stopped fo
 Behavior delta (observable change + its proof, max 3 — no internals, no paths):
 - <before → after, user-visible>. See it: <test name / command / UI flow>.
 
+Left for the close: <each plan test command the hand-back gate or phase check named>
+No tests ran: <the changed code files it named>
+
 Material surprises or limits:
 - <trigger → who is affected and what happens; evidence and where to look or how to work around it, if known>
 
@@ -57,7 +60,7 @@ Next:
 Revisions to Phase <N>: `/code resume <plan path> <your feedback>`.
 ```
 
-Omit each plan-impact and asks list when it is empty.
+Omit each plan-impact and asks list, and the `Left for the close` and `No tests ran` lines, when empty.
 
 **C — Last phase**: use block B with only its "Next" block replaced by:
 

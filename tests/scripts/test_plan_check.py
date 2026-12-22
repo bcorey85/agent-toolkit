@@ -337,6 +337,20 @@ class PlanCheckVerdictTest(unittest.TestCase):
 
                 self.assertEqual((0, ""), (done.returncode, done.stdout), done.stderr)
 
+    def test_final_refuses_a_whole_app_command_in_a_feature_phase(self):
+        self.plan.write_text(phase_plan(" ", " ", first_items="- [ ] all pass — `python3 manage.py test order`"))
+
+        done = subprocess.run(
+            [sys.executable, str(PLAN_CHECK), "check", "--final", str(self.plan)],
+            cwd=self.repo,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        self.assertEqual(1, done.returncode, done.stdout)
+        self.assertIn("Phase 1: `python3 manage.py test order`", done.stdout)
+
     def test_an_expected_red_line_that_does_not_hold_fails(self):
         line = "Expected red: `npx vitest run` until Phase 1"
 

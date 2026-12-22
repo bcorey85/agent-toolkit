@@ -24,10 +24,12 @@ import sys
 
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / folder) for folder in ("code", "lib", "review")]
+import check_scope
 import domain_language
 import expected_red
 import full_check
 import full_check_base
+import memory_cap_scope
 import plan_format
 import reuse_searches
 import script_utils
@@ -76,6 +78,38 @@ def domain_language_rows(plan_lines, plan_path):
     return rows
 
 
+def wide_phase_command_rows(plan_lines, plan_name, repo_dir, entries):
+    """One row per open feature phase command that runs a whole app or suite, which belongs in the Close pass."""
+    rows = []
+    for entry in entries:
+        section = plan_format.phase_section(plan_lines, entry["number"])
+        if not entry["open"] or entry["closing"] or section is None:
+            continue
+        try:
+            items = plan_format.phase_verification_rows(plan_lines, section, False, plan_name, entry["number"])
+        except plan_format.PlanFormatError:
+            # The verification format check reports it.
+            continue
+        for index, line in items:
+            command, _problem = plan_format.verification_item(line, repo_dir)
+            if command and runs_wide(command, repo_dir):
+                rows.append(
+                    f"{plan_name}:{section['start'] + index + 1}: Phase {entry['number']}: `{command}` runs a whole "
+                    "app or suite; put it in the Close pass section"
+                )
+    return rows
+
+
+def runs_wide(command, repo_dir):
+    django = check_scope.listed_django(command)
+    if django:
+        words = check_scope.step_words_after_wrappers(command)[0]
+        arguments = words[words.index("test") + 1 :]
+        if any("." not in word for word in arguments if word not in django.test.options):
+            return True
+    return memory_cap_scope.whole_verification_command(command, str(repo_dir))
+
+
 def check_plan(plan_lines, plan, plan_path, final):
     # Print each way the plan does not hold; True when any is a failure (warnings print but do not fail).
     for row in plan_format.plan_failure_rows(plan, plan_path):
@@ -84,6 +118,9 @@ def check_plan(plan_lines, plan, plan_path, final):
     # From a repo subdirectory the checks resolve against the repo root; outside a repo against the current directory.
     repo_dir = script_utils.repo_root(os.getcwd()) or pathlib.Path.cwd()
     verification_failure = print_failure(verification_format_failure(plan_lines, plan_path, repo_dir, plan["entries"]))
+    wide_rows = wide_phase_command_rows(plan_lines, plan_path, repo_dir, plan["entries"])
+    for row in wide_rows:
+        print(row if final else f"warning: {row}")
     quality_check = full_check.configured_check_command(repo_dir)
     red_failure = print_failure(expected_red_failure(plan_lines, plan_path, quality_check))
     for row in plan_format.plain_verification_item_warnings(plan_lines, plan_path):
@@ -110,6 +147,7 @@ def check_plan(plan_lines, plan, plan_path, final):
         or ac_failures
         or search_failures
         or domain_rows
+        or (final and wide_rows)
         or criteria_failure
     )
 

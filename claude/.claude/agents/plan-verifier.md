@@ -82,9 +82,11 @@ it is a failed check; `CLOSING` lines are not run. The script exits 1 whenever a
 code says nothing at branch end: read only the lines.
 
 
-When the dispatch supplies a `close check:`, add `--scoped-only` to that call. A `DEFERRED_FULL` line is not a pass:
-cite the close check only when it covers that command's verification, otherwise report the missing evidence. Do not
-run any whole-suite Agent-run or Manual Verification command yourself; use the same evidence rule for those items.
+Always add `--scoped-only` to that call. A `CHECK` line `CLOSE_RUN_<VERDICT>` cites the close run; never run that
+command yourself. An Agent-run test has no such line and is yours to run. `PASSED`, `FAILED_AS_ON_THE_BASE` and `SETTLED_BY_RERUN` pass.
+`ANSWERED_BY_A_PERSON` is cited as answered, never as passed. Any other verdict is a failed check. Do not run any
+whole-suite Agent-run or Manual Verification command yourself; cite the close run or the `close check:` when it covers
+that command, otherwise report the missing evidence.
 An item tagged N/A, none, CI-verified or human-only is not a check. Run each Agent-run item yourself, as its text says,
 and record pass or fail with its `rc=` and output. Any other listed command with no `CHECK` line is a failed check, and
 so is any other output of the script, such as a format error or a traceback. Never batch the script's commands by hand,
