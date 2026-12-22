@@ -11,6 +11,7 @@ from typing import NamedTuple
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "code")]
 
+import check_scan
 import check_scope
 import command_targets
 import makefile_text
@@ -223,7 +224,7 @@ def takes_listed_lint_command(command, repo_dir):
     """True when a plan-listed command is a scoped lint command the coder gate should keep."""
     if check_scope.runs_tests(command) or check_scope.runs_cargo(command):
         return False
-    if not check_scope.is_readable(command) or check_scope.runs_whole_check(command, str(repo_dir)):
+    if not check_scope.is_readable(command) or check_scan.runs_whole_check(command, str(repo_dir)):
         return False
     return check_scope.is_check(command) or _names_lint_script(command)
 

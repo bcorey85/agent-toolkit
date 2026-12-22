@@ -28,6 +28,7 @@ sys.path[:0] = [str(SCRIPT_DIR.parent / folder) for folder in (".", "review", "c
 
 import check_output
 import check_parts
+import check_scan
 import check_scope
 import collision_retry
 import expected_red
@@ -446,7 +447,7 @@ def no_command_result(in_ci, left_out, narrowed_away=False):
 def write_step_rows(repo, run_id, check_command):
     """Write one receipt row per && step of the command (the whole command when it joins its steps another way): its
     text, whether it runs tests and its check scope. A `cd X` step moves the directory the later steps are judged in."""
-    step_scopes = check_scope.and_step_scopes(check_command, pathlib.Path(repo))
+    step_scopes = check_scan.and_step_scopes(check_command, pathlib.Path(repo))
     for index, (step, scope) in enumerate(step_scopes):
         full_check_receipt.write_step_row(repo, run_id, index, step, check_scope.runs_tests(step), scope)
 
