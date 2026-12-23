@@ -54,7 +54,6 @@ from script_state_io import (
     ends_on_api_error,
     first_number,
     frontmatter_skills,
-    frontmatter_value,
     is_api_error_record,
     is_executable_file_inside,
     is_git_ignored,
