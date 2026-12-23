@@ -11,7 +11,7 @@ components: ["skill/review-run", "skill/review-findings", "skill/close-branch", 
 evidence: ["ten /reflect violations logged 2026-12-23 on five merged branches"]
 watches: []
 test: ""
-asked: "2026-12-23: the user approved fixing all ten open /reflect violations, after a report that listed each one with its fix"
+asked: "2026-12-23T14:50:37Z: the user approved fixing all ten open /reflect violations, after a report that listed each one with its fix"
 proof: ["2026-12-23: five subagents each followed the new skill text in a throwaway repo and stopped before the review loop: a fresh /review beside a paused /code phase moved its two old files and left review-loop.md and stop.md; a findings= start moved seeded-loop.md and review-stop.md; an inline close loop moved close-review-loop.md and named it in its recap line; a resume of a pending ask moved nothing and picked review-stop.md, and with close_check=true saved in the state it picked close-review-stop.md. No Write was refused."]
 queue: ["1013"]
 ---
