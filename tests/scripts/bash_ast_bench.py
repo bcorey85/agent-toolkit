@@ -106,6 +106,13 @@ DECISION_PROBES = (
     ("criteria_verdict", "has_pipe", "command"),
     ("suites_on_github", "may_run_locally", "command_cwd"),
 )
+# An old ref from before a probe was renamed has it only under this name; without it the probe is not compared.
+FORMER_NAMES = {
+    ("wait_loop_gate", "wait_block_reason"): "deny_reason",
+    ("memory_cap_scope", "has_full_suite_step"): "foreground_full_suite",
+    ("masked_commit_pipelines", "masked_commit_answer"): "has_masked_commit",
+    ("land_lane_calls", "script_run_answer"): "runs_script",
+}
 
 
 def command_hash(probe, command):
@@ -219,6 +226,9 @@ class Side:
         """The probe's value as JSON data, MISSING, or {"error": <type name>}."""
         module = self.module(module_name)
         function = getattr(module, function_name, None) if module != MISSING else None
+        former_name = FORMER_NAMES.get((module_name, function_name))
+        if function is None and former_name and module != MISSING:
+            function = getattr(module, former_name, None)
         if function is None:
             return MISSING
         try:

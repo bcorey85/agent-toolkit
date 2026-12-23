@@ -2,7 +2,7 @@
 type: "Change"
 change_type: "changed"
 title: "Toolkit script names say what the code does and use the glossary's words"
-description: "About 105 function, constant and class names in the toolkit scripts now say what the code does and use the glossary's words; no output, key, flag or exit code changes."
+description: "About 105 function, constant and class names in the toolkit scripts now say what the code does and use the glossary's words; no behavior, key, flag or exit code changes."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-22T23:14:17-06:00"}
 seq: 16
 origin: "user"
@@ -31,7 +31,7 @@ user request.
 
 ## Result
 
-The string constants of each changed Python file were compared with the version before: only the benchmark tables that name functions differ. The full suite passed on the first 75 renames, 4920 tests with 0 failures. The other 30 came after the merge of lanes 776, 980, 994 and 995; the script-tests run of the pull request covers the whole.
+The string constants of each changed Python file were compared with the version before: only strings and docstrings that name a renamed function, constant or class differ, plus reworded docstrings. No key or stored value differs, and the only printed text that differs is the help that `merge_gate.py` and `phase_rulings.py` print from their module docstrings. The full suite passed on the first 75 renames, 4920 tests with 0 failures. The other 30 came after the merge of lanes 776, 980, 994 and 995; the script-tests run of the pull request covers the whole.
 
 ## Watch
 
