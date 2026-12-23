@@ -4,9 +4,8 @@ read by every gate that asks whether it did. A gate never matches a command's te
 Store: append-only JSON lines at `git rev-parse --git-path full-check/receipts.jsonl`, so each work tree keeps its own.
 Every row carries the `run_id` of one run and a `kind`:
 
-  started   before the check starts: ts, head, comparison_tree (for eligible unittest runs), configured (the
-            resolved check command), source (local, repo, discovered, null when none; overridden when the
-            review loop ran its `--test` commands in place
+  started   before the check starts: ts, head, configured (the resolved check command), source (local, repo,
+            discovered, null when none; overridden when the review loop ran its `--test` commands in place
             of a default check that hit a setup-fault or an environment gap, or was itself overridden), command (the
             command run), left_out (the Expected red steps it left out: [{"command", "until"}]).
   step      one per && step of the command run, written from the parsed command before it starts: index, step (its
@@ -28,7 +27,9 @@ Every row carries the `run_id` of one run and a `kind`:
             commit HEAD named then; the fingerprint does not cover it), log (the check's log file as an absolute path,
             left out of the fingerprint), notes_base (the commit or empty tree `notes_tree` is taken against),
             notes_tree (the same tree's fingerprint against notes_base with the log and the notes paths of
-            lib/notes_paths.py left out; null when it cannot be taken).
+            lib/notes_paths.py left out; null when it cannot be taken), base_failure (present only on a failed whole
+            check whose every failed part fails the same way on the base commit: {"commit", "runs": [{"command",
+            "run_id" (the base result's), "exit", "tests": {test: hash}}]}).
 
 A receipt is valid for the current tree when the latest started run has a finished row that is satisfied, none of its
 test steps has scope "targeted" unless the started row's source is `overridden` or `local` (`repo` and `discovered`
@@ -39,9 +40,9 @@ notes_tree is valid only while HEAD still names the commit in its head and its t
 A later started run with no finished row (a killed run) leaves no older receipt valid.
 
 Targeted evidence is a separate store, `full-check/targeted-evidence.jsonl`: a start row per attempt, then one
-completion row when every step passed or was excused. A step is excused when it failed only in unittest-format test
-blocks that fail the same way on the base commit; the completion row then lists it under `base_failures` and its
-`tested` stays false for that step. A green test step whose only change to the tree is new files the same command also
+completion row when every step passed or was excused. A step is excused when it failed only in tests that fail the
+same way on the base commit; the completion row then lists it under `base_failures` and its `tested` stays false for
+that step. A green test step whose only change to the tree is new files the same command also
 creates on the base commit has them removed, and the row lists the step under `base_artifacts`. A step judged from a
 recorded run of the same command (lib/command_runs.py) is listed under `reused`.
 """
@@ -49,19 +50,14 @@ recorded run of the same command (lib/command_runs.py) is listed under `reused`.
 import dataclasses
 import datetime
 import hashlib
-import json
 import pathlib
-import sys
 import uuid
 
 import bash_ast
-import check_output
 import local_check
 import notes_paths
 import reviewed_tree
 import script_utils
-import unittest_scope
-from iso_time import parse_zoned_iso_timestamp
 
 RECEIPTS_GIT_PATH = "full-check/receipts.jsonl"
 TARGETED_EVIDENCE_GIT_PATH = "full-check/targeted-evidence.jsonl"
@@ -154,7 +150,7 @@ def append(repo, row):
     script_utils.append_jsonl(path, {"ts": stamp, **row})
 
 
-def write_started_row(repo, configured, command, left_out=(), source=None, *, comparison_tree=None):
+def write_started_row(repo, configured, command, left_out=(), source=None):
     """Write the started row, before the check process starts. Returns the run id. `source` says where `configured`
     came from: `local`, `repo` or `discovered`; None when there is none."""
     run_id = uuid.uuid4().hex
@@ -168,7 +164,6 @@ def write_started_row(repo, configured, command, left_out=(), source=None, *, co
             "source": source,
             "left_out": [{"command": entry["command"], "until": entry["until"]} for entry in left_out],
             "head": current_head(repo),
-            "comparison_tree": comparison_tree,
         },
     )
     return run_id
@@ -194,7 +189,6 @@ def write_finished_row(
     skipped=False,
     skipped_by="",
     ci_gate=False,
-    failure_signature=None,
     base_failure=None,
 ):
     """Write the finished row. `tree` is the fingerprint of the work tree after the check and its rewrites; `head` is
@@ -224,8 +218,6 @@ def write_finished_row(
         row["skipped_by"] = skipped_by
     if ci_gate:
         row["ci_gate"] = True
-    if failure_signature:
-        row["failure_signature"] = failure_signature
     if base_failure:
         row["base_failure"] = base_failure
     append(repo, row)
@@ -241,135 +233,6 @@ def resolve_check_base(repo, base):
 def comparison_ancestor(repo, base):
     sha = resolve_check_base(repo, base)
     return sha if sha and script_utils.is_ancestor(repo, sha, "HEAD") else None
-
-
-def evidence_runs(path):
-    """Read started and finished pairs without silently skipping torn or conflicting evidence."""
-    runs = {}
-    if not path.exists():
-        return runs
-    with path.open(encoding="utf-8") as handle:
-        for line in handle:
-            row = json.loads(line)
-            run_id = row["run_id"]
-            kind = row["kind"]
-            if not isinstance(run_id, str) or not run_id:
-                raise ValueError(f"missing run ID in {path}")
-            if kind == STARTED and run_id not in runs:
-                runs[run_id] = (row, None)
-            elif kind == FINISHED and run_id in runs and runs[run_id][1] is None:
-                runs[run_id] = (runs[run_id][0], row)
-            elif kind != STEP or run_id not in runs:
-                raise ValueError(f"unexpected {kind!r} row for run {run_id!r} in {path}")
-    return runs
-
-
-def base_store_paths(repo):
-    local = receipts_path(repo)
-    main = script_utils.main_checkout_dir(repo)
-    if local is None or main is None:
-        return set()
-    if main.is_bare:
-        return {local}
-    main_path = receipts_path(main.folder)
-    return {local, main_path} if main_path else set()
-
-
-def may_be_base_run(started, finished, sha):
-    """A known dirty checkout is not a clean base run. Unknown or unfinished attempts can supersede evidence."""
-    clean = reviewed_tree.NO_CHANGE_FINGERPRINT
-    if finished and finished.get("head") == sha and finished.get("tree") == clean:
-        return True
-    head = started.get("head") or (finished or {}).get("head")
-    tree = started.get("comparison_tree")
-    return head in (None, sha) and tree in (None, clean)
-
-
-def newest_base_run(repo, sha):
-    candidates = []
-    run_ids = set()
-    for path in base_store_paths(repo):
-        runs = evidence_runs(path)
-        if run_ids.intersection(runs):
-            return None
-        run_ids.update(runs)
-        previous = None
-        for started, finished in runs.values():
-            if not may_be_base_run(started, finished, sha):
-                continue
-            stamp = parse_zoned_iso_timestamp(started["ts"])
-            if previous is not None and stamp < previous:
-                return None
-            previous = stamp
-            candidates.append((stamp, started, finished))
-    candidates.sort(key=lambda run: run[0], reverse=True)
-    if not candidates or (len(candidates) > 1 and candidates[0][0] == candidates[1][0]):
-        return None
-    stamp, started, finished = candidates[0]
-    if finished is None:
-        return None
-    finished_at = parse_zoned_iso_timestamp(finished["ts"])
-    if finished_at < stamp or any(finishes_at_or_after(run[2], finished_at) for run in candidates[1:]):
-        return None
-    return started, finished
-
-
-def finishes_at_or_after(finished, cutoff):
-    return finished is not None and parse_zoned_iso_timestamp(finished["ts"]) >= cutoff
-
-
-def signed_failure(started, finished):
-    """The signature of a supported failed run on a stable tree; legacy receipts do not attest to this."""
-    command = started.get("command")
-    if not isinstance(command, str) or not check_output.UNITTEST_COMMAND.fullmatch(command):
-        return None
-    if command != started.get("configured") or started.get("left_out") or started.get("source") == SOURCE_OVERRIDDEN:
-        return None
-    if not finished.get("tree") or started.get("comparison_tree") != finished["tree"]:
-        return None
-    if not started.get("head") or started["head"] != finished.get("head"):
-        return None
-    if finished.get("exit") != 1 or any(finished.get(key) is not False for key in ("ci", "timed_out", "satisfied")):
-        return None
-    if finished.get("ci_gate") or finished.get("skipped"):
-        return None
-    signature = finished.get("failure_signature")
-    return signature if isinstance(signature, str) and signature else None
-
-
-def matching_base_run(repo, base, command, signature):
-    """Use the newest clean matching receipt on this ancestor only when the diff is outside unittest's scope."""
-    sha = comparison_ancestor(repo, base)
-    if not sha or not signature or not unittest_scope.outside_dependencies(repo, sha):
-        return None
-    try:
-        run = newest_base_run(repo, sha)
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        print(f"full check: cannot read base evidence for {sha}: {error}", file=sys.stderr)
-        return None
-    if not run:
-        return None
-    started, finished = run
-    if finished.get("head") != sha or finished.get("tree") != reviewed_tree.NO_CHANGE_FINGERPRINT:
-        return None
-    if started.get("command") != command or signed_failure(started, finished) != signature:
-        return None
-    return {"commit": sha, "run_id": started["run_id"]}
-
-
-def confirmed_base_failure(repo, base):
-    """Revalidate the same clean base run before granting review credit, never a passing suite receipt."""
-    started, rows = latest_run(repo)
-    finished = finished_row(rows)
-    if not started or not finished or not finished.get("base_failure"):
-        return False
-    signature = signed_failure(started, finished)
-    if not signature:
-        return False
-    match = matching_base_run(repo, base, started["command"], signature)
-    if match != finished["base_failure"] or finished["head"] != current_head(repo):
-        return False
-    return finished["tree"] == current_tree(repo, finished.get("log")) and started["run_id"] == latest_run_id(repo)
 
 
 def latest_run(repo):
@@ -390,39 +253,14 @@ def latest_run_id(repo):
     return started.get("run_id") if started else None
 
 
-def rows_of_run_since(repo, run_id_before):
-    """The rows after the started row of the latest run, or None when no run started after `run_id_before`."""
-    started, rows = latest_run(repo)
-    if started is None or started.get("run_id") == run_id_before:
-        return None
-    return rows
-
-
 def finished_row(rows):
     """The finished row among one run's rows, or None when the run never finished."""
     return next((row for row in reversed(rows) if row.get("kind") == FINISHED), None)
 
 
-def run_tested_tree(repo, run_id_before):
-    """Whether the full check run started after `run_id_before` finished satisfied, not skipped, with a step that runs
-    tests; None when no run started since (the check is not full_check.py)."""
-    rows = rows_of_run_since(repo, run_id_before)
-    if rows is None:
-        return None
-    finished = finished_row(rows)
-    if finished is None or finished.get("skipped") or not finished.get("satisfied"):
-        return False
-    return any(row.get("kind") == STEP and row.get("runs_tests") for row in rows)
-
-
 def targeted_evidence_rows(repo):
     path = script_utils.git_path(repo, TARGETED_EVIDENCE_GIT_PATH)
     return script_utils.read_jsonl(path) if path else []
-
-
-def latest_targeted_evidence(repo):
-    rows = targeted_evidence_rows(repo)
-    return rows[-1] if rows else {}
 
 
 def start_targeted_evidence(repo, base, plan, phase):
@@ -472,7 +310,8 @@ def write_targeted_evidence(
     untested_code=(),
 ):
     """Record completed targeted verification separately from full-check receipts. `base_failures` lists the steps
-    excused because every failure also fails on the base commit, each {"command", "base", "base_run", "tests"};
+    excused because every failure also fails on the base commit, each {"command", "base", "base_run", "tests": {test:
+    hash}};
     `base_artifacts` lists the steps whose new untracked files the same command also creates on the base commit and
     that were removed, each {"command", "base", "base_run", "paths"}; `reused` lists the steps judged from a recorded
     run, each {"command", "run_id", "source", "at"}; a row carries each field only when it is not empty.
@@ -503,17 +342,6 @@ def write_targeted_evidence(
         if untested_code:
             row["untested_code"] = list(untested_code)
         script_utils.append_jsonl(path, row)
-
-
-def targeted_tested_tree(repo, run_id_before):
-    row = latest_targeted_evidence(repo)
-    return bool(
-        row.get("tested")
-        and row.get("tree")
-        and row["run_id"] != run_id_before
-        and row.get("head") == current_head(repo)
-        and row["tree"] == current_tree(repo, row["log"])
-    )
 
 
 def targeted_row_covers_tree(repo, row):
@@ -583,20 +411,6 @@ def targeted_receipt_in_call(scope, started, finished):
         return False
     # Claude truncates transcript timestamps to milliseconds; receipts have finer precision.
     return scope.started <= started and finished < scope.finished + 0.001
-
-
-def check_run_ids(repo):
-    """Capture both evidence streams before a review check runs."""
-    return latest_run_id(repo), latest_targeted_evidence(repo).get("run_id")
-
-
-def review_test_evidence(repo, before, scoped):
-    """Whether the check gives enough test evidence to keep a fix after stray-file cleanup."""
-    full_before, scoped_before = before
-    tested = run_tested_tree(repo, full_before)
-    if not scoped:
-        return tested is not False
-    return targeted_tested_tree(repo, scoped_before) if tested is None else tested
 
 
 def current_phase_evidence(repo, plan, phase, base, started=0):
@@ -697,9 +511,3 @@ def tree_change_problem(repo, finished):
 def defers_to_ci(finished):
     """True when the finished row of a run (None for a run that never finished) left the full check to CI."""
     return finished is not None and finished.get("result") == NOT_RUN_CI
-
-
-def receipt_problem(repo, accepts_skipped=False):
-    """Why no receipt is valid for the work tree of `repo` as it stands, or None when one is."""
-    problem, _finished = latest_receipt(repo, accepts_skipped)
-    return problem

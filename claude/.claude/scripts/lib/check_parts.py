@@ -22,6 +22,11 @@ FAILED_PARTS_MARKER = "FAILED PARTS:"
 PART_LINE_WORD = "PART"
 PART_NAME = re.compile(r"[A-Za-z0-9_-]+")
 PART_LINE = re.compile(rf"^{PART_LINE_WORD} (?P<name>{PART_NAME.pattern}) exit (?P<code>\d+)$")
+# One part as part_shell_lines writes it into a joined command.
+PART_COMMAND = re.compile(
+    rf'^\{{ (?P<command>.+?)\n\}}; part_code=\$\?; printf "\\n{PART_LINE_WORD} (?P<name>{PART_NAME.pattern}) exit ',
+    re.MULTILINE | re.DOTALL,
+)
 STEP_DIRECTORY_FLAGS = {
     "npm": ("--prefix",),
     "pnpm": ("-C", "--dir"),
@@ -66,6 +71,17 @@ def join_parts(parts):
     lines += [part_shell_lines(name, commands) for name, commands in parts]
     lines.append(f'[ -z "$failed_parts" ] || {{ echo "{FAILED_PARTS_MARKER}$failed_parts"; exit $parts_exit; }}')
     return "\n".join(lines)
+
+
+def part_commands(command):
+    """(name, command) of each part of a joined check, or None when `command` is not one."""
+    parts = [(found["name"], found["command"]) for found in PART_COMMAND.finditer(command)]
+    if not parts:
+        return None
+
+    # A command that holds more than its parts is not a joined check.
+    rebuilt = join_parts([(name, [part_command]) for name, part_command in parts])
+    return parts if rebuilt == command else None
 
 
 def failed_part_names(log_lines):

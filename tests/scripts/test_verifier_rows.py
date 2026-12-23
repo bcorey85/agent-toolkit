@@ -656,7 +656,7 @@ class RecordVerbTest(RowsBase):
         code, printed = self.record(criteria=ticket, text=json.dumps(reply))
 
         self.assertEqual(code, 0)
-        self.assertEqual(json.loads(printed), {"criteria": "PASS", "gaps": 0, "deferred": 0})
+        self.assertEqual(json.loads(printed), {"criteria": "PASS", "gaps": 0, "deferred": 0, "unchecked": []})
 
     def test_record_turns_a_markdown_report_into_rows_and_a_state_result(self):
         self.task_dir()
@@ -664,7 +664,7 @@ class RecordVerbTest(RowsBase):
         code, printed = self.record()
 
         self.assertEqual(0, code)
-        self.assertEqual({"criteria": "NEEDS CHANGES", "gaps": 1, "deferred": 0}, json.loads(printed))
+        self.assertEqual({"criteria": "NEEDS CHANGES", "gaps": 1, "deferred": 0, "unchecked": []}, json.loads(printed))
         logged = row_files.local_rows(self.row_env)
         self.assertEqual(["review_run", "review_finding"], [row["_type"] for row in logged])
         self.assertEqual({"plan-verifier"}, {row["gate"] for row in logged})
@@ -688,7 +688,7 @@ class RecordVerbTest(RowsBase):
             code, printed = self.record(criteria="bcorey85/agent-evals#866", text=json.dumps(reply))
 
         self.assertEqual(0, code)
-        self.assertEqual({"criteria": "PASS", "gaps": 0, "deferred": 0}, json.loads(printed))
+        self.assertEqual({"criteria": "PASS", "gaps": 0, "deferred": 0, "unchecked": []}, json.loads(printed))
         self.assertFalse((self.repo / "docs/plans").exists())
         self.assertIsNone(verifier_rows.credit_problem(str(self.repo)))
 
@@ -728,9 +728,8 @@ class RealPlansTest(unittest.TestCase):
                 if criteria_path.is_file():
                     text = criteria_path.read_text()
                     entries, manual = plan_format.parse_criteria_file(text, str(criteria_path))
-                found = plan_format.labelled_ticket_criteria(
-                    self.ticket_path(task_dir).read_text(), str(task_dir), entries
-                )
+                plan_folder = plan_format.PlanFolder.for_run(self.ticket_path(task_dir), None)
+                found = plan_folder.labelled_criteria()
                 self.assertGreaterEqual(len(found), 1)
                 if criteria_path.is_file():
                     parsed = len(entries) + len(manual)
@@ -756,8 +755,10 @@ class RealPlansTest(unittest.TestCase):
             self.skipTest("no single-file plans on this machine")
         for plan_path in plans:
             with self.subTest(plan=plan_path):
+                plan_file = pathlib.Path(plan_path)
+                plan_folder = plan_format.PlanFolder.for_run(plan_file, plan_file, with_criteria=False)
                 with self.assertRaises(plan_format.PlanFormatError) as caught:
-                    plan_format.labelled_ticket_criteria(pathlib.Path(plan_path).read_text(), plan_path)
+                    plan_folder.labelled_criteria()
                 self.assertIn("Acceptance Stubs", str(caught.exception))
                 self.assertIn(f"{plan_path}:", str(caught.exception))
 

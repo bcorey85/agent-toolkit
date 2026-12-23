@@ -8,7 +8,9 @@ Runs the repo's resolved check (CLAUDE.local.md entry, CLAUDE.md `Quality check:
 skipped under `Full suite: CI` or the suites-on-GitHub setting), inside the shared systemd memory-capped slice when
 available. Prints `full check: <result>` (`passed`, `passed (check only; CI runs the full suite)`, `unverified`,
 `failed`, `setup fault`, or `not run (...)`), `summary:`, `tree:`, and `command:`, and writes the full-check receipt
-(lib/full_check_receipt.py). With `--targeted`, runs only changed-path commands and writes targeted evidence instead.
+(lib/full_check_receipt.py). A failed whole check is compared with `--base` and prints `pre-existing failure:` when
+every failed part fails the same way there; it still fails. With `--targeted`, runs only changed-path commands and
+writes targeted evidence instead.
 Exit 0, 1 on failure or setup fault, 2 on usage error. With `--targeted`: 0 when it passed or every failure is on the
 base, 1 on a failure or a tree that stays changed, 2 on a setup fault or usage error, 3 on no result (timed out,
 interrupted, a suite killed by a stop signal, or the wait for another targeted check ran out)."""
@@ -22,10 +24,12 @@ import signal
 import subprocess
 import sys
 import time
+from typing import NamedTuple
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(SCRIPT_DIR.parent / folder) for folder in (".", "review", "code", "lib", "telemetry")]
 
+import base_failure_run
 import check_output
 import check_parts
 import check_scan
@@ -42,7 +46,6 @@ import process_group
 import reviewed_tree
 import script_utils
 import suites_on_github
-import unittest_scope
 from check_output import (
     is_setup_fault,
     missing_path,
@@ -92,7 +95,6 @@ from full_check_base import (
 from full_check_base import (
     is_unverified as is_unverified,
 )
-from full_check_targeted import targeted_no_result, targeted_setup_failed  # noqa: F401
 from test_run_output import MAX_RUNNER_SUMMARIES, passed_test_count, runner_summaries
 from worktree_snapshot import CHANGE_KINDS, changes_since, take
 
@@ -273,19 +275,11 @@ def run(
         whole = resolved_check(repo, base)
         # A CI-gated or skipped run starts no command, so the started row names none.
         started_command = None if gate or skipped or setting_skipped else check_command
-        eligible = started_command == whole.command and not (in_ci or ci_run or left_out or source)
-        start = comparison_start(repo, log, started_command, eligible)
-        comparison_tree = start[1] if start else None
+        narrowed_or_remote = in_ci or ci_run or left_out or source
+        start = state_to_compare(repo, log, started_command, whole.command, narrowed_or_remote)
         run_id = full_check_receipt.write_started_row(
-            repo,
-            whole.command,
-            started_command,
-            left_out,
-            source=source or whole.source,
-            comparison_tree=comparison_tree,
+            repo, whole.command, started_command, left_out, source=source or whole.source
         )
-
-    signature = None
 
     def finish(result, tail, exit_code=0, satisfied=False, is_skipped=False, skipped_by=""):
         if run_id:
@@ -303,7 +297,6 @@ def run(
                 is_skipped,
                 skipped_by,
                 ci_gate=gate is not None,
-                failure_signature=signature,
                 base_failure=details.get("base_failure"),
             )
         return result, tail, details
@@ -356,7 +349,7 @@ def run(
         return finish(result, result_tail, 0, satisfied=satisfied)
 
     result, failure_lines = failed_run_result(repo, base or DEFAULT_DIFF_BASE, exit_code, output, tail)
-    signature = failure_evidence(repo, check_command, log, base, start, result, output, details, env)
+    compare_failed_check(repo, check_command, log, base, start, result, output, details, env, timeout)
     return finish(result, failure_lines, exit_code)
 
 
@@ -369,31 +362,109 @@ def unfinished_result(verdict, exit_code, targeted):
     return None
 
 
-def comparison_start(repo, log, command, eligible):
-    if not eligible or not command or not check_output.UNITTEST_COMMAND.fullmatch(command):
-        return None
-    log_path = pathlib.Path(log).resolve()
-    if log_path.suffix == ".py" and pathlib.Path(repo).resolve() in log_path.parents:
-        return None
+class FailedPart(NamedTuple):
+    """`name` is empty for a check that is not a joined one."""
+
+    name: str
+    command: str
+    output: str
+    exit_code: int
+
+
+def checkout_state(repo, log):
     return script_utils.head_commit(repo), full_check_receipt.current_tree(repo, log)
 
 
-def failure_evidence(repo, command, log, base, start, result, output, details, env):
-    """Only a complete local check on a stable checkout with known discovery scope can supply a comparison."""
-    if not start or not all(start) or result != "failed (exit 1)" or any(details[kind] for kind in CHANGE_KINDS):
+def failed_parts(command, output, exit_code):
+    """Each failed part of a joined check, or the whole check when it is not joined. None when the output's PART lines
+    do not name every part once, in order."""
+    parts = check_parts.part_commands(command)
+    if parts is None:
+        return [FailedPart("", command, output, exit_code)]
+
+    results = check_parts.part_results(output)
+    if [result.name for result in results] != [name for name, _part_command in parts]:
         return None
-    python_settings = {key for key in env if key.startswith("PYTHON") and env[key]}
-    if python_settings - {"PYTHONDONTWRITEBYTECODE", "PYTHONUNBUFFERED"}:
+
+    commands = dict(parts)
+    return [
+        FailedPart(result.name, commands[result.name], result.text, result.code) for result in results if result.code
+    ]
+
+
+def judged_runs(repo, parts, base, env, timeout):
+    """(the receipt's entry for each failed part, "") when all are excused, else (None, why one is not)."""
+    runs = []
+    for part in parts:
+        label = f"part `{part.name}`: " if part.name else ""
+        judgment = base_failure_run.judge_against_base(
+            repo, part.command, part.output, part.exit_code, base, timeout, env, run
+        )
+        if judgment is None:
+            return None, f"{label}no test runner can be read from the command, so its failure is never excused"
+        if not judgment.excused:
+            return None, f"{label}{judgment.note}"
+
+        entry = judgment.entry
+        # The entry's command is the one that ran on the base, which the stored row is keyed by.
+        runs.append(
+            {"command": entry["command"], "run_id": entry["base_run"], "exit": part.exit_code, "tests": entry["tests"]}
+        )
+    return runs, ""
+
+
+def state_to_compare(repo, log, command, whole_command, narrowed_or_remote):
+    """checkout_state before a check that can be compared with the base (the whole resolved command, run here), else
+    None."""
+    if not command or command != whole_command or narrowed_or_remote:
         return None
-    signature = check_output.failure_signature(repo, command, output)
-    if not signature or start != (script_utils.head_commit(repo), full_check_receipt.current_tree(repo, log)):
-        return None
-    if unittest_scope.dependencies(repo) is None:
-        return None
-    match = full_check_receipt.matching_base_run(repo, base, command, signature)
-    if match:
-        details["base_failure"] = match
-    return signature
+    return checkout_state(repo, log)
+
+
+def comparison_base(repo, log, base, start, details):
+    """(the base commit to compare a failed check with, "") or (None, why nothing is compared)."""
+    if not base:
+        return None, "no --base was given"
+    if any(details[kind] for kind in CHANGE_KINDS):
+        return None, "the check changed files"
+    if not all(start) or start != checkout_state(repo, log):
+        return None, "HEAD or the work tree changed during the check"
+    sha = full_check_receipt.comparison_ancestor(repo, base)
+    if not sha:
+        return None, f"`{base}` is not an ancestor of HEAD"
+    return sha, ""
+
+
+def compare_failed_check(repo, command, log, base, start, result, output, details, env, timeout):
+    """Set details["base_failure"] when every failed part of the whole check fails the same way on the base commit, else
+    say why in details["base_notes"]. `start` is state_to_compare from before the check."""
+    if not start or result != "failed (exit 1)":
+        return
+    notes = details["base_notes"] = []
+    sha, refusal = comparison_base(repo, log, base, start, details)
+    if refusal:
+        notes.append(f"nothing was compared with the base: {refusal}")
+        return
+    parts = failed_parts(command, output, details["exit_code"])
+    if parts is None:
+        notes.append("nothing was compared with the base: the failed parts of the check cannot be told apart")
+        return
+
+    try:
+        runs, reason = judged_runs(repo, parts, sha, env, timeout)
+    except base_failure_run.BaseRunNoResultError as error:
+        runs, reason = None, str(error)
+    except (ValueError, OSError) as error:
+        runs, reason = None, f"the base evidence cannot be read: {error}"
+    if reason:
+        notes.append(reason)
+        return
+    if start != checkout_state(repo, log):
+        notes.append("nothing is excused: HEAD or the work tree changed during the comparison")
+        return
+
+    details["base_failure"] = {"commit": sha, "runs": runs}
+    details["base_failure_tests"] = [test for entry in runs for test in entry["tests"]]
 
 
 def changed_files_lint_output(repo, base):

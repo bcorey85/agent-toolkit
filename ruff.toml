@@ -28,6 +28,7 @@ max-complexity = 10
 [lint.per-file-ignores]
 # These files put the scripts folder on sys.path first, so the sibling-module imports that follow cannot sit at the top.
 "claude/.claude/skills/adr/scripts/adr_flow.py" = ["E402"]
+"claude/.claude/skills/adr/scripts/task_dir_delete.py" = ["E402"]
 "claude/.claude/skills/refactor/scripts/refactor_flow.py" = ["E402"]
 # Every script in a toolkit folder starts with a sys.path line that adds its own folder and lib/, so the sibling
 # imports that follow cannot sit at the top.
@@ -59,6 +60,7 @@ max-complexity = 10
 "claude/.claude/scripts/lib/plan_criteria.py" = ["RUF001"]
 "claude/.claude/scripts/lib/plan_format.py" = ["RUF001"]
 "claude/.claude/scripts/lib/plan_sections.py" = ["RUF001"]
+"tests/scripts/adr_flow_test_support.py" = ["RUF001"]
 "tests/scripts/test_adr_flow.py" = ["RUF001"]
 # test_plan_format.py has two ignores, each with its own reason:
 #   E402: the script folder comes from PLAN_FORMAT_SCRIPT, so plan_format can only be imported after sys.path is set.

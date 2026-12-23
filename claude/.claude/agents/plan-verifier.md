@@ -46,6 +46,9 @@ Verdict **every** item in scope:
 - **`partial`** — the change exists but does not cover what the AC states. Say what is
   missing.
 - **`missing`** — no diff evidence. Say where you looked.
+- **`needs-manual`** — only a person or CI can check it. `evidence` says who checks it, why you could not, and what
+  you did check. When the change, its test or a command you can run is absent or fails, use `missing`, `partial` or
+  `failed-check` instead: a check that is hard or slow is still yours.
 
 **Skip plan items under `What We're NOT Doing`** — never a ticket AC.
 
@@ -83,13 +86,15 @@ code says nothing at branch end: read only the lines.
 
 
 Always add `--scoped-only` to that call. A `CHECK` line `CLOSE_RUN_<VERDICT>` cites the close run; never run that
-command yourself. An Agent-run test has no such line and is yours to run. `PASSED`, `FAILED_AS_ON_THE_BASE` and `SETTLED_BY_RERUN` pass.
+command yourself. An Agent-run test has no such line and is yours to run. A `CLOSE_RUN_` line is a failed check only when a `FLAG` line is under it.
 `ANSWERED_BY_A_PERSON` is cited as answered, never as passed. `NO_RESULT` means the close run comes after you: not a
-failed check, and an AC it covers is verdicted from the diff and the test's source. Any other verdict is a failed check. Do not run any
+failed check, and an AC it covers is verdicted from the diff and the test's source. Do not run any
 whole-suite Agent-run or Manual Verification command yourself; cite the close run or the `close check:` when it covers
 that command, or say that the close run comes after you.
-An item tagged N/A, none, CI-verified or human-only is not a check. Run each Agent-run item yourself, as its text says,
-and record pass or fail with its `rc=` and output. Any other listed command with no `CHECK` line is a failed check, and
+An item tagged N/A or none is not a check. One tagged CI-verified or human-only is not run and gets a `needs-manual`
+row. Run each Agent-run item yourself, as its text says,
+and record pass or fail with its `rc=` and output; one the dispatch's run rules forbid gets a `needs-manual` row that
+quotes the rule. Any other listed command with no `CHECK` line is a failed check, and
 so is any other output of the script, such as a format error or a traceback. Never batch the script's commands by hand,
 and never call one passed without its `CHECK` line. Do not fix anything that fails.
 

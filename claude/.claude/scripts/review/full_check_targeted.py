@@ -15,17 +15,15 @@ sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder
 
 import base_failure_run
 import bash_ast
-import check_output
 import check_scope
-import coder_gate_commands
 import command_runs
 import command_targets
+import comparison_guards
 import expected_red
 import file_lock
 import format_files
 import full_check_receipt
 import gate_env
-import launched_command
 import pre_commit_format
 import process_group
 import script_utils
@@ -49,10 +47,6 @@ from full_check_base import (
 TARGETED_LOCK_GIT_PATH = "full-check/targeted.lock"
 # What a lint or type step that passed prints in a repo that runs no suite in CI.
 NO_CI_CHECK_PASSED = "passed (check only)"
-
-
-class BaseRunNoResultError(Exception):
-    """A base run the check's verdict needs timed out or was killed, so the check has no result."""
 
 
 def targeted_phase_steps(repo, commands, plan, phase):
@@ -82,69 +76,6 @@ def targeted_exit(result):
     return 1
 
 
-def targeted_setup_failed(check):
-    return check["exit_code"] == 2 and _runs_targeted_check(check["cmd"])
-
-
-def targeted_no_result(check):
-    """Whether a targeted check ended with neither a pass nor a failure."""
-    exit_code = check["exit_code"]
-    no_result = exit_code == NO_RESULT_EXIT or process_group.is_stop_exit(exit_code)
-    return no_result and _runs_targeted_check(check["cmd"])
-
-
-def _runs_targeted_check(command):
-    parsed = bash_ast.read_command(command)
-    if not parsed.readable:
-        return False
-    return any(
-        pathlib.Path(word).name == "full_check.py" and "--targeted" in words
-        for statement in parsed.statements
-        for words in (launched_command.command_after_wrappers(list(statement.all_words)),)
-        for word in words[:2]
-    )
-
-
-class BaseJudgment(NamedTuple):
-    excused: bool
-    base_failure: dict | None
-    entry: dict | None
-    note: str
-
-
-def judge_against_base(repo, command, step_output, base, timeout, env, run_fn):
-    """None when the failing step cannot be compared with the base (not a command whose only step is a unittest-format
-    step, since the other steps' results are not compared, or a report that does not split into blocks). Else
-    whether every failing block also fails the same way on the base commit. A store that cannot be read raises
-    ValueError or OSError."""
-    if not check_scope.runs_only_unittest_format_step(command):
-        return None
-
-    head_blocks = check_output.failure_blocks(repo, step_output, base_failure_run.env_dirs(repo, command))
-    if not head_blocks:
-        return None
-
-    found = base_failure_run.base_blocks(repo, base, command, env, timeout, run_fn)
-    if found.unfinished == NOT_RUN_INTERRUPTED:
-        raise BaseRunNoResultError(found.reason)
-    if found.row is None:
-        return BaseJudgment(False, None, None, f"targeted check: {found.reason}")
-
-    row = found.row
-    if row["blocks"] is None:
-        note = "targeted check: the base run of this command had no failure blocks to compare"
-        return BaseJudgment(False, None, None, note)
-
-    unmatched = sorted(key for key, value in head_blocks.items() if row["blocks"].get(key) != value)
-    if unmatched:
-        note = "targeted check: not failing the same way on the base commit: " + "; ".join(unmatched)
-        return BaseJudgment(False, None, None, note)
-
-    base_failure = {"commit": base, "run_id": row["run_id"]}
-    entry = {"command": command, "base": base, "base_run": row["run_id"], "tests": sorted(head_blocks)}
-    return BaseJudgment(True, base_failure, entry, "")
-
-
 class ArtifactJudgment(NamedTuple):
     excused: bool
     entry: dict | None
@@ -154,9 +85,14 @@ class ArtifactJudgment(NamedTuple):
 def _judge_changes(repo, command, changes, base, timeout, env, run_fn):
     """Whether the same command on the base commit leaves every changed file the same way (deleted, or with the same
     content) and also creates every created one. A store that cannot be read raises ValueError or OSError."""
-    found = base_failure_run.base_blocks(repo, base, command, env, timeout, run_fn)
+    problem = comparison_guards.comparison_problem(repo, base, command, env)
+    if problem:
+        return ArtifactJudgment(False, None, f"targeted check: {problem}")
+
+    why = "it changed files here"
+    found = base_failure_run.base_blocks(repo, base, command, env, timeout, run_fn, why=why, with_report=False)
     if found.unfinished:
-        raise BaseRunNoResultError(found.reason)
+        raise base_failure_run.BaseRunNoResultError(found.reason)
     if found.row is None:
         return ArtifactJudgment(False, None, f"targeted check: {found.reason}")
 
@@ -396,7 +332,9 @@ def _reuse_step(context, step, state, remaining):
     status = targeted_exit(result)
     judgment = None
     if status == 1:
-        judgment = judge_against_base(repo, step.command, found.run.output, base, context.timeout, env, context.run_fn)
+        judgment = base_failure_run.judge_against_base(
+            repo, step.command, found.run.output, details["exit_code"], base, context.timeout, env, context.run_fn
+        )
     excused = bool(judgment and judgment.excused)
     if status and not excused:
         return None
@@ -411,11 +349,16 @@ def _reuse_step(context, step, state, remaining):
 
     context.reused.append(_reuse_entry(step.command, row))
     if excused:
-        details["base_failure"] = judgment.base_failure
-        context.base_failures.append(judgment.entry)
+        _keep_excused(context, details, judgment)
     _append_step_log(context, step.command)
     _report_step(repo, result, details, context.left_out, step.command, judgment)
     return StepOutcome(None, result)
+
+
+def _keep_excused(context, details, judgment):
+    details["base_failure"] = {"commit": judgment.entry["base"]}
+    details["base_failure_tests"] = judgment.entry["tests"]
+    context.base_failures.append(judgment.entry)
 
 
 def _judge_step(context, step, result, tail, details, changes, dirty_files):
@@ -426,8 +369,15 @@ def _judge_step(context, step, result, tail, details, changes, dirty_files):
     if status == 1 and not step.check_only:
         step_output = pathlib.Path(context.scratch_path).read_text(errors="replace")
         try:
-            judgment = judge_against_base(
-                repo, command, step_output, context.base, context.timeout, context.env, context.run_fn
+            judgment = base_failure_run.judge_against_base(
+                repo,
+                command,
+                step_output,
+                details["exit_code"],
+                context.base,
+                context.timeout,
+                context.env,
+                context.run_fn,
             )
         except (ValueError, OSError) as error:
             print_result(result, details, left_out, command=command, label="targeted check")
@@ -435,8 +385,7 @@ def _judge_step(context, step, result, tail, details, changes, dirty_files):
             return 2
     excused = bool(judgment and judgment.excused)
     if excused:
-        details["base_failure"] = judgment.base_failure
-        context.base_failures.append(judgment.entry)
+        _keep_excused(context, details, judgment)
     _report_step(repo, result, details, left_out, command, judgment)
     if status and not excused:
         print(tail)
@@ -494,7 +443,7 @@ def _check_started_step(context, step, backup_dir, remaining):
     before = worktree_snapshot.take(context.repo)
     try:
         outcome = _check_step(context, step, backup_dir, remaining)
-    except BaseRunNoResultError as error:
+    except base_failure_run.BaseRunNoResultError as error:
         print(f"targeted check: {error}")
         outcome = StepOutcome(NO_RESULT_EXIT, "")
     except process_group.StopRequested:
@@ -540,7 +489,7 @@ def _report_step(repo, result, details, left_out, command, judgment):
     shown = _shown_result(repo, result)
     print_result(shown, details, left_out, command=command, label="targeted check")
     if judgment and not judgment.excused:
-        print(judgment.note)
+        print(f"targeted check: {judgment.note}")
 
 
 def _run_pre_commit_fallback(repo, changed_paths, left_out, output):
@@ -559,8 +508,8 @@ def _run_pre_commit_fallback(repo, changed_paths, left_out, output):
 
 def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn, untested_code=()):
     """Check the deadline before each step and give executable steps the remaining time. Base comparisons and
-    fallback lint use separate timeouts. Keep one log and judge commands separately, excusing a unittest-format
-    failure only if every failure block also fails the same way on the base commit. A passed or excused command whose
+    fallback lint use separate timeouts. Keep one log and judge commands separately, excusing a test failure only if
+    every failed test also fails the same way on the base commit. A passed or excused command whose
     file changes the same command also makes on the base commit has them put back and recorded. A step with no result
     ends the check with NO_RESULT_EXIT and no completion row."""
     deadline = time.monotonic() + args.timeout
@@ -636,24 +585,9 @@ def _drop_deleted_targets(repo, base, commands):
         return commands
     filtered = []
     for command in commands:
-        parsed = bash_ast.read_command(command)
-        statement = command_targets.runner_statement(parsed) if parsed.readable else None
-        if statement is None:
-            filtered.append(command)
-            continue
-        cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
-        words = list(statement.all_words)
-        kept, changed_stmt, drop = command_targets.strip_deleted_from_statement(repo, cwd, words, deleted)
-        if drop:
-            continue
-        if not changed_stmt:
-            filtered.append(command)
-            continue
-        rebuilt = shlex.join(kept)
-        if statement is not parsed.statements[0]:
-            cd_step = shlex.join(parsed.statements[0].all_words)
-            rebuilt = f"{cd_step} {statement.operator} {rebuilt}"
-        filtered.append(rebuilt)
+        kept = command_targets.without_files(command, repo, deleted)
+        if kept is not None:
+            filtered.append(kept)
     return filtered
 
 

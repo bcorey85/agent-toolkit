@@ -1,19 +1,20 @@
 """The resume record of a /code run and the check that a resume which changed source got a review.
 
 phase_start.py --resume writes <run folder>/resume.json: {"repo", "head", "tree", "at", "denied"}, plus `work_tree` (the
-full work-tree fingerprint), `notes_length` (the run-notes.txt length now) and `feedback_digest` (the digest of the
-feedback this resume got). The code-fork's Write of stop.md asks resume_block_reason first
-(gates/fork_write_scope.py): a resume whose tree moved with no review loop started in the run is blocked once; then a
-stop that repeats the previous stop's `To go on:` line with nothing changed is blocked once (`repeat_denied`) until it
-names a `Repeat stop:` step. A later phase_start.py --resume asks repeat_stop_unchanged before it moves stop.md aside.
+full work-tree fingerprint), `plan` and `plan_digest` (the phase's plan file and its content digest), `notes_length`
+(the run-notes.txt length now) and `feedback_digest` (the digest of the feedback this resume got). The code-fork's Write
+of stop.md asks resume_block_reason first (gates/fork_write_scope.py): a resume whose tree moved with no review loop
+started in the run is blocked once; then a stop that repeats the previous stop's `To go on:` line with nothing changed
+is blocked once (`repeat_denied`) until it names a `Repeat stop:` step. A later phase_start.py --resume asks
+repeat_stop_unchanged before it moves stop.md aside.
 
-A missing resume.json means the run is not a resume, so the check passes (fail-open). So does a run folder that holds
-a loop-dir file, whatever resume.json holds, or a review state file newer than the record (its `at`, or for a record
-that cannot be read, the file's own time). An unreadable resume.json or a failed fingerprint raises; the gate that
-calls this blocks the Write, naming the review to run (fail-closed), on every try until the review loop writes its
-state. A
-failed git call in the path list gives a wrong list (changed paths missing, or declared notes paths left in), not a
-raise.
+A missing resume.json means the run is not a resume, so the check passes (fail-open). So does a run folder that holds a
+loop-dir file, whatever resume.json holds, or a review state file newer than the record (its `at`, or for a record that
+cannot be read, the file's own time). So does a targeted check of the run's ordinary phase (phase.json; never a closing
+phase) that finished after the record and covers the tree as it stands. An unreadable resume.json or a failed
+fingerprint raises; the gate that calls this blocks the Write, naming the review to run (fail-closed), on every try
+until the review loop writes its state. A failed git call in the path list gives a wrong list (changed paths missing, or
+declared notes paths left in), not a raise.
 """
 
 import hashlib
@@ -25,7 +26,10 @@ import time
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / folder) for folder in ("lib", "code")]
 
+import code_run_folder
+import full_check_receipt
 import notes_paths
+import plan_format
 import reviewed_tree
 import script_utils
 import stop_file_names
@@ -43,10 +47,9 @@ REPEAT_RECORD_KEYS = ("work_tree", "notes_length", "feedback_digest")
 SHOWN_PATHS = 5
 REPEAT_BLOCK_TEXT = (
     "[fork-write-scope] this stop repeats the last stop's `To go on:` line, and nothing changed since "
-    "phase_start.py --resume (same HEAD, same work tree). Write it again with a `Repeat stop: <the one step that "
-    "clears it>` line above `To go on:`."
+    "phase_start.py --resume (same HEAD, same work tree, same plan file). Write it again with a `Repeat stop: "
+    "<the one step that clears it>` line above `To go on:`."
 )
-REVIEW_STATE_FILES = ("review-loop.md", "close-review-loop.md")
 UNREADABLE_RESUME_TEXT = (
     "[fork-write-scope] the resume record {resume_file} cannot be checked ({error}), so stop.md "
     "cannot be written. Run step 4's review loop (~/.claude/skills/_shared/review-loop.md, "
@@ -65,9 +68,10 @@ def write_resume(run_folder, record):
     script_utils.write_text_atomically(pathlib.Path(run_folder) / RESUME_FILE, json.dumps(record, indent=2) + "\n")
 
 
-def record_resume(run_folder, repo, note=""):
+def record_resume(run_folder, repo, note="", plan=None):
     """Write the resume record: the repo's HEAD and its reviewed tree against that HEAD, now. `note` is the feedback
-    this resume got, already saved in run-notes.txt. Raises when the repo has no HEAD or cannot be fingerprinted."""
+    this resume got, already saved in run-notes.txt; `plan` is the plan file of its phase. Raises when the repo has no
+    HEAD or cannot be fingerprinted."""
     head = script_utils.head_commit(repo)
     if head is None:
         raise script_utils.GitCallError(f"resume_review_gate: {repo} has no HEAD commit, so the resume has no base")
@@ -94,6 +98,8 @@ def record_resume(run_folder, repo, note=""):
         "at": time.time(),
         "denied": False,
         "work_tree": work_tree,
+        "plan": plan,
+        "plan_digest": full_check_receipt.plan_digest(plan),
         "notes_length": len(notes),
         "feedback_digest": feedback_digest(note_line(note)),
     }
@@ -146,16 +152,46 @@ def changed_source_paths(repo, head):
 
 def review_state_since(run_folder, since):
     """Whether a review loop wrote its state file in the run folder at or after `since` (epoch seconds)."""
-    for name in REVIEW_STATE_FILES:
+    for name in stop_file_names.REVIEW_STATE_FILES:
         state_file = run_folder / name
         if state_file.is_file() and state_file.stat().st_mtime >= since:
             return True
     return False
 
 
+def is_ordinary_phase(plan, phase):
+    """Whether the plan lists phase `phase` once and it is no closing phase. A plan that cannot be read gives False."""
+    try:
+        plan_lines = pathlib.Path(plan).read_text().splitlines()
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"[fork-write-scope] the phase check does not count, plan {plan} not read: {error}", file=sys.stderr)
+        return False
+    entries = plan_format.parse_plan_with_closing_phases(plan_lines)["entries"]
+    closing_skills = [entry["closing"] for entry in entries if entry["number"] == phase]
+    return closing_skills == [None]
+
+
+def phase_check_covers_tree(repo, since):
+    """Whether the latest targeted check of the run's ordinary phase, from `since` on, covers the tree as it stands.
+    In phase scope that check is the whole review: the loop sends no reviewer."""
+    binding = code_run_folder.phase_binding(repo)
+    plan, phase, base = binding.get("plan"), binding.get("phase"), binding.get("base")
+    if not plan or not phase or not base:
+        return False
+    if not is_ordinary_phase(plan, phase):
+        return False
+    row = full_check_receipt.latest_phase_attempt(repo, plan, phase, base, since)
+    if row is None:
+        return False
+    return full_check_receipt.targeted_row_covers_tree(repo, row)
+
+
 def unchanged_since_resume(record, repo):
-    """Whether the repo's head commit and work tree are the ones the resume record holds."""
+    """Whether the repo's head commit, work tree and plan file are the ones the resume record holds. The plan is read
+    on its own because a git-ignored plan is in no work-tree fingerprint."""
     if script_utils.head_commit(repo) != record["head"]:
+        return False
+    if full_check_receipt.plan_digest(record.get("plan")) != record.get("plan_digest"):
         return False
     return reviewed_tree.work_tree_fingerprint(repo) == record["work_tree"]
 
@@ -270,6 +306,8 @@ def review_block_reason(stop_path):
             f"resume_review_gate: could not fingerprint the tree of {record['repo']} against {record['head']}"
         )
     if fingerprint[1] == record["tree"]:
+        return None
+    if phase_check_covers_tree(record["repo"], record["at"]):
         return None
 
     write_resume(run_folder, {**record, "denied": True})

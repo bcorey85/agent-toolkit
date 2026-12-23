@@ -130,6 +130,11 @@ def repo_name_from_url(url):
     return re.split(r"[/:]", url.rstrip("/"))[-1].removesuffix(".git")
 
 
+def slugify(text):
+    """`text` lower-cased, each run of characters other than a-z and 0-9 one hyphen, no hyphen at either end."""
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
 def fenced_line_indexes(lines):
     """Indexes of the lines inside a fenced code block, the fence lines themselves included. A fence is closed by
     the same character, at least as long as the opener. A fence that is never closed runs to the last line."""
