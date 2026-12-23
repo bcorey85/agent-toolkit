@@ -7,7 +7,7 @@ generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-23T15:27:32-06:0
 seq: 7
 origin: "user"
 kind: "user-rule"
-components: ["agent/smell-reviewer"]
+components: ["agent/smell-reviewer", "skill/peer-review"]
 evidence: ["user rule"]
 watches: []
 asked: "2026-12-23: the user ruled that code proven unused is a must-fix, that the reviewer must show that nothing uses it, and that older unused code the branch did not touch never blocks"
@@ -20,6 +20,7 @@ queue: "1028"
 - Any other dead weight the diff adds or makes redundant stays smell:S3 at should-fix.
 - The tag line lets smell:M3 carry `[blocker]`, and the report template has a line for it.
 - `claude/.claude/agents/smell-reviewer.md` is rebuilt from the pack.
+- `claude/.claude/skills/peer-review/comment-bar.md`: a finding its pack rule grades must-fix is kept, with its proof. Before, none of the bar's questions fitted unused code, so `/peer-review` could drop it.
 
 ## Evidence
 
@@ -37,7 +38,7 @@ Rule meter SM06, scorer seal e54e6cd3, one InvenTree diff with four planted unus
 
 No review raised a control. The text before the correction also lost a correct smell:S3 finding in 3 of 3 reviews, a call the diff made redundant. The shipped text brought it back in 2 of 2.
 
-Limits: one diff and few runs. The runs measure the level, not detection.
+Limits: one diff and few runs. The runs measure the level, not detection. The comment bar line was not metered. The pack's older Evidence line still asks for a reference count for every dead-code claim, while smell:M3 also accepts a contract line, and smell:S3 a cited line for a redundant statement; the text ships as tested.
 
 ## Watch
 
