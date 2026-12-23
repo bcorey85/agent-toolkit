@@ -152,13 +152,29 @@ class EscapeWriter:
         self.seen = set()
         self.review_rows = credited_review.ReviewRows(root)
         self.miss_reasons = miss_reason.MissReasons(root, self.review_rows)
-        self.branch_cache = None
-        self.seed_tried = False
-        self.seed_commit = None
 
     @functools.cached_property
     def credit_lookup(self):
         return credited_review.CreditLookup(self.root, self.review_rows)
+
+    @functools.cached_property
+    def checkout_branch(self):
+        """The current checkout's branch, or "" when it cannot be resolved."""
+        try:
+            return branch_identity.branch_of(self.root)
+        except branch_identity.BranchUnresolvedError as error:
+            print(f"log_escape: branch: {error}", file=sys.stderr)
+            return ""
+
+    @functools.cached_property
+    def seed_commit(self):
+        """A snapshot of the work tree as it stands, or None when it cannot be taken."""
+        stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        try:
+            return worktree_snapshot.save_snapshot(self.root, SNAPSHOT_REF_PREFIX + stamp)
+        except (worktree_snapshot.WorkTreeTreeError, script_utils.GitCallError, OSError) as error:
+            print(f"log_escape: line_commit: {error}", file=sys.stderr)
+            return None
 
     def load_live_escapes(self):
         try:
@@ -181,18 +197,11 @@ class EscapeWriter:
             failed.append("branch")
             return None
 
-        if self.branch_cache is None:
-            try:
-                self.branch_cache = branch_identity.branch_of(self.root)
-            except branch_identity.BranchUnresolvedError as error:
-                print(f"log_escape: branch: {error}", file=sys.stderr)
-                self.branch_cache = ""
-
-        if not self.branch_cache:
+        if not self.checkout_branch:
             failed.append("branch")
             return None
 
-        return self.branch_cache
+        return self.checkout_branch
 
     def line_commit_for(self, item, failed):
         stamped = item.get("line_commit") or self.findings.line_commit
@@ -204,21 +213,9 @@ class EscapeWriter:
             failed.append("line_commit")
             return None
 
-        if not self.seed_tried:
-            self.seed_tried = True
-            self.seed_commit = self.take_seed()
-
         if not self.seed_commit:
             failed.append("line_commit")
         return self.seed_commit
-
-    def take_seed(self):
-        stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        try:
-            return worktree_snapshot.save_snapshot(self.root, SNAPSHOT_REF_PREFIX + stamp)
-        except (worktree_snapshot.WorkTreeTreeError, script_utils.GitCallError, OSError) as error:
-            print(f"log_escape: line_commit: {error}", file=sys.stderr)
-            return None
 
     def find_credit(self, item, stage, branch, line_commit, failed):
         if branch is None:

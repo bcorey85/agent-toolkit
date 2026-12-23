@@ -1,18 +1,12 @@
 #!/usr/bin/env python3
-"""open_child_gate.py — PreToolUse on SubagentHandback: a goal-blind-researcher or a code-fork hands back only after
-the background agents it dispatched have reported or ended.
+"""open_child_gate.py — PreToolUse on SubagentHandback: a code-fork hands back only after the background agents it
+dispatched have reported or ended.
 
-goal-blind-researcher: blocks a hand-back while the researcher's own transcript holds a background dispatch with no
-task notification whose agent has not ended on an API error (the count
-`loop_transcript.LoopTranscript.open_dispatch_and_shell_count` keeps), and tells it to wait for the notice, Glob for
-the file the child writes, then hand back, and to hand back a failure when the child failed. The block is once per
-agent.
-
-code-fork: blocks a hand-back while a background dispatch has not reported back and its agent's own transcript does
-not show it finished or dead (`loop_transcript.agent_finished`: its meta file says finished or it delivered a
-hand-back, the finish test code_wait.py also applies), and tells the fork to stay active and wait with code_wait.py.
-A Skill call whose result says `status: "forked"` and `background: true` starts such a child too, named by the
-`agentId` of that result. The block is once per child agent.
+Blocks a hand-back while a background dispatch has not reported back and its agent's own transcript does not show it
+finished or dead (`loop_transcript.agent_finished`: its meta file says finished or it delivered a hand-back, the
+finish test code_wait.py also applies), and tells the fork to stay active and wait with code_wait.py. A Skill call
+whose result says `status: "forked"` and `background: true` starts such a child too, named by the `agentId` of that
+result. The block is once per child agent.
 
 Each block is kept in the handback store, so a child that never reports cannot trap its caller: a later hand-back
 passes. Every other agent type passes, and so does a hand-back with no open child.
@@ -34,14 +28,8 @@ import loop_transcript
 import script_utils
 from agent_names import FORK_AGENT_TYPE
 
-RESEARCHER = "goal-blind-researcher"
 BLOCKED_KIND = "open_child_denied"
 
-RESEARCHER_BLOCK_REASON = (
-    "A background agent you dispatched has not reported back ({count} open). Do not hand back yet: wait for its "
-    "completion notice, then Glob for the file it writes and hand back the path. If the child failed, hand back a "
-    "failure that says so; never hand back a caveat on a path that may be partial."
-)
 CODE_FORK_BLOCK_REASON = (
     "A child run you started is still running ({children}). Do not hand back and do not end your turn: you stay "
     "active. For each child named by an agent id, run `python3 ~/.claude/scripts/code/code_wait.py agent <agentId>` "
@@ -50,21 +38,6 @@ CODE_FORK_BLOCK_REASON = (
     "is step 4's hand-back gate (`coder_gate.py finish`), then the review loop. After the wait, write your stop file "
     "again before you hand back: a waited-on /review findings= run writes a newer stop file of its own."
 )
-
-
-def researcher_block_reason_once(hook, transcript):
-    open_children = transcript.open_dispatch_and_shell_count()
-    if not open_children:
-        return None
-
-    # Once per agent: a child that never sends a notice must not trap the hand-back. Without a session id the block
-    # cannot be remembered, so the call passes.
-    session_id, agent_id = hook.get("session_id"), hook.get("agent_id") or "unknown"
-    if not session_id or handback_store.was_recorded(session_id, agent_id, BLOCKED_KIND):
-        return None
-
-    handback_store.record(session_id, BLOCKED_KIND, agent_id=agent_id, open_children=open_children)
-    return RESEARCHER_BLOCK_REASON.format(count=open_children)
 
 
 def live_children(transcript):
@@ -107,16 +80,12 @@ def code_fork_block_reason_once(hook, transcript):
     return CODE_FORK_BLOCK_REASON.format(children=", ".join(children))
 
 
-GATED_AGENTS = {RESEARCHER: researcher_block_reason_once, FORK_AGENT_TYPE: code_fork_block_reason_once}
-
-
 def block_reason_once(hook):
-    """The block reason when the hook is a gated agent's hand-back with a child still open, else None."""
-    block_reason = GATED_AGENTS.get(hook.get("agent_type"))
-    if block_reason is None:
+    """The block reason when the hook is a code-fork's hand-back with a child still open, else None."""
+    if hook.get("agent_type") != FORK_AGENT_TYPE:
         return None
     transcript = loop_transcript.LoopTranscript(script_utils.agent_transcript_path(hook))
-    return block_reason(hook, transcript)
+    return code_fork_block_reason_once(hook, transcript)
 
 
 def main():
