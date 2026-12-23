@@ -2,7 +2,7 @@
 type: "Change"
 change_type: "changed"
 title: "Ten rules found twice by /reflect have one home each"
-description: "Ten rules that lanes merged since v1.15.0 stated or coded more than once now have one home; no behavior changes."
+description: "Ten rules that lanes merged since v1.15.0 stated or coded more than once now have one home; one behavior changes, the stop file that a review-run resume reads."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-23T08:54:15-06:00"}
 seq: 5
 origin: "session-report"
@@ -27,6 +27,7 @@ queue: ["1013"]
 - `task_dir_delete.py` checks committed and unchanged through one function, and its own command runner is gone: it and `adr_flow.py` use the shared runners.
 - `failure_classes.add_class` returns an `ApprovedClass` with `is_new`.
 - `gates/git_discipline_gate.py` points to `lib/land_lane_calls.py` for the accepted landing forms.
+- `tests/scripts/adr_flow_test_support.py` copies `script_utils.py` once. The Owners list in `claude/.claude/scripts/CLAUDE.md` names the new owners.
 
 ## Evidence
 
@@ -34,7 +35,7 @@ queue: ["1013"]
 
 ## Result
 
-Exit codes, refusals and JSON stay the same. The proof shows that the skills still reach the moved rule.
+Exit codes, refusals and JSON stay the same. One behavior changes: a review-run resume of a run with `close_check=true` saved in its state reads `close-review-stop.md`. Before, it read `review-stop.md` unless `state=` named `close-review-loop.md`. The proof shows that the skills still reach the moved rule.
 
 ## Watch
 
