@@ -2,7 +2,7 @@
 type: "Change"
 change_type: "fixed"
 title: "The cancel text no longer says fork_children.py stops a review loop"
-description: "The /code description, the run-notes line and three files that said coder packet now match what runs: fork_children.py only lists agents, and the coder prompt is built from prose."
+description: "The /code description, the run-notes line and three files that said coder packet now match what runs: fork_children.py lists a code-fork's live agents and its PreToolUse hook still blocks a TaskStop once while one runs, and the coder prompt is built from prose."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-22T17:30:02-06:00"}
 seq: 9
 origin: "user"
