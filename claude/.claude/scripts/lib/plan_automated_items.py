@@ -12,7 +12,6 @@ AUTOMATED_HEADING_LINE = re.compile(r"^#{1,6}\s+Automated Verification\b")
 # A top-level list item of any marker: "- x", "* x", "+ x", "1. x", "1) x".
 TOP_LEVEL_LIST_ITEM = re.compile(r"^(?:[-*+]|\d+[.)])\s")
 AUTOMATED_ITEM_BOX = re.compile(r"^- \[[ x]\]\s*")
-GATE_ENV_HINT = "(Put these variables before every test, check or build command you run.)"
 
 # An Automated Verification item that says there is nothing to run: "- [ ] N/A — docs only", "- [ ] none".
 # A bold label may come first when the word after it is N/A: "- [ ] **Test-verified**: N/A on the machines."
@@ -255,10 +254,3 @@ def verification_commands(plan_text, repo_dir, *, for_env=False):
 def gate_env(plan_text, repo_dir=None):
     """The first literal leading `NAME=value` per name from selected commands in file order."""
     return script_utils.leading_env_assignments(verification_commands(plan_text, repo_dir, for_env=True))
-
-
-def gate_env_text(gate_env_assignments):
-    """The two lines that tell an agent which variables to put before its gate commands, or "" when there are none."""
-    if not gate_env_assignments:
-        return ""
-    return f"gate-env: {' '.join(gate_env_assignments)}\n{GATE_ENV_HINT}"

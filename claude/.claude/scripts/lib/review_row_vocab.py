@@ -1,4 +1,4 @@
-"""review_row_vocab.py: the allowed values of a review finding's level, rule_id and class, the lanes and scopes a
+"""review_row_vocab.py: the allowed values of a review finding's level, rule_id and class, the scopes a
 review loop takes, and the result words of its rows. Imports only review_scope_names, the owner of the scope words.
 Owner of the review-row vocabulary. Import it; never list these values again.
 
@@ -82,14 +82,10 @@ def defined_rule_level(rule_id):
     return RULE_LEVELS[match[2][0]]
 
 
-LANES = ("eng-spec", "code", "verify", "stage", "test-audit", "none")
-
 SCOPES = (SCOPE_PHASE, SCOPE_BRANCH_EXIT, SCOPE_ADDENDUM, SCOPE_STANDALONE)
 
 RESULT_NEEDS_CHANGES = "NEEDS CHANGES"
-RESULT_PASS_WITH_WARNINGS = "PASS WITH WARNINGS"
 RESULT_PASS = "PASS"
-RESULT_NOT_DISPATCHED = "NOT DISPATCHED"
 
 LEVEL_KEY = "level"
 RULE_ID_KEY = "rule_id"
@@ -178,14 +174,6 @@ def _route_problems(indexed_findings, fixes_by):
             nit_counts[author] = nit_counts.get(author, 0) + 1
             if author in fixes_by or nit_counts[author] > 2:
                 yield index, NIT_LIMIT_ERROR
-
-
-def validate_routes(findings):
-    fixes_by = {finding["reviewer"] for finding in findings if finding["severity"] == FIX}
-    for index, problem in _route_problems(enumerate(findings), fixes_by):
-        raise ValueError(f"{findings[index]['reviewer'] or 'reviewer'}: {problem}")
-    for finding in findings:
-        finding["reviewer"] = finding["reviewer"] or "reviewer"
 
 
 def _check_one_finding(index, severity, rule_id, category):

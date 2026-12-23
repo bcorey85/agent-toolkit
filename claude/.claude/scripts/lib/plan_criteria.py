@@ -11,7 +11,6 @@ from plan_sections import (
     DEVIATIONS_HEADING,
     NoCriteriaHeadingError,
     PlanFormatError,
-    phase_spans,
 )
 
 CRITERION_LINE = re.compile(r"^\s*[-*]\s+\**(AC\d+[a-z]?)\**\s*[:.—–-]*\s*(.*)$")
@@ -170,10 +169,6 @@ def lift_done_when(body_text):
     return "\n".join(lifted)
 
 
-# The plan-wide test rules. The review loop hands this section to a plan-bound test reviewer outside phase scope.
-TEST_STRATEGY_HEADING = re.compile(r"^#{2,3}\s+test(?:ing)?\s+strategy\b", re.I)
-
-
 def heading_level(line):
     match = re.match(r"^(#+)\s", line)
     return len(match.group(1)) if match else 0
@@ -281,36 +276,6 @@ def text_around_section(text, heading):
         len(lines),
     )
     return "".join(lines[:body_start]), "".join(lines[end:])
-
-
-def test_strategy_range(plan_lines):
-    """(start, end) of the test strategy section as 0-based start and exclusive end indexes, heading included,
-    or None when the plan has none. A heading inside a fenced block, or before the first phase, does not count."""
-    fenced = script_utils.fenced_line_indexes(plan_lines)
-    spans, _ = phase_spans(plan_lines)
-    first_phase = min((span["start"] for _, span in spans), default=0)
-    start = next(
-        (
-            index
-            for index, line in enumerate(plan_lines)
-            if index >= first_phase and index not in fenced and TEST_STRATEGY_HEADING.match(line)
-        ),
-        None,
-    )
-    if start is None:
-        return None
-
-    return start, start + 1 + len(section_body(plan_lines, start))
-
-
-def test_strategy_section(plan_lines):
-    """The plan's test strategy section, heading included, or "" when the plan has none."""
-    section_range = test_strategy_range(plan_lines)
-    if section_range is None:
-        return ""
-
-    start, end = section_range
-    return "\n".join(plan_lines[start:end]).strip()
 
 
 def top_level_items(body, name="section", first_line=1):
@@ -540,15 +505,8 @@ def labelled_ticket_criteria(ticket_text, ticket_name="ticket", criteria_entries
     """The ticket's criteria, labelled `Ticket #n`. A ticket with no Acceptance, Requirements or Done when heading
     (criteria under topical headings) takes `criteria_entries` instead (the non-manual entries parsed from
     acceptance-criteria.md), each labelled by its id; with no entries it raises the missing-heading error."""
-    return run_criteria_entries(ticket_text, ticket_name, criteria_entries, None)
-
-
-def run_criteria_entries(ticket_text, ticket_name, criteria_entries, criteria_name, *, manual_entries=()):
-    """The labelled criteria of a run. `ticket_text` None (no ticket) takes the criteria file's non-manual entries,
-    each labelled by its id, and raises when there are none. A headingless ticket with only manual file entries
-    returns no ordinary labels; the manual IDs remain in scope for the verifier."""
     ticket = ticket_entries(ticket_text, ticket_name)
-    return _select_criteria(ticket, ticket_name, criteria_entries, criteria_name, manual_entries)
+    return _select_criteria(ticket, ticket_name, criteria_entries, None, ())
 
 
 def read_utf8(path):

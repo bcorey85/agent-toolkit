@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plan-verifier verdict rows: the inputs a verifier is given, the checks on what it returns, and the logged rows.
 
-Library: resolve_inputs, verifier_prompt, record_verdict, checklist.
+Library: resolve_inputs, record_verdict.
 CLI: verifier_rows.py record --repo <repo> --base <commit> --criteria <ticket|dir|plan> --report <file> [--branch <b>]
   Records the verifier's JSON reply or a legacy Markdown report and stores the verdict in the branch's state.
   `--branch` defaults to the branch of the checkout. Prints {"criteria": <result>, "gaps": n, "deferred": m}.
@@ -14,7 +14,6 @@ import json
 import os
 import pathlib
 import re
-import shutil
 import sys
 import typing
 
@@ -22,9 +21,7 @@ LIB_DIR = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(LIB_DIR), str(LIB_DIR.parent / "telemetry")]
 import branch_identity
 import close_pass_boxes
-import gate_env
 import markdown_spans
-import numstat
 import plan_format
 import queue_ticket_text
 import script_utils
@@ -87,81 +84,35 @@ __all__ = [
     "write_all",
 ]
 
-VERIFIER_OUTPUT_FOLDER = "verify-output"
 VERDICTS = verifier_report.VERDICTS
 NOT_VERDICTED = "not verdicted by plan-verifier"
 LEADING_INT = re.compile(r"^\s*(\d+)")
-HOTSPOT_COUNT = 5
 PLAN_ONLY_MODE = "plan-only"
-ISSUE_MODE = "issue"
 FOLDER_MODES = ("dir", PLAN_ONLY_MODE)
 HASH_ISSUE_REF = re.compile(r"^#(\d+)$")
 GITHUB_REMOTE = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?$")
-VERIFIER_RUN_RULES = (
-    "Run no test command that `criteria_dry_run.py --scoped-only` gives a `CLOSE_RUN_` line: the close run did; cite "
-    "that verdict. Run the plan's other Automated Verification commands as written. Beyond those, run only the "
-    "file of a covering test that the plan's commands do not run. Run no other test and no suite sweep of your own.",
-    "Outside the plan's own commands, never run a test or command that snapshots, edits, creates or deletes files "
-    "outside this checkout (the home config folders, sibling repos). A tool reading its own config (git, npm) is "
-    "fine. A covering test file this forbids is not run: its AC can still be covered by reading the test; "
-    "note that it was not run. A Manual Verification item whose command does this is human-only: do not run it.",
-    "Run every command in the foreground and read its output from the call. Start no background run, and leave "
-    "no process running when you report. A Manual Verification item that needs a process left running (a "
-    "server, a watcher) is human-only: do not start it.",
-    "Delete, move or kill nothing. Create no file yourself: your only write is a Manual Verification "
-    "checkbox line, and command output you redirect to a file, which goes only under {output_dir}. Test runs "
-    "keep the default TMPDIR: never set TMPDIR.",
-    "An `Agent-run` item is yours: run it as its text says and record pass/fail with its output; never mark it "
-    "human-only. Start that row's `item` with the plan line's words from the tag on, for example "
-    "`**Agent-run**: time the import`.",
-)
 
 
 class CriteriaInputs(typing.NamedTuple):
     """What a plan-verifier run is given. `ticket` and `plan` are paths (None when absent); `labels` are the ticket
-    AC labels; `ids` the criteria-file ids; `manual_count` the plan's open Manual Verification items."""
+    AC labels; `ids` the criteria-file ids."""
 
-    mode: str
     ticket: str | None
     plan: str | None
     plan_rel: str
-    criteria_path: str | None
     labels: list
-    ticket_lines: list
     owner: dict
     ids: list
-    manual_count: int
     criterion_texts: dict[str, list[str]]
 
 
 run = functools.partial(script_utils.run_or_raise, error_type=CriteriaError)
 
 
-def ticket_label(ticket):
-    """The ticket as printed: its path, or `none (plan-only)` when the run has no ticket."""
-    return ticket if ticket else "none (plan-only)"
-
-
-def partition_manual_items(plan_text, name):
-    """Unchecked items owed here and (phase, unchecked count) for every moved phase in Phase Status order."""
-    parsed = plan_format.manual_verification(plan_text, name)
-    moved = plan_format.moved_phases(plan_text, name)
-    counts = dict.fromkeys((entry["number"] for entry in moved), 0)
-    retained = []
-    for item in parsed:
-        if item["checked"]:
-            continue
-        if item["phase"] in counts:
-            counts[item["phase"]] += 1
-        else:
-            retained.append({"text": item["text"], "humanOnly": item["humanOnly"]})
-    return retained, [(entry, counts[entry["number"]]) for entry in moved]
-
-
 def manual_items(plan_text, name):
-    """Unchecked Manual Verification items this branch owes, tagged human-only from the heading or the item."""
-    retained, _ = partition_manual_items(plan_text, name)
-    return retained
+    """Raise PlanFormatError on a Manual Verification section or a moved Phase Status line that does not parse."""
+    plan_format.manual_verification(plan_text, name)
+    plan_format.moved_phases(plan_text, name)
 
 
 # ---------- inputs ----------
@@ -286,19 +237,14 @@ def resolve_issue_inputs(top, refs):
     owner = queue_ticket_text.checked_owner("<criteria>", text, items)
     criteria = [criterion for item in items for criterion in item.criteria]
     labels = [f"Ticket #{index}" for index in range(1, len(criteria) + 1)]
-    ticket_lines = [f"Ticket #{index}: {criterion}" for index, criterion in enumerate(criteria, 1)]
     criterion_texts = {f"Ticket #{index}": [criterion] for index, criterion in enumerate(criteria, 1)}
     return CriteriaInputs(
-        mode=ISSUE_MODE,
         ticket=ticket_ref,
         plan=None,
         plan_rel=ticket_ref,
-        criteria_path=None,
         labels=labels,
-        ticket_lines=ticket_lines,
         owner=owner,
         ids=[],
-        manual_count=0,
         criterion_texts=criterion_texts,
     )
 
@@ -332,85 +278,21 @@ def read_criteria(top, mode, ticket_path, plan_path):
         if not entries and not manual_entries:
             raise CriteriaError(plan_format.no_criteria_message(criteria_path))
         ids = sorted({entry["id"] for entry in [*entries, *manual_entries]}, key=plan_format.criterion_id_order)
-    manual_count = 0
     if plan_path is not None:
-        manual_count = len(manual_items(plan_path.read_text(), str(plan_path)))
+        manual_items(plan_path.read_text(), str(plan_path))
     plan_file = plan_path or ticket_path
     criterion_texts = {entry["label"]: [entry["text"]] for entry in labelled if entry["label"] not in ids}
     for entry in [*entries, *manual_entries]:
         criterion_texts.setdefault(entry["id"], []).append(entry["text"])
     return CriteriaInputs(
-        mode=mode,
         ticket=str(ticket_path) if ticket_path else None,
         plan=str(plan_path) if plan_path else None,
         plan_rel=script_utils.repo_relative(top.resolve(), plan_file) or str(plan_file),
-        criteria_path=None if criteria_path is None else str(criteria_path),
         labels=[entry["label"] for entry in labelled],
-        ticket_lines=[f"{entry['label']}: {entry['text']}" for entry in labelled],
         owner=plan_folder.owner(),
         ids=ids,
-        manual_count=manual_count,
         criterion_texts=criterion_texts,
     )
-
-
-# ---------- the verifier's prompt ----------
-
-
-def fresh_output_dir(repo):
-    """An empty folder in this checkout's git dir for the plan-verifier's command output. The git dir keeps it out of
-    `git status`, the diff and the tree fingerprint; each call empties it so no run's output outlives the next."""
-    git_dir = run(["git", "rev-parse", "--absolute-git-dir"], cwd=repo, check=True).stdout.strip()
-    output_dir = pathlib.Path(git_dir) / VERIFIER_OUTPUT_FOLDER
-    shutil.rmtree(output_dir, ignore_errors=True)
-    output_dir.mkdir(parents=True)
-    return output_dir
-
-
-def verifier_prompt(inputs, repo, head, base):
-    """The plan-verifier's dispatch: scope, repo, head, ticket, plan, diff scope, the criteria it must verdict, the
-    owner of the criteria and the run rules."""
-    output_dir = fresh_output_dir(repo)
-    plan_rel_for_env = script_utils.repo_relative(pathlib.Path(repo).resolve(), inputs.plan) if inputs.plan else None
-    try:
-        env_text = plan_format.gate_env_text(gate_env.repo_gate_env(repo, plan_rel_for_env))
-    except ValueError as error:
-        raise CriteriaError(str(error)) from error
-    decisions = pathlib.Path(inputs.ticket or inputs.plan).with_name(plan_format.DECISION_LOG_NAME)
-    lines = [
-        "scope: branch",
-        f"repo: {repo}",
-        f"head: {head}",
-        f"ticket: {ticket_label(inputs.ticket)}",
-        f"plan: {inputs.plan or 'none'}",
-        *([f"decision log: {decisions} (read for sign-offs)"] if decisions.is_file() else []),
-        f"diff scope: base {base}; `git diff {base}` covers committed and uncommitted changes",
-        *env_text.splitlines(),
-        *inputs.ticket_lines,
-        *criteria_id_lines(inputs),
-        f"criteria owner: {inputs.owner['owner']} — {inputs.owner['rule']}",
-        "run rules:",
-        *[f"- {rule.format(output_dir=output_dir)}" for rule in VERIFIER_RUN_RULES],
-    ]
-    return "\n".join(lines)
-
-
-def criteria_id_lines(inputs):
-    """The dispatch line naming the criteria-file ids that no ticket line lists, or [] when there are none."""
-    unlisted = [ac_id for ac_id in inputs.ids if ac_id not in inputs.labels]
-    if not unlisted:
-        return []
-    return [
-        f"criteria file ids: {', '.join(unlisted)} ({inputs.criteria_path}): one row each besides the ticket "
-        "label rows, its `item` starting with the id"
-    ]
-
-
-def hotspots(repo, base):
-    """The top paths of the diff against `base` by lines added plus removed."""
-    raw = run(["git", "diff", "--numstat", "-z", base], cwd=repo, check=True).stdout
-    churn = [((added or 0) + (removed or 0), name) for added, removed, name in numstat.numstat_rows(raw)]
-    return [name for _, name in sorted(churn, key=lambda pair: (-pair[0], pair[1]))[:HOTSPOT_COUNT]]
 
 
 # ---------- the verifier's rows ----------
@@ -597,65 +479,6 @@ def record_verdict(repo, branch, base, inputs, reply, *, report_id=None):
         row.pop(verifier_report.NO_REPORTED_EVIDENCE, None)
     gaps = [row for row in rows if is_gap(row)]
     return VerdictRecord(rows, deferred, gaps, result, not_applicable)
-
-
-def checklist(inputs, rows, hotspot_paths):
-    """The review-packet skeleton as lines. The ticket, the criteria file and the plan are read again here, so an edit
-    since resolve_inputs reaches the checklist. Raises CriteriaError."""
-    try:
-        return checklist_lines(inputs, rows, hotspot_paths)
-    except plan_format.PlanFormatError as error:
-        raise CriteriaError(str(error)) from error
-
-
-def _ticket_checklist_entries(inputs, criteria_entries, manual_entries):
-    if inputs.mode == ISSUE_MODE:
-        return [{"label": label, "text": texts[0]} for label, texts in inputs.criterion_texts.items()]
-    ticket_text = None if inputs.ticket is None else read_source(inputs.ticket, "ticket")
-    return plan_format.run_criteria_entries(
-        ticket_text, inputs.ticket, criteria_entries, inputs.criteria_path, manual_entries=manual_entries
-    )
-
-
-def checklist_lines(inputs, rows, hotspot_paths):
-    criteria_entries, manual_entries = [], []
-    if inputs.criteria_path:
-        criteria_text = read_source(inputs.criteria_path, "criteria file")
-        criteria_entries, manual_entries = plan_format.parse_criteria_file(criteria_text, inputs.criteria_path)
-    ticket_entries = _ticket_checklist_entries(inputs, criteria_entries, manual_entries)
-    lines = ["## Smoke-test checklist (fill each steps: with concrete steps)"]
-    for entry in ticket_entries:
-        lines.append(f"- [ ] {entry['label']}: {entry['text']}\n      steps: <model>")
-    for entry in manual_entries:
-        lines.append(f"- [ ] (manual-only) {entry['id']}: {entry['text']}\n      steps: <model>")
-    moved = []
-    if inputs.plan:
-        plan_text = read_source(inputs.plan, "plan")
-        retained, moved = partition_manual_items(plan_text, inputs.plan)
-        lines.extend(
-            f"- [ ] (human-only) {item['text']}\n      steps: <model>" for item in retained if item["humanOnly"]
-        )
-    manual_ids = {entry["id"] for entry in manual_entries}
-    for row in rows:
-        if row["verdict"] == "needs-manual" and not row_labels(row["item"], manual_ids):
-            lines.append(f"- [ ] (needs-manual) {log_text(row['item'], 300)}\n      steps: <model>")
-    if moved:
-        lines.append("")
-        lines.append("## Moved phases (another ticket owns them; not checked on this branch)")
-        for entry, unchecked in moved:
-            lines.append(
-                f"- Phase {entry['number']} moved to {entry['movedTo']}: {unchecked} unchecked Manual Verification "
-                "item(s) go with it"
-            )
-    lines.append("")
-    lines.append("## Diff hotspots (read these first, skim the rest)")
-    lines.extend(f"- {name}" for name in hotspot_paths or ["none"])
-    evidence = [row for row in rows if row["verdict"] == "done" and row.get("file")]
-    if evidence:
-        lines.append("")
-        lines.append("## Evidence to post (hunk-notes, table order)")
-        lines.extend(f"- {row['file']}:{row['line']}  {log_text(row['item'], 120)}" for row in evidence)
-    return lines
 
 
 # ---------- record ----------
