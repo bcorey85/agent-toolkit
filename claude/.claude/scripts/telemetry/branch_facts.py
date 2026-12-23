@@ -81,7 +81,7 @@ def fact_base(kind, session):
 def failure_checkout(directory):
     """The work tree that holds `directory` or, when it is gone, its nearest existing parent; else `directory`."""
     existing = script_utils.nearest_existing_folder(directory)
-    return script_utils.work_tree_top(existing) or str(directory)
+    return script_utils.work_tree_top(existing) or directory
 
 
 def report_failure(mode, error, repo=None, branch=None, *, directory=None):
@@ -94,7 +94,7 @@ def report_failure(mode, error, repo=None, branch=None, *, directory=None):
     if branch:
         entry["branch"] = branch
     else:
-        entry["checkout"] = failure_checkout(repo) if repo else None
+        entry["checkout"] = failure_checkout(repo)
     try:
         if directory is not None:
             if not pathlib.Path(directory).parent.is_dir():

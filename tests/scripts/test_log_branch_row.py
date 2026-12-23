@@ -230,6 +230,17 @@ class LogBranchRowTest(unittest.TestCase):
         (row,) = self.branch_rows()
         self.assertNotIn("hook", row.get("failed", []))
 
+    def test_a_logged_failure_with_a_null_checkout_and_no_branch_is_not_attributed(self):
+        self.write_facts(BRANCH, [self.turn_fact()])
+        failure = {"at": FACT_TIME, "mode": "sweep", "reason": "no local branch contains HEAD", "checkout": None}
+        failure_log = self.repo / ".git" / "branch-facts" / "_failed.jsonl"
+        failure_log.write_text(json.dumps(failure) + "\n")
+
+        self.run_writer()
+
+        (row,) = self.branch_rows()
+        self.assertNotIn("hook", row.get("failed", []))
+
     def test_a_moving_base_ref_is_resolved_to_the_merge_base(self):
         common = self.base
         self.git("checkout", "-qb", "trunk")

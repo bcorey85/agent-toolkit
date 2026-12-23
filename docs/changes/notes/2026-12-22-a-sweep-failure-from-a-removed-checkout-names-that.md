@@ -24,7 +24,7 @@ The agent-evals failure log held 162 sweep lines "no local branch contains HEAD"
 
 ## Result
 
-The new test fails on the old code and passes on the new. Lines already in the log keep `checkout: null` and can still mark a branch whose facts cover their time. The retry at each session start is unchanged.
+The new test fails on the old code and passes on the new. Lines already in the log keep `checkout: null`. With no branch either, they name no culprit, and `log_branch_row.py` no longer charges them to any branch. The retry at each session start is unchanged.
 
 The missing session transcript in the same issue was already fixed on 2026-12-21 (46391e39, #888). All 11 stored cases had offset 0 and nothing pending, so the session never wrote a transcript and no fact was lost. A transcript lost with turns pending is still reported.
 
