@@ -262,6 +262,31 @@ class ReflectRowsTest(unittest.TestCase):
         done = self.run_script("counts")
         self.assertIn("Unsafe default value\t2\t2.00\t0\t1\t1", done.stdout.splitlines())
 
+    def test_with_the_text_switch_on_counts_lists_reasons_and_a_ready_proposed_name(self):
+        self.row_env["CLAUDE_TOOLKIT_TELEMETRY"] = "1"
+        proposal = {
+            "failure_class": "no-class-fits",
+            "proposed_class": "Unsafe default value",
+            "closest_class_problem": "planted problem",
+        }
+        first_id, second_id = self.log(finding("UI state", "a.py", **proposal), finding("Testing", "b.py", **proposal))
+
+        done = self.run_script("counts", "--violations")
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        lines = done.stdout.splitlines()
+        (first_line,) = [line for line in lines if line.startswith(f"  {first_id}\t")]
+        (second_line,) = [line for line in lines if line.startswith(f"  {second_id}\t")]
+        self.assertIn("planted reason of a.py", first_line)
+        self.assertIn("planted reason of b.py", second_line)
+        (proposed_line,) = [line for line in lines if line.startswith("Unsafe default value\t")]
+        _name, count, mark = proposed_line.split("\t")
+        self.assertEqual(count, "2")
+        self.assertIn("ready", mark)
+        text_rows = row_files.file_rows(self.row_env, "FINDING_TEXT_FILE")
+        problems = [row["closest_class_problem"] for row in text_rows if "closest_class_problem" in row]
+        self.assertEqual(problems, ["planted problem", "planted problem"])
+
     def test_a_class_set_by_classify_outlives_a_later_outcome_row(self):
         (violation_id,) = self.log(finding("UI state", "a.py"))
         classified = self.run_script("classify", "misleading-name", violation_id)
