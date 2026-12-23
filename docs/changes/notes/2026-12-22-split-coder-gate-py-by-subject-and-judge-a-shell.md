@@ -17,7 +17,9 @@ queue: "955"
 
 ## Change
 
-`code/coder_gate.py` keeps the verbs, the lock, both hooks and the log. The state file and session pointer move to `lib/coder_gate_state.py`, running the commands to `lib/coder_gate_run.py`, and what a `set --phase` gate derives to `code/coder_gate_phase.py`. Deleted: `run_commands_restoring`, `sort_failures`, the re-exports only tests read, and the unused defaults.
+`code/coder_gate.py` keeps the verbs, the lock, both hooks and the log. The state file and session pointer move to `lib/coder_gate_state.py`, running the commands to `code/coder_gate_run.py`, and what a `set --phase` gate derives to `code/coder_gate_phase.py`. Deleted: `run_commands_restoring`, `sort_failures`, the re-exports only tests read, and the unused defaults.
+
+`code/plan_edit.py` reads `phase.json` through `code_run_folder.phase_binding` with the torn-file line off, so its output is unchanged.
 
 `lib/repo_file_writes.py` judges each shell write against the work tree that holds its target, not only the cwd's. Work trees under the temp dirs and `~/dev/evals` are left out unless they are the cwd's own (ruled by loga, 2026-12-22). A Python script's write into the work tree that holds the script is left out. Every Python script is read, so its write into another judged work tree is reported.
 

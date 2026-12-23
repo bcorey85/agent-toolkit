@@ -16,6 +16,7 @@ from collections import namedtuple
 
 import check_output
 import code_run_folder
+import coder_gate_state
 import collision_retry
 import command_runs
 import command_targets
@@ -28,6 +29,7 @@ from check_runners import names_django_test_run
 from coder_gate_commands import fill_files, retry_stale_vitest, vitest_run_without_module_cache
 from coder_gate_outcomes import (
     RESULT_FAILED,
+    GateFailure,
     SortedFailures,
     classify_failures,
     command_outcomes,
@@ -39,7 +41,6 @@ COMMAND_TIMEOUT_SECONDS = 1200
 MIN_COMMAND_SECONDS = collision_retry.MIN_COMMAND_SECONDS
 
 CommandRun = namedtuple("CommandRun", ["failures", "skipped", "timed_out", "not_started"])
-GateFailure = namedtuple("GateFailure", ["command", "outcome", "output"])
 GateContext = namedtuple("GateContext", ["repo_root", "environment", "plan", "budget_seconds", "started"])
 # The earlier failed tests that fail again: their failures, and {command: selectors} of those tests.
 StillFailing = namedtuple("StillFailing", ["failures", "failed_tests"])
@@ -220,16 +221,21 @@ def _narrowed_result(gate, still_failing):
     return GateResult(commands, RESULT_FAILED, counts, still_failing.failures, still_failing.failed_tests)
 
 
-def _full_result(gate, budget_seconds, restored, phase_steps):
+def _full_result(gate, budget_seconds, restored):
+    derived = gate.get(coder_gate_state.DERIVED_KEY)
+    if derived:
+        # Not at the top: a gate with explicit commands must not load the targeted check.
+        import coder_gate_phase
+
     clock = time.monotonic()
-    format_failures = phase_steps.format_fallback_failures(gate) if phase_steps else []
+    format_failures = coder_gate_phase.format_fallback_failures(gate) if derived else []
     budget_seconds -= time.monotonic() - clock
 
     failures, skipped, timed_out, not_started = run_commands(gate, budget_seconds, restored)
 
     sorted_failures = classify_failures([*format_failures, *failures], gate["repoRoot"])
-    if phase_steps:
-        sorted_failures = phase_steps.with_broken_format_step_as_setup_fault(gate, sorted_failures)
+    if derived:
+        sorted_failures = coder_gate_phase.with_broken_format_step_as_setup_fault(gate, sorted_failures)
     real_failures, setup_faults, command_errors = sorted_failures
     commands = command_outcomes(sorted_failures, timed_out, skipped, not_started)
     outcome = gate_outcome(real_failures, command_errors, setup_faults, timed_out, not_started)
@@ -238,10 +244,9 @@ def _full_result(gate, budget_seconds, restored, phase_steps):
     return GateResult(commands, outcome, counts, real_failures, failed_tests)
 
 
-def run_stored_gate(gate, budget_seconds, earlier, phase_steps):
+def run_stored_gate(gate, budget_seconds, earlier):
     # Runs the earlier failed tests, then unless they still fail the gate's commands. The run's record carries over only
     # the run and deny counts of `earlier`; a record stored in an older format loses its old command lists.
-    # `phase_steps` is the coder_gate_phase module for a derived gate, else None.
     started = time.time()
     clock = time.monotonic()
     restored = []
@@ -250,7 +255,7 @@ def run_stored_gate(gate, budget_seconds, earlier, phase_steps):
         result = _narrowed_result(gate, still_failing)
     else:
         seconds_left = budget_seconds - (time.monotonic() - clock)
-        result = _full_result(gate, seconds_left, restored, phase_steps)
+        result = _full_result(gate, seconds_left, restored)
     seconds = round(time.time() - started)
 
     record = {

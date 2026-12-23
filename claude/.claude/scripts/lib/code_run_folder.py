@@ -11,12 +11,12 @@ def phase_dir_or_none(repo):
     return script_utils.git_path(repo, code_run_names.RUN_FOLDER_NAME)
 
 
-def phase_binding(repo):
+def phase_binding(repo, report_torn=True):
     """The run folder's phase.json (plan, phase, base), empty when there is none."""
     folder = phase_dir_or_none(repo)
     if folder is None:
         return {}
-    return script_utils.read_json_object(folder / code_run_names.PHASE_BINDING_FILE, report_torn=True) or {}
+    return script_utils.read_json_object(folder / code_run_names.PHASE_BINDING_FILE, report_torn=report_torn) or {}
 
 
 def phase_dir(repo, caller="code_run_folder"):

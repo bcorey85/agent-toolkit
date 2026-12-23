@@ -14,6 +14,7 @@ import toolkit_paths
 from coder_gate_test_support import CoderGateRepoCase, commands_with, load_gate_module
 
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
+sys.path.insert(0, str(toolkit_paths.CODE_DIR))
 import coder_gate_run
 
 

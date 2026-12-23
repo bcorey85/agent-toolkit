@@ -88,7 +88,6 @@ CODER_GATE_LIB_MODULES = (
     "criteria_verdict.py",
     "coder_gate_commands.py",
     "coder_gate_outcomes.py",
-    "coder_gate_run.py",
     "coder_gate_state.py",
     "code_run_folder.py",
     "command_runs.py",

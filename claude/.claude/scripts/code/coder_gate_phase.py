@@ -12,8 +12,7 @@ import format_files
 import gate_commands
 import gate_env
 import script_utils
-from coder_gate_outcomes import SetupFault, SortedFailures
-from coder_gate_run import GateFailure
+from coder_gate_outcomes import GateFailure, SetupFault, SortedFailures
 
 sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent / "review"))
 import full_check_targeted

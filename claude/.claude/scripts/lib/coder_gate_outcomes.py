@@ -103,6 +103,7 @@ RESTORED_NOTE = (
 
 SortedFailures = namedtuple("SortedFailures", ["real_failures", "setup_faults", "command_errors"])
 SetupFault = namedtuple("SetupFault", ["command", "code", "output"])
+GateFailure = namedtuple("GateFailure", ["command", "outcome", "output"])
 
 
 def joined_commands(coder, outcome):

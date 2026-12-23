@@ -252,14 +252,13 @@ def _run_gate_under_lock(gate_file, checked_gate, agent_id, hook_started=None):
             budget_seconds -= time.monotonic() - hook_started
         records = gate if agent_id is None else gate["coders"]
         record_key = FINISH_KEY if agent_id is None else agent_id
-        run_gate, notes, phase_steps = gate, [], None
+        run_gate, notes = gate, []
         if gate.get(coder_gate_state.DERIVED_KEY):
             import coder_gate_phase
 
-            phase_steps = coder_gate_phase
             run_gate, notes = coder_gate_phase.derived_gate(gate)
         earlier = records.get(record_key, {})
-        report = coder_gate_run.run_stored_gate(run_gate, budget_seconds, earlier, phase_steps)
+        report = coder_gate_run.run_stored_gate(run_gate, budget_seconds, earlier)
         if notes:
             report.coder["notes"] = notes
         records[record_key] = report.coder
