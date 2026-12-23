@@ -328,7 +328,7 @@ class WholeCheckCreditTest(CloseRunCase):
 
         self.assertIn("pre-existing failure:", checked.stdout)
         self.assertEqual(allowed.returncode, 0, allowed.stdout + allowed.stderr)
-        self.assertIsNotNone(full_check_receipt.receipt_problem(self.repo))
+        self.assertIsNotNone(full_check_receipt.latest_receipt(self.repo)[0])
 
         (self.repo / "app.py").write_text("VALUE = 2\n")
         stale = subprocess.run(record, capture_output=True, text=True, env=env, check=False, timeout=60)
