@@ -8,8 +8,8 @@ Run from the directory the Skill call ran in, after it returns. The fork writes 
 folder (code_wait.phase_dir) before it hands back: /code to stop.md, /review (review-run) and
 /review findings= to review-stop.md. This prints the newer one
 between USER TEXT markers. When stop.prev.md (the stop.md that phase_start moved aside) or
-review-stop.prev.md (the review-stop.md that review_launch moved aside) is newer than both stop files, the run wrote
-no new stop: it exits 1 and writes nothing, unless that stop is a bounced stop not yet relayed (below).
+review-stop.prev.md (the review-stop.md that `write_stop.py --start` moved aside) is newer than both stop files, the
+run wrote no new stop: it exits 1 and writes nothing, unless that stop is a bounced stop not yet relayed (below).
 A stop with a `To go on:` line waits on the user: the rule says to make no other tool call. A stop without one is a
 finished run: the rule says to go on with the invoking skill's next step when a skill the main session is running
 invoked it, otherwise to make no other tool call. The relayed stop's name and mtime go in
@@ -23,8 +23,8 @@ A stop that waits on the user, in a tree whose source changed after the session'
 is not relayed: the rule sends the main session back through the `To go on:` line to re-run the review round, and
 `relayed` stays unwritten. The stop's stamp goes in <run folder>/bounced, so the same stop, relayed again after the
 resume wrote no new stop, relays to the user with a first line in the USER TEXT block that says the tree changed
-after the converged review. A bounced stop that phase_start has since moved to stop.prev.md, or review_launch to
-review-stop.prev.md, relays the same way, from the moved file.
+after the converged review. A bounced stop that phase_start has since moved to stop.prev.md, or `write_stop.py --start`
+to review-stop.prev.md, relays the same way, from the moved file.
 """
 
 import os

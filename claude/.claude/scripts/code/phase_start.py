@@ -52,13 +52,13 @@ is moved or written, it exits 3 (REPEAT_STOP_EXIT) when stop.md carries a `Repea
 since the last resume record (same HEAD, same full work tree, same plan file, and no new feedback, or the same
 feedback as that resume got; this start's note counts as feedback). It prints stop.md and leaves it in place. Missing
 fields or a read error let it go on.
-An existing <git dir>/code-phase/stop.md is renamed to stop.prev.md first (review-stop.md stays: review_launch
-moves it), and an existing handoff.txt to handoff.prev.txt, so a review start never reads an earlier phase's
-hand-off as this phase's; loop-dir goes to loop-dir.prev, so a wait never returns an earlier phase's packet before
-this phase's review starts.
-The review state files (review-loop.md, close-review-loop.md) go to their .prev.md names, so the next review loop
-writes new files. They stay only when `--resume` is not stale and names the plan and phase phase.json holds (or
-neither names one): a review loop resumes its pending asks from them.
+An existing <git dir>/code-phase/stop.md is renamed to stop.prev.md first (review-stop.md stays:
+`write_stop.py --start` moves it), and an existing handoff.txt to handoff.prev.txt, so a review start never reads an
+earlier phase's hand-off as this phase's; loop-dir goes to loop-dir.prev, so a wait never returns an earlier phase's
+packet before this phase's review starts.
+The review state files (review-loop.md, close-review-loop.md, review-run-loop.md) go to their .prev.md names, so the
+next review loop writes new files. They stay only when `--resume` is not stale and names the plan and phase phase.json
+holds (or neither names one): a review loop resumes its pending asks from them.
 Notes are stamped with the run id in run-notes.id. On any start, notes not stamped with this run's id are moved to
 run-notes.prev.txt, so a resume with no start record never appends to an earlier run's notes.
 """

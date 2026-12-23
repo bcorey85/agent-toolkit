@@ -238,17 +238,17 @@ class RelayTest(unittest.TestCase):
         self.assertIn(review_stop, result.stdout)
         self.assertTrue((self.run_folder / "relayed").exists())
 
-    def test_a_review_stop_moved_aside_by_review_launch_is_not_replaced_by_an_older_stop(self):
+    def test_a_review_stop_moved_aside_by_write_stop_is_not_replaced_by_an_older_stop(self):
         self.write_stop(STOP)
         os.utime(self.run_folder / "stop.md", ns=(1, 1))
-        # review_launch moves the stale review-stop.md aside; os.replace keeps its mtime.
+        # write_stop --start moves the stale review-stop.md aside; os.replace keeps its mtime.
         (self.run_folder / "review-stop.prev.md").write_text("Review converged.\n")
 
         result = self.relay()
 
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, "")
-        self.assertIn("review-stop.prev.md is the stop review_launch moved aside", result.stderr)
+        self.assertIn("review-stop.prev.md is the stop write_stop moved aside", result.stderr)
         self.assertIn(code_relay.NO_STOP_RULE, result.stderr)
         self.assertFalse((self.run_folder / "relayed").exists())
 
@@ -437,13 +437,13 @@ class ReviewedTreeRelayTest(unittest.TestCase):
 
                 self.assertEqual(self.relay().returncode, 1)
 
-    def test_a_bounced_review_stop_moved_aside_by_review_launch_relays_once_with_the_unreviewed_note(self):
+    def test_a_bounced_review_stop_moved_aside_by_write_stop_relays_once_with_the_unreviewed_note(self):
         review_stop = "Review capped.\n\nTo go on: /review resume <your feedback>"
         (self.run_folder / "stop.md").unlink()
         (self.run_folder / "review-stop.md").write_text(review_stop)
         (self.repo / "app.py").write_text("x = 2\n")
         self.assertIn(RE_REVIEW_FEEDBACK, self.relay().stdout)
-        # review_launch moves the review-stop.md aside on resume; os.replace keeps its mtime.
+        # write_stop --start moves the review-stop.md aside on resume; os.replace keeps its mtime.
         os.replace(self.run_folder / "review-stop.md", self.run_folder / "review-stop.prev.md")
 
         result = self.relay()
