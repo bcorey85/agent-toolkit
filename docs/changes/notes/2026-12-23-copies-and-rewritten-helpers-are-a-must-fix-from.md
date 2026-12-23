@@ -20,9 +20,9 @@ queue: "1023"
 - smell:M2 replaces smell:S2: the diff writes again what an existing helper already does. smell:M1 wins when both fit. One value repeated at two agreeing sites is neither. The other rules keep their numbers.
 - A mechanical finding under either rule is a `[smell] fix` with `[blocker]`. One that needs a design call is an `ask` at must-fix, with no `[blocker]`, also when the consolidation changes a public contract.
 - Neither rule falls to smell:N, code:S3 or core:S4. The short-script exemption no longer covers them; the test-setup one still does.
-- The max level, the tag line, the disposition paragraph, the reuse search and the report template match.
+- Each fact these rules state has one home. The thresholds and the kinds of fact sit in smell:M1, which rules may block sits in the tag line, and the accretion rule points at smell:M1. A second paragraph on pre-existing smells, which repeated the dispatch bound, is deleted.
 - `claude/.claude/agents/smell-reviewer.md` is rebuilt from the pack.
-- `claude/.claude/skills/peer-review/comment-bar.md`: a structural concern alone still never blocks the merge, except a smell:M1 or smell:M2 finding.
+- `claude/.claude/skills/peer-review/comment-bar.md`: a structural concern alone never blocks the merge unless its pack rule grades it must-fix.
 
 ## Evidence
 
@@ -32,7 +32,7 @@ User rulings, 2026-12-23. In #1019 the reviewer left three-site copies out of it
 
 `review_row_vocab.py check-labels` grades smell:M1 and smell:M2 as must-fix, for a fix and for an ask, and refuses smell:S1 and smell:S2 on a new finding. Stored rows that carry the old IDs still read: no reader checks a stored rule ID against the pack. At `/close-branch` Step 3 the finding goes to the fix coder instead of the deferred list.
 
-Rule meter SM05, Opus, 2 runs per arm at each prompt level, scored by a separate session, $2.54 in all:
+Rule meter SM05, Opus, 2 runs per arm at each prompt level on the shipped text, scored by a separate session, $2.48:
 
 | Prompt | Rule on: every copy case must-fix | Rule off: every copy case must-fix |
 |---|---|---|
@@ -40,9 +40,11 @@ Rule meter SM05, Opus, 2 runs per arm at each prompt level, scored by a separate
 | neutral | 2/2 | 0/2 |
 | competing | 2/2 | 0/2 |
 
-Each run held four planted copies: one fact at three agreeing sites, one limit at two disagreeing sites, a copied block and a rewritten helper. All 12 runs found all four and cited every site. With the rule each was must-fix; without it each was should-fix. No run filed the control, a value repeated at two agreeing sites. No on run gave must-fix to anything else as a structure finding.
+Each run held four planted copies: one fact at three agreeing sites, one limit at two disagreeing sites, a copied block and a rewritten helper. All 12 runs found all four and cited every site. With the rule each was must-fix; without it each was should-fix. The control, a value repeated at two agreeing sites, was filed by no on run and as a should-fix by all six off runs.
 
-The meter's off side is not the shipped reviewer, which graded these cases should-fix and could never file a must-fix. It keeps the older accretion text and loses the graded copy rules, every passage that names smell:M1 or smell:M2, and the three sentences this change adds to the accretion rule. The runs measure the level, not detection.
+An earlier wording, with the thresholds written at several sites, gave the same levels in 12 runs ($2.54), and no run of either arm filed the control.
+
+The meter's off side is not the shipped reviewer, which graded these cases should-fix and could never file a must-fix. It keeps the accretion rule and loses the graded copy rules, every phrase that names smell:M1 or smell:M2, and so the size and site-count thresholds. The runs measure the level, not detection.
 
 ## Watch
 
