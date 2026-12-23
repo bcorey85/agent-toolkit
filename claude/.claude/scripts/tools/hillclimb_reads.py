@@ -56,11 +56,17 @@ SESSION_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
 SCRIPT = page_print.SCRIPT
 DONE = 0
 STOPPED = 1
-# Measured per-page Sonnet reader tokens from run 11da15ff8f47 (993 pages, 146 readers:
-# 11,115,168 fresh / 87,281,686 cache read / 580,252 output = 98,977,106 total).
-READER_FRESH_PER_PAGE = 11_194
-READER_CACHE_READ_PER_PAGE = 87_897
-READER_OUTPUT_PER_PAGE = 584
+# Least-squares fit over the 62 Sonnet 5.6 readers of runs 653f6e319df5 (47 readers, 178 pages) and f003abc90c22
+# (15 readers, 45 pages). A reader's output has no fixed part.
+# A run whose readers take more calls for each page costs far more than the fit: e0d90a9ac937 (207 groups,
+# 731 pages) used 1.65 times it. The two factors hold the use of all three runs, in total and in each part.
+READER_LOW_FACTOR = 0.95
+READER_HIGH_FACTOR = 1.75
+READER_FRESH_BASE = 15_161
+READER_CACHE_READ_BASE = 43_369
+READER_FRESH_PER_PAGE = 14_409
+READER_CACHE_READ_PER_PAGE = 126_827
+READER_OUTPUT_PER_PAGE = 1_243
 MAIN_TURNS_PER_READER = 2
 
 
@@ -210,18 +216,25 @@ def count_lines(run, summaries):
     return lines
 
 
+def token_range(fitted):
+    low = round(fitted * READER_LOW_FACTOR)
+    high = round(fitted * READER_HIGH_FACTOR)
+    return f"{low:,} to {high:,}"
+
+
 def projected_cost_line(groups):
-    """Projected readers, pages and tokens for `list`, from the per-page rates of run 11da15ff8f47."""
+    """Projected readers, pages and token ranges for `list`, from the measured per-reader and per-page rates."""
     readers = len(groups)
     pages = sum(last - first + 1 for ranges in groups.values() for _item, first, last in ranges)
-    fresh = pages * READER_FRESH_PER_PAGE
-    cache_read = pages * READER_CACHE_READ_PER_PAGE
+    fresh = readers * READER_FRESH_BASE + pages * READER_FRESH_PER_PAGE
+    cache_read = readers * READER_CACHE_READ_BASE + pages * READER_CACHE_READ_PER_PAGE
     output = pages * READER_OUTPUT_PER_PAGE
     total = fresh + cache_read + output
     main_turns = readers * MAIN_TURNS_PER_READER
     return (
-        f"projected cost: {readers} readers, {pages} pages, ~{total:,} Sonnet tokens "
-        f"({fresh:,} fresh / {cache_read:,} cache read / {output:,} output), ~{main_turns} main turns"
+        f"projected cost: {readers} readers, {pages} pages, {token_range(total)} Sonnet tokens "
+        f"(fresh {token_range(fresh)} / cache read {token_range(cache_read)} / output {token_range(output)}), "
+        f"~{main_turns} main turns"
     )
 
 
@@ -441,6 +454,21 @@ def group_read_text(run, run_id, group):
     return "\n".join(lines) + "\n"
 
 
+def require_live_print(log, entry, page, body, never_printed, second_refusal):
+    """Stop when the page has no live print to quote, after a wait for a lagging reader transcript. `never_printed` is
+    the message for any other reason; `second_refusal` says what to do if the wait fails twice."""
+    evidence = log.evidence_after_wait(entry["item"], page, body)
+    if evidence.unread_reason == read_run_store.NO_TRANSCRIPT:
+        label = run_rendering.entry_label(entry)
+        raise StopError(
+            f"page {page} of {label} was printed, but the reader's transcript does not hold it yet; wait a few "
+            "seconds and run the same command again, and do not print the page again; if that is refused too, "
+            f"{second_refusal}"
+        )
+    if not evidence.live_prints:
+        raise StopError(never_printed)
+
+
 def cmd_next(args):
     run = read_run_store.load_run(args.run)
     if args.group not in run["groups"]:
@@ -453,15 +481,21 @@ def cmd_next(args):
         target = next_target(pages, log)
         if target is None:
             return emit_result(group_read_text(run, args.run, args.group))
-        (entry, index, body), evidence = target
+        (entry, index, body), _evidence = target
         label = run_rendering.entry_label(entry)
-        if quote is not None and not evidence.live_prints:
-            raise StopError("no printed page waits for a quote; run `next` without --quote first")
         if quote is None:
             footer = page_print.next_footer(args.run, args.group, body)
             rendering = require_rendering(run, entry)
             first_page = range_first_page(run, args.group, entry["item"], index + 1)
             return print_next_page(args.run, entry, rendering, index, footer, quoted_page, first_page)
+        require_live_print(
+            log,
+            entry,
+            index + 1,
+            body,
+            "no printed page waits for a quote; run `next` without --quote first",
+            "run `next` without --quote",
+        )
         problem = page_text.check_quote(body, quote)
         if problem:
             raise StopError(
@@ -528,15 +562,15 @@ def cmd_quote(args):
     rendering = require_page(run, entry, args.page)
     body = rendering.bodies()[args.page - 1]
     log = reader_compaction.ReadLog(run)
-    if not log.is_printed(entry["item"], args.page, body):
-        label = run_rendering.entry_label(entry)
-        raise StopError(f"page {args.page} of {label} was not printed as it renders now; `show` it first")
+    label = run_rendering.entry_label(entry)
+    never_printed = f"page {args.page} of {label} was not printed as it renders now; `show` it first"
+    require_live_print(log, entry, args.page, body, never_printed, "`show` the page again")
     quote = read_quote(args.quote)
     problem = page_text.check_quote(body, quote)
     if problem:
         raise StopError(f"quote refused for page {args.page}: {problem}")
     read_run_store.record_quote(args.run, entry["item"], args.page, quote, body)
-    return emit_result(f"quote accepted for page {args.page} of {run_rendering.entry_label(entry)}\n")
+    return emit_result(f"quote accepted for page {args.page} of {label}\n")
 
 
 def require_group_read(run_id, run, group, pages):

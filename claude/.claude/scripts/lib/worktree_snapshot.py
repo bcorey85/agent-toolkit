@@ -95,7 +95,8 @@ def work_tree_tree(repo):
     with tempfile.TemporaryDirectory(prefix="work-tree-tree-") as scratch_folder:
         scratch_index = pathlib.Path(scratch_folder) / "index"
         if real_index.is_file():
-            shutil.copyfile(real_index, scratch_index)
+            # Git rereads a file whose timestamp is not older than the index's, so a newer copy would hide a fresh edit.
+            shutil.copy2(real_index, scratch_index)
         scratch_env = {**os.environ, "GIT_INDEX_FILE": str(scratch_index)}
         run_or_raise(["git", "add", "-A"], WorkTreeTreeError, cwd=repo, check=True, env=scratch_env)
         written = run_or_raise(["git", "write-tree"], WorkTreeTreeError, cwd=repo, check=True, env=scratch_env)

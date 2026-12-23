@@ -13,7 +13,7 @@ import time
 import uuid
 from typing import NamedTuple
 
-import check_output
+import failure_report
 import file_lock
 import full_check_receipt
 import gate_env
@@ -191,7 +191,7 @@ def _is_recordable(state, finished):
         return False
     if full_check_receipt.current_tree(state.repo, state.log) != state.checked_tree:
         return False
-    return code == 0 or check_output.failure_blocks(state.repo, finished.output, ()) is not None
+    return code == 0 or failure_report.read_unittest(state.repo, finished.output).blocks is not None
 
 
 def _recorded_run(repo, row):

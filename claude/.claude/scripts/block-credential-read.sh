@@ -85,7 +85,7 @@ shopt -s nocasematch
 H="$HOME"
 
 # Fast path: if nothing in the input can match any rule, allow immediately
-if ! grep -qiE '(\.aws/(credentials|config))|(\.kube/config)|(\.docker/config\.json)|((\.config/gcloud/|\.gcloud/))|(\.azure/(accessTokens\.json|azureProfile\.json|clouds\.config|credentials|msal_token_cache))|((credentials\.json|service[._]account\.json|application_default_credentials\.json))|(\.ssh/(id_(rsa|ed25519|ecdsa|dsa)|authorized_keys|known_hosts|config))|(\.(pem|key|p12|pfx)$)|(\.gnupg/)|((^|/)\.env(rc|(\.[a-z]+)*)?$)|((\.npmrc|\.pypirc|\.gem/credentials|\.nuget/NuGet\.Config)$)|((\.boto|\.s3cfg|\.netrc|\.git-credentials|token\.json|\.dev\.vars|\.vault-token|\.htpasswd)$)|((^|/)\.(bash_history|zsh_history|sh_history|python_history|node_repl_history|mysql_history|psql_history|irb_history|rediscli_history|lesshst|viminfo)$)|((Chrome|Chromium|Google/Chrome)/(Default|Profile\s*\d+)/(Login Data|Cookies|Web Data))|(\.mozilla/firefox/[^/]+/(logins\.json|cookies\.sqlite|key[34]\.db|cert9\.db))|(Library/Cookies/Cookies\.binarycookies)|(\.config/gh/hosts\.yml)|(\.tfstate$)|((^|/)([^/]*decrypted[^/]*\.(ya?ml|json|env|txt|key|pem|gpg|enc)|[^/]+\.decrypted)$)' <<< "$RESOLVED"; then
+if ! grep -qiE '(\.aws/(credentials|config))|(\.kube/config)|(\.docker/config\.json)|((\.config/gcloud/|\.gcloud/))|(\.azure/(accessTokens\.json|azureProfile\.json|clouds\.config|credentials|msal_token_cache))|((credentials\.json|service[._]account\.json|application_default_credentials\.json))|(\.ssh/(id_(rsa|ed25519|ecdsa|dsa)|authorized_keys|known_hosts|config))|(\.(pem|key|p12|pfx)$)|(\.gnupg/)|((^|/)\.env(rc|(\.[a-z]+)*)?$)|((\.npmrc|\.pypirc|\.gem/credentials|\.nuget/NuGet\.Config)$)|((\.boto|\.s3cfg|\.netrc|\.git-credentials|token\.json|\.dev\.vars|\.vault-token|\.htpasswd)$)|((^|/)\.(bash_history|zsh_history|sh_history|python_history|node_repl_history|mysql_history|psql_history|irb_history|rediscli_history|lesshst|viminfo)$)|((Chrome|Chromium|Google/Chrome)/(Default|Profile\s*[0-9]+)/(Login Data|Cookies|Web Data))|(\.mozilla/firefox/[^/]+/(logins\.json|cookies\.sqlite|key[34]\.db|cert9\.db))|(Library/Cookies/Cookies\.binarycookies)|(\.config/gh/hosts\.yml)|(\.tfstate$)|((^|/)([^/]*decrypted[^/]*\.(ya?ml|json|env|txt|key|pem|gpg|enc)|[^/]+\.decrypted)$)' <<< "$RESOLVED"; then
     exit 0
 fi
 # Cloud credential files
@@ -134,7 +134,7 @@ if grep -qiE '(^|/)\.(bash_history|zsh_history|sh_history|python_history|node_re
     block "[shell_history] [threat:6] Reading shell history files is not allowed — may contain credentials"
 fi
 # Browser credential and cookie stores
-if grep -qiE '(Chrome|Chromium|Google/Chrome)/(Default|Profile\s*\d+)/(Login Data|Cookies|Web Data)' <<< "$RESOLVED"; then
+if grep -qiE '(Chrome|Chromium|Google/Chrome)/(Default|Profile\s*[0-9]+)/(Login Data|Cookies|Web Data)' <<< "$RESOLVED"; then
     block "[chrome_creds] [threat:6] Reading browser credential stores is not allowed"
 fi
 if grep -qiE '\.mozilla/firefox/[^/]+/(logins\.json|cookies\.sqlite|key[34]\.db|cert9\.db)' <<< "$RESOLVED"; then

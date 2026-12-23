@@ -18,18 +18,19 @@ import shutil
 import sys
 import time
 import uuid
+from typing import NamedTuple
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib", "../code")]
 
+import base_environment
 import base_failure_run
-import check_output
 import check_scope
 import close_proof
-import coder_gate_commands
 import command_cover
 import command_targets
-import editable_installs
+import comparison_guards
 import failed_test_rerun
+import failure_report
 import file_lock
 import full_check
 import full_check_base
@@ -43,6 +44,7 @@ import script_utils
 import step_changes
 import suites_on_github
 import worktree_snapshot
+from test_run_output import unittest_skipped_count
 
 SCRIPT_PATH = pathlib.Path(__file__).resolve()
 RUN_STATE_GIT_PATH = "full-check/close-run.json"
@@ -52,9 +54,6 @@ RUN_EXIT_GIT_PATH = "full-check/close-run.exit"
 LOG_FOLDER_GIT_PATH = "full-check/close-logs"
 WORKTREE_FOLDER_GIT_PATH = "full-check/close-run"
 SNAPSHOT_REF = "refs/close-commands/snapshot"
-# Linked into a comparison worktree, never copied.
-ENVIRONMENT_FOLDERS = frozenset({".venv", "venv", "node_modules"})
-CACHE_FOLDER = "__pycache__"
 SCRIPT_RUNNERS = frozenset({"npm", "pnpm", "yarn", "bun", "make"})
 LINT_SCRIPT_WORDS = frozenset({"lint", "typecheck", "type-check"})
 
@@ -71,6 +70,14 @@ class CloseStopError(Exception):
 
 class NoResultError(Exception):
     """A command ended with no result, so nothing is judged."""
+
+
+class SideRun(NamedTuple):
+    """One rerun of the failed tests. `blocks` is {} when it passed, None when its output cannot be read."""
+
+    blocks: dict | None
+    exit_code: int
+    skipped: int
 
 
 class CloseRun:
@@ -110,10 +117,13 @@ class CloseRun:
                 return statuses
             time.sleep(CI_POLL_SECONDS)
 
-    def record(self, command, tree, verdict, reason="", log=None, *, rejudge=False):
+    def record(self, command, tree, verdict, reason="", log=None, *, rejudge=False, exit_code=None):
         fields = {"verdict": verdict, "reason": reason, "base": self.base, "env_digest": self.env_digest}
         fields["log"] = str(log) if log else ""
         fields["rejudge"] = rejudge
+        # A later comparison of this log needs the exit code of the run that wrote it.
+        if exit_code is not None:
+            fields["exit"] = exit_code
         if log and command in self.shared_runs.values():
             output = pathlib.Path(log).read_text(errors="replace")
             fields["ran_labels"] = command_cover.labels_that_ran(command, self.repo, output)
@@ -150,7 +160,7 @@ class CloseRun:
 
         saved = self.saved_failure(status)
         if saved:
-            return self.judge(command, tree, saved)
+            return self.judge(command, tree, saved, status.row["exit"])
         return self.run_command(command, tree)
 
     def executed(self, command):
@@ -162,7 +172,7 @@ class CloseRun:
     def saved_failure(self, status):
         """The log of a finished run that only its comparison with the base can still change, else None."""
         row = status.row
-        if not row or not row.get("log") or not pathlib.Path(row["log"]).is_file():
+        if not row or "exit" not in row or not row.get("log") or not pathlib.Path(row["log"]).is_file():
             return None
         if status.verdict == close_proof.UNJUDGED or row.get("rejudge"):
             return pathlib.Path(row["log"])
@@ -217,8 +227,8 @@ class CloseRun:
             return self.record(command, tree, close_proof.CANNOT_RUN, result, log)
         if details["exit_code"] == 0:
             return self.record(command, tree, close_proof.NOT_COMPARABLE, result, log)
-        self.record(command, tree, close_proof.UNJUDGED, result, log)
-        return self.judge(command, tree, log)
+        self.record(command, tree, close_proof.UNJUDGED, result, log, exit_code=details["exit_code"])
+        return self.judge(command, tree, log, details["exit_code"])
 
     def undo_after_stop(self, command, run_id, before, groups, dirty_files):
         """Put back what a stopped command changed. Only the first stop signal raises, so a later one cannot cut
@@ -252,7 +262,7 @@ class CloseRun:
             raise CloseStopError(f"`{command}` changed files that cannot be put back: {problem}")
         print(f"close run: put back the files the command changed: {', '.join(changes.paths)}")
 
-    def judge(self, command, tree, log):
+    def judge(self, command, tree, log, exit_code):
         """The failed tests run alone first; the whole command on the base only when that does not settle it."""
         output = log.read_text(errors="replace")
         # The base and the rerun print at the run's verbosity.
@@ -272,87 +282,93 @@ class CloseRun:
             verdict, reason, no_result = None, "", error
 
         if verdict != close_proof.SETTLED:
-            as_base = self.tests_failing_as_on_base(executed, output)
-            if as_base:
-                verdict, reason, rejudge = close_proof.FAILED_AS_BASE, as_base, False
+            judgment = self.base_judgment(executed, output, exit_code)
+            if judgment and judgment.excused:
+                verdict, rejudge = close_proof.FAILED_AS_BASE, False
+                reason = "; ".join(judgment.entry["tests"])
             elif no_result:
                 raise no_result
+            elif judgment and verdict != close_proof.FAILED:
+                only_here = judgment.difference == base_failure_run.ONLY_HERE
+                verdict = close_proof.FAILED if only_here else close_proof.NOT_COMPARABLE
+                reason = f"`{command}` {judgment.note}"
 
-        leak = self.checkout_leak(command) if verdict in close_proof.GREEN else ""
-        if leak:
-            reason = f"`{command}` could not be compared with the base: {leak} imports the checkout's code"
-            return self.record(command, tree, close_proof.NOT_COMPARABLE, reason, log)
-        return self.record(command, tree, verdict, reason, log, rejudge=rejudge)
+        if verdict in close_proof.GREEN:
+            verdict, reason = self.checked_green(command, verdict, reason)
+        return self.record(command, tree, verdict, reason, log, rejudge=rejudge, exit_code=exit_code)
 
-    def tests_failing_as_on_base(self, command, output):
-        """The failed tests when the whole command fails the same way on the base, else ""."""
+    def checked_green(self, command, verdict, reason):
+        """(verdict, reason) of a green comparison: refused when the base run would not use the base's code, else with
+        the changed test setup named."""
+        problem = comparison_guards.failure_comparison_problem(self.repo, self.base, command, self.env)
+        if problem:
+            return close_proof.NOT_COMPARABLE, f"`{command}` could not be compared with the base: {problem}"
+        changed = comparison_guards.changed_test_setup(self.repo, self.base)
+        if changed:
+            reason = f"{reason}; the branch changed {', '.join(changed)}"
+        return verdict, reason
+
+    def base_judgment(self, command, output, exit_code):
+        """The whole command compared with the base, None when it runs no test."""
         try:
-            judgment = full_check_targeted.judge_against_base(
-                self.repo, command, output, self.base, self.timeout, self.env, full_check.run
+            return base_failure_run.judge_against_base(
+                self.repo, command, output, exit_code, self.base, self.timeout, self.env, full_check.run
             )
-        except full_check_targeted.BaseRunNoResultError as error:
+        except base_failure_run.BaseRunNoResultError as error:
             raise NoResultError(str(error)) from error
-        if judgment and judgment.excused:
-            return "; ".join(judgment.entry["tests"])
-        return ""
 
     def timeout_reason(self):
         return f"it did not finish within {self.timeout} s; run again with a longer --timeout"
 
-    def checkout_leak(self, command):
-        """What would make the base run the checkout's code, or "": an absolute PYTHONPATH entry, or an editable
-        install in the linked environment folders or in the environment of a program the command starts."""
-        for entry in self.env.get("PYTHONPATH", "").split(os.pathsep):
-            # A relative entry resolves in the worktree.
-            if os.path.isabs(entry) and pathlib.Path(entry).resolve().is_relative_to(self.repo):
-                return f"the PYTHONPATH entry {entry}"
-        folder = pathlib.Path(coder_gate_commands.command_directory(command, str(self.repo)))
-        environments = [
-            self.repo / entry
-            for entry in [*_ignored_folders(self.repo), *_named_links(self.repo, command)]
-            if pathlib.PurePosixPath(entry).name in ENVIRONMENT_FOLDERS
-        ]
-        for words in check_scope.step_words_after_wrappers(command):
-            program = words[0] if words else ""
-            found = str(folder / program) if "/" in program else shutil.which(program, path=self.env.get("PATH"))
-            if found:
-                # Not resolved: a virtual environment's python is a link to the system one.
-                environments.append(pathlib.Path(found).parent.parent)
-        return editable_installs.checkout_import(self.repo, environments)
-
     def compare_failed_tests(self, command, output):
         """(verdict, reason) after running only the failed tests on the final tree and on the base, side by side."""
         not_compared = f"`{command}` could not be compared with the base"
-        folders = _ignored_folders(self.repo)
-        left_out = [folder for folder in folders if pathlib.PurePosixPath(folder).name in ENVIRONMENT_FOLDERS]
-        original = check_output.failure_blocks(self.repo, output, left_out)
+        folders = base_environment.ignored_folders(self.repo)
+        environment_names = base_environment.ENVIRONMENT_FOLDERS
+        left_out = [folder for folder in folders if pathlib.PurePosixPath(folder).name in environment_names]
+        original = failure_report.read_unittest(self.repo, output, left_out).blocks
         selectors = failed_test_rerun.failed_tests(command, output, self.repo)
         if not original or not selectors:
             return close_proof.NOT_COMPARABLE, f"{not_compared}: its failed tests cannot be named"
         narrowed = command_targets.replace_targets(command, self.repo, selectors)
         if narrowed is None or str(self.repo) in narrowed:
             return close_proof.NOT_COMPARABLE, f"{not_compared}: its failed tests cannot be run alone"
+        ignored = base_environment.survey_ignored(self.repo)
+        if ignored.refusal:
+            return close_proof.NOT_COMPARABLE, f"{not_compared}: {ignored.refusal}"
 
         print(f"close run: rerunning only the failed tests: `{narrowed}`", flush=True)
-        with _comparison_worktrees(self.repo, self.base, command, folders) as worktrees:
+        with _comparison_worktrees(self.repo, self.base, command, ignored) as worktrees:
             sides = [self.failures_in(worktree, narrowed, left_out) for worktree in worktrees]
-        if None in sides:
+        if any(side.blocks is None for side in sides):
             return close_proof.NOT_COMPARABLE, f"{not_compared}: the rerun's output cannot be read test by test"
 
         branch, base = sides
         differing = sorted(
             title
-            for title in {*original, *branch, *base}
-            if branch.get(title) != base.get(title) or branch.get(title) not in (None, original.get(title))
+            for title in {*original, *branch.blocks, *base.blocks}
+            if branch.blocks.get(title) != base.blocks.get(title)
+            or branch.blocks.get(title) not in (None, original.get(title))
         )
         if differing:
-            return close_proof.FAILED, "differs from the base: " + "; ".join(differing)
+            new_here = failure_report.tests_failing_only_on_branch(branch.blocks, base.blocks)
+            verdict = close_proof.FAILED if new_here else close_proof.NOT_COMPARABLE
+            return verdict, "differs from the base: " + "; ".join(differing)
+        if branch.exit_code != base.exit_code:
+            codes = f"exits {branch.exit_code} here and {base.exit_code} on the base"
+            return close_proof.NOT_COMPARABLE, f"{not_compared}: the rerun {codes}"
+        # A skip leaves no block, so the test would read as passing on both sides.
+        if branch.skipped and any(title not in branch.blocks for title in original):
+            return close_proof.NOT_COMPARABLE, f"{not_compared}: the rerun skipped a test that had failed"
+        # Both sides had this branch's copy, so a file the branch generated makes them fail alike.
+        if ignored.files and branch.blocks:
+            return close_proof.NOT_COMPARABLE, f"{not_compared}: the rerun had the checkout's ignored files"
         return close_proof.SETTLED, "; ".join(sorted(original))
 
     def failures_in(self, worktree, command, left_out):
-        """The failure blocks of one run in `worktree`, {} when it passed, None when they cannot be read."""
+        """The SideRun of one run in `worktree`."""
         log = worktree.parent / f"{worktree.name}.log"
-        result, _tail, _details = full_check.run(
+        result, _tail, details = full_check.run(
             worktree, command, str(log), self.timeout, env=self.env, base=self.base, targeted=True
         )
         status = full_check_targeted.targeted_exit(result)
@@ -360,11 +376,13 @@ class CloseRun:
             raise TimeoutError(result)
         if status == full_check_targeted.NO_RESULT_EXIT:
             raise NoResultError(result)
-        if status == 0:
-            return {}
         # A message can hold the worktree's own path; both sides must read as the checkout.
         output = log.read_text(errors="replace").replace(str(worktree), str(self.repo))
-        return check_output.failure_blocks(self.repo, output, left_out)
+        skipped = unittest_skipped_count(output)
+        if status == 0:
+            return SideRun({}, 0, skipped)
+        blocks = failure_report.read_unittest(self.repo, output, left_out).blocks
+        return SideRun(blocks, details["exit_code"], skipped)
 
 
 def _edit_warning(changes):
@@ -401,46 +419,13 @@ def _copy_failure(error):
     return str(error)
 
 
-def _listed_paths(repo, *arguments):
-    finished = script_utils.run_git(repo, "ls-files", "-z", "--others", "--exclude-standard", *arguments)
-    if finished.returncode != 0:
-        raise CloseStopError(f"git ls-files failed in {repo}: {finished.stderr.strip()}")
-    return [entry.rstrip("/") for entry in finished.stdout.split("\0") if entry]
-
-
-def _ignored_folders(repo):
-    entries = _listed_paths(repo, "--ignored", "--directory")
-    return [entry for entry in entries if (repo / entry).is_dir() and pathlib.PurePosixPath(entry).name != CACHE_FOLDER]
-
-
-def _named_links(repo, command):
-    """The untracked symlinks a word of the command names or goes through."""
-    words = [word for step in check_scope.step_words_after_wrappers(command) for word in step]
-    links = [entry for entry in _listed_paths(repo) if (repo / entry).is_symlink()]
-    return [link for link in links if any(word == link or word.startswith(f"{link}/") for word in words)]
-
-
-def _fill_worktree(repo, worktree, folders, links):
-    for entry in [*folders, *links]:
-        source = repo / entry
-        target = worktree / entry
-        if target.exists() or target.is_symlink():
-            continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if entry in links or source.name in ENVIRONMENT_FOLDERS:
-            target.symlink_to(source.resolve())
-            continue
-        # Links are followed, so a test cannot write into the checkout through a copied one.
-        shutil.copytree(source, target, ignore=shutil.ignore_patterns(CACHE_FOLDER), ignore_dangling_symlinks=True)
-
-
 @contextlib.contextmanager
-def _comparison_worktrees(repo, base, command, folders):
+def _comparison_worktrees(repo, base, command, ignored):
     """A detached worktree of the final tree, uncommitted work included, and one of the base."""
     folder = script_utils.required_git_path(repo, WORKTREE_FOLDER_GIT_PATH)
     folder.mkdir(parents=True, exist_ok=True)
     base_failure_run.sweep_leftovers(repo, folder)
-    links = _named_links(repo, command)
+    links = base_environment.named_links(repo, command)
     snapshot = worktree_snapshot.save_snapshot(repo, SNAPSHOT_REF)
     worktrees = []
     try:
@@ -450,7 +435,7 @@ def _comparison_worktrees(repo, base, command, folders):
             if added.returncode != 0:
                 raise CloseStopError(f"no comparison worktree was made: {added.stderr.strip()}")
             worktrees.append(worktree)
-            _fill_worktree(repo, worktree, folders, links)
+            base_environment.fill_worktree(repo, worktree, ignored, links)
         yield worktrees
     finally:
         for worktree in worktrees:

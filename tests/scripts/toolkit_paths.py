@@ -35,7 +35,8 @@ CODE_PHASE_END_FILE = CLAUDE_DIR / "skills" / "code" / "phase-end-block.md"
 CODE_FORK_AGENT_FILE = CLAUDE_DIR / "agents" / "code-fork.md"
 # The hooks come from the work repo's CB Security Hooks package and are not tested here, except
 # agent-model-guard.sh: it carries a local fork pass and a code-fork deny, both tested in
-# test_agent_model_guard.py, that the package must carry too.
+# test_agent_model_guard.py, that the package must carry too, and block-credential-read.sh: it carries a local pattern
+# fix, tested in test_block_credential_read.py, that the package must carry too.
 WORK_HOOKS = (
     "scripts/bash-safety-gate.sh",
     "scripts/block-credential-read.sh",

@@ -196,6 +196,76 @@ class CloseCommandsTest(unittest.TestCase):
         self.assertIn("test_value", verdict)
         self.assertNotIn("test_data (", verdict)
 
+    def test_a_new_failure_that_shows_only_with_an_ignored_file_is_not_settled_by_rerun(self):
+        body = (
+            "import pathlib\nimport unittest\n\nimport app\n\n\nclass T(unittest.TestCase):\n    def test_data(self):\n"
+            "        fixture = pathlib.Path('fixture.txt')\n        if not fixture.exists():\n"
+            "            self.skipTest('no fixture')\n        self.assertEqual(fixture.read_text(), app.VALUE)\n"
+        )
+        self.commit({".gitignore": "fixture.txt\n", "test_data.py": body, "app.py": "VALUE = 'picture'\n"})
+        self.start_branch()
+        self.commit({PLAN: self.plan("python3 -m unittest test_data"), "app.py": "VALUE = 'other'\n"})
+        (self.repo / "fixture.txt").write_text("picture")
+
+        ran = self.close_run()
+
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+        self.assertNotIn("settled by rerun", ran.stdout)
+
+    def test_a_new_failure_hidden_by_a_generated_ignored_file_is_not_settled_by_rerun(self):
+        body = (
+            "import pathlib\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_data(self):\n"
+            "        self.assertEqual(pathlib.Path('built.txt').read_text(), 'old')\n"
+        )
+        self.commit({".gitignore": "built.txt\n", "test_data.py": body})
+        self.start_branch()
+        self.commit({PLAN: self.plan("python3 -m unittest test_data")})
+        # As a build step leaves it after the branch changed its source.
+        (self.repo / "built.txt").write_text("new")
+
+        ran = self.close_run()
+
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+        self.assertNotIn("settled by rerun", ran.stdout)
+
+    def commit_submodule(self, content):
+        folder = self.repo / "vendor"
+        folder.mkdir(exist_ok=True)
+        (folder / "a.txt").write_text(content)
+        for args in (("init", "-q"), ("add", "-A"), ("commit", "-qm", content)):
+            subprocess.run(["git", *args], cwd=folder, env=self.env, check=True, capture_output=True)
+
+    def commit_submodule_test(self):
+        body = (
+            "import pathlib\nimport unittest\n\nimport app\n\n\nclass T(unittest.TestCase):\n    def test_data(self):\n"
+            "        found = [p for p in pathlib.Path('vendor').glob('*.txt') if p.read_text() == app.VALUE]\n"
+            "        self.assertEqual(len(found), 1)\n"
+        )
+        self.commit_submodule("picture")
+        self.commit({"test_data.py": body, "app.py": "VALUE = 'picture'\n"})
+        self.start_branch()
+
+    def test_a_new_failure_that_needs_a_submodule_is_not_excused(self):
+        self.commit_submodule_test()
+        self.commit({PLAN: self.plan("python3 -m unittest test_data"), "app.py": "VALUE = 'other'\n"})
+
+        ran = self.close_run()
+
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+        self.assertIn("not comparable: `python3 -m unittest test_data`", ran.stdout)
+        self.assertIn("has the submodule `vendor`", ran.stdout)
+        self.assertEqual((self.repo / "vendor/a.txt").read_text(), "picture")
+
+    def test_a_failure_the_branch_causes_by_changing_a_submodule_is_not_excused(self):
+        self.commit_submodule_test()
+        self.commit_submodule("broken")
+        self.commit({PLAN: self.plan("python3 -m unittest test_data")})
+
+        ran = self.close_run()
+
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+        self.assertIn("has the submodule `vendor`", ran.stdout)
+
     def test_files_the_command_deletes_or_rewrites_come_back(self):
         body = (
             "import os\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_writes(self):\n"
@@ -265,6 +335,14 @@ class CloseCommandsTest(unittest.TestCase):
         self.assertEqual(red.returncode, 1, red.stdout + red.stderr)
         self.assertNotIn("test stock", runs.read_text())
         self.assertIn(f"fix `{shared}`", red.stdout)
+
+        # With the base on the same commit, the same failure is the base's.
+        self.git("branch", "-f", "main", "HEAD")
+        excused = self.close_run()
+
+        self.assertEqual(excused.returncode, 0, excused.stdout + excused.stderr)
+        covered = f"covered: `{narrow}` (green in `{shared}`, settled by rerun: FAIL: test_code"
+        self.assertIn(covered, excused.stdout)
 
     def test_overlapping_commands_run_once_and_an_answer_for_that_run_counts_for_each(self):
         runs, files = self.django_project("order", "stock", "audit")
