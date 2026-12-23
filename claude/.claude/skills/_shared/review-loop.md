@@ -285,7 +285,8 @@ Then verify, in this order:
    put every file of the pass back from `<pre-pass tree>`, drop only the `strays` entries this pass added (those with this round's `round<r>-strays.diff`), and end the loop: reason `fix_removed_guard`. When the diff at the loop's start added lines
    and the passes together removed half or more of them, end the loop: reason `fix_gutted_change`.
 4. **Targeted check.** Run `python3 ~/.claude/scripts/code/code_wait.py check '<repo>' -- --base <base>
-   --log '<run folder>/check.log'`, plus `--plan '<plan>' --phase <N>` when both exist. Exit 4 means the check still
+   --log '<run folder>/check.log'`, plus `--plan '<plan>' --phase <N>` when both exist. Make each `code_wait.py check`
+   call with the Bash `timeout` set to 600000. Exit 4 means the check still
    runs: repeat `python3 ~/.claude/scripts/code/code_wait.py check '<repo>'` until it exits with another code, and
    never read 4 as a pass or a failure. After any repair, the flagged call takes `--restart` before the `--`. Exit 2
    ends the loop: reason `check_setup_fault`. Exit 3 means no result: make the flagged call again once, end the loop

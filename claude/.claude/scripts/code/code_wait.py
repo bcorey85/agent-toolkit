@@ -365,7 +365,7 @@ def wait_check(repo, start):
     if run is None:
         return NO_RESULT_EXIT
 
-    # Stopping an old check comes out of this call's wait, so the call stays under its Bash timeout.
+    # Stopping an old check uses up part of this call's WAIT_SECONDS, so the wait stays within it.
     seconds_left = max(0, WAIT_SECONDS - (time.monotonic() - began))
     if not check_has_ended(folder, run, seconds_left):
         print_run_again(code_run_names.WAIT_CHECK_VERB, repo)

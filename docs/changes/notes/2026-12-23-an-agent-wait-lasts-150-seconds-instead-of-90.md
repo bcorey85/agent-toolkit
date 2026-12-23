@@ -7,7 +7,7 @@ generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-23T02:59:51-06:0
 seq: 3
 origin: "hillclimb"
 kind: "fix"
-components: ["script/code-wait"]
+components: ["script/code-wait", "shared/fork-runner", "shared/review-loop", "skill/code"]
 evidence: ["hillclimb item 1008", "count over 322 code-fork transcripts of seven days"]
 watches: []
 test: ""
@@ -16,7 +16,7 @@ queue: ["1008"]
 
 ## Change
 
-`WAIT_SECONDS` in `claude/.claude/scripts/code/code_wait.py` is `BACKGROUND_AFTER_SECONDS - 30`, 150 s, for the `agent` and the `check` wait. The 90 s cap is deleted.
+`WAIT_SECONDS` in `claude/.claude/scripts/code/code_wait.py` is `BACKGROUND_AFTER_SECONDS - 30`, 150 s, for the `agent` and the `check` wait. The 90 s cap is deleted. `claude/.claude/skills/_shared/fork-runner.md`, `claude/.claude/skills/_shared/review-loop.md` and `claude/.claude/skills/code/SKILL.md` tell the fork to make each `code_wait.py` call with the Bash `timeout` set to 600000, so the 150 s wait ends in the foreground.
 
 ## Evidence
 
