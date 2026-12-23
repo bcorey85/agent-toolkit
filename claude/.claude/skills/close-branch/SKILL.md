@@ -6,7 +6,7 @@ allowed-tools: [Bash, Read, Write, Glob, Grep, Agent, AskUserQuestion, Skill]
 
 # Close branch
 
-One pass over the finished branch: the structure reviewer reads the tree, one coder fixes its blocking findings, and the review loop reviews the whole branch, runs the full check and has plan-verifier check the criteria. Reviewers never edit.
+One pass over the finished branch: the structure reviewer reads the tree, one coder fixes its blocking findings, and the review loop reviews the whole branch, has plan-verifier check the criteria, then runs the full check once. Reviewers never edit.
 
 ## Step 1: scripts first
 

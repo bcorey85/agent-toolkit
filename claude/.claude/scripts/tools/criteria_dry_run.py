@@ -247,6 +247,9 @@ def report_close_verdict(label, command, plan_path, repo_dir):
     except (OSError, ValueError, worktree_snapshot.WorkTreeTreeError) as error:
         status = close_proof.Status(close_proof.MISSING, str(error))
     verdict = status.verdict.upper().replace(" ", "_")
+    if status.verdict == close_proof.MISSING and not status.reason:
+        print(f"CHECK {label} CLOSE_RUN_NO_RESULT {command} (the close run comes after this check)")
+        return False
     satisfied = status.verdict in close_proof.SATISFIED
     note = f" ({status.reason})" if satisfied and status.reason else ""
     print(f"CHECK {label} CLOSE_RUN_{verdict} {command}{note}")
