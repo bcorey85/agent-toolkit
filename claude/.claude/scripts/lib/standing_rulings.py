@@ -1,7 +1,6 @@
 """standing_rulings.py: the one form and the one reader for a standing ruling, an order that covers a whole class of
 changes (`covers: rewords`, by the user or the orchestrating session for an AC whose owner is `session` or
-`plan`; `covers: owner-lines`, by the user or the orchestrating session), and the test for a plan-impact record that
-only rewords an AC.
+`plan`; `covers: owner-lines`, by the user or the orchestrating session).
 
 A standing ruling is one line in the plan's `## Plan Deviations` section or in `03-decisions.md` beside the plan:
 
@@ -14,7 +13,6 @@ import re
 from typing import NamedTuple
 
 import plan_format
-import plan_impact
 import script_utils
 
 COVERS_REWORDS = "rewords"
@@ -92,21 +90,3 @@ def first_ruling_covering(plan_path, covers):
 def reword_ruling(plan_path):
     """The first standing ruling of the plan that covers rewords, or None."""
     return first_ruling_covering(plan_path, COVERS_REWORDS)
-
-
-def impact_rewords_criterion(records):
-    """True when `records` (PlanImpact) is not empty and every one has `kind` reword and names an AC id in its
-    `acceptance_criteria`: each keeps its AC and changes only its words."""
-    if not records:
-        return False
-    for record in records:
-        if record.kind != plan_impact.REWORD_KIND:
-            return False
-        if not plan_format.criterion_ids_in(record.acceptance_criteria):
-            return False
-    return True
-
-
-def ruling_label(ruling):
-    """Who and when of a standing ruling, for display text that holds no second time."""
-    return f"{ruling['who']} at {ruling['at']}"

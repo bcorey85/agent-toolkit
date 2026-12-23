@@ -64,22 +64,6 @@ class PlanImpact(NamedTuple):
         return self.acceptance_criteria != NO_CRITERIA
 
 
-JSON_SCHEMA = {
-    "type": "object",
-    "additionalProperties": False,
-    "required": list(REQUIRED_KEYS),
-    "description": (
-        f"A plan impact: {', '.join(TEXT_KEYS)} each one non-blank line; cause {' or '.join(CAUSES)}; "
-        f"optional kind {', '.join(KINDS)}; acceptance_criteria is `{NO_CRITERIA}` when none changes."
-    ),
-    "properties": {
-        **{key: {"type": "string", "pattern": "^\\S[^\\n]*$"} for key in TEXT_KEYS},
-        "cause": {"enum": list(CAUSES)},
-        "kind": {"enum": list(KINDS)},
-    },
-}
-
-
 def _line_error(number, line, problem):
     return PlanImpactFormatError(f"line {number}: `{line[:LINE_SNIPPET_CHARS]}`: {problem}")
 

@@ -363,10 +363,7 @@ class ForkHandbackTests(unittest.TestCase):
         self.assertEqual("", done.stdout)
 
     def test_code_fork_handback_never_reads_the_coder_gate_file(self):
-        reviewed_text = fork_transcript.fixture_text_with(
-            fork_transcript.bash_record(fork_transcript.REVIEW_START_COMMAND),
-            fork_transcript.bash_record(fork_transcript.WAIT_REVIEW_COMMAND),
-        )
+        reviewed_text = fork_transcript.fixture_text_with(*fork_transcript.stop_write_records())
         self.transcript.write_text(reviewed_text)
         gate_set = subprocess.run(
             [sys.executable, "-B", str(GATE_SCRIPT), "set", "exit 3"],
@@ -400,10 +397,7 @@ class ForkHandbackTests(unittest.TestCase):
         (scripts / "lib" / "fork_close_pass.py").write_text(
             "def close_pass_reason(hook):\n    raise RuntimeError('boom')\n"
         )
-        reviewed_text = fork_transcript.fixture_text_with(
-            fork_transcript.bash_record(fork_transcript.REVIEW_START_COMMAND),
-            fork_transcript.bash_record(fork_transcript.WAIT_REVIEW_COMMAND),
-        )
+        reviewed_text = fork_transcript.fixture_text_with(*fork_transcript.stop_write_records())
         self.transcript.write_text(reviewed_text)
 
         done = self.fork_hook(copied_gate)

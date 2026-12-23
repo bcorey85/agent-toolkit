@@ -1,17 +1,19 @@
 ---
 name: glossary
-description: Look up a domain term in the project's glossary, build a glossary from the code when none exists, or find terms the code spells several ways. Use when the user asks what a term means here, whether a name already exists, which word to use for a concept, or to unify naming. Triggers on "/glossary", "is there a term for", "what do we call", "glossary setup", "divergent terms", "unify naming".
+description: Look up a domain term in the project's glossary, build a glossary from the code when none exists, find terms the code spells several ways, or settle one meaning per word with the user. Use when the user asks what a term means here, whether a name already exists, which word to use for a concept, whether names hide what the code does, or to unify naming. Triggers on "/glossary", "is there a term for", "what do we call", "glossary setup", "divergent terms", "unify naming", "domain language", "one meaning per word".
 ---
 
 # Glossary — the project's domain words
 
-Three modes, picked by the first argument:
+Four modes, picked by the first argument:
 
 - `/glossary <term or question>`: look up.
 - `/glossary setup`: build `docs/glossary.md` from the code.
 - `/glossary drift`: find concepts the code names more than one way.
+- `/glossary unify [area]`: settle one meaning per word for an area with the user, then rename in one batch. Read
+  `unify.md` in this folder and follow it.
 
-The skill works on a repo with no glossary file. Never require one, and never write one outside `setup`.
+The skill works on a repo with no glossary file. Never require one, and never create one outside `setup`.
 
 For every entry you propose or write, name the domain concept and the ambiguity the entry resolves: competing
 names, distinct domain meanings or a meaning a reader could not infer. Apply this test to actions too. Leave

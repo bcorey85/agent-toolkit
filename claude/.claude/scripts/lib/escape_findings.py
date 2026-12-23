@@ -1,8 +1,8 @@
 """escape_findings.py: the one reader of the escape findings JSON a /review findings= run hands to log_escape.py.
 
 `load(path)` returns an EscapeFindings, or raises EscapeFindingsError naming the item index and the field. The shared
-keys of each item go through review_core.validate_one_finding; this module adds user_reported (a bool) and the
-optional stage, line_commit, reflect_id and PR source id.
+keys of each item go through validate_one_finding; load adds user_reported (a bool) and the optional stage,
+line_commit, reflect_id and PR source id.
 
 usage: escape_findings.py check <file>   exits 0 when the file loads, else prints the reason and exits 2.
 """
@@ -13,16 +13,17 @@ import re
 import sys
 from typing import NamedTuple
 
-LIB_DIR = pathlib.Path(__file__).resolve().parent
-sys.path[:0] = [str(LIB_DIR), str(LIB_DIR.parent / "review")]
+sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent)]
 import iso_time
-import review_core
+import plan_impact
+import review_row_vocab
 
 BAD_INPUT_EXIT = 2
+REQUIRED_KEYS = ("file", "line", "severity", "title", "detail", "level", "rule_id", "class")
 TOP_STRING_KEYS = ("stage", "line_commit", "branch", "seeded_at", "line_commit_failure")
 PR_ID_KEYS = ("comment_id", "review_id")
 ITEM_STRING_KEYS = ("stage", "line_commit", "reflect_id")
-FIELD_IN_MESSAGE = re.compile(r"findings\[\d+\]\.(\w+)|key '(\w+)'")
+FIELD_IN_MESSAGE = re.compile(r"findings\[\d+\]\.(\w+)")
 UNNAMED_FIELD = "finding"
 
 
@@ -47,12 +48,12 @@ class EscapeFindings(NamedTuple):
 
 
 def field_of(message):
-    """The field a validate_one_finding message names, or UNNAMED_FIELD."""
+    """The field a review_row_vocab message names, or UNNAMED_FIELD, which every plan_impact message gets."""
     match = FIELD_IN_MESSAGE.search(message)
     if match is None:
         return UNNAMED_FIELD
 
-    return match.group(1) or match.group(2)
+    return match.group(1)
 
 
 def read_payload(path):
@@ -124,9 +125,34 @@ def pr_source_fields(index, raw):
     return source
 
 
+def validate_one_finding(idx, raw):
+    if not isinstance(raw, dict):
+        raise EscapeFindingsError(idx, UNNAMED_FIELD, "is not an object")
+    for key in REQUIRED_KEYS:
+        if key not in raw:
+            raise EscapeFindingsError(idx, key, "missing required key")
+    if not isinstance(raw["file"], str) or not raw["file"].strip():
+        raise EscapeFindingsError(idx, "file", "must be a non-empty string")
+    if type(raw["line"]) is not int or raw["line"] < 1:
+        raise EscapeFindingsError(idx, "line", "must be an integer >= 1")
+    finding = {
+        "file": raw["file"].strip(),
+        "line": raw["line"],
+        "severity": raw["severity"],
+        "title": str(raw["title"]).strip(),
+        "detail": str(raw["detail"]).strip(),
+        "reviewer": raw["reviewer"].strip() if isinstance(raw.get("reviewer"), str) else "",
+        **review_row_vocab.graded_fields(idx, raw),
+    }
+    if "plan_impact" in raw:
+        record = plan_impact.record_from_fields(raw["plan_impact"])
+        finding["plan_impact"] = plan_impact.record_fields(record)
+    return finding
+
+
 def parse_item(index, raw):
     try:
-        item = review_core.validate_one_finding(index, raw)
+        item = validate_one_finding(index, raw)
     except ValueError as error:
         raise EscapeFindingsError(index, field_of(str(error)), str(error)) from error
 

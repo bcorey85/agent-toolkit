@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# log-review-metrics — one metrics row per review loop run, written by review_core at the loop's end and by test-audit and stage, to the local file only
+# log-review-metrics — one metrics row per review loop run, written by test-audit and stage, to the local file only
 #
 # usage: log-review-metrics key=value [key=value ...]
 #   e.g. log-review-metrics iter=2 fix=1 fixed=2 skipped_fp=1 ask=0 result=PASS
