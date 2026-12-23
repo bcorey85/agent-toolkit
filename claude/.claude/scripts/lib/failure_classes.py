@@ -15,9 +15,9 @@ class FailureClassesError(Exception):
     """The list cannot be read, or a name cannot be a class; the message says why."""
 
 
-class AddedClass(NamedTuple):
+class ApprovedClass(NamedTuple):
     slug: str
-    added: bool
+    is_new: bool
 
 
 def list_path():
@@ -74,7 +74,7 @@ def add_class(name):
     classes = approved_classes()
     existing = approved_slug(classes, name)
     if existing is not None:
-        return AddedClass(existing, added=False)
+        return ApprovedClass(existing, is_new=False)
 
     slug = script_utils.slugify(name)
     if slug in ("", NO_CLASS_FITS, UNCLASSED):
@@ -85,4 +85,4 @@ def add_class(name):
     # One object per line: the file is reviewed and committed by hand.
     body = ",\n".join(f"  {json.dumps(entry, ensure_ascii=False)}" for entry in entries)
     script_utils.write_text_atomically(list_path(), f"[\n{body}\n]\n")
-    return AddedClass(slug, added=True)
+    return ApprovedClass(slug, is_new=True)

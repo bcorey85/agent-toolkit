@@ -76,6 +76,11 @@ def is_in_requirements_folder(path):
     return pathlib.PurePosixPath(path).parent.name == "requirements"
 
 
+def is_environment_folder(path):
+    """Whether a folder's name is one in ENVIRONMENT_FOLDERS."""
+    return pathlib.PurePosixPath(path).name in ENVIRONMENT_FOLDERS
+
+
 def is_dependency_file(path):
     """Whether a path is a dependency manifest or lockfile, at any depth: a name in LOCKFILE_NAMES or
     DEPENDENCY_MANIFEST_NAMES, or a requirements file."""

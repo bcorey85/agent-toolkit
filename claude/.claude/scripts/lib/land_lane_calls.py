@@ -3,13 +3,19 @@
 land_lane.py and merge_gate.py push to master from inside Python, so no git gate sees the push. The one form a
 non-coder may run either in is the plain `python3 <main checkout's script> <lane worktree>`, with only `cd <dir>`
 steps before it (`landing_steps` reads it; `is_main_checkout_script` says the script word is the main checkout's copy).
-A `python3 <script>` step with `--help` or `-h`, anywhere in a command, prints help and lands nothing (`prints_help`).
+A `python3 <script>` step with `--help` or `-h`, anywhere in a command, prints help and lands nothing (`prints_help`);
+with the main checkout's copy it may also sit beside plain steps, when every step that runs a landing script is plain
+or such a help call.
 A step runs a script when its command, after wrappers (env, nice, timeout, systemd-run, ...), is the script itself or
 a Python interpreter whose first non-option word is the script or `-m` and its module, or when a launcher (xargs,
 parallel, watch, flock, find -exec), read past its own options by launched_command, a shell `-c` text, an ssh command
 text or an eval runs such a command. Text that watch or parallel joins and hands to a shell is read as shell text. A
 word that only mentions it (an echo or grep argument, a `cat` or `rg` of the file, a heredoc body, a test file named
 after it) runs nothing.
+
+A run this reader does not see (such as through a variable, a substitution, env -S, a joined -m, a path built by an
+expansion, or a program it does not model) is not blocked; the committed script still runs its own checks, an altered
+copy or environment need not.
 """
 
 import os
