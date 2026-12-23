@@ -108,7 +108,7 @@ def main():
         if args.check:
             version, label = None, "preview"
         else:
-            benches = (pathlib.Path.home() / "dev/evals").resolve()
+            benches = script_utils.bench_repos_root()
             if os.environ.get("AGENT_EVALS_BENCH_RUN") or any(
                 path.resolve().is_relative_to(benches) for path in (args.repo, pathlib.Path.cwd())
             ):

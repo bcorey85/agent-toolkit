@@ -52,7 +52,7 @@ def _require_phase_run(repo, plan, phase_id):
     if folder is None:
         raise ValueError(f"{plan}: no /code run; start the phase in the plan's checkout")
     phase_file = folder / code_run_names.PHASE_BINDING_FILE
-    phase = script_utils.read_json_object(phase_file)
+    phase = code_run_folder.phase_binding(repo, report_torn=False)
     base = phase.get("base")
     saved = phase.get("plan")
     if not (
