@@ -8,7 +8,7 @@ seq: 9
 origin: "session-report"
 kind: "fix"
 components: ["script/close-commands"]
-evidence: ["census"]
+evidence: ["reproduction"]
 watches: []
 test: "tests/scripts/test_base_comparison.py::GuardedBaseRunTest.test_a_close_failure_is_refused_when_the_branch_changed_the_lockfile"
 asked: "2026-12-22T18:12:48-06:00: the user said to work through every open non-bench queue item"

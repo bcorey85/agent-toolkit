@@ -8,9 +8,9 @@ seq: 8
 origin: "session-report"
 kind: "fix"
 components: ["script/full-check", "script/close-commands"]
-evidence: []
+evidence: ["reproduction"]
 watches: []
-test: "tests/scripts/test_base_comparison.py"
+test: "tests/scripts/test_base_comparison.py::GuardedBaseRunTest.test_a_phase_failure_is_refused_when_the_base_would_import_the_checkout"
 queue: "776"
 asked: "2026-12-22T17:51:07-06:00: the user said to work through every open non-bench queue item"
 ---
