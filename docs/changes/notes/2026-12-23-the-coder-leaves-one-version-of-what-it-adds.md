@@ -17,8 +17,8 @@ unmeasured: "The rule meter measured the coder paragraph at 3 builds a side, und
 
 ## Change
 
-- `agents/coder.md`: a last paragraph has the coder check its diff for second versions before it hands back. It looks in the files it opened, then searches the repo, keeps one version and uses it at every site. Code that only looks alike and expected values written out in tests stay apart. A merge that would change a public contract or an AC is reported as a `PLAN-IMPACT`.
-- `skills/_shared/review-loop.md` § Step 5, the fix brief: one sentence says that leaving one version of what the fix adds or changes is part of the fix. It points at the coder's check and does not repeat it.
+- `claude/.claude/agents/coder.md`: a last paragraph has the coder check its diff for second versions before it hands back. It looks in the files it opened, then searches the repo, keeps one version and uses it at every site. Code that only looks alike and expected values written out in tests stay apart. A merge that would change a public contract or an AC is reported as a `PLAN-IMPACT`.
+- `claude/.claude/skills/_shared/review-loop.md` § Step 5, the fix brief: one sentence says that leaving one version of what the fix adds or changes is part of the fix. It points at the coder's check and does not repeat it.
 
 The coder briefs in `/code`, `/refactor` and `/close-branch` do not carry the "do not refactor surrounding code" limit, so they are unchanged.
 
@@ -30,14 +30,14 @@ user request: the user's condition was clearly fewer copies in builds with the r
 
 ## Result
 
-| | with the check | without |
+| | with the rule | without the rule |
 | --- | --- | --- |
-| second copies left, of 12 chances | 1 (0, 1, 0) | 10 (2, 4, 4) |
+| second copies left | 1 of 12 chances (0, 1, 0) | 10 of 12 chances (2, 4, 4) |
 | output tokens, all builds | 67k | 69k |
 
 - An outside read calls 2 of the 10 too strict, which leaves 8 against 1.
 - The look-alike control stayed apart in all 6 builds, and every job worked.
-- Production lines changed rose 29% with the check.
+- Production lines changed rose 29% with the rule.
 
 Limits: one brief, few builds, and no fix pass from the review loop. The fix-brief sentence was not in the test: nothing measured it.
 
@@ -47,4 +47,4 @@ None: see `unmeasured`.
 
 ## Back-out
 
-Delete the last paragraph of `agents/coder.md` and the last sentence of the "Fix only the findings listed below" paragraph in `skills/_shared/review-loop.md`.
+Delete the last paragraph of `claude/.claude/agents/coder.md` and the last sentence of the "Fix only the findings listed below" paragraph in `claude/.claude/skills/_shared/review-loop.md`.
