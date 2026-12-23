@@ -1,6 +1,7 @@
 """How to read a test runner's output: the runner's summary lines, the passed-test count, and whether a filtered run
 reported any passed test. Whether a command runs tests is check_scope's."""
 
+import pathlib
 import re
 
 import bash_ast
@@ -11,7 +12,15 @@ from check_scope import names_test_filter, runs_tests
 # `N passed` (pytest, vitest, jest, playwright, cargo), `N passing` (mocha), `N pass` (bun).
 PASSED_TESTS = re.compile(r"([1-9]\d*) pass(?:ed|ing)?\b")
 GO_PACKAGE_OK = re.compile(r"^ok[ \t]+\S+\t(?:[\d.]+s|\(cached\)).*$", re.MULTILINE)
-VITEST_COUNTS = re.compile(r"^[ \t]*Tests[ \t]+(no tests|\d+ \w+(?: \| \d+ \w+)*)(?: \(\d+\))?[ \t]*$", re.MULTILINE)
+VITEST_TESTS_LINE = re.compile(
+    r"^(?P<indent>[ \t]*)Tests(?P<gap>[ \t]+)(?P<rest>(?P<states>\S[^\n]*?)(?: \(\d+\))?)[ \t]*$", re.MULTILINE
+)
+# The states of a `Tests` line that are read as counts; a state of more than one word is not.
+VITEST_COUNT_STATES = re.compile(r"no tests|\d+ \w+(?: \| \d+ \w+)*")
+VITEST_FILES_LINE = re.compile(r"^ *Test Files  +(\S.*?)\s*$", re.MULTILINE)
+# `<states> (<total>)`.
+VITEST_TOTALLED_STATES = re.compile(r"(.+) \((\d+)\)")
+JEST_TESTS_LINE = re.compile(r"^Tests: +(\S.*?)\s*$", re.MULTILINE)
 MAX_RUNNER_SUMMARIES = 5
 # The mark node --test's spec reporter prints in front of a summary line.
 INFO_MARK = "\N{INFORMATION SOURCE}"
@@ -46,16 +55,25 @@ UNITTEST_SUMMARY = re.compile(r"^(Ran ([1-9]\d*) tests? in [\d.]+s)\s*\n+\s*(OK\
 # A command substitution `$(...)` or backticks: its runner's output goes into the outer command, not into its report.
 SUBSTITUTION = re.compile(r"\$\([^)]*\)|`[^`]*`")
 GO_NO_TESTS = "[no tests to run]"
+UNITTEST_SKIPPED = re.compile(r"^(?:OK|FAILED) \(.*\bskipped=(\d+)", re.MULTILINE)
+# Python's FileNotFoundError and ModuleNotFoundError, and Node's ENOENT and module lookup.
+MISSING_NAME = re.compile(
+    r"(?:no such file or directory(?:: |, \w+ )(?:PosixPath\()?|No module named |Cannot find module )"
+    r"['\"]([^'\"\n]+)['\"]",
+    re.IGNORECASE,
+)
 
 
 def vitest_test_counts(output):
     """The last Vitest Tests summary, without the total, or empty if none was printed."""
     summaries = list(vitest_summaries(strip_ansi(output)))
-    return summaries[-1].group(1) if summaries else ""
+    return summaries[-1]["states"] if summaries else ""
 
 
 def vitest_summaries(plain):
-    return VITEST_COUNTS.finditer(plain)
+    for line in VITEST_TESTS_LINE.finditer(plain):
+        if VITEST_COUNT_STATES.fullmatch(line["states"]):
+            yield line
 
 
 def pytest_broken_count(plain):
@@ -68,6 +86,60 @@ def pytest_broken_count(plain):
         return None
     counts = PYTEST_BROKEN_COUNT.findall(summaries[0])
     return sum(int(count) for count in counts)
+
+
+def failed_count(runner, output):
+    """The failed plus error count of the runner's own summary line, None when it cannot be read."""
+    plain = strip_ansi(output)
+    if runner == "pytest":
+        return pytest_broken_count(plain)
+
+    states = _summary_states(runner, plain)
+    if states is None:
+        return None
+    failed = re.search(r"(\d+) failed", states)
+    return int(failed[1]) if failed else 0
+
+
+def unittest_skipped_count(output):
+    """How many tests a unittest or Django run says it skipped."""
+    return sum(int(count) for count in UNITTEST_SKIPPED.findall(strip_ansi(output)))
+
+
+def missing_names(output):
+    """The last part of each file or module name the output reports as missing, which two checkouts share."""
+    return {pathlib.PurePosixPath(found).name for found in MISSING_NAME.findall(strip_ansi(output))}
+
+
+def vitest_ran_every_test(plain):
+    """Whether the states on the `Test Files` and `Tests` lines each add up to their total: a run that bailed leaves
+    tests out, and the tests of a file that never started are missing from the `Tests` total."""
+    file_lines = VITEST_FILES_LINE.findall(plain)
+    files = file_lines[-1] if file_lines else None
+    tests = _summary_states("vitest", plain)
+    return _states_add_up(files) and _states_add_up(tests)
+
+
+def _summary_states(runner, plain):
+    """The text of the last `Tests` summary line of vitest or jest, None when there is none."""
+    if runner == "jest":
+        found = JEST_TESTS_LINE.findall(plain)
+    else:
+        # A failure is compared only over the line as vitest lays it out: spaces, at least two after `Tests`.
+        found = [
+            line["rest"]
+            for line in VITEST_TESTS_LINE.finditer(plain)
+            if "\t" not in line["indent"] + line["gap"] and len(line["gap"]) >= 2
+        ]
+    return found[-1] if found else None
+
+
+def _states_add_up(states):
+    totalled = VITEST_TOTALLED_STATES.fullmatch(states or "")
+    if not totalled:
+        return False
+    counted = sum(int(count) for count in re.findall(r"\d+", totalled[1]))
+    return counted == int(totalled[2])
 
 
 def unittest_test_id(name, owner):
@@ -106,7 +178,7 @@ def runner_summaries(output, limit=MAX_RUNNER_SUMMARIES):
         found += [(match.start(), match.group(0).strip(" =\t")) for match in pattern.finditer(plain)]
 
     for match in vitest_summaries(plain):
-        if re.search(r"\b[1-9]\d* (?:passed|failed)\b", match.group(1)):
+        if re.search(r"\b[1-9]\d* (?:passed|failed)\b", match["states"]):
             found.append((match.start(), match.group(0).strip()))
     for match in UNITTEST_SUMMARY.finditer(plain):
         found.append((match.start(), f"{match.group(1)}: {match.group(3)}"))

@@ -304,7 +304,10 @@ def command_status(repo, plan, command, tree):
     if not command_cover.ran_any_of(command, repo, result.get("ran_labels", [])):
         return own
     if shared.verdict in GREEN:
-        return Status(COVERED, f"green in `{run}`", shared.row)
+        covered_by = f"green in `{run}`"
+        if shared.verdict != PASSED:
+            covered_by = f"{covered_by}, {shared.verdict}: {shared.reason}"
+        return Status(COVERED, covered_by, shared.row)
     if shared.verdict == ANSWERED:
         return Status(ANSWERED, f"{shared.reason}, for `{run}`", shared.row)
     step = "answer or fix" if shared.verdict in ANSWERABLE else "fix"
