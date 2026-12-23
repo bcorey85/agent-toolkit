@@ -38,6 +38,7 @@ class ForkReviewGateTests(unittest.TestCase):
         self.addCleanup(temp_directory.cleanup)
         self.root = pathlib.Path(temp_directory.name)
         self.transcript = self.root / f"agent-{AGENT_ID}.jsonl"
+        self.stop_repo = ft.StopRepo(self)
         fork_review.HOOK_FORK_READS.clear()
         self.addCleanup(fork_review.HOOK_FORK_READS.clear)
 
@@ -84,6 +85,12 @@ class ForkReviewGateTests(unittest.TestCase):
 
         self.assert_sent_back(self.run_gate())
 
+    def test_a_run_behind_queued_messages_with_no_review_is_sent_back(self):
+        queued = ft.queued_records("first message", "second message", "third message")
+        self.write_records(*queued, ft.skill_record(), ft.coder_record(), ft.text_record())
+
+        self.assert_sent_back(self.run_gate())
+
     def test_review_before_the_coder_dispatch_is_sent_back(self):
         self.make_repo(phase_done=True)
         self.write_records(
@@ -97,19 +104,30 @@ class ForkReviewGateTests(unittest.TestCase):
         self.assert_sent_back(self.run_gate())
 
     def test_stop_md_written_after_the_coder_passes(self):
-        self.write_records(ft.skill_record(), ft.coder_record(), *ft.stop_write_records(), ft.text_record())
+        self.write_records(ft.skill_record(), ft.coder_record(), *self.stop_repo.write_records(), ft.text_record())
+
+        self.assert_passes(self.run_gate())
+
+    def test_a_stop_in_the_run_folder_of_a_bare_layout_worktree_passes(self):
+        self.make_repo(phase_done=False)
+        bare = self.root / "clone" / ".bare"
+        worktree = self.root / "clone" / "wt"
+        self.git("clone", "-q", "--bare", ".", str(bare))
+        self.git("--git-dir", str(bare), "worktree", "add", "-q", str(worktree))
+        stop_file = bare / "worktrees" / "wt" / "code-phase" / "stop.md"
+        stop = self.stop_repo.write_records(file_path=str(stop_file.resolve()), cwd=str(worktree))
+        self.write_records(ft.skill_record(), ft.coder_record(), *stop, ft.text_record())
 
         self.assert_passes(self.run_gate())
 
     def test_stale_stop_md_before_the_coder_is_sent_back(self):
-        self.write_records(ft.skill_record(), *ft.stop_write_records(), ft.coder_record(), ft.text_record())
+        self.write_records(ft.skill_record(), *self.stop_repo.write_records(), ft.coder_record(), ft.text_record())
 
         self.assert_sent_back(self.run_gate())
 
     def test_incomplete_stop_followed_by_another_coder_is_sent_back(self):
-        self.write_records(
-            ft.skill_record(), ft.coder_record(), *ft.stop_write_records(), ft.coder_record(), ft.text_record()
-        )
+        stop = self.stop_repo.write_records()
+        self.write_records(ft.skill_record(), ft.coder_record(), *stop, ft.coder_record(), ft.text_record())
 
         self.assert_sent_back(self.run_gate())
 
@@ -120,7 +138,7 @@ class ForkReviewGateTests(unittest.TestCase):
         self.write_records(
             ft.skill_record(),
             ft.coder_record(),
-            *ft.stop_write_records(),
+            *self.stop_repo.write_records(),
             tick,
             ft.result_record("toolu_tick", "ticked"),
             ft.text_record(),
@@ -184,11 +202,10 @@ class ForkReviewGateTests(unittest.TestCase):
 
     def test_a_write_to_a_look_alike_stop_file_is_no_stop(self):
         for name in ("review-stop.md", "stop.md.bak"):
-            file_path = f"/tmp/repo/.git/code-phase/{name}"
+            file_path = str(pathlib.Path(self.stop_repo.stop_file).with_name(name))
             with self.subTest(name=name):
-                self.write_records(
-                    ft.skill_record(), ft.coder_record(), ft.stop_write_record(file_path), ft.text_record()
-                )
+                stop = self.stop_repo.write_record(file_path)
+                self.write_records(ft.skill_record(), ft.coder_record(), stop, ft.text_record())
 
                 self.assert_sent_back(self.run_gate())
 
@@ -404,11 +421,13 @@ class ForkReviewGateTests(unittest.TestCase):
     def test_a_stop_that_does_not_say_the_phase_stopped_is_sent_back(self):
         other_folder = str(self.root / "notes" / "stop.md")
         stops = {
-            "phase-complete text": ft.stop_write_records(content="Phase 1 complete. Risk: low.\n\nTo go on: /code\n"),
-            "no resume line": ft.stop_write_records(content="Stopped: the check failed.\n"),
-            "rejected write": ft.stop_write_records(is_error=True),
-            "outside a run folder": ft.stop_write_records(file_path=other_folder),
-            "bash heredoc": [ft.bash_record(f"cat > {ft.STOP_FILE_PATH} <<'EOF'\n{ft.INCOMPLETE_STOP_TEXT}EOF")],
+            "phase-complete text": self.stop_repo.write_records(
+                content="Phase 1 complete. Risk: low.\n\nTo go on: /code\n"
+            ),
+            "no resume line": self.stop_repo.write_records(content="Stopped: the check failed.\n"),
+            "rejected write": self.stop_repo.write_records(is_error=True),
+            "outside a run folder": self.stop_repo.write_records(file_path=other_folder),
+            "bash heredoc": [ft.bash_record(f"cat > {self.stop_repo.stop_file} <<'EOF'\n{ft.INCOMPLETE_STOP_TEXT}EOF")],
         }
         for label, records in stops.items():
             with self.subTest(label=label):
@@ -459,7 +478,10 @@ class ForkReviewGateTests(unittest.TestCase):
                 self.write_records(
                     ft.skill_record(),
                     *self.planned_phase_records(tick_phase),
-                    *ft.stop_write_records(content="Phase 1 complete.\n\nTo go on: /code\n"),
+                    *self.stop_repo.write_records(
+                        file_path=str(self.repo / ".git" / "code-phase" / "stop.md"),
+                        content="Phase 1 complete.\n\nTo go on: /code\n",
+                    ),
                     ft.text_record(),
                 )
 

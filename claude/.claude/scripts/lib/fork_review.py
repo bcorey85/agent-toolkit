@@ -23,6 +23,7 @@ import plan_format
 import reviewed_tree
 import script_utils
 from agent_names import FORK_AGENT_TYPE
+from code_run_names import WRITE_STOP_SCRIPT
 from fork_review_commands import RUNTIME_VALUE
 from fork_review_transcript import (
     ForkReview,
@@ -40,8 +41,9 @@ REASON = (
     "This /code run dispatched a coder for a phase and shows neither a finished review of it nor an incomplete "
     "stop. Finish step 4 of the /code skill: the review loop in `~/.claude/skills/_shared/review-loop.md`, then "
     "step e's change-file check and tick. If the run must stop before the phase ends, write an incomplete stop "
-    f"to `<run folder>/{STOP_FILE}` with the Write tool: what stopped and why, then its `To go on:` line. A "
-    "phase-complete stop does not count without that review."
+    f"to `<run folder>/{STOP_FILE}` with the Write tool: what stopped and why, then its `To go on:` line. When "
+    f"Write is refused there, run `python3 ~/.claude/scripts/code/{WRITE_STOP_SCRIPT}` as the only step of its call, "
+    "with that text on stdin. A shell redirect does not count, nor does a phase-complete stop without that review."
 )
 
 

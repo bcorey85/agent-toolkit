@@ -8,6 +8,7 @@ notifications into per-phase `Segment` records. Also holds the transcript-only p
 
 import dataclasses
 import os
+import pathlib
 import re
 from typing import NamedTuple
 
@@ -27,16 +28,21 @@ from code_run_names import (
 from fork_review_commands import (
     TargetedCheck,
     call_path,
-    is_incomplete_stop_write,
+    is_incomplete_stop_text,
     names_unread_script_call,
     phase_start_details,
     placed_script_calls,
+    run_folder_stop,
+    runs_write_stop,
+    stop_text_written_in_call,
     targeted_check,
     waited_check_call,
 )
 from launched_command import script_call_arguments
+from stop_file_names import STOP_FILE
 
-# The first record of a code-fork is the skill text, which opens with the skill's base directory.
+# A code-fork opens with the skill text, which starts with the skill's base directory. The harness can write
+# queued_command attachment records ahead of it.
 SKILL_BASE = re.compile(rf"\A{re.escape(script_utils.SKILL_BASE_MARKER)} \S*/skills/code\s*\n")
 
 CLOSE_BRANCH_SKILLS = frozenset({"close-branch", "claude:close-branch"})
@@ -51,9 +57,9 @@ class Tick(NamedTuple):
 @dataclasses.dataclass
 class Segment:
     """One phase of the run. coder_line is the line of the first coder dispatch, None when the phase dispatched none.
-    Every *_lines field holds transcript line numbers, oldest first; stop_lines holds only the stops written since the
-    last coder dispatch or successful tick. phase is the <N> of a `phase_start.py --phase`
-    call, and repo the folder the phase's calls ran in."""
+    Every *_lines field holds transcript line numbers, oldest first; stop_lines holds only the incomplete stop written
+    since the last coder dispatch or successful tick, and not replaced by a later write of stop.md. phase is the <N>
+    of a `phase_start.py --phase` call, and repo the folder the phase's calls ran in."""
 
     coder_line: int | None = None
     stop_lines: list = dataclasses.field(default_factory=list)
@@ -67,11 +73,13 @@ class Segment:
     unread_call_lines: list = dataclasses.field(default_factory=list)
 
 
-class Pending(NamedTuple):
-    """A call whose result decides evidence: its segment and its kind."""
+class StopCall(NamedTuple):
+    """A call that writes stop.md. content is None for write_stop.py, whose text is read from disk."""
 
     segment: Segment
-    kind: str
+    stop: pathlib.Path
+    content: str | None
+    started: str | None
 
 
 class ForkReview(NamedTuple):
@@ -167,9 +175,10 @@ class ForkReader:
 
     def __init__(self):
         self.segments = [Segment()]
-        self.pending = {}
+        self.change_file_calls = {}
         self.pending_ends = {}
         self.background_checks = {}
+        self.stop_calls = {}
         self.ran_close_branch = False
 
     def read_line(self, line_number, line):
@@ -196,8 +205,18 @@ class ForkReader:
             self.read_bash_call(line_number, record, call_id, tool_input.get("command"))
         elif name == "Agent":
             self.read_agent_call(line_number, tool_input)
-        elif name == "Write" and is_incomplete_stop_write(tool_input):
-            self.pending[call_id] = Pending(self.segments[-1], "stop")
+        elif name == "Write":
+            self.read_write_call(record, call_id, tool_input)
+
+    def read_write_call(self, record, call_id, tool_input):
+        segment = self.segments[-1]
+        file_path = str(tool_input.get("file_path") or "")
+        if os.path.basename(file_path) != STOP_FILE:
+            return
+        stop = run_folder_stop(segment.repo or record.get("cwd"))
+        if stop and pathlib.Path(file_path).resolve() == stop:
+            content = str(tool_input.get("content"))
+            self.stop_calls[call_id] = StopCall(segment, stop, content, record.get("timestamp"))
 
     def read_bash_call(self, line_number, record, call_id, command):
         if not isinstance(command, str):
@@ -218,6 +237,11 @@ class ForkReader:
             segment.phase = phase or segment.phase
             segment.plan = call_path(folder, plan) or segment.plan
             segment.repo = folder or segment.repo
+        if runs_write_stop(command):
+            # The run's own repo, never the folder the call moved to: that may be another run's.
+            stop = run_folder_stop(segment.repo or cwd)
+            if stop:
+                self.stop_calls[call_id] = StopCall(segment, stop, None, record.get("timestamp"))
         self.read_loop_end_calls(line_number, record, call_id, command)
 
     def read_loop_end_calls(self, line_number, record, call_id, command):
@@ -244,7 +268,7 @@ class ForkReader:
         if ends:
             self.pending_ends[call_id] = (segment, tuple(ends))
         if any("--branch" not in call for call in script_call_arguments(command, PHASE_CHANGE_FILE_SCRIPT)):
-            self.pending[call_id] = Pending(segment, "change_file")
+            self.change_file_calls[call_id] = segment
 
     def read_agent_call(self, line_number, tool_input):
         segment = self.segments[-1]
@@ -254,6 +278,7 @@ class ForkReader:
         if not script_utils.CODERS.match(subagent_type):
             return
         segment.stop_lines.clear()
+        self.stop_calls.clear()
         if segment.coder_line is None:
             segment.coder_line = line_number
 
@@ -265,9 +290,25 @@ class ForkReader:
             return
         output = loop_transcript.text_of(block.get("content"))
         self.read_end_result(call_id, is_error, line_number, record, output)
-        pending = self.pending.get(call_id)
-        if pending is not None and pending.kind == "stop" and not is_error:
-            pending.segment.stop_lines.append(line_number)
+        stop_call = self.stop_calls.pop(call_id, None)
+        if stop_call is not None:
+            self.read_stop_result(stop_call, is_error, line_number, record, output)
+
+    def read_stop_result(self, stop_call, is_error, line_number, record, output):
+        """A call that replaced stop.md drops the earlier stop; its own text counts when it says incomplete."""
+        by_helper = stop_call.content is None
+        # write_stop.py prints the path it wrote, and a later step of its command can still fail the call.
+        wrote = str(stop_call.stop) in output.splitlines() if by_helper else not is_error
+        if not wrote:
+            return
+        stop_call.segment.stop_lines.clear()
+        if is_error:
+            return
+        text = stop_call.content
+        if by_helper:
+            text = stop_text_written_in_call(stop_call.stop, stop_call.started, record.get("timestamp"))
+        if is_incomplete_stop_text(text):
+            stop_call.segment.stop_lines.append(line_number)
 
     def track_background_check(self, call_id, task_id):
         ended = self.pending_ends.get(call_id)
@@ -282,9 +323,9 @@ class ForkReader:
     def read_end_result(self, call_id, is_error, line_number, record, output=None):
         """Only successful ticks count; retain failed checks so they cannot look like no check was run. `output` is
         None for a background call, whose flagged check call then counts as one that started nothing."""
-        pending = self.pending.get(call_id)
-        if pending is not None and pending.kind == "change_file" and not is_error:
-            pending.segment.change_file_lines.append(line_number)
+        change_file_segment = self.change_file_calls.get(call_id)
+        if change_file_segment is not None and not is_error:
+            change_file_segment.change_file_lines.append(line_number)
         ended = self.pending_ends.pop(call_id, None)
         if ended is None:
             return
@@ -295,6 +336,7 @@ class ForkReader:
                 if not is_error:
                     segment.ticks.append(end)
                     segment.stop_lines.clear()
+                    self.stop_calls.clear()
             else:
                 segment.pending_check_lines.discard(end.line)
                 joined = end.waited and not end.bare and (output is None or CHECK_JOINED_LINE in output)
@@ -321,20 +363,20 @@ class ForkReader:
 
 def read_fork_review(transcript_path):
     """The ForkReview of a code-fork transcript, read in one pass, with whether the code-fork's own calls include a
-    Skill call of /close-branch. A transcript whose first record is not the /code skill
-    text is not a code run and is not read further."""
+    Skill call of /close-branch. A transcript whose first record after any leading queued_command attachments is not
+    the /code skill text is not a code run and is not read further. Nor is one with no such record."""
     reader = ForkReader()
-    seen_first_record = False
+    seen_skill_text = False
     with open(transcript_path, encoding="utf-8", errors="replace") as transcript:
         for line_number, line in enumerate(transcript):
-            if seen_first_record:
+            if seen_skill_text:
                 reader.read_line(line_number, line)
                 continue
 
             record = script_utils.transcript_record(line)
-            if record is None:
+            if record is None or loop_transcript.queued_command_attachment(record) is not None:
                 continue
-            seen_first_record = True
             if not SKILL_BASE.match(string_content(record)):
                 return ForkReview(False, reader.segments, False)
-    return ForkReview(seen_first_record, reader.segments, reader.ran_close_branch)
+            seen_skill_text = True
+    return ForkReview(seen_skill_text, reader.segments, reader.ran_close_branch)

@@ -22,6 +22,7 @@ PHASE_CHANGE_FILE_SCRIPT = "phase_change_file.py"
 PLAN_EDIT_SCRIPT = "plan_edit.py"
 TICK_VERB = "tick"
 WAIT_SCRIPT = "code_wait.py"
+WRITE_STOP_SCRIPT = "write_stop.py"
 WAIT_AGENT_VERB = "agent"
 # The first words of a `code_wait.py agent` result that holds no report: the agent still runs, or left none.
 STILL_WORKING = "Still working. Run the same command again."
