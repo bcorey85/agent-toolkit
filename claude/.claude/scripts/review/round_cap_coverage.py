@@ -4,7 +4,7 @@ A passed full check covers it, or a caller's CI gate run that verifies the tree.
 setting skipped the full check, a green local suite run or a green GitHub test run on the tree covers it instead,
 whether or not the tree moved after the skip.
 A full check that deferred to CI is covered by green GitHub runs of every workflow on the tree. Imported by
-review_driver.py.
+loop_credit.py.
 """
 
 import pathlib
@@ -50,9 +50,8 @@ def setting_skip_coverage_problem(repo):
     return (
         f"{NO_PASSED_CHECK}: the suites-on-GitHub setting skipped it, {local_problem}, and {ci_problem}. "
         f"Commit the branch and push it with `{push_command}`, wait for "
-        f"the green {workflow} run on HEAD, then rerun the call that refused with the same arguments, "
-        "adding --resume to a review_driver.py call, to record the credit. A green local suite receipt on the "
-        "tree (tools/suite_receipt.py) also covers it"
+        f"the green {workflow} run on HEAD, then rerun `loop_credit.py record` with the same arguments to record "
+        "the credit. A green local suite receipt on the tree (tools/suite_receipt.py) also covers it"
     )
 
 

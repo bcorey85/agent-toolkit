@@ -4,7 +4,7 @@
 Usage: queue_ticket.py [<ticket path>] <issue>... [--repo owner/name]
 
 With no ticket path, the ticket is `00-ticket.md` in the folder `resolve-task-dir.sh --branch-home` names, which
-`resolve-task-dir.sh` with no argument (so `review_driver.py --criteria ''`) resolves.
+`resolve-task-dir.sh` with no argument resolves.
 
 An issue is a number, an issue url or `owner/name#n`; a bare number is read in --repo, else in $GH_QUEUE_REPO. The
 ticket gets one `Source:` line per issue, each issue's text under its title, one criteria list in ref order and the

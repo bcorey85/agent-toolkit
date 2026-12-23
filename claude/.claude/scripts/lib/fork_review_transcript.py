@@ -3,33 +3,25 @@ segment predicates.
 
 Reads a code-fork's JSONL transcript once (`read_fork_review`), grouping its tool calls, tool results, and background
 notifications into per-phase `Segment` records. Also holds the transcript-only predicates (`segment_reviewed`,
-`loop_finished`, `driver_reviewed`, `phase_ticks`, `last_phase_check`, `after`) shared between the reader and
+`loop_finished`, `phase_ticks`, `last_phase_check`, `after`) shared between the reader and
 `lib/fork_review.py`."""
 
 import dataclasses
 import os
-import pathlib
 import re
-import sys
 from typing import NamedTuple
 
 import loop_transcript
 import script_utils
-import stored_result
 from code_run_names import (
-    AFTER_CODER_VERB,
     CHECK_JOINED_LINE,
     FULL_CHECK_SCRIPT,
     PHASE_CHANGE_FILE_SCRIPT,
-    PHASE_SCRIPT,
     PHASE_START_SCRIPT,
-    PHASE_START_VERB,
     PLAN_EDIT_SCRIPT,
-    REVIEW_RUNS_LINE,
     TARGETED_FLAG,
     TICK_VERB,
     WAIT_CHECK_VERB,
-    WAIT_REVIEW_VERB,
     WAIT_SCRIPT,
 )
 from fork_review_commands import (
@@ -39,7 +31,6 @@ from fork_review_commands import (
     names_unread_script_call,
     phase_start_details,
     placed_script_calls,
-    starts_review,
     targeted_check,
     waited_check_call,
 )
@@ -65,8 +56,6 @@ class Segment:
     call, and repo the folder the phase's calls ran in."""
 
     coder_line: int | None = None
-    review_start_lines: list = dataclasses.field(default_factory=list)
-    review_wait_lines: list = dataclasses.field(default_factory=list)
     stop_lines: list = dataclasses.field(default_factory=list)
     phase: str | None = None
     plan: str | None = None
@@ -102,30 +91,8 @@ def string_content(record):
     return content
 
 
-def full_output(record, preview):
-    """The whole text of a result: the stored file's when the row names one and it can be read, else `preview`."""
-    stored_path = stored_result.persisted_output_path(record)
-    if stored_path is None:
-        return preview
-    try:
-        return pathlib.Path(stored_path).read_text(encoding="utf-8", errors="replace")
-    except OSError as error:
-        print(f"fork-review: cannot read the stored result {stored_path}: {error}", file=sys.stderr)
-        return preview
-
-
 def after(lines, line_number):
     return any(line > line_number for line in lines)
-
-
-def driver_reviewed(segment):
-    """Whether the scripted loop's driver started after the first coder dispatch and was waited on."""
-    for start_line in segment.review_start_lines:
-        if start_line <= segment.coder_line:
-            continue
-        if any(wait_line >= start_line for wait_line in segment.review_wait_lines):
-            return True
-    return False
 
 
 def phase_ticks(segment):
@@ -190,7 +157,7 @@ def segment_reviewed(segment):
         return True
     if after(segment.unread_call_lines, segment.coder_line):
         return False
-    if after(segment.stop_lines, segment.coder_line) or driver_reviewed(segment):
+    if after(segment.stop_lines, segment.coder_line):
         return True
     return loop_finished(segment)
 
@@ -241,9 +208,7 @@ class ForkReader:
         # also calls it mid-phase to read the run state, and a resumed code-fork's tick coder comes before its first
         # call.
         start_calls = script_call_arguments(command, PHASE_START_SCRIPT)
-        phase_calls = script_call_arguments(command, PHASE_SCRIPT)
-        starts_phase = start_calls or any(call[:1] == [PHASE_START_VERB] for call in phase_calls)
-        if starts_phase and segment_reviewed(self.segments[-1]):
+        if start_calls and segment_reviewed(self.segments[-1]):
             self.segments.append(Segment())
         segment = self.segments[-1]
         if names_unread_script_call(command):
@@ -253,14 +218,6 @@ class ForkReader:
             segment.phase = phase or segment.phase
             segment.plan = call_path(folder, plan) or segment.plan
             segment.repo = folder or segment.repo
-        if starts_review(command):
-            segment.review_start_lines.append(line_number)
-            segment.review_wait_lines.append(line_number)
-        if any(call[:1] == [AFTER_CODER_VERB] for call in phase_calls):
-            self.pending[call_id] = Pending(segment, "after_coder")
-        wait_calls = script_call_arguments(command, WAIT_SCRIPT)
-        if any(call[:1] == [WAIT_REVIEW_VERB] for call in wait_calls):
-            segment.review_wait_lines.append(line_number)
         self.read_loop_end_calls(line_number, record, call_id, command)
 
     def read_loop_end_calls(self, line_number, record, call_id, command):
@@ -310,14 +267,8 @@ class ForkReader:
         output = loop_transcript.text_of(block.get("content"))
         self.read_end_result(call_id, is_error, line_number, record, output)
         pending = self.pending.get(call_id)
-        if pending is None:
-            return
-        segment = pending.segment
-        if pending.kind == "after_coder":
-            preview = loop_transcript.text_of(block.get("content"))
-            self.take_after_coder_output(segment, line_number, full_output(record, preview))
-        elif pending.kind == "stop" and not is_error:
-            segment.stop_lines.append(line_number)
+        if pending is not None and pending.kind == "stop" and not is_error:
+            pending.segment.stop_lines.append(line_number)
 
     def track_background_check(self, call_id, task_id):
         ended = self.pending_ends.get(call_id)
@@ -350,12 +301,6 @@ class ForkReader:
                 joined = end.waited and not end.bare and (output is None or CHECK_JOINED_LINE in output)
                 segment.checks.append(dataclasses.replace(end, finished=timestamp, failed=is_error, joined=joined))
 
-    @staticmethod
-    def take_after_coder_output(segment, line_number, output):
-        if REVIEW_RUNS_LINE in output:
-            segment.review_start_lines.append(line_number)
-            segment.review_wait_lines.append(line_number)
-
     def read_background_checks(self, carrier, line_number, record):
         for task in loop_transcript.NOTIFIED_TASK.finditer(carrier):
             call_id = self.background_checks.get(task.group(1))
@@ -370,20 +315,10 @@ class ForkReader:
             self.read_end_result(call_id, not status.startswith("completed</status>"), line_number, record)
 
     def read_notifications(self, line_number, record):
-        """A call the harness moved to the background prints into the output file its task notification names."""
+        """A check the harness moved to the background ends at its task notification."""
         carrier = loop_transcript.notification_carrier(record)
         if self.background_checks:
             self.read_background_checks(carrier, line_number, record)
-        for call_id, output_file in loop_transcript.notified_output_files(carrier):
-            pending = self.pending.get(call_id)
-            if pending is None or pending.kind != "after_coder":
-                continue
-            try:
-                output = pathlib.Path(output_file).read_text(encoding="utf-8", errors="replace")
-            except OSError as error:
-                print(f"fork-review: cannot read the background output {output_file}: {error}", file=sys.stderr)
-                continue
-            self.take_after_coder_output(pending.segment, line_number, output)
 
 
 def read_fork_review(transcript_path):

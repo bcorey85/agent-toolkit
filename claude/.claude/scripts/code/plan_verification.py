@@ -8,7 +8,7 @@ import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
 import plan_format
-from plan_sections import (
+from plan_automated_items import (
     SHELL_CODE_PROBLEM,
     phase_verification_rows,
     starts_like_a_program_here,

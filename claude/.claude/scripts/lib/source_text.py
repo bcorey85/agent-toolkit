@@ -2,10 +2,8 @@
 
 Toolkit scripts import it after putting scripts/lib on sys.path."""
 
-import difflib
 import os
 import re
-from collections import Counter
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
@@ -72,16 +70,6 @@ COMMENT_STYLE_OF_SUFFIX = {
 }
 
 
-class FormattingOnlyLines(NamedTuple):
-    old: Counter
-    new: Counter
-
-
-def stripped_lines(text):
-    """The nonblank lines of the text, each with surrounding whitespace dropped."""
-    return [line.strip() for line in text.splitlines() if line.strip()]
-
-
 @dataclass
 class _BracketGroup:
     is_bare_paren: bool
@@ -139,25 +127,6 @@ def normalized_block(lines, has_tuples=True):
             _close_group(kept, groups, char, has_tuples)
         kept.append(char)
     return "".join(kept)
-
-
-def formatting_only_lines(old_text, new_text, path=None):
-    """The lines of old_text and of new_text, as Counters, that sit in a replaced hunk whose two sides differ only
-    in formatting. The path of the file, when known, tells whether `(1,)` is a tuple (see has_tuple_syntax)."""
-    has_tuples = has_tuple_syntax(path)
-    old_lines = stripped_lines(old_text)
-    new_lines = stripped_lines(new_text)
-    matcher = difflib.SequenceMatcher(None, old_lines, new_lines, autojunk=False)
-    reformatted = FormattingOnlyLines(Counter(), Counter())
-    for tag, old_start, old_end, new_start, new_end in matcher.get_opcodes():
-        if tag != "replace":
-            continue
-        old_block = old_lines[old_start:old_end]
-        new_block = new_lines[new_start:new_end]
-        if normalized_block(old_block, has_tuples) == normalized_block(new_block, has_tuples):
-            reformatted.old.update(old_block)
-            reformatted.new.update(new_block)
-    return reformatted
 
 
 def indent_of(line):

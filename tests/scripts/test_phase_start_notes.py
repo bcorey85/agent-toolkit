@@ -2,7 +2,6 @@
 Set PHASE_START_SCRIPT to run against another copy."""
 
 import json
-import os
 import subprocess
 import sys
 import unittest
@@ -164,7 +163,21 @@ class PhaseStartNotesTest(PhaseStartFixture):
             "New resume note.\nSecond resume note.\n", (run_folder / "run-notes.txt").read_text(encoding="utf-8")
         )
 
-    def test_resume_across_two_phases_keeps_run_notes_for_coder_packet(self):
+    def test_resume_with_no_start_record_sets_an_earlier_runs_notes_aside(self):
+        stale_text = "Use the copper tariff memo from prior intake."
+        new_feedback = "Rename the export column."
+        run_folder = self.repo / ".git/code-phase"
+        run_folder.mkdir()
+        (run_folder / "run-notes.txt").write_text(stale_text + "\n", encoding="utf-8")
+        (run_folder / "run-notes.id").write_text("earlier-run\n", encoding="utf-8")
+
+        result = self.phase_start_with("--resume", "--note", new_feedback)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(new_feedback + "\n", (run_folder / "run-notes.txt").read_text(encoding="utf-8"))
+        self.assertEqual(stale_text + "\n", (run_folder / "run-notes.prev.txt").read_text(encoding="utf-8"))
+
+    def test_resume_across_two_phases_keeps_run_notes(self):
         plan_dir = self.repo / "docs/plans/two-phase"
         plan_dir.mkdir(parents=True)
         plan = plan_dir / "plan.md"
@@ -201,17 +214,6 @@ class PhaseStartNotesTest(PhaseStartFixture):
         start_record = json.loads((run_folder / "start.json").read_text(encoding="utf-8"))
         self.assertEqual(str(plan.resolve()), start_record["plan"])
         self.assertEqual("test-session", start_record["launch"]["session_id"])
-
-        packet = subprocess.run(
-            [sys.executable, str(PHASE_START.parent / "coder_packet.py"), str(plan), "2"],
-            cwd=self.repo,
-            env={**os.environ, "HOME": str(self.home)},
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(0, packet.returncode, packet.stderr)
-        self.assertIn(expected_notes, packet.stdout)
 
     def test_resume_for_another_plan_sets_older_plan_notes_aside(self):
         plan_dir = self.repo / "docs/plans"

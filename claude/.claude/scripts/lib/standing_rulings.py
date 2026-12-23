@@ -105,8 +105,3 @@ def impact_rewords_criterion(records):
         if not plan_format.criterion_ids_in(record.acceptance_criteria):
             return False
     return True
-
-
-def ruling_label(ruling):
-    """Who and when of a standing ruling, for display text that holds no second time."""
-    return f"{ruling['who']} at {ruling['at']}"

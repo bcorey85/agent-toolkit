@@ -15,8 +15,6 @@ SCRIPT = pathlib.Path(
 sys.path.insert(0, str(SCRIPT.parent))
 import plan_format
 import plan_impact
-import script_utils
-import signoff_lines
 import standing_rulings
 
 TEMPLATE = """# Plan
@@ -1589,116 +1587,6 @@ SIGNOFF_PLAN = "\n".join(
         "Ruled by nobody here.",
     ]
 )
-
-
-class SignoffLinesTest(unittest.TestCase):
-    def numbers(self, text):
-        return [number for number, _line in signoff_lines.signoff_lines(text)]
-
-    def test_every_entry_form_of_a_deviations_section_is_found_and_other_sections_are_not(self):
-        lines = SIGNOFF_PLAN.splitlines()
-        entry_start = lines.index(RULING_ENTRY[0]) + 1
-        expected = [entry_start, entry_start + 2, entry_start + 7, entry_start + 8, entry_start + 9, entry_start + 10]
-
-        self.assertEqual(self.numbers(SIGNOFF_PLAN), expected)
-
-    def test_the_disagreement_block_of_an_entry_is_not_a_sign_off_line(self):
-        found = [line for _number, line in signoff_lines.signoff_lines(SIGNOFF_PLAN)]
-
-        self.assertFalse(any("The disagreement" in line or "path:1" in line for line in found))
-
-    def test_a_text_with_no_deviations_heading_is_read_whole(self):
-        self.assertEqual(self.numbers("# Decisions\n\nRuled by the user at 2026-11-11 10:00.\nplain\n"), [3])
-
-    def test_a_plan_md_with_no_deviations_heading_has_no_sign_off_line_even_with_the_word_ruling(self):
-        text = "# Plan\n\n## Phase 1: x\n\n- the ruling check runs first\n"
-
-        self.assertEqual([number for number, _line in signoff_lines.signoff_lines(text, "plan.md")], [])
-
-    def test_a_spec_md_with_no_deviations_heading_has_no_sign_off_line_even_with_the_word_sign_off(self):
-        text = "# Spec\n\n## Steps\n\n- the user's sign-off is asked for first\n- a ruling is recorded\n"
-
-        self.assertEqual([number for number, _line in signoff_lines.signoff_lines(text, "spec.md")], [])
-
-    def test_eng_spec_prose_notes_yield_no_sign_off_lines(self):
-        text = "# Research\n\n- the user's sign-off is asked for first\n- a ruling is recorded\n"
-
-        for name in ("01-questions.md", "02-research.md"):
-            found = [number for number, _line in signoff_lines.signoff_lines(text, name)]
-            self.assertEqual(found, [], name)
-
-    def test_an_evidence_file_with_no_deviations_heading_is_read_whole(self):
-        text = "# Notes\n\nRuled by the user.\n"
-
-        self.assertEqual([number for number, _line in signoff_lines.signoff_lines(text, "evidence.md")], [3])
-
-    def test_an_indented_marker_after_a_blank_line_does_not_mark_the_earlier_bullet(self):
-        text = self.deviation_plan("- earlier entry", "", "  Ruled by agent.")
-
-        self.assertEqual(self.numbers(text), [7])
-
-    def test_a_wrapped_marker_under_an_unindented_first_line_is_found_from_that_line(self):
-        text = self.deviation_plan("Phase 2: moved the step;", "  decided by the session.")
-
-        self.assertEqual(self.numbers(text), [5, 6])
-
-    def deviation_plan(self, *entry_lines):
-        return "\n".join(["# Plan", "", "## Plan Deviations", "", *entry_lines, "", "## Phase 1: x", "", "text"])
-
-    def test_a_wrapped_bullet_with_the_marker_on_the_continuation_is_found_from_its_first_line(self):
-        text = self.deviation_plan(
-            "- Phase 3 rule: the guard subtracts only the new",
-            "  line. Ruled by agent, 2026-11-13.",
-            "- plain entry",
-        )
-
-        self.assertEqual(self.numbers(text), [5, 6])
-
-    def test_adopted_decided_cut_and_signed_off_forms_are_found(self):
-        forms = [
-            "- Phase 1: moved. Adopted by the session, 2026-11-19.",
-            "- Phase 2: kept; decided by the session.",
-            "Phase 3: dropped; decided by the lane session.",
-            "- AC1 cut by the lane session, 2026-11-10.",
-            "- AC2 reworded by the lane session.",
-            "- Brandon Corey signed off the cut, 2026-11-10.",
-            "- Phase 1 ruling (AC1, owner plan, session, 2026-11-13)",
-        ]
-        for form in forms:
-            with self.subTest(form=form):
-                self.assertEqual(self.numbers(self.deviation_plan(form)), [5])
-
-    def test_nested_rulings_under_a_rulings_by_header_are_all_found(self):
-        text = self.deviation_plan(
-            "- Rulings by agent, 2026-11-13, on the items:",
-            "  - Cut the first: reason",
-            "    wrapped.",
-            "  - Replaced the second.",
-            "- an entry with no mark",
-        )
-
-        self.assertEqual(self.numbers(text), [5, 6, 7, 8])
-
-    def test_a_bullet_entry_with_no_marker_is_not_found(self):
-        self.assertEqual(self.numbers(self.deviation_plan("- Phase 1: reworded the text.", "  wrapped")), [])
-
-    @unittest.skipUnless(toolkit_paths.REAL_PLANS_ENABLED, toolkit_paths.REAL_PLANS_SKIP_REASON)
-    def test_every_marked_deviation_entry_of_the_repos_own_plans_has_its_first_line_found(self):
-        plans = sorted(glob.glob(str(REPO_ROOT / "docs" / "plans" / "*" / "plan.md")))
-        entries = 0
-        for plan in plans:
-            text = pathlib.Path(plan).read_text(errors="replace")
-            lines = text.splitlines()
-            section = script_utils.heading_section_indexes(lines, plan_format.DEVIATIONS_HEADING)
-            found = {number for number, _line in signoff_lines.signoff_lines(text)}
-            for index in section:
-                if not lines[index].startswith("- ") or not signoff_lines.is_signoff_marker(lines[index]):
-                    continue
-                entries += 1
-                with self.subTest(plan=plan, line=index + 1):
-                    self.assertIn(index + 1, found)
-        self.assertGreater(entries, 0)
-        print(f"checked {entries} marked deviation entries of {len(plans)} repo plans", file=sys.stderr)
 
 
 class CriteriaReaderStopsTest(unittest.TestCase):
