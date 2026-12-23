@@ -179,8 +179,8 @@ def run_pre(payload):
     prune_old_snapshots(target.parent)
     snapshot = {}
     for top in tops:
-        git_dir = branch_facts.facts_dir(top).parent
-        snapshot[top] = {**ref_snapshot(top), "git_dir": str(git_dir)}
+        common_dir = branch_facts.facts_dir(top).parent
+        snapshot[top] = {**ref_snapshot(top), "common_dir": str(common_dir)}
     script_core.write_text_atomically(target, json.dumps(snapshot))
 
 
@@ -322,9 +322,9 @@ def record_commits(repo, old, session):
 
 def surviving_repo(top, old):
     """The checkout, or its common Git directory when the call removed the checkout."""
-    git_dir = old.get("git_dir")
-    if git_dir and script_utils.repo_root(top) is None and os.path.isdir(git_dir):
-        return git_dir
+    common_dir = old.get("common_dir")
+    if common_dir and script_utils.repo_root(top) is None and os.path.isdir(common_dir):
+        return common_dir
     return top
 
 

@@ -25,10 +25,20 @@ UNREAD_FOLDER = re.compile(r"[$`*?\[{]|^~[^/]")
 STACK_INDEX = re.compile(r"[+-]\d+")
 # A flag word that ends in `o`: `-o`, `+o`, `-eo`, `-euo`. The next word names the option.
 OPTION_FLAG = re.compile(r"[-+][A-Za-z]*o$")
+DURATION = re.compile(r"^(\d+(?:\.\d+)?)([smhd]?)$")
 PIPEFAIL_NAME = "pipefail"
 SETTERS_BY_OPTION_WORDS = ("set", "emulate")
 # The compounds whose end puts the shell's folder and options back as they were when it began.
 SCOPED_COMPOUND_KINDS = frozenset({"subshell"}) | bash_ast.SUBSTITUTION_KINDS
+
+
+def duration_seconds(word):
+    """The seconds a `sleep` or `timeout` duration word names (`90`, `1.5m`), or None for any other word."""
+    found = DURATION.match(word or "")
+    if not found:
+        return None
+    unit = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[found.group(2)]
+    return float(found.group(1)) * unit
 
 
 def shell_word(text):

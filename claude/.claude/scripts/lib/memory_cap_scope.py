@@ -58,7 +58,6 @@ RUN_SCRIPT = re.compile(r"(^|/)tests/" + re.escape(RUN_SCRIPT_NAME) + "$")
 # A command that holds none of these words runs no test: skip the heavy check_runners import for it.
 TEST_WORDS = re.compile(r"test|jest|mocha|run\.sh", re.I)
 HELP_FLAGS = {"--help", "-h", "--version", "-V"}
-TIMEOUT_DURATION = re.compile(r"\d+(\.\d+)?[smhd]?")
 # The log every check block text names; gates import it, never a second copy.
 CHECK_LOG = "/tmp/check.log"
 LOG_REDIRECT = f"> {CHECK_LOG} 2>&1"
@@ -282,7 +281,7 @@ def _has_allowed_rewritable_paths(words):
 
 def _without_plain_timeout(words):
     """The words after a leading `timeout <duration>`. A `timeout` with options comes back as it is."""
-    if len(words) > 2 and words[0] == "timeout" and TIMEOUT_DURATION.fullmatch(words[1]):
+    if len(words) > 2 and words[0] == "timeout" and command_words.duration_seconds(words[1]) is not None:
         return words[2:]
     return words
 
