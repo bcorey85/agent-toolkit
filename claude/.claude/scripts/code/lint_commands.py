@@ -46,9 +46,9 @@ LINT_LAUNCHERS = (
 # The options under which each command's exit code still says whether the code passed.
 LINT_OPTIONS = {
     ("ruff", "check"): frozenset(
-        {"--config", "--select", "--ignore", "--extend-select", "--no-fix", "--no-cache", "--output-format"}
+        {"--select", "--ignore", "--extend-select", "--no-fix", "--no-cache", "--output-format"}
     ),
-    ("ruff", "format"): frozenset({"--check", "--diff", "--config"}),
+    ("ruff", "format"): frozenset({"--check", "--diff"}),
     ("black",): frozenset({"--check", "--diff", "--config"}),
     ("prettier",): frozenset({"--check", "--config", "--ignore-path"}),
     ("flake8",): frozenset({"--config", "--max-line-length"}),
