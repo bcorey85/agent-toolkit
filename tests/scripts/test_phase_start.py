@@ -311,6 +311,10 @@ class PhaseStartTest(PhaseStartFixture):
         self.phase_start_with("--new-run")
         (run_folder / "review-loop.md").write_text("planless asks\n")
 
+        self.phase_start_with("--resume")
+
+        self.assertEqual((run_folder / "review-loop.md").read_text(), "planless asks\n")
+
         self.phase_start_with("--new-run")
 
         self.assertFalse((run_folder / "review-loop.md").exists())

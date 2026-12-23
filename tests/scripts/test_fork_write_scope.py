@@ -226,7 +226,12 @@ class ResumeReviewTest(unittest.TestCase):
             check_args += ["--plan", str(plan), "--phase", phase]
             run(toolkit_paths.REVIEW_DIR / "full_check.py", *check_args)
 
-            self.assertEqual(decision(self.write_stop()), expected, f"phase {phase}")
+            stop_write = self.write_stop()
+            self.assertEqual(decision(stop_write), expected, f"phase {phase}")
+            if expected == "allow":
+                (self.repo / "app.py").write_text("x = 9\n")
+                edited_stop_write = self.write_stop()
+                self.assertEqual(decision(edited_stop_write), "deny", f"phase {phase} edited after its check")
 
     def test_a_source_edit_with_no_review_loop_is_denied_naming_the_file(self):
         self.edit_source()
