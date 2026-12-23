@@ -21,7 +21,7 @@ queue: ["1007"]
 
 `/review` writes `review-run-loop.md` in place of `review-loop.md`, which belongs to a /code phase. The name is in `REVIEW_STATE_FILES`, so a /review counts as a review in the resume gate, and a new phase moves it aside, as before.
 
-`review-run`, `review-findings` and the inline loop of `close-branch` run `--start` before the first write, never on a resume of pending asks. `/review resume` reads the old `review-loop.md` only when no `review-run-loop` file exists, so a ruling never reaches a /code phase's asks.
+`claude/.claude/skills/review-run/SKILL.md`, `claude/.claude/skills/review-findings/SKILL.md` and the inline loop of `claude/.claude/skills/close-branch/SKILL.md` run `--start` before the first write, never on a resume of pending asks. `/review resume` reads the old `review-loop.md` only when no `review-run-loop` file exists, so a ruling never reaches a /code phase's asks.
 
 The text that named the deleted `review_launch` as the mover of `review-stop.md` is replaced.
 
