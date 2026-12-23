@@ -1,6 +1,6 @@
 ---
 name: smell-reviewer
-description: "Structure reviewer: duplication, layer placement, naming, dead weight, cohesion. Dispatched by /refactor, and by the review loop beside the first review on large diffs."
+description: "Structure reviewer: duplication, layer placement, naming, dead weight, cohesion. Dispatched by /refactor, and by the review loop outside phase reviews."
 model: opus
 tools: Bash, Read, Glob, Grep, LSP
 color: magenta

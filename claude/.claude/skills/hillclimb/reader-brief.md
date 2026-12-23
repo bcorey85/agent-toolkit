@@ -8,8 +8,6 @@ Run `python3 ~/.claude/scripts/tools/hillclimb_reads.py next <run> <group>`. It 
 python3 ~/.claude/scripts/tools/hillclimb_reads.py next <run> <group> --quote '<the quote>'
 ```
 
-When it refuses the quote, run `next` without `--quote` for the page again.
-
 Read every page in order, in this conversation, until it prints that every page of the group was read. Never loop over pages in a script, pipe the output, or write it to a file.
 
 Save a moment as one JSON object with these eight keys:
