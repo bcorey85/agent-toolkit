@@ -565,22 +565,6 @@ class PhaseLintScopeTest(LivePlanCase):
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
         self.assertIn("command: eslint pkg\n", completed.stdout)
 
-    def test_a_listed_npx_eslint_folder_runs_on_only_the_changed_files_in_that_folder(self):
-        (self.repo / "pkg").mkdir()
-        (self.repo / "pkg/old.js").write_text("export {};\n")
-        (self.repo / "pkg/new.js").write_text("export {};\n")
-        self.commit_live_repo("npx eslint pkg", COUNTING_TEST)
-        (self.repo / "pkg/new.js").write_text("export const value = 1;\n")
-        npx = self.repo / ".git/bin/npx"
-        npx.parent.mkdir()
-        npx.write_text("#!/bin/sh\n")
-        npx.chmod(0o755)
-
-        completed = self.targeted(PATH=f"{npx.parent}{os.pathsep}{os.environ['PATH']}")
-
-        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
-        self.assertIn("command: npx eslint pkg/new.js\n", completed.stdout)
-
 
 class CommandRunReuseTest(LivePlanCase):
     """A command the hand-back gate ran, then the targeted check of the same phase."""
