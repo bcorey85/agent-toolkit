@@ -24,7 +24,6 @@ JEST_TESTS_LINE = re.compile(r"^Tests: +(\S.*?)\s*$", re.MULTILINE)
 MAX_RUNNER_SUMMARIES = 5
 # The mark node --test's spec reporter prints in front of a summary line.
 INFO_MARK = "\N{INFORMATION SOURCE}"
-OTHER_PASSED_TESTS = re.compile(rf"[1-9]\d* (?:tests? passed|flaky)\b|^(?:#|{INFO_MARK}) pass [1-9]", re.MULTILINE)
 # Pytest's summary line with the `=` bars, then without them: no line matches both.
 PYTEST_SUMMARY_LINES = (
     re.compile(r"^=+ .*\b\d+ (?:passed|failed|errors?)\b.* in [\d.:]+s.*=+$", re.MULTILINE),
@@ -51,12 +50,10 @@ SUMMARY_LINES = (
     re.compile(r"^FAIL\t\S+.*$", re.MULTILINE),
 )
 # unittest and Django: `Ran N tests in Xs`, then `OK` or `FAILED (...)` on a later line.
-UNITTEST_TEST_LINE = re.compile(r"^(?P<name>test\w*) \((?P<owner>[\w.]+)\)", re.MULTILINE)
 UNITTEST_SUMMARY = re.compile(r"^(Ran ([1-9]\d*) tests? in [\d.]+s)\s*\n+\s*(OK\b[^\n]*|FAILED\b[^\n]*)", re.MULTILINE)
 # A command substitution `$(...)` or backticks: its runner's output goes into the outer command, not into its report.
 SUBSTITUTION = re.compile(r"\$\([^)]*\)|`[^`]*`")
 GO_NO_TESTS = "[no tests to run]"
-UNITTEST_SKIPPED = re.compile(r"^(?:OK|FAILED) \(.*\bskipped=(\d+)", re.MULTILINE)
 # Python's FileNotFoundError and ModuleNotFoundError, and Node's ENOENT and module lookup.
 MISSING_NAME = re.compile(
     r"(?:no such file or directory(?:: |, \w+ )(?:PosixPath\()?|No module named |Cannot find module )"
@@ -102,11 +99,6 @@ def failed_count(runner, output):
     return int(failed[1]) if failed else 0
 
 
-def unittest_skipped_count(output):
-    """How many tests a unittest or Django run says it skipped."""
-    return sum(int(count) for count in UNITTEST_SKIPPED.findall(strip_ansi(output)))
-
-
 def missing_names(output):
     """The last part of each file or module name the output reports as missing, which two checkouts share."""
     return {pathlib.PurePosixPath(found).name for found in MISSING_NAME.findall(strip_ansi(output))}
@@ -146,21 +138,6 @@ def _states_add_up(states):
 def unittest_test_id(name, owner):
     """The dotted id of the test `name (owner)`; Python before 3.11 leaves the method out of the owner."""
     return owner if owner.endswith(f".{name}") else f"{owner}.{name}"
-
-
-def ran_test_ids(output):
-    """The ids of the tests a unittest or Django run at verbosity 2 names. A test with a docstring prints its result
-    on the next line, so only the name line is read."""
-    plain = strip_ansi(output)
-    return {unittest_test_id(found["name"], found["owner"]) for found in UNITTEST_TEST_LINE.finditer(plain)}
-
-
-def shows_passed_test(output):
-    """Whether the output reports a passed test, ava's `N tests passed`, node's `pass N` and Playwright's `N flaky`
-    (passed on a retry) included, which `passed_test_count` does not count. A skipped unittest test did not pass."""
-    if passed_test_count(output) > unittest_skipped_count(output):
-        return True
-    return OTHER_PASSED_TESTS.search(strip_ansi(output)) is not None
 
 
 def passed_test_count(output):

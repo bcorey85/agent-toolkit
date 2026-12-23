@@ -288,7 +288,8 @@ def _run_in_worktree(repo, worktree, command, env, timeout, base, run_fn, with_r
         )
         if result in NO_RESULT_RESULTS:
             ending = "timed out" if result == NOT_RUN_TIMEOUT else "was killed by a stop signal"
-            return ReportedRun(FailureReport(None, ending), result, "", details, {}, [])
+            partial = log_file.read_text(errors="replace") if log_file.is_file() else ""
+            return ReportedRun(FailureReport(None, ending), result, partial, details, {}, [])
 
         output = log_file.read_text(errors="replace")
         touched = [*details["changed"], *details["rewrote_edited"]]
@@ -323,6 +324,16 @@ def _base_run_lock(repo, timeout):
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with file_lock.hold_exclusive(lock_path, timeout):
         yield
+
+
+def run_as_written(repo, commit, command, env, timeout, run_fn, fill):
+    """The ReportedRun of `command`, with no report flags, on `commit`, under the base run lock."""
+    try:
+        with _base_run_lock(repo, timeout):
+            return run_on_commit(repo, commit, command, env, timeout, commit, run_fn, with_report=False, fill=fill)
+    except file_lock.LockTimeoutError as error:
+        print(f"base failure run: {error}", file=sys.stderr)
+        return _not_run(LOCKED_PROBLEM)
 
 
 def run_on_branch_snapshot(repo, command, env, timeout, base, run_fn, ignored):

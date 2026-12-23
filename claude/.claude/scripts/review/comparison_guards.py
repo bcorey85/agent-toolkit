@@ -1,8 +1,6 @@
 """Whether a run of a test command on the base commit can stand for the base: not when it would use the branch's code or
-packages. A failure is also not compared when the command stops at its first failure or the repo has a submodule. Also
-the test setup the branch changed."""
+packages. A failure is also not compared when the command stops at its first failure or the repo has a submodule."""
 
-import json
 import os
 import pathlib
 import shutil
@@ -18,13 +16,9 @@ import docker_command
 import editable_installs
 import git_raw_diff
 import launched_command
-import package_scripts
 import script_core
 import script_utils
 import source_paths
-
-TEST_CONFIG_NAMES = frozenset({"pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml", "conftest.py"})
-RUNNER_CONFIG_PREFIXES = ("vitest.config.", "vite.config.", "jest.config.")
 
 
 def failure_comparison_problem(repo, base, command, env):
@@ -136,43 +130,6 @@ def _started_programs(repo, command, env):
         found = str(folder / program) if "/" in program else shutil.which(program, path=env.get("PATH"))
         if found:
             yield pathlib.Path(found), words
-
-
-def changed_test_setup(repo, base):
-    """The test scripts and runner config files that the work tree changed against `base`. It informs: it refuses
-    nothing."""
-    repo = pathlib.Path(repo).resolve()
-    changed = _changed_paths(repo, base)
-    manifests = [path for path in changed if pathlib.PurePosixPath(path).name == package_scripts.MANIFEST_NAME]
-    names = []
-    if any(_scripts_differ(repo, base, path) for path in manifests):
-        names.append(f"{package_scripts.MANIFEST_NAME} scripts")
-    names.extend(path for path in changed if _is_test_config(path))
-    return names
-
-
-def _scripts_differ(repo, base, path):
-    before = script_utils.git_output(repo, "show", f"{base}:{path}")
-    manifest = repo / path
-    after = manifest.read_text(encoding="utf-8", errors="replace") if manifest.is_file() else None
-    return _scripts_of(path, before) != _scripts_of(path, after)
-
-
-def _scripts_of(path, text):
-    """The `scripts` of a package.json text; the whole text when it is no JSON object, so any change to it shows."""
-    if text is None:
-        return {}
-    try:
-        payload = json.loads(text)
-    except json.JSONDecodeError as error:
-        print(f"comparison guards: {path} is not JSON, compared as text: {error}", file=sys.stderr)
-        return text
-    return payload.get("scripts", {}) if isinstance(payload, dict) else text
-
-
-def _is_test_config(path):
-    name = pathlib.PurePosixPath(path).name
-    return name in TEST_CONFIG_NAMES or name.startswith(RUNNER_CONFIG_PREFIXES)
 
 
 def _submodules(repo, base):

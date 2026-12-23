@@ -5,8 +5,9 @@ Library: resolve_inputs, record_verdict.
 CLI: verifier_rows.py record --repo <repo> --base <commit> --criteria <ticket|dir|plan> --report <file> [--branch <b>]
   Records the verifier's JSON reply or a legacy Markdown report and stores the verdict in the branch's state.
   `--branch` defaults to the branch of the checkout. Prints
-  {"criteria": <result>, "gaps": n, "deferred": m, "unchecked": [{"item", "evidence"}]}, where `unchecked` lists the
-  kept `needs-manual` rows.
+  {"criteria": <result>, "gaps": n, "deferred": m, "unchecked": [{"item", "evidence"}],
+  "waiting": [{"item", "evidence"}]}, where `unchecked` lists the kept `needs-manual` rows and `waiting` the rows whose
+  proof has not run yet.
   Exit 0 done, 2 bad input, 4 write failure or branch unresolved (rows marked failed=["branch"]).
 """
 
@@ -506,6 +507,10 @@ def report_reply(path):
     return reply
 
 
+def rows_with_verdict(rows, verdict):
+    return [{"item": row["item"], "evidence": row["evidence"]} for row in rows if row["verdict"] == verdict]
+
+
 def record_report(args):
     """Record the verdict of the report `args` names; returns (the printed counts, the BranchChoice used)."""
     top = str(pathlib.Path(args.repo).resolve())
@@ -515,14 +520,12 @@ def record_report(args):
     record = record_verdict(
         top, choice.name, args.base, inputs, reply, report_id=str(pathlib.Path(args.report).resolve())
     )
-    unchecked = [
-        {"item": row["item"], "evidence": row["evidence"]} for row in record.rows if row["verdict"] == "needs-manual"
-    ]
     counts = {
         "criteria": record.result,
         "gaps": len(record.gaps),
         "deferred": len(record.deferred),
-        "unchecked": unchecked,
+        "unchecked": rows_with_verdict(record.rows, "needs-manual"),
+        "waiting": rows_with_verdict(record.rows, verifier_report.WAITING),
     }
     return counts, choice
 

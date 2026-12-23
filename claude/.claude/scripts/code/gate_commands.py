@@ -12,7 +12,6 @@ from typing import NamedTuple
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "code")]
 import check_scope
-import close_proof
 import django_manage
 import gate_env
 import lint_commands
@@ -36,6 +35,11 @@ PYTHON_RUNNERS = (
 )
 # `manage.py test` asks before it deletes a test database a killed run left behind; the gate has no one to answer.
 NO_INPUT_OPTIONS = {"--noinput", "--no-input"}
+
+
+def is_owed(command, repo):
+    """Whether `command` runs tests, so a phase gate leaves it to the close."""
+    return check_scope.runs_tests(command) or whole_suite_steps.whole_verification_command(command, str(repo))
 
 
 def nearest_directory_with(repo_dir, rel_path, manifest_name):
@@ -354,9 +358,7 @@ def derive_gate_commands_for(repo_dir, paths, listed, env=None):
     for package_dir, package_paths in by_package.items():
         commands += script_package_commands(repo_dir, package_dir, package_paths)
     commands += cargo_commands(repo_dir, paths, derives_tests=True)
-    commands += [
-        command for command in listed if check_scope.runs_cargo(command) and not close_proof.is_owed(command, repo_dir)
-    ]
+    commands += [command for command in listed if check_scope.runs_cargo(command) and not is_owed(command, repo_dir)]
     listed_lint, derives_python_lint = lint_commands.listed_lint_commands(repo_dir, listed)
     phase_lists_pytest, listed_runner = check_scope.listed_pytest(listed)
     read_django = functools.partial(django_manage.repo_django_invocation, repo_dir)
@@ -453,6 +455,6 @@ def changed_gate_commands(repo_dir, base, plan=NO_PLAN, phase=None, env=None):
         else:
             commands.append(command)
 
-    left_for_close = [command for command in listed if close_proof.is_owed(command, repo_dir)]
+    left_for_close = [command for command in listed if is_owed(command, repo_dir)]
     changed_code = sorted(path for path in changed if is_code_path(path))
     return GateCommands(commands, dropped, left_for_close, changed_code, lint_notes)

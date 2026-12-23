@@ -6,11 +6,13 @@ from markdown_spans import unwrap_leading_span
 from plan_format import AC_REFERENCE
 from review_row_vocab import LEVEL_KEY, RULE_ID_KEY
 
-VERDICTS = ("done", "partial", "missing", "failed-check", "needs-manual", "overridden")
+WAITING = "waiting"
+VERDICTS = ("done", "partial", "missing", "failed-check", "needs-manual", "overridden", WAITING)
 VERDICT_SEVERITY = {
-    "missing": 6,
-    "failed-check": 5,
-    "partial": 4,
+    "missing": 7,
+    "failed-check": 6,
+    "partial": 5,
+    WAITING: 4,
     "needs-manual": 3,
     "overridden": 2,
     "done": 1,
@@ -110,6 +112,8 @@ def _parse_ac_section(lines, covered_ids, declared_ids):
         lower = body.lower()
         if "missing" in lower:
             verdict = "missing"
+        elif lower.startswith(WAITING):
+            verdict = WAITING
         elif lower.startswith("manual"):
             verdict = "needs-manual"
         elif lower.startswith("covered"):

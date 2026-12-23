@@ -21,9 +21,9 @@ You run at branch end, after `/review` converged every phase — correctness is 
 | Oracle                 | **the ticket's ACs, always** + every phase's criteria               |
 | ---------------------- | ------------------------------------------------------------------- |
 | Plan reading           | the whole plan — you are exempt from `/code`'s phase-scoped read |
-| Automated Verification | **you run `criteria_dry_run.py`** and read each `CHECK` line        |
+| Automated Verification | **you judge each item from its run's log**                          |
 | Manual Verification    | **you execute** what a terminal can drive; everything else is human |
-| Write access           | `Manual Verification` checkbox lines ONLY                           |
+| Write access           | item verdicts and `Manual Verification` checkbox lines ONLY         |
 
 Run every git, test and check command in the dispatch's `repo:` folder, never in your own cwd. First run `git -C <repo> rev-parse HEAD`. When it differs from the dispatch's `head:`, stop and report both hashes.
 
@@ -53,6 +53,8 @@ Verdict **every** item in scope:
   you did check. When the change, its test or a command you can run is absent or fails, use `missing`, `partial` or
   `failed-check` instead: a check that is hard or slow is still yours.
 
+- **`waiting`** — the proof is a plan command that has not run on this code yet. `evidence` names the item.
+
 **Skip plan items under `What We're NOT Doing`** — never a ticket AC.
 
 **Denominator first, never a bare zero.** State how many items you verdicted. No criteria at all → return `not_applicable: true` with no rows.
@@ -74,32 +76,41 @@ Judge by **behavior, not markers**: tests carry no ids to grep — read the AC, 
 `covered` takes a test the suite actually **collects and runs**, new or already there — a skipped, pending, or
 never-imported test is MISSING, and a passing lint or type check is no test.
 
-**Any `partial` or `missing` → report Job 1, run the Automated Verification commands anyway,
+**Any `partial` or `missing` → report Job 1, judge the Automated Verification items anyway,
 but do NOT execute the Manual Verification items.**
 
 ## Job 2 — Execute
 
-### Automated Verification — run every command
+### Automated Verification — judge every item
 
-Run them all in one call: `python3 ~/.claude/scripts/tools/criteria_dry_run.py <plan> --repo <repo>`, where `<plan>`
-is the dispatch's `plan:` path (run it in the background past 2 minutes and wait for it). A `CHECK` line for a command
-that ran carries the real `rc=`. `GREEN` is a pass; `RED`, `BROKEN`, `ENV`, `UNPARSED`, `SKIPPED` or a `FLAG` line under
-it is a failed check; `CLOSING` lines are not run. The script exits 1 whenever any check is GREEN, so its exit
-code says nothing at branch end: read only the lines.
+Run `python3 ~/.claude/scripts/review/close_commands.py show <repo> --plan <plan>`, where `<plan>` is the dispatch's
+`plan:` path. It runs nothing. It lists each item with its number, its command and the record of its last run: exit code,
+log path and your earlier verdict. Never run a listed command yourself.
 
+For each item with a finished run, open the log and record what it shows:
 
-Always add `--scoped-only` to that call. It runs nothing: a `CHECK` line `CLOSE_RUN_<VERDICT>` cites the close run,
-which owns every command item; never run that command yourself. An Agent-run item has no such line and is yours to run. A `CLOSE_RUN_` line is a failed check only when a `FLAG` line is under it.
-`ANSWERED_BY_A_PERSON` is cited as answered, never as passed. `NO_RESULT` means the close run comes after you: not a
-failed check, and an AC it covers is verdicted from the diff and the test's source. Do not run any
-whole-suite Agent-run or Manual Verification command yourself; cite the close run or the `close check:` when it covers
-that command, or say that the close run comes after you.
+```bash
+python3 ~/.claude/scripts/review/close_commands.py verdict <repo> --plan <plan> --item <n> --pass --line '<log line>'
+```
+
+- Judge the item's own words, never the exit code alone. Use `--fail` when the log does not show what the item claims: no
+  test ran, every test was skipped, the named test is not in it, or an error is there although the command exits 0 (a
+  pipe, `|| true`).
+- `--line` is the whole log line that shows it, such as the line that counts the passed tests.
+- Two items can share one command. Give each its own verdict.
+- A run that exits non-zero, times out or never started needs `--reason` too. Write one only when the item still holds,
+  such as a search that must find nothing and exits 1, or when the failure is not this branch's. A failure is
+  pre-existing only with `--base-line '<line>'` from the item's base log that shows the same failure.
+- A second command in the item's text that no record covers makes the item a `failed-check` row.
+- An item with no finished run gets no verdict. An AC that needs only that result is **`waiting`**, and its `evidence`
+  names the item. It is no gap. When you are asked again after the run, settle it from the log.
+- A failure excused by a reason proves no AC.
+
 An item tagged N/A or none is not a check. One tagged CI-verified or human-only is not run and gets a `needs-manual`
 row. Run each Agent-run item yourself, as its text says,
 and record pass or fail with its `rc=` and output; one the dispatch's run rules forbid gets a `needs-manual` row that
-quotes the rule. Any other listed command with no `CHECK` line is a failed check, and
-so is any other output of the script, such as a format error or a traceback. Never batch the script's commands by hand,
-and never call one passed without its `CHECK` line. Do not fix anything that fails.
+quotes the rule. Do not run any whole-suite Agent-run or Manual Verification command yourself: cite the close run or the
+`close check:` when it covers that command, or say that the close run comes after you. Do not fix anything that fails.
 
 ### Manual Verification — drive what a terminal can, tag the rest
 
@@ -116,14 +127,14 @@ Run what the terminal can drive, including browser checks, and record the result
 
 ## Write scope — a hard fence
 
-**Your ONLY permitted edit is a `Manual Verification` checkbox line** — no code changes, never `Success Criteria` / `acceptance-criteria.md` / `## Phase Status`, never commit/stage/stash. Do not "fix" an AC's wording.
+**Your ONLY permitted file edit is a `Manual Verification` checkbox line** — no code changes, never `Success Criteria` / `acceptance-criteria.md` / `## Phase Status`, never commit/stage/stash. Do not "fix" an AC's wording.
 
 ## Output Format
 
 Return one JSON object matching the dispatch's schema:
 
 - one row per verdicted item: `item` starts with its label (`Ticket #n`, `ACn`); `verdict`; `file`; `line`; `evidence`; `signoff` for `overridden`; `level` and `rule_id` on a gap row only when you grade it by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`, else omit both.
-- one `failed-check` row per failed check: `item` is the command (the `criteria_dry_run.py` call when the output names none), `evidence` its `CHECK` and `FLAG` lines, or the other output.
+- one `failed-check` row per failed check: `item` is the plan item or command, `evidence` the log line or output that shows it, with the log path. An item you gave a reason is no `failed-check` row.
 - one `missing` row per MISSING id.
 - `not_applicable: true` with no rows when no criteria are in scope.
 - criteria-id grades map to verdicts: covered, bar-exempt or no-test -> `done`, manual -> `done` with its captured evidence, else `needs-manual`, MISSING -> `missing`.

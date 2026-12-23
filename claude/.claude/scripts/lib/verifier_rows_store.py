@@ -23,7 +23,7 @@ import script_utils
 from ask_outcome_words import REJECTED
 from review_row_vocab import LEVEL_KEY, RESULT_NEEDS_CHANGES, RESULT_PASS, RULE_ID_KEY
 from review_scope_names import SCOPE_BRANCH_EXIT
-from verifier_report import NO_REPORTED_EVIDENCE, has_signoff
+from verifier_report import NO_REPORTED_EVIDENCE, WAITING, has_signoff
 
 STATE_DIR_ENV = "TOOLKIT_STATE_DIR"
 STATE_FOLDER = "verifier-rows"
@@ -80,9 +80,11 @@ def is_gap(row):
 
 
 def verdict_result(rows, not_applicable):
+    """A waiting row is no gap and no pass: its proof has not run yet."""
     if not_applicable:
         return RESULT_NA
-    return RESULT_NEEDS_CHANGES if any(is_gap(row) for row in rows) else RESULT_PASS
+    open_rows = any(is_gap(row) or row["verdict"] == WAITING for row in rows)
+    return RESULT_NEEDS_CHANGES if open_rows else RESULT_PASS
 
 
 def state_path(repo_name, branch):

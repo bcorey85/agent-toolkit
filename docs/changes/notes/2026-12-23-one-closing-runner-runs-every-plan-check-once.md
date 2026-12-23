@@ -1,44 +1,44 @@
 ---
 type: "Change"
 change_type: "changed"
-title: "One closing runner runs every plan check once"
-description: "Every runnable local plan item goes to one closing runner, each command runs once, and the long tests wait for a statement that no known problem is open."
+title: "The close records each plan command once and the AC checker judges its log"
+description: "A script runs each plan command once per code state and stores facts; the AC checker gives every plan item a verdict with the log line that shows it."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-23T16:06:13-06:00"}
 seq: 8
 origin: "user"
 kind: "fix"
-components: ["shared/review-loop", "agent/plan-verifier", "script/close-commands", "script/full-check", "script/criteria-dry-run"]
+components: ["shared/review-loop", "agent/plan-verifier", "script/close-commands", "script/criteria-dry-run"]
 evidence: ["procedure-run", "user-rule", "unproven"]
 watches: []
-unmeasured: "No rule-meter run and no full close: that the loop goes through every report and records the statement has no measured lift. The lane may not run a paid meter."
+unmeasured: "No rule-meter run and no full close: that the checker reads a log right (zero tests, skipped only, a hidden exit code) is not measured yet. The lane may not run a paid meter."
 queue: "1015"
 ---
 
 ## Change
 
-`close_commands.py run` now runs every runnable local Automated Verification item of a plan, whatever kind of command it is, and each distinct command once per tree and environment. A command that is not a known test command stores its exit code and output, and each item that lists it is judged by its own line. The plan-verifier runs none of these commands; `criteria_dry_run.py --scoped-only` prints the stored results.
+`close_commands.py run` runs each distinct command of a plan's Automated Verification items, or one it is handed, once per code state. It stores the command, exit code, log, tree, base, times, and whether it finished or timed out. It no longer decides what a command is or what its output means. A plan tick, a note or a commit of the same content keeps the records. Starting a command again voids its old record.
 
-A plan item fails, with a line that says how to rewrite it, when its command can hide a failure: a pipe into `tee`, `|| true`, a no-match search joined to a second step. An item tagged as a test also needs a passed test in its output, whatever wrapper runs it. A run with only skipped tests is no pass.
+The plan-verifier runs none of these commands. It reads each log and records a verdict per item with `close_commands.py verdict`, on exit 0 too, with the log line that shows it. An AC whose proof has not run yet is `waiting`: no gap and no pass.
 
-`run --quick` runs the lint and search items before the plan-verifier, so a failure still gets its repair round. An unknown command counts as long. A quick result counts only on the exact tree, HEAD and plan. A long result also survives a plan tick. A red quick item stops the long ones.
+Credit and cleanup are refused on facts only: an item has no finished record on this code, no verdict on its newest run or a cited line that is not in that log, or its command failed, timed out or was judged `fail` with no written reason. `close_commands.py show` lists what is missing, and each written reason as an exception.
 
-A newer red result of a command wins over an older pass of the whole check. A saved log is judged again only for the same environment and base.
+The review loop settles known problems and the quick items before the full suite and the long items. That is a rule in the prompt, not a gate.
 
-After the review loop has read every report, it records one `triage` statement: the problems still open, or none. `full_check.py --close` and the long `close_commands.py run` do not start while the statement is missing, was made on another tree or lists a problem, while a plan item is refused, while a quick item is not green, or while the criteria have no passing verdict on this tree. A long item that has no result yet does not block. `full_check.py` without `--close` behaves as before.
+Gone from the close: the automatic comparison with the base and the rerun of failed tests (`run --on-base` runs a command on the base when asked), the shared run of overlapping Django commands, a person's `answer`, green CI as proof of a plan command, the zero-test refusal, `criteria_dry_run.py --scoped-only`, and test commands listed in a closing phase.
 
 ## Evidence
 
-The user asked for one closing runner on issue #1015 and approved the parts before this one on 2026-12-23. On one bench task a fix coder reported an admin leak in its prose, listed no open question, and the loop recorded done.
+The user ruled on 2026-12-23 (issue #1015) that scripts record facts and the model judges meaning, and dropped the first version of this change, which had grown a rule for each command shape.
 
-In a scratch repo with Playwright 1.63: one `rg` listed in two items ran once, passed one item and failed the other. A second run started nothing. Another terminal size started nothing; one new variable ran all four commands again. Playwright with no test, `--pass-with-no-tests` included, and with only skipped tests failed, also behind a Python wrapper. A plan with one shared Django run, eight linters called by path and a Playwright wrapper went from no result to all green with two long runs, and a second run started nothing.
+In scratch repos, a plan with a shared unittest run, eight linters called by path and a Playwright wrapper needed ten runs for eleven items. A second run started nothing. Credit and cleanup were refused with no record, with exit 0 and no verdict, with a line that was not in the log, after a restart, after a code change, and for a failure with no reason.
 
 ## Result
 
-The statement proves that someone went through the reports and put the result on record. It does not prove that the list is complete. A test command typed by hand is not stopped.
+The scripts prove that each command ran on this code and that someone cited a real line. They do not prove that the verdict is right.
 
 ## Watch
 
-A plan item that passed before and is now refused as able to hide a failure, although it cannot.
+A `pass` verdict on a log that shows no test ran, and a written reason that excuses a failure this branch caused.
 
 ## Back-out
 

@@ -2,7 +2,6 @@
 """full_check.py — the review loop's one full check of a phase, under a time limit.
 
     full_check.py <repo> --log <path> [--timeout <seconds>] [--base <rev>] [--plan <path> --phase <id>]
-    full_check.py <repo> --log <path> --close [--plan <path>] [--base <rev>]
     full_check.py <repo> --log <path> --targeted --base <rev> [--plan <path> --phase <id>]
 
 Runs the repo's resolved check (CLAUDE.local.md entry, CLAUDE.md `Quality check:` line, or check_discovery.py;
@@ -36,7 +35,6 @@ import check_output
 import check_parts
 import check_scan
 import check_scope
-import close_proof
 import collision_retry
 import expected_red
 import format_files
@@ -46,7 +44,6 @@ import gate_env
 import github_run
 import lint_commands
 import memory_cap_scope
-import plan_format
 import process_group
 import reviewed_tree
 import script_utils
@@ -102,17 +99,7 @@ from full_check_base import (
     is_unverified as is_unverified,
 )
 from test_run_output import MAX_RUNNER_SUMMARIES, passed_test_count, runner_summaries
-from worktree_snapshot import CHANGE_KINDS, WorkTreeTreeError, changes_since, take
-
-
-def close_refusal(repo, plan):
-    """Why the whole check of a close may not start, or "". A close state that cannot be read refuses."""
-    try:
-        root = pathlib.Path(repo).resolve()
-        checkout = close_proof.read_checkout(root, root / plan if plan else None)
-        return close_proof.long_run_refusal(checkout) or close_proof.quick_refusal(checkout)
-    except (plan_format.PlanFormatError, WorkTreeTreeError, OSError, ValueError) as error:
-        return f"the close state cannot be read: {error}"
+from worktree_snapshot import CHANGE_KINDS, changes_since, take
 
 
 def run_check_command(repo, check_command, log, timeout, env, on_start):
@@ -662,23 +649,16 @@ def main(argv, source=suites_on_github.DEFAULT_SOURCE):
         "suites-on-GitHub setting on, a green run behind the tree runs as with no --ci-gate)"
     )
     parser.add_argument("--ci-gate", default="", help=ci_gate_help)
-    close_help = "the whole check of a close: ask first whether the long tests may start; --plan needs no --phase"
-    parser.add_argument("--close", action="store_true", help=close_help)
     separator = argv.index("--") if "--" in argv else len(argv)
     args = parser.parse_args(argv[:separator])
     if UNFILLED_LOG_NAME.search(pathlib.Path(args.log).name):
         parser.error(f"--log name {pathlib.Path(args.log).name!r} holds an unfilled placeholder (`...`, `<` or `>`)")
-    if bool(args.plan) != bool(args.phase) and not (args.close and args.plan):
+    if bool(args.plan) != bool(args.phase):
         parser.error("--plan and --phase go together")
     if args.targeted:
-        if args.close or args.ci_gate or separator < len(argv):
-            parser.error("--targeted does not take --close, a CI gate or a handed command")
+        if args.ci_gate or separator < len(argv):
+            parser.error("--targeted does not take a CI gate or a handed command")
         return full_check_targeted.run_targeted(args, parser, run_fn=run)
-
-    refusal = close_refusal(args.repo, args.plan) if args.close else ""
-    if refusal:
-        print(f"full check: not run (the long tests may not start: {refusal})")
-        return 1
 
     declared = resolved_check_command(args.repo, args.base)
     command_words = argv[separator + 1 :]

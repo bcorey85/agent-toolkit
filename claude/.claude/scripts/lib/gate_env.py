@@ -10,8 +10,8 @@ read through plan_format; this module reads and checks the personal file and mer
 over the declared check's.
 
 It also owns when two runs had the same environment (`env_digest`, without VOLATILE_ENV_NAMES), what a targeted check
-may differ in from a hand-back gate run (`names_differing_from_hand_back`), what a stored close result is compared by
-(`comparable_env_hashes`) and how long a gate result counts (MAX_GATE_AGE_SECONDS).
+may differ in from a hand-back gate run (`names_differing_from_hand_back`) and how long a gate result counts
+(MAX_GATE_AGE_SECONDS).
 """
 
 import hashlib
@@ -156,16 +156,6 @@ def names_differing_from_hand_back(recorded_hashes, env):
 def uses_harness_difference(command):
     """Whether the command text names something `names_differing_from_hand_back` leaves out."""
     return HARNESS_DIFFERENCE_USE.search(command) is not None
-
-
-def comparable_env_hashes(command, env):
-    """`env_hashes` without what only the harness changes between two calls, unless the command names one of them."""
-    if uses_harness_difference(command):
-        return env_hashes(env)
-
-    unguarded = _without_guard_folder(env)
-    kept = {name: value for name, value in unguarded.items() if name not in TERMINAL_SIZE_NAMES}
-    return env_hashes(kept)
 
 
 def uses_excluded_variable(command):
