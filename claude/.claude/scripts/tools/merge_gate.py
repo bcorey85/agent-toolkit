@@ -154,6 +154,7 @@ class GateFailed(land_lane.LandError):
 class CheckResult(NamedTuple):
     name: str
     details: list
+    could_not_run: bool = False
 
     @property
     def passed(self):
@@ -214,7 +215,7 @@ def check_excluded(lane, base_ref, entries, *, require_settings):
     try:
         protected = merge_gate_paths.protected_paths(lane, base_ref, require_settings=require_settings)
     except merge_gate_paths.MergeGatePathsError as error:
-        return CheckResult(EXCLUDED, str(error).splitlines())
+        return CheckResult(EXCLUDED, str(error).splitlines(), could_not_run=True)
     found = merge_gate_paths.excluded_entries(entries, protected, blob_text)
     return CheckResult(EXCLUDED, [f"{path}: {reason}" for path, reason in found])
 
@@ -433,7 +434,7 @@ def collapse_detail(finding, issue_ref):
     return f"{grown}; collapse issue {issue_ref}"
 
 
-def check_collapse(lane, base_ref):
+def check_collapse(lane, base_ref, record_collapse):
     findings = file_growth.collapse_findings(pathlib.Path(lane), base_ref)
     if findings is None:
         return CheckResult(COLLAPSE, ["not checked: git could not read the diff or the fix-commit log"])
@@ -444,7 +445,7 @@ def check_collapse(lane, base_ref):
         issues = collapse_queue.read_open_issues(lane)
         details = []
         for finding in findings:
-            issue_ref = collapse_queue.record_collapse(lane, issues, branch, finding)
+            issue_ref = record_collapse(lane, issues, branch, finding)
             details.append(collapse_detail(finding, issue_ref))
     except collapse_queue.QueueError as error:
         return CheckResult(COLLAPSE, [f"not checked: {error}"])
@@ -487,35 +488,37 @@ def check_settled(lane, entries):
     return CheckResult(SETTLED, details)
 
 
-def static_checks(credit, credited_head, gate_checkout):
-    """The check_pass closure for land_lane.land: it reports each check against the diff of this pass and
-    raises GateFailed when any fails, NothingToLandError when there is nothing to push. Fail-closed: a check whose
-    tool exits non-zero or is missing from agent-evals counts as failed, except that `rule-texts` passes with a note
-    when agent-evals is missing; a git or tool call that cannot run stops the run as a git-step
-    failure, and nothing is pushed to <base>."""
+def checks_without_verify_branch(lane, base_ref, head, repo, record_collapse):
+    """Fail-closed: a check whose tool fails or is missing counts as failed; only `rule-texts` passes with a note."""
+    gate_checkout = script_repo_top()
+    entries = read_diff(lane, base_ref, head)
+    paths = diff_entry_paths(entries)
+    non_toolkit_repo = repo in ("github.com/bcorey85/agent-evals", "github.com/bcorey85/dotfiles")
+    has_changes_dir = (pathlib.Path(lane) / "docs" / "changes").is_dir()
+    rule_texts = rule_text_check.check_lane(lane, base_ref, paths)
+    say("\n".join(rule_texts.notes))
+    return [
+        check_excluded(lane, base_ref, entries, require_settings=not non_toolkit_repo),
+        check_change_file(lane, gate_checkout, base_ref, head),
+        CheckResult(KIND_FIELDS, []) if non_toolkit_repo and not has_changes_dir else check_kind_fields(lane),
+        check_rule_meter(lane, entries, paths, head=head),
+        CheckResult(RULE_TEXTS, rule_texts.refusals),
+        check_rule_anchors(lane, gate_checkout),
+        check_collapse(lane, base_ref, record_collapse),
+        check_settled(lane, entries),
+    ]
+
+
+def static_checks(credit, credited_head):
+    """The check_pass closure for land_lane.land; it raises GateFailed or NothingToLandError and nothing is pushed."""
 
     def run_checks(lane, remote_base, vouched, repo):
         base_ref = git_calls.remote_base_ref(remote_base)
         if vouched.head == land_lane.land_git_text(lane, "rev-parse", base_ref):
             raise NothingToLandError(f"nothing to land; {lane} holds nothing {remote_base} lacks; nothing pushed")
-        entries = read_diff(lane, base_ref, vouched.head)
-        paths = diff_entry_paths(entries)
-        non_toolkit_repo = repo in ("github.com/bcorey85/agent-evals", "github.com/bcorey85/dotfiles")
-        has_changes_dir = (pathlib.Path(lane) / "docs" / "changes").is_dir()
-        rule_texts = rule_text_check.check_lane(lane, base_ref, paths)
-        for note in rule_texts.notes:
-            say(note)
-        results = [
-            check_excluded(lane, base_ref, entries, require_settings=not non_toolkit_repo),
-            check_verify_branch(credit, credited_head, lane, base_ref, vouched.head),
-            check_change_file(lane, gate_checkout, base_ref, vouched.head),
-            CheckResult(KIND_FIELDS, []) if non_toolkit_repo and not has_changes_dir else check_kind_fields(lane),
-            check_rule_meter(lane, entries, paths, head=vouched.head),
-            CheckResult(RULE_TEXTS, rule_texts.refusals),
-            check_rule_anchors(lane, gate_checkout),
-            check_collapse(lane, base_ref),
-            check_settled(lane, entries),
-        ]
+        verify = check_verify_branch(credit, credited_head, lane, base_ref, vouched.head)
+        results = checks_without_verify_branch(lane, base_ref, vouched.head, repo, collapse_queue.record_collapse)
+        results.insert(1, verify)
         for result in results:
             print_check(result)
         failed = [result for result in results if not result.passed]
@@ -626,13 +629,6 @@ def user_line(lane, args, user_checks):
     return f"user: {lane} stopped at the {checks} {noun}, which the gate does not clear; run: {command}"
 
 
-def refused_dispatch_line(lane):
-    return (
-        f"user: {lane} has no script-tests run and the gate cannot start one; start it by hand on "
-        "the lane branch, then rerun"
-    )
-
-
 def main_gate_path():
     """The gate script path in the main checkout, even when invoked from a linked worktree's copy."""
     script = pathlib.Path(__file__).resolve()
@@ -678,7 +674,10 @@ def print_stop(stop, lane, main, args):
     if reason is not None:
         say(reason)
     if isinstance(stop, land_lane.GithubRunStopError) and stop.to_user:
-        say(refused_dispatch_line(lane))
+        say(
+            f"user: {lane} has no script-tests run and the gate cannot start one; start it by hand on "
+            "the lane branch, then rerun"
+        )
     elif stop.to_user:
         say(user_line(lane, args, stop.user_checks))
     say(rerun_line(lane, args))
@@ -747,7 +746,7 @@ def land_with_checks(lane, args):
     main = None
     try:
         stop_if_paused()
-        gate_checkout = trusted_gate_checkout()
+        trusted_gate_checkout()
         lane, main = lane_top_and_main(lane)
         land_lane.stop_on_dirty_lane(lane)
         record_merge = partial(merge_gate_state.record_merge, base=args.base, main=main)
@@ -759,7 +758,7 @@ def land_with_checks(lane, args):
         pull_lane(lane)
         credited_head = land_lane.land_git_text(lane, "rev-parse", "HEAD")
         credit = read_branch_credit(lane)
-        checks = static_checks(credit, credited_head, gate_checkout)
+        checks = static_checks(credit, credited_head)
         test_source = land_lane.test_source_for(args.local_tests)
         landed = land_lane.land(
             *attempt,

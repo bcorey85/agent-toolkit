@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""PreToolUse hook on Bash: block unbounded waits in subagent Bash calls, with the bounded form to use.
+"""PreToolUse hook on Bash: block unbounded waits in subagent Bash calls, with the bounded form to use, and a main
+session's sleep for a run that reports its own exit.
 
 A subagent that waits on a condition that never comes true runs until the 10-minute Bash ceiling. This hook blocks
-six shapes, only when the payload shows a subagent (agent_type or agent_id is set). The main session is exempt.
+six shapes, only when the payload shows a subagent (agent_type or agent_id is set).
 
   1. an until or while loop that runs sleep
   2. a for loop that runs sleep, unless its count is literal and count x sleep seconds <= 120
@@ -17,6 +18,12 @@ six shapes, only when the payload shows a subagent (agent_type or agent_id is se
   6. pkill, killall, and kill with any target that is not a literal pid or `$!` (a job spec, a variable, a
      substitution, a process group, or targets fed by xargs). Only agent_id marks a subagent here: agent_type alone
      is the main session's `--agent` seat.
+
+The main session is exempt from all six. It is blocked from one shape: a foreground call that only sleeps and reads,
+and reads after a sleep the output file of a background landing or test run that has not reported its exit. A headless
+(sdk) session passes: it may end before the exit notice.
+
+A wait loop whose `pgrep -f` pattern matches its own command line is blocked in every session.
 
 Heredoc bodies, quoted strings and comments are ignored. Fail-open: any error exits 0 with no decision and names the
 gate on stderr.
@@ -89,6 +96,12 @@ KILL_REASON = (
     "Other sessions run on this machine, so a kill by name, pattern, job spec or variable can end a "
     "process you did not start. Kill only a pid you started and recorded, by its number: `kill 4242`."
 )
+SELF_REPORTING_RUN_REASON = (
+    "This run reports its own exit, so end the turn or do other work and wait for the exit notice. To show the "
+    "user progress, read the file without the sleep."
+)
+READ_PROGRAMS = {"cat", "tail", "head", "grep", "rg", "cut", "sed", "wc", "sort", "tr", "echo", "date"}
+TASK_OUTPUT = re.compile(r"/tasks/([\w-]+)\.output\b")
 PATTERN_KILLERS = {"pkill", "killall"}
 KILL_VALUE_OPTIONS = {"-s", "-n", "--signal"}
 KILL_LIST_OPTIONS = {"-l", "-L", "--list", "--table"}
@@ -388,6 +401,59 @@ def self_matching_pgrep_reason(command):
     return None
 
 
+def task_outputs_read_after_sleep(command):
+    """The task ids whose output file the command reads after a sleep, when every statement is a sleep or a read
+    outside any loop or other compound. Empty for any other command."""
+    parsed = bash_ast.read_command(command)
+    slept = False
+    task_ids = []
+    for statement in parsed.statements:
+        words = statement.words
+        if statement.compound or not words:
+            return []
+        if words[0] == "sleep":
+            slept = True
+            continue
+        if words[0] not in READ_PROGRAMS:
+            return []
+        if slept:
+            task_ids += [task_id for word in words[1:] for task_id in TASK_OUTPUT.findall(word)]
+    return task_ids
+
+
+def ends_by_itself(command, cwd):
+    """True for a landing run or a test run. A server or an unknown script may never end."""
+    import check_scope  # pylint: disable=import-outside-toplevel
+    import land_lane_calls  # pylint: disable=import-outside-toplevel
+    import memory_cap_scope  # pylint: disable=import-outside-toplevel
+
+    script_names = land_lane_calls.LANDING_SCRIPT_NAMES
+    if any(land_lane_calls.runs_script(command, name) is True for name in script_names):
+        return True
+    if check_scope.runs_tests(command):
+        return True
+    return bool(memory_cap_scope.full_suite_places(command, cwd))
+
+
+def main_session_reason(payload, tool_input, command):
+    if "sleep" not in command or "/tasks/" not in command:
+        return None
+    headless = os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk")
+    if headless or tool_call_flags.runs_in_background(tool_input):
+        return None
+    task_ids = task_outputs_read_after_sleep(command)
+    if not task_ids:
+        return None
+
+    import background_runs  # pylint: disable=import-outside-toplevel
+
+    for task_id in task_ids:
+        started_by = background_runs.running_command(payload["transcript_path"], task_id)
+        if started_by and ends_by_itself(started_by, payload["cwd"]):
+            return SELF_REPORTING_RUN_REASON
+    return None
+
+
 def main():
     try:
         payload = json.loads(sys.stdin.read())
@@ -402,6 +468,8 @@ def main():
             reason = self_matching_pgrep_reason(command)
             if not reason and is_subagent:
                 reason = subagent_reason(payload, tool_input, command)
+            elif not reason:
+                reason = main_session_reason(payload, tool_input, command)
             if reason:
                 gate_refusal.emit_decision("deny", reason)
     except Exception as error:  # fail-open: a gate bug never blocks a Bash call
