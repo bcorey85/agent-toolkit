@@ -282,6 +282,7 @@ class ForkHandbackTests(unittest.TestCase):
         self.env = {**os.environ, **GIT_IDENTITY, "HOME": str(self.home), "CLAUDE_TOOLKIT_TELEMETRY": "0"}
         subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True, env=self.env)
         self.transcript = self.root / "agent-f1.jsonl"
+        self.stop_repo = fork_transcript.StopRepo(self)
 
     def fork_hook(self, gate_script=GATE_SCRIPT):
         event = {
@@ -355,7 +356,7 @@ class ForkHandbackTests(unittest.TestCase):
         self.assertIn(f"ticked the close pass of {plan}", output["permissionDecisionReason"])
 
     def test_code_fork_handback_after_a_stop_md_write_passes(self):
-        self.transcript.write_text(fork_transcript.fixture_text_with(*fork_transcript.stop_write_records()))
+        self.transcript.write_text(fork_transcript.fixture_text_with(*self.stop_repo.write_records()))
 
         done = self.fork_hook()
 
@@ -363,7 +364,7 @@ class ForkHandbackTests(unittest.TestCase):
         self.assertEqual("", done.stdout)
 
     def test_code_fork_handback_never_reads_the_coder_gate_file(self):
-        reviewed_text = fork_transcript.fixture_text_with(*fork_transcript.stop_write_records())
+        reviewed_text = fork_transcript.fixture_text_with(*self.stop_repo.write_records())
         self.transcript.write_text(reviewed_text)
         gate_set = subprocess.run(
             [sys.executable, "-B", str(GATE_SCRIPT), "set", "exit 3"],
@@ -397,7 +398,7 @@ class ForkHandbackTests(unittest.TestCase):
         (scripts / "lib" / "fork_close_pass.py").write_text(
             "def close_pass_reason(hook):\n    raise RuntimeError('boom')\n"
         )
-        reviewed_text = fork_transcript.fixture_text_with(*fork_transcript.stop_write_records())
+        reviewed_text = fork_transcript.fixture_text_with(*self.stop_repo.write_records())
         self.transcript.write_text(reviewed_text)
 
         done = self.fork_hook(copied_gate)

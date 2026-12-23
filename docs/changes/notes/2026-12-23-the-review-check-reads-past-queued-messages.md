@@ -29,7 +29,7 @@ The harness now writes queued message records ahead of the skill text. The reade
 | --- | --- | --- |
 | 2026-12-19 | 0 of 6 | 6 of 6 |
 | 2026-12-20 | 5 of 12 | 12 of 12 |
-| 2026-12-21 | 1 of 12 | 12 of 12 |
+| 2026-12-21 | 1 of 20 | 20 of 20 |
 | 2026-12-22 | 1 of 33 | 33 of 33 |
 | 2026-12-23 | 2 of 20 | 20 of 20 |
 

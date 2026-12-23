@@ -40,8 +40,9 @@ REASON = (
     "This /code run dispatched a coder for a phase and shows neither a finished review of it nor an incomplete "
     "stop. Finish step 4 of the /code skill: the review loop in `~/.claude/skills/_shared/review-loop.md`, then "
     "step e's change-file check and tick. If the run must stop before the phase ends, write an incomplete stop "
-    f"to `<run folder>/{STOP_FILE}` with the Write tool: what stopped and why, then its `To go on:` line. A "
-    "phase-complete stop does not count without that review."
+    f"to `<run folder>/{STOP_FILE}` with the Write tool, or pipe it through "
+    "the toolkit's `scripts/code/write_stop.py` when Write is refused there: what stopped and why, then its "
+    "`To go on:` line. A shell redirect does not count, nor does a phase-complete stop without that review."
 )
 
 
