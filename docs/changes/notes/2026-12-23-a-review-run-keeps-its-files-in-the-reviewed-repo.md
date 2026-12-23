@@ -11,7 +11,7 @@ components: ["skill/review-run", "skill/review", "skill/review-findings", "skill
 evidence: ["procedure run"]
 proof: ["2026-12-23: headless Sonnet followed review-run from worktree A with repo= naming worktree B, 3 runs: the state file, the stop file and the moved-aside files were all in B's run folder, A's were untouched, and the go-on line named B."]
 watches: []
-asked: "2026-12-23: the change to which run folder a review uses may land on skill/review and skill/close-branch while the newest finding on each is on HOLD"
+asked: "2026-12-23T17:47-06:00: the change to which run folder a review uses may land on skill/review and skill/close-branch while the newest finding on each is on HOLD"
 test: "tests/scripts/test_write_stop.py::WriteStopTests.test_start_with_repo_moves_the_files_of_that_worktrees_run_folder"
 ---
 
