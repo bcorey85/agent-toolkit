@@ -95,7 +95,6 @@ from full_check_base import (
 from full_check_base import (
     is_unverified as is_unverified,
 )
-from full_check_targeted import targeted_no_result, targeted_setup_failed  # noqa: F401
 from test_run_output import MAX_RUNNER_SUMMARIES, passed_test_count, runner_summaries
 from worktree_snapshot import CHANGE_KINDS, changes_since, take
 
