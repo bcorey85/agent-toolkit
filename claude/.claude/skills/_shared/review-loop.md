@@ -242,7 +242,7 @@ Acceptance criteria: <plan folder>/acceptance-criteria.md      (when it exists)
 <Applicable dependency approvals and sources not already in the notes, if any>
 Before editing, Read only **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` (from that heading to **Plan impacts**).
 
-Fix only the findings listed below. Do not refactor surrounding code. Do not "improve" things you notice along the way. Do not rename, restructure, or add abstractions that aren't required by the fix itself. A focused 5-line fix is the right output, not a 50-line cleanup PR.
+Fix only the findings listed below. Do not refactor surrounding code. Do not "improve" things you notice along the way. Do not rename, restructure, or add abstractions that aren't required by the fix itself. A focused 5-line fix is the right output, not a 50-line cleanup PR. Leaving one version of what the fix adds or changes, per the check for second versions in your agent instructions, is part of the fix.
 
 After fixing each finding, check all callers and consumers of the changed code. If a fix changes a method signature, return type, or behavioral contract, update every caller in the same pass. Do not leave callers out of sync.
 
