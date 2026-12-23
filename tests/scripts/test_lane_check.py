@@ -24,6 +24,7 @@ class LaneCheckTest(MergeGateFixture):
 
         self.assertEqual(finished.returncode, 1, finished.stdout + finished.stderr)
         self.assertIn("lane_check: check collapse: FAIL", finished.stdout)
+        self.assertIn("lane_check: check settled: pass", finished.stdout)
         self.assertFalse((self.agent_evals / "queue-log").exists())
         self.assertEqual(self.origin_master(), master)
         self.assertEqual(self.lane_head(), head)

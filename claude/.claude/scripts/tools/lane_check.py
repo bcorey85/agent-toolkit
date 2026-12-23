@@ -3,12 +3,12 @@
 
 Prints what merge_gate.py's static checks say about a lane, so a refusal is fixed before the lane reports done. It
 fetches <remote> and judges the lane HEAD against merge-base(<remote>/<base>, HEAD). verify-branch is left out: no
-review credit exists yet when a lane runs this. A failed `excluded` check names the files the orchestrating session
-must read, and is not a lane failure. It reads the collapse queue and writes nothing to it, and it pulls, merges and
-pushes nothing.
+review credit exists yet when a lane runs this. A failed `excluded` check that read the protected paths names the files
+the orchestrating session must read, and is not a lane failure. An `excluded` check that could not read them is a
+failure (exit 1). It reads the collapse queue and writes nothing to it, and it pulls, merges and pushes nothing.
 
-Exit codes: 0 no check failed (`excluded` aside), 1 a check failed or could not run, 2 bad arguments (this text on
-stderr). Uncommitted changes are named last and do not change the exit code."""
+Exit codes: 0 no check failed (an `excluded` failure that read the protected paths aside), 1 a check failed or could
+not run, 2 bad arguments (this text on stderr). Uncommitted changes are named last and do not change the exit code."""
 
 import argparse
 import pathlib

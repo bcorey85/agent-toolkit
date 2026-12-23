@@ -21,7 +21,8 @@ six shapes, only when the payload shows a subagent (agent_type or agent_id is se
 
 The main session is exempt from all six. It is blocked from one shape: a foreground call that only sleeps and reads,
 and reads after a sleep the output file of a background landing or test run that has not reported its exit. A headless
-(sdk) session passes: it may end before the exit notice.
+(sdk) session passes: it may end before the exit notice. A call with a loop or any other statement passes: its sleep
+may wait for a line of output or for another job.
 
 A wait loop whose `pgrep -f` pattern matches its own command line is blocked in every session.
 
@@ -430,7 +431,7 @@ def ends_by_itself(command, cwd):
     script_names = land_lane_calls.LANDING_SCRIPT_NAMES
     if any(land_lane_calls.runs_script(command, name) is True for name in script_names):
         return True
-    if check_scope.runs_tests(command):
+    if check_scope.runs_tests(command) or check_scope.runs_test_runner_script(command):
         return True
     return bool(memory_cap_scope.full_suite_places(command, cwd))
 
