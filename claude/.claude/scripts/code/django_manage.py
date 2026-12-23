@@ -10,7 +10,7 @@ from collections import namedtuple
 import bash_ast
 from check_runners import django_invocation
 from coder_gate_commands import wrapper_directory
-from command_words import has_substitution_or_tilde, unquoted_expanding_word
+from command_words import is_literal_word
 from launched_command import program_words, script_operand_index, wrapper_cwd_operands
 from script_utils import is_executable_file_inside
 from source_paths import is_runnable_test_file
@@ -181,15 +181,11 @@ def resolve_listed_manage(repo_dir, listed_manage, fallback, runner=None):
     return repo_rel
 
 
-def _literal_word(node):
-    return not (has_substitution_or_tilde(node) or unquoted_expanding_word(node))
-
-
 def _launcher_directory(repo_dir, statement, launcher_index):
     root = pathlib.Path(repo_dir).resolve()
     directory = root
     for index, folder in wrapper_cwd_operands(list(statement.words[: launcher_index + 1])):
-        if not folder or not _literal_word(statement.word_nodes[index]):
+        if not folder or not is_literal_word(statement.word_nodes[index]):
             return None
         candidate = directory / folder
         if not candidate.is_dir():
@@ -204,7 +200,7 @@ def _is_repo_launcher(repo_dir, statement, launcher_index, *, interpreted):
     launcher = statement.words[launcher_index]
     if launcher.endswith(("/", "/.")) or (not interpreted and "/" not in launcher):
         return False
-    if not _literal_word(statement.word_nodes[launcher_index]):
+    if not is_literal_word(statement.word_nodes[launcher_index]):
         return False
     directory = _launcher_directory(repo_dir, statement, launcher_index)
     if directory is None:
