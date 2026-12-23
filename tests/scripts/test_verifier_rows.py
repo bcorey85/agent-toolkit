@@ -742,7 +742,7 @@ class RealPlansTest(unittest.TestCase):
                 plans = [task_dir / "spec.md", *task_dir.glob("*-05-plan.md")]
                 for plan_path in plans:
                     if plan_path.is_file():
-                        verifier_rows.manual_items(plan_path.read_text(), str(plan_path))
+                        verifier_rows.check_manual_sections(plan_path.read_text(), str(plan_path))
         for name, parsed, expected, plain in counts:
             print(
                 f"{name}: parsed {parsed} ids; bold-id lines hold {expected}; **ACn** occurrences {plain}",

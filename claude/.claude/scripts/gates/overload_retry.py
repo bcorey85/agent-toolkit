@@ -149,7 +149,7 @@ def retry_reason(state):
     if first is None:
         return None
     records = [record for record in map(script_utils.transcript_record, lines[first:]) if record is not None]
-    failed_ids = {call_id for line in lines[first:] for call_id in loop_transcript.refused_call_ids(line)}
+    failed_ids = {call_id for line in lines[first:] for call_id in loop_transcript.errored_call_ids(line)}
     for record in records:
         failed_ids |= undelivered_call_ids(record)
     state = RetryState(failed_ids)

@@ -100,7 +100,7 @@ class BenchCheckTest(unittest.TestCase):
             "groups": [
                 {
                     "id": GROUP_ID,
-                    "probe": "wait_loop_gate.deny_reason",
+                    "probe": "wait_loop_gate.wait_block_reason",
                     "category": "differ",
                     "old": "null",
                     "new": '"wait"',
@@ -124,7 +124,7 @@ class BenchCheckTest(unittest.TestCase):
     def test_check_fails_on_an_unclassed_group_and_passes_once_it_is_classed(self):
         unclassed = self.run_check({"rules": {}, "groups": {}})
         self.assertEqual(unclassed.returncode, 1, unclassed.stdout + unclassed.stderr)
-        self.assertIn(f"unclassed: wait_loop_gate.deny_reason differ x1 id={GROUP_ID}", unclassed.stdout)
+        self.assertIn(f"unclassed: wait_loop_gate.wait_block_reason differ x1 id={GROUP_ID}", unclassed.stdout)
 
         classed = self.run_check({"rules": {}, "groups": {GROUP_ID: {"class": "bug-fix", "note": "test"}}})
         self.assertEqual(classed.returncode, 0, classed.stdout + classed.stderr)

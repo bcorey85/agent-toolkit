@@ -92,8 +92,8 @@ def state_before(repo, command, env, plan, log=None):
         log=log,
         cwd=str(repo),
         head=full_check_receipt.current_head(repo),
-        tree=full_check_receipt.notes_free_tree(repo, notes_base, log, plan=plan_path),
-        checked_tree=full_check_receipt.current_tree(repo, log),
+        tree=full_check_receipt.log_and_notes_free_fingerprint(repo, notes_base, log, plan=plan_path),
+        checked_tree=full_check_receipt.current_fingerprint(repo, log),
     )
 
 
@@ -189,7 +189,7 @@ def _is_recordable(state, finished):
         return False
     if not state.head or not state.tree or not state.checked_tree:
         return False
-    if full_check_receipt.current_tree(state.repo, state.log) != state.checked_tree:
+    if full_check_receipt.current_fingerprint(state.repo, state.log) != state.checked_tree:
         return False
     return code == 0 or failure_report.read_unittest(state.repo, finished.output).blocks is not None
 

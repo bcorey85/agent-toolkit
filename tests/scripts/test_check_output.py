@@ -512,10 +512,10 @@ class CheckVerdictTest(unittest.TestCase):
                 self.assertEqual(gate_result, gate_actual)
                 if verdict == FZ:
                     self.assertIn(check_output.SUMMARY_FAILURE_NOTE, gate_failures[0][2])
-                    self.assertIn(check_output.SUMMARY_FAILURE_NOTE, coder_gate_outcomes.denial(gate_failures))
+                    self.assertIn(check_output.SUMMARY_FAILURE_NOTE, coder_gate_outcomes.block_message(gate_failures))
                 if verdict == NT:
                     self.assertIn(check_output.NO_TEST_MATCHED_NOTE, gate_failures[0][2])
-                    self.assertIn(check_output.NO_TEST_MATCHED_NOTE, coder_gate_outcomes.denial(gate_failures))
+                    self.assertIn(check_output.NO_TEST_MATCHED_NOTE, coder_gate_outcomes.block_message(gate_failures))
                 if code is None:
                     continue
                 criteria_result, item = self.criteria_outcome(command, code, output)

@@ -75,10 +75,10 @@ class BashAstBypassTest(unittest.TestCase):
 
     def test_flock_dash_c_and_sh_dash_o_detect_land_lane(self):
         self.assertTrue(
-            land_lane_calls.runs_script('flock -c "python3 land_lane.py" /tmp/lock', land_lane_calls.SCRIPT_NAME)
+            land_lane_calls.script_run_answer('flock -c "python3 land_lane.py" /tmp/lock', land_lane_calls.SCRIPT_NAME)
         )
         self.assertTrue(
-            land_lane_calls.runs_script(
+            land_lane_calls.script_run_answer(
                 "sh -o errexit ~/.claude/scripts/tools/hook-python land_lane.py", land_lane_calls.SCRIPT_NAME
             )
         )

@@ -28,7 +28,7 @@ SHARED_FILES = ("plan-format.md", "closing-phases.md")
 SHARED_PREFIX = "/skills/_shared/"
 
 
-def guarded_target(file_path):
+def is_guarded_target(file_path):
     """True when the edited file is one of the files the budget covers."""
     if "/skills/eng-spec/templates/" in file_path:
         return False
@@ -153,7 +153,7 @@ def check(raw):
     if tool_input is None:
         return
     file_path = hook_input.edited_file_path(tool_input)
-    if not file_path or not guarded_target(file_path):
+    if not file_path or not is_guarded_target(file_path):
         return
     base = tree_base(file_path)
     if base is None:

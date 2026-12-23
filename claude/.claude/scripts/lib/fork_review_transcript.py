@@ -2,7 +2,7 @@
 segment predicates.
 
 Reads a code-fork's JSONL transcript once (`read_fork_review`), grouping its tool calls, tool results, and background
-notifications into per-phase `Segment` records. Also holds the transcript-only predicates (`segment_reviewed`,
+notifications into per-phase `Segment` records. Also holds the transcript-only predicates (`segment_review_settled`,
 `loop_finished`, `phase_ticks`, `last_phase_check`, `after`) shared between the reader and
 `lib/fork_review.py`."""
 
@@ -159,7 +159,7 @@ def loop_finished(segment):
     return check is not None and after(segment.change_file_lines, check.line)
 
 
-def segment_reviewed(segment):
+def segment_review_settled(segment):
     """Whether a phase needs no review or got one, read from the transcript alone."""
     if segment.coder_line is None:
         return True
@@ -227,7 +227,7 @@ class ForkReader:
         # also calls it mid-phase to read the run state, and a resumed code-fork's tick coder comes before its first
         # call.
         start_calls = script_call_arguments(command, PHASE_START_SCRIPT)
-        if start_calls and segment_reviewed(self.segments[-1]):
+        if start_calls and segment_review_settled(self.segments[-1]):
             self.segments.append(Segment())
         segment = self.segments[-1]
         if names_unread_script_call(command):

@@ -32,7 +32,7 @@ def desc_to_stdin(argv):
     return list(argv), None
 
 
-def finding_failure_stderr(arguments, cwd):
+def run_finding_logger(arguments, cwd):
     """Escape summaries need the full stderr on failure (even empty), without stdout."""
     argv, stdin_text = desc_to_stdin(["bash", finding_logger(), *arguments])
     result = subprocess.run(argv, cwd=cwd, input=stdin_text, capture_output=True, text=True)

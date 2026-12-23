@@ -493,7 +493,7 @@ class ReviewedTreeRelayTest(unittest.TestCase):
         nested = self.repo / "nested"
         nested.mkdir()
         subprocess.run(["git", "init", "-q", str(nested)], check=True)
-        self.assertIsNone(reviewed_tree.reviewed_fingerprint(self.repo))
+        self.assertIsNone(reviewed_tree.notes_free_fingerprint(self.repo))
 
         result = self.relay()
 

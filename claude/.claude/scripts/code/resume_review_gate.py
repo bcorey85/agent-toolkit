@@ -3,7 +3,7 @@
 phase_start.py --resume writes <run folder>/resume.json: {"repo", "head", "tree", "at", "denied"}, plus `work_tree` (the
 full work-tree fingerprint), `plan` and `plan_digest` (the phase's plan file and its content digest), `notes_length`
 (the run-notes.txt length now) and `feedback_digest` (the digest of the feedback this resume got). The code-fork's Write
-of stop.md asks resume_deny_reason first (gates/fork_write_scope.py): a resume whose tree moved with no review loop
+of stop.md asks resume_block_reason first (gates/fork_write_scope.py): a resume whose tree moved with no review loop
 started in the run is blocked once; then a stop that repeats the previous stop's `To go on:` line with nothing changed
 is blocked once (`repeat_denied`) until it names a `Repeat stop:` step. A later phase_start.py --resume asks
 repeat_stop_unchanged before it moves stop.md aside.
@@ -45,7 +45,7 @@ RESUME_KEYS = ("repo", "head", "tree", "at", "denied")
 # Optional keys of a record: the repeat-stop checks skip a record that lacks them.
 REPEAT_RECORD_KEYS = ("work_tree", "notes_length", "feedback_digest")
 SHOWN_PATHS = 5
-REPEAT_DENY_TEXT = (
+REPEAT_BLOCK_TEXT = (
     "[fork-write-scope] this stop repeats the last stop's `To go on:` line, and nothing changed since "
     "phase_start.py --resume (same HEAD, same work tree, same plan file). Write it again with a `Repeat stop: "
     "<the one step that clears it>` line above `To go on:`."
@@ -56,7 +56,7 @@ UNREADABLE_RESUME_TEXT = (
     "--base <phase base>, the sha phase_start.py printed) on the resume diff; stop.md can be "
     "written once the loop has written its state file, <run folder>/review-loop.md - blocked."
 )
-DENY_TEXT = (
+BLOCK_TEXT = (
     "[fork-write-scope] this /code resume changed source since phase_start.py --resume ({count} path(s): "
     "{shown}), and no review loop ran on it. Run step 4's review loop (_shared/review-loop.md, "
     "--base <phase base>, the sha phase_start.py printed) before the stop; write the stop again only "
@@ -76,7 +76,7 @@ def record_resume(run_folder, repo, note="", plan=None):
     if head is None:
         raise script_utils.GitCallError(f"resume_review_gate: {repo} has no HEAD commit, so the resume has no base")
 
-    fingerprint = reviewed_tree.reviewed_fingerprint(repo, base=head)
+    fingerprint = reviewed_tree.notes_free_fingerprint(repo, base=head)
     if fingerprint is None:
         raise script_utils.GitCallError(f"resume_review_gate: could not fingerprint the tree of {repo} against {head}")
 
@@ -225,7 +225,7 @@ def repeat_stop_unchanged(run_folder, repo, note):
     return feedback_digest(feedback) == record["feedback_digest"]
 
 
-def repeat_deny_reason(stop_path, content):
+def repeat_block_reason(stop_path, content):
     """The block text for a stop.md Write that repeats the previous stop's `To go on:` line with nothing changed since
     the resume and names no `Repeat stop:` step, else None. Given once per resume: the record then holds
     `repeat_denied`. Fail-open on purpose: an error here prints a stderr line and lets the Write through."""
@@ -251,33 +251,33 @@ def repeat_deny_reason(stop_path, content):
     except (OSError, ResumeRecordError, reviewed_tree.TreeFingerprintError) as error:
         print(f"[fork-write-scope] repeat-stop check skipped, the stop is written: {error}", file=sys.stderr)
         return None
-    return REPEAT_DENY_TEXT
+    return REPEAT_BLOCK_TEXT
 
 
-def resume_deny_reason(stop_path, content=""):
+def resume_block_reason(stop_path, content=""):
     """The block text for a stop.md Write in a resume run: first the review reason (source moved with no review loop),
     then the repeat reason (the stop repeats the last one with nothing changed). Else None. Each block is given once:
     the record then holds `denied` or `repeat_denied`."""
-    review_reason = review_deny_reason(stop_path)
+    review_reason = review_block_reason(stop_path)
     if review_reason is not None:
         return review_reason
-    return repeat_deny_reason(stop_path, content)
+    return repeat_block_reason(stop_path, content)
 
 
-def stop_write_deny_reason(stop_path, content=""):
+def stop_write_block_reason(stop_path, content=""):
     """Shared stop.md gate for fork_write_scope.py and write_stop.py. Fail-closed on an unreadable resume record or
     unfingerprintable tree."""
     resolved = pathlib.Path(stop_path).expanduser().resolve()
     if resolved.name != stop_file_names.STOP_FILE:
         return None
     try:
-        return resume_deny_reason(resolved, content)
+        return resume_block_reason(resolved, content)
     except (ResumeRecordError, script_utils.GitCallError) as error:
         resume_file = resolved.parent / RESUME_FILE
         return UNREADABLE_RESUME_TEXT.format(resume_file=resume_file, error=error)
 
 
-def review_deny_reason(stop_path):
+def review_block_reason(stop_path):
     """The block text for a stop.md Write in a resume run whose source moved with no review loop, else None. The block
     is given once: the record then holds `denied`."""
     run_folder = pathlib.Path(stop_path).parent
@@ -300,7 +300,7 @@ def review_deny_reason(stop_path):
     if record["denied"]:
         return None
 
-    fingerprint = reviewed_tree.reviewed_fingerprint(record["repo"], base=record["head"])
+    fingerprint = reviewed_tree.notes_free_fingerprint(record["repo"], base=record["head"])
     if fingerprint is None:
         raise script_utils.GitCallError(
             f"resume_review_gate: could not fingerprint the tree of {record['repo']} against {record['head']}"
@@ -312,4 +312,4 @@ def review_deny_reason(stop_path):
 
     write_resume(run_folder, {**record, "denied": True})
     paths = changed_source_paths(record["repo"], record["head"])
-    return DENY_TEXT.format(count=len(paths), shown=", ".join(paths[:SHOWN_PATHS]))
+    return BLOCK_TEXT.format(count=len(paths), shown=", ".join(paths[:SHOWN_PATHS]))

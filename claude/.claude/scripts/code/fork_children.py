@@ -28,9 +28,9 @@ import open_child_gate
 import script_utils
 from agent_names import FORK_AGENT_TYPE
 
-KIND_TASKSTOP_DENIED = "taskstop_children_denied"
+KIND_TASKSTOP_BLOCKED = "taskstop_children_denied"
 HOOK_VERB = "hook"
-DENY_REASON = (
+BLOCK_REASON = (
     "code-fork {fork} has live children: {ids}. Run python3 {script} {fork}: TaskStop each agent id it "
     "names; for a dispatch with no agent id yet, rerun it once the dispatch result names one. "
     "Then TaskStop the code-fork."
@@ -71,7 +71,7 @@ def hook_agent_transcript(hook, agent_id):
     return code_wait.agent_transcript(agent_id)
 
 
-def taskstop_deny_reason(hook):
+def taskstop_block_reason(hook):
     """The block text when the hook is a TaskStop of a code-fork with a live child, not blocked before, else None."""
     if hook.get("tool_name") != "TaskStop":
         return None
@@ -87,13 +87,13 @@ def taskstop_deny_reason(hook):
         return None
 
     session_id = hook.get("session_id")
-    if not session_id or handback_store.was_recorded(session_id, task_id, KIND_TASKSTOP_DENIED):
+    if not session_id or handback_store.was_recorded(session_id, task_id, KIND_TASKSTOP_BLOCKED):
         return None
     handback_store.record(
-        session_id, KIND_TASKSTOP_DENIED, agent_id=task_id, children=children, unresolved_launches=unresolved
+        session_id, KIND_TASKSTOP_BLOCKED, agent_id=task_id, children=children, unresolved_launches=unresolved
     )
     names = [*children, *(UNRESOLVED_LAUNCH.format(launch=launch) for launch in unresolved)]
-    return DENY_REASON.format(fork=task_id, ids=", ".join(names), script=pathlib.Path(__file__).resolve())
+    return BLOCK_REASON.format(fork=task_id, ids=", ".join(names), script=pathlib.Path(__file__).resolve())
 
 
 def run_hook_verb():
@@ -101,7 +101,7 @@ def run_hook_verb():
         return
     try:
         hook = json.load(sys.stdin)
-        reason = taskstop_deny_reason(hook)
+        reason = taskstop_block_reason(hook)
     except Exception as error:  # fail open, visibly: a broken gate must not block the cancel
         print(f"fork-children-hook: skipped, {type(error).__name__}: {error}", file=sys.stderr)
         return

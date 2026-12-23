@@ -341,7 +341,7 @@ def credit_rows(repo_dir):
     return [row for row in rows if isinstance(row, dict)]
 
 
-def whole_branch_base_ref(top, base_ref, timeout=GIT_TIMEOUT_SECONDS, default_ref=None):
+def credit_base_ref(top, base_ref, timeout=GIT_TIMEOUT_SECONDS, default_ref=None):
     """The ref a credit is recorded against for a review measured from `base_ref`: the default base ref when the
     review started at or before the branch's merge-base with it (a whole-branch review, so a later clean merge of
     the base keeps the credit), else `base_ref` itself, so a narrower review never credits the commits before it.
@@ -401,7 +401,7 @@ def write_credit(
         return None
     top = top.resolve()
     default_ref = default_base_ref(top, timeout=timeout)
-    resolved_base = whole_branch_base_ref(top, base_ref, timeout=timeout, default_ref=default_ref)
+    resolved_base = credit_base_ref(top, base_ref, timeout=timeout, default_ref=default_ref)
     if not resolved_base:
         return None
     computed = code_fingerprint(top, resolved_base, target=target, timeout=timeout)

@@ -2,8 +2,8 @@
 
 land_lane.py and merge_gate.py push to master from inside Python, so no git gate sees the push. The one form a
 non-coder may run either in is the plain `python3 <main checkout's script> <lane worktree>`, with only `cd <dir>`
-steps before it (`gate_steps` reads it; `is_trusted_gate_path` says the script word is the main checkout's copy). A
-`python3 <script>` step with `--help` or `-h`, anywhere in a command, prints help and lands nothing (`prints_help`);
+steps before it (`landing_steps` reads it; `is_main_checkout_script` says the script word is the main checkout's copy).
+A `python3 <script>` step with `--help` or `-h`, anywhere in a command, prints help and lands nothing (`prints_help`);
 with the main checkout's copy it may also sit beside plain steps, when every step that runs a landing script is plain
 or such a help call.
 A step runs a script when its command, after wrappers (env, nice, timeout, systemd-run, ...), is the script itself or
@@ -99,7 +99,7 @@ def launched_command_starts(program):
 def nested_code_runs_script(words, script_name):
     """True when the shell text nested in the words (a shell `-c`, an eval, an ssh command text) runs the script."""
     nested_code = launched_command.nested_code_text(words)
-    return nested_code is not None and runs_script(nested_code, script_name) is True
+    return nested_code is not None and script_run_answer(nested_code, script_name) is True
 
 
 def scanned_start_runs_script(program, script_name):
@@ -118,7 +118,7 @@ def launched_entry_runs_script(launched, script_name):
     own. Text a shell reads is read as shell text, then the shell text nested in its words."""
     if launched.text is None:
         return step_runs_script(launched.words, script_name)
-    if runs_script(launched.text, script_name) is True:
+    if script_run_answer(launched.text, script_name) is True:
         return True
     return nested_code_runs_script(launched.words, script_name)
 
@@ -145,7 +145,7 @@ def step_runs_script(words, script_name):
     return nested_code_runs_script(program, script_name)
 
 
-def runs_script(command, script_name):
+def script_run_answer(command, script_name):
     """True when a step of the command runs the script. Unreadable text returns `bash_ast.UNREADABLE`."""
     parsed = bash_ast.read_command(command)
     if not parsed.readable:
@@ -153,7 +153,7 @@ def runs_script(command, script_name):
     return any(step_runs_script(list(statement.all_words), script_name) for statement in parsed.statements)
 
 
-class GateStep(typing.NamedTuple):
+class LandingStep(typing.NamedTuple):
     words: list
     plain: bool
     prints_help: bool
@@ -170,22 +170,22 @@ def prints_help(statement):
     return script_utils.help_requested(words[2:])
 
 
-def gate_steps(command, script_name=GATE_SCRIPT_NAME):
+def landing_steps(command, script_name=GATE_SCRIPT_NAME):
     """The steps of the command that run the script, each with whether it is the command's plain step
-    (plain_gate_words) and whether it only prints help."""
+    (plain_script_words) and whether it only prints help."""
     parsed = bash_ast.read_command(command)
     if not parsed.readable:
         return []
-    plain_words = plain_gate_words(command, script_name)
+    plain_words = plain_script_words(command, script_name)
     steps = []
     for statement in parsed.statements:
         words = list(statement.all_words)
         if step_runs_script(words, script_name):
-            steps.append(GateStep(words, words == plain_words, prints_help(statement)))
+            steps.append(LandingStep(words, words == plain_words, prints_help(statement)))
     return steps
 
 
-def plain_gate_words(command, script_name=GATE_SCRIPT_NAME):
+def plain_script_words(command, script_name=GATE_SCRIPT_NAME):
     """The words of a plain command: `python3 <script> ...` as the last step, with only `cd` to one literal word
     before it, and no character that quotes, expands a variable or a glob, redirects, pipes or groups. None for any
     other command."""
@@ -205,7 +205,7 @@ def plain_gate_words(command, script_name=GATE_SCRIPT_NAME):
     return gate_words
 
 
-def is_trusted_gate_path(word, home, script_name=GATE_SCRIPT_NAME):
+def is_main_checkout_script(word, home, script_name=GATE_SCRIPT_NAME):
     """True when the word is absolute or starts with a home-folder tilde, resolves to the script in the main
     checkout's toolkit folder under home, and that file exists."""
     if word.startswith("~/"):

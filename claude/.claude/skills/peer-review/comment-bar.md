@@ -2,7 +2,7 @@
 ## Scope
 For `/peer-review`, decide what warrants a comment after grading, including the main agent's own findings.
 ## max_level
-Inherited. Keep the original level; a structural concern alone never blocks the merge.
+Inherited. Keep the original level; a structural concern alone never blocks the merge unless its pack rule grades it must-fix.
 ## evidence_gate
 Keep a finding only if it answers one of these questions:
 - Which requirement is missing or cannot be verified? Cite the AC or the promised behavior.

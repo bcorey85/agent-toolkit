@@ -207,7 +207,7 @@ def seeded_findings_path(state_path):
     return state.with_name(state.stem + SEEDED_STEM_SUFFIX)
 
 
-def reflect_notes(seeded_path, state_path):
+def record_reflect_outcomes(seeded_path, state_path):
     """Records the outcomes of the seeded /reflect violations and returns the report notes."""
     try:
         seeded = escape_findings.load(seeded_path)
@@ -225,7 +225,7 @@ def command_escape(args):
         print(f"fix_loop_end escape: no seeded findings file at {seeded}", file=sys.stderr)
         return EXIT_BAD_INPUT
 
-    notes = reflect_notes(seeded, args.state)
+    notes = record_reflect_outcomes(seeded, args.state)
     code, result = log_escape.log_findings(seeded, args.state, args.lane)
     report = {"exit": code, "writer": result}
     if code == log_escape.EXIT_FAILED:

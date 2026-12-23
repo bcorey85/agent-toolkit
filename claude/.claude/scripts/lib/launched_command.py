@@ -603,7 +603,7 @@ def runs_script_file(words):
     """True when the simple command runs a script file, so its arguments and stdin are data for that script: an
     interpreter given a script file after value-taking options only, or a first word that is a path to a program in
     the installed toolkit's scripts folder, the toolkit this module is loaded from, or a skill's scripts folder (see
-    trusted_script_path), when no later word names a program of NOT_SCRIPT_PROGRAMS or an interpreter (`mise exec --
+    is_trusted_script_path), when no later word names a program of NOT_SCRIPT_PROGRAMS or an interpreter (`mise exec --
     bash` runs that shell), and no later word is a flag of COMMAND_VALUE_FLAGS (names_command_value_flag: the value
     may run as a command). An interpreter
     that reads its code from stdin is no script run: reads_heredoc_as_data checks that before it calls this. A trusted
@@ -625,7 +625,7 @@ def runs_script_file(words):
         return given_script_file_after_value_options(words) and not names_a_code_runner
     if "/" not in words[0]:
         return False
-    return trusted_script_path(words[0]) and not names_a_code_runner
+    return is_trusted_script_path(words[0]) and not names_a_code_runner
 
 
 def is_code_running_program(word):
@@ -640,12 +640,12 @@ def launcher_as_interpreter(words):
     other words are returned as they are."""
     if not words or os.path.basename(words[0]) not in INTERPRETER_LAUNCHER_SCRIPTS:
         return words
-    if not trusted_script_path(words[0]):
+    if not is_trusted_script_path(words[0]):
         return words
     return [INTERPRETER_LAUNCHER_SCRIPTS[os.path.basename(words[0])], *words[1:]]
 
 
-def trusted_script_path(word):
+def is_trusted_script_path(word):
     """True when the real path of the absolute path-form word (the home mark expanded, links and `..` resolved) lies
     in the scripts folder of the installed toolkit or of the toolkit this module is loaded from, or in
     `skills/<skill>/scripts/` beside either, all read by real path. A

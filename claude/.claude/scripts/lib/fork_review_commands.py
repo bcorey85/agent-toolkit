@@ -32,8 +32,8 @@ from command_words import (
     variable_assignments,
     word_names_command,
 )
-from full_check_receipt import TargetedCallScope, targeted_receipt_in_call
-from launched_command import interpreter_family, placed_statements, toolkit_dirs, trusted_script_path
+from full_check_receipt import TargetedCallScope, targeted_evidence_in_call
+from launched_command import interpreter_family, is_trusted_script_path, placed_statements, toolkit_dirs
 from stop_file_names import STOP_FILE
 from transcript_time import epoch_of_timestamp
 
@@ -72,7 +72,7 @@ def run_folder_stop(repo):
 
 def is_toolkit_write_stop(word):
     """Whether the script word is the toolkit's own write_stop.py, links resolved."""
-    if not trusted_script_path(word):
+    if not is_trusted_script_path(word):
         return False
     resolved = os.path.realpath(os.path.expanduser(word))
     for toolkit_dir in toolkit_dirs():
@@ -101,7 +101,7 @@ def stop_text_written_in_call(stop, started, finished):
     try:
         window = TargetedCallScope(None, None, epoch_of_timestamp(started), epoch_of_timestamp(finished), None, None)
         written = stop.stat().st_mtime
-        if not targeted_receipt_in_call(window, written, written):
+        if not targeted_evidence_in_call(window, written, written):
             return None
         return stop.read_text(encoding="utf-8")
     except (OSError, ValueError) as error:

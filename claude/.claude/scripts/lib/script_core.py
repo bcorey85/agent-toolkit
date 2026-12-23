@@ -119,11 +119,11 @@ def diff_paths(directory, *diff_arguments, timeout=None):
     return {path for path in output.split("\0") if path}
 
 
-# What main_checkout_dir returns: the folder, and whether it is a bare common dir rather than a checkout folder.
+# What find_main_checkout returns: the folder, and whether it is a bare common dir rather than a checkout folder.
 MainCheckout = namedtuple("MainCheckout", ["folder", "is_bare"])
 
 
-def main_checkout_dir(repo):
+def find_main_checkout(repo):
     """The MainCheckout of the repo that holds `repo` (that of a linked worktree too): the parent of the git common
     dir when it is named `.git`; else, when the common dir has a work tree (a submodule's common dir under
     `.git/modules/` points at its checkout through core.worktree), that checkout; else the common dir itself with

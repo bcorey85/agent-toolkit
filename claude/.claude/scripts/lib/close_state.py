@@ -48,7 +48,7 @@ def branch_state_path(repo):
     return pathlib.Path(common) / "close-state" / f"{name}.json"
 
 
-def pending_cleanup(repo, state, path):
+def checked_cleanup_state(repo, state, path):
     task = state.get("task_dir")
     if (
         state.keys() != {"reviewed_tree", "task_dir", "adr"}
@@ -68,7 +68,7 @@ def status(repo, path):
         return {"action": ACTION_CLOSE}
     state = script_utils.read_json_object(path, strict=True)
     if "reviewed_tree" in state:
-        pending_cleanup(repo, state, path)
+        checked_cleanup_state(repo, state, path)
         raise CloseError("close cleanup is pending; complete guarded cleanup and run close_state.py done")
     base = state.get("done")
     if (
@@ -172,7 +172,7 @@ def prepare_cleanup(repo, path, args):
             raise CloseError("the ADR decision changed after review; review the current plan before cleanup")
     else:
         required = adr_required(repo, plan)
-    state = pending_cleanup(repo, {"reviewed_tree": args.reviewed_tree, "task_dir": task, "adr": required}, path)
+    state = checked_cleanup_state(repo, {"reviewed_tree": args.reviewed_tree, "task_dir": task, "adr": required}, path)
     if current != args.reviewed_tree:
         if not args.after_tick or plan is None or not current:
             raise CloseError("the work tree changed after review; review the current work before preparing cleanup")
@@ -262,7 +262,7 @@ def require_cleanup(repo, state, adr):
 def record_done(repo, path, args):
     if not path.is_file():
         raise CloseError("prepare close cleanup before recording done")
-    state = pending_cleanup(repo, script_utils.read_json_object(path, strict=True), path)
+    state = checked_cleanup_state(repo, script_utils.read_json_object(path, strict=True), path)
     head = require_git_output(repo, "rev-parse", "HEAD")
     require_cleanup(repo, state, args.adr)
     if require_git_output(repo, "status", "--porcelain", "--untracked-files=all"):

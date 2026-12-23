@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record and verify orchestrator-relayed user rulings for a /code run.
+"""Record and verify relayed user rulings for a /code run.
 
     phase_rulings.py record <repo> --by user|session --scope <scope> --ruling <text>
     phase_rulings.py list <repo> [--by user|session]
