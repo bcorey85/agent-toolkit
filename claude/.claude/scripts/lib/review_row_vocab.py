@@ -1,9 +1,10 @@
-"""review_row_vocab.py: the allowed values of a review finding's level, rule_id and class, the lanes and scopes a
+"""review_row_vocab.py: the allowed values of a review finding's level, rule_id and class, the scopes a
 review loop takes, and the result words of its rows. Imports only review_scope_names, the owner of the scope words.
 Owner of the review-row vocabulary. Import it; never list these values again.
 
   review_row_vocab.py check KEY=VALUE ...   exit 0 when every value is valid, else 1 with one stderr line per bad field
-  review_row_vocab.py check-labels --finding SEVERITY RULE_ID CLASS ...   one --finding per row of one report
+  review_row_vocab.py check-labels --finding SEVERITY RULE_ID CLASS ...   one --finding per row of one report;
+                                            with none, prints `no findings` and exits 0
 """
 
 import argparse
@@ -81,14 +82,10 @@ def defined_rule_level(rule_id):
     return RULE_LEVELS[match[2][0]]
 
 
-LANES = ("eng-spec", "code", "verify", "stage", "test-audit", "none")
-
 SCOPES = (SCOPE_PHASE, SCOPE_BRANCH_EXIT, SCOPE_ADDENDUM, SCOPE_STANDALONE)
 
 RESULT_NEEDS_CHANGES = "NEEDS CHANGES"
-RESULT_PASS_WITH_WARNINGS = "PASS WITH WARNINGS"
 RESULT_PASS = "PASS"
-RESULT_NOT_DISPATCHED = "NOT DISPATCHED"
 
 LEVEL_KEY = "level"
 RULE_ID_KEY = "rule_id"
@@ -179,14 +176,6 @@ def _route_problems(indexed_findings, fixes_by):
                 yield index, NIT_LIMIT_ERROR
 
 
-def validate_routes(findings):
-    fixes_by = {finding["reviewer"] for finding in findings if finding["severity"] == FIX}
-    for index, problem in _route_problems(enumerate(findings), fixes_by):
-        raise ValueError(f"{findings[index]['reviewer'] or 'reviewer'}: {problem}")
-    for finding in findings:
-        finding["reviewer"] = finding["reviewer"] or "reviewer"
-
-
 def _check_one_finding(index, severity, rule_id, category):
     level = defined_rule_level(rule_id)
     if level is None:
@@ -206,11 +195,14 @@ def check_labels(words):
         "--finding",
         nargs=3,
         action="append",
-        required=True,
+        default=[],
         metavar=("SEVERITY", "RULE_ID", "CLASS"),
         help="one per finding; CLASS: " + ", ".join(FINDING_CLASSES),
     )
     args = parser.parse_args(words)
+    if not args.finding:
+        print("no findings")
+        return 0
     checked = []
     errors = []
     for index, (severity, rule_id, category) in enumerate(args.finding):

@@ -148,6 +148,15 @@ class SpecSurfacesTest(unittest.TestCase):
             census = run("census", task, "--access")
             self.assertIn("`LinkedInfoView`", census.stdout, census.stderr)
 
+    def test_census_reads_a_plain_repo_for_a_task_under_its_git_dir(self):
+        task = pathlib.Path(self.tmp.name) / ".git" / "claude-plans" / "feat"
+        task.mkdir(parents=True)
+        (task / "spec.md").write_text(SPEC.format(exclusions=""))
+
+        census = run("census", task, "--access")
+
+        self.assertIn("`InstanceInfoView`", census.stdout, census.stderr)
+
     def test_parity_flags_a_read_only_change_and_a_serializer_without_context(self):
         self.write_spec()
         parity = run("parity", self.task)

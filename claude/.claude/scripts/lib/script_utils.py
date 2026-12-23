@@ -134,6 +134,11 @@ def repo_file_paths_or_raise(directory):
     return paths
 
 
+def bench_repos_root():
+    """The resolved folder that holds the bench repos."""
+    return (pathlib.Path.home() / "dev/evals").resolve()
+
+
 def toolkit_script(env_name, relative):
     """The script an environment variable names, else its installed place `relative` to the toolkit folder."""
     toolkit_dir = pathlib.Path(__file__).resolve().parents[2]

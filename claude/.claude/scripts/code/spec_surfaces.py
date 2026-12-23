@@ -33,7 +33,7 @@ import plan_sections
 import python_surfaces
 import script_utils
 import source_paths
-from plan_sections import RESEARCH_FILE_NAME, SPEC_FILE_NAME
+from plan_file_names import RESEARCH_FILE_NAME, SPEC_FILE_NAME
 
 # Tells a bare `models.py` from a dotted name such as `Class.method`.
 SOURCE_SUFFIXES = (

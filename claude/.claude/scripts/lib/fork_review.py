@@ -23,13 +23,10 @@ import plan_format
 import reviewed_tree
 import script_utils
 from agent_names import FORK_AGENT_TYPE
-from code_run_names import REVIEW_RUNS_LINE as REVIEW_RUNS_LINE
 from fork_review_commands import RUNTIME_VALUE
-from fork_review_commands import starts_review as starts_review
 from fork_review_transcript import (
     ForkReview,
     after,
-    driver_reviewed,
     last_phase_check,
     loop_finished,
     phase_ticks,
@@ -182,7 +179,7 @@ def last_segment_gaps(segment):
             "a call of phase_start.py, plan_edit.py, full_check.py or `code_wait.py check` after the coder cannot be "
             "read as bash, so the phase's end is unknown"
         ]
-    if after(segment.stop_lines, segment.coder_line) or driver_reviewed(segment):
+    if after(segment.stop_lines, segment.coder_line):
         return []
     repo = script_utils.repo_root(segment.repo) if segment.repo else None
     gaps = transcript_gaps(segment, repo)

@@ -169,32 +169,6 @@ def user_text_reply(repo, text, add_unreviewed_note):
     return 0, f"{rule}\n-----BEGIN USER TEXT-----\n{text}\n-----END USER TEXT-----"
 
 
-def findings_counts_line(folder):
-    """Applied, skipped, and open counts from the `review-result.json` of the repo last reviewed from `folder`'s run,
-    or None when absent or unreadable."""
-    result_folder = code_wait.recorded_result_folder(folder)
-    result = code_wait.review_result(result_folder)
-    if result is None:
-        return None
-    applied = len(result.get("fixed") or [])
-    skipped = len(result.get("skipped") or []) + len(result.get("advisory") or []) + len(result.get("rejected") or [])
-    open_count = len(result.get("open") or []) + len(result.get("asks") or [])
-    return f"Findings (from review record): {applied} applied, {skipped} skipped, {open_count} open"
-
-
-def with_findings_counts(text, folder):
-    """Insert the findings counts line before `To go on:` (or at the end) when there is a review result."""
-    counts_line = findings_counts_line(folder)
-    if not counts_line or counts_line in text:
-        return text
-    lines = text.splitlines()
-    for index, line in enumerate(lines):
-        if line.startswith(GO_ON_PREFIX):
-            lines.insert(index, counts_line)
-            return "\n".join(lines)
-    return f"{text}\n\n{counts_line}"
-
-
 def stop_older_than_phase_start(folder, stop):
     """The first phase-start marker file in `folder` newer than `stop` (by mtime_ns), else None."""
     stop_mtime_ns = stop.stat().st_mtime_ns
@@ -212,7 +186,6 @@ def _load_stop_text(repo, folder, stop_path, origin):
     top = script_utils.repo_root(repo)
     if top is not None:
         text = with_resume_path(text, str(top))
-    text = with_findings_counts(text, folder)
     return text, top
 
 

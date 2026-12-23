@@ -1,7 +1,7 @@
 """fork_review_commands.py: bash command and stop-file parsing for code-fork transcripts.
 
-Parses code-fork Bash calls (`phase_start.py`, `plan_edit.py`, `full_check.py --targeted`, `review_driver.py`,
-`code_wait.py review` and `code_wait.py check`) with `cd` directory tracking and shell-assignment expansion, and
+Parses code-fork Bash calls (`phase_start.py`, `plan_edit.py`, `full_check.py --targeted` and
+`code_wait.py check`) with `cd` directory tracking and shell-assignment expansion, and
 classifies incomplete-stop Write calls to `<run folder>/stop.md`. Consumed by `lib/fork_review_transcript.py` and
 `lib/fork_review.py`."""
 
@@ -15,14 +15,11 @@ from code_run_names import (
     FULL_CHECK_SCRIPT,
     PHASE_START_SCRIPT,
     PLAN_EDIT_SCRIPT,
-    REVIEW_DRIVER_SCRIPT,
     RUN_FOLDER_NAME,
     TARGETED_FLAG,
     WAIT_CHECK_VERB,
-    WAIT_REVIEW_VERB,
     WAIT_SCRIPT,
     check_start,
-    review_start_flags,
 )
 from command_words import (
     expand_assigned,
@@ -33,7 +30,7 @@ from command_words import (
     variable_assignments,
     word_names_command,
 )
-from launched_command import placed_statements, script_call_arguments
+from launched_command import placed_statements
 from stop_file_names import STOP_FILE
 
 RUNTIME_VALUE = "\0"
@@ -59,15 +56,6 @@ class TargetedCheck:
     waited: bool = False
     bare: bool = False
     joined: bool = False
-
-
-def starts_review(command):
-    """Whether the command itself starts the review driver: a review_driver.py call, or a code_wait.py review call
-    that hands it flags after `--`."""
-    if script_call_arguments(command, REVIEW_DRIVER_SCRIPT):
-        return True
-    wait_calls = script_call_arguments(command, WAIT_SCRIPT)
-    return any(call[:1] == [WAIT_REVIEW_VERB] and review_start_flags(call[1:]) is not None for call in wait_calls)
 
 
 def is_run_folder_stop(file_path):

@@ -11,7 +11,7 @@ Steps, in order:
   1. The script's repo must not be a linked worktree, and no file the gate runs (this file, every module it imports
      from the scripts folder, repo-name, rule-anchors.sh, .githooks/change-file-check) may be untracked at HEAD or have
      local changes in the gate checkout; else the run stops.
-  2. The lane must be inside a git work tree other than <main>, clean, and have no running review.
+  2. The lane must be inside a git work tree other than <main> and clean.
      Main preflight runs before the lane pull or resumed cleanup. Only verified agent-evals PRs may overlap local
      edits in <main> on <base>; only verified agent-toolkit PRs may land with <main> detached.
   3. `git pull --rebase=merges --no-autostash` runs on `<lane>`, so commits pushed to the lane's upstream are read
@@ -118,7 +118,7 @@ COLLAPSE_NOT_HOTFIX_DETAIL = (
 SETTLED_RULING_DETAIL = (
     "the change note's `asked` needs a user ruling dated after that finding, or its `proof` a newer finding"
 )
-RUN_CLOSE_BRANCH = "run /close-branch or review_driver.py --base <base>"
+RUN_CLOSE_BRANCH = "run /close-branch"
 NO_CREDIT_DETAIL = f"no branch review is logged for this tree; {RUN_CLOSE_BRANCH}"
 RULE_METER_DETAIL = (
     "a rule edit needs meter evidence in its change note's Result section (on/off counts), "
@@ -591,7 +591,6 @@ def lane_top_and_main(lane):
 
 
 def pull_lane(lane):
-    land_lane.stop_on_active_review(lane)
     pulled_code = land_lane.pull_checkout(lane)
     if pulled_code != 0:
         raise land_lane.LandError(

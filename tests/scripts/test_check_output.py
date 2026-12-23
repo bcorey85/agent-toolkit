@@ -1,6 +1,5 @@
 """Tests for check_output.py: which check failures are setup faults, and which lines name a failed test."""
 
-import importlib.util
 import os
 import pathlib
 import subprocess
@@ -15,7 +14,10 @@ sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 sys.path.insert(0, str(toolkit_paths.REVIEW_DIR))
 sys.path.insert(0, str(toolkit_paths.CODE_DIR))
 import check_output
+import check_scan
 import check_scope
+import coder_gate_outcomes
+import coder_gate_run
 import criteria_verdict
 import full_check
 import script_utils
@@ -194,13 +196,6 @@ PRISMA_UNSET = "error: Environment variable not found: DATABASE_URL.\n"
 DJANGO_REFUSED = (
     'django.db.utils.OperationalError: connection to server at "127.0.0.1", port 5432 failed: Connection refused\n'
 )
-
-
-def load_coder_gate():
-    spec = importlib.util.spec_from_file_location("coder_gate_for_verdict", toolkit_paths.CODE_DIR / "coder_gate.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 class CheckOutputTest(unittest.TestCase):
@@ -415,11 +410,9 @@ class CheckOutputTest(unittest.TestCase):
             ["FAIL: test_x", "E501 line too long", "  --> a.py:1:2", "FAILED: lint x"],
             full_check.failing_step_lines(log_lines),
         )
-        coder_gate = load_coder_gate()
         with tempfile.TemporaryDirectory() as tmp:
-            run = coder_gate.run_commands(
-                {"repoRoot": tmp, "commands": ["printf '\\033[1mNO TESTS RAN\\033[0m\\n'; : manage.py test app"]}
-            )
+            gate = {"repoRoot": tmp, "commands": ["printf '\\033[1mNO TESTS RAN\\033[0m\\n'; : manage.py test app"]}
+            run = coder_gate_run.run_commands(gate, 3000, [])
         self.assertEqual(len(run.failures), 1)
         self.assertEqual(run.failures[0].outcome, "exit 0")
         self.assertIn("NO TESTS RAN", run.failures[0].output)
@@ -463,7 +456,6 @@ class CheckVerdictTest(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         self.repo = pathlib.Path(scratch.name)
         self.log = self.repo / "check.log"
-        self.coder_gate = load_coder_gate()
 
     def full_check_outcome(self, command, code, output):
         def fake_check_command(_repo, _command, log, _timeout, _env, _on_start):
@@ -480,12 +472,12 @@ class CheckVerdictTest(unittest.TestCase):
 
     def coder_gate_outcome(self, command, code, output):
         with mock.patch.object(script_utils, "run_process", return_value=(code, output, "")):
-            failures, _skipped, timed_out, _not_started = self.coder_gate.run_commands(
-                {"repoRoot": str(self.repo), "commands": [command]}
-            )
-        with mock.patch.object(self.coder_gate, "changed_files", return_value=[]):
-            real_failures, setup_faults, command_errors = self.coder_gate.sort_failures(failures, str(self.repo))
-        gate_result = self.coder_gate.gate_outcome(real_failures, command_errors, setup_faults, timed_out)
+            gate = {"repoRoot": str(self.repo), "commands": [command]}
+            failures, _skipped, timed_out, _not_started = coder_gate_run.run_commands(gate, 3000, [])
+        with mock.patch.object(coder_gate_outcomes, "changed_files", return_value=[]):
+            sorted_failures = coder_gate_outcomes.classify_failures(failures, str(self.repo))
+        real_failures, setup_faults, command_errors = sorted_failures
+        gate_result = coder_gate_outcomes.gate_outcome(real_failures, command_errors, setup_faults, timed_out)
         if timed_out:
             return NOT_RUN, gate_result, failures
         return (NOT_PASS if failures else PASS), gate_result, failures
@@ -520,10 +512,10 @@ class CheckVerdictTest(unittest.TestCase):
                 self.assertEqual(gate_result, gate_actual)
                 if verdict == FZ:
                     self.assertIn(check_output.SUMMARY_FAILURE_NOTE, gate_failures[0][2])
-                    self.assertIn(check_output.SUMMARY_FAILURE_NOTE, self.coder_gate.denial(gate_failures))
+                    self.assertIn(check_output.SUMMARY_FAILURE_NOTE, coder_gate_outcomes.denial(gate_failures))
                 if verdict == NT:
                     self.assertIn(check_output.NO_TEST_MATCHED_NOTE, gate_failures[0][2])
-                    self.assertIn(check_output.NO_TEST_MATCHED_NOTE, self.coder_gate.denial(gate_failures))
+                    self.assertIn(check_output.NO_TEST_MATCHED_NOTE, coder_gate_outcomes.denial(gate_failures))
                 if code is None:
                     continue
                 criteria_result, item = self.criteria_outcome(command, code, output)
@@ -537,7 +529,7 @@ class CheckVerdictTest(unittest.TestCase):
 
 
 class CommandClassificationTest(unittest.TestCase):
-    """check_scope answers every command question once; each former decider reads its answer."""
+    """check_scope and check_scan answer every command question once; each former decider reads their answer."""
 
     def setUp(self):
         temp_directory = tempfile.TemporaryDirectory()
@@ -550,9 +542,9 @@ class CommandClassificationTest(unittest.TestCase):
                 self.assertEqual(runs_tests, check_scope.runs_tests(command))
                 self.assertEqual(families, check_scope.runner_family(command))
                 self.assertEqual(is_check, check_scope.is_check(command))
-                self.assertEqual(scope, check_scope.command_check_scope(command, self.repo))
+                self.assertEqual(scope, check_scan.command_check_scope(command, self.repo))
                 runs_whole = scope == "whole"
-                self.assertEqual(runs_whole, check_scope.runs_whole_check(command, self.repo))
+                self.assertEqual(runs_whole, check_scan.runs_whole_check(command, self.repo))
                 self.assertEqual(
                     command != "cat run.log" and command != "! pytest x",
                     check_output.prints_own_runner_summary(command),
@@ -569,7 +561,7 @@ class CommandClassificationTest(unittest.TestCase):
             ("python3 tests/parallel_tests.py", "whole"),
         ):
             with self.subTest(scope=command):
-                self.assertEqual(scope, check_scope.command_check_scope(command, self.repo))
+                self.assertEqual(scope, check_scan.command_check_scope(command, self.repo))
         prints = set(PRINTS_SUMMARY.splitlines())
         for command in QUOTES_SUMMARY.splitlines() + PRINTS_SUMMARY.splitlines():
             with self.subTest(prints=command):
@@ -613,17 +605,19 @@ class CommandClassificationTest(unittest.TestCase):
                 self.assertFalse(test_run_output.matches_no_test(command, 0, no_pass))
         quoted = 'echo "cargo test x"'
         self.assertFalse(check_scope.runs_tests(quoted))
-        self.assertEqual("none", check_scope.command_check_scope(quoted, self.repo))
-        self.assertFalse(check_scope.runs_whole_check(quoted, self.repo))
+        self.assertEqual("none", check_scan.command_check_scope(quoted, self.repo))
+        self.assertFalse(check_scan.runs_whole_check(quoted, self.repo))
         self.assertFalse(check_scope.names_test_filter(quoted))
         for command in ("echo 'cargo clippy' && cargo test --test orders", "git grep -n 'cargo clippy' -- crate"):
-            self.assertFalse(check_scope.runs_cargo_clippy(command))
+            steps = check_scope.step_words_after_wrappers(command)
+            self.assertFalse(any(check_scope.step_runs_cargo_clippy(words) for words in steps))
         for command in (
             "cd crate && nice -n 19 cargo +nightly clippy --lib",
             "cargo --locked clippy --lib",
             "cargo --manifest-path crate/Cargo.toml clippy",
         ):
-            self.assertTrue(check_scope.runs_cargo_clippy(command))
+            steps = check_scope.step_words_after_wrappers(command)
+            self.assertTrue(any(check_scope.step_runs_cargo_clippy(words) for words in steps))
         for command in CHECKS.splitlines():
             with self.subTest(check=command):
                 self.assertTrue(check_scope.is_check(command))

@@ -35,6 +35,7 @@ class FileWrite(typing.NamedTuple):
     raw_source: str = ""
     start: int = -1
     direct: bool = False
+    script: str = ""
 
 
 class _Heredoc(typing.NamedTuple):
@@ -62,7 +63,6 @@ class _WalkContext(typing.NamedTuple):
     conditionals: set
     virtual_files: "_VirtualFiles"
     handled_redirects: set
-    inspect_script: object
 
 
 def _joined_write_path(target, raw_target, directory):
@@ -430,14 +430,14 @@ def _python_script_writes(ctx, node_start, operands, raw_operands, directory, va
     elif inline_python_writes.reads_stdin_program(operands) and ctx.info.input_redirects.get(node_start):
         target, raw_target = ctx.info.input_redirects[node_start][-1]
     else:
-        return []
+        return "", []
     script_path = _resolve_word(target, raw_target, directory, values)
-    if script_path is None or (ctx.inspect_script is not None and not ctx.inspect_script(script_path)):
-        return []
+    if script_path is None:
+        return "", []
     found = []
     for source in ctx.virtual_files.sources(script_path):
         found.extend(inline_python_writes.written_paths(source))
-    return _dedupe(found)
+    return script_path, _dedupe(found)
 
 
 def _python_writes(ctx, node_start, peeled, raw_operands, directory, values):
@@ -445,13 +445,13 @@ def _python_writes(ctx, node_start, peeled, raw_operands, directory, values):
     stdin_text = _expand_heredoc(heredoc, values) if heredoc is not None else None
     code = inline_python_writes.inline_code(peeled[1:], stdin_text)
     if code is not None:
-        written = inline_python_writes.written_paths(code)
+        script_path, written = "", inline_python_writes.written_paths(code)
     else:
-        written = _python_script_writes(ctx, node_start, peeled[1:], raw_operands, directory, values)
+        script_path, written = _python_script_writes(ctx, node_start, peeled[1:], raw_operands, directory, values)
     is_cond = node_start in ctx.conditionals
     for path in written:
         ctx.virtual_files.invalidate(resolve_write_path(path, path, directory), append=False, conditional=is_cond)
-    return [FileWrite(path, path, directory) for path in written]
+    return [FileWrite(path, path, directory, script=script_path) for path in written]
 
 
 def _is_direct_program(words, program):
@@ -494,7 +494,7 @@ def _command_writes(ctx, node_start, words, raw_words, directory, values):
     return writes
 
 
-def ast_file_writes(command, start_dir=".", *, inspect_script=None):
+def ast_file_writes(command, start_dir="."):
     """Return the `FileWrite` of each file `command` writes, with the folder it runs in after scoped `cd` tracking:
     each output redirect (`>`, `>>`, `&>`, a heredoc's `> file`), each file a `command_file_writes` program writes
     (`tee`, `sed -i`, `perl -i`, the destination of `cp`, `mv` and `install`), each literal path an inline Python
@@ -509,7 +509,7 @@ def ast_file_writes(command, start_dir=".", *, inspect_script=None):
     _conditional_starts(root, False, conditionals)
     assignments = []
     _literal_assignments(root, None, assignments)
-    ctx = _WalkContext(info, conditionals, _VirtualFiles(), set(), inspect_script)
+    ctx = _WalkContext(info, conditionals, _VirtualFiles(), set())
     out = []
 
     def collect(node, directory, _in_subshell, words, raw_words):

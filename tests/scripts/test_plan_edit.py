@@ -11,7 +11,6 @@ import toolkit_paths
 
 CODE_DIR = pathlib.Path(os.environ.get("CODE_SCRIPT_DIR") or toolkit_paths.CODE_DIR)
 PLAN_EDIT = CODE_DIR / "plan_edit.py"
-CODE_RELAY = CODE_DIR / "code_relay.py"
 sys.path.insert(0, str(CODE_DIR.parent / "lib"))
 sys.path.insert(0, str(CODE_DIR.parent / "review"))
 import base_failure_run  # noqa: E402
@@ -503,48 +502,6 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
 
         unknown_verb = self._run(PLAN_EDIT, "rewrite", str(plan), "anything")
         self.assertEqual(unknown_verb.returncode, 2)
-
-    def test_code_relay_prints_applied_skipped_and_open_counts_from_findings_record(self):
-        repo = self.root / "repo"
-        repo.mkdir()
-        subprocess.run(["git", "init", "-b", "master"], cwd=repo, env=self.env, check=True, capture_output=True)
-        (repo / "a.py").write_text("x = 1\n")
-        subprocess.run(["git", "add", "a.py"], cwd=repo, env=self.env, check=True, capture_output=True)
-        subprocess.run(["git", "commit", "-m", "init"], cwd=repo, env=self.env, check=True, capture_output=True)
-
-        git_dir = pathlib.Path(
-            subprocess.run(
-                ["git", "rev-parse", "--absolute-git-dir"],
-                cwd=repo,
-                env=self.env,
-                text=True,
-                capture_output=True,
-                check=True,
-            ).stdout.strip()
-        )
-        phase_dir = git_dir / "code-phase"
-        phase_dir.mkdir(parents=True)
-        (phase_dir / "stop.md").write_text("Phase 1 complete. All 7 findings handled.\n\nTo go on: /code resume\n")
-        result = {
-            "action": "done",
-            "reason": "no_actionable_findings",
-            "fixed": [{"id": f"f{i}", "file": "a.py", "line": i, "title": f"fix {i}"} for i in range(1, 5)],
-            "skipped": [{"id": "s1", "file": "a.py", "line": 5, "title": "skip 1"}],
-            "advisory": [
-                {"id": "a1", "file": "a.py", "line": 6, "title": "nit 1"},
-                {"id": "a2", "file": "a.py", "line": 7, "title": "nit 2"},
-            ],
-            "rejected": [],
-            "open": [],
-            "blocker": None,
-            "failed_check": None,
-            "credit": "recorded",
-        }
-        (phase_dir / "review-result.json").write_text(json.dumps(result) + "\n")
-
-        relayed = self._run(CODE_RELAY, cwd=repo)
-        self.assertEqual(relayed.returncode, 0, relayed.stderr)
-        self.assertIn("4 applied, 3 skipped, 0 open", relayed.stdout)
 
 
 class BaseFailureStoreKeyTests(unittest.TestCase):

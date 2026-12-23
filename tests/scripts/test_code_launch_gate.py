@@ -148,7 +148,7 @@ class CodeLaunchGateTest(unittest.TestCase):
                         f"{self.plan}. Send it the ruling or feedback with SendMessage to that agent "
                         "id; do not start a second run. To replace it, SendMessage it `stop` and wait "
                         "for its stop, run python3 ~/.claude/scripts/code/fork_children.py "
-                        "<its id> (it names live agents and stops its /code review loop), TaskStop "
+                        "<its id> (it names live agents), TaskStop "
                         "each agent it names (for a dispatch with no agent id yet, rerun it once it "
                         "names one), then TaskStop the code-fork, then start the run.",
                     )

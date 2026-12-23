@@ -21,16 +21,16 @@ _DJANGO_COVER_VALUE_OPTIONS = check_scope.MANAGE_TEST_VALUE_OPTIONS | {"-k", "--
 
 
 def _runner_prefix(words):
-    """(start index of runner in `words`, runner words) after wrappers and package exec prefixes, or (start, None)
-    for `<pkg-manager> test [--] ...`."""
+    """(start index of runner in `words`, runner words) after wrappers and runner launchers (`npx`, a package
+    manager's exec), or (start, None) for `<pkg-manager> test [--] ...`."""
     tail = launched_command.command_after_wrappers(words)
     if not tail:
         return None
     offset = len(words) - len(tail)
     _, bare = check_scope.package_folder_split(tail)
-    exec_words = check_scope.package_exec_runner(bare)
-    if exec_words:
-        return len(words) - len(exec_words), exec_words
+    launched = check_scope.launched_runner(bare)
+    if launched and launched != bare:
+        return len(words) - len(launched), launched
     if bare and os.path.basename(bare[0]) in check_scope.PACKAGE_MANAGERS and bare[1:2] == ["test"]:
         arg_start = len(words) - len(bare) + 2
         if words[arg_start : arg_start + 1] == ["--"]:

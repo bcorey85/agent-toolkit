@@ -41,7 +41,7 @@ Never put a command prefix or file list in a plain string variable (`$N cargo te
 
 ## Read the plan phase-scoped
 
-With a coder packet, follow its reading list and rules.
+With a reading list, follow it and its rules.
 Otherwise read shared sections before Phase 1, your `## Phase N:` and `## Testing Strategy` only. Skip siblings; needing their internals is a `PLAN-IMPACT`.
 
 ## Check the plan against the code it names
@@ -84,10 +84,12 @@ After independent search, before checks or hand-back, run `python3 ~/.claude/ski
 
 Before you hand back, read your diff as its reviewer will and delete every line the ticket, its tests and the rules do not need: a re-check of input already validated, a type nobody else names, a comment that restates the code, a test whose case another test already covers. Rerun the checks after you delete.
 
+Gated or not, never run a full suite, a whole browser spec, the plan's criteria check or a comparison with the base branch, even when the run notes ask for it: the run does that after the last fix. Name in your report any you left to it.
+
 Gated: self-test, then `SubagentHandback`. A denial grants no authority. Fix authorized failures and retry. For held repairs, return an incomplete final reply with failures and questions. Without a gate:
 
 - Run typecheck, lint and tests on changed files only: phase command (replace whole-suite with scoped repo runner), else documented runner (`CLAUDE.md`, `Makefile`, package scripts), else `pytest`.
-- Collection errors or zero tests fail. Never run full suites, whole-package lint, builds, whole browser specs, the plan's criteria check or a comparison with the base branch, even when the run notes ask for them: the run does those once, after the last fix. Name in your report any you left to it. Run multi-minute files by test name or in the background.
+- Collection errors or zero tests fail. Never run full suites, whole-package lint or builds. Run multi-minute files by test name or in the background.
 - Check added/changed SQL queries, views and indexes with `EXPLAIN`/query plans. Benchmark, timing, parity and verification scripts must exit nonzero for zero samples, zero rows or skipped labels.
 - Redirect full output to `/tmp/<name>.log 2>&1`; inspect with Read/`rg`, never pipe to `head`/`tail`/`grep`. Report each command and exit code.
 

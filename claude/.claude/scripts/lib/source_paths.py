@@ -28,7 +28,6 @@ SCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs")
 INDEX_NAMES = {"index.js", "index.jsx", "index.ts", "index.tsx", "index.mjs", "index.cjs", "__init__.py"}
 STYLE_SUFFIXES = (".css", ".scss", ".sass", ".less", ".styl", ".pcss")
 UI_SUFFIXES = (".tsx", ".jsx", ".vue", ".svelte", ".html", ".htm", *STYLE_SUFFIXES)
-UI_FOLDERS = frozenset({"frontend", "web", "client", "ui", "components", "pages", "views"})
 SHARED_SUFFIXES = (".html", ".json")
 PACKAGE_SUFFIXES = (*SCRIPT_SUFFIXES, ".cjs", ".cts", *SHARED_SUFFIXES)
 DATA_CONFIG_SUFFIXES = (".json", ".jsonl", ".yml", ".yaml", ".toml")
@@ -43,15 +42,6 @@ def is_index_file(path):
 def is_style_file(path):
     """Whether the file is a stylesheet, by suffix and ignoring case."""
     return path.lower().endswith(STYLE_SUFFIXES)
-
-
-def is_ui_path(path):
-    """Whether a path is a UI/frontend file: markup/component/stylesheet suffix, or a script under a UI folder."""
-    lowered = path.lower()
-    if lowered.endswith(UI_SUFFIXES):
-        return True
-    parts = lowered.split("/")[:-1]
-    return lowered.endswith(SCRIPT_SUFFIXES) and any(part in UI_FOLDERS for part in parts)
 
 
 def is_package_path(path):
@@ -196,11 +186,6 @@ def is_code_path(path):
 def is_gate_counted(path):
     # Source the concentration gate and fix churn count: code that is not a test file.
     return is_code_path(path) and not is_test_path(path)
-
-
-def counts_toward_size(path):
-    """Whether a changed file counts as source for added-line counts and lens choice: counted source, and not .md."""
-    return is_counted_source(path) and not path.endswith(".md")
 
 
 def is_doc_path(path):

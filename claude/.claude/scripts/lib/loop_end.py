@@ -9,8 +9,6 @@ REJECTED = "rejected"
 STATUSES = (FIXED, SKIPPED, REJECTED, "open", "advisory")
 FINDING_KEYS = ("file", "line", "title", "status")
 RULED_BY_USER = "user"
-RULED_BY_SESSION = "session"
-RULERS = (RULED_BY_USER, RULED_BY_SESSION)
 
 
 class LoopEndError(Exception):

@@ -2,17 +2,9 @@
 """fork_children.py — the live children of a /code code-fork, and the PreToolUse hook that blocks a TaskStop of a
 code-fork that still has some.
 
-`fork_children.py <fork id> [--repo PATH]` prints one JSON object: the code-fork's id, the agent ids of the coders and
-reviewers it started that have not finished or been stopped, the dispatches whose result names no agent id yet, and
-what became of the repo's running review (stopped only when its process is a review_driver.py run of this code-fork's
-own, begun inside the code-fork's lifetime). The loop reads `stopped` once its process group exited within the stop
-wait of the SIGTERM and `signalled` when a process of the group is still alive then (the leader may have exited
-while a child lives on);
-`query_failed` when `ps` could not answer or the code-fork transcript could not be read.
-The repo is `--repo`, else the git top level of the `cwd` of the code-fork transcript's last record, else the current
-folder; with none inside a git checkout the loop reads `no_repo`. Exit 0 with the report; exit 2 for a usage error, a
-missing transcript or an id that is not a code-fork; exit 1 with a `fork_children: could not signal ...` line when
-`process_group.stop_group` raises OSError (for example, a missing permission).
+`fork_children.py <fork id>` prints one JSON object: the code-fork's id, the agent ids of the coders and reviewers it
+started that have not finished or been stopped, and the dispatches whose result names no agent id yet. Exit 0 with the
+report; exit 2 for a usage error, a missing transcript or an id that is not a code-fork.
 
 `fork_children.py hook` reads a PreToolUse event on stdin. It blocks, once per code-fork and session, a TaskStop of a
 code-fork that has a live child or an unresolved dispatch, and names them. Any other call passes. Any error passes and
@@ -24,45 +16,26 @@ import json
 import os
 import pathlib
 import sys
-from typing import NamedTuple
 
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / folder) for folder in ("lib", "review", "code")]
 
 import code_wait
-import fork_review
 import handback_store
 import hook_input
 import loop_transcript
 import open_child_gate
-import process_group
 import script_utils
-import transcript_time
 from agent_names import FORK_AGENT_TYPE
-from code_run_names import REVIEW_DRIVER_SCRIPT
 
 KIND_TASKSTOP_DENIED = "taskstop_children_denied"
 HOOK_VERB = "hook"
-LOOP_NONE = "none"
-LOOP_STOPPED = "stopped"
-LOOP_GONE = "gone"
-LOOP_SIGNALLED = "signalled"
-LOOP_NOT_THIS_RUN = "not_this_run"
-LOOP_NOT_REVIEW_LOOP = "not_review_loop"
-LOOP_UNKNOWN = "query_failed"
-LOOP_NO_REPO = "no_repo"
 DENY_REASON = (
     "code-fork {fork} has live children: {ids}. Run python3 {script} {fork}: TaskStop each agent id it "
-    "names; for a dispatch with no agent id yet, rerun it once the dispatch result names one. It stops a "
-    "/code review. Then TaskStop the code-fork."
+    "names; for a dispatch with no agent id yet, rerun it once the dispatch result names one. "
+    "Then TaskStop the code-fork."
 )
 UNRESOLVED_LAUNCH = "dispatch {launch} (no agent id yet)"
-
-
-STOP_RESULTS = {
-    process_group.GROUP_GONE: (False, LOOP_GONE),
-    process_group.GROUP_STILL_RUNNING: (False, LOOP_SIGNALLED),
-}
 
 
 def is_live_agent(fork_transcript, agent_id):
@@ -85,117 +58,6 @@ def child_ids(fork_transcript, fork_id):
     candidates.update(loop_transcript.children_named_by_meta(fork_transcript, fork_id))
     live = sorted(agent_id for agent_id in candidates if is_live_agent(fork_transcript, agent_id))
     return live, unresolved
-
-
-def loop_report(pid, stopped, reason):
-    return {"pid": pid, "stopped": stopped, "reason": reason}
-
-
-class ForkCommands(NamedTuple):
-    """What one pass over the code-fork's Bash commands found."""
-
-    ran_review_start: bool
-    first_start_timestamp: object  # the `timestamp` of the record of the first review start; None when it has none
-    ends_on_review_start: bool  # the last user or assistant record runs the review driver script
-
-
-def scan_fork_commands(fork_transcript):
-    """The ForkCommands of the code-fork's transcript, read once; None when the transcript cannot be read (named on
-    stderr)."""
-    ran_review_start = False
-    first_start_timestamp = None
-    ends_on_review_start = False
-    try:
-        with open(fork_transcript, encoding="utf-8", errors="replace") as transcript:
-            for line in transcript:
-                record = script_utils.transcript_record(line)
-                if record is None or not script_utils.makes_own_calls(record):
-                    continue
-                starts_review = any(
-                    isinstance(tool_input.get("command"), str) and fork_review.starts_review(tool_input["command"])
-                    for name, tool_input in script_utils.record_tool_calls(record)
-                    if name == "Bash"
-                )
-                ends_on_review_start = starts_review
-                if starts_review and not ran_review_start:
-                    ran_review_start = True
-                    first_start_timestamp = record.get("timestamp")
-    except OSError as error:
-        print(f"fork_children: could not read {fork_transcript}: {type(error).__name__}: {error}", file=sys.stderr)
-        return None
-    return ForkCommands(ran_review_start, first_start_timestamp, ends_on_review_start)
-
-
-def fork_run_window(fork_transcript, commands):
-    """(epoch of the code-fork's first review start, epoch of its last record) from its ForkCommands, or None when a
-    time is missing or unreadable (named on stderr). The end is None, an open window, when the last user or assistant
-    record runs the review start script: the loop's pid file is written after that record, and the code-fork's next
-    record is not written yet."""
-    try:
-        first_start = transcript_time.epoch_of_timestamp(commands.first_start_timestamp)
-        if commands.ends_on_review_start:
-            return first_start, None
-        last_record = script_utils.last_transcript_record(fork_transcript) or {}
-        return first_start, transcript_time.epoch_of_timestamp(last_record.get("timestamp"))
-    except (AttributeError, ValueError) as error:
-        print(
-            f"fork_children: {fork_transcript} has no readable record time for the review start: {error}",
-            file=sys.stderr,
-        )
-        return None
-
-
-def started_inside_fork_run(repo, fork_transcript, commands):
-    """Whether the loop's pid file was written between the code-fork's first review start and its last record, or at
-    any time after the first review start when the last user or assistant record is that review-start call."""
-    window = fork_run_window(fork_transcript, commands)
-    if window is None:
-        return False
-    pid_file = code_wait.phase_dir(repo) / code_wait.PID_FILE
-    try:
-        written = pid_file.stat().st_mtime
-    except OSError as error:
-        print(f"fork_children: could not stat {pid_file}: {error}", file=sys.stderr)
-        return False
-    first_start, last_record = window
-    return first_start <= written and (last_record is None or written <= last_record)
-
-
-def loop_not_linked_reason(pid, repo, fork_transcript):
-    """Why the loop with this pid is not this code-fork's /code review loop, or None when it is."""
-    commands = scan_fork_commands(fork_transcript)
-    if commands is None:
-        return LOOP_UNKNOWN
-
-    try:
-        command = process_group.command_line(pid)
-    except process_group.ProcessQueryError as error:
-        print(f"fork_children: {error}", file=sys.stderr)
-        return LOOP_UNKNOWN
-    if not command:  # the process died after running_review_pid saw it alive
-        return LOOP_GONE
-    if REVIEW_DRIVER_SCRIPT not in command:
-        return LOOP_NOT_REVIEW_LOOP
-    if not commands.ran_review_start or not started_inside_fork_run(repo, fork_transcript, commands):
-        return LOOP_NOT_THIS_RUN
-    return None
-
-
-def stop_fork_loop(repo, fork_transcript):
-    """Stop the repo's detached /code review loop when it belongs to this code-fork; exits on signal OSError."""
-    pid = code_wait.running_review_pid(repo)
-    if pid is None:
-        return loop_report(None, False, LOOP_NONE)
-
-    not_linked = loop_not_linked_reason(pid, repo, fork_transcript)
-    if not_linked:
-        return loop_report(pid, False, not_linked)
-    try:
-        result = process_group.stop_group(pid)
-    except OSError as error:
-        sys.exit(f"fork_children: could not signal the review loop of {repo}: {type(error).__name__}: {error}")
-    stopped, reason = STOP_RESULTS.get(result, (True, LOOP_STOPPED))
-    return loop_report(pid, stopped, reason)
 
 
 def hook_agent_transcript(hook, agent_id):
@@ -247,14 +109,7 @@ def run_hook_verb():
         hook_input.emit_decision("deny", reason)
 
 
-def fork_repo(fork_transcript):
-    """The git top level of the cwd the code-fork's transcript last recorded, else the current folder's, else None."""
-    last_record = script_utils.last_transcript_record(fork_transcript) or {}
-    cwd = last_record.get("cwd")
-    return script_utils.work_tree_top(cwd if isinstance(cwd, str) and cwd else os.getcwd())
-
-
-def run_report(parser, fork_id, repo):
+def run_report(parser, fork_id):
     if not code_wait.AGENT_ID.fullmatch(fork_id):
         parser.error(f"{fork_id!r} is not an agent id: {code_wait.AGENT_ID_FORM}")
     transcript = code_wait.agent_transcript(fork_id)
@@ -264,23 +119,17 @@ def run_report(parser, fork_id, repo):
         parser.error(f"agent {fork_id} is not a {FORK_AGENT_TYPE}")
 
     children, unresolved = child_ids(transcript, fork_id)
-    repo = repo or fork_repo(transcript)
-    if repo is None or code_wait.phase_dir_or_none(repo) is None:
-        loop = loop_report(None, False, LOOP_NO_REPO)
-    else:
-        loop = stop_fork_loop(repo, transcript)
-    print(json.dumps({"fork": fork_id, "children": children, "unresolved_launches": unresolved, "loop": loop}))
+    print(json.dumps({"fork": fork_id, "children": children, "unresolved_launches": unresolved}))
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Name a code-fork's live children and stop its review loop.")
+    parser = argparse.ArgumentParser(description="Name a code-fork's live children.")
     parser.add_argument("target", help=f"`{HOOK_VERB}` (PreToolUse hook, event on stdin) or a code-fork's agent id")
-    parser.add_argument("--repo", help="the repo whose review loop to stop (default: the code-fork's last cwd)")
     args = parser.parse_args()
     if args.target == HOOK_VERB:
         run_hook_verb()
         return
-    run_report(parser, args.target, args.repo)
+    run_report(parser, args.target)
 
 
 if __name__ == "__main__":

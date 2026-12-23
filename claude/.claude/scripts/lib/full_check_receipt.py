@@ -10,7 +10,7 @@ Every row carries the `run_id` of one run and a `kind`:
             of a default check that hit a setup-fault or an environment gap, or was itself overridden), command (the
             command run), left_out (the Expected red steps it left out: [{"command", "until"}]).
   step      one per && step of the command run, written from the parsed command before it starts: index, step (its
-            text), runs_tests, scope (its lib/check_scope.py scope).
+            text), runs_tests, scope (its lib/check_scan.py scope).
   finished  ts, result (full_check's result string), exit (of the whole command), timed_out, ci (the repo leaves its
             full suite to CI, or a caller's CI gate stood: full_check.standing_gate), satisfied (the run met the full
             check this phase owes: the command exited 0, there was no command to run, or a caller's CI gate stood
@@ -20,9 +20,9 @@ Every row carries the `run_id` of one run and a `kind`:
             summary that reports failures, or output that says a test command ran no test and shows no passed test,
             voids an exit 0),
             ci_gate (present, true, only on a run where a caller's CI gate stood: full_check.standing_gate),
-            skipped (present, true, only on a run the caller or the setting turned off; the review loop
-            (review_driver, review_core) alone accepts such a receipt, so every other reader treats it as not run:
-            SKIPPED_PROBLEM), skipped_by (`setting` on a
+            skipped (present, true, only on a run the caller or the setting turned off; only a reader that
+            passes accepts_skipped (loop_credit, round_cap_coverage, log_branch_row) accepts such a receipt, so every
+            other reader treats it as not run: SKIPPED_PROBLEM), skipped_by (`setting` on a
             skipped run the suites-on-GitHub setting turned off, absent on a caller's skip: SETTING_SKIPPED_PROBLEM),
             tree (the tree fingerprint after the check and its rewrites: the `tree:` line full_check prints), head (the
             commit HEAD named then; the fingerprint does not cover it), log (the check's log file as an absolute path,
@@ -175,7 +175,7 @@ def write_started_row(repo, configured, command, left_out=(), source=None, *, co
 
 
 def write_step_row(repo, run_id, index, step, runs_tests, scope):
-    """Write the row of one && step of the command about to run. `scope` is the step's lib/check_scope.py scope."""
+    """Write the row of one && step of the command about to run. `scope` is the step's lib/check_scan.py scope."""
     append(
         repo, {"kind": STEP, "run_id": run_id, "index": index, "step": step, "runs_tests": runs_tests, "scope": scope}
     )
