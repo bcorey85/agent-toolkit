@@ -14,6 +14,7 @@ import toolkit_paths
 from coder_gate_test_support import GATE_SCRIPT
 
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
+import hook_input
 import repo_file_writes
 
 
@@ -111,8 +112,8 @@ class CoderGateScriptWriteTests(unittest.TestCase):
             f"cd {other} && python3 tool.py": [],
         }
 
-        # Both repos are in the temp dir, which is left out.
-        with mock.patch.object(repo_file_writes, "_is_left_out", return_value=False):
+        # Both repos sit in the temp dir, so no folder counts as temp here.
+        with mock.patch.object(hook_input, "temp_roots", return_value=[]):
             for command, written_paths in cases.items():
                 with self.subTest(command=command):
                     found = repo_file_writes.repo_file_writes(command, str(self.project))
