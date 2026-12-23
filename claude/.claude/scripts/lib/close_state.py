@@ -9,9 +9,12 @@ import urllib.parse
 import close_proof
 import format_files
 import gate_env
+import git_raw_diff
 import local_check
+import plan_folder_files
 import plan_format
 import pre_commit_format
+import review_credit
 import script_utils
 import worktree_snapshot
 
@@ -142,7 +145,8 @@ def close_sources(repo, args):
         candidate = plan_format.PlanFolder.of(task).plan
         if candidate.is_file():
             plan = candidate
-    return {"task_dir": str(task) if task else None, "plan": str(plan) if plan else None}
+    extra_files = plan_folder_files.extra_files(task) if task else []
+    return {"task_dir": str(task) if task else None, "plan": str(plan) if plan else None, "extra_files": extra_files}
 
 
 def adr_required(repo, plan):
@@ -178,7 +182,12 @@ def prepare_cleanup(repo, path, args):
     if uncovered:
         raise CloseError(uncovered)
     write_state(path, state)
-    return {"action": ACTION_CLEANUP, "adr": ADR_YES if required else ADR_NO, "task_dir": task}
+    return {
+        "action": ACTION_CLEANUP,
+        "adr": ADR_YES if required else ADR_NO,
+        "task_dir": task,
+        "extra_files": sources["extra_files"],
+    }
 
 
 def write_state(path, state):
@@ -186,11 +195,35 @@ def write_state(path, state):
     script_utils.write_json_atomically(path, state)
 
 
+def is_moved_note(entry, removed_task_blobs):
+    """True for an added plain Markdown file under docs/, outside docs/decisions/, whose content is that of a file
+    removed with the task folder."""
+    in_notes_place = entry.path.startswith("docs/") and not entry.path.startswith("docs/decisions/")
+    is_plain_markdown = entry.new_mode == "100644" and entry.path.endswith(".md")
+    return entry.status == "A" and in_notes_place and is_plain_markdown and entry.new_sha in removed_task_blobs
+
+
+def unexplained_changes(repo, state, record):
+    """The paths that differ from the reviewed tree and that close cleanup does not account for. `record` is the
+    repo-relative decision record, or None."""
+    output = require_git_output(
+        repo, "diff", "--raw", "-z", "--no-renames", "--no-abbrev", state["reviewed_tree"], "HEAD"
+    )
+    entries = git_raw_diff.raw_entries(output)
+    task = state["task_dir"]
+    task_prefix = f"{pathlib.Path(task).relative_to(repo).as_posix()}/" if task else None
+    outside_task = [entry for entry in entries if not (task_prefix and entry.path.startswith(task_prefix))]
+    removed_task_blobs = {entry.old_sha for entry in entries if entry not in outside_task and entry.status == "D"}
+    return [
+        entry.path for entry in outside_task if entry.path != record and not is_moved_note(entry, removed_task_blobs)
+    ]
+
+
 def require_cleanup(repo, state, adr):
     task = state["task_dir"]
     if task is not None and (pathlib.Path(task).exists() or pathlib.Path(task).is_symlink()):
         raise CloseError(f"task folder remains: {task}; run guarded close cleanup")
-    allowed = [f":(exclude,literal){pathlib.Path(task).relative_to(repo)}"] if task else []
+    record = None
     if state["adr"]:
         if not adr:
             raise CloseError("commit the ADR before recording done")
@@ -202,15 +235,19 @@ def require_cleanup(repo, state, adr):
             repo, "--literal-pathspecs", "ls-tree", "HEAD", "--", relative
         ):
             raise CloseError(f"commit the ADR at {target} before recording done")
-        if not require_git_output(
+        changed_in_cleanup = require_git_output(
             repo, "diff", "--name-only", state["reviewed_tree"], "HEAD", "--", f":(literal){relative}"
-        ):
+        )
+        if not changed_in_cleanup and not review_credit.branch_changed_path(repo, relative, state["reviewed_tree"]):
             raise CloseError(f"{target} did not change during close cleanup")
-        allowed.append(f":(exclude,literal){relative}")
+        record = relative
     elif adr:
         raise CloseError("this close has ADR: no")
-    if require_git_output(repo, "diff", "--name-only", state["reviewed_tree"], "HEAD", "--", ".", *allowed):
-        raise CloseError("the committed tree differs from the reviewed work outside close cleanup")
+    unexplained = unexplained_changes(repo, state, record)
+    if unexplained:
+        raise CloseError(
+            "the committed tree differs from the reviewed work outside close cleanup: " + ", ".join(unexplained)
+        )
 
 
 def record_done(repo, path, args):

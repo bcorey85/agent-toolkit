@@ -201,6 +201,42 @@ class CloseStateTest(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertEqual(out["action"], "done")
 
+    def prepared_then_cleaned(self, adr, files):
+        """A branch that commits `files` beside its plan, with cleanup prepared and the task folder removed."""
+        repo = self.new_repo(branch="master")
+        self.git(repo, "checkout", "-q", "-b", "feature/close-check")
+        plan = self.write_and_commit(
+            repo, "docs/plans/task-3/spec.md", f"# Plan\n\n> ADR: {adr}\n\n## Goal\n\nShip.\n", "plan"
+        )
+        for rel_path, body in files.items():
+            self.write_and_commit(repo, rel_path, body)
+        tree = self.git(repo, "rev-parse", "HEAD^{tree}")
+        rc, prep, _ = self.run_state(
+            repo, "prepare-cleanup", ".", "--reviewed-tree", tree, "--task-dir", str(plan.parent)
+        )
+        self.assertEqual(rc, 0, prep)
+        self.git(repo, "rm", "-r", "-q", "docs/plans/task-3")
+        self.git(repo, "commit", "-q", "-m", "remove plan")
+        return repo
+
+    def test_done_refuses_a_note_that_changed_while_moving_out_of_the_task_folder(self):
+        repo = self.prepared_then_cleaned("no", {"docs/plans/task-3/vendor-notes.md": "reviewed\n"})
+        self.write_and_commit(repo, "docs/vendor-notes.md", "changed\n")
+
+        rc, out, _ = self.run_state(repo, "done", ".")
+
+        self.assertEqual(rc, 1, out)
+        self.assertIn("docs/vendor-notes.md", out["stop"])
+
+    def test_done_refuses_a_second_record_beside_the_reviewed_one(self):
+        repo = self.prepared_then_cleaned("yes", {"docs/decisions/task-3.md": "# Reviewed\n"})
+        self.write_and_commit(repo, "docs/decisions/other.md", "# Unreviewed\n")
+
+        rc, out, _ = self.run_state(repo, "done", ".", "--adr", "docs/decisions/task-3.md")
+
+        self.assertEqual(rc, 1, out)
+        self.assertIn("docs/decisions/other.md", out["stop"])
+
 
 if __name__ == "__main__":
     unittest.main()

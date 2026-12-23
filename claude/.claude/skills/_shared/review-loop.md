@@ -370,7 +370,8 @@ If `record` rejects the report format, ask that verifier once to return the same
 Save and record its reply verbatim. Never reconstruct verdicts yourself.
 
 On any remaining error return stderr as a blocker for Open items, not `NA`. On success take the verdict and
-counts from stdout (`NA` means no criteria in scope). Use the report and criteria sources for gap and deferred
+counts from stdout (`NA` means no criteria in scope). Its `unchecked` rows are items a person or CI must still check:
+report each with its evidence as not checked here, never as passed. Use the report and criteria sources for gap and deferred
 details and the human-only checklist.
 
 When a gap has a fix that needs no ruling, send all such gaps through one Step 5 pass now, then have the same verifier
@@ -468,5 +469,5 @@ coverage: <addendum only: pinned range, commits or empty, review status, and ear
 HELPER TRIAL: <combined line; omit without new reports>
 strays: <one line each: file, and the diff path; none when no pass left one>
 asks: <action ask only: id, file:line, title, detail>
-criteria: <close check with criteria only: result, gaps, deferred, checklist>
+criteria: <close check with criteria only: result, gaps, deferred, unchecked, checklist>
 ```

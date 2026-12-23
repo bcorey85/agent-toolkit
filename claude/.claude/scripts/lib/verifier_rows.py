@@ -4,7 +4,9 @@
 Library: resolve_inputs, record_verdict.
 CLI: verifier_rows.py record --repo <repo> --base <commit> --criteria <ticket|dir|plan> --report <file> [--branch <b>]
   Records the verifier's JSON reply or a legacy Markdown report and stores the verdict in the branch's state.
-  `--branch` defaults to the branch of the checkout. Prints {"criteria": <result>, "gaps": n, "deferred": m}.
+  `--branch` defaults to the branch of the checkout. Prints
+  {"criteria": <result>, "gaps": n, "deferred": m, "unchecked": [{"item", "evidence"}]}, where `unchecked` lists the
+  kept `needs-manual` rows.
   Exit 0 done, 2 bad input, 4 write failure or branch unresolved (rows marked failed=["branch"]).
 """
 
@@ -387,6 +389,11 @@ def normalized(rows, plan_rel):
                 f"row {index}: the Agent-run item `{log_text(row['item'], 120)}` is marked done with "
                 "no command output in `evidence`; run it and paste its output, or use another verdict"
             )
+        if row["verdict"] == "needs-manual" and not row["evidence"].strip():
+            raise CriteriaError(
+                f"row {index}: `{log_text(row['item'], 120)}` is marked needs-manual with empty `evidence`; "
+                "say who checks it and why the verifier could not"
+            )
         if line_text:
             if row["verdict"] == "done" and not row["evidence"].strip():
                 row[verifier_report.NO_REPORTED_EVIDENCE] = True
@@ -508,7 +515,15 @@ def record_report(args):
     record = record_verdict(
         top, choice.name, args.base, inputs, reply, report_id=str(pathlib.Path(args.report).resolve())
     )
-    counts = {"criteria": record.result, "gaps": len(record.gaps), "deferred": len(record.deferred)}
+    unchecked = [
+        {"item": row["item"], "evidence": row["evidence"]} for row in record.rows if row["verdict"] == "needs-manual"
+    ]
+    counts = {
+        "criteria": record.result,
+        "gaps": len(record.gaps),
+        "deferred": len(record.deferred),
+        "unchecked": unchecked,
+    }
     return counts, choice
 
 

@@ -277,6 +277,18 @@ def review_base(repo_dir, timeout=GIT_TIMEOUT_SECONDS):
     return compute_merge_base(top, default_ref, timeout=timeout)
 
 
+def branch_changed_path(repo_dir, relative_path, target, timeout=GIT_TIMEOUT_SECONDS):
+    """True when the repo-relative file differs between `review_base` and `target` (a commit or tree). False with no
+    review base or when git cannot compare them."""
+    base = review_base(repo_dir, timeout=timeout)
+    if base is None:
+        return False
+    changed = script_utils.git_output(
+        repo_dir, "--literal-pathspecs", "diff", "--name-only", base, target, "--", relative_path, timeout=timeout
+    )
+    return bool(changed)
+
+
 def last_reviewed_commit(repo_dir, timeout=GIT_TIMEOUT_SECONDS, *, branch_base=None):
     """The newest first-parent commit between the branch's merge base and HEAD whose tree a recorded credit matches;
     None with no credit row, no merge base or no such commit. `branch_base` is the already resolved merge base."""

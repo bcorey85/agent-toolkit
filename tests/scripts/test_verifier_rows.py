@@ -656,7 +656,7 @@ class RecordVerbTest(RowsBase):
         code, printed = self.record(criteria=ticket, text=json.dumps(reply))
 
         self.assertEqual(code, 0)
-        self.assertEqual(json.loads(printed), {"criteria": "PASS", "gaps": 0, "deferred": 0})
+        self.assertEqual(json.loads(printed), {"criteria": "PASS", "gaps": 0, "deferred": 0, "unchecked": []})
 
     def test_record_turns_a_markdown_report_into_rows_and_a_state_result(self):
         self.task_dir()
@@ -664,7 +664,7 @@ class RecordVerbTest(RowsBase):
         code, printed = self.record()
 
         self.assertEqual(0, code)
-        self.assertEqual({"criteria": "NEEDS CHANGES", "gaps": 1, "deferred": 0}, json.loads(printed))
+        self.assertEqual({"criteria": "NEEDS CHANGES", "gaps": 1, "deferred": 0, "unchecked": []}, json.loads(printed))
         logged = row_files.local_rows(self.row_env)
         self.assertEqual(["review_run", "review_finding"], [row["_type"] for row in logged])
         self.assertEqual({"plan-verifier"}, {row["gate"] for row in logged})
@@ -688,7 +688,7 @@ class RecordVerbTest(RowsBase):
             code, printed = self.record(criteria="bcorey85/agent-evals#866", text=json.dumps(reply))
 
         self.assertEqual(0, code)
-        self.assertEqual({"criteria": "PASS", "gaps": 0, "deferred": 0}, json.loads(printed))
+        self.assertEqual({"criteria": "PASS", "gaps": 0, "deferred": 0, "unchecked": []}, json.loads(printed))
         self.assertFalse((self.repo / "docs/plans").exists())
         self.assertIsNone(verifier_rows.credit_problem(str(self.repo)))
 
