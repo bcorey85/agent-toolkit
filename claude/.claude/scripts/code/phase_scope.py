@@ -2,10 +2,11 @@
 
 Run from the repo root as `phase_scope.py [<plan> <N>]`. The unnamed files are the tracked files that differ from HEAD,
 without the files phase_start.py recorded as dirty before the run and unchanged since, and without the allowed set: the
-paths phase N and the phases before it name, the files under a backticked folder they name, and the plan's own folder
-(the plan file itself when it has none; neither when the plan lies outside the repo). A dependency manifest or
-lockfile is allowed only by its exact path. With no plan arguments the allowed set is empty and only dependency
-files are checked. Untracked files are left out; nothing is changed.
+files phase N and the phases before it name, the files under a backticked folder they name, and the plan's own folder
+(the plan file itself when it has none; neither when the plan lies outside the repo). A backticked span names a file
+when, without a `:<line>` suffix, it is the file's repo path, or it holds a `/` and the path ends with it at a `/`
+boundary. A dependency manifest or lockfile is allowed only by its exact path. With no plan arguments the allowed set
+is empty and only dependency files are checked. Untracked files are left out; nothing is changed.
 Exit 0 lists each unnamed file, or says there are none. Exit 1 when an unnamed dependency file changed, or more than
 MAX_UNNAMED_FILES files did: it prints the reason, every unnamed file (dependency files marked) and the next step.
 Exit 2 when git fails, the start record does not parse, the plan cannot be read, the phase has no section or the
@@ -13,6 +14,7 @@ arguments are wrong, with the reason on stderr."""
 
 import argparse
 import pathlib
+import re
 import sys
 from typing import NamedTuple
 
@@ -20,12 +22,15 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / folder) for folder in ("lib", "code")]
 
 import expected_red
+import finding_paths
 import phase_change_file
 import phase_start
 import plan_format
+import script_text
 import script_utils
 import source_paths
 
+SPAN_LINE_SUFFIX = re.compile(script_text.line_suffix() + "$")
 MAX_UNNAMED_FILES = 20
 NONE_LINE = "no unnamed files"
 NONE_DEPENDENCY_LINE = "no unnamed dependency files (no plan given, so only dependency files are checked)"
@@ -39,15 +44,17 @@ class ScopeCheckError(Exception):
 
 
 class AllowedFiles(NamedTuple):
-    paths: frozenset
+    names: frozenset
     folders: tuple
 
     def covers(self, changed_path):
-        """Whether a phase names the path, exactly or by a folder; a dependency file needs its exact path."""
-        if changed_path in self.paths:
+        """Whether a phase names the path, whole, by its tail or by a folder; a dependency file needs its exact path."""
+        if changed_path in self.names:
             return True
         if source_paths.is_dependency_file(changed_path):
             return False
+        if any("/" in name and finding_paths.path_has_tail(changed_path, name) for name in self.names):
+            return True
         return changed_path.startswith(self.folders)
 
 
@@ -69,15 +76,15 @@ def allowed_files(repo, plan_argument, phase_id):
         raise ScopeCheckError(f"the plan {plan_argument} has no section for Phase {phase_id}")
 
     phase_paths = expected_red.plan_phase_paths(plan_lines, phase_id)
-    named = set(phase_paths.earlier) | set(phase_paths.own)
+    names = {SPAN_LINE_SUFFIX.sub("", span) for span in phase_paths.spans}
     folders = set(phase_paths.folders)
     if plan_relative is not None:
         plan_folder = plan_format.plan_folder(plan_relative)
         if plan_folder:
             folders.add(plan_folder)
         else:
-            named.add(plan_relative)
-    return AllowedFiles(frozenset(named), tuple(sorted(folders)))
+            names.add(plan_relative)
+    return AllowedFiles(frozenset(names), tuple(sorted(folders)))
 
 
 def unnamed_files(repo, plan_arguments):
