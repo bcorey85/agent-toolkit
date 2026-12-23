@@ -17,7 +17,7 @@ asked: "2026-12-22T17:51:07-06:00: the user said to work through every open non-
 
 ## Change
 
-`review/base_environment.py` holds the guards, and both checks ask it before a base failure excuses anything. The base worktree moved from `.git/full-check/base-run` to a `base-run-<digest>` folder under the system temp dir, named for this checkout's git dir, with one lock per checkout.
+`review/comparison_guards.py` holds the guards, and both checks ask it before a base failure excuses anything. A unittest or Django step with `-f` or `--failfast` is refused too, since later tests may not have run. So is a repo with a submodule, in the work tree or on the base, since a comparison worktree does not get it. The base worktree moved from `.git/full-check/base-run` to a `base-run-<digest>` folder under the system temp dir, named for this checkout's git dir, with one lock per checkout. The close's rerun of only the failed tests also copies the checkout's ignored files into both of its worktrees, so a failure that shows only with such a file is no longer settled because both sides lacked it. Environment folders are linked and caches are left out, and over 1 GB of the rest nothing is copied.
 
 ## Evidence
 

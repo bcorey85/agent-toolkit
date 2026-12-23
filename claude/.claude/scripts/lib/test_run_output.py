@@ -1,6 +1,7 @@
 """How to read a test runner's output: the runner's summary lines, the passed-test count, and whether a filtered run
 reported any passed test. Whether a command runs tests is check_scope's."""
 
+import pathlib
 import re
 
 import bash_ast
@@ -54,6 +55,13 @@ UNITTEST_SUMMARY = re.compile(r"^(Ran ([1-9]\d*) tests? in [\d.]+s)\s*\n+\s*(OK\
 # A command substitution `$(...)` or backticks: its runner's output goes into the outer command, not into its report.
 SUBSTITUTION = re.compile(r"\$\([^)]*\)|`[^`]*`")
 GO_NO_TESTS = "[no tests to run]"
+UNITTEST_SKIPPED = re.compile(r"^(?:OK|FAILED) \(.*\bskipped=(\d+)", re.MULTILINE)
+# Python's FileNotFoundError and ModuleNotFoundError, and Node's ENOENT and module lookup.
+MISSING_NAME = re.compile(
+    r"(?:no such file or directory(?:: |, \w+ )(?:PosixPath\()?|No module named |Cannot find module )"
+    r"['\"]([^'\"\n]+)['\"]",
+    re.IGNORECASE,
+)
 
 
 def vitest_test_counts(output):
@@ -91,6 +99,16 @@ def failed_count(runner, output):
         return None
     failed = re.search(r"(\d+) failed", states)
     return int(failed[1]) if failed else 0
+
+
+def unittest_skipped_count(output):
+    """How many tests a unittest or Django run says it skipped."""
+    return sum(int(count) for count in UNITTEST_SKIPPED.findall(strip_ansi(output)))
+
+
+def missing_names(output):
+    """The last part of each file or module name the output reports as missing, which two checkouts share."""
+    return {pathlib.PurePosixPath(found).name for found in MISSING_NAME.findall(strip_ansi(output))}
 
 
 def vitest_ran_every_test(plain):

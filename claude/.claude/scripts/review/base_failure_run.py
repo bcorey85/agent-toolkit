@@ -3,8 +3,11 @@ judgment of a failure against them.
 
 `judge_against_base` compares the failed tests of a run with those of the same command on the base commit. unittest and
 Django print their report, so the finished run is read. Other runners write one, so the command runs again on a snapshot
-of the work tree (`branch_run`). `confirmed_base_failure` checks a full check's excused failure again before review
-credit, and runs nothing. `base_blocks` also tells the targeted check which tracked files the command changes or
+of the work tree (`run_on_branch_snapshot`), which gets a copy of the checkout's ignored files; a first base run does
+not. A failure that the first base run would excuse is compared with a second base run that has the copy, when the
+checkout has ignored files; its row is also keyed by a digest of them.
+`confirmed_base_failure` checks a full check's excused failure again before review credit, and runs nothing.
+`base_blocks` also tells the targeted check which tracked files the command changes or
 deletes on the base (`changed`) and which untracked files it creates (`created`). That ask runs the command as written,
 since an added report flag can change which files a run writes. The base run happens at most once per (base, command,
 environment digest, whether report flags were added): its row is stored in `full-check/base-failures.jsonl` of the
@@ -29,13 +32,14 @@ import sys
 import tempfile
 import time
 import uuid
+from collections.abc import Callable
 from typing import NamedTuple
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib")]
 
 import base_environment
-import check_scope
 import command_targets
+import comparison_guards
 import failure_report
 import file_lock
 import full_check_receipt
@@ -46,7 +50,7 @@ import worktree_snapshot
 from failure_report import READER_VERSION, FailureReport
 from full_check_base import CHECK_ONLY_PASSED, NO_RESULT_RESULTS, NOT_RUN_INTERRUPTED, NOT_RUN_TIMEOUT, PASSED
 from gate_env import env_digest, uses_excluded_variable
-from test_run_output import failed_count
+from test_run_output import failed_count, missing_names
 
 STORE_GIT_PATH = "full-check/base-failures.jsonl"
 LOCK_GIT_PATH = "full-check/base-run.lock"
@@ -87,9 +91,21 @@ class BaseJudgment(NamedTuple):
 
     excused: bool
     difference: str
-    base_failure: dict | None
     entry: dict | None
     note: str
+
+
+class _Comparison(NamedTuple):
+    """This branch's failure and what a base run of `command` needs to be compared with it."""
+
+    repo: str
+    base: str
+    command: str
+    env: dict
+    timeout: int
+    run_fn: Callable
+    blocks: dict
+    exit_code: int
 
 
 class BaseRunNoResultError(Exception):
@@ -111,12 +127,10 @@ def parse_row(path, number, line):
     expected_types = {"run_id": str, "base": str, "command": str, "timed_out": bool, "at": (int, float)}
     if row.get("reader") == READER_VERSION:
         expected_types |= {"problem": str, "exit": int, "report_flags": bool}
+    expected_types |= {key: str for key in ("env_digest", "ignored_digest") if key in row}
     for key, expected in expected_types.items():
         if key not in row or not isinstance(row[key], expected):
             raise ValueError(f"{path}:{number}: row has no valid {key!r}")
-
-    if "env_digest" in row and not isinstance(row["env_digest"], str):
-        raise ValueError(f"{path}:{number}: row has no valid 'env_digest'")
 
     blocks = row.get("blocks", "missing")
     blocks_valid = blocks is None or (
@@ -154,35 +168,18 @@ def read_rows(path):
     return rows
 
 
-def recorded_row(rows, base, command, digest, report_flags):
+def recorded_row(rows, base, command, digest, report_flags, ignored_digest=""):
     """The newest row for this base, command and environment digest whose run added report flags or not, as
-    `report_flags` says, or None. A timed-out row, a row with no digest and a row of another reader version never
-    match."""
+    `report_flags` says, and had the ignored files of `ignored_digest` (none when empty), or None. A timed-out row, a
+    row with no digest and a row of another reader version never match."""
     for row in reversed(rows):
         if row.get("reader") != READER_VERSION or row["timed_out"] or row["report_flags"] != report_flags:
+            continue
+        if row.get("ignored_digest", "") != ignored_digest:
             continue
         if row["base"] == base and row["command"] == command and row.get("env_digest") == digest:
             return row
     return None
-
-
-def env_dirs(repo, command):
-    """The first folder of each relative path word of the command's steps when `repo/<folder>` is a git-ignored
-    directory, sorted and without repeats: the environment folders a fresh worktree lacks (`.venv`)."""
-    found = set()
-    for words in check_scope.step_words_after_wrappers(command):
-        for word in words:
-            if word.startswith(("-", "/", "..")):
-                continue
-            # "." has no parts.
-            parts = pathlib.PurePosixPath(word).parts
-            first_part = parts[0] if parts else ""
-            if first_part in found or first_part in ("", "."):
-                continue
-            folder = pathlib.Path(repo) / first_part
-            if folder.is_dir() and script_utils.is_git_ignored(folder):
-                found.add(first_part)
-    return sorted(found)
 
 
 def owned_folder(repo):
@@ -233,7 +230,7 @@ def remove_worktree(repo, worktree):
 
 
 def sweep_leftovers(repo, folder):
-    """Remove the worktrees a killed run left under the owned folder, and their scratch logs."""
+    """Remove the worktrees a killed run left under the owned folder, and its scratch logs."""
     owned = folder.resolve()
     for worktree in listed_worktrees(repo):
         if worktree.resolve().parent == owned:
@@ -242,23 +239,10 @@ def sweep_leftovers(repo, folder):
         log_file.unlink(missing_ok=True)
 
 
-def link_env_dirs(repo, worktree, dirs):
-    # A relative target would resolve inside the worktree, to the link itself.
-    checkout = pathlib.Path(repo).resolve()
-    for name in dirs:
-        link = worktree / name
-        if link.exists() or link.is_symlink():
-            continue
-        link.symlink_to(checkout / name)
-
-
-def _adds_report_flags(reported, command, env):
-    return reported is not None and (reported.command, reported.env) != (command, env)
-
-
-def run_on_commit(repo, commit, command, env, timeout, base, run_fn, *, with_report=True):
-    """The ReportedRun of `command` on a fresh worktree of `commit`. Without `with_report` the command runs as written.
-    The caller holds the base run lock, so the sweep never removes a live worktree."""
+def run_on_commit(repo, commit, command, env, timeout, base, run_fn, *, with_report=True, fill=None):
+    """The ReportedRun of `command` on a fresh worktree of `commit`. Without `with_report` the command runs as written;
+    `fill(worktree)` adds what the run gets beyond the installed packages and the named environment folders. The caller
+    holds the base run lock, so the sweep never removes a live worktree."""
     folder = owned_folder(repo)
     refusal = claim_folder(folder)
     if refusal:
@@ -270,7 +254,7 @@ def run_on_commit(repo, commit, command, env, timeout, base, run_fn, *, with_rep
         problem = added.stderr.strip() or f"git worktree add exited {added.returncode}"
         return _not_run(problem)
     try:
-        return _run_in_worktree(repo, worktree, command, env, timeout, base, run_fn, with_report)
+        return _run_in_worktree(repo, worktree, command, env, timeout, base, run_fn, with_report, fill)
     finally:
         remove_worktree(repo, worktree)
 
@@ -279,14 +263,21 @@ def _not_run(problem):
     return ReportedRun(FailureReport(None, problem), "", "", {}, {}, [])
 
 
-def _run_in_worktree(repo, worktree, command, env, timeout, base, run_fn, with_report):
-    dirs = env_dirs(repo, command)
+def _run_in_worktree(repo, worktree, command, env, timeout, base, run_fn, with_report, fill):
+    dirs = base_environment.env_dirs(repo, command)
     base_environment.link_packages(repo, worktree)
-    link_env_dirs(repo, worktree, dirs)
+    base_environment.link_env_dirs(repo, worktree, dirs)
+    if fill:
+        # After the links, so that no copy takes a link's place.
+        try:
+            fill(worktree)
+        except OSError as error:
+            print(f"base failure run: cannot copy the ignored files of {repo}: {error}", file=sys.stderr)
+            return _not_run(f"the ignored files cannot be copied: {error}")
     log_file = worktree.parent / f"{worktree.name}.log"
     report_file = worktree.parent / f"{worktree.name}.xml"
     reported = report_command.report_command(repo, command, env, report_file)
-    flags_left_out = not with_report and _adds_report_flags(reported, command, env)
+    flags_left_out = not with_report and reported is not None and reported.adds_flags
     run_command, run_env = command, env
     if with_report and reported:
         run_command, run_env = reported.command, reported.env
@@ -334,20 +325,24 @@ def _base_run_lock(repo, timeout):
         yield
 
 
-def branch_run(repo, command, env, timeout, base, run_fn):
-    """The ReportedRun of `command` on a snapshot commit of the work tree, which is never written."""
+def run_on_branch_snapshot(repo, command, env, timeout, base, run_fn, ignored):
+    """The ReportedRun of `command` on a snapshot commit of the work tree, with a copy of `ignored`, the IgnoredCopy of
+    the checkout."""
     try:
         with _base_run_lock(repo, timeout):
-            return _run_on_snapshot(repo, command, env, timeout, base, run_fn)
+            return _run_on_snapshot(repo, command, env, timeout, base, run_fn, ignored)
     except file_lock.LockTimeoutError as error:
         print(f"base failure run: {error}", file=sys.stderr)
         return _not_run(LOCKED_PROBLEM)
 
 
-def _run_on_snapshot(repo, command, env, timeout, base, run_fn):
+def _run_on_snapshot(repo, command, env, timeout, base, run_fn, ignored):
+    def fill(worktree):
+        base_environment.fill_worktree(repo, worktree, ignored, links=[])
+
     try:
         snapshot = worktree_snapshot.save_snapshot(repo, SNAPSHOT_REF)
-        return run_on_commit(repo, snapshot, command, env, timeout, base, run_fn)
+        return run_on_commit(repo, snapshot, command, env, timeout, base, run_fn, fill=fill)
     except (worktree_snapshot.WorkTreeTreeError, script_utils.GitCallError) as error:
         print(f"base failure run: no snapshot of {repo}: {error}", file=sys.stderr)
         return _not_run(str(error))
@@ -355,7 +350,7 @@ def _run_on_snapshot(repo, command, env, timeout, base, run_fn):
         script_utils.run_git(repo, "update-ref", "-d", SNAPSHOT_REF)
 
 
-def base_blocks(repo, base, command, env, timeout, run_fn, *, why="", with_report=True):
+def base_blocks(repo, base, command, env, timeout, run_fn, *, why="", with_report=True, ignored=None):
     """BaseResult(row, reason): the stored row of `command` on the base commit under the environment `env` (digest in
     `env_digest`), run once per base, command, environment digest and `report_flags` when none exists. `with_report`
     asks for a run whose failures can be read, else for one of the command as written; `report_flags` says whether the
@@ -364,25 +359,31 @@ def base_blocks(repo, base, command, env, timeout, run_fn, *, why="", with_repor
     its `changed` the hash of each tracked file the run changed, None for a deleted one, and its `created` the sorted
     untracked files the run left in the worktree. With no row, `reason` says why: the git error, or how the run ended
     with no result, which `unfinished` then names. `run_fn` is review/full_check.run. `why` goes into the line printed
-    before a new run."""
+    before a new run. With `ignored`, an IgnoredCopy, the run has a copy of those files and its own row, keyed by their
+    digest too."""
     try:
         with _base_run_lock(repo, timeout):
-            return _recorded_or_run(repo, base, command, env, timeout, run_fn, why, with_report)
+            return _recorded_or_run(repo, base, command, env, timeout, run_fn, why, with_report, ignored)
     except file_lock.LockTimeoutError as error:
         print(f"base failure run: {error}", file=sys.stderr)
         return BaseResult(None, LOCKED_PROBLEM, NOT_RUN_TIMEOUT)
 
 
-def _recorded_or_run(repo, base, command, env, timeout, run_fn, why, with_report):
+def _recorded_or_run(repo, base, command, env, timeout, run_fn, why, with_report, ignored):
     path = store_path(repo)
-    reported = report_command.report_command(repo, command, env, "")
-    report_flags = with_report and _adds_report_flags(reported, command, env)
-    recorded = recorded_row(read_rows(path), base, command, env_digest(env), report_flags)
+    support = report_command.report_support(repo, command)
+    report_flags = with_report and support is not None and support.adds_flags
+    ignored_digest = ignored.digest if ignored else ""
+    recorded = recorded_row(read_rows(path), base, command, env_digest(env), report_flags, ignored_digest)
     if recorded and (not uses_excluded_variable(command) or recorded["run_id"] in _OWN_RUN_IDS):
         return BaseResult(recorded, "")
 
+    def fill(worktree):
+        base_environment.copy_ignored(repo, worktree, ignored)
+
     print(f"base run: started `{command}` on {base[:8]}: {why}", flush=True)
-    ran = run_on_commit(repo, base, command, env, timeout, base, run_fn, with_report=with_report)
+    fill_base = fill if ignored else None
+    ran = run_on_commit(repo, base, command, env, timeout, base, run_fn, with_report=with_report, fill=fill_base)
     if not ran.result:
         return BaseResult(None, f"no base run was made: {ran.report.problem}")
     if ran.result in NO_RESULT_RESULTS:
@@ -403,6 +404,8 @@ def _recorded_or_run(repo, base, command, env, timeout, run_fn, why, with_report
         "timed_out": False,
         "at": time.time(),
     }
+    if ignored_digest:
+        row["ignored_digest"] = ignored_digest
     script_utils.append_jsonl(path, row)
     _OWN_RUN_IDS.add(row["run_id"])
     return BaseResult(row, "")
@@ -410,48 +413,76 @@ def _recorded_or_run(repo, base, command, env, timeout, run_fn, why, with_report
 
 def judge_against_base(repo, command, step_output, exit_code, base, timeout, env, run_fn):
     """Whether every failed test of a finished run of `command` fails the same way on the base commit, with the same
-    exit code. None when the command runs no test. A store that cannot be read raises ValueError or OSError."""
-    reported = report_command.report_command(repo, command, env, "")
-    if reported is None:
+    exit code, both without and with the checkout's ignored files. None when the command runs no test. A store that
+    cannot be read raises ValueError or OSError."""
+    support = report_command.report_support(repo, command)
+    if support is None:
         return None
-    problem = reported.problem or base_environment.comparison_problem(repo, base, command, env)
+    problem = support.problem or comparison_guards.failure_comparison_problem(repo, base, command, env)
     if problem:
         return _not_compared(problem)
 
-    branch = _branch_failures(repo, reported.runner, command, step_output, exit_code, base, timeout, env, run_fn)
+    try:
+        linked = base_environment.env_dirs(repo, command)
+        ignored = base_environment.survey_ignored(repo, linked)
+    except OSError as error:
+        print(f"base failure run: cannot read the ignored files of {repo}: {error}", file=sys.stderr)
+        return _not_compared(f"an ignored file cannot be read: {error}")
+    if ignored.refusal:
+        return _not_compared(ignored.refusal)
+
+    branch = _run_for_branch_failures(
+        repo, support.runner, command, step_output, exit_code, base, timeout, env, run_fn, ignored
+    )
     if branch.blocks is None:
         return _not_compared(branch.problem)
 
-    base_command = _command_on_base(repo, base, command, reported.folder)
+    base_command = _command_on_base(repo, base, command, support.folder)
     if base_command is None:
         note = "fails only here: " + "; ".join(sorted(branch.blocks))
-        return BaseJudgment(False, ONLY_HERE, None, None, note)
+        return BaseJudgment(False, ONLY_HERE, None, note)
 
-    why = f"it fails here with {len(branch.blocks)} failed tests"
-    found = base_blocks(repo, base, base_command, env, timeout, run_fn, why=why)
+    comparison = _Comparison(repo, base, base_command, env, timeout, run_fn, branch.blocks, exit_code)
+    bare = _judge_on_base_run(comparison, f"it fails here with {len(branch.blocks)} failed tests")
+    if not bare.excused or not ignored.files:
+        return bare
+
+    copied = _judge_on_base_run(comparison, "the checkout has ignored files, which that run lacked", ignored)
+    if copied.excused:
+        return bare
+    if copied.difference == NOT_COMPARED:
+        return copied
+    return _not_compared(f"the base fails otherwise when it has the checkout's ignored files: {copied.note}")
+
+
+def _judge_on_base_run(comparison, why, ignored=None):
+    """The BaseJudgment against one base run, which has a copy of `ignored` when given."""
+    repo, base, command, env, timeout, run_fn, blocks, exit_code = comparison
+    found = base_blocks(repo, base, command, env, timeout, run_fn, why=why, ignored=ignored)
     if found.unfinished == NOT_RUN_INTERRUPTED:
         raise BaseRunNoResultError(found.reason)
     if found.row is None:
         return _not_compared(found.reason)
     if found.row["blocks"] is None:
         return _not_compared(f"the base run: {found.row['problem']}")
-    return _compare_with_base(base_command, base, branch.blocks, found.row, exit_code)
+    return _compare_with_base(command, base, blocks, found.row, exit_code)
 
 
-def _branch_failures(repo, runner, command, step_output, exit_code, base, timeout, env, run_fn):
-    """The FailureReport of this branch's finished run; `problem` says why it cannot be compared."""
+def _run_for_branch_failures(repo, runner, command, step_output, exit_code, base, timeout, env, run_fn, ignored):
+    """The FailureReport of this branch's failure; `problem` says why it cannot be compared. unittest and Django output
+    is read as it is; any other runner's command runs again to write its report."""
     if runner == report_command.UNITTEST:
-        return failure_report.read_unittest(repo, step_output, env_dirs(repo, command))
+        return failure_report.read_unittest(repo, step_output, base_environment.env_dirs(repo, command))
 
     first_count = failed_count(runner, step_output)
     if first_count is None:
         return FailureReport(None, "the output shows no count of failed tests, so the tests may not have run")
 
     print(f"report run: started `{command}`", flush=True)
-    ran = branch_run(repo, command, env, timeout, base, run_fn)
+    ran = run_on_branch_snapshot(repo, command, env, timeout, base, run_fn, ignored)
     if ran.result == NOT_RUN_INTERRUPTED:
         raise BaseRunNoResultError(f"the report run of this command {ran.report.problem}")
-    problem = _rerun_problem(runner, ran, first_count, exit_code)
+    problem = _rerun_problem(runner, ran, step_output, first_count, exit_code)
     if problem:
         return FailureReport(None, problem)
     return ran.report
@@ -474,7 +505,7 @@ def _command_on_base(repo, base, command, folder):
     return command_targets.without_files(command, root, missing)
 
 
-def _rerun_problem(runner, ran, first_count, exit_code):
+def _rerun_problem(runner, ran, first_output, first_count, exit_code):
     """Why the report run cannot stand for the run that failed, or ""."""
     if not ran.result:
         return f"no run on a copy of this branch was made: {ran.report.problem}"
@@ -484,17 +515,19 @@ def _rerun_problem(runner, ran, first_count, exit_code):
     second_count = failed_count(runner, ran.output)
     if ran.details["exit_code"] != exit_code or first_count != second_count:
         return CHANGED_ON_RERUN
+    # The worktree can still lack what the checkout reaches, such as `../../<name>`, and so can the base run.
+    if missing_names(ran.output) - missing_names(first_output):
+        return CHANGED_ON_RERUN
     return ""
 
 
 def _not_compared(reason):
-    return BaseJudgment(False, NOT_COMPARED, None, None, f"cannot compare with the base: {reason}")
+    return BaseJudgment(False, NOT_COMPARED, None, f"cannot compare with the base: {reason}")
 
 
 def _compare_with_base(command, base, blocks, row, exit_code):
     on_base = row["blocks"]
-    base_tests = {failure_report.identity_without_kind(test) for test in on_base}
-    only_here = sorted(test for test in blocks if failure_report.identity_without_kind(test) not in base_tests)
+    only_here = failure_report.tests_failing_only_on_branch(blocks, on_base)
     differing = sorted(test for test, digest in blocks.items() if test not in only_here and on_base.get(test) != digest)
     notes = []
     if only_here:
@@ -503,15 +536,14 @@ def _compare_with_base(command, base, blocks, row, exit_code):
         notes.append("fails differently on the base: " + "; ".join(differing))
     if notes:
         difference = ONLY_HERE if only_here else DIFFERS
-        return BaseJudgment(False, difference, None, None, "; ".join(notes))
+        return BaseJudgment(False, difference, None, "; ".join(notes))
     if exit_code != row["exit"]:
         note = f"exits {exit_code} here and {row['exit']} on the base"
-        return BaseJudgment(False, DIFFERS, None, None, note)
+        return BaseJudgment(False, DIFFERS, None, note)
 
-    base_failure = {"commit": base, "run_id": row["run_id"]}
     tests = {test: blocks[test] for test in sorted(blocks)}
     entry = {"command": command, "base": base, "base_run": row["run_id"], "tests": tests}
-    return BaseJudgment(True, "", base_failure, entry, "")
+    return BaseJudgment(True, "", entry, "")
 
 
 def confirmed_base_failure(repo, base):

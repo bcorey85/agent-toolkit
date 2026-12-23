@@ -109,9 +109,15 @@ def mask_random_values(text):
     return RANDOM_VALUE.sub("<random>", text)
 
 
-def identity_without_kind(key):
+def _identity_without_kind(key):
     """The test a report's key names, the same whether it failed or errored."""
     return KEY_KIND.sub("", key)
+
+
+def tests_failing_only_on_branch(branch_blocks, base_blocks):
+    """The sorted keys of `branch_blocks` whose test fails on the base neither as a failure nor as an error."""
+    base_tests = {_identity_without_kind(key) for key in base_blocks}
+    return sorted(key for key in branch_blocks if _identity_without_kind(key) not in base_tests)
 
 
 def read_unittest(root, output, left_out_dirs=()):

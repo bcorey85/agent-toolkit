@@ -1,22 +1,20 @@
-"""Whether a run of a test command on the base commit would use the branch's own code or packages. A base failure
-excuses nothing then. Also the ignored folders, untracked links and installed packages a second worktree of the
-checkout needs."""
+"""What a second worktree of the checkout is given so that a test command runs in it: links to the installed packages,
+the environment folders and the folders the command names, and copies of the other ignored files. Those are never
+linked, so that a run cannot write them in the checkout."""
 
+import errno
+import hashlib
 import json
 import os
 import pathlib
 import shutil
+import stat
 import sys
+from typing import NamedTuple
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
 
 import check_scope
-import coder_gate_commands
-import docker_command
-import editable_installs
-import launched_command
-import package_scripts
-import script_core
 import script_utils
 import source_paths
 
@@ -26,71 +24,136 @@ ENVIRONMENT_FOLDERS = source_paths.ENVIRONMENT_FOLDERS
 # Folders of `node_modules`: `.bin` is linked entry by entry, as the `@scope` folders are; `.pnpm` is linked whole.
 PROGRAMS_FOLDER = ".bin"
 PNPM_STORE = ".pnpm"
-CACHE_FOLDER = "__pycache__"
-TEST_CONFIG_NAMES = frozenset({"pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml", "conftest.py"})
-RUNNER_CONFIG_PREFIXES = ("vitest.config.", "vite.config.", "jest.config.")
+CACHE_FOLDERS = frozenset({"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"})
+# Above this, no ignored file is copied and nothing is compared.
+IGNORED_COPY_LIMIT_BYTES = 1024**3
 
 
-def comparison_problem(repo, base, command, env):
-    """Why `command` cannot be compared with the base commit, or "". A git failure raises ValueError."""
-    repo = pathlib.Path(repo).resolve()
-    if _runs_in_container(command):
-        return "the command runs in a container, so a base run could test the checkout"
-
-    leak = checkout_leak(repo, command, env)
-    if leak:
-        return f"{leak} imports the checkout's code"
-
-    changed = _changed_dependencies(repo, base)
-    if changed:
-        names = ", ".join(f"`{path}`" for path in changed)
-        return (
-            f"the branch changed {names}, so a base run would not use the base's packages; "
-            "a person has to decide whether this failure is old"
-        )
-
-    word = _checkout_word(repo, command)
-    if word:
-        return f"the command names {word}, inside the checkout, so a base run would test the checkout"
-    return ""
+class IgnoredPaths(NamedTuple):
+    folders: list
+    files: list
 
 
-def _runs_in_container(command):
-    for words in check_scope.simple_command_words(command) or []:
-        # check_scope.step_words_after_wrappers would peel the container call off.
-        unwrapped = launched_command.command_after_wrappers(words, peel_containers=False)
-        if docker_command.is_container_call(unwrapped):
-            return True
-    return False
+class IgnoredFile(NamedTuple):
+    path: str
+    size: int
+    mtime_ns: int
 
 
-def checkout_leak(repo, command, env):
-    """What would make the base run import the checkout's code, or "": an absolute PYTHONPATH or NODE_PATH entry, or an
-    editable install in the linked environment folders or in the environment of a program the command starts."""
-    for name in ("PYTHONPATH", "NODE_PATH"):
-        for entry in env.get(name, "").split(os.pathsep):
-            # A relative entry resolves in the worktree.
-            if os.path.isabs(entry) and pathlib.Path(entry).resolve().is_relative_to(repo):
-                return f"the {name} entry {entry}"
+class IgnoredCopy(NamedTuple):
+    """The folders to make and the files to copy, relative to the checkout. Both lists are partial when `size` is over
+    the limit, since counting stops there."""
 
-    folder = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
-    environments = [
-        repo / entry
-        for entry in [*ignored_folders(repo), *named_links(repo, command)]
-        if pathlib.PurePosixPath(entry).name in ENVIRONMENT_FOLDERS
-    ]
-    for words in check_scope.step_words_after_wrappers(command):
-        program = words[0] if words else ""
-        found = str(folder / program) if "/" in program else shutil.which(program, path=env.get("PATH"))
-        if found:
-            # Not resolved: a virtual environment's python is a link to the system one.
-            environments.append(pathlib.Path(found).parent.parent)
-    return editable_installs.checkout_import(repo, environments)
+    folders: list
+    files: list
+    size: int
+
+    @property
+    def refusal(self):
+        """Why nothing may be copied, or ""."""
+        if self.size <= IGNORED_COPY_LIMIT_BYTES:
+            return ""
+        counted = self.size / 1024**3
+        return f"the ignored files are over the 1 GB copy limit ({counted:.1f} GB counted), so none is copied"
+
+    @property
+    def digest(self):
+        """Another path, size or modification time gives another digest."""
+        files = json.dumps(sorted(self.files))
+        return hashlib.sha256(files.encode()).hexdigest()
+
+
+def ignored_paths(repo):
+    """The ignored folders, cache folders left out, and the ignored files and links to files; a dangling link is
+    neither."""
+    folders, files = [], []
+    for entry in _listed_paths(repo, "--ignored", "--directory"):
+        source = repo / entry
+        if source.is_file():
+            files.append(entry)
+        elif source.is_dir() and source.name not in CACHE_FOLDERS:
+            folders.append(entry)
+    return IgnoredPaths(folders, files)
 
 
 def ignored_folders(repo):
-    entries = _listed_paths(repo, "--ignored", "--directory")
-    return [entry for entry in entries if (repo / entry).is_dir() and pathlib.PurePosixPath(entry).name != CACHE_FOLDER]
+    return ignored_paths(repo).folders
+
+
+def survey_ignored(repo, linked=()):
+    """The IgnoredCopy of the checkout: its ignored files with links followed. Left out: environment folders, caches and
+    the `linked` entries. An unreadable file or folder raises OSError."""
+    repo = pathlib.Path(repo).resolve()
+    paths = ignored_paths(repo)
+    folders, files, size = [], [], 0
+    for entry in [*paths.folders, *paths.files]:
+        if entry in linked or pathlib.PurePosixPath(entry).name in ENVIRONMENT_FOLDERS:
+            continue
+        for found, status in _walk_followed(repo, entry):
+            if stat.S_ISDIR(status.st_mode):
+                folders.append(found)
+                continue
+            files.append(IgnoredFile(found, status.st_size, status.st_mtime_ns))
+            size += status.st_size
+            if size > IGNORED_COPY_LIMIT_BYTES:
+                return IgnoredCopy(folders, files, size)
+    return IgnoredCopy(folders, files, size)
+
+
+def _walk_followed(repo, entry):
+    """(relative path, stat) of each folder and file at and under `entry`, links followed. Left out: caches, dangling
+    links, sockets and pipes, and a link that leads back to a folder the walk is in."""
+    pending = [(entry, (repo,))]
+    while pending:
+        relative, above = pending.pop()
+        source = repo / relative
+        try:
+            status = source.stat()
+        except OSError as error:
+            # A dangling link, or one that leads to itself, has nothing to copy.
+            if error.errno in (errno.ENOENT, errno.ELOOP):
+                continue
+            raise
+        if stat.S_ISREG(status.st_mode):
+            yield relative, status
+        if not stat.S_ISDIR(status.st_mode):
+            continue
+
+        real = pathlib.Path(os.path.realpath(source))
+        if any(folder.is_relative_to(real) for folder in above):
+            continue
+        yield relative, status
+        for name in os.listdir(source):
+            if name not in CACHE_FOLDERS:
+                pending.append((f"{relative}/{name}", (*above, real)))
+
+
+def copy_ignored(repo, worktree, ignored):
+    """Copy the files of the IgnoredCopy `ignored` that `worktree` lacks."""
+    repo = pathlib.Path(repo).resolve()
+    for folder in ignored.folders:
+        (worktree / folder).mkdir(parents=True, exist_ok=True)
+    for file in ignored.files:
+        target = worktree / file.path
+        if target.exists() or target.is_symlink():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(repo / file.path, target)
+
+
+def fill_worktree(repo, worktree, ignored, links):
+    """Give `worktree` the checkout's environment folders and untracked `links` as links, and a copy of `ignored`."""
+    repo = pathlib.Path(repo).resolve()
+    folders = ignored_folders(repo)
+    environments = [entry for entry in folders if pathlib.PurePosixPath(entry).name in ENVIRONMENT_FOLDERS]
+    for entry in [*environments, *links]:
+        target = worktree / entry
+        if target.exists() or target.is_symlink():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        source = repo / entry
+        target.symlink_to(source.resolve())
+    copy_ignored(repo, worktree, ignored)
 
 
 def named_links(repo, command):
@@ -98,6 +161,35 @@ def named_links(repo, command):
     words = [word for step in check_scope.step_words_after_wrappers(command) for word in step]
     links = [entry for entry in _listed_paths(repo) if (repo / entry).is_symlink()]
     return [link for link in links if any(word == link or word.startswith(f"{link}/") for word in words)]
+
+
+def env_dirs(repo, command):
+    """The first folder of each relative path word of the command's steps when `repo/<folder>` is a git-ignored
+    directory, sorted and without repeats: the environment folders a fresh worktree lacks (`.venv`)."""
+    found = set()
+    for words in check_scope.step_words_after_wrappers(command):
+        for word in words:
+            if word.startswith(("-", "/", "..")):
+                continue
+            # "." has no parts.
+            parts = pathlib.PurePosixPath(word).parts
+            first_part = parts[0] if parts else ""
+            if first_part in found or first_part in ("", "."):
+                continue
+            folder = pathlib.Path(repo) / first_part
+            if folder.is_dir() and script_utils.is_git_ignored(folder):
+                found.add(first_part)
+    return sorted(found)
+
+
+def link_env_dirs(repo, worktree, dirs):
+    # A relative target would resolve inside the worktree, to the link itself.
+    checkout = pathlib.Path(repo).resolve()
+    for name in dirs:
+        link = worktree / name
+        if link.exists() or link.is_symlink():
+            continue
+        link.symlink_to(checkout / name)
 
 
 def link_packages(repo, worktree):
@@ -140,84 +232,3 @@ def _listed_paths(repo, *arguments):
     if finished.returncode != 0:
         raise ValueError(f"git ls-files failed in {repo}: {finished.stderr.strip()}")
     return [entry.rstrip("/") for entry in finished.stdout.split("\0") if entry]
-
-
-def changed_test_setup(repo, base):
-    """The test scripts and runner config files that the work tree changed against `base`. It informs: it refuses
-    nothing."""
-    repo = pathlib.Path(repo).resolve()
-    changed = _changed_paths(repo, base)
-    manifests = [path for path in changed if pathlib.PurePosixPath(path).name == package_scripts.MANIFEST_NAME]
-    names = []
-    if any(_scripts_differ(repo, base, path) for path in manifests):
-        names.append(f"{package_scripts.MANIFEST_NAME} scripts")
-    names.extend(path for path in changed if _is_test_config(path))
-    return names
-
-
-def _scripts_differ(repo, base, path):
-    before = script_utils.git_output(repo, "show", f"{base}:{path}")
-    manifest = repo / path
-    after = manifest.read_text(encoding="utf-8", errors="replace") if manifest.is_file() else None
-    return _scripts_of(path, before) != _scripts_of(path, after)
-
-
-def _scripts_of(path, text):
-    """The `scripts` of a package.json text; the whole text when it is no JSON object, so any change to it shows."""
-    if text is None:
-        return {}
-    try:
-        payload = json.loads(text)
-    except json.JSONDecodeError as error:
-        print(f"base environment: {path} is not JSON, compared as text: {error}", file=sys.stderr)
-        return text
-    return payload.get("scripts", {}) if isinstance(payload, dict) else text
-
-
-def _is_test_config(path):
-    name = pathlib.PurePosixPath(path).name
-    return name in TEST_CONFIG_NAMES or name.startswith(RUNNER_CONFIG_PREFIXES)
-
-
-def _changed_paths(repo, base):
-    """The paths that differ between `base` and the work tree, untracked ones included, sorted."""
-    changed = script_core.work_tree_changed_paths(repo, base)
-    if changed is None:
-        raise ValueError(f"git cannot list the changes of {repo} against {base}")
-    return changed
-
-
-def _changed_dependencies(repo, base):
-    """The changed paths, untracked ones included, that can give the work tree other packages than the base."""
-    changed = _changed_paths(repo, base)
-    tracked = script_utils.git_output(repo, "ls-files", "-z")
-    if tracked is None:
-        raise ValueError(f"git cannot list the files of {repo}")
-
-    tracked_names = {pathlib.PurePosixPath(path).name for path in tracked.split("\0")}
-    tracks_lockfile = not source_paths.LOCKFILE_NAMES.isdisjoint(tracked_names)
-    return [path for path in changed if _changes_packages(path, tracks_lockfile)]
-
-
-def _changes_packages(path, tracks_lockfile):
-    pure = pathlib.PurePosixPath(path)
-    if pure.name in source_paths.LOCKFILE_NAMES or source_paths.is_requirements_file(pure.name):
-        return True
-    if source_paths.is_in_requirements_folder(path):
-        return True
-    return not tracks_lockfile and source_paths.is_unlocked_dependency_file(path)
-
-
-def _checkout_word(repo, command):
-    """The first word of the command that names the checkout by an absolute path, outside its environment folders."""
-    # Not peeled: peeling drops `NAME=value` words and wrapper options, which can point the run at the checkout.
-    for words in check_scope.simple_command_words(command) or []:
-        for word in words:
-            value = word if os.path.isabs(word) else word.partition("=")[2]
-            for entry in value.split(os.pathsep):
-                if not os.path.isabs(entry):
-                    continue
-                target = pathlib.Path(entry).resolve()
-                if target.is_relative_to(repo) and ENVIRONMENT_FOLDERS.isdisjoint(target.relative_to(repo).parts):
-                    return word
-    return ""

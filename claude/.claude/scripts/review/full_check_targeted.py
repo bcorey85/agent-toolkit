@@ -13,12 +13,12 @@ from typing import NamedTuple
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib", "../code")]
 
-import base_environment
 import base_failure_run
 import bash_ast
 import check_scope
 import command_runs
 import command_targets
+import comparison_guards
 import expected_red
 import file_lock
 import format_files
@@ -109,7 +109,7 @@ class ArtifactJudgment(NamedTuple):
 def _judge_changes(repo, command, changes, base, timeout, env, run_fn):
     """Whether the same command on the base commit leaves every changed file the same way (deleted, or with the same
     content) and also creates every created one. A store that cannot be read raises ValueError or OSError."""
-    problem = base_environment.comparison_problem(repo, base, command, env)
+    problem = comparison_guards.comparison_problem(repo, base, command, env)
     if problem:
         return ArtifactJudgment(False, None, f"targeted check: {problem}")
 
@@ -380,7 +380,7 @@ def _reuse_step(context, step, state, remaining):
 
 
 def _keep_excused(context, details, judgment):
-    details["base_failure"] = judgment.base_failure
+    details["base_failure"] = {"commit": judgment.entry["base"]}
     details["base_failure_tests"] = judgment.entry["tests"]
     context.base_failures.append(judgment.entry)
 

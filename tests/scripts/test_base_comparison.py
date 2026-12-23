@@ -61,7 +61,18 @@ for word in sys.argv[1:]:
         raise SystemExit(4)
 for word in shlex.split(os.environ.get("PYTEST_ADDOPTS", "")):
     if word.startswith("--junitxml="):
-        pathlib.Path(word.removeprefix("--junitxml=")).write_text(pathlib.Path("report.xml").read_text())
+        report = pathlib.Path("report.xml").read_text()
+        # The committed report is the failure without this file.
+        if pathlib.Path("fixture.txt").is_file():
+            report = report.replace("assert 3 == 4", "assert 7 == 99")
+        pathlib.Path(word.removeprefix("--junitxml=")).write_text(report)
+if pathlib.Path("needs_sibling.txt").is_file() and not pathlib.Path("../node_modules/sibling.txt").is_file():
+    print("E   FileNotFoundError: [Errno 2] No such file or directory: '../node_modules/sibling.txt'")
+# A test that passes only when a file under `data/` holds the wanted value.
+wanted = pathlib.Path("wanted.txt")
+if wanted.is_file() and any(path.read_text() == wanted.read_text() for path in pathlib.Path("data").glob("*.txt")):
+    print("=== 1 passed in 0.01s ===")
+    raise SystemExit(0)
 if pathlib.Path("interrupted.txt").is_file():
     print(pathlib.Path("interrupted.txt").read_text())
 print("=== 1 failed in 0.01s ===")
@@ -176,6 +187,16 @@ class GuardedBaseRunTest(CloseRunCase):
 
         self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
         self.assertIn("inside the checkout", completed.stdout)
+
+    def test_a_close_failure_is_refused_when_the_command_stops_at_the_first_failure(self):
+        command = "python3 -m unittest -vf test_app"
+        self.commit_live_repo(command, BROKEN_TEST)
+        self.commit_close_plan(command)
+
+        completed = self.close_run()
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        self.assertIn("stops at the first failure", completed.stdout)
 
     def test_a_close_failure_is_refused_when_the_command_runs_in_a_container(self):
         # Runs what follows the container name in the current folder, as a container with the checkout mounted does.
@@ -352,6 +373,41 @@ class PytestReportCloseTest(CloseRunCase):
 
         self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
         self.assertIn("fails differently on the base: test_app::test_sums_the_items", completed.stdout)
+        self.assertIn("not comparable: `pytest test_app.py`", completed.stdout)
+
+    def test_a_failure_the_base_passes_with_the_ignored_files_is_not_excused(self):
+        with (self.repo / ".git/info/exclude").open("a") as exclude:
+            exclude.write("data/\n")
+        (self.repo / "data").mkdir()
+        (self.repo / "data/a.txt").write_text("picture")
+        (self.repo / "wanted.txt").write_text("picture")
+        self.commit_close_plan("pytest test_app.py")
+        (self.repo / "wanted.txt").write_text("other")
+
+        completed = self.close_run()
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        self.assertIn("not comparable: `pytest test_app.py`", completed.stdout)
+        self.assertIn("the base fails otherwise when it has the checkout's ignored files", completed.stdout)
+
+    def test_a_failure_with_an_ignored_file_is_not_excused_by_the_failure_without_it(self):
+        with (self.repo / ".git/info/exclude").open("a") as exclude:
+            exclude.write("fixture.txt\n")
+        (self.repo / "fixture.txt").write_text("picture")
+
+        completed = self.close_run()
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        self.assertIn("not comparable: `pytest test_app.py`", completed.stdout)
+
+    def test_a_failure_is_not_excused_when_the_copy_lacks_a_file_beside_the_checkout(self):
+        (self.repo.parent / "node_modules").mkdir()
+        (self.repo.parent / "node_modules/sibling.txt").write_text("picture")
+        (self.repo / "needs_sibling.txt").write_text("")
+
+        completed = self.close_run()
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
         self.assertIn("not comparable: `pytest test_app.py`", completed.stdout)
 
     def test_a_second_failing_test_fails_the_close_and_is_named(self):

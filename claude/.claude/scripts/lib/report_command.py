@@ -26,14 +26,30 @@ MAX_SCRIPT_DEPTH = 5
 NOT_JOINED = "its steps do not join with `&&` alone"
 
 
+class ReportSupport(NamedTuple):
+    """Whether the failures of a test command can be read test by test. `folder` is relative to the repo. `problem` says
+    why the command cannot be compared, else it is empty. `separators` counts the `--` an added flag needs."""
+
+    runner: str
+    folder: str
+    problem: str
+    separators: int = 0
+
+    @property
+    def adds_flags(self):
+        return self.runner == PYTEST or self.runner in JS_REPORT_FLAGS
+
+
 class ReportCommand(NamedTuple):
-    """`folder` is relative to the repo. `problem` says why the command cannot be compared, else it is empty."""
+    """`folder` and `problem` are as in ReportSupport. `adds_flags` says whether `command` or `env` carries added report
+    flags."""
 
     command: str
     env: dict
     runner: str
     folder: str
     problem: str
+    adds_flags: bool
 
 
 class _Step(NamedTuple):
@@ -52,9 +68,26 @@ class _NotComparableError(Exception):
 def report_command(repo, command, env, report_file):
     """How to run `command` so that its failures land in `report_file` (unittest and Django print theirs), or None when
     the command runs no test."""
+    support = report_support(repo, command)
+    if support is None:
+        return None
+
+    run_command, run_env = command, env
+    if support.runner == PYTEST:
+        report_flag = shlex.quote(f"--junitxml={report_file}")
+        addopts = f"{env.get('PYTEST_ADDOPTS', '')} {PYTEST_REPORT_FLAGS} {report_flag}".strip()
+        run_env = {**env, "PYTEST_ADDOPTS": addopts}
+    elif support.runner in JS_REPORT_FLAGS:
+        flags = [flag.format(report_file=report_file) for flag in JS_REPORT_FLAGS[support.runner]]
+        run_command = " ".join([command, *["--"] * support.separators, shlex.join(flags)])
+    return ReportCommand(run_command, run_env, support.runner, support.folder, support.problem, support.adds_flags)
+
+
+def report_support(repo, command):
+    """The ReportSupport of `command`, or None when it runs no test."""
     parsed = bash_ast.read_command(command)
     if not parsed.readable:
-        return _refused(command, env, "the command cannot be read")
+        return _refused("the command cannot be read")
 
     steps = check_scope.step_words_after_wrappers(command)
     named_tests = check_scope.test_steps(command)
@@ -63,30 +96,28 @@ def report_command(repo, command, env, report_file):
         return None
 
     if _joins_otherwise(parsed):
-        return _refused(command, env, NOT_JOINED)
+        return _refused(NOT_JOINED)
     if len(tests) > 1:
-        return _refused(command, env, "it holds more than one test step")
+        return _refused("it holds more than one test step")
     if steps[-1] != tests[0]:
         later = shlex.join(steps[steps.index(tests[0]) + 1])
-        return _refused(command, env, _follows_tests(later))
+        return _refused(_follows_tests(later))
 
     root = pathlib.Path(repo).resolve()
     directory = coder_gate_commands.command_directory(command, str(root))
     folder = os.path.relpath(directory, root)
     if step_runs_unittest_format(tests[0]):
-        return ReportCommand(command, env, UNITTEST, folder, "")
+        return ReportSupport(UNITTEST, folder, "")
     if check_scope.pytest_invocation(tests[0]):
-        report_flag = shlex.quote(f"--junitxml={report_file}")
-        addopts = f"{env.get('PYTEST_ADDOPTS', '')} {PYTEST_REPORT_FLAGS} {report_flag}".strip()
-        return ReportCommand(command, {**env, "PYTEST_ADDOPTS": addopts}, PYTEST, folder, "")
+        return ReportSupport(PYTEST, folder, "")
     try:
-        return _js_report_command(root, command, env, report_file)
+        return _js_report_support(root, command)
     except _NotComparableError as refusal:
-        return _refused(command, env, str(refusal))
+        return _refused(str(refusal))
 
 
-def _refused(command, env, problem):
-    return ReportCommand(command, env, "", "", problem)
+def _refused(problem):
+    return ReportSupport("", "", problem)
 
 
 def _joins_otherwise(parsed):
@@ -100,8 +131,8 @@ def _follows_tests(later):
     return f"the step `{later}` follows the tests, and its result is not compared"
 
 
-def _js_report_command(root, command, env, report_file):
-    """The ReportCommand of a command that ends in vitest or jest, directly or through package scripts.
+def _js_report_support(root, command):
+    """The ReportSupport of a command that ends in vitest or jest, directly or through package scripts.
     _NotComparableError says why it is not one."""
     steps = _command_steps(command, root, separators=0, depth=0)
     test_positions = [index for index, step in enumerate(steps) if _is_test_step(step)]
@@ -118,10 +149,8 @@ def _js_report_command(root, command, env, report_file):
             f"only unittest, Django, pytest, vitest and jest runs can be compared, not `{runner}`"
         )
 
-    flags = [flag.format(report_file=report_file) for flag in JS_REPORT_FLAGS[runner]]
-    with_flags = " ".join([command, *["--"] * last.separators, shlex.join(flags)])
     folder = os.path.relpath(last.folder, root)
-    return ReportCommand(with_flags, env, runner, folder, "")
+    return ReportSupport(runner, folder, "", last.separators)
 
 
 def _program(words):

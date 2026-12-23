@@ -28,6 +28,7 @@ import check_scope
 import close_proof
 import command_cover
 import command_targets
+import comparison_guards
 import failed_test_rerun
 import failure_report
 import file_lock
@@ -43,6 +44,7 @@ import script_utils
 import step_changes
 import suites_on_github
 import worktree_snapshot
+from test_run_output import unittest_skipped_count
 
 SCRIPT_PATH = pathlib.Path(__file__).resolve()
 RUN_STATE_GIT_PATH = "full-check/close-run.json"
@@ -75,6 +77,7 @@ class SideRun(NamedTuple):
 
     blocks: dict | None
     exit_code: int
+    skipped: int
 
 
 class CloseRun:
@@ -297,10 +300,10 @@ class CloseRun:
     def checked_green(self, command, verdict, reason):
         """(verdict, reason) of a green comparison: refused when the base run would not use the base's code, else with
         the changed test setup named."""
-        problem = base_environment.comparison_problem(self.repo, self.base, command, self.env)
+        problem = comparison_guards.failure_comparison_problem(self.repo, self.base, command, self.env)
         if problem:
             return close_proof.NOT_COMPARABLE, f"`{command}` could not be compared with the base: {problem}"
-        changed = base_environment.changed_test_setup(self.repo, self.base)
+        changed = comparison_guards.changed_test_setup(self.repo, self.base)
         if changed:
             reason = f"{reason}; the branch changed {', '.join(changed)}"
         return verdict, reason
@@ -330,9 +333,12 @@ class CloseRun:
         narrowed = command_targets.replace_targets(command, self.repo, selectors)
         if narrowed is None or str(self.repo) in narrowed:
             return close_proof.NOT_COMPARABLE, f"{not_compared}: its failed tests cannot be run alone"
+        ignored = base_environment.survey_ignored(self.repo)
+        if ignored.refusal:
+            return close_proof.NOT_COMPARABLE, f"{not_compared}: {ignored.refusal}"
 
         print(f"close run: rerunning only the failed tests: `{narrowed}`", flush=True)
-        with _comparison_worktrees(self.repo, self.base, command, folders) as worktrees:
+        with _comparison_worktrees(self.repo, self.base, command, ignored) as worktrees:
             sides = [self.failures_in(worktree, narrowed, left_out) for worktree in worktrees]
         if any(side.blocks is None for side in sides):
             return close_proof.NOT_COMPARABLE, f"{not_compared}: the rerun's output cannot be read test by test"
@@ -345,16 +351,15 @@ class CloseRun:
             or branch.blocks.get(title) not in (None, original.get(title))
         )
         if differing:
-            base_tests = {failure_report.identity_without_kind(title) for title in base.blocks}
-            new_here = any(
-                title in branch.blocks and failure_report.identity_without_kind(title) not in base_tests
-                for title in differing
-            )
+            new_here = failure_report.tests_failing_only_on_branch(branch.blocks, base.blocks)
             verdict = close_proof.FAILED if new_here else close_proof.NOT_COMPARABLE
             return verdict, "differs from the base: " + "; ".join(differing)
         if branch.exit_code != base.exit_code:
             codes = f"exits {branch.exit_code} here and {base.exit_code} on the base"
             return close_proof.NOT_COMPARABLE, f"{not_compared}: the rerun {codes}"
+        # A skip leaves no block, so the test would read as passing on both sides.
+        if branch.skipped and any(title not in branch.blocks for title in original):
+            return close_proof.NOT_COMPARABLE, f"{not_compared}: the rerun skipped a test that had failed"
         return close_proof.SETTLED, "; ".join(sorted(original))
 
     def failures_in(self, worktree, command, left_out):
@@ -368,12 +373,13 @@ class CloseRun:
             raise TimeoutError(result)
         if status == full_check_targeted.NO_RESULT_EXIT:
             raise NoResultError(result)
-        if status == 0:
-            return SideRun({}, 0)
         # A message can hold the worktree's own path; both sides must read as the checkout.
         output = log.read_text(errors="replace").replace(str(worktree), str(self.repo))
+        skipped = unittest_skipped_count(output)
+        if status == 0:
+            return SideRun({}, 0, skipped)
         blocks = failure_report.read_unittest(self.repo, output, left_out).blocks
-        return SideRun(blocks, details["exit_code"])
+        return SideRun(blocks, details["exit_code"], skipped)
 
 
 def _edit_warning(changes):
@@ -410,23 +416,8 @@ def _copy_failure(error):
     return str(error)
 
 
-def _fill_worktree(repo, worktree, folders, links):
-    for entry in [*folders, *links]:
-        source = repo / entry
-        target = worktree / entry
-        if target.exists() or target.is_symlink():
-            continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if entry in links or source.name in base_environment.ENVIRONMENT_FOLDERS:
-            target.symlink_to(source.resolve())
-            continue
-        # Links are followed, so a test cannot write into the checkout through a copied one.
-        ignored = shutil.ignore_patterns(base_environment.CACHE_FOLDER)
-        shutil.copytree(source, target, ignore=ignored, ignore_dangling_symlinks=True)
-
-
 @contextlib.contextmanager
-def _comparison_worktrees(repo, base, command, folders):
+def _comparison_worktrees(repo, base, command, ignored):
     """A detached worktree of the final tree, uncommitted work included, and one of the base."""
     folder = script_utils.required_git_path(repo, WORKTREE_FOLDER_GIT_PATH)
     folder.mkdir(parents=True, exist_ok=True)
@@ -441,7 +432,7 @@ def _comparison_worktrees(repo, base, command, folders):
             if added.returncode != 0:
                 raise CloseStopError(f"no comparison worktree was made: {added.stderr.strip()}")
             worktrees.append(worktree)
-            _fill_worktree(repo, worktree, folders, links)
+            base_environment.fill_worktree(repo, worktree, ignored, links)
         yield worktrees
     finally:
         for worktree in worktrees:
