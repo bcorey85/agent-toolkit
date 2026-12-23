@@ -14,7 +14,7 @@
 
 `main_checkout_dir` (`claude/.claude/scripts/lib/script_core.py`) took the parent of the git common dir when it was named `.git`, and otherwise treated the common dir as a bare repo. A submodule's common dir is `<super>/.git/modules/<name>`, so `~/dotfiles/agent-toolkit` came back as bare with its folder set to the modules dir.
 
-`merge_gate.trusted_gate_checkout` compares that folder with its own top and stopped with "is a linked worktree". The git-discipline hook allows only the `~/.claude` copy of the gate, so no lane could land from a submodule install.
+`merge_gate.stop_on_untrusted_gate` compares that folder with its own top and stopped with "is a linked worktree". The git-discipline hook allows only the `~/.claude` copy of the gate, so no lane could land from a submodule install.
 
 ## Decision
 

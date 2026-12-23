@@ -558,9 +558,8 @@ def trusted_files(main):
     return sorted(relative_names)
 
 
-def trusted_gate_checkout():
-    """The checkout this script runs from, after the checks that it is a main checkout whose gate files are the
-    committed ones."""
+def stop_on_untrusted_gate():
+    """Stop unless this script runs from a main checkout whose gate files are the committed ones."""
     gate_top = script_repo_top()
     checkout = script_utils.main_checkout_dir(gate_top)
     if checkout is None:
@@ -579,7 +578,6 @@ def trusted_gate_checkout():
             "files the gate trusts are untracked at HEAD or changed in "
             f"{gate_top}: {', '.join(untrusted)}; commit or restore them there"
         )
-    return gate_top
 
 
 def lane_top_and_main(lane):
@@ -746,7 +744,7 @@ def land_with_checks(lane, args):
     main = None
     try:
         stop_if_paused()
-        trusted_gate_checkout()
+        stop_on_untrusted_gate()
         lane, main = lane_top_and_main(lane)
         land_lane.stop_on_dirty_lane(lane)
         record_merge = partial(merge_gate_state.record_merge, base=args.base, main=main)

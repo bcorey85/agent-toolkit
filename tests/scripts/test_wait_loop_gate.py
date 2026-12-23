@@ -329,6 +329,7 @@ class WaitLoopGateTest(unittest.TestCase):
                     }
                 ],
             },
+            "toolUseResult": {"backgroundTaskId": "b1abc2def"},
         }
         notice = "<task-notification>\n<task-id>b1abc2def</task-id>\n<status>completed</status>\n</task-notification>"
         exited = {"type": "attachment", "attachment": {"type": "queued_command", "prompt": notice}}
