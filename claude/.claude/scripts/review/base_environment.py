@@ -1,5 +1,6 @@
 """Whether a run of a test command on the base commit would use the branch's own code or packages. A base failure
-excuses nothing then. Also the ignored folders and untracked links a second worktree of the checkout needs."""
+excuses nothing then. Also the ignored folders, untracked links and installed packages a second worktree of the
+checkout needs."""
 
 import json
 import os
@@ -18,7 +19,11 @@ import script_utils
 import source_paths
 
 # Linked into a comparison worktree, never copied.
-ENVIRONMENT_FOLDERS = frozenset({".venv", "venv", "node_modules"})
+PACKAGES_FOLDER = "node_modules"
+ENVIRONMENT_FOLDERS = frozenset({".venv", "venv", PACKAGES_FOLDER})
+# Folders of `node_modules` whose entries are linked one by one, besides the `@scope` folders.
+PROGRAMS_FOLDER = ".bin"
+PNPM_STORE = ".pnpm"
 CACHE_FOLDER = "__pycache__"
 TEST_CONFIG_NAMES = frozenset({"pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml", "conftest.py"})
 RUNNER_CONFIG_PREFIXES = ("vitest.config.", "vite.config.", "jest.config.")
@@ -79,6 +84,41 @@ def named_links(repo, command):
     words = [word for step in check_scope.step_words_after_wrappers(command) for word in step]
     links = [entry for entry in _listed_paths(repo) if (repo / entry).is_symlink()]
     return [link for link in links if any(word == link or word.startswith(f"{link}/") for word in words)]
+
+
+def link_packages(repo, worktree):
+    """Give `worktree` each `node_modules` of the checkout as a real folder of links, so that a workspace package
+    resolves to the worktree's own copy of it. No build output is copied."""
+    repo = pathlib.Path(repo).resolve()
+    untracked_links = [entry for entry in _listed_paths(repo) if (repo / entry).is_symlink()]
+    for entry in sorted({*ignored_folders(repo), *untracked_links}):
+        source = repo / entry
+        target = worktree / entry
+        if source.name != PACKAGES_FOLDER or not source.is_dir() or not target.parent.is_dir():
+            continue
+
+        target.mkdir(exist_ok=True)
+        for package in source.iterdir():
+            if package.name == PROGRAMS_FOLDER or package.name.startswith("@"):
+                folder = target / package.name
+                folder.mkdir(exist_ok=True)
+                for child in package.iterdir():
+                    _link_package(repo, worktree, child, folder / child.name)
+            elif package.name == PNPM_STORE or not package.name.startswith("."):
+                _link_package(repo, worktree, package, target / package.name)
+
+
+def _link_package(repo, worktree, package, link):
+    if link.exists() or link.is_symlink():
+        return
+
+    resolved = package.resolve()
+    if resolved.is_relative_to(repo):
+        relative = resolved.relative_to(repo)
+        # The repo's own code, such as a workspace package: the worktree's copy, even when it lacks one.
+        if PACKAGES_FOLDER not in relative.parts:
+            package = worktree / relative
+    link.symlink_to(package)
 
 
 def _listed_paths(repo, *arguments):

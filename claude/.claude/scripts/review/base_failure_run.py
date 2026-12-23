@@ -267,6 +267,7 @@ def _not_run(problem):
 
 def _run_in_worktree(repo, worktree, command, env, timeout, base, run_fn):
     dirs = env_dirs(repo, command)
+    base_environment.link_packages(repo, worktree)
     link_env_dirs(repo, worktree, dirs)
     log_file = worktree.parent / f"{worktree.name}.log"
     report_file = worktree.parent / f"{worktree.name}.xml"

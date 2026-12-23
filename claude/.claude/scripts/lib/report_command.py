@@ -9,12 +9,21 @@ from typing import NamedTuple
 import bash_ast
 import check_scope
 import coder_gate_commands
+import package_scripts
 from check_runners import step_runs_unittest_format
 
 UNITTEST = "unittest"
 PYTEST = "pytest"
+VITEST = "vitest"
+JEST = "jest"
 PYTEST_REPORT_FLAGS = "-vvvv --tb=short"
+JS_REPORT_FLAGS = {
+    VITEST: ("--reporter=default", "--reporter=junit", "--outputFile.junit={report_file}"),
+    JEST: ("--json", "--outputFile={report_file}"),
+}
 JOINING_OPERATORS = frozenset({"", "&&"})
+MAX_SCRIPT_DEPTH = 5
+NOT_JOINED = "its steps do not join with `&&` alone"
 
 
 class ReportCommand(NamedTuple):
@@ -25,6 +34,19 @@ class ReportCommand(NamedTuple):
     runner: str
     folder: str
     problem: str
+
+
+class _Step(NamedTuple):
+    """A step that runs no further package script. `separators` counts the npm steps on the way down to it that need a
+    `--` before an added flag reaches it."""
+
+    words: list
+    folder: pathlib.Path
+    separators: int
+
+
+class _NotComparableError(Exception):
+    pass
 
 
 def report_command(repo, command, env, report_file):
@@ -40,17 +62,13 @@ def report_command(repo, command, env, report_file):
     if not tests:
         return None
 
-    joins_otherwise = any(
-        statement.operator not in JOINING_OPERATORS or statement.background or statement.negated or statement.compound
-        for statement in parsed.statements
-    )
-    if joins_otherwise:
-        return _refused(command, env, "its steps do not join with `&&` alone")
+    if _joins_otherwise(parsed):
+        return _refused(command, env, NOT_JOINED)
     if len(tests) > 1:
         return _refused(command, env, "it holds more than one test step")
     if steps[-1] != tests[0]:
         later = shlex.join(steps[steps.index(tests[0]) + 1])
-        return _refused(command, env, f"the step `{later}` follows the tests, and its result is not compared")
+        return _refused(command, env, _follows_tests(later))
 
     root = pathlib.Path(repo).resolve()
     directory = coder_gate_commands.command_directory(command, str(root))
@@ -61,8 +79,110 @@ def report_command(repo, command, env, report_file):
         report_flag = shlex.quote(f"--junitxml={report_file}")
         addopts = f"{env.get('PYTEST_ADDOPTS', '')} {PYTEST_REPORT_FLAGS} {report_flag}".strip()
         return ReportCommand(command, {**env, "PYTEST_ADDOPTS": addopts}, PYTEST, folder, "")
-    return _refused(command, env, "only unittest, Django and pytest runs can be compared")
+    try:
+        return _js_report_command(root, command, env, report_file)
+    except _NotComparableError as refusal:
+        return _refused(command, env, str(refusal))
 
 
 def _refused(command, env, problem):
     return ReportCommand(command, env, "", "", problem)
+
+
+def _joins_otherwise(parsed):
+    return any(
+        statement.operator not in JOINING_OPERATORS or statement.background or statement.negated or statement.compound
+        for statement in parsed.statements
+    )
+
+
+def _follows_tests(later):
+    return f"the step `{later}` follows the tests, and its result is not compared"
+
+
+def _js_report_command(root, command, env, report_file):
+    """The ReportCommand of a command that ends in vitest or jest, directly or through package scripts.
+    _NotComparableError says why it is not one."""
+    steps = _command_steps(command, root, separators=0, depth=0)
+    test_positions = [index for index, step in enumerate(steps) if _is_test_step(step)]
+    if len(test_positions) > 1:
+        raise _NotComparableError("it holds more than one test step")
+    if test_positions and test_positions[0] != len(steps) - 1:
+        later = shlex.join(steps[test_positions[0] + 1].words)
+        raise _NotComparableError(_follows_tests(later))
+
+    last = steps[-1]
+    runner = _program(last.words)
+    if runner not in JS_REPORT_FLAGS:
+        raise _NotComparableError(
+            f"only unittest, Django, pytest, vitest and jest runs can be compared, not `{runner}`"
+        )
+
+    flags = [flag.format(report_file=report_file) for flag in JS_REPORT_FLAGS[runner]]
+    with_flags = " ".join([command, *["--"] * last.separators, shlex.join(flags)])
+    folder = os.path.relpath(last.folder, root)
+    return ReportCommand(with_flags, env, runner, folder, "")
+
+
+def _program(words):
+    runner_words = check_scope.launched_runner(words)
+    return os.path.basename(runner_words[0]) if runner_words else ""
+
+
+def _is_test_step(step):
+    return _program(step.words) in JS_REPORT_FLAGS or bool(check_scope.test_steps(shlex.join(step.words)))
+
+
+def _command_steps(command, current_folder, separators, depth):
+    """The steps that `command`, started in `current_folder`, runs in order, each package script replaced by its own
+    `pre`, body and `post` steps."""
+    parsed = bash_ast.read_command(command)
+    if not parsed.readable:
+        raise _NotComparableError(f"`{command}` cannot be read")
+    if _joins_otherwise(parsed):
+        raise _NotComparableError(NOT_JOINED)
+
+    words_by_step = check_scope.step_words_after_wrappers(command)
+    if not words_by_step:
+        return []
+    directory = coder_gate_commands.command_directory(command, str(current_folder))
+    # command_directory has applied a folder flag of the first step, and that flag moves no later step.
+    first_flag_folder, _ = check_scope.package_command_folder(words_by_step[0])
+    base_folder = current_folder if first_flag_folder else pathlib.Path(directory)
+
+    steps = []
+    for words in words_by_step:
+        flag_folder, bare_words = check_scope.package_command_folder(words)
+        folder = base_folder / flag_folder if flag_folder else base_folder
+        steps.extend(_followed_steps(bare_words, folder, separators, depth))
+    return steps
+
+
+def _followed_steps(words, folder, separators, depth):
+    """The steps one command's words run: themselves, or those of the package script they name."""
+    found = package_scripts.command_call(words)
+    if found.selected:
+        raise _NotComparableError(f"`{shlex.join(words)}` picks a workspace")
+    call = found.call
+    if call is None:
+        return [_Step(words, folder, separators)]
+
+    if depth == MAX_SCRIPT_DEPTH:
+        raise _NotComparableError(f"its package scripts nest more than {MAX_SCRIPT_DEPTH} deep")
+    try:
+        script = package_scripts.read_script(folder / (call.folder or "."), call)
+    except (OSError, ValueError) as error:
+        raise _NotComparableError(f"the script `{call.name}` cannot be read: {error}") from error
+    if script is None:
+        # `yarn run vitest` with no script of that name runs the program.
+        if check_scope.package_exec_runner(words) is not None:
+            return [_Step(words, folder, separators)]
+        raise _NotComparableError(f"there is no script `{call.name}` to read")
+
+    # npm keeps an added flag for itself unless a `--` precedes it; the other package managers pass it on.
+    if os.path.basename(words[0]) == "npm" and "--" not in words:
+        separators += 1
+    steps = []
+    for script_command in script.commands:
+        steps.extend(_command_steps(script_command, script.folder, separators, depth + 1))
+    return steps

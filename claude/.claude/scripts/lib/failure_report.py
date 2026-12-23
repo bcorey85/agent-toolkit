@@ -2,6 +2,7 @@
 unittest and Django's text report, or from the report file another runner writes."""
 
 import hashlib
+import json
 import pathlib
 import re
 import sys
@@ -33,22 +34,50 @@ UNREADABLE_UNITTEST = "the output does not name each failed test with its traceb
 NO_REPORT = "the runner wrote no report, so its failures cannot be compared"
 NO_NAMED_FAILURE = "the report names no failed test"
 # What the output says when a run failed for something its report does not name.
-TEXT_REFUSALS = (
-    (re.compile(r"^!{5,}", re.MULTILINE), "pytest stopped before running every test"),
-    (
-        re.compile(
-            r"Required test coverage of .* not reached|Coverage failure:"
-            r"|Coverage for .* does not meet .* threshold|Coverage data for .* was not found"
-        ),
-        "a coverage threshold failed",
+COVERAGE_REFUSAL = (
+    re.compile(
+        r"Required test coverage of .* not reached|Coverage failure:"
+        r"|Coverage for .* does not meet .* threshold|Coverage data for .* was not found"
     ),
+    "a coverage threshold failed",
 )
+TEXT_REFUSALS = {
+    "pytest": (
+        (re.compile(r"^!{5,}", re.MULTILINE), "pytest stopped before running every test"),
+        COVERAGE_REFUSAL,
+    ),
+    "vitest": (
+        COVERAGE_REFUSAL,
+        (
+            re.compile(r"^\s*⎯+ +(?:Unhandled Errors|Async Leaks)\b|^ +Errors +\d+ errors?\b", re.MULTILINE),
+            "vitest reported an error outside its tests",
+        ),
+    ),
+    "jest": (
+        COVERAGE_REFUSAL,
+        (re.compile(r"^\s*Cause:\s*$", re.MULTILINE), "an error has a cause that jest's report leaves out"),
+    ),
+}
+SUMMARY_LINES = {
+    "vitest": re.compile(r"^ *Tests  +(\S.*?)\s*$", re.MULTILINE),
+    "jest": re.compile(r"^Tests: +(\S.*?)\s*$", re.MULTILINE),
+}
+# `<states> (<total>)`.
+VITEST_TOTALLED_STATES = re.compile(r"(.+) \((\d+)\)")
+STOPPED_VITEST = "vitest stopped before running every test"
 JUNIT_KEY_SUFFIXES = {"failure": "", "error": " (error)"}
 PACKAGE_FOLDERS = frozenset({"node_modules", ".venv", "venv", "site-packages"})
 # `path:line: in function`, or `path:line` alone. A line that starts with `E` or `>` quotes the failure.
 PYTEST_FRAME = re.compile(r"(?!E\s|>)(?P<path>\S[^:]*):(?P<line>\d+)(?:: in (?P<function>.+))?")
 SOURCE_INDENT = "    "
 CARET_LINE = re.compile(r"[\s~]*\^[\s^~]*")
+# An arrow (U+276F), then `<function> <path>:<line>:<column>`, or without the function.
+VITEST_FRAME = re.compile(r" \u276f (?:(?P<function>.+?) )?(?P<path>\S+):(?P<line>\d+):\d+")
+# `at <function> (<path>:<line>:<column>)`, `at <path>:<line>:<column>`, or a frame with no file.
+JEST_FRAME = re.compile(
+    r"\s+at (?:(?:(?P<function>.+?) \()?(?P<path>.+?):(?P<line>\d+):\d+\)?|.*\((?:<anonymous>|native)\))"
+)
+JS_FRAMES = {"vitest": VITEST_FRAME, "jest": JEST_FRAME}
 
 
 class FailureReport(NamedTuple):
@@ -58,8 +87,18 @@ class FailureReport(NamedTuple):
     problem: str
 
 
+class ReportedFailures(NamedTuple):
+    """`texts` is {test: the texts of its failures}; `problem` says why the report cannot be compared, else it is
+    empty."""
+
+    texts: dict
+    problem: str
+
+
 class Frame(NamedTuple):
-    file: pathlib.Path
+    """`file` is None for a JavaScript frame that names no existing file."""
+
+    file: pathlib.Path | None
     line: int
     function: str
 
@@ -81,22 +120,24 @@ def read_unittest(root, output, left_out_dirs=()):
 
 
 def read_report(root, folder, runner, report_file, output):
-    """The report of a run that wrote `report_file`, keyed `<classname>::<name>`. `folder` is where the runner started,
-    relative to `root`."""
+    """The report of a pytest, vitest or jest run that wrote `report_file`, keyed `<classname>::<name>`, for jest
+    `<file>::<describe titles>::<title>`. `folder` is where the runner started, relative to `root`."""
     plain = strip_ansi(output)
-    for pattern, reason in TEXT_REFUSALS:
-        if pattern.search(plain):
-            return FailureReport(None, reason)
-
-    try:
-        failures = _junit_failures(report_file)
-    except (OSError, ElementTree.ParseError) as error:
-        print(f"failure report: cannot read {report_file}: {error}", file=sys.stderr)
-        return FailureReport(None, NO_REPORT)
-    if not failures:
-        return FailureReport(None, NO_NAMED_FAILURE)
+    refusal = _output_refusal(runner, plain)
+    if refusal:
+        return FailureReport(None, refusal)
 
     resolved_root = pathlib.Path(root).resolve()
+    try:
+        found = _reported_failures(runner, report_file, resolved_root)
+    # A KeyError, TypeError or AttributeError is a jest report of another shape.
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, ElementTree.ParseError) as error:
+        print(f"failure report: cannot read {report_file}: {error!r}", file=sys.stderr)
+        return FailureReport(None, NO_REPORT)
+    if found.problem:
+        return FailureReport(None, found.problem)
+    failures = found.texts
+
     start = resolved_root / folder
     # Longest first, so one spelling of the root is not replaced inside the other.
     root_texts = sorted({str(root), str(resolved_root)}, key=len, reverse=True)
@@ -105,7 +146,7 @@ def read_report(root, folder, runner, report_file, output):
         compared = []
         for text in texts:
             try:
-                comparable = _comparable_text(text, resolved_root, start)
+                comparable = _comparable_text(text, resolved_root, start, runner)
             except OSError as error:
                 return FailureReport(None, f"{test}: a source file it names cannot be read: {error}")
             if comparable is None:
@@ -120,12 +161,88 @@ def read_report(root, folder, runner, report_file, output):
     return FailureReport(blocks, "")
 
 
+def _output_refusal(runner, plain):
+    """Why the output shows that the report does not hold every failure of the run, or ""."""
+    for pattern, reason in TEXT_REFUSALS[runner]:
+        if pattern.search(plain):
+            return reason
+    if runner == "vitest" and not _vitest_ran_every_test(plain):
+        return STOPPED_VITEST
+    return ""
+
+
+def _reported_failures(runner, report_file, root):
+    """The ReportedFailures of the file the runner wrote. An unreadable file raises."""
+    if runner == "jest":
+        report = json.loads(pathlib.Path(report_file).read_text(encoding="utf-8"))
+        outside = _jest_outside_tests(report, root)
+        if outside:
+            return ReportedFailures({}, outside)
+        texts = _jest_failures(report, root)
+    else:
+        texts = _junit_failures(report_file)
+    if not texts:
+        return ReportedFailures({}, NO_NAMED_FAILURE)
+    return ReportedFailures(texts, "")
+
+
 def failed_count(runner, output):
     """The failed plus error count of the runner's own summary line, None when it cannot be read."""
-    if runner != "pytest":
-        return None
     plain = strip_ansi(output)
-    return pytest_broken_count(plain)
+    if runner == "pytest":
+        return pytest_broken_count(plain)
+
+    states = _summary_states(runner, plain)
+    if states is None:
+        return None
+    failed = re.search(r"(\d+) failed", states)
+    return int(failed[1]) if failed else 0
+
+
+def _summary_states(runner, plain):
+    """The text of the last `Tests` summary line of vitest or jest, None when there is none."""
+    found = SUMMARY_LINES[runner].findall(plain)
+    return found[-1] if found else None
+
+
+def _vitest_ran_every_test(plain):
+    """Whether the states on the `Tests` line add up to the total: a run that bailed leaves tests out."""
+    states = _summary_states("vitest", plain)
+    totalled = VITEST_TOTALLED_STATES.fullmatch(states or "")
+    if not totalled:
+        return False
+    counted = sum(int(count) for count in re.findall(r"\d+", totalled[1]))
+    return counted == int(totalled[2])
+
+
+def _jest_outside_tests(report, root):
+    """Why a jest report holds a failure that none of its tests names, or ""."""
+    for suite in report["testResults"]:
+        failed_tests = [test for test in suite["assertionResults"] if test["status"] == "failed"]
+        if suite["status"] == "failed" and not failed_tests:
+            return f"{_jest_file(suite, root)} failed outside its tests"
+    if report["numRuntimeErrorTestSuites"] > 0:
+        return "a jest test file failed outside its tests"
+    return ""
+
+
+def _jest_failures(report, root):
+    """{test: the texts of its failures, in report order}."""
+    failures = {}
+    for suite in report["testResults"]:
+        relative = _jest_file(suite, root)
+        for test in suite["assertionResults"]:
+            if test["status"] != "failed":
+                continue
+            key = "::".join([relative, *test["ancestorTitles"], test["title"]])
+            texts = [strip_ansi(message) for message in test["failureMessages"]]
+            failures.setdefault(key, []).extend(texts)
+    return failures
+
+
+def _jest_file(suite, root):
+    file = pathlib.Path(suite["name"]).resolve()
+    return file.relative_to(root).as_posix()
 
 
 def _junit_failures(report_file):
@@ -142,14 +259,15 @@ def _junit_failures(report_file):
     return failures
 
 
-def _comparable_text(text, root, start):
+def _comparable_text(text, root, start, runner):
     """`text` with each frame of a repo file as path, function and source line, and every other frame dropped. None when
     no frame is in the repo."""
+    prints_source = runner == "pytest"
     kept = []
     names_repo_line = False
     in_frame = False
     for line in text.splitlines():
-        frame = _read_frame(line, start)
+        frame = _read_pytest_frame(line, start) if prints_source else _read_js_frame(JS_FRAMES[runner], line, start)
         if frame:
             in_frame = True
             frame_text = _repo_frame_text(frame, root)
@@ -158,19 +276,33 @@ def _comparable_text(text, root, start):
                 names_repo_line = True
             continue
 
-        # The source a frame prints; the source line is read from the file instead.
-        if in_frame and line.startswith(SOURCE_INDENT):
-            continue
-        in_frame = False
-        if not CARET_LINE.fullmatch(line):
-            kept.append(line)
+        if prints_source:
+            # The source a frame prints; the source line is read from the file instead.
+            if in_frame and line.startswith(SOURCE_INDENT):
+                continue
+            in_frame = False
+            if CARET_LINE.fullmatch(line):
+                continue
+        kept.append(line)
 
     if not names_repo_line:
         return None
     return "\n".join(kept)
 
 
-def _read_frame(line, start):
+def _read_js_frame(pattern, line, start):
+    match = pattern.fullmatch(line)
+    if not match:
+        return None
+    if match["path"] is None:
+        return Frame(None, 0, "")
+    file = (start / match["path"]).resolve()
+    if not file.is_file():
+        return Frame(None, 0, "")
+    return Frame(file, int(match["line"]), match["function"] or "")
+
+
+def _read_pytest_frame(line, start):
     match = PYTEST_FRAME.fullmatch(line)
     if not match:
         return None
@@ -183,7 +315,7 @@ def _read_frame(line, start):
 
 def _repo_frame_text(frame, root):
     """None for a frame outside the repo's own files."""
-    if not frame.file.is_relative_to(root):
+    if frame.file is None or not frame.file.is_relative_to(root):
         return None
     relative = frame.file.relative_to(root)
     if not PACKAGE_FOLDERS.isdisjoint(relative.parts):

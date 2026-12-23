@@ -1,5 +1,6 @@
 """When a base failure excuses a failure: the same failed tests, and a base run that uses the base's code."""
 
+import json
 import os
 import subprocess
 import sys
@@ -41,7 +42,65 @@ raise SystemExit(1)
 """
 
 
+# Writes the committed report where the added flags ask for it, with the workspace package's value filled in.
+STAND_IN_NPM = """import os
+import pathlib
+import sys
+
+for word in sys.argv[1:]:
+    if word.startswith(("--outputFile=", "--outputFile.junit=")):
+        report = pathlib.Path("report.txt").read_text().replace("<root>", os.getcwd())
+        if "<value>" in report:
+            value = pathlib.Path("node_modules/@acme/lib/value.txt").read_text().strip()
+            report = report.replace("<value>", value)
+        pathlib.Path(word.partition("=")[2]).write_text(report)
+print(pathlib.Path("summary.txt").read_text())
+raise SystemExit(1)
+"""
+VITEST_REPORT = """<testsuites><testsuite><testcase classname="src/cart.test.js" name="cart &gt; sums the items">
+<failure>AssertionError: expected {{ Object (count) }} to deeply equal {{ Object (count) }}
+
+- Expected
++ Received
+
+  {{
+-   "count": 5,
++   "count": {received},
+  }}
+
+ \u276f src/cart.test.js:1:1</failure>
+</testcase></testsuite></testsuites>
+"""
+VITEST_SUMMARY = "      Tests  1 failed | 1 passed (2)\n"
+JEST_MESSAGE = """Error: expect(received).toBe(expected)
+
+Expected: 5
+Received: {received}
+    at Object.toBe (<root>/src/cart.test.js:1:1)
+    at new Promise (<anonymous>)"""
+JEST_SUMMARY = "Tests:       1 failed, 1 passed, 2 total\n"
+
+
+def jest_report(received):
+    failed_test = {
+        "ancestorTitles": ["cart"],
+        "title": "sums the items",
+        "status": "failed",
+        "failureMessages": [JEST_MESSAGE.format(received=received)],
+    }
+    suite = {"name": "<root>/src/cart.test.js", "status": "failed", "assertionResults": [failed_test]}
+    return json.dumps({"numRuntimeErrorTestSuites": 0, "testResults": [suite]})
+
+
 class CloseRunCase(LivePlanCase):
+    def stand_in(self, name, source):
+        programs = self.home / "bin"
+        programs.mkdir()
+        program = programs / name
+        program.write_text(f"#!{sys.executable}\n{source}")
+        program.chmod(0o755)
+        self.env["PATH"] = f"{programs}{os.pathsep}{self.env['PATH']}"
+
     def git(self, *args):
         subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True)
 
@@ -100,12 +159,7 @@ class PytestReportCloseTest(CloseRunCase):
 
     def setUp(self):
         super().setUp()
-        programs = self.home / "bin"
-        programs.mkdir()
-        stand_in = programs / "pytest"
-        stand_in.write_text(f"#!{sys.executable}\n{STAND_IN_PYTEST}")
-        stand_in.chmod(0o755)
-        self.env["PATH"] = f"{programs}{os.pathsep}{self.env['PATH']}"
+        self.stand_in("pytest", STAND_IN_PYTEST)
         self.commit_live_repo("pytest test_app.py", SUM_TEST)
         (self.repo / "report.xml").write_text(SUM_REPORT.format(line=6, received=3))
         self.commit_close_plan("pytest test_app.py")
@@ -130,6 +184,72 @@ class PytestReportCloseTest(CloseRunCase):
 
         self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
         self.assertIn("fails differently on the base: test_app::test_sums_the_items", completed.stdout)
+
+
+class JsReportCloseTest(CloseRunCase):
+    """A stand-in `npm` on PATH writes the report each side committed."""
+
+    def setUp(self):
+        super().setUp()
+        self.stand_in("npm", STAND_IN_NPM)
+
+    def commit_js_repo(self, script, report, summary):
+        (self.repo / "src").mkdir()
+        (self.repo / "src/cart.test.js").write_text('test("sums the items", () => {});\n')
+        (self.repo / "package.json").write_text(json.dumps({"scripts": {"test": script}}))
+        (self.repo / "report.txt").write_text(report)
+        (self.repo / "summary.txt").write_text(summary)
+        self.commit_live_repo("npm test", SUM_TEST)
+        with (self.repo / ".gitignore").open("a") as ignore:
+            ignore.write("node_modules/\n")
+        self.commit_close_plan("npm test")
+
+    def assert_passes_and_names_the_test(self):
+        completed = self.close_run()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertIn("failed as on the base", completed.stdout)
+        self.assertIn("sums the items", completed.stdout)
+
+    def assert_stays_red_as_different(self):
+        completed = self.close_run()
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        self.assertIn("fails differently on the base: src/cart.test.js::cart", completed.stdout)
+
+    def test_the_same_vitest_failure_passes_and_is_named(self):
+        self.commit_js_repo("vitest run", VITEST_REPORT.format(received=2), VITEST_SUMMARY)
+
+        self.assert_passes_and_names_the_test()
+
+    def test_another_vitest_received_value_in_the_diff_stays_red(self):
+        self.commit_js_repo("vitest run", VITEST_REPORT.format(received=2), VITEST_SUMMARY)
+        (self.repo / "report.txt").write_text(VITEST_REPORT.format(received=3))
+
+        self.assert_stays_red_as_different()
+
+    def test_the_same_jest_failure_passes_and_is_named(self):
+        self.commit_js_repo("jest", jest_report(2), JEST_SUMMARY)
+
+        self.assert_passes_and_names_the_test()
+
+    def test_another_jest_received_value_stays_red(self):
+        self.commit_js_repo("jest", jest_report(2), JEST_SUMMARY)
+        (self.repo / "report.txt").write_text(jest_report(3))
+
+        self.assert_stays_red_as_different()
+
+    def test_a_failure_from_a_changed_workspace_package_stays_red(self):
+        package = self.repo / "packages/lib"
+        package.mkdir(parents=True)
+        (package / "value.txt").write_text("2\n")
+        self.commit_js_repo("vitest run", VITEST_REPORT.format(received="<value>"), VITEST_SUMMARY)
+        scope = self.repo / "node_modules/@acme"
+        scope.mkdir(parents=True)
+        (scope / "lib").symlink_to("../../packages/lib")
+        (package / "value.txt").write_text("3\n")
+
+        self.assert_stays_red_as_different()
 
 
 if __name__ == "__main__":
