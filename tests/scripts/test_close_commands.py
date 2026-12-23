@@ -266,6 +266,14 @@ class CloseCommandsTest(unittest.TestCase):
         self.assertNotIn("test stock", runs.read_text())
         self.assertIn(f"fix `{shared}`", red.stdout)
 
+        # With the base on the same commit, the same failure is the base's.
+        self.git("branch", "-f", "main", "HEAD")
+        excused = self.close_run()
+
+        self.assertEqual(excused.returncode, 0, excused.stdout + excused.stderr)
+        covered = f"covered: `{narrow}` (green in `{shared}`, settled by rerun: FAIL: test_code"
+        self.assertIn(covered, excused.stdout)
+
     def test_overlapping_commands_run_once_and_an_answer_for_that_run_counts_for_each(self):
         runs, files = self.django_project("order", "stock", "audit")
         for package in ("order", "stock", "audit"):

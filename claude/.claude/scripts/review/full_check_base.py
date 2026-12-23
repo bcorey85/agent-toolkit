@@ -123,6 +123,8 @@ def print_result(result, details, left_out, tree=None, command=None, *, label="f
     print(f"{label}: {result}")
     if details.get("base_failure"):
         print(f"pre-existing failure: {details['base_failure']['commit']}")
+    for test_name in details.get("base_failure_tests", []):
+        print(f"  {test_name}")
     if tree:
         print(f"tree: {tree}")
     print(f"command: {command or 'none'}")
