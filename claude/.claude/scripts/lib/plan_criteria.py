@@ -516,14 +516,6 @@ def _select_criteria(ticket, ticket_name, entries, criteria_name, manual):
     raise _missing_criteria_heading(ticket_name)
 
 
-def labelled_ticket_criteria(ticket_text, ticket_name="ticket", criteria_entries=None):
-    """The ticket's criteria, labelled `Ticket #n`. A ticket with no Acceptance, Requirements or Done when heading
-    (criteria under topical headings) takes `criteria_entries` instead (the non-manual entries parsed from
-    acceptance-criteria.md), each labelled by its id; with no entries it raises the missing-heading error."""
-    ticket = ticket_entries(ticket_text, ticket_name)
-    return _select_criteria(ticket, ticket_name, criteria_entries, None, ())
-
-
 def read_utf8(path):
     """The text of the file. A file that is not UTF-8 raises a PlanFormatError whose message starts with its full
     path; an OSError propagates naming its file."""

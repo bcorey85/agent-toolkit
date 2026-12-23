@@ -728,9 +728,8 @@ class RealPlansTest(unittest.TestCase):
                 if criteria_path.is_file():
                     text = criteria_path.read_text()
                     entries, manual = plan_format.parse_criteria_file(text, str(criteria_path))
-                found = plan_format.labelled_ticket_criteria(
-                    self.ticket_path(task_dir).read_text(), str(task_dir), entries
-                )
+                plan_folder = plan_format.PlanFolder.for_run(self.ticket_path(task_dir), None)
+                found = plan_folder.labelled_criteria()
                 self.assertGreaterEqual(len(found), 1)
                 if criteria_path.is_file():
                     parsed = len(entries) + len(manual)
@@ -756,8 +755,10 @@ class RealPlansTest(unittest.TestCase):
             self.skipTest("no single-file plans on this machine")
         for plan_path in plans:
             with self.subTest(plan=plan_path):
+                plan_file = pathlib.Path(plan_path)
+                plan_folder = plan_format.PlanFolder.for_run(plan_file, plan_file, with_criteria=False)
                 with self.assertRaises(plan_format.PlanFormatError) as caught:
-                    plan_format.labelled_ticket_criteria(pathlib.Path(plan_path).read_text(), plan_path)
+                    plan_folder.labelled_criteria()
                 self.assertIn("Acceptance Stubs", str(caught.exception))
                 self.assertIn(f"{plan_path}:", str(caught.exception))
 
