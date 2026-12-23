@@ -589,8 +589,11 @@ def _same_phase(binding, phase_args):
     if not phase_args:
         return not binding
     plan, phase = phase_args
-    resolved_plan = str(pathlib.Path(plan).resolve())
-    return binding.get("plan") == resolved_plan and binding.get("phase") == phase
+    bound_plan = binding.get("plan")
+    if not bound_plan or binding.get("phase") != phase:
+        return False
+    canonical_bound = _canonical_plan_path(bound_plan)
+    return canonical_bound == _canonical_plan_path(plan)
 
 
 def _write_phase_binding(run_folder, phase_args, base, *, run_id=None, preserve_matching=False):
@@ -609,8 +612,8 @@ def _write_phase_binding(run_folder, phase_args, base, *, run_id=None, preserve_
             return
     phase_file.unlink(missing_ok=True)
     plan, phase = phase_args
-    resolved_plan = str(pathlib.Path(plan).resolve())
-    binding = {"plan": resolved_plan, "phase": phase, "base": base}
+    canonical_plan = _canonical_plan_path(plan)
+    binding = {"plan": canonical_plan, "phase": phase, "base": base}
     if run_id is not None:
         binding["run_id"] = run_id
     script_utils.write_json_atomically(phase_file, binding)
