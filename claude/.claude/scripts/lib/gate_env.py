@@ -143,11 +143,14 @@ def _without_guard_folder(env):
 
 def names_differing_from_hand_back(recorded_hashes, env):
     """The sorted names on which the `env_hashes` of a hand-back gate run and the environment of a targeted check
-    differ, leaving out what only the harness changes between the two."""
+    differ, leaving out what only the harness changes between the two: its guard folder on PATH, and a terminal size
+    name that the gate had and the check does not."""
     comparable = _without_guard_folder(env)
     current_hashes = env_hashes(comparable)
     differs = differing_env_names(recorded_hashes, current_hashes)
-    return [name for name in differs if name not in TERMINAL_SIZE_NAMES]
+    gate_only_names = set(recorded_hashes) - set(current_hashes)
+    ignored = TERMINAL_SIZE_NAMES & gate_only_names
+    return [name for name in differs if name not in ignored]
 
 
 def uses_harness_difference(command):

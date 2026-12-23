@@ -166,7 +166,7 @@ def find_reusable_run(state):
     other = _recorded_run(state.repo, same_place[-1])
     if other is None:
         return nothing
-    differs = _differing_names(other.row, state.env)
+    differs = gate_env.differing_env_names(other.row["env"], gate_env.env_hashes(state.env))
     return Lookup(None, differs)
 
 
@@ -178,14 +178,6 @@ def _had_same_environment(row, state, digest):
     if gate_env.uses_harness_difference(state.command):
         return False
     return not gate_env.names_differing_from_hand_back(row["env"], state.env)
-
-
-def _differing_names(row, env):
-    if row["source"] == HAND_BACK_GATE:
-        return gate_env.names_differing_from_hand_back(row["env"], env)
-
-    current_hashes = gate_env.env_hashes(env)
-    return gate_env.differing_env_names(row["env"], current_hashes)
 
 
 def _reads_beyond_the_key(state):
