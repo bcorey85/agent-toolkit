@@ -39,7 +39,7 @@ class OpenChildGateTest(unittest.TestCase):
         self.transcript = os.path.join(tmp.name, "agent.jsonl")
         self.env = {**os.environ, "HANDBACK_STORE_DIR": os.path.join(tmp.name, "store")}
 
-    def hand_back(self, records, agent_type="goal-blind-researcher", **extra):
+    def hand_back(self, records, agent_type="code-fork", **extra):
         with open(self.transcript, "w", encoding="utf-8") as fh:
             for record in records:
                 fh.write(json.dumps(record) + "\n")
@@ -49,7 +49,7 @@ class OpenChildGateTest(unittest.TestCase):
             "agent_type": agent_type,
             "agent_transcript_path": self.transcript,
             "session_id": "s1",
-            "agent_id": "researcher-1",
+            "agent_id": "fork-1",
             "tool_input": {"message": "done"},
         }
         hook.update(extra)
@@ -63,25 +63,10 @@ class OpenChildGateTest(unittest.TestCase):
         )
         return proc
 
-    def assert_denied(self, proc):
-        decision = json.loads(proc.stdout)["hookSpecificOutput"]
-        self.assertEqual(decision["permissionDecision"], "deny")
-        self.assertTrue(decision["permissionDecisionReason"].startswith("[open-child-gate] "))
-        self.assertIn("completion notice", decision["permissionDecisionReason"])
-        self.assertIn("Glob", decision["permissionDecisionReason"])
-        self.assertIn("failure", decision["permissionDecisionReason"])
-
-    def test_second_hand_back_from_the_same_agent_passes(self):
-        records = [launch("toolu_r"), launch_result("toolu_r")]
-        self.assert_denied(self.hand_back(records))
-        second = self.hand_back(records)
-        self.assertEqual(second.stdout, "")
-        self.assertEqual(second.stderr, "")
-
     def test_another_agent_is_denied_on_its_own_first_hand_back(self):
         records = [launch("toolu_r"), launch_result("toolu_r")]
-        self.assert_denied(self.hand_back(records))
-        self.assert_denied(self.hand_back(records, agent_id="researcher-2"))
+        self.assert_fork_denied(self.hand_back(records), "a7bf12f9c51bc4875")
+        self.assert_fork_denied(self.hand_back(records, agent_id="fork-2"), "a7bf12f9c51bc4875")
 
     def test_hand_back_after_the_childs_notification_passes(self):
         proc = self.hand_back([launch("toolu_r"), launch_result("toolu_r"), notification("toolu_r")])
@@ -98,22 +83,15 @@ class OpenChildGateTest(unittest.TestCase):
         self.assertEqual(proc.stdout, "")
         self.assertEqual(proc.stderr, "")
 
-    def test_hand_back_with_no_child_passes(self):
-        proc = self.hand_back([])
-        self.assertEqual(proc.stdout, "")
-        self.assertEqual(proc.stderr, "")
-
     def test_other_agent_type_with_open_child_passes(self):
         proc = self.hand_back([launch("toolu_r"), launch_result("toolu_r")], agent_type="coder")
         self.assertEqual(proc.stdout, "")
         self.assertEqual(proc.stderr, "")
 
-    def fork_hand_back(self, records):
-        return self.hand_back(records, agent_type="code-fork", agent_id="fork-1")
-
     def assert_fork_denied(self, proc, child):
         decision = json.loads(proc.stdout)["hookSpecificOutput"]
         self.assertEqual(decision["permissionDecision"], "deny")
+        self.assertTrue(decision["permissionDecisionReason"].startswith("[open-child-gate] "))
         self.assertIn("code_wait.py agent", decision["permissionDecisionReason"])
         self.assertIn("600000", decision["permissionDecisionReason"])
         self.assertIn(child, decision["permissionDecisionReason"])
@@ -132,21 +110,21 @@ class OpenChildGateTest(unittest.TestCase):
         self.write_child("a7bf12f9c51bc4875", meta={"agentType": "coder"})
         records = [launch("toolu_c", subagent_type="coder"), launch_result("toolu_c")]
 
-        self.assert_fork_denied(self.fork_hand_back(records), "a7bf12f9c51bc4875")
+        self.assert_fork_denied(self.hand_back(records), "a7bf12f9c51bc4875")
 
     def test_code_fork_hand_back_passes_once_the_coder_finished(self):
         self.write_child("a7bf12f9c51bc4875", meta={"agentType": "coder", "finished": True})
         records = [launch("toolu_c", subagent_type="coder"), launch_result("toolu_c")]
 
-        proc = self.fork_hand_back(records)
+        proc = self.hand_back(records)
 
         self.assertEqual(proc.stdout, "")
         self.assertEqual(proc.stderr, "")
 
     def test_code_fork_is_denied_once_per_child(self):
         records = [launch("toolu_c", subagent_type="coder"), launch_result("toolu_c")]
-        self.assert_fork_denied(self.fork_hand_back(records), "a7bf12f9c51bc4875")
-        self.assertEqual(self.fork_hand_back(records).stdout, "")
+        self.assert_fork_denied(self.hand_back(records), "a7bf12f9c51bc4875")
+        self.assertEqual(self.hand_back(records).stdout, "")
 
         second_result = {
             "type": "user",
@@ -165,7 +143,7 @@ class OpenChildGateTest(unittest.TestCase):
         }
         records += [launch("toolu_d", subagent_type="coder"), second_result]
 
-        self.assert_fork_denied(self.fork_hand_back(records), "a0000000000000002")
+        self.assert_fork_denied(self.hand_back(records), "a0000000000000002")
 
     def skill_records(self, forked=True):
         call = {"type": "tool_use", "id": "toolu_s", "name": "Skill", "input": {"skill": "review"}}
@@ -189,12 +167,12 @@ class OpenChildGateTest(unittest.TestCase):
     def test_code_fork_hand_back_while_its_skill_fork_runs_is_denied(self):
         self.write_child("a5c0de0000000000f", meta={"agentType": "review"})
 
-        self.assert_fork_denied(self.fork_hand_back(self.skill_records()), "a5c0de0000000000f")
+        self.assert_fork_denied(self.hand_back(self.skill_records()), "a5c0de0000000000f")
 
     def test_code_fork_deny_tells_it_to_write_its_stop_file_again_after_the_wait(self):
         self.write_child("a5c0de0000000000f", meta={"agentType": "review"})
 
-        proc = self.fork_hand_back(self.skill_records())
+        proc = self.hand_back(self.skill_records())
 
         reason = json.loads(proc.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
         self.assertIn("write your stop file again before you hand back", reason)
@@ -203,7 +181,7 @@ class OpenChildGateTest(unittest.TestCase):
     def test_code_fork_hand_back_passes_after_the_skill_forks_notification(self):
         records = [*self.skill_records(), notification("toolu_s")]
 
-        proc = self.fork_hand_back(records)
+        proc = self.hand_back(records)
 
         self.assertEqual(proc.stdout, "")
         self.assertEqual(proc.stderr, "")
@@ -211,7 +189,7 @@ class OpenChildGateTest(unittest.TestCase):
     def assert_skill_fork_passes(self, extra_records):
         self.write_child("a5c0de0000000000f", meta={"agentType": "review"})
 
-        proc = self.fork_hand_back([*self.skill_records(), *extra_records])
+        proc = self.hand_back([*self.skill_records(), *extra_records])
 
         self.assertEqual(proc.stdout, "")
         self.assertEqual(proc.stderr, "")
@@ -230,7 +208,7 @@ class OpenChildGateTest(unittest.TestCase):
         with open(child_log, "w", encoding="utf-8") as fh:
             fh.write(json.dumps({"type": "assistant", "isApiErrorMessage": True}) + "\n")
 
-        proc = self.fork_hand_back(self.skill_records())
+        proc = self.hand_back(self.skill_records())
 
         self.assertEqual(proc.stdout, "")
         self.assertEqual(proc.stderr, "")
@@ -238,19 +216,19 @@ class OpenChildGateTest(unittest.TestCase):
     def test_code_fork_hand_back_passes_when_the_skill_fork_finished(self):
         self.write_child("a5c0de0000000000f", meta={"agentType": "review", "finished": True})
 
-        proc = self.fork_hand_back(self.skill_records())
+        proc = self.hand_back(self.skill_records())
 
         self.assertEqual(proc.stdout, "")
         self.assertEqual(proc.stderr, "")
 
     def test_code_fork_hand_back_passes_after_a_foreground_skill(self):
-        proc = self.fork_hand_back(self.skill_records(forked=False))
+        proc = self.hand_back(self.skill_records(forked=False))
 
         self.assertEqual(proc.stdout, "")
         self.assertEqual(proc.stderr, "")
 
     def test_code_fork_with_no_child_passes(self):
-        proc = self.fork_hand_back([])
+        proc = self.hand_back([])
         self.assertEqual(proc.stdout, "")
         self.assertEqual(proc.stderr, "")
 
@@ -262,7 +240,7 @@ class OpenChildGateTest(unittest.TestCase):
             for record in (launch("toolu_r"), launch_result("toolu_r")):
                 fh.write(json.dumps(record) + "\n")
         hook = {
-            "agent_type": "goal-blind-researcher",
+            "agent_type": "code-fork",
             "agent_id": "abc",
             "session_id": "s1",
             "transcript_path": session + ".jsonl",
@@ -275,7 +253,7 @@ class OpenChildGateTest(unittest.TestCase):
             check=True,
             env=self.env,
         )
-        self.assert_denied(proc)
+        self.assert_fork_denied(proc, "a7bf12f9c51bc4875")
 
     def test_unreadable_transcript_passes_and_says_why(self):
         proc = self.hand_back([], agent_transcript_path=self.transcript + ".missing")

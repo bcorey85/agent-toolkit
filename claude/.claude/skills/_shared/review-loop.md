@@ -182,6 +182,11 @@ python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <fix|as
 
 ## Step 4: sort the findings
 
+First check what each report, a PASS included, says it read. When it lists a file of the round, or that file's diff, as
+read in part, it is not a review yet: send that reviewer the file names once, to read the rest and return the full
+report. When the second report still lists one, STOP without credit and name the files. A file outside the round, or one
+the reviewer leaves to another seat's duty, does not count.
+
 Before sorting, check each reviewer report with findings separately (one call per dispatch). Run exactly
 `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <severity> <rule_id> <class>`
 with `--finding` repeated for every finding; never run its `--help`. Map Fix, Ask and Nit (or the reviewer's

@@ -159,18 +159,6 @@ def review_state_since(run_folder, since):
     return False
 
 
-def is_ordinary_phase(plan, phase):
-    """Whether the plan lists phase `phase` once and it is no closing phase. A plan that cannot be read gives False."""
-    try:
-        plan_lines = pathlib.Path(plan).read_text().splitlines()
-    except (OSError, UnicodeDecodeError) as error:
-        print(f"[fork-write-scope] the phase check does not count, plan {plan} not read: {error}", file=sys.stderr)
-        return False
-    entries = plan_format.parse_plan_with_closing_phases(plan_lines)["entries"]
-    closing_skills = [entry["closing"] for entry in entries if entry["number"] == phase]
-    return closing_skills == [None]
-
-
 def phase_check_covers_tree(repo, since):
     """Whether the latest targeted check of the run's ordinary phase, from `since` on, covers the tree as it stands.
     In phase scope that check is the whole review: the loop sends no reviewer."""
@@ -178,7 +166,12 @@ def phase_check_covers_tree(repo, since):
     plan, phase, base = binding.get("plan"), binding.get("phase"), binding.get("base")
     if not plan or not phase or not base:
         return False
-    if not is_ordinary_phase(plan, phase):
+    try:
+        ordinary = plan_format.is_ordinary_phase(plan, phase)
+    except (OSError, UnicodeDecodeError, plan_format.PlanFormatError) as error:
+        print(f"[fork-write-scope] the phase check does not count, plan {plan} not read: {error}", file=sys.stderr)
+        return False
+    if not ordinary:
         return False
     row = full_check_receipt.latest_phase_attempt(repo, plan, phase, base, since)
     if row is None:

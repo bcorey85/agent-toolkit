@@ -45,19 +45,6 @@ import worktree_snapshot
 
 EXIT_FAILED = 4
 CLOSE_LANE = "verify"
-FAILED_ORDER = (
-    "session",
-    "hook",
-    "full_check",
-    "criteria_state",
-    "review_rows",
-    "branch",
-    "size",
-    "commits",
-    "plan",
-    "ticket",
-    "prior_recap",
-)
 LEVEL_SUFFIXES = tuple((level, level.replace("-", "_")) for level in review_row_vocab.LEVELS)
 MODEL_FAMILIES = ("opus", "sonnet", "haiku")
 OTHER_FAMILY = "other"
@@ -92,7 +79,8 @@ class Failure(NamedTuple):
 
 
 def failed_sources(failures):
-    return {source for failure in failures for source in failure.sources}
+    """Each failed source once, in the order the failures were recorded."""
+    return list(dict.fromkeys(source for failure in failures for source in failure.sources))
 
 
 def attempt(label, failures, source, *arguments):
@@ -533,8 +521,7 @@ def build_row(repo, base_ref, plan_folder):
         row["branch"] = branch
         row.update(branch_fields(repo, branch, base, plan_folder, failures))
     if failures:
-        sources = failed_sources(failures)
-        row["failed"] = [name for name in FAILED_ORDER if name in sources]
+        row["failed"] = failed_sources(failures)
     return BuiltRow(row, [failure.message for failure in failures])
 
 

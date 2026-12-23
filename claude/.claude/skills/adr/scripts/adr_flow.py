@@ -105,7 +105,7 @@ def resolve_task_dir(root, argument):
     try:
         resolution = script_utils.run_or_raise(command, CommandError, cwd=root, timeout=30)
     except CommandError as error:
-        raise SystemExit(f"adr-flow: resolve-task-dir.sh exited 127: {error.__cause__}") from error
+        raise SystemExit(f"adr-flow: {error}") from error
     lines = [line for line in resolution.stdout.splitlines() if line.strip()]
     kind = {0: "task-dir", 5: "legacy-plan", 3: "ambiguous", 4: "none"}.get(resolution.returncode)
     if kind is None:

@@ -11,11 +11,12 @@ this check immediately.
 One Write outside a run folder passes: a rewrite of only the `## Comments` section of an existing `00-ticket.md` that
 leaves its criteria and issue sources as they were, which /close-branch makes inside a /code Close pass.
 
-Its stop.md Write is blocked when the run is a /code resume whose source changed with no review loop started
-(code/resume_review_gate.py). A changed tree is blocked once; an unreadable resume record or an unfingerprintable tree
-is blocked on every try until the review loop writes its state file. Once per resume it also blocks a stop.md whose
-`To go on:` line repeats the previous stop's with nothing changed since the resume, until the stop carries a
-`Repeat stop: <step>` line.
+Its stop.md Write is blocked when the run is a /code resume whose source changed and nothing clears the block
+(code/resume_review_gate.py): no review loop started, no review state file (stop_file_names.REVIEW_STATE_FILES) written
+since the resume, and no passing targeted check of the resumed phase that covers the tree. A changed tree is blocked
+once; an unreadable resume record or an unfingerprintable tree is blocked on every try until a review loop starts or
+writes a state file. Once per resume it also blocks a stop.md whose `To go on:` line repeats the previous stop's with
+nothing changed since the resume, until the stop carries a `Repeat stop: <step>` line.
 
 Fail-closed: a crash in the gate's own imports exits 2 and names the gate, for every Write. Any crash while judging a
 code-fork call exits 2 too. hook_input loads only for a code-fork call, and plan_format only for a code-fork Write to
@@ -62,11 +63,12 @@ def in_run_folder(file_path):
 
 
 def resume_review_reason(file_path, content=""):
-    """The block text when file_path is stop.md of the run folder and a /code resume changed source with no review loop
-    started, or whose `content` repeats the previous stop's `To go on:` line with nothing changed and no `Repeat stop:`
-    line, else None. Fail-open with no resume record (the run is not a resume). An unreadable record or a tree that
-    cannot be fingerprinted is fail-closed here: the text names the review to run. Any other crash propagates to main,
-    which fails closed and names the gate."""
+    """The block text when file_path is stop.md of the run folder and a /code resume changed source that neither a
+    review loop (started, or with a state file from stop_file_names.REVIEW_STATE_FILES) nor the resumed phase's passing
+    targeted check covering the tree has cleared, or whose `content` repeats the previous stop's `To go on:` line with
+    nothing changed and no `Repeat stop:` line, else None. Fail-open with no resume record (the run is not a resume).
+    An unreadable record or a tree that cannot be fingerprinted is fail-closed here: the text names the review to run.
+    Any other crash propagates to main, which fails closed and names the gate."""
     import stop_file_names
 
     resolved = pathlib.Path(file_path).expanduser().resolve()
@@ -117,8 +119,7 @@ def ticket_rewrite_problem(file_path, content):
 
 def write_block_reason(payload, hook_input):
     """The block text for a code-fork Write outside a run folder that is no ticket Comments rewrite, or for stop.md
-    of a /code resume whose source changed with no review loop started or that repeats the last stop unchanged,
-    else None."""
+    of a /code resume that resume_review_reason blocks, else None."""
     tool_input = hook_input.tool_input_of(payload) or {}
     file_path = hook_input.edited_file_path(tool_input)
     if file_path and in_run_folder(file_path):
