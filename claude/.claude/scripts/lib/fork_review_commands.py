@@ -32,10 +32,9 @@ from command_words import (
     variable_assignments,
     word_names_command,
 )
-from full_check_receipt import TargetedCallScope, targeted_evidence_in_call
 from launched_command import interpreter_family, is_trusted_script_path, placed_statements, toolkit_dirs
 from stop_file_names import STOP_FILE
-from transcript_time import epoch_of_timestamp
+from transcript_time import epoch_of_timestamp, is_within_call
 
 RUNTIME_VALUE = "\0"
 TARGETED_VALUE_OPTIONS = frozenset({"--base", "--log", "--plan", "--phase", "--timeout", "--ci-gate"})
@@ -99,9 +98,10 @@ def stop_text_written_in_call(stop, started, finished):
     if not isinstance(started, str) or not isinstance(finished, str):
         return None
     try:
-        window = TargetedCallScope(None, None, epoch_of_timestamp(started), epoch_of_timestamp(finished), None, None)
+        call_started = epoch_of_timestamp(started)
+        call_finished = epoch_of_timestamp(finished)
         written = stop.stat().st_mtime
-        if not targeted_evidence_in_call(window, written, written):
+        if not is_within_call(written, written, call_started, call_finished):
             return None
         return stop.read_text(encoding="utf-8")
     except (OSError, ValueError) as error:
