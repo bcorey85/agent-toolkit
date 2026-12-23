@@ -11,7 +11,7 @@ components: ["agent/coder", "agent/review-loop"]
 evidence: ["rule-meter", "user request"]
 watches: []
 test: ""
-asked: "2026-12-23: the user approved the rule on condition that builds with it leave clearly fewer copies"
+asked: "2026-12-23T16:28:53-06:00: the user ruled that the fix-brief sentence ships despite the HOLD of finding 2026-12-23-rawkit-v1-15-0-on-5-6-gets-no-verdict-the-rig on agent/review-loop, which is unrelated, knowing that the sentence is not measured (relayed by the orchestrating session). Earlier that day the user approved the coder rule on condition that builds with it leave clearly fewer copies."
 unmeasured: "The rule meter measured the coder paragraph at 3 builds a side, under the 8-run floor of a structured proof. The review loop's fix-brief sentence was not in that test. No intake number reads second copies."
 ---
 
@@ -39,7 +39,7 @@ user request: the user's condition was clearly fewer copies in builds with the r
 - The look-alike control stayed apart in all 6 builds, and every job worked.
 - Production lines changed rose 29% with the rule.
 
-Limits: one brief, few builds, and no fix pass from the review loop. The fix-brief sentence was not in the test: nothing measured it.
+Limits: one brief, few builds, and no fix pass from the review loop. The fix-brief sentence was not in EX02: nothing measured it.
 
 ## Watch
 
