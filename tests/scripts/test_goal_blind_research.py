@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 import toolkit_paths
 
@@ -26,7 +27,8 @@ prompt = sys.stdin.read()
 state_dir = pathlib.Path(os.environ["FAKE_STATE_DIR"])
 log_path = state_dir / "calls.jsonl"
 with open(log_path, "a", encoding="utf-8") as handle:
-    handle.write(json.dumps({"agent": agent, "prompt": prompt}) + "\\n")
+    herdr_names = sorted(name for name in os.environ if name.startswith("HERDR_"))
+    handle.write(json.dumps({"agent": agent, "prompt": prompt, "herdr_names": herdr_names}) + "\\n")
 
 mode = os.environ.get("FAKE_MODE", "pass")
 task_dir = pathlib.Path(os.getcwd()) / "docs/plans/demo"
@@ -99,6 +101,14 @@ class TestGoalBlindResearch(unittest.TestCase):
         self.assertNotIn("00-ticket.md", calls[2]["prompt"])
         self.assertIn("exclude: !{docs/plans/demo/**,tickets/foo/**}", calls[2]["prompt"])
         self.assertIn("docs/plans/demo/02-research.md", proc.stdout)
+
+    def test_the_headless_claude_gets_no_herdr_variables(self):
+        herdr_names = ["HERDR_ENV", "HERDR_PANE_ID", "HERDR_TAB_ID", "HERDR_WORKSPACE_ID", "HERDR_SOCKET_PATH"]
+        with unittest.mock.patch.dict(os.environ, dict.fromkeys(herdr_names, "from-the-caller-pane")):
+            proc, calls = self._run()
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+        for call in calls:
+            self.assertEqual(call["herdr_names"], [], msg=call["agent"])
 
     def test_bounded_two_cycle_repair_applies_rewrites_and_runs_research(self):
         proc, calls = self._run(mode="always_flag")
