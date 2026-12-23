@@ -82,6 +82,24 @@ class PhaseScopeTest(PhaseStartFixture):
         self.assertIn("sub/package.json (dependency file)", result.stdout)
         self.assertNotIn("sub/other.py", result.stdout)
 
+    def test_extensionless_and_base_relative_names_cover_their_files(self):
+        extensionless = "install/stow"
+        below_base = "claude/scripts/code/tool.py"
+        self.write(extensionless, "#!/bin/sh\n")
+        self.write(below_base, "# a tool\n")
+        git(self.repo, "add", "install", "claude")
+        git(self.repo, "commit", "-q", "-m", "named files")
+
+        named = "- `mine.py`\n- `install/stow`\n- `code/tool.py:1-2`"
+        self.write(PLAN, PLAN_TEXT.replace("- `mine.py`", named))
+        self.write(extensionless, "#!/bin/bash\n")
+        self.write(below_base, "# changed\n")
+        self.write(DATA_FILES[0], '{"changed": true}\n')
+
+        result = self.run_script(PLAN, "1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [DATA_FILES[0]])
+
     def test_more_than_twenty_unnamed_files_refuse_the_phase_and_are_listed(self):
         self.write("mine.py", "# the phase change\n")
         for data_file in DATA_FILES:

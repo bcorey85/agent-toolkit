@@ -22,7 +22,6 @@ AGENT_FILES = (
     "spec-leak-check.md",
     "spec-research.md",
     "spec-criteria.md",
-    "goal-blind-researcher.md",
 )
 SHARED_FILES = ("plan-format.md", "closing-phases.md")
 SHARED_PREFIX = "/skills/_shared/"
