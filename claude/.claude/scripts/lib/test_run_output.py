@@ -157,8 +157,8 @@ def ran_test_ids(output):
 
 def shows_passed_test(output):
     """Whether the output reports a passed test, ava's `N tests passed`, node's `pass N` and Playwright's `N flaky`
-    (passed on a retry) included, which `passed_test_count` does not count."""
-    if passed_test_count(output):
+    (passed on a retry) included, which `passed_test_count` does not count. A skipped unittest test did not pass."""
+    if passed_test_count(output) > unittest_skipped_count(output):
         return True
     return OTHER_PASSED_TESTS.search(strip_ansi(output)) is not None
 

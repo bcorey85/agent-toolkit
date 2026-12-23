@@ -151,8 +151,12 @@ class CloseRunCase(LivePlanCase):
         self.git("commit", "-qm", "close plan")
 
     def close_run(self):
+        self.close_script("triage", "--none")
+        return self.close_script("run", "--base", "HEAD")
+
+    def close_script(self, verb, *options):
         return subprocess.run(
-            [sys.executable, str(CLOSE_SCRIPT), "run", str(self.repo), "--plan", PLAN, "--base", "HEAD"],
+            [sys.executable, str(CLOSE_SCRIPT), verb, str(self.repo), "--plan", PLAN, *options],
             cwd=self.repo,
             env=self.env,
             capture_output=True,

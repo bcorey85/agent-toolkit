@@ -47,10 +47,6 @@ phase notes from disk before dispatch. Include each nonempty block once, with or
 
 ## Step 1: the diff of this round
 
-With the close check on, before the first round of a fresh loop run `python3 ~/.claude/scripts/review/close_commands.py
-triage '<repo>' --plan <plan> --problem 'the review is not finished'` (`--no-plan` without a plan). From then on no full
-suite starts on this branch until the statement of § What is still open replaces it.
-
 For `addendum`, before the first diff, save `git -C '<repo>' rev-parse --verify HEAD` as the addendum HEAD in `<state>`.
 Stop on error without dispatching. Keep the pinned `<base>` and HEAD through both results and resume.
 
@@ -353,7 +349,8 @@ Do this once the loop ends done with no blocker and no open finding, and again a
    when `<criteria>` is set. If a problem is still open, give `--problem '<file:line and what is wrong>'` for each in
    place of `--none`, and carry it to `open`.
 
-The full suite and the long plan commands refuse to start without a current `--none`.
+Step 8 refuses to start without a current `--none`. A plan item whose command the runner refuses to read as proof is
+rewritten in the plan the way its line says, keeping what it checks, then run again from 2.
 
 ## Step 7 (close check with criteria): plan-verifier
 
@@ -403,8 +400,8 @@ a gap still open after it, or one that needs a ruling, is an open item. Go to St
 
 Only after Step 7 leaves no gap open (or, without criteria, after the loop ends done with no blocker and no open
 finding), run `python3
-~/.claude/scripts/review/full_check.py '<repo>' --log '<run folder>/close-check.log' --base <base>`, plus
-`--ci-gate <run>` when the caller names one. Record the result in `<state>`. Run this once, after all fixes and asks
+~/.claude/scripts/review/full_check.py '<repo>' --log '<run folder>/close-check.log' --base <base> --close --plan <plan>`
+(no `--plan` without a plan), plus `--ci-gate <run>` when the caller names one. Record the result in `<state>`. Run this once, after all fixes and asks
 settle. On a `pre-existing failure: <commit>` line, report `failed_check` and go to the credit decision, which
 revalidates the matching failure. On any other nonzero exit or an unverified result, stop with `failed_check`; do not
 retry in a fix round. A resume uses the result on the unchanged tree. Continue to credit after a pass or

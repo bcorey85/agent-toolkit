@@ -521,14 +521,14 @@ class CloseCommandsTest(unittest.TestCase):
 
         self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
         self.assertIn("test_more", ran.stdout)
-        self.assertIn("passed: `python3 -m this`", ran.stdout)
+        self.assertIn("the long tests do not start", ran.stdout)
 
     def test_one_search_listed_twice_is_judged_by_each_item(self):
         self.commit({"app.py": "needle = 1\n"})
         self.start_branch()
         search = "rg needle app.py"
         gone = f"- [ ] **Verified**: the name is gone, no match — `{search}`\n"
-        present = self.plan(search).replace("it passes", "the name is present")
+        present = self.plan(search).replace("**Test-verified**: it passes", "**Verified**: the name is present")
         self.commit({PLAN: present + gone})
 
         ran = self.run_script(SCRIPT, "run", str(self.repo), "--plan", PLAN, "--base", "main", "--quick")
@@ -545,7 +545,8 @@ class CloseCommandsTest(unittest.TestCase):
 
         def full_check():
             log = str(self.tmp / "full.log")
-            return self.run_script(toolkit_paths.REVIEW_DIR / "full_check.py", str(self.repo), "--log", log)
+            script = toolkit_paths.REVIEW_DIR / "full_check.py"
+            return self.run_script(script, str(self.repo), "--log", log, "--close", "--plan", PLAN)
 
         self.triage()
         started = full_check()
@@ -556,6 +557,33 @@ class CloseCommandsTest(unittest.TestCase):
         for refused in (full_check(), run):
             self.assertEqual(refused.returncode, 1, refused.stdout)
             self.assertIn("made on another tree", refused.stdout)
+
+    def test_a_command_waiting_for_its_shared_run_does_not_stop_the_long_run(self):
+        _runs, files = self.django_project("stock")
+        narrow = "python3 manage.py test stock"
+        item = "- [ ] **Test-verified**: it passes — `python3 manage.py test`\n"
+        files["stock/test_one.py"] = PASSING
+        self.commit({**files, "test_top.py": PASSING})
+        self.start_branch()
+        self.commit({PLAN: self.plan(narrow) + item})
+
+        dry = self.run_script(toolkit_paths.TOOLS_DIR / "criteria_dry_run.py", PLAN, "--scoped-only")
+
+        self.assertNotIn("FLAG", dry.stdout, dry.stdout + dry.stderr)
+        ran = self.close_run()
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertIn(f"covered: `{narrow}`", ran.stdout)
+
+    def test_a_run_that_only_skips_its_test_is_no_pass(self):
+        skipped = PASSING.replace("    def test_ok", "    @unittest.skip('later')\n    def test_ok")
+        self.commit({"test_app.py": skipped})
+        self.start_branch()
+        self.commit({PLAN: self.plan("python3 -m unittest test_app")})
+
+        ran = self.close_run()
+
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+        self.assertIn("ran no test", ran.stdout)
 
 
 if __name__ == "__main__":

@@ -245,13 +245,11 @@ def report_result(label, line, command, code_lines, code, output):
     return verdict != "RED" or bool(flags)
 
 
-def report_close_verdict(item, plan_path, repo_dir):
+def report_close_verdict(item, checkout):
     """Print the close run's status of an item in place of running it. Return whether it needs an answer."""
-    owed = close_proof.OwedItem(item.command, item.line)
     try:
-        tree = close_proof.work_tree_id(repo_dir)
-        status = close_proof.item_status(repo_dir, plan_path.resolve(), owed, tree)
-    except (OSError, ValueError, worktree_snapshot.WorkTreeTreeError) as error:
+        status = close_proof.item_status(checkout, item)
+    except (OSError, ValueError) as error:
         status = close_proof.Status(close_proof.MISSING, str(error))
     flags = plan_flags(item.command, item.line, item.code_lines)
 
@@ -282,6 +280,13 @@ def dry_run(plan_path, repo_dir, skipped, timeout, *, scoped_only=False):
         print(error)
         return 1
     deadline = time.monotonic() + timeout
+    checkout = None
+    if scoped_only:
+        try:
+            checkout = close_proof.read_checkout(repo_dir, plan_path.resolve())
+        except (plan_format.PlanFormatError, OSError, ValueError, worktree_snapshot.WorkTreeTreeError) as error:
+            print(f"the close run cannot be checked: {error}")
+            return 1
     for item in items:
         label, line, command, code_lines, closing_skill = item
         item_text = plan_format.automated_item_text(line)
@@ -289,7 +294,7 @@ def dry_run(plan_path, repo_dir, skipped, timeout, *, scoped_only=False):
         owed = scoped_only and command is not None
         owed = owed and (not closing_skill or close_proof.is_owed(command, repo_dir))
         if owed and int(label.split(".")[1]) not in skipped:
-            needs_answer = report_close_verdict(item, plan_path, repo_dir) or needs_answer
+            needs_answer = report_close_verdict(item, checkout) or needs_answer
             continue
         if closing_skill:
             print(f"CHECK {label} CLOSING {closing_skill} {command or item_text[:120]}")

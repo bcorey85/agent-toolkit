@@ -26,6 +26,7 @@ DEFERRED_VERIFICATION = re.compile(
 )
 AGENT_RUN_TAG = "agent-run"
 DEFERRED_TAG_NAMES = {"ci-verified": "CI-verified", "human-only": "human-only", AGENT_RUN_TAG: AGENT_RUN_TAG}
+TEST_VERIFIED = re.compile(r"^- \[[ x]\]\s*\*\*Test-verified:?\*\*", re.IGNORECASE)
 
 
 def automated_verification_rows(lines, name="plan", first_line=1, strict=False, phase=None):
@@ -136,6 +137,11 @@ def deferred_verification_tag(line):
     """ "CI-verified", "human-only" or "agent-run" for an Automated Verification item tagged that way, else None."""
     tag_match = DEFERRED_VERIFICATION.match(line)
     return DEFERRED_TAG_NAMES[tag_match.group("tag").lower()] if tag_match else None
+
+
+def is_test_verified(line):
+    """True for an Automated Verification item tagged `**Test-verified**`."""
+    return bool(TEST_VERIFIED.match(line))
 
 
 def runs_no_command(line):
