@@ -260,8 +260,7 @@ class ForkReader:
     def read_result(self, line_number, record, block):
         call_id = block.get("tool_use_id")
         is_error = bool(block.get("is_error"))
-        tool_result = record.get("toolUseResult")
-        task_id = tool_result.get("backgroundTaskId") if isinstance(tool_result, dict) else None
+        task_id = loop_transcript.background_task_id(record)
         if not is_error and task_id and self.track_background_check(call_id, task_id):
             return
         output = loop_transcript.text_of(block.get("content"))
@@ -302,15 +301,14 @@ class ForkReader:
                 segment.checks.append(dataclasses.replace(end, finished=timestamp, failed=is_error, joined=joined))
 
     def read_background_checks(self, carrier, line_number, record):
-        for task in loop_transcript.NOTIFIED_TASK.finditer(carrier):
-            call_id = self.background_checks.get(task.group(1))
+        for task_id, body in loop_transcript.task_notifications(carrier):
+            call_id = self.background_checks.get(task_id)
             if call_id is None:
                 continue
-            body, closing, _rest = carrier[task.end() :].partition("</task-notification>")
             tool = loop_transcript.NOTIFICATION.search(body)
-            if not closing or (tool and tool.group(1) != call_id):
+            if tool and tool.group(1) != call_id:
                 continue
-            self.background_checks.pop(task.group(1))
+            self.background_checks.pop(task_id)
             _header, _tag, status = body.partition("<status>")
             self.read_end_result(call_id, not status.startswith("completed</status>"), line_number, record)
 

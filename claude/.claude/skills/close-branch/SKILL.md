@@ -51,6 +51,8 @@ The ticket's ACs are always in scope, plan or no plan. Never check them yourself
 
 For a ticket-only run with no task dir: GitHub issues pass directly as `<criteria>` (each as its url or `owner/name#n`, space-separated) with no `00-ticket.md` written into the repo; any other ticket is fetched per `~/.claude/skills/_shared/jira-ticket.md` into `00-ticket.md` in the folder `bash ~/.claude/scripts/tools/resolve-task-dir.sh --branch-home` prints, and that folder is the task dir and the loop's `<criteria>`.
 
+When the repo's CLAUDE.md or the lane brief says `merge_gate.py` lands this branch, run `python3 ~/.claude/scripts/tools/lane_check.py .` here, and again before Step 6 if the branch changed since. A `settled` failure is an ask: never write its `asked` line without a ruling. Any other `FAIL` except `excluded` is a blocking finding for Step 3. One still failing before Step 6 is an open item that stops cleanup. List the `excluded` files in the recap for the orchestrating session to read.
+
 ## Step 2: the structure reviewer
 
 Run `python3 ~/.claude/scripts/lib/close_state.py preflight . --base <base>` using the branch-exit check environment (no plan). Stop before dispatch on refusal.
