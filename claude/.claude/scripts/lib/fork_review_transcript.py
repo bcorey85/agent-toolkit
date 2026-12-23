@@ -36,7 +36,8 @@ from fork_review_commands import (
 )
 from launched_command import script_call_arguments
 
-# The first record of a code-fork is the skill text, which opens with the skill's base directory.
+# A code-fork opens with the skill text, which starts with the skill's base directory. The harness can write
+# queued_command attachment records ahead of it.
 SKILL_BASE = re.compile(rf"\A{re.escape(script_utils.SKILL_BASE_MARKER)} \S*/skills/code\s*\n")
 
 CLOSE_BRANCH_SKILLS = frozenset({"close-branch", "claude:close-branch"})
@@ -89,6 +90,13 @@ def string_content(record):
     if not isinstance(content, str):
         return ""
     return content
+
+
+def is_queued_command(record):
+    attachment = record.get("attachment")
+    if record.get("type") != "attachment" or not isinstance(attachment, dict):
+        return False
+    return attachment.get("type") == "queued_command"
 
 
 def after(lines, line_number):
@@ -321,20 +329,20 @@ class ForkReader:
 
 def read_fork_review(transcript_path):
     """The ForkReview of a code-fork transcript, read in one pass, with whether the code-fork's own calls include a
-    Skill call of /close-branch. A transcript whose first record is not the /code skill
-    text is not a code run and is not read further."""
+    Skill call of /close-branch. A transcript whose first record after any leading queued_command attachments is not
+    the /code skill text is not a code run and is not read further. Nor is one with no such record."""
     reader = ForkReader()
-    seen_first_record = False
+    seen_skill_text = False
     with open(transcript_path, encoding="utf-8", errors="replace") as transcript:
         for line_number, line in enumerate(transcript):
-            if seen_first_record:
+            if seen_skill_text:
                 reader.read_line(line_number, line)
                 continue
 
             record = script_utils.transcript_record(line)
-            if record is None:
+            if record is None or is_queued_command(record):
                 continue
-            seen_first_record = True
             if not SKILL_BASE.match(string_content(record)):
                 return ForkReview(False, reader.segments, False)
-    return ForkReview(seen_first_record, reader.segments, reader.ran_close_branch)
+            seen_skill_text = True
+    return ForkReview(seen_skill_text, reader.segments, reader.ran_close_branch)

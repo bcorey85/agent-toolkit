@@ -84,6 +84,12 @@ class ForkReviewGateTests(unittest.TestCase):
 
         self.assert_sent_back(self.run_gate())
 
+    def test_a_run_behind_queued_messages_with_no_review_is_sent_back(self):
+        queued = ft.queued_records("first message", "second message", "third message")
+        self.write_records(*queued, ft.skill_record(), ft.coder_record(), ft.text_record())
+
+        self.assert_sent_back(self.run_gate())
+
     def test_review_before_the_coder_dispatch_is_sent_back(self):
         self.make_repo(phase_done=True)
         self.write_records(

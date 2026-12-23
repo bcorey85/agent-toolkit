@@ -27,6 +27,42 @@ def skill_record(skill="code"):
     return {"type": "user", "message": {"role": "user", "content": text}}
 
 
+def queued_records(*prompts):
+    """The attachment records the harness writes ahead of the skill text, one for each message copied into the fork."""
+    records = []
+    parent = None
+    for number, prompt in enumerate(prompts, start=1):
+        stamp = f"2026-01-01T00:00:0{number}.000Z"
+        attachment = {
+            "type": "queued_command",
+            "prompt": prompt,
+            "source_uuid": f"source-{number}",
+            "origin": {"kind": "unclassified"},
+            "timestamp": stamp,
+            "isMeta": True,
+            "forwardedIntent": {"lineage": f"lineage-{number}", "source": "typed"},
+            "reminderId": f"reminder-{number}",
+        }
+        record = {
+            "parentUuid": parent,
+            "isSidechain": True,
+            "agentId": "a1",
+            "type": "attachment",
+            "uuid": f"queued-{number}",
+            "timestamp": stamp,
+            "attachment": attachment,
+            "rendered": [{"content": f"<system-reminder>\n{prompt}\n</system-reminder>"}],
+            "renderedRole": "user",
+            "userType": "external",
+            "entrypoint": "cli",
+            "cwd": "/tmp/repo",
+            "sessionId": "s1",
+        }
+        records.append(record)
+        parent = record["uuid"]
+    return records
+
+
 def tool_record(name, tool_input, call_id="toolu_1", cwd=None):
     block = {"type": "tool_use", "id": call_id, "name": name, "input": tool_input}
     record = {"type": "assistant", "message": {"role": "assistant", "content": [block]}}
