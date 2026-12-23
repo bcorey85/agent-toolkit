@@ -39,6 +39,8 @@ Each valid case passes and its nearest bad case is still refused, in `repro.py` 
 | 4 | A committed notes file named with `--extra-file`; an untracked ticket copy | An untracked notes file; a named file with uncommitted edits |
 | 5 | A notes file moved unchanged to `docs/` | A notes file changed on the way; a code change beside it |
 
+The delete checks of `adr_flow.py` moved unchanged to `task_dir_delete.py`, since the file was over the 800-line limit. Its tests moved with them: 121 names before and after.
+
 The write gate `fork_write_scope.py` shares the parser of fix 2. Of 9 ticket rewrites, one verdict changed: a `### Acceptance run` heading in a comment now passes, which the user's approval above covers. A rewrite that changes the body, a criterion or a `Source:` line stays refused. Limit: a rewrite that puts a line starting with `## ` in a comment is still refused too.
 
 The verifier wording was run directly on one fixture with four criteria (claude-sonnet-5-6; truth: C1 done, C2 done, C3 missing, C4 partial). All 7 runs:
