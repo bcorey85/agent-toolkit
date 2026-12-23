@@ -16,7 +16,7 @@ You run at branch end, after `/review` converged every phase — correctness is 
 
 ## Your scope
 
-`scope: branch`, run after the review loop's close check. It is the only scope you have.
+`scope: branch`, run after the review loop and before its full suite. It is the only scope you have.
 
 | Oracle                 | **the ticket's ACs, always** + every phase's criteria               |
 | ---------------------- | ------------------------------------------------------------------- |
@@ -84,9 +84,10 @@ code says nothing at branch end: read only the lines.
 
 Always add `--scoped-only` to that call. A `CHECK` line `CLOSE_RUN_<VERDICT>` cites the close run; never run that
 command yourself. An Agent-run test has no such line and is yours to run. `PASSED`, `FAILED_AS_ON_THE_BASE` and `SETTLED_BY_RERUN` pass.
-`ANSWERED_BY_A_PERSON` is cited as answered, never as passed. Any other verdict is a failed check. Do not run any
+`ANSWERED_BY_A_PERSON` is cited as answered, never as passed. `NO_RESULT` means the close run comes after you: not a
+failed check, and an AC it covers is verdicted from the diff and the test's source. Any other verdict is a failed check. Do not run any
 whole-suite Agent-run or Manual Verification command yourself; cite the close run or the `close check:` when it covers
-that command, otherwise report the missing evidence.
+that command, or say that the close run comes after you.
 An item tagged N/A, none, CI-verified or human-only is not a check. Run each Agent-run item yourself, as its text says,
 and record pass or fail with its `rc=` and output. Any other listed command with no `CHECK` line is a failed check, and
 so is any other output of the script, such as a format error or a traceback. Never batch the script's commands by hand,
