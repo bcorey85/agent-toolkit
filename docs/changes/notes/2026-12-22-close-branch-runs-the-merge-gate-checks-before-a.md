@@ -10,7 +10,7 @@ kind: "procedure-rule"
 components: ["skill/close-branch"]
 evidence: ["census"]
 watches: []
-proof: ["2026-12-22: lane_check.py run on this lane from its own copy"]
+proof: ["2026-12-22: `lane_check.py .` in the lane fix/978-early-landing-checks at 2c3d85ca, from the lane copy because the command is not installed yet, printed one line per check: excluded FAIL naming gates/wait_loop_gate.py and tools/merge_gate.py as files the orchestrating session must read, every other check pass, verify-branch not run, exit 0"]
 queue: "978"
 ---
 
