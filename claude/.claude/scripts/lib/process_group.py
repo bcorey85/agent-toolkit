@@ -16,7 +16,7 @@ from typing import NamedTuple
 from script_core import write_text_atomically
 
 PS_TIMEOUT_SECONDS = 10
-# How long a caller waits for a stopped group to exit: long enough for a review loop to remove its worktrees.
+# How long a caller waits for a stopped group to exit.
 STOP_WAIT_SECONDS = 5
 # The key of the JSON object start_detached's watcher writes when its command ends.
 RETURNCODE_KEY = "returncode"

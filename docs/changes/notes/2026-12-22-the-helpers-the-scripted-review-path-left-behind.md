@@ -40,7 +40,7 @@ Left for later, because an open branch edits the files: `check_run_ids`, `review
 Tests deleted, because their only subject is deleted code:
 
 - `test_named_test_targets.py`: every case but the one on which words are targets, which now calls `named_test_targets`.
-- `test_land_lane.py`: the landing stop during a review.
+- `test_land_lane.py` and `test_merge_gate.py`: the stop during a review, one case each.
 - `test_verifier_rows_inputs.py`: `VerifierPromptTest` and `ChecklistTest`.
 - `test_script_utils.py`: `NamesPathTest`, `NamesPathSigilTest`, `TextsNamePathTest`, and five cases of `TextsNamePathBySuffixTest`; its `path_has_tail` case stays.
 - `test_source_text.py`: `NormalizedBlockCommasTest`.
