@@ -93,7 +93,7 @@ def checkout_leak(repo, command, env):
                 return f"the {name} entry {entry}"
 
     linked = [*base_environment.ignored_folders(repo), *base_environment.named_links(repo, command)]
-    environments = [repo / entry for entry in linked if base_environment.is_environment_folder(entry)]
+    environments = [repo / entry for entry in linked if source_paths.is_environment_folder(entry)]
     for program, words in _started_programs(repo, command, env):
         # Not resolved: a virtual environment's python is a link to the system one.
         environments.append(program.parent.parent)

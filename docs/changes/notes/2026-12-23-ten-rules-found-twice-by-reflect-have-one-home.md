@@ -7,7 +7,7 @@ generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-23T08:54:15-06:0
 seq: 5
 origin: "session-report"
 kind: "user-rule"
-components: ["skill/review-run", "skill/review-findings", "skill/close-branch", "skill/adr", "script/adr-flow", "script/stop-file-names", "script/close-state", "script/base-environment", "script/failure-classes", "script/git-discipline-gate", "script/land-lane-calls"]
+components: ["skill/review-run", "skill/review-findings", "skill/close-branch", "skill/adr", "script/adr-flow", "script/stop-file-names", "script/close-state", "script/source-paths", "script/base-environment", "script/failure-classes", "script/git-discipline-gate", "script/land-lane-calls"]
 evidence: ["ten /reflect violations logged 2026-12-23 on five merged branches"]
 watches: []
 test: ""
@@ -22,7 +22,7 @@ queue: ["1013"]
 - The resume step of review-run picks its stop file by the rule that the start uses.
 - `lib/stop_file_names.py` pairs each run file with its moved-aside name in one dict.
 - `lib/plan_file_names.py` holds the decision-record folder. `lib/close_state.py` and `adr_flow.py` read it there.
-- `review/base_environment.py` has one `is_environment_folder`, which the close, the comparison guards and the worktree setup call.
+- `lib/source_paths.py` has one `is_environment_folder`, beside the folder names, which the close, the comparison guards and the worktree setup call.
 - `lib/close_state.py` has one named check for a path inside the task folder.
 - `task_dir_delete.py` checks committed and unchanged through one function, and its own command runner is gone: it and `adr_flow.py` use the shared runners.
 - `failure_classes.add_class` returns an `ApprovedClass` with `is_new`.

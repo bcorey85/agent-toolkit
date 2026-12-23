@@ -41,6 +41,7 @@ import lint_commands
 import plan_format
 import process_group
 import script_utils
+import source_paths
 import step_changes
 import suites_on_github
 import worktree_snapshot
@@ -324,7 +325,7 @@ class CloseRun:
         """(verdict, reason) after running only the failed tests on the final tree and on the base, side by side."""
         not_compared = f"`{command}` could not be compared with the base"
         folders = base_environment.ignored_folders(self.repo)
-        left_out = [folder for folder in folders if base_environment.is_environment_folder(folder)]
+        left_out = [folder for folder in folders if source_paths.is_environment_folder(folder)]
         original = failure_report.read_unittest(self.repo, output, left_out).blocks
         selectors = failed_test_rerun.failed_tests(command, output, self.repo)
         if not original or not selectors:
