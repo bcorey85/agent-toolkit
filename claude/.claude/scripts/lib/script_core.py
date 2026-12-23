@@ -317,6 +317,16 @@ def untracked_paths(directory):
     return sorted(name for name in listing.split("\0") if name)
 
 
+def work_tree_changed_paths(directory, base):
+    """The sorted paths that differ between `base` and the work tree, untracked files included, or None when git
+    fails."""
+    changed = diff_paths(directory, "--end-of-options", base, "--")
+    untracked = untracked_paths(directory)
+    if changed is None or untracked is None:
+        return None
+    return sorted({*changed, *untracked})
+
+
 def repo_file_paths(directory):
     """Sorted paths of the tracked files and the untracked files .gitignore does not hide, relative to directory, or
     None when git fails. A tracked file deleted in the work tree is still listed."""

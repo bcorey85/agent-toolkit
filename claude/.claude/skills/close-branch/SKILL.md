@@ -137,7 +137,7 @@ Write the recap below to `<run folder>/close-recap.md` (`git rev-parse --path-fo
 <Report material changes to test expectations and why, separately from review or verification gaps. Omit if none.>
 
 ### Change map                    (from git diff --stat)
-### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; the loop's rounds, check, close run with each answered command, and criteria result; credit recorded/not recorded; deferred close-pass rows)
+### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; the loop's rounds, check, close run with each answered command and each excused failure by test name, from `close_commands.py problem`, and criteria result; credit recorded/not recorded; deferred close-pass rows)
 ### Helper search                 (the loop’s combined HELPER TRIAL: line, if any; not findings)
 ### Criteria changes              (each sign-off line rg printed: the AC, what changed, who signed, when)
 ### Concentration                 (paste concentration.py's Concentration gate: and Diff split: lines verbatim, including any TRIGGERED or OVERSIZED: verdict)

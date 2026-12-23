@@ -22,8 +22,16 @@ LOCKFILE_NAMES = {
     "composer.lock",
     "go.sum",
     "bun.lockb",
+    "bun.lock",
+    "npm-shrinkwrap.json",
+    "pdm.lock",
+    "Pipfile.lock",
 }
 DEPENDENCY_MANIFEST_NAMES = {"package.json", "pnpm-workspace.yaml", "pyproject.toml"}
+# Manifests that only a repo with no lockfile has to treat as its list of packages.
+UNLOCKED_MANIFEST_NAMES = {"setup.py", "setup.cfg", "Pipfile", "environment.yml"}
+# Folders that hold the installed packages of a checkout.
+ENVIRONMENT_FOLDERS = frozenset({".venv", "venv", "node_modules"})
 SCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs")
 INDEX_NAMES = {"index.js", "index.jsx", "index.ts", "index.tsx", "index.mjs", "index.cjs", "__init__.py"}
 STYLE_SUFFIXES = (".css", ".scss", ".sass", ".less", ".styl", ".pcss")
@@ -63,11 +71,24 @@ def is_requirements_file(name):
     return name.startswith("requirements") and name.endswith(".txt")
 
 
+def is_in_requirements_folder(path):
+    """Whether a file sits directly in a folder named `requirements`."""
+    return pathlib.PurePosixPath(path).parent.name == "requirements"
+
+
 def is_dependency_file(path):
     """Whether a path is a dependency manifest or lockfile, at any depth: a name in LOCKFILE_NAMES or
     DEPENDENCY_MANIFEST_NAMES, or a requirements file."""
     name = path.rsplit("/", 1)[-1]
     return name in LOCKFILE_NAMES or name in DEPENDENCY_MANIFEST_NAMES or is_requirements_file(name)
+
+
+def is_unlocked_dependency_file(path):
+    """What counts as a dependency file when the repo tracks no lockfile: `is_dependency_file`, a file in a
+    `requirements` folder, and the Python and conda manifests the phase scope check leaves out."""
+    if is_dependency_file(path) or is_in_requirements_folder(path):
+        return True
+    return path.rsplit("/", 1)[-1] in UNLOCKED_MANIFEST_NAMES
 
 
 def is_python_path(path):
@@ -205,12 +226,10 @@ def changed_test_paths(repo, base):
     fails."""
     import script_core
 
-    changed = script_core.diff_paths(repo, "--end-of-options", base, "--")
-    untracked = script_core.untracked_paths(repo)
-    if changed is None or untracked is None:
+    changed = script_core.work_tree_changed_paths(repo, base)
+    if changed is None:
         return None
-    changed.update(untracked)
-    return sorted(path for path in changed if is_test_path(path))
+    return [path for path in changed if is_test_path(path)]
 
 
 if __name__ == "__main__":

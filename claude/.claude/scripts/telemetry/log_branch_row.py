@@ -208,6 +208,10 @@ def failure_marks_branch(entry, names, window, checkout):
     if entry.get("branch"):
         return entry["branch"] in names
 
+    # Only an earlier writer stored a null checkout; with no branch either, such a line names no culprit.
+    if "checkout" in entry and entry["checkout"] is None:
+        return False
+
     origin = entry.get("checkout")
     if origin and checkout and origin != checkout:
         return False

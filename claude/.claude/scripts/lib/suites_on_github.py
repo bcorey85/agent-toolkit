@@ -224,9 +224,7 @@ def may_run_locally(command, cwd):
         if sets_environment(before_program) or step.directory is None:
             return False
         word_nodes = [*step.statement.word_nodes, *redirect_target_nodes(step.statement)]
-        if any(command_words.has_substitution_or_tilde(node) for node in word_nodes):
-            return False
-        if any(command_words.unquoted_expanding_word(node) for node in word_nodes):
+        if not all(command_words.is_literal_word(node) for node in word_nodes):
             return False
         if not is_named_test_step(words, step.directory):
             return False

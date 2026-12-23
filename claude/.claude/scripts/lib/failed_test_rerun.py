@@ -3,9 +3,9 @@ labels, and pytest."""
 
 import re
 
-import check_output
 import check_scope
 import command_words
+import failure_report
 from ansi_text import strip_ansi
 from test_run_output import pytest_broken_count, unittest_test_id
 
@@ -40,7 +40,7 @@ def _runs_unittest_without_labels(words):
 
 
 def _unittest_selectors(output, repo_root):
-    blocks = check_output.failure_blocks(repo_root, output, ())
+    blocks = failure_report.read_unittest(repo_root, output).blocks
     if not blocks:
         return []
 

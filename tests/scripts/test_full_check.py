@@ -391,8 +391,9 @@ class FullCheckTest(unittest.TestCase):
             "for n in $(seq 1 60); do echo \"test_$n OK\"; done; echo '60 tests, 0 failed'; echo 'FAILED: lint'; exit 1"
         )
         lint_exp = (
-            "full check: failed (exit 1)\ncommand: sh declared-check.sh\n"
-            "C901 `command_asks_done` is too complex (12 > 10)\n  --> app.py:12:5\nFAILED: lint"
+            "full check: failed (exit 1)\nnote: nothing was compared with the base: no --base was given\n"
+            "command: sh declared-check.sh\nC901 `command_asks_done` is too complex (12 > 10)\n  --> app.py:12:5\n"
+            "FAILED: lint"
         )
         self.assertEqual(lint.stdout.splitlines(), lint_exp.splitlines())
         fail_line = "FAIL: test_rounding (test_money.MoneyTest)"
@@ -419,7 +420,7 @@ class FullCheckTest(unittest.TestCase):
         ):
             self.check_rc(f"echo '{marker}'; exit 1", 1, "full check: setup fault (exit 1)")
         ft = "FAILED tests/test_totals.py::test_rounding"
-        self.assertEqual(self.check(f"echo '{ft}'; seq 1 100; exit 1").stdout.splitlines()[2:4], ["Failing tests:", ft])
+        self.assertEqual(self.check(f"echo '{ft}'; seq 1 100; exit 1").stdout.splitlines()[3:5], ["Failing tests:", ft])
         pid_file = self.repo / "sleeper.pid"
         self.check_rc(f"sleep 30 & echo $! > {pid_file}; wait", 0, "full check: not run (timeout)", timeout=1)
         time.sleep(0.2)
