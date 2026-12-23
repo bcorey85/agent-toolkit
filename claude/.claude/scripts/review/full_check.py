@@ -402,7 +402,7 @@ def judged_runs(repo, parts, base, env, timeout):
             repo, part.command, part.output, part.exit_code, base, timeout, env, run
         )
         if judgment is None:
-            return None, f"{label}it runs no test, so it is never excused"
+            return None, f"{label}no test runner can be read from the command, so its failure is never excused"
         if not judgment.excused:
             return None, f"{label}{judgment.note}"
 
