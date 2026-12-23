@@ -51,6 +51,11 @@ def source_of(row):
     return row.get("source") or SOURCE_REFLECT
 
 
+def pattern_of(text):
+    # The first line is the pattern; the rest is detail.
+    return text.strip().splitlines()[0]
+
+
 def stored_classes(rows):
     """{finding id: the newest failure class stored for it}. `rows` are every repo's, in append order."""
     classes = {}

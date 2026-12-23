@@ -23,6 +23,7 @@ from reflect_store import (
     FailedError,
     class_names,
     class_of,
+    pattern_of,
     read_stored_rows,
     required_classes,
     source_of,
@@ -71,7 +72,7 @@ def read_notes():
         name = row.get("proposed_class")
         if isinstance(name, str):
             notes.proposed[finding_id] = name
-            notes.first_spellings.setdefault(failure_classes.slug_of(name), name)
+            notes.first_spellings.setdefault(script_utils.slugify(name), name)
     return notes
 
 
@@ -92,8 +93,7 @@ def count_line(name, violations, counted_runs):
 def violation_line(row, report):
     finding_id = row.get("finding_id")
     text = report.texts.get(finding_id)
-    # The first line is the pattern; the rest is detail.
-    pattern = text.strip().splitlines()[0] if text else "-"
+    pattern = pattern_of(text) if text else "-"
     columns = [
         finding_id,
         row.get("outcome"),
@@ -136,7 +136,7 @@ def print_proposed(violations, classes, notes):
         if name is None:
             unnamed += 1
             continue
-        counts[failure_classes.slug_of(name)] += 1
+        counts[script_utils.slugify(name)] += 1
 
     print()
     print("proposed classes (no class fits)")
@@ -237,11 +237,11 @@ def run_approve(args):
     classes = stored_classes(rows)
     notes = read_notes()
 
-    wanted = failure_classes.slug_of(args.name)
+    wanted = script_utils.slugify(args.name)
     pending = []
     for row in review_findings_file.latest_findings(rows, FINDING_KIND):
         proposed = notes.proposed.get(row.get("finding_id"))
-        if proposed is None or failure_classes.slug_of(proposed) != wanted:
+        if proposed is None or script_utils.slugify(proposed) != wanted:
             continue
         if class_of(row, classes) == failure_classes.NO_CLASS_FITS:
             pending.append(row["finding_id"])

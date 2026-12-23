@@ -1,7 +1,6 @@
 """failure_classes.py: the one reader and writer of the approved failure classes, <agent-evals>/failure-classes.json."""
 
 import json
-import re
 from typing import NamedTuple
 
 import script_utils
@@ -23,10 +22,6 @@ class AddedClass(NamedTuple):
 
 def list_path():
     return script_utils.agent_evals_dir() / LIST_FILE_NAME
-
-
-def slug_of(name):
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
 def is_class_entry(entry):
@@ -67,9 +62,9 @@ def display_names(classes):
 
 def approved_slug(classes, name):
     """The slug of the approved class that `name` names, else None."""
-    wanted = slug_of(name)
+    wanted = script_utils.slugify(name)
     for slug, approved_name in classes.items():
-        if wanted in (slug, slug_of(approved_name)):
+        if wanted in (slug, script_utils.slugify(approved_name)):
             return slug
     return None
 
@@ -81,7 +76,7 @@ def add_class(name):
     if existing is not None:
         return AddedClass(existing, added=False)
 
-    slug = slug_of(name)
+    slug = script_utils.slugify(name)
     if slug in ("", NO_CLASS_FITS, UNCLASSED):
         raise FailureClassesError(f"{name!r} cannot name a class")
 

@@ -56,6 +56,7 @@ from reflect_store import (
     FailedError,
     class_names,
     class_of,
+    pattern_of,
     read_stored_rows,
     required_classes,
     source_of,
@@ -93,8 +94,8 @@ class Violation(NamedTuple):
 
 
 def category_slug(section):
-    name = section.split(":")[0].strip().lower()
-    return re.sub(r"[^a-z0-9]+", "-", name).strip("-")
+    name = section.split(":")[0]
+    return script_utils.slugify(name)
 
 
 def engineering_path():
@@ -500,8 +501,7 @@ def send_sighting(row):
     if text is None:
         return None
 
-    # The first line is the pattern; the rest is detail.
-    pattern = text.strip().splitlines()[0]
+    pattern = pattern_of(text)
     # The ledger's component names use hyphens where a script's file name has underscores.
     component = str(row.get("component")).replace("_", "-")
     arguments = ["sighting", "--components", component]
