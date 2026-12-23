@@ -21,7 +21,7 @@ queue: "1028"
 - The tag line lets smell:M3 carry `[blocker]`, and the report template has a line for it.
 - `claude/.claude/agents/smell-reviewer.md` is rebuilt from the pack.
 - `claude/.claude/skills/peer-review/comment-bar.md`: a finding its pack rule grades must-fix is kept, with its proof. Before, none of the bar's questions fitted unused code, so `/peer-review` could drop it.
-- `claude/.claude/skills/refactor/SKILL.md`: the ban on deleting tests gets one exception, for a test whose only subject is code that the reviewer proved unused and the same change deletes. A test that also covers live code stays, and the coder stops and reports it. The coder gets the section itself, not a second wording. The report names each deleted test with the code it tested.
+- `claude/.claude/skills/refactor/SKILL.md`: the ban on deleting tests gets one exception, for a test whose only subject is code that the reviewer proved unused and the same change deletes. A test that also covers live code stays, as does the unused code it covers, and the coder stops and reports both, naming the part of the test that would have to go. The coder gets the section itself, not a second wording. The report names each deleted test with the code it tested, and the `/review` handoff lists them as `prior findings:` with the finding that proved the code unused, so the test reviewer does not ask about them again.
 
 ## Evidence
 

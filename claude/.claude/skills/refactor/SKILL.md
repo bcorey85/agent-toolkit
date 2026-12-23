@@ -15,7 +15,7 @@ Specialist agents find; coders fix; `/review` gates. Two finders:
 
 **Never edit, weaken, or delete a test to pass.** Blocked without a test change → **stop and alert the user**. Verbatim test moves (no assertion changes) are safe.
 
-One exception: delete a test when the only thing it tests is unused code that the same change deletes, and the reviewer's finding proves that code unused (the search with its zero count, or the contract line that rules the case out). Every other test stays protected. When a test also covers live code, only its part about the deleted code may go: leave the test as it is, then stop and report it. The report lists each deleted test by name with the code it tested.
+One exception: delete a test when the only thing it tests is unused code that the same change deletes, and the reviewer's finding proves that code unused (the search with its zero count, or the contract line that rules the case out). Every other test stays protected. When a test also covers live code, leave both the test and the unused code it covers as they are, then stop and report them, naming the part of the test that would have to go. The report lists each deleted test by name with the code it tested.
 
 ## Modifiers
 
@@ -69,7 +69,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    **Log.** Read `~/.claude/skills/_shared/refactor-rows.md`. Run the run row the prep printed and one finding row per finder finding; `lane` from conversation or planning artifacts; targeted mode has no finder and logs nothing.
 
-   **Auto-dispatch review**: tell the user you're auto-dispatching `/review`, then Skill-invoke `/review` with the saved `HELPER TRIAL:` lines before a separate `handoff:` block holding `tests-run:` (the test command and result from the coder report) and `flagged:` (the coder's concerns, or `none`).
+   **Auto-dispatch review**: tell the user you're auto-dispatching `/review`, then Skill-invoke `/review` with the saved `HELPER TRIAL:` lines before a separate `handoff:` block holding `tests-run:` (the test command and result from the coder report) and `flagged:` (the coder's concerns, or `none`), and, when the coder deleted a test under the test rule's exception, `prior findings:` (each deleted test, the code it tested, and the finding that proved that code unused).
 
 6. **Audit mode — global DRY / pattern sweep of pre-existing code. Report-only: no coders, no `/review`, no code changes.**
 
