@@ -37,6 +37,9 @@ Verdict every ticket AC from the ticket's own words, never from the plan's or `a
 
 - A ticket AC the plan or the plan folder's `03-decisions.md` cuts (`What We're NOT Doing`), moves out of the lane, narrows, rewords, or hands to another repo or team is **`overridden`**. It passes when the plan or `03-decisions.md` records the user's explicit sign-off: who and when; quote that line in `signoff`. When the dispatch's `criteria owner:` is `session`, a recorded session ruling (who and when) also passes; when it is `plan`, a recorded session ruling passes only while the ticket's own words, or with no ticket the user's own request, stay met. Without one it is **`missing`**: quote the AC and the plan line that dropped it.
 - An AC about what a user sees (an answer, a screen, a message) is never `done` from the code or prose meant to cause it. Verdict it **`needs-manual`** unless a captured run shows the behavior.
+- Each testable ticket promise, a promise in a ticket comment or under `## Manual only` included, is **`missing`** unless a test that the suite executes would fail if the promise broke.
+- A ticket AC that no test can apply to, such as a README typo, is settled by reading the code: **`done`**, with `evidence` that starts `no test applies: <reason>`, then the `file:line`. Judge what the change can do, never its file type: a config default can change permissions, and a test can check that.
+- A ticket AC that only a person can check is **`done`** only with that check's captured evidence, else **`needs-manual`**. A line on a checklist is no evidence.
 
 ### Every item
 
@@ -60,14 +63,10 @@ Read that file. For **every** id in it, verdict:
 
 - **covered** — name the test that asserts it, `file:line`, and say in one clause why that test
   fails if the AC is violated.
-- **manual** — listed under `## Manual only`; satisfied by appearing on the smoke-test
-  checklist, never by a test.
+- **manual** — listed under `## Manual only`, and only a person can check it.
 - **bar-exempt** — a non-ticket AC (such as under `## Damage-path additions`) whose failure is not likely and costly in normal use; verified by diff evidence (`file:line`), not a required test.
-- **no-test** — no test can apply to the AC, such as a README typo; settled by reading the code. `evidence` gives the
-  `file:line` and one line on why no test can apply. Judge what the change can do, never its file type: a config
-  default can change permissions, and a test can check that. An AC that a test could check is MISSING, and one that
-  only a person can check is manual evidence, never `no-test`.
-- **MISSING** — no test asserts a ticket AC that a test can check (or a non-ticket AC whose failure is reached in normal use, likely, and costly). Quote the AC verbatim. This is a `missing` item on
+- **no-test** — no test can apply to it.
+- **MISSING** — no test asserts a testable ticket AC (or a non-ticket AC whose failure is reached in normal use, likely, and costly). Quote the AC verbatim. This is a `missing` item on
   the report, never a note.
 
 Judge by **behavior, not markers**: tests carry no ids to grep — read the AC, read candidate, decide whether it would actually fail if the behavior broke. Where the AC's sentence and the test's assertion differ, quote both.
@@ -127,7 +126,7 @@ Return one JSON object matching the dispatch's schema:
 - one `failed-check` row per failed check: `item` is the command (the `criteria_dry_run.py` call when the output names none), `evidence` its `CHECK` and `FLAG` lines, or the other output.
 - one `missing` row per MISSING id.
 - `not_applicable: true` with no rows when no criteria are in scope.
-- criteria-id grades map to verdicts: covered, bar-exempt or no-test -> `done`, manual -> `needs-manual`, MISSING -> `missing`.
+- criteria-id grades map to verdicts: covered, bar-exempt or no-test -> `done`, manual -> `done` with its captured evidence, else `needs-manual`, MISSING -> `missing`.
 
 ## What this is not
 

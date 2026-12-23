@@ -52,10 +52,10 @@ Write `<task-dir>/acceptance-criteria.md`:
 
 ## Manual only
 
-- **AC7** — <AC no automated test can cover, and why>
+- **AC7** — <AC only a person can check, and why>
 ```
 
-Keep ticket criteria in the top section and non-ticket additions (such as damage-path sweep answers) under `## Damage-path additions` (omit when none). Number the ids flat, `AC1` to `ACn`, each used once across every section: never a lettered sub-id such as `AC1a`. A verbatim ticket AC line holds the ticket's words only; put a manual-only reason on the next indented line.
+Keep ticket criteria in the top section and non-ticket additions (such as damage-path sweep answers) under `## Damage-path additions` (omit when none). Number the ids flat, `AC1` to `ACn`, each used once across every section: never a lettered sub-id such as `AC1a`. A verbatim ticket AC line holds the ticket's words only; put a manual-only reason, or `No test applies: <reason>` for an AC no test can apply to (a README typo), on the next indented line.
 
 Before you return, run `python3 ~/.claude/scripts/code/plan_check.py check <the spec path>` and fix `acceptance-criteria.md` until every row it still prints starts with the spec's path; return those rows unedited. Never edit `spec.md`. Use Bash for that command only.
 

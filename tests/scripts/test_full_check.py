@@ -646,6 +646,7 @@ class FullCheckTest(unittest.TestCase):
         fake_ruff.write_text("#!/bin/sh\necho 'All checks passed!'\n")
         fake_ruff.chmod(0o755)
         (self.repo / "check.sh").write_text("echo checked\n")
+        (self.repo / "lint.sh").write_text("echo linted\n")
         env = {**self.env_with_home(), "PATH": f"{fake_ruff.parent}{os.pathsep}{os.environ['PATH']}"}
         lint_only = "full check: passed (lint only; no test result)"
         unverified = "full check: unverified (exit 0, no test result shown)"
@@ -653,6 +654,8 @@ class FullCheckTest(unittest.TestCase):
             ("ruff check . && ruff format --check .", lint_only),
             ("ruff check . || true", unverified),
             ("ruff check . && bash check.sh", unverified),
+            ("ruff check --exit-zero .", unverified),
+            ("bash lint.sh", unverified),
         )
         for command, line in cases:
             with self.subTest(command=command):

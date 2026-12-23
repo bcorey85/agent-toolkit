@@ -55,6 +55,8 @@ RUN_EXIT_GIT_PATH = "full-check/close-run.exit"
 LOG_FOLDER_GIT_PATH = "full-check/close-logs"
 WORKTREE_FOLDER_GIT_PATH = "full-check/close-run"
 SNAPSHOT_REF = "refs/close-commands/snapshot"
+SCRIPT_RUNNERS = frozenset({"npm", "pnpm", "yarn", "bun", "make"})
+LINT_SCRIPT_WORDS = frozenset({"lint", "typecheck", "type-check"})
 
 WAIT_SECONDS = 540
 CI_GRACE_SECONDS = 120
@@ -394,7 +396,20 @@ def _is_lint_or_type_check(command):
     if lint_commands.covers_python_lint(command):
         return True
     steps = [words for words in check_scope.step_words_after_wrappers(command) if words and words[0] != "cd"]
-    return bool(steps) and all(lint_commands.is_lint_step(words) for words in steps)
+    return bool(steps) and all(_is_lint_step(words) for words in steps)
+
+
+def _is_lint_step(words):
+    words = check_scope.launched_runner(words)
+    if "-m" in words:
+        words = words[words.index("-m") + 1 :]
+    if not words:
+        return False
+    words = [pathlib.PurePath(words[0]).name, *words[1:]]
+    if suites_on_github.words_after_start(words, suites_on_github.LINT_PROGRAMS) is not None:
+        return True
+    script = words[2:3] if words[1:2] == ["run"] else words[1:2]
+    return words[0] in SCRIPT_RUNNERS and bool(script) and script[0] in LINT_SCRIPT_WORDS
 
 
 def _copy_failure(error):

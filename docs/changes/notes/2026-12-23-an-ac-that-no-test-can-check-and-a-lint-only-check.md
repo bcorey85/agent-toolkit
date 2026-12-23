@@ -10,15 +10,15 @@ kind: "fix"
 components: ["agent/plan-verifier", "agent/test-reviewer", "script/full-check"]
 evidence: ["user-rule", "unproven"]
 watches: []
-unmeasured: "No rule-meter run: the no-test grade in plan-verifier and the matching exception in test-reviewer are new prompt rules with no measured lift. The lane may not run a paid meter."
+unmeasured: "No rule-meter run: the no-test, testable-promise and human-evidence rules in plan-verifier and the matching lines in test-reviewer have no measured lift. The lane may not run a paid meter."
 queue: "1015"
 ---
 
 ## Change
 
-The plan-verifier has a new `no-test` grade: an AC that no test can apply to, such as a README typo, is settled by reading the code, with the `file:line` and one line on why. The test-reviewer files no gap for such an AC and gives the same reason. The file type never decides it. An AC that a test can check still needs a test, new or already there, and one that only a person can check still needs manual evidence. A passing lint or type check is no test.
+The plan-verifier settles an AC that no test can apply to, such as a README typo, by reading the code. Its evidence starts `no test applies: <reason>`. The review loop passes these rows on, and the close recap lists each one with its reason. The file type never decides it. Each testable ticket promise, one in a comment or under `Manual only` included, is missing unless an executed test would fail if it broke. An AC that only a person can check needs the captured evidence of that check. A passing lint or type check is no test. The test-reviewer, plan-format, closing-phases, spec-criteria and the /eng-spec coverage sweep say the same.
 
-`full_check.py` prints `passed (lint only; no test result)` when every step of the repo's check is a named lint, type or format check, the check exits 0, and the full suite does not run in CI. `round_cap_coverage.py` accepts that result.
+`full_check.py` prints `passed (lint only; no test result)` when the check exits 0, the full suite does not run in CI, and every step is a known linter, type checker or format check, named directly or through a known launcher, with known options only. An unknown option (`--exit-zero`, `--help`), a script, or a make or npm target stays unverified. `round_cap_coverage.py` accepts the lint-only result.
 
 ## Evidence
 
