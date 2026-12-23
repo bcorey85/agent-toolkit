@@ -39,7 +39,7 @@ The bench (nativerev r1, arm C, 50 runs) found the Opus main session spent $36.2
 
 ## Watch out for
 
-- The nit cap still lives in `validate_routes`. Reviewers trim nits to pass their own check. Caps belong to #585.
+- The nit cap is enforced by `_route_problems` in `lib/review_row_vocab.py`. Reviewers trim nits to pass their own check. Caps belong to #585.
 - The class list in the prompt tail duplicates `FINDING_CLASSES`. A change to the tuple needs the prompt edited too.
 - The installed `~/.claude` copy and the prompt must change together. An old script rejects the new three-value call.
 - /close-branch still runs the loop in its own main session. This change covers standalone /review only.

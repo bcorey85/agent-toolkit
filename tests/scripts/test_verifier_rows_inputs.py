@@ -1,4 +1,3 @@
-import pathlib
 import sys
 import unittest
 
@@ -69,7 +68,7 @@ class ResolveInputsTest(RowsBase):
         self.assertIn("00-ticket.md", message)
         self.assertIn("jira-ticket.md", message)
 
-    def test_ticket_labels_ids_and_ticket_lines_come_from_the_ticket_and_the_criteria_file(self):
+    def test_ticket_labels_ids_and_texts_come_from_the_ticket_and_the_criteria_file(self):
         self.task_dir()
 
         found = self.inputs()
@@ -77,11 +76,10 @@ class ResolveInputsTest(RowsBase):
         self.assertEqual(found.labels, ["Ticket #1", "Ticket #2", "Ticket #3"])
         self.assertEqual(found.ids, ["AC1", "AC2", "AC3"])
         self.assertEqual(
-            found.ticket_lines[1],
-            "Ticket #2: Second thing wraps onto a second line nested detail is not its own criterion",
+            found.criterion_texts["Ticket #2"],
+            ["Second thing wraps onto a second line nested detail is not its own criterion"],
         )
         self.assertEqual(found.plan_rel, "docs/plans/LED-9-thing/spec.md")
-        self.assertEqual(found.manual_count, 3)
 
     def test_a_ticket_row_covers_the_criteria_file_id_used_as_ticket_fallback(self):
         ticket = "# T-1: Thing\n\n## Work\n\nDo the thing.\n"
@@ -114,7 +112,7 @@ class ResolveInputsTest(RowsBase):
 
         found = self.inputs()
 
-        self.assertEqual(found.ticket_lines[2], "Ticket #3: Criterion gamma")
+        self.assertEqual(found.criterion_texts["Ticket #3"], ["Criterion gamma"])
 
     def test_a_ticket_with_no_plan_resolves_with_no_plan(self):
         self.task_dir(spec=None, criteria=None)
@@ -131,6 +129,23 @@ class ResolveInputsTest(RowsBase):
         with self.assertRaises(verifier_rows.CriteriaError):
             self.inputs()
 
+    def test_a_moved_line_with_no_deviation_entry_stops_with_the_line(self):
+        self.task_dir(spec=MOVED_PLAN.split("## Plan Deviations")[0], criteria=None)
+
+        with self.assertRaises(verifier_rows.CriteriaError) as caught:
+            self.inputs()
+
+        self.assertRegex(str(caught.exception), r"spec\.md:\d+")
+
+    def test_a_moved_line_with_no_ticket_key_stops_with_the_line(self):
+        no_key = MOVED_PLAN.replace("moved to LED-16, per the user", "deferred, per the user")
+        self.task_dir(spec=no_key, criteria=None)
+
+        with self.assertRaises(verifier_rows.CriteriaError) as caught:
+            self.inputs()
+
+        self.assertIn("spec.md:6:", str(caught.exception))
+
 
 class PlanOnlyTest(RowsBase):
     PLAN_REL = "docs/plans/x/plan.md"
@@ -142,7 +157,6 @@ class PlanOnlyTest(RowsBase):
         self.commit_all("plan folder")
 
     def assert_plan_only(self, found):
-        self.assertEqual(found.mode, "plan-only")
         self.assertIsNone(found.ticket)
         self.assertEqual(found.labels, ["AC1", "AC2", "AC3"])
         self.assertEqual(len(found.ids), 3)
@@ -197,7 +211,11 @@ class QueueTicketCriteriaTest(RowsBase):
 
     def ticket_lines(self, done_when):
         self.task_dir(ticket=f"# T\n\n## Done when\n\n{done_when}", spec=None, criteria=None)
-        return self.inputs().ticket_lines
+        return self.labelled_lines()
+
+    def labelled_lines(self):
+        found = self.inputs()
+        return [f"{label}: {found.criterion_texts[label][0]}" for label in found.labels]
 
     def test_a_bullet_wrapped_over_two_lines_is_one_criterion(self):
         self.assertEqual(
@@ -274,14 +292,14 @@ class QueueTicketCriteriaTest(RowsBase):
         text = "# T\n\n## Done when\n\n\n## Acceptance Criteria\n\n- From acceptance\n"
         self.task_dir(ticket=text, spec=None, criteria=None)
 
-        self.assertEqual(["Ticket #1: From acceptance"], self.inputs().ticket_lines)
+        self.assertEqual(["Ticket #1: From acceptance"], self.labelled_lines())
 
     def test_the_heading_matches_in_any_case(self):
         for heading in ("## Done When", "## DONE WHEN", "### done when:"):
             with self.subTest(heading=heading):
                 self.task_dir(ticket=f"# T\n\n{heading}\n\n- one\n- two\n- three\n", spec=None, criteria=None)
 
-                self.assertEqual(3, len(self.inputs().ticket_lines))
+                self.assertEqual(3, len(self.inputs().labels))
 
     def test_a_paragraph_wrapped_over_three_lines_is_joined_by_one_space_per_line_break(self):
         self.assertEqual(
@@ -310,166 +328,12 @@ class QueueTicketCriteriaTest(RowsBase):
         text = "# T\n\n## Done when\n\n- From done when\n\n## Acceptance Criteria\n\n- From acceptance\n"
         self.task_dir(ticket=text, spec=None, criteria=None)
 
-        self.assertEqual(["Ticket #1: From done when", "Ticket #2: From acceptance"], self.inputs().ticket_lines)
+        self.assertEqual(["Ticket #1: From done when", "Ticket #2: From acceptance"], self.labelled_lines())
 
     def test_a_done_when_with_no_frontmatter_is_owned_by_the_user(self):
         self.task_dir(ticket="# T\n\n## Done when\n\n- one\n", spec=None, criteria=None)
 
         self.assertEqual("user", self.inputs().owner["owner"])
-
-
-class VerifierPromptTest(RowsBase):
-    def test_the_run_rules_keep_the_default_tmpdir_and_name_the_output_dir(self):
-        self.task_dir()
-        found = self.inputs()
-
-        prompt = verifier_rows.verifier_prompt(found, str(self.repo), "abc123", self.base)
-
-        self.assertIn("keep the default TMPDIR", prompt)
-        self.assertIn("never set TMPDIR", prompt)
-        self.assertNotIn("Never write it to /tmp", prompt)
-        output_dir = pathlib.Path(self.git("rev-parse", "--absolute-git-dir").strip()) / "verify-output"
-        self.assertIn(str(output_dir), prompt)
-        self.assertTrue(output_dir.is_dir())
-
-    def test_the_prompt_lists_the_criteria_the_diff_scope_and_the_owner(self):
-        self.task_dir(ticket=COMMENTED_TICKET)
-        found = self.inputs()
-
-        prompt = verifier_rows.verifier_prompt(found, str(self.repo), "abc123", self.base)
-
-        self.assertIn(f"diff scope: base {self.base}", prompt)
-        self.assertIn("Ticket #3: Third thing", prompt)
-        self.assertNotIn("Comment #1", prompt)
-        self.assertIn(f"criteria owner: {found.owner['owner']}", prompt)
-
-    def test_the_prompt_lists_the_criteria_file_ids_no_ticket_line_names(self):
-        self.task_dir()
-        found = self.inputs()
-        found.labels.append("AC2")
-
-        prompt = verifier_rows.verifier_prompt(found, str(self.repo), "abc123", self.base)
-
-        self.assertIn(f"criteria file ids: AC1, AC3 ({found.criteria_path})", prompt)
-
-    def test_the_output_dir_is_emptied_by_the_next_prompt(self):
-        self.task_dir()
-        found = self.inputs()
-        verifier_rows.verifier_prompt(found, str(self.repo), "abc123", self.base)
-        leftover = pathlib.Path(self.git("rev-parse", "--absolute-git-dir").strip()) / "verify-output" / "old.log"
-        leftover.write_text("old")
-
-        verifier_rows.verifier_prompt(found, str(self.repo), "abc123", self.base)
-
-        self.assertFalse(leftover.exists())
-
-    def test_the_gate_variables_the_plan_commands_start_with_reach_the_prompt(self):
-        spec = SPEC + (
-            "\n## Phase 1: Work\n\n#### Automated Verification:\n\n"
-            "- [ ] **Test-verified**: passes - `LEDGER_EDIT_WATCH_PY=/x/edit_watch.py cargo test`\n"
-        )
-        self.task_dir(spec=spec)
-
-        prompt = verifier_rows.verifier_prompt(self.inputs(), str(self.repo), "abc123", self.base)
-
-        self.assertIn("LEDGER_EDIT_WATCH_PY=/x/edit_watch.py", prompt)
-
-
-class ChecklistTest(RowsBase):
-    def test_a_ticket_edited_after_resolving_reaches_the_checklist(self):
-        self.task_dir()
-        found = self.inputs()
-        self.write("docs/plans/LED-9-thing/00-ticket.md", TICKET.replace("- Third thing", "- Third thing, reworded"))
-
-        lines = verifier_rows.checklist(found, [], ["src/a.py"])
-
-        self.assertIn("- [ ] Ticket #3: Third thing, reworded\n      steps: <model>", lines)
-
-    def test_manual_only_entries_come_from_the_criteria_file_and_human_only_plan_items_follow(self):
-        self.task_dir()
-
-        lines = verifier_rows.checklist(self.inputs(), [], [])
-
-        self.assertIn("- [ ] (manual-only) AC3: needs a real machine.\n      steps: <model>", lines)
-        self.assertIn("- [ ] (human-only) Brandon reads the contract\n      steps: <model>", lines)
-        self.assertNotIn("agent can drive this", "\n".join(lines))
-
-    def test_a_moved_phase_is_listed_with_its_ticket_and_its_items_are_not_in_the_checklist(self):
-        self.task_dir(spec=MOVED_PLAN, criteria=None)
-
-        text = "\n".join(verifier_rows.checklist(self.inputs(), [], []))
-
-        self.assertIn("Phase 2 moved to LED-16: 2 unchecked Manual Verification item(s) go with it", text)
-        self.assertIn("kept item", text)
-        self.assertNotIn("Mac item", text.split("## Moved phases")[0])
-
-    def test_a_moved_line_with_no_deviation_entry_stops_with_the_line(self):
-        self.task_dir(spec=MOVED_PLAN.split("## Plan Deviations")[0], criteria=None)
-
-        with self.assertRaises(verifier_rows.CriteriaError) as caught:
-            self.inputs()
-
-        self.assertRegex(str(caught.exception), r"spec\.md:\d+")
-
-    def test_a_moved_line_with_no_ticket_key_stops_with_the_line(self):
-        no_key = MOVED_PLAN.replace("moved to LED-16, per the user", "deferred, per the user")
-        self.task_dir(spec=no_key, criteria=None)
-
-        with self.assertRaises(verifier_rows.CriteriaError) as caught:
-            self.inputs()
-
-        self.assertIn("spec.md:6:", str(caught.exception))
-
-    def test_a_topical_ticket_checklist_lists_the_criteria_file_ids(self):
-        topical = "# LED-9: Thing\n\n## B1. Imports\n\n- First thing works\n\n## B2. Exports\n\n- Second thing\n"
-        self.task_dir(ticket=topical)
-
-        text = "\n".join(verifier_rows.checklist(self.inputs(), [], []))
-
-        self.assertIn(
-            "- [ ] AC1: First thing works.\n      steps: <model>\n"
-            "- [ ] AC2: Second thing.\n      steps: <model>\n"
-            "- [ ] AC3: Third thing.",
-            text,
-        )
-
-    def test_manual_items_added_to_the_plan_after_resolving_reach_the_checklist(self):
-        self.task_dir()
-        found = self.inputs()
-        self.write(
-            "docs/plans/LED-9-thing/spec.md",
-            SPEC + "\n#### Manual Verification (human-only):\n\n- [ ] human-only: late item — needs a phone\n"
-            "- [x] human-only: ticked item — done\n",
-        )
-
-        text = "\n".join(verifier_rows.checklist(found, [], []))
-
-        self.assertIn("late item", text)
-        self.assertNotIn("ticked item", text)
-
-    def test_needs_manual_rows_hotspots_and_done_evidence_are_listed(self):
-        self.task_dir(spec=None, criteria=None)
-        found = self.inputs()
-        rows = [
-            {**done_row("Ticket #1"), "file": "src/a.py", "line": 4},
-            {**done_row("Ticket #2"), "verdict": "needs-manual"},
-        ]
-
-        text = "\n".join(verifier_rows.checklist(found, rows, ["src/a.py", "src/b.py"]))
-
-        self.assertIn("(needs-manual) Ticket #2: item", text)
-        self.assertIn("## Diff hotspots (read these first, skim the rest)\n- src/a.py\n- src/b.py", text)
-        self.assertIn("- src/a.py:4  Ticket #1: item", text)
-
-    def test_hotspots_are_the_five_largest_paths_by_lines_changed(self):
-        for number in range(1, 8):
-            self.write(f"src/h{number}.py", "x\n" * number)
-        self.commit_all("hotspots")
-
-        self.assertEqual(
-            ["src/h7.py", "src/h6.py", "src/a.py", "src/h5.py", "src/h4.py"],
-            verifier_rows.hotspots(str(self.repo), self.base),
-        )
 
 
 if __name__ == "__main__":

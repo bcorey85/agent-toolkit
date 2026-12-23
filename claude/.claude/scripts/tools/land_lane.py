@@ -14,7 +14,7 @@ Steps, in order:
   3. Preflight stops on local edits in <main> that overlap changes from the lane or remote base, except for a
      verified github.com/bcorey85/agent-evals PR on the requested base. Incoming paths are read against <main>'s
      HEAD so commits <main> has not pulled count too.
-  4. Stop if a lane review is running. Merge <remote>/<base> into the lane if needed; resolve any reported
+  4. Merge <remote>/<base> into the lane if needed; resolve any reported
      conflict there, commit the merge and rerun. After caller checks (run directly: a report only), push the lane
      branch and require green GitHub CI on that exact commit. A run red when the wait starts gets one failed-job rerun.
      With --local-tests (fast-track hotfix lanes only), use a green suite receipt for the tree or run the local
@@ -46,8 +46,7 @@ import time
 from typing import NamedTuple
 
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
-sys.path[:0] = [str(TOOLS_DIR.parent / "lib"), str(TOOLS_DIR.parent / "code")]
-import code_wait
+sys.path.insert(0, str(TOOLS_DIR.parent / "lib"))
 import file_lock
 import git_calls
 import github_run
@@ -288,13 +287,6 @@ def stop_on_dirty_lane(lane):
         raise LandError(f"{lane} has uncommitted changes; commit or set them aside in {lane}")
 
 
-def stop_on_active_review(lane):
-    """A review recorded for this worktree must finish before landing changes the worktree."""
-    pid = code_wait.running_review_pid(lane)
-    if pid is not None:
-        raise LandError(f"a review is running in {lane} (PID {pid}); wait for it to finish, then rerun")
-
-
 def stop_unless_main_has_base(main, base, *, allow_detached=False):
     """The main sync normally requires <base> to be checked out."""
     branch = checked_out_branch(main)
@@ -379,7 +371,6 @@ def land_once(
 
     pre_merge_head = land_git_text(lane, "rev-parse", "HEAD")
     attempt.check_main(repo, pre_merge_head, base_ref)
-    stop_on_active_review(lane)
     merge_phrase = merge_if_behind(lane, base_ref, remote_base)
     vouched = read_lane_state(lane)
     try:

@@ -65,7 +65,6 @@ AGENT_ID_FORM = "the agentId an Agent call returned: `a` and 16 hex digits"
 # One JSON file per agent id: the report line an agent wait printed last. Agent ids are global and the fork's cwd is
 # not fixed, so the record sits outside any repo.
 AGENT_REPORTS_DIR = pathlib.Path.home() / ".claude" / "state" / "agent-reports"
-PID_FILE = "pid"
 FULL_CHECK = SCRIPTS_DIR / "review" / code_run_names.FULL_CHECK_SCRIPT
 # How long a check that is stopped for a restart is given to kill its suite and put deleted files back.
 STOP_CHECK_SECONDS = 30
@@ -189,16 +188,6 @@ def checked_agent_id(word):
     if not AGENT_ID.fullmatch(word):
         raise UsageError(f"{word!r} is not an agent id; expected {AGENT_ID_FORM}, as its own argument")
     return word
-
-
-def running_review_pid(repo):
-    """The pid in <git dir>/code-phase/pid when that process is alive, else None."""
-    pid_file = phase_dir(repo) / PID_FILE
-    try:
-        pid = int(pid_file.read_text().strip())
-    except (OSError, ValueError):
-        return None
-    return pid if process_group.pid_is_alive(pid) else None
 
 
 def start_in_background(argv, cwd, output_file, error_file, exit_file):
