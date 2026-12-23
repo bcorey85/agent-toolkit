@@ -56,6 +56,22 @@ def background_fork_id(tool_use_result):
     return agent_id
 
 
+def background_task_id(record):
+    """The task id of the background shell run a tool result record says it started, or None."""
+    tool_use_result = record.get("toolUseResult")
+    if not isinstance(tool_use_result, dict):
+        return None
+    return tool_use_result.get("backgroundTaskId")
+
+
+def task_notifications(carrier):
+    """(task id, body) of each closed task notification in `carrier`; the body is the text after the id."""
+    for task in NOTIFIED_TASK.finditer(carrier):
+        body, closing, _rest = carrier[task.end() :].partition("</task-notification>")
+        if closing:
+            yield task.group(1), body
+
+
 class LoopTranscript:
     """One read of a loop transcript: what the stop check and the run rows need from it."""
 
@@ -113,9 +129,8 @@ class LoopTranscript:
         for block in blocks:
             self.read_block(n, rec.get("type"), block)
 
-        tool_use_result = rec.get("toolUseResult")
-        self.read_skill_fork(tool_use_result, blocks)
-        if isinstance(tool_use_result, dict) and tool_use_result.get("backgroundTaskId"):
+        self.read_skill_fork(rec.get("toolUseResult"), blocks)
+        if background_task_id(rec):
             self.background_shells += [
                 (n, block.get("tool_use_id")) for block in blocks if block.get("type") == "tool_result"
             ]

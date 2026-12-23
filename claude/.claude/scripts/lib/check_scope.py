@@ -1,11 +1,11 @@
-"""What the steps of a shell command line run. It says whether the command runs tests (runs_tests), whether the
-command's only real step runs `-m unittest` or `manage.py test` (runs_only_unittest_format_step), whether a step can
-print a runner summary of its own (prints_own_runner_summary), which runner families it runs (runner_family), whether
-it is a test, lint, typecheck or build run (is_check), whether it names a test filter (names_test_filter) or a cargo
-test target (names_cargo_test_target), and how wide a check one unwrapped step runs (direct_check_scope). A whole run
-of a runner in RUNNER_VALUE_FLAGS reads none, not whole. Runner wrappers (poetry, pdm, pipenv or uv run, env, timeout
-and the like) are peeled first, so the command they run is the one judged. lib/check_scan.py reads a whole command
-line."""
+"""What the steps of a shell command line run. It says whether the command runs tests (runs_tests) or the repo's
+runner script (runs_test_runner_script), whether the command's only real step runs `-m unittest` or `manage.py test`
+(runs_only_unittest_format_step), whether a step can print a runner summary of its own (prints_own_runner_summary),
+which runner families it runs (runner_family), whether it is a test, lint, typecheck or build run (is_check), whether it
+names a test filter (names_test_filter) or a cargo test target (names_cargo_test_target), and how wide a check one
+unwrapped step runs (direct_check_scope). A whole run of a runner in RUNNER_VALUE_FLAGS reads none, not whole. Runner
+wrappers (poetry, pdm, pipenv or uv run, env, timeout and the like) are peeled first, so the command they run is the one
+judged. lib/check_scan.py reads a whole command line."""
 
 import os
 from collections import namedtuple
@@ -391,6 +391,16 @@ def runs_tests(command):
     check, a `cd`, a tool whose argument merely names a test folder, or a package-verb step whose `test-` word names
     a package (`npm install test-x`) is not. False for text that cannot be read."""
     return bool(test_steps(command))
+
+
+def runs_test_runner_script(command):
+    """True when a step runs this repo's `parallel_tests.py` runner, behind a memory cap too. False for text that
+    cannot be read."""
+    for words in simple_command_words(command) or []:
+        launched_words = program_words(words)
+        if runner_script_arguments(launched_words) is not None:
+            return True
+    return False
 
 
 def runs_only_unittest_format_step(command):
