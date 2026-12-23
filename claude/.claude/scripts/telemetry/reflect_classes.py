@@ -250,15 +250,15 @@ def run_approve(args):
         raise BadInputError(none_found)
 
     try:
-        added = failure_classes.add_class(notes.first_spellings[wanted])
+        approved_class = failure_classes.add_class(notes.first_spellings[wanted])
     except failure_classes.FailureClassesError as error:
         raise BadInputError(str(error)) from error
     except OSError as error:
         raise FailedError(f"could not write {failure_classes.list_path()}: {error}") from error
 
-    if added.added:
+    if approved_class.is_new:
         print(f"{failure_classes.list_path()} changed: commit it in agent-evals")
     for finding_id in pending:
-        append_class_row(finding_id, added.slug)
+        append_class_row(finding_id, approved_class.slug)
     print(f"violations moved: {len(pending)}")
     return 0

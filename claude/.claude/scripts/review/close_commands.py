@@ -324,8 +324,7 @@ class CloseRun:
         """(verdict, reason) after running only the failed tests on the final tree and on the base, side by side."""
         not_compared = f"`{command}` could not be compared with the base"
         folders = base_environment.ignored_folders(self.repo)
-        environment_names = base_environment.ENVIRONMENT_FOLDERS
-        left_out = [folder for folder in folders if pathlib.PurePosixPath(folder).name in environment_names]
+        left_out = [folder for folder in folders if base_environment.is_environment_folder(folder)]
         original = failure_report.read_unittest(self.repo, output, left_out).blocks
         selectors = failed_test_rerun.failed_tests(command, output, self.repo)
         if not original or not selectors:

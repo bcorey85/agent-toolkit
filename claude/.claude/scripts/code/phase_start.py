@@ -548,8 +548,8 @@ def move_old_review_state_aside(run_folder, repo, phase_args, continues_run):
     """Keep the review state only for a continued run at the phase phase.json still names."""
     if continues_run and _same_phase(code_run_folder.phase_binding(repo), phase_args):
         return
-    names = zip(stop_file_names.REVIEW_STATE_FILES, stop_file_names.PREVIOUS_REVIEW_STATE_FILES, strict=True)
-    for name, previous_name in names:
+    for name in stop_file_names.REVIEW_STATE_FILES:
+        previous_name = stop_file_names.PREVIOUS_NAMES[name]
         script_utils.move_aside(run_folder, name, previous_name, CALLER)
 
 
