@@ -56,7 +56,8 @@ def append_fact(repo, branch, fact):
 def append_failure(repo, entry):
     """Append a hook failure (`at`, `mode`, `reason`) to `_failed.jsonl`.
 
-    Named failures carry `branch`; unnamed failures carry `checkout` (a root or `null`).
+    Named failures carry `branch`; unnamed failures carry `checkout` (a root, or the folder the
+    session ran in when that work tree is gone).
     """
     append_jsonl(facts_dir(repo) / FAILED_NAME, entry)
 
