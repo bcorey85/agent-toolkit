@@ -8,18 +8,36 @@ STOP_FILES = (STOP_FILE, REVIEW_STOP_FILE)
 # Where phase_start moves a stale stop.md. Outside STOP_FILES: the relay reads it to exit 1 on a run that wrote no new
 # stop, and relays it only once, as a bounced stop.md.
 PREVIOUS_STOP_FILE = "stop.prev.md"
-# Where review_launch moves a stale review-stop.md. Outside STOP_FILES: the relay reads it to exit 1 on a run that
-# wrote no new stop, and relays it only once, as a bounced review-stop.md.
+# Where `write_stop.py --start` moves a stale review-stop.md. Outside STOP_FILES: the relay reads it to exit 1 on a run
+# that wrote no new stop, and relays it only once, as a bounced review-stop.md.
 PREVIOUS_REVIEW_STOP_FILE = "review-stop.prev.md"
 # Each moved-aside stop name -> (the stop it was moved from, the script that moved it).
 MOVED_ASIDE_STOPS = {
     PREVIOUS_STOP_FILE: (STOP_FILE, "phase_start"),
-    PREVIOUS_REVIEW_STOP_FILE: (REVIEW_STOP_FILE, "review_launch"),
+    PREVIOUS_REVIEW_STOP_FILE: (REVIEW_STOP_FILE, "write_stop"),
 }
 PREVIOUS_STOP_FILES = tuple(MOVED_ASIDE_STOPS)
 LOOP_DIR_FILE = "loop-dir"  # holds the path of the running loop's folder, where its reviewer requests go
 PREVIOUS_LOOP_DIR_FILE = "loop-dir.prev"  # where phase_start.py moves the last phase's loop-dir
-REVIEW_STATE_FILES = ("review-loop.md", "close-review-loop.md")  # what a review loop resumes from
-PREVIOUS_REVIEW_STATE_FILES = ("review-loop.prev.md", "close-review-loop.prev.md")  # in REVIEW_STATE_FILES order
+CLOSE_REVIEW_STATE_FILE = "close-review-loop.md"
+PREVIOUS_CLOSE_REVIEW_STATE_FILE = "close-review-loop.prev.md"
+REVIEW_RUN_STATE_FILE = "review-run-loop.md"  # /review's own, so it never writes over a /code phase's
+PREVIOUS_REVIEW_RUN_STATE_FILE = "review-run-loop.prev.md"
+# What a review loop resumes from, and each one's moved-aside name in the same order.
+REVIEW_STATE_FILES = ("review-loop.md", CLOSE_REVIEW_STATE_FILE, REVIEW_RUN_STATE_FILE)
+PREVIOUS_REVIEW_STATE_FILES = ("review-loop.prev.md", PREVIOUS_CLOSE_REVIEW_STATE_FILE, PREVIOUS_REVIEW_RUN_STATE_FILE)
+SEEDED_STATE_FILE = "seeded-loop.md"
+PREVIOUS_SEEDED_STATE_FILE = "seeded-loop.prev.md"
+CLOSE_REVIEW_STOP_FILE = "close-review-stop.md"
+PREVIOUS_CLOSE_REVIEW_STOP_FILE = "close-review-stop.prev.md"
+# The files a review run may start over, each -> its moved-aside name. A /code phase's files stay out: they may hold
+# its pending asks.
+REVIEW_RUN_FILES = {
+    REVIEW_RUN_STATE_FILE: PREVIOUS_REVIEW_RUN_STATE_FILE,
+    CLOSE_REVIEW_STATE_FILE: PREVIOUS_CLOSE_REVIEW_STATE_FILE,
+    SEEDED_STATE_FILE: PREVIOUS_SEEDED_STATE_FILE,
+    REVIEW_STOP_FILE: PREVIOUS_REVIEW_STOP_FILE,
+    CLOSE_REVIEW_STOP_FILE: PREVIOUS_CLOSE_REVIEW_STOP_FILE,
+}
 RUN_NOTES_FILE = "run-notes.txt"  # the run's notes the fork wrote, and the copy in each review loop's folder
 PREVIOUS_RUN_NOTES_FILE = "run-notes.prev.txt"  # where phase_start.py --new-run moves the last run's notes

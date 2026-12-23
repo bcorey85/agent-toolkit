@@ -101,6 +101,29 @@ class WriteStopTests(unittest.TestCase):
         self.assertEqual(res.returncode, 2)
         self.assertEqual((self.run_folder / "stop.md").read_text(), "previous stop\n")
 
+    def test_start_moves_a_review_runs_files_and_never_a_code_phases(self):
+        self.run_folder.mkdir(parents=True, exist_ok=True)
+        phase_files = {"review-loop.md": "pending ask\n", "stop.md": "paused\n"}
+        review_files = {"review-run-loop.md": "old round\n", "review-stop.md": "old stop\n"}
+        for name, text in {**phase_files, **review_files}.items():
+            (self.run_folder / name).write_text(text)
+
+        moved = self._run("--start", *review_files)
+
+        self.assertEqual(moved.returncode, 0, moved.stderr)
+        for name in phase_files:
+            stderr = io.StringIO()
+            # The patched cwd keeps a broken allowlist from moving files in the real run folder.
+            in_worktree = mock.patch.object(write_stop.os, "getcwd", return_value=str(self.worktree))
+            with self.subTest(name=name), in_worktree, contextlib.redirect_stderr(stderr):
+                self.assertEqual(write_stop.main(["--start", name]), 2)
+        self.assertFalse((self.run_folder / "review-run-loop.md").exists())
+        self.assertFalse((self.run_folder / "review-stop.md").exists())
+        self.assertEqual((self.run_folder / "review-run-loop.prev.md").read_text(), "old round\n")
+        self.assertEqual((self.run_folder / "review-stop.prev.md").read_text(), "old stop\n")
+        for name, text in phase_files.items():
+            self.assertEqual((self.run_folder / name).read_text(), text)
+
     def test_enforces_resume_review_gate_on_stop_md(self):
 
         self.run_folder.mkdir(parents=True, exist_ok=True)
