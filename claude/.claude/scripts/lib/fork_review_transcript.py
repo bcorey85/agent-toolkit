@@ -99,13 +99,6 @@ def string_content(record):
     return content
 
 
-def is_queued_command(record):
-    attachment = record.get("attachment")
-    if record.get("type") != "attachment" or not isinstance(attachment, dict):
-        return False
-    return attachment.get("type") == "queued_command"
-
-
 def after(lines, line_number):
     return any(line > line_number for line in lines)
 
@@ -381,7 +374,7 @@ def read_fork_review(transcript_path):
                 continue
 
             record = script_utils.transcript_record(line)
-            if record is None or is_queued_command(record):
+            if record is None or loop_transcript.queued_command_attachment(record) is not None:
                 continue
             if not SKILL_BASE.match(string_content(record)):
                 return ForkReview(False, reader.segments, False)

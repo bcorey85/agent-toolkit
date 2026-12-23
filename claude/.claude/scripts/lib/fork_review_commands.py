@@ -20,6 +20,7 @@ from code_run_names import (
     TARGETED_FLAG,
     WAIT_CHECK_VERB,
     WAIT_SCRIPT,
+    WRITE_STOP_SCRIPT,
     check_start,
 )
 from command_words import (
@@ -36,7 +37,6 @@ from launched_command import interpreter_family, placed_statements, toolkit_dirs
 from stop_file_names import STOP_FILE
 from transcript_time import epoch_of_timestamp
 
-WRITE_STOP_SCRIPT = "write_stop.py"
 RUNTIME_VALUE = "\0"
 TARGETED_VALUE_OPTIONS = frozenset({"--base", "--log", "--plan", "--phase", "--timeout", "--ci-gate"})
 

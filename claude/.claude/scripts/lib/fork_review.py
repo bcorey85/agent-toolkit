@@ -23,6 +23,7 @@ import plan_format
 import reviewed_tree
 import script_utils
 from agent_names import FORK_AGENT_TYPE
+from code_run_names import WRITE_STOP_SCRIPT
 from fork_review_commands import RUNTIME_VALUE
 from fork_review_transcript import (
     ForkReview,
@@ -41,7 +42,7 @@ REASON = (
     "stop. Finish step 4 of the /code skill: the review loop in `~/.claude/skills/_shared/review-loop.md`, then "
     "step e's change-file check and tick. If the run must stop before the phase ends, write an incomplete stop "
     f"to `<run folder>/{STOP_FILE}` with the Write tool, or pipe it through "
-    "the toolkit's `scripts/code/write_stop.py` when Write is refused there: what stopped and why, then its "
+    f"the toolkit's `scripts/code/{WRITE_STOP_SCRIPT}` when Write is refused there: what stopped and why, then its "
     "`To go on:` line. A shell redirect does not count, nor does a phase-complete stop without that review."
 )
 
