@@ -5,7 +5,7 @@ Fallback when the harness's worktree-isolation check refuses Write to a bare-lay
 Accepts only a file name from ALLOWED_FILES (never a path), enforces the same resume_review_gate check as
 gates/fork_write_scope.py for stop.md, and writes atomically from stdin.
 
-    python3 ~/.claude/scripts/code/write_stop.py --start <file> [<file>]
+    write_stop.py --start <file> [<file>]
 
 moves a review run's old files to their .prev.md names (stop_file_names.REVIEW_RUN_FILES), so the run's next Write of
 each name is new. It reads no stdin. Any other name exits 2 and nothing moves; a failed move exits 1.

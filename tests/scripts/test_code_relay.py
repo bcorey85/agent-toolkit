@@ -443,7 +443,7 @@ class ReviewedTreeRelayTest(unittest.TestCase):
         (self.run_folder / "review-stop.md").write_text(review_stop)
         (self.repo / "app.py").write_text("x = 2\n")
         self.assertIn(RE_REVIEW_FEEDBACK, self.relay().stdout)
-        # write_stop --start moves the review-stop.md aside on resume; os.replace keeps its mtime.
+        # write_stop --start moves the review-stop.md aside on a fresh /review; os.replace keeps its mtime.
         os.replace(self.run_folder / "review-stop.md", self.run_folder / "review-stop.prev.md")
 
         result = self.relay()
