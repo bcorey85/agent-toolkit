@@ -117,12 +117,20 @@ def summary_text(result, summaries):
     return SUMMARY_SEPARATOR.join(summaries) or "not found"
 
 
+def print_base_comparison(details):
+    if details.get("base_failure"):
+        print(f"pre-existing failure: {details['base_failure']['commit']}")
+    for test_name in details.get("base_failure_tests", []):
+        print(f"  {test_name}")
+    for base_note in details.get("base_notes", []):
+        print(f"note: {base_note}")
+
+
 def print_result(result, details, left_out, tree=None, command=None, *, label="full check"):
     """The result lines: the result, the tree the check covered, the command run, each Expected red entry left out,
     the summary and the files the check touched."""
     print(f"{label}: {result}")
-    if details.get("base_failure"):
-        print(f"pre-existing failure: {details['base_failure']['commit']}")
+    print_base_comparison(details)
     if tree:
         print(f"tree: {tree}")
     print(f"command: {command or 'none'}")

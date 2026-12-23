@@ -1,5 +1,5 @@
 """The target words of a check command (files, folders, node ids and dotted test labels): which words they are, the
-command without the deleted ones, and the command with others in their place."""
+command without the deleted or named ones, and the command with others in their place."""
 
 import os
 import pathlib
@@ -102,7 +102,7 @@ def strip_deleted_from_statement(repo, cwd, words, deleted):
         if candidate.resolve() in deleted:
             removed += 1
             continue
-        if candidate.is_file():
+        if candidate.is_file() or candidate.is_dir():
             remaining_targets += 1
         kept.append(word)
     if removed == 0:
@@ -110,6 +110,29 @@ def strip_deleted_from_statement(repo, cwd, words, deleted):
     if remaining_targets == 0:
         return None, True, True
     return kept, True, False
+
+
+def without_files(command, repo, files):
+    """The command without its target words that name one of `files` (resolved paths): as it is when it names none,
+    None when no target is left."""
+    parsed = bash_ast.read_command(command)
+    statement = runner_statement(parsed) if parsed.readable else None
+    if statement is None:
+        return command
+
+    cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
+    words = list(statement.all_words)
+    kept, removed_any, drop = strip_deleted_from_statement(repo, cwd, words, files)
+    if drop:
+        return None
+    if not removed_any:
+        return command
+
+    rebuilt = shlex.join(kept)
+    if statement is not parsed.statements[0]:
+        cd_step = shlex.join(parsed.statements[0].all_words)
+        rebuilt = f"{cd_step} {statement.operator} {rebuilt}"
+    return rebuilt
 
 
 def _names_existing_target(word, target_dir):

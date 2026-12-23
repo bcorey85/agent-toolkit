@@ -476,7 +476,7 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
             capture_output=True,
             text=True,
         )
-        self.assertNotIn(".git/full-check/base-run/", worktrees.stdout)
+        self.assertNotIn("base-run-", worktrees.stdout)
 
     def test_plan_edit_adds_deviation_ticks_phase_and_refuses_bad_edits(self):
         plan = self.root / "spec.md"
@@ -524,7 +524,7 @@ class BaseFailureStoreKeyTests(unittest.TestCase):
     def run_fn(self, worktree, command, log_file, timeout, env=None, base=None, targeted=False):
         self.calls += 1
         pathlib.Path(log_file).write_text("")
-        return full_check_base.PASSED, "", full_check_base.empty_details()
+        return full_check_base.PASSED, "", {**full_check_base.empty_details(), "exit_code": 0}
 
     def ask(self, env):
         return base_failure_run.base_blocks(self.repo, self.base, self.COMMAND, env, 60, self.run_fn)
