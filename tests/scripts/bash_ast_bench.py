@@ -75,7 +75,7 @@ def command_hash(probe, command):
     return hashlib.sha256((probe + "\0" + command).encode("utf-8", "surrogatepass")).hexdigest()
 
 
-# ---------------------------------------------------------------- side: one side's rows (runs under `python3 -I`)
+# ---------------------------------------------------------------- side: one side's rows (runs under `python3 -sE`)
 
 
 class ProbeTimeoutError(Exception):
