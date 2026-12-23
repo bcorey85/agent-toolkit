@@ -35,8 +35,9 @@
      `docker exec` pass
  12. a step that runs tools/merge_gate.py or tools/land_lane.py (land_lane_calls.py), which push to master inside
      Python, where no git-push rule sees it. Each passes only as the plain `python3 <main checkout's script> <lane
-     worktree>` with only plain `cd <dir>` steps before it, or as a `python3 <main checkout's script> --help` step
-     anywhere in a command, and never for a coder; the reader is land_lane_calls.py's:
+     worktree>` with only plain `cd <dir>` steps before it, or as a `python3 <main checkout's script>` step with
+     `--help` or `-h`, which may sit anywhere in a command whose every step that runs a landing script is plain or
+     such a help call, and never for a coder; the reader is land_lane_calls.py's:
      a run it does not see (such as through a variable, a substitution, env
      -S, a joined -m, a path built by an expansion, or a program it does not model) is not blocked; the committed
      script still runs AC18's checks, an altered copy or environment need not.

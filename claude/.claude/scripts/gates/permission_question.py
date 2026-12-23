@@ -26,8 +26,8 @@ Every exempt ask lives in one table (`EXEMPT_ASKS`), which drives both `closing_
   another live/Claude/active session, or a session holding the checkout, as the object of the verb, while keeping local
   DB/HTTP/test sessions and test runners local).
 - A decision that is the user's: the reply says so in any sentence up to the question (`USER_DECIDES`: `needs your
-  yes`, `is your call`, `only you can`), and no sentence just before that one reports a refused step redone; or
-  `CLAUDE.md` reserves the asked step (`RESERVED_ACTIONS`). The gate cannot tell whether that sentence is about the
+  yes`, `is your call`, `only you can`), and no sentence in the two before that one, or in it, reports a step redone;
+  or `CLAUDE.md` reserves the asked step (`RESERVED_ACTIONS`). The gate cannot tell whether that sentence is about the
   closing question, so a needless question passes when the reply leaves another decision to the user.
 
 A span in backticks or double quotes (straight or curly) on one line whose whole text is one permission
@@ -275,10 +275,20 @@ def asks_a_question(prompt):
 
 
 DECISION_OWNER = rf"(?:your|(?:the\s+)?user(?:{APOSTROPHE}s)?|a\s+human)"
+RULING_WORD = r"approval|ruling|sign-?off|decision"
+ASSENT_WORD = r"yes|go-?ahead|ok(?:ay)?"
+NEED_VERB = r"needs?|requires?|takes?"
+NOT_NEGATED = rf"(?<!not )(?<!n{APOSTROPHE}t )(?<!never )"
 # A report that says the decision is still the user's. A past one (`your December 6 ruling`) does not match.
+# A wait for a go-ahead, yes or ok is left out: any report can end on one.
 USER_DECIDES = re.compile(
-    r"\b(?:needs?|requires?|takes?|asks?\s+for|wait(?:s|ing)?\s+(?:on|for)|without|is|are)\s+(?:still\s+)?"
-    rf"{DECISION_OWNER}\s+(?:explicit\s+|own\s+)?(?:yes|approval|go-?ahead|ruling|sign-?off|ok(?:ay)?|call|decision)\b"
+    rf"{NOT_NEGATED}\b(?:{NEED_VERB}|asks?\s+for|without|is|are)\s+(?:still\s+)?"
+    rf"{DECISION_OWNER}\s+(?:explicit\s+|own\s+)?(?:{RULING_WORD}|{ASSENT_WORD}|call)\b"
+    rf"|\bwait(?:s|ing)?\s+(?:on|for)\s+(?:still\s+)?{DECISION_OWNER}\s+(?:explicit\s+|own\s+)?(?:{RULING_WORD}|call)\b"
+    rf"|{NOT_NEGATED}\b(?:{NEED_VERB})\s+explicit\s+{DECISION_OWNER}\s+(?:{RULING_WORD}|{ASSENT_WORD}|call)\b"
+    rf"|{NOT_NEGATED}\b(?:{NEED_VERB})\s+(?:explicit\s+)?(?:approval|sign-?off|a\s+ruling)\s+"
+    r"(?:from|by)\s+(?:you|the\s+user)\b"
+    rf"|\b{DECISION_OWNER}\s+(?:explicit\s+)?(?:{RULING_WORD}|{ASSENT_WORD})\s+is\s+(?:still\s+)?(?:needed|required)\b"
     r"|\breserve[sd]?\b[^.!?\n]{0,80}\bfor\s+(?:you|your|the\s+user|a\s+human)\b"
     r"|\bonly\s+(?:you|the\s+user)\s+can\b"
     r"|\bunless\s+you\s+(?:tell|ask)\b"

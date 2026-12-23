@@ -31,11 +31,20 @@ the last 60 days, eval runs left out.
 
 Refused messages fall from 127 to 97. All four reported messages pass. Judged by hand, 27 of the 30 that now pass ask
 for something the user must decide, and 3 do not: their report leaves a different decision to the user or quotes a rule.
-No message that passed before is refused now.
+None of the 448 replayed messages that passed before is refused now. One lost its exemption and still passes, because it
+answers a question from the user: its report says that the repo's CLAUDE.md requires a dated quote for every change the
+user asked for, and that sentence no longer counts as a decision left to the user.
 
-Left as false blocks: a report that asks for a user decision and never says that it is one, and closing a named session
-without a word such as "other" or "live" before "session".
-Left as false passes: a needless closing question in a report that leaves some other decision to the user.
+A need negated by `not`, `n't` or `never` directly before the verb does not count as a decision left to the user. A wait
+for a go-ahead, a yes or an ok does not count either.
+
+Left as false blocks: a report that asks for a user decision and never says that it is one; closing a named session
+without a word such as "other" or "live" before "session"; "It's your call" and "That's your call" with the contraction,
+refused before too; and a rule quoted as "requires the user to approve", "requires asking the user" or "requires human
+sign-off", which passed before.
+Left as false passes: a needless closing question in a report that leaves some other decision to the user; "Shall I
+start Phase 2 without your approval of each step?"; and other negated or past forms, such as "no longer needs your
+approval", "nothing needs your decision", "not waiting on your decision" and "I did this without your approval".
 
 ## Watch
 

@@ -3,7 +3,7 @@
 land_lane.py and merge_gate.py push to master from inside Python, so no git gate sees the push. The one form a
 non-coder may run either in is the plain `python3 <main checkout's script> <lane worktree>`, with only `cd <dir>`
 steps before it (`gate_steps` reads it; `is_trusted_gate_path` says the script word is the main checkout's copy). A
-`python3 <script> ... --help` step anywhere in a command prints help and lands nothing (`prints_help`).
+`python3 <script>` step with `--help` or `-h`, anywhere in a command, prints help and lands nothing (`prints_help`).
 A step runs a script when its command, after wrappers (env, nice, timeout, systemd-run, ...), is the script itself or
 a Python interpreter whose first non-option word is the script or `-m` and its module, or when a launcher (xargs,
 parallel, watch, flock, find -exec), read past its own options by launched_command, a shell `-c` text, an ssh command
@@ -153,20 +153,13 @@ class GateStep(typing.NamedTuple):
     prints_help: bool
 
 
-def is_literal_word(word_node):
-    """True when the shell passes the word on as written: no expansion, substitution, glob, brace list or tilde."""
-    if command_words.has_substitution_or_tilde(word_node):
-        return False
-    return not command_words.unquoted_expanding_word(word_node)
-
-
 def prints_help(statement):
     """True for `python3 <script> ...` with a help flag among its arguments, all literal: both landing scripts print
     help and return before any work when `help_requested` finds the flag at any place."""
     words = statement.words
     if statement.assignments or len(words) < 3 or words[0] != "python3":
         return False
-    if not all(is_literal_word(node) for node in statement.word_nodes[2:]):
+    if not all(command_words.is_literal_word(node) for node in statement.word_nodes[2:]):
         return False
     return script_utils.help_requested(words[2:])
 
