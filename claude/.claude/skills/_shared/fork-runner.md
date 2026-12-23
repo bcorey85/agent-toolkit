@@ -10,4 +10,4 @@ Dispatch every agent in the foreground (omit `run_in_background`): the Agent cal
 
 ## Ending the run hands back
 
-Write the final stop text to the skill's stop file with the Write tool. Your final reply is then only the line `Stop written: <absolute path of the stop file>`: the caller reads the text from the file. When you wrote no stop file, the final reply is the stop text itself. A stop states what stopped and what happens next, ends with the skill's `To go on:` line when the skill's rules call for one, never ends on a question, and never calls `AskUserQuestion`.
+Write the final stop text to the skill's stop file with the Write tool. Your final reply is then only the line `Stop written: <absolute path of the stop file>. Unless the skill you are running says how to read it, read that file and say it word for word.` When you wrote no stop file, the final reply is the stop text itself. A stop states what stopped and what happens next, ends with the skill's `To go on:` line when the skill's rules call for one, never ends on a question, and never calls `AskUserQuestion`.

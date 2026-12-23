@@ -1,6 +1,6 @@
 ---
 name: review-findings
-description: The `/review findings=` run on a Sonnet code-fork. Called only by /review, /cc and /pr-comments, with args that start with `findings=`; never call it otherwise. When it hands back, run `python3 ~/.claude/scripts/code/code_relay.py` in the same directory and do what it prints. When the user replies to its stop, run the stop's `To go on:` line with their reply.
+description: The `/review findings=` run on a Sonnet code-fork. Called only by /review, /cc and /pr-comments, with args that start with `findings=`; never call it otherwise.
 user-invocable: false
 context: fork
 agent: code-fork
