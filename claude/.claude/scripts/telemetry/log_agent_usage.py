@@ -127,11 +127,11 @@ def main():
         return 5
 
     try:
-        event = first_truthy(lambda: index(document, "hook_event_name"), lambda: "")
+        event = index(document, "hook_event_name")
     except JqError as error:
         sys.stderr.write(f"jq: error (at <stdin>:{line_number}): {error}\n")
         return 5
-    if raw_text(event).rstrip("\n") != "PostToolUse":
+    if event != "PostToolUse":
         return 0
 
     if not script_utils.telemetry_switch_on():

@@ -77,6 +77,7 @@ def allowed_files(repo, plan_argument, phase_id):
 
     phase_paths = expected_red.plan_phase_paths(plan_lines, phase_id)
     names = {SPAN_LINE_SUFFIX.sub("", span) for span in phase_paths.spans}
+    names.update(phase_paths.earlier, phase_paths.own)
     folders = set(phase_paths.folders)
     if plan_relative is not None:
         plan_folder = plan_format.plan_folder(plan_relative)

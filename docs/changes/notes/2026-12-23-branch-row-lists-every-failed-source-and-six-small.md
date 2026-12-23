@@ -20,7 +20,7 @@ queue: "1020"
 
 Two stale prompt lines, no rule added or reworded:
 
-- `claude/.claude/skills/_shared/reviewer/packs/smell.md` and the built `claude/.claude/agents/smell-reviewer.md`: the frontmatter description says the review loop sends the reviewer outside phase reviews, as it has since #871.
+- `claude/.claude/skills/_shared/reviewer/packs/smell.md` and the built `claude/.claude/agents/smell-reviewer.md`: the frontmatter description says the review loop sends the reviewer outside phase reviews, except round 1 of `branch-exit`, as it has since #871.
 - `claude/.claude/skills/hillclimb/reader-brief.md` drops its line on a refused quote: `hillclimb_reads.py` prints the next step with each refusal.
 
 ## Evidence
