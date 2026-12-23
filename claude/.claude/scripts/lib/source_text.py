@@ -70,65 +70,6 @@ COMMENT_STYLE_OF_SUFFIX = {
 }
 
 
-@dataclass
-class _BracketGroup:
-    is_bare_paren: bool
-    commas: int = 0
-
-
-def _opens_bare_paren(char, previous):
-    """True for a `(` that groups an expression: not directly after a name, `>` (a generic call such as `f<T>(a)` or
-    `f::<T>(a)`), `)`, `]`, `.` (`cb?.(a)`) or `!` (`dbg!(a)`), which make it a call."""
-    if char != "(":
-        return False
-    return not (previous.isalnum() or previous in ("_", "$", ">", ")", "]", ".", "!"))
-
-
-SUFFIXES_WITH_TUPLES = (".py", ".pyi")
-
-
-def has_tuple_syntax(path):
-    """True only for a Python file, where `(1,)` is a tuple; False for every other language and for no path."""
-    if path is None:
-        return False
-    return os.path.splitext(path)[1] in SUFFIXES_WITH_TUPLES
-
-
-def _close_group(kept, groups, char, has_tuples):
-    """Close the innermost bracket group at `char`: drop the comma kept right before it, unless it is the one comma
-    of a bare parenthesized tuple."""
-    group = groups.pop() if groups else _BracketGroup(False)
-    is_tuple_comma = has_tuples and char == ")" and group.is_bare_paren and group.commas == 1
-    if kept and kept[-1] == "," and not is_tuple_comma:
-        kept.pop()
-
-
-def normalized_block(lines, has_tuples=True):
-    """A block of lines reduced to what a formatter leaves alone: whitespace removed, `'` read as `"`, and no comma
-    right before a closing bracket. With has_tuples, the one comma of a bare parenthesized group stays: `(1,)` is a
-    tuple and `(1)` is not, while `f(a,)` and `f(a)` are the same call. Strings are not tracked: both sides of a
-    comparison go through the same rule."""
-    text = "\n".join(lines)
-    kept = []
-    groups = []
-    previous = ""
-    for raw in text:
-        before = previous
-        previous = raw
-        if raw.isspace():
-            continue
-
-        char = '"' if raw == "'" else raw
-        if char == "," and groups:
-            groups[-1].commas += 1
-        elif char in "([{":
-            groups.append(_BracketGroup(_opens_bare_paren(char, before)))
-        elif char in ")]}":
-            _close_group(kept, groups, char, has_tuples)
-        kept.append(char)
-    return "".join(kept)
-
-
 def indent_of(line):
     """The number of leading whitespace characters of the line."""
     return len(line) - len(line.lstrip())

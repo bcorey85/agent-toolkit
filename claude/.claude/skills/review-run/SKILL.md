@@ -28,7 +28,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
    - Either action: `coverage` verbatim when present, on its own line outside credit; each `strays` line that is not `none`; and the combined `HELPER TRIAL:` line if present.
    - `action: ask`: each ask (id, file:line, title, detail), blocker and failing check. Never rule a user-handed ask yourself. End with `To go on: /close-branch resume <your ruling>` when `close_check=true`, else `To go on: /review resume <your ruling>`.
 
-   A finished run with nothing waiting on the user has no `To go on:` line. Per `fork-runner.md`, make the stop file your final reply.
+   A finished run with nothing waiting on the user has no `To go on:` line. End the run per `fork-runner.md` § Ending the run hands back.
 
 3. **Resume** (the args start with `resume`):
    - When the text after `resume` starts with `state=<path>`, use that `<state>`, use `<run folder>/close-review-stop.md` as the stop file when `<path>` is not `<run folder>/review-loop.md` (else `<run folder>/review-stop.md`), and pass the rest as the user's ruling.

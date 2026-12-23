@@ -140,6 +140,17 @@ class BranchFactsTest(unittest.TestCase):
             [(sha, self.patch_id_of(sha), "s1")],
         )
 
+    def test_a_commit_is_recorded_when_the_same_call_removes_its_worktree(self):
+        lane = self.root / "lane"
+        self.git("worktree", "add", "-qb", "lane", str(lane))
+        command = f"cd {lane} && git commit --allow-empty -qm made && git worktree remove {lane}"
+        self.hook("pre", dict(self.bash_event("PreToolUse", command), cwd=str(lane)))
+        self.git("-C", str(lane), "commit", "--allow-empty", "-qm", "made")
+        self.git("worktree", "remove", str(lane))
+        self.hook("commit", dict(self.bash_event("PostToolUse", command), cwd=str(lane)))
+
+        self.assertEqual([fact["sha"] for fact in self.facts("lane", "commit")], [self.git("rev-parse", "lane")])
+
     def test_agent_pull_merge_counts_only_the_new_merge_as_an_agent_commit(self):
         base = self.git("rev-parse", "HEAD")
         upstream = self.root / "upstream"

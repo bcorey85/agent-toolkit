@@ -7,6 +7,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 import unittest
 
 import toolkit_paths
@@ -22,8 +23,8 @@ from wait_loop_gate import BACKGROUND_REASON, CODE_FORK_BACKGROUND_REASON, LOOP_
 TAG = "[wait-loop-gate] "
 
 
-def run_hook(stdin):
-    return subprocess.run([sys.executable, str(SCRIPT)], input=stdin, capture_output=True, text=True)
+def run_hook(stdin, env=None):
+    return subprocess.run([sys.executable, str(SCRIPT)], input=stdin, capture_output=True, text=True, env=env)
 
 
 def run_command(command, subagent=True, agent_type="coder", in_background=False):
@@ -299,6 +300,58 @@ class WaitLoopGateTest(unittest.TestCase):
                     self.assertIn("kill -0", reason)
         self.assert_passes('until ! pgrep -f "[r]un_round3.sh"; do sleep 10; done', subagent=False)
         self.assert_passes('pgrep -f "run_round3.sh"', subagent=False)
+
+    def test_main_session_sleep_for_a_running_landing_run_denied_until_its_exit_notice(self):
+        output_file = "/tmp/claude-1000/proj/session/tasks/b1abc2def.output"
+        launch = {
+            "type": "assistant",
+            "message": {
+                "role": "assistant",
+                "content": [
+                    {
+                        "type": "tool_use",
+                        "id": "toolu_01",
+                        "name": "Bash",
+                        "input": {"command": "python3 ~/.claude/scripts/tools/merge_gate.py /tmp/lane"},
+                    }
+                ],
+            },
+        }
+        started = {
+            "type": "user",
+            "message": {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": "toolu_01",
+                        "content": f"Command running in background with ID: b1abc2def. Output: {output_file}",
+                    }
+                ],
+            },
+            "toolUseResult": {"backgroundTaskId": "b1abc2def"},
+        }
+        notice = "<task-notification>\n<task-id>b1abc2def</task-id>\n<status>completed</status>\n</task-notification>"
+        exited = {"type": "attachment", "attachment": {"type": "queued_command", "prompt": notice}}
+
+        with tempfile.TemporaryDirectory() as folder:
+            transcript = pathlib.Path(folder) / "session.jsonl"
+            transcript.write_text(json.dumps(launch) + "\n" + json.dumps(started) + "\n")
+            payload = {
+                "tool_name": "Bash",
+                "tool_input": {"command": f"sleep 60; tail -5 {output_file}"},
+                "transcript_path": str(transcript),
+                "cwd": folder,
+            }
+            env = {**os.environ, "CLAUDE_CODE_ENTRYPOINT": "cli"}
+
+            running = run_hook(json.dumps(payload), env)
+            with transcript.open("a") as appended:
+                appended.write(json.dumps(exited) + "\n")
+            finished = run_hook(json.dumps(payload), env)
+
+        self.assertIn('"deny"', running.stdout)
+        self.assertEqual(finished.stdout, "")
 
     def test_garbage_stdin_passes(self):
         for stdin in (

@@ -35,7 +35,6 @@ from plan_automated_items import (
     AUTOMATED_ITEM_BOX,
     DEFERRED_TAG_NAMES,
     DEFERRED_VERIFICATION,
-    GATE_ENV_HINT,
     MOVING_BASE_DIFF,
     MOVING_BASE_DIFF_FIX,
     NO_AUTOMATED_CHECK,
@@ -45,7 +44,6 @@ from plan_automated_items import (
     automated_verification_rows,
     deferred_verification_tag,
     gate_env,
-    gate_env_text,
     moving_base_diff,
     phase_verification_rows,
     plain_verification_item_warnings,
@@ -83,7 +81,6 @@ from plan_criteria import (
     PROSE_CRITERIA_FIX,
     SESSION_RULING_MARK,
     SIGN_OFF,
-    TEST_STRATEGY_HEADING,
     TICKET_FILE_NAME,
     PlanFolder,
     _ac_reference_failure,
@@ -110,11 +107,8 @@ from plan_criteria import (
     plan_author_criteria_missing,
     plan_file_of,
     read_utf8,
-    run_criteria_entries,
     section_body,
     sign_off_names,
-    test_strategy_range,
-    test_strategy_section,
     text_around_section,
     ticket_beside,
     ticket_criteria,
@@ -126,7 +120,6 @@ from plan_criteria import (
 from plan_file_names import (
     PLAN_FILES_GLOB,
     PLANS_DIR,
-    QUESTIONS_FILE_NAME,
     RESEARCH_FILE_NAME,
     SPEC_FILE_NAME,
 )
@@ -147,7 +140,6 @@ from plan_owner import (
 from plan_sections import (
     ACCEPTANCE_HEADING,
     AGENT_VERIFIED_MARK,
-    DEVIATION_RULING_PREFIX,
     DEVIATIONS_HEADING,
     FILE_ENTRY,
     FOREIGN_START,
@@ -163,9 +155,7 @@ from plan_sections import (
     PHASE_ID,
     PHASE_STATUS_LINE,
     RISK_MARK,
-    SAME_AS_PHASE,
     SECTION_LEVELS,
-    SESSION_RULING_OWNER,
     STATUS_ITEM_START,
     SUCCESS_GROUP_HEADING,
     TICKET_KEY,
@@ -262,32 +252,6 @@ def closing_skill(title):
     return next((skill for pattern, skill in CLOSING_PHASES if pattern.search(title)), None)
 
 
-def cited_phases(plan_lines, phase_id, phase_text):
-    """(id, start, end) of each other phase that the phase text reuses with 'same as Phase N', directly or through
-    another cited phase's own citation, start 1-based."""
-    cited = []
-    seen = {phase_id}
-    pending = [phase_text]
-    while pending:
-        for cited_id, section in _unseen_cited_sections(plan_lines, pending.pop(), seen):
-            cited.append((cited_id, section["start"] + 1, section["end"]))
-            pending.append("\n".join(plan_lines[section["start"] : section["end"]]))
-    return cited
-
-
-def _unseen_cited_sections(plan_lines, text, seen):
-    """(id, section) for each phase the text cites that has a section and is not in `seen`, which gains its id."""
-    sections = []
-    for match in SAME_AS_PHASE.finditer(text):
-        cited_id = match.group(1)
-        section = phase_section(plan_lines, cited_id)
-        if section is None or cited_id in seen:
-            continue
-        seen.add(cited_id)
-        sections.append((cited_id, section))
-    return sections
-
-
 def parse_plan_with_closing_phases(plan_lines):
     """parse_plan with the closing phases recognised by their titles."""
     return parse_plan(plan_lines, closing_skill)
@@ -307,14 +271,6 @@ def phase_text(plan_lines, number):
     if section is None:
         return None
     return "\n".join(plan_lines[section["start"] : section["end"]])
-
-
-def phase_line_range(plan_lines, number):
-    """(first, last) line numbers from 1 of the phase's section, or None when the plan has no section for it."""
-    section = phase_section(plan_lines, number)
-    if section is None:
-        return None
-    return section["start"] + 1, section["end"]
 
 
 def repo_root_for_plan(plan):
@@ -388,33 +344,6 @@ def append_deviation(plan_path, entry):
         references = next((i for i in sections if lines[i].strip() == "## References"), len(lines))
         lines[references:references] = ["## Plan Deviations", "", *entry, ""]
     script_utils.write_text_atomically(plan_path, "\n".join(lines))
-
-
-USER_RULING = "user"
-SESSION_RULING = "session"
-PLAN_CHECK_OWNER_COMMAND = "python3 ~/.claude/scripts/code/plan_check.py owner <plan>"
-
-
-def is_ruling_by(by):
-    """True when a `--by` value names who ruled: the user or the session."""
-    return by in (USER_RULING, SESSION_RULING)
-
-
-def ruling_deviation(phase, decision, owner, ruled_at, ruling_words, disagreement):
-    """The `## Plan Deviations` entry lines for one plan-impact ruling. `ruled_at` is "YYYY-MM-DD HH:MM"; a phase of
-    None leaves the phase out of the entry's first line."""
-    ruled_on = ruled_at.split()[0]
-    dated = f"- {ruled_on} (Phase {phase})" if phase is not None else f"- {ruled_on}"
-    ruling_line = " ".join(ruling_words.split())
-    entry = [
-        f"{dated}: {decision}. Ruled by {owner} at {ruled_at}.",
-        "",
-        f"{DEVIATION_RULING_PREFIX}{ruling_line}",
-        "",
-        "  The disagreement:",
-    ]
-    entry += ["  " + line for line in disagreement.splitlines()]
-    return entry
 
 
 def plan_failure_rows(plan, plan_name):
@@ -584,13 +513,11 @@ __all__ = [
     "DEFERRED_TAG_NAMES",
     "DEFERRED_VERIFICATION",
     "DEVIATIONS_HEADING",
-    "DEVIATION_RULING_PREFIX",
     "DONE_WHEN",
     "DONE_WHEN_HEADING",
     "FILE_ENTRY",
     "FOREIGN_START",
     "GATE_CLAUSE",
-    "GATE_ENV_HINT",
     "HUMAN_ONLY_MARK",
     "ID_LINE",
     "ID_SPAN",
@@ -621,19 +548,15 @@ __all__ = [
     "PLAN_ONLY_PLAN_NAME",
     "PLAN_OWNER_RULE_CONDITION",
     "PROSE_CRITERIA_FIX",
-    "QUESTIONS_FILE_NAME",
     "RESEARCH_FILE_NAME",
     "RISK_MARK",
-    "SAME_AS_PHASE",
     "SECTION_LEVELS",
     "SESSION_RULING_MARK",
-    "SESSION_RULING_OWNER",
     "SIGN_OFF",
     "SOURCE_LINE",
     "SPEC_FILE_NAME",
     "STATUS_ITEM_START",
     "SUCCESS_GROUP_HEADING",
-    "TEST_STRATEGY_HEADING",
     "TICKET_FILE_NAME",
     "TICKET_KEY",
     "TOP_LEVEL_BULLET",
@@ -668,7 +591,6 @@ __all__ = [
     "file_entry_paths",
     "find_plan_in_dir",
     "gate_env",
-    "gate_env_text",
     "heading_level",
     "issue_source_lines",
     "issue_source_text",
@@ -702,12 +624,9 @@ __all__ = [
     "plan_criteria_owner",
     "plan_file_of",
     "required_structure",
-    "run_criteria_entries",
     "runs_no_command",
     "section_body",
     "sign_off_names",
-    "test_strategy_range",
-    "test_strategy_section",
     "text_around_section",
     "ticket_beside",
     "ticket_criteria",

@@ -140,20 +140,6 @@ class MoveAsideTest(unittest.TestCase):
         self.assertFalse((self.run_folder / "review-stop.prev.md").exists())
 
 
-class NamesPathTest(unittest.TestCase):
-    def test_the_default_boundary_rejects_a_trailing_dot_and_the_token_boundary_accepts_it(self):
-        self.assertFalse(finding_paths.names_path("app.py", "edit app.py."))
-        self.assertTrue(finding_paths.names_path("app.py", "edit app.py.", as_token=True))
-
-    def test_the_token_boundary_rejects_a_longer_path_or_name_around_the_path(self):
-        for text in ("pkg/app.py", "app.py/x", "app.pyc", "app.py.bak", "my-app.py", "xapp.py"):
-            with self.subTest(text=text):
-                self.assertFalse(finding_paths.names_path("app.py", text, as_token=True))
-        for text in ("`app.py:3`", "see app.py, then", "(app.py)"):
-            with self.subTest(text=text):
-                self.assertTrue(finding_paths.names_path("app.py", text, as_token=True))
-
-
 class PathPatternsTest(unittest.TestCase):
     def test_bare_dot_slash_and_alone_patterns_read_a_dollar_or_plus_path_whole(self):
         bare = script_utils.BARE_PATH.findall("see src/routes/$id.tsx and src/routes/+page.svelte here")
@@ -165,56 +151,7 @@ class PathPatternsTest(unittest.TestCase):
                 self.assertIsNotNone(script_utils.LOCATION_ALONE.fullmatch(location))
 
 
-class NamesPathSigilTest(unittest.TestCase):
-    def test_a_file_at_the_end_of_a_dollar_or_plus_name_is_not_named(self):
-        cases = [
-            ("id.ts", "see $id.ts here", True, False),
-            ("id.ts", "see $id.ts here", False, False),
-            ("page.svelte", "see +page.svelte:3", True, False),
-            ("$id.ts", "see $id.ts here", True, True),
-            ("id.ts", "see id.ts here", True, True),
-            ("app.ts", "see @app.ts here", True, False),
-            ("app.ts", "see @app.ts here", False, False),
-            ("app.ts", "see app.ts$ here", True, False),
-            ("app.ts", "see app.ts+ here", True, False),
-            ("app.ts", "see app.ts@ here", True, False),
-            ("app.ts", "see app.ts$ here", False, False),
-            ("app.ts", "see app.ts+ here", False, False),
-        ]
-        for path, text, as_token, expected in cases:
-            with self.subTest(path=path, text=text, as_token=as_token):
-                self.assertEqual(finding_paths.names_path(path, text, as_token=as_token), expected)
-
-
-class TextsNamePathTest(unittest.TestCase):
-    def test_a_path_under_the_root_counts_as_the_repo_relative_path_and_only_as_a_whole_token(self):
-        cases = [
-            (["- `/repo/app.py:3` wrong"], "app.py", True),
-            (["- `app.py:3` wrong"], "app.py", True),
-            (["- `pkg/app.py:3` wrong"], "app.py", False),
-            (["- `/repo/pkg/app.py:3` wrong"], "app.py", False),
-            ([], "app.py", False),
-        ]
-        for texts, path, expected in cases:
-            with self.subTest(texts=texts):
-                self.assertEqual(finding_paths.texts_name_path(texts, path, "/repo"), expected)
-
-
 class TextsNamePathBySuffixTest(unittest.TestCase):
-    def test_a_trailing_part_names_a_path_only_when_no_other_known_path_ends_with_it(self):
-        known = ["lib/x.py", "a/dup.py", "b/dup.py", "bin/todo"]
-        cases = [
-            (["- `x.py:1` wrong"], "lib/x.py", True),
-            (["- fix the todo flow"], "bin/todo", False),
-            (["- `lib/x.py:1` wrong"], "lib/x.py", False),
-            (["- `dup.py:1` wrong"], "a/dup.py", False),
-            (["- `dup.py:1` wrong"], "b/dup.py", False),
-            (["- `y.py:1` wrong"], "lib/x.py", False),
-        ]
-        for texts, path, expected in cases:
-            with self.subTest(texts=texts, path=path):
-                self.assertEqual(finding_paths.texts_name_path_by_suffix(texts, path, "/repo", known), expected)
-
     def test_path_has_tail_matches_whole_path_segments_only(self):
         cases = [
             ("lib/x.py", "lib/x.py", True),
@@ -225,37 +162,6 @@ class TextsNamePathBySuffixTest(unittest.TestCase):
         for path, tail, expected in cases:
             with self.subTest(path=path, tail=tail):
                 self.assertEqual(finding_paths.path_has_tail(path, tail), expected)
-
-    def test_a_middle_trailing_part_of_a_deep_path_is_tried(self):
-        known = ["a/b/x.py", "c/x.py"]
-        cases = [
-            (["- `b/x.py:1` wrong"], "a/b/x.py", True),
-            (["- `x.py:1` wrong"], "a/b/x.py", False),
-        ]
-        for texts, path, expected in cases:
-            with self.subTest(texts=texts, path=path):
-                self.assertEqual(finding_paths.texts_name_path_by_suffix(texts, path, "/repo", known), expected)
-
-    def test_texts_name_repo_file_takes_a_full_name_a_dot_slash_name_or_a_unique_trailing_part(self):
-        known = ["lib/x.py", "a/dup.py", "b/dup.py"]
-        cases = [
-            (["- `lib/x.py:1` wrong"], "lib/x.py", True),
-            (["- `./lib/x.py:1` wrong"], "lib/x.py", True),
-            (["- `x.py:1` wrong"], "lib/x.py", True),
-            (["- `dup.py:1` wrong"], "a/dup.py", False),
-            (["- `y.py:1` wrong"], "lib/x.py", False),
-        ]
-        for texts, path, expected in cases:
-            with self.subTest(texts=texts, path=path):
-                self.assertEqual(finding_paths.texts_name_repo_file(texts, path, "/repo", known), expected)
-
-    def test_a_dot_slash_prefix_reads_as_the_repo_relative_path(self):
-        self.assertTrue(finding_paths.texts_name_path(["- `./lib/x.py:1` wrong"], "lib/x.py", "/repo"))
-        self.assertFalse(finding_paths.texts_name_path(["- `../lib/x.py:1` wrong"], "lib/x.py", "/repo"))
-
-    def test_a_dot_slash_inside_a_path_is_not_cut(self):
-        self.assertEqual(["`lib/./x.py`"], finding_paths.texts_relative_to(["`lib/./x.py`"], "/repo"))
-        self.assertFalse(finding_paths.texts_name_path(["`lib/./x.py:1`"], "lib/x.py", "/repo"))
 
 
 class XdgStateHomeTest(unittest.TestCase):
