@@ -5,8 +5,8 @@ hold a question that asks to go on: `want me to`, `do you want that|this|it|them
 `should I`, `would you like me to`, `okay to proceed`, `go ahead and`, `ready to`, with no sentence end (`.` or `!`
 before a space) between the phrase and the `?`.
 
-Every exempt ask lives in one table (`EXEMPT_ASKS`), which drives both `closing_question` and the block message
-`REASON` so the detector and the message stay in sync:
+Every exempt ask lives in one table (`EXEMPT_ASKS`), which drives both `closing_permission_question` and the block
+message `REASON` so the detector and the message stay in sync:
 - Irreversible or outward verbs (commit, push, merge, deploy, publish, release, delete, drop, reset, rebase, force,
   send, email, post, install, upgrade, migrate, void, cancel, refund, revoke, submit, approve, archive, remove,
   overwrite, wipe, purge, truncate, destroy, reply, notify, message, ping, public/publicly).
@@ -410,7 +410,7 @@ def offers_choice(asked_step):
     return False
 
 
-def closing_question(message, cwd):
+def closing_permission_question(message, cwd):
     """Return the final permission-style match unless exempt; do not reconsider earlier matches."""
     unquoted_message = without_quoted_spans(OPENING_QUESTION, message.strip())
     tail = unquoted_message[-TAIL_CHARACTERS:]

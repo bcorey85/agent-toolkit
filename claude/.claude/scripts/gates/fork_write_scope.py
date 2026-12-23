@@ -37,7 +37,7 @@ from agent_names import FORK_AGENT_TYPE
 from code_run_names import RUN_FOLDER_NAME
 from plan_file_names import COMMENTS_HEADING, TICKET_FILE_NAME
 
-DENY_TEXT = (
+BLOCK_TEXT = (
     f"[{GATE_NAME}] code-fork writes only files in its run folder, the path `git rev-parse "
     "--path-format=absolute --git-path code-phase` prints. {file_path} is outside it. Send any other edit "
     "to a coder."
@@ -75,7 +75,7 @@ def resume_review_reason(file_path, content=""):
     sys.path.insert(0, os.path.join(os.path.dirname(LIB_DIR), "code"))
     import resume_review_gate
 
-    return resume_review_gate.stop_write_deny_reason(resolved, content)
+    return resume_review_gate.stop_write_block_reason(resolved, content)
 
 
 def ticket_rewrite_problem(file_path, content):
@@ -115,7 +115,7 @@ def ticket_rewrite_problem(file_path, content):
     return None
 
 
-def write_deny_reason(payload, hook_input):
+def write_block_reason(payload, hook_input):
     """The block text for a code-fork Write outside a run folder that is no ticket Comments rewrite, or for stop.md
     of a /code resume whose source changed with no review loop started or that repeats the last stop unchanged,
     else None."""
@@ -132,9 +132,9 @@ def write_deny_reason(payload, hook_input):
         problem = ticket_rewrite_problem(named_file, tool_input.get("content"))
         if problem is None:
             return None
-        deny_text = DENY_TEXT.format(file_path=named_file)
-        return f"{deny_text} Only a rewrite of its `{COMMENTS_HEADING}` section passes: {problem}."
-    return DENY_TEXT.format(file_path=file_path or "The Write names no file and")
+        block_text = BLOCK_TEXT.format(file_path=named_file)
+        return f"{block_text} Only a rewrite of its `{COMMENTS_HEADING}` section passes: {problem}."
+    return BLOCK_TEXT.format(file_path=file_path or "The Write names no file and")
 
 
 def main():
@@ -150,7 +150,7 @@ def main():
     try:
         import hook_input
 
-        reason = write_deny_reason(payload, hook_input)
+        reason = write_block_reason(payload, hook_input)
         if reason:
             hook_input.emit_decision("deny", reason)
     except Exception as error:

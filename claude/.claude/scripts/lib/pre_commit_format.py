@@ -353,7 +353,7 @@ def pre_commit_runner(repo, env=None):
         candidate = repo_path / venv / "bin" / "pre-commit"
         if candidate.is_file() and os.access(candidate, os.X_OK):
             return [f"{venv}/bin/pre-commit"]
-    check_path = gate_env.check_env(repo_path, env).get("PATH")
+    check_path = gate_env.toolchain_env(repo_path, env).get("PATH")
     if shutil.which("pre-commit", path=check_path):
         return ["pre-commit"]
     install_python = _hook_install_python(repo_path)

@@ -400,14 +400,14 @@ def report_to_refusal(repo):
         )
         return None
     own_session_id = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
-    orchestrator_id = lane.get("orchestrator")
-    renamed_to = registry.owner_label(orchestrator_id) if orchestrator_id else None
+    orchestrating_session_id = lane.get("orchestrator")
+    renamed_to = registry.owner_label(orchestrating_session_id) if orchestrating_session_id else None
     if renamed_to is None:
         what_happened = f"has ended (it was named {reports_to})"
         target = "<session name or id>"
     else:
         what_happened = f"was renamed {reports_to} -> {renamed_to}"
-        target = orchestrator_id
+        target = orchestrating_session_id
 
     live_labels = {row["sessionId"]: session_registry.holder_label(row) for row in registry.identified_rows()}
     if own_session_id in live_labels:

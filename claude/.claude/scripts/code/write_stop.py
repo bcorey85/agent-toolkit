@@ -93,9 +93,9 @@ def main(argv=None):
         print("write_stop: stdin is empty; nothing written", file=sys.stderr)
         return 2
 
-    deny = resume_review_gate.stop_write_deny_reason(target, content)
-    if deny:
-        print(deny, file=sys.stderr)
+    block_reason = resume_review_gate.stop_write_block_reason(target, content)
+    if block_reason:
+        print(block_reason, file=sys.stderr)
         return 2
 
     script_utils.write_text_atomically(target, content)

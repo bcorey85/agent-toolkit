@@ -241,7 +241,7 @@ def fingerprint(repo_dir):
     return str(top), tree_hash
 
 
-def reviewed_fingerprint(repo_dir, base="HEAD"):
+def notes_free_fingerprint(repo_dir, base="HEAD"):
     """`fingerprint` with the notes paths the repo's committed list and docs/ name left out: the tree a review
     credits, taken against `base`. A bad committed list is named on stderr and leaves only docs/ out. None as
     `fingerprint`."""

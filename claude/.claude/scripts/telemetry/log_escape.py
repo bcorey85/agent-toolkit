@@ -375,7 +375,7 @@ class EscapeWriter:
 
     def append_finding(self, ctx, action, finding_id, *, with_text):
         arguments = pre_credit_arguments(ctx, action, finding_id, with_text=with_text)
-        stderr = review_row_logger.finding_failure_stderr(arguments, self.root)
+        stderr = review_row_logger.run_finding_logger(arguments, self.root)
         if stderr is not None:
             sys.stderr.write(stderr)
             self.record_failure(ctx.item, [*ctx.failed, "append"], stderr.strip())

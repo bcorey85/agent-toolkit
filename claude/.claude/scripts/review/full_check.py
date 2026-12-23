@@ -80,7 +80,6 @@ from full_check_base import (
     UNVERIFIED,
     caller_ci_result,
     changed_paths_since,
-    configured_check_command,
     declared_missing_modules,
     empty_details,
     existed_at_base,
@@ -91,6 +90,7 @@ from full_check_base import (
     print_result,
     pyproject_names,  # noqa: F401
     resolved_check,
+    resolved_check_command,
 )
 from full_check_base import (
     fault_note as fault_note,
@@ -262,7 +262,7 @@ def run(
     `check_command` is the declared `Quality check:` command, or it with the Expected red steps in `left_out` taken out
     (phase_check); None when there is none, the entries leave out all of it, or the diff against `base` touches
     none of the discovered check's parts (NOT_RUN_NO_PART). The command is run as given: the
-    caller takes it from configured_check_command(repo, base), so a discovered check is already narrowed to the parts
+    caller takes it from resolved_check_command(repo, base), so a discovered check is already narrowed to the parts
     the diff against `base` touches. `source` names where a command the
     caller overrode came from (the started row records it; default the resolved check's source). It runs in one
     shell. With `receipt` the run writes its receipt rows and
@@ -370,7 +370,7 @@ class FailedPart(NamedTuple):
 
 
 def checkout_state(repo, log):
-    return script_utils.head_commit(repo), full_check_receipt.current_tree(repo, log)
+    return script_utils.head_commit(repo), full_check_receipt.current_fingerprint(repo, log)
 
 
 def failed_parts(command, output, exit_code):
@@ -660,7 +660,7 @@ def main(argv, source=suites_on_github.DEFAULT_SOURCE):
             parser.error("--targeted does not take a CI gate or a handed command")
         return full_check_targeted.run_targeted(args, parser, run_fn=run)
 
-    declared = configured_check_command(args.repo, args.base)
+    declared = resolved_check_command(args.repo, args.base)
     command_words = argv[separator + 1 :]
     handed_command = shlex.join(command_words) if len(command_words) > 1 else "".join(command_words)
     if handed_command and handed_command != declared:

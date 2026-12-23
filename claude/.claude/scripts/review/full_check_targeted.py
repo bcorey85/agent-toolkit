@@ -90,7 +90,7 @@ def _judge_changes(repo, command, changes, base, timeout, env, run_fn):
         return ArtifactJudgment(False, None, f"targeted check: {problem}")
 
     why = "it changed files here"
-    found = base_failure_run.base_blocks(repo, base, command, env, timeout, run_fn, why=why, with_report=False)
+    found = base_failure_run.base_run_result(repo, base, command, env, timeout, run_fn, why=why, with_report=False)
     if found.unfinished:
         raise base_failure_run.BaseRunNoResultError(found.reason)
     if found.row is None:
@@ -231,7 +231,7 @@ def _tree_changed(repo, log, tree, head):
     return (
         not tree
         or not head
-        or full_check_receipt.current_tree(repo, log) != tree
+        or full_check_receipt.current_fingerprint(repo, log) != tree
         or full_check_receipt.current_head(repo) != head
     )
 
@@ -516,7 +516,7 @@ def run_targeted_steps(repo, steps, args, base, env, left_out, run_id, *, run_fn
     log = pathlib.Path(args.log).resolve()
     log.parent.mkdir(parents=True, exist_ok=True)
     tested = False
-    tree = full_check_receipt.current_tree(repo, log)
+    tree = full_check_receipt.current_fingerprint(repo, log)
     head = full_check_receipt.current_head(repo)
     git_dir = script_utils.git_path(repo, ".")
     backup_folder = step_changes.backup_folder(repo)
@@ -644,7 +644,7 @@ def _run_locked(args, parser, repo, base, run_fn):
         print("targeted check: not run (no changed-path test or lint command resolved)")
         for entry in left_out:
             print("expected red: " + expected_red.entry_text(entry))
-        tree = full_check_receipt.current_tree(repo, args.log)
+        tree = full_check_receipt.current_fingerprint(repo, args.log)
         process_group.stop_requests.ignore()
         full_check_receipt.write_targeted_evidence(
             repo,

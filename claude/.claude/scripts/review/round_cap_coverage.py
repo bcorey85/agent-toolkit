@@ -55,13 +55,13 @@ def setting_skip_coverage_problem(repo):
     )
 
 
-def round_cap_coverage_problem(repo):
+def round_budget_coverage_problem(repo):
     """None when a check covers the final tree of a loop that used up its round budget: a passed full check or CI gate,
     or, when the suites-on-GitHub setting skipped it, a green local suite run or GitHub test run on the tree, or, when
     the full check deferred to CI, green GitHub runs of every workflow on the tree. Else why none does."""
     if not repo:
         return NO_PASSED_CHECK
-    problem, finished = full_check_receipt.latest_receipt(repo, accepts_skipped=True)
+    problem, finished = full_check_receipt.check_latest_receipt(repo, accepts_skipped=True)
     if finished is None:
         return f"{NO_PASSED_CHECK}: {problem}"
     # The setting's skip checked no tree, so a tree that moved past its receipt (the committed fix pass) loses

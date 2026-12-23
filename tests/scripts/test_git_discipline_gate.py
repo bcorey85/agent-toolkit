@@ -685,7 +685,7 @@ class NamesProtectedBranchTest(unittest.TestCase):
         self.assertFalse(git_destructive_calls.names_protected_branch(feature))
 
 
-MASKED_COMMIT_DENIED = "[git-discipline-gate] git commit after a pipeline into tail or head is blocked"
+MASKED_COMMIT_BLOCKED = "[git-discipline-gate] git commit after a pipeline into tail or head is blocked"
 MASKED_COMMIT_APPROVED_FORM = "`cmd > log; rc=$?; tail log; [ $rc -eq 0 ] && git commit`"
 
 
@@ -701,11 +701,11 @@ class MaskedCommitGateTest(GateCaseBase):
             "a | head -3 && git commit -m x",
         ):
             with self.subTest(command=command):
-                reason = self.assert_denied(command, MASKED_COMMIT_DENIED)
+                reason = self.assert_denied(command, MASKED_COMMIT_BLOCKED)
                 self.assertIn(MASKED_COMMIT_APPROVED_FORM, reason)
 
     def test_the_deny_text_names_the_exit_code_and_the_pipefail_cost(self):
-        reason = self.assert_denied("a | tail && git commit -m x", MASKED_COMMIT_DENIED)
+        reason = self.assert_denied("a | tail && git commit -m x", MASKED_COMMIT_BLOCKED)
         self.assertIn("the pipeline takes tail's or head's exit code", reason)
         self.assertIn("can exit 141 and stop a good commit", reason)
         self.assertLess(reason.index("rc=$?"), reason.index("set -o pipefail"))
@@ -728,7 +728,7 @@ class MaskedCommitGateTest(GateCaseBase):
             "setopt pipefail; unsetopt pipefail; a | tail && git commit -m x",
         ):
             with self.subTest(command=command):
-                self.assert_denied(command, MASKED_COMMIT_DENIED)
+                self.assert_denied(command, MASKED_COMMIT_BLOCKED)
 
     def test_an_earlier_rule_keeps_its_own_text(self):
         self.assert_denied("git stash | tail && git commit -m x", "[git-discipline-gate] git stash is blocked")

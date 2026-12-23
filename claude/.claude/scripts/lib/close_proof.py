@@ -218,7 +218,7 @@ def _met_by_full_check(repo, command):
     if declared is None or declared.command != command:
         return ""
 
-    problem, finished = full_check_receipt.latest_receipt(repo)
+    problem, finished = full_check_receipt.check_latest_receipt(repo)
     if not problem and finished.get("result") == PASSED:
         return "the full-check receipt on this tree"
     if not ci_run.head_tree_runs_reason(repo):

@@ -106,24 +106,24 @@ FIX_WRITE_FLAGS = ("--fix", "--write")
 # The second line of a run record whose output went through tail, head, grep or rg and was not kept in a file.
 CUT_MARK = "cut"
 REPORT_STOP = "stop retrying: a subagent hands the failure to its caller, and the main session tells the user"
-DENY_TAIL = (
+BLOCK_TAIL = (
     f" If it still fails after that batch fix, {REPORT_STOP}. To repeat a check on purpose, run it in one "
     "loop over two or more values, `for i in 1 2 3; do <check>; done`. If you believe this block is wrong, "
     f"{REPORT_STOP}, naming the command you were about to run."
 )
-DENY_TEXT = (
+BLOCK_TEXT = (
     "' already ran this session and nothing has been edited since. Re-running unchanged code cannot "
     "produce a different result. Read that run's whole output, fix every failure in one batch, then run "
-    f"it once more with its output redirected to {CHECK_LOG} and read the WHOLE log." + DENY_TAIL
+    f"it once more with its output redirected to {CHECK_LOG} and read the WHOLE log." + BLOCK_TAIL
 )
-CUT_DENY_TEXT = (
+CUT_BLOCK_TEXT = (
     "' already ran this session and nothing has been edited since, and that run's output went through "
     "tail, head, grep or rg. Run it once more with no tail, head, grep or rg after it and its output "
     f"sent to a file, `<check> {LOG_REDIRECT}`, with any file list written out rather than built "
     "by a `$( )` substitution. Read the WHOLE log, fix every failure in one batch, then run it once "
-    "more." + DENY_TAIL
+    "more." + BLOCK_TAIL
 )
-CHAIN_DENY_TEXT = (
+CHAIN_BLOCK_TEXT = (
     " This call was blocked as a whole because of that fragment alone: none of its other steps ran. "
     "Send the other steps again without it, as their own call."
 )
@@ -139,7 +139,7 @@ CheckStep = collections.namedtuple(
 )
 
 
-class DenyError(Exception):
+class BlockError(Exception):
     pass
 
 
@@ -222,7 +222,7 @@ def run_record_lines(run_file):
         return []
 
 
-def recorded_git_state_hash(run_file):
+def recorded_state_hash(run_file):
     record_lines = run_record_lines(run_file)
     return record_lines[0].strip() if record_lines else ""
 
@@ -339,7 +339,7 @@ def run_gave_no_result(error_text, cwd):
     return check_output.failed_without_a_result(exit_code, error_text, repo_root)
 
 
-def record_runs(checks, parsed, succeeded, state_dir, has_formatter, failure_text=None):
+def record_runs(checks, parsed, succeeded, state_dir, has_edit, failure_text=None):
     """Record each check that surely ran. `failure_text` is the error text of a failed run, None after a success."""
     for check in checks:
         if not bash_ast.step_surely_ran(parsed, check.index, succeeded):
@@ -353,7 +353,7 @@ def record_runs(checks, parsed, succeeded, state_dir, has_formatter, failure_tex
         record = [step_state_hash(check) or ""]
         if check.output_cut:
             record.append(CUT_MARK)
-        if start_ns is not None and not has_formatter:
+        if start_ns is not None and not has_edit:
             record.append(START_PREFIX + str(start_ns))
 
         try:
@@ -375,7 +375,7 @@ def changed_since_run(cwd, run_file):
 
 def tree_changed_since_run(check):
     """True when the run recorded a state hash and the tree or referenced files now differ from it."""
-    recorded = recorded_git_state_hash(check.run_file)
+    recorded = recorded_state_hash(check.run_file)
     if not recorded:
         return False
     return step_state_hash(check) != recorded
@@ -455,9 +455,11 @@ def state_dir_for(root, session):
     return root + "/" + session
 
 
-def follows_a_formatter(parsed, format_indexes, check_index):
-    """True when some formatter step is one the check at `check_index` runs only after."""
-    return any(bash_ast.runs_only_after_success(parsed, format_index, check_index) for format_index in format_indexes)
+def follows_a_rewrite(parsed, rewrite_indexes, check_index):
+    """True when some step that rewrites files is one the check at `check_index` runs only after."""
+    return any(
+        bash_ast.runs_only_after_success(parsed, rewrite_index, check_index) for rewrite_index in rewrite_indexes
+    )
 
 
 def run_file_for(state_dir, key, agent_id):
@@ -497,14 +499,14 @@ def _statement_in_repeat_loop(parsed, statement):
 def collect_command_steps(parsed, cwd, home, state_dir, agent_id):
     del home
     checks = []
-    format_indexes = []
+    rewrite_indexes = []
     for placed in launched_command.placed_statements(parsed, cwd, peel_containers=False, warn_commands=()):
         statement = placed.statement
         if not bash_ast.is_outer(statement):
             continue
         assignments, words = peel_wrappers(first_command_words(statement))
         if writes_files(words):
-            format_indexes.append(statement.index)
+            rewrite_indexes.append(statement.index)
             continue
         if not is_capped_check(words):
             continue
@@ -530,10 +532,10 @@ def collect_command_steps(parsed, cwd, home, state_dir, agent_id):
                 tuple(words),
             )
         )
-    return checks, format_indexes
+    return checks, rewrite_indexes
 
 
-def deny_if_cached(checks, state_dir, chain_text, allowed_indexes=()):
+def block_if_cached(checks, state_dir, chain_text, allowed_indexes=()):
     for check in checks:
         if check.in_repeat_loop or check.index in allowed_indexes:
             continue
@@ -542,10 +544,10 @@ def deny_if_cached(checks, state_dir, chain_text, allowed_indexes=()):
             continue
 
         if not recorded_output_was_cut(check.run_file):
-            raise DenyError("[quality-check-cap] '" + check.norm + DENY_TEXT + chain_text)
+            raise BlockError("[quality-check-cap] '" + check.norm + BLOCK_TEXT + chain_text)
         if check.output_saved:
             continue
-        raise DenyError("[quality-check-cap] '" + check.norm + CUT_DENY_TEXT + chain_text)
+        raise BlockError("[quality-check-cap] '" + check.norm + CUT_BLOCK_TEXT + chain_text)
 
 
 def _has_in_scope_write(command, cwd, parsed, checks):
@@ -560,9 +562,9 @@ def _has_in_scope_write(command, cwd, parsed, checks):
     )
 
 
-def _record_post_tool_use(event, root_json, command, cwd, parsed, checks, format_indexes, state_dir):
+def _record_post_tool_use(event, root_json, command, cwd, parsed, checks, rewrite_indexes, state_dir):
     succeeded = event == "PostToolUse"
-    has_edit = bool(format_indexes) or (succeeded and _has_in_scope_write(command, cwd, parsed, checks))
+    has_edit = bool(rewrite_indexes) or (succeeded and _has_in_scope_write(command, cwd, parsed, checks))
     if has_edit:
         with contextlib.suppress(OSError):
             touch(state_dir + "/edits")
@@ -570,20 +572,20 @@ def _record_post_tool_use(event, root_json, command, cwd, parsed, checks, format
     record_runs(checks, parsed, succeeded, state_dir, has_edit, failure_text)
 
 
-def check_follows_write(parsed, indexed_writes, format_indexes, check):
-    return follows_a_formatter(parsed, format_indexes, check.index) or check_tree_state.check_follows_in_scope_write(
+def check_follows_write(parsed, indexed_writes, rewrite_indexes, check):
+    return follows_a_rewrite(parsed, rewrite_indexes, check.index) or check_tree_state.check_follows_in_scope_write(
         parsed, indexed_writes, check.index, check.cwd, check.assignments, check.words, check.redirect_files
     )
 
 
-def check_pre_tool_use(command, cwd, checks, parsed, format_indexes, state_dir, skipped):
+def check_pre_tool_use(command, cwd, checks, parsed, rewrite_indexes, state_dir, skipped):
     if skipped:
         clear_run_starts(checks)
         return
 
     indexed_writes = check_tree_state.statement_writes(command, cwd, parsed) if checks else []
     allowed_indexes = {
-        check.index for check in checks if check_follows_write(parsed, indexed_writes, format_indexes, check)
+        check.index for check in checks if check_follows_write(parsed, indexed_writes, rewrite_indexes, check)
     }
     if checks and len(allowed_indexes) == len(checks):
         clear_run_starts(checks)
@@ -591,8 +593,8 @@ def check_pre_tool_use(command, cwd, checks, parsed, format_indexes, state_dir, 
 
     outer = [statement for statement in parsed.statements if bash_ast.is_outer(statement)]
     is_real_chain = any(bash_ast.list_operator(statement) in ("&&", "||", ";", "&") for statement in outer[1:])
-    chain_text = CHAIN_DENY_TEXT if is_real_chain else ""
-    deny_if_cached(checks, state_dir, chain_text, allowed_indexes)
+    chain_text = CHAIN_BLOCK_TEXT if is_real_chain else ""
+    block_if_cached(checks, state_dir, chain_text, allowed_indexes)
     mark_run_starts([check for check in checks if check.index not in allowed_indexes])
 
 
@@ -638,13 +640,13 @@ def run(raw, state):
         if parsed.unreadable_reason == bash_ast.UNREADABLE_NO_PARSER:
             sys.stderr.write("quality-check-cap: no bash parser available\n")
         return
-    checks, format_indexes = collect_command_steps(parsed, cwd, home, state_dir, agent_id)
+    checks, rewrite_indexes = collect_command_steps(parsed, cwd, home, state_dir, agent_id)
 
     if event in ("PostToolUse", "PostToolUseFailure"):
-        _record_post_tool_use(event, root_json, command, cwd, parsed, checks, format_indexes, state_dir)
+        _record_post_tool_use(event, root_json, command, cwd, parsed, checks, rewrite_indexes, state_dir)
         return
 
-    check_pre_tool_use(command, cwd, checks, parsed, format_indexes, state_dir, skipped)
+    check_pre_tool_use(command, cwd, checks, parsed, rewrite_indexes, state_dir, skipped)
 
 
 def main():
@@ -654,8 +656,8 @@ def main():
     internal = None
     try:
         run(sys.stdin.buffer.read().decode("utf-8", "replace"), state)
-    except DenyError as denied:
-        hook_input.emit_decision("deny", str(denied))
+    except BlockError as blocked:
+        hook_input.emit_decision("deny", str(blocked))
     except JqError as error:
         internal = error.rc
     except Exception as error:

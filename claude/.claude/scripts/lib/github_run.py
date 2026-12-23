@@ -1,11 +1,11 @@
 """github_run.py: the wait for GitHub of the merge gate and land_lane. Owner of "a green script-tests run for
 this commit". Import it; never wait for that run another way. A run a caller names is read by ci_run.py.
 
-`require_green_run(lane, remote, branch, sha, base)` pushes `<sha>:refs/heads/<branch>` to the remote (never forced),
-then waits for the newest push or workflow_dispatch run of the test workflow on that sha. It returns a summary phrase
-for a green run (status completed, conclusion success) and raises GithubRunError for every other state: a failed or
-cancelled run, a run still pending after the timeout, no run at all, a refused push, an unreadable `gh`. A run is never
-assumed green. A run the first read finds finished and not green gets its failed jobs rerun once (`gh run rerun
+`push_and_require_green_run(lane, remote, branch, sha, base)` pushes `<sha>:refs/heads/<branch>` to the remote (never
+forced), then waits for the newest push or workflow_dispatch run of the test workflow on that sha. It returns a summary
+phrase for a green run (status completed, conclusion success) and raises GithubRunError for every other state: a failed
+or cancelled run, a run still pending after the timeout, no run at all, a refused push, an unreadable `gh`. A run is
+never assumed green. A run the first read finds finished and not green gets its failed jobs rerun once (`gh run rerun
 --failed`), and the wait goes on for a newer attempt of that run, which must end green. A `gh run list` that fails on
 a GitHub 5xx or a network error is tried again after 15, 30 and 60 seconds, while the run timeout lasts.
 MERGE_GATE_RUN_TIMEOUT (seconds) can only lower the two timeouts."""
@@ -262,7 +262,7 @@ def raise_if_run_overdue(workflow, sha, runs, awaiting_new_attempt, waited, run_
     )
 
 
-def require_green_run(lane, remote, branch, sha, base, clock=SYSTEM_CLOCK):
+def push_and_require_green_run(lane, remote, branch, sha, base, clock=SYSTEM_CLOCK):
     """Push the commit, wait for its script-tests run and return the summary phrase of a green one."""
     if not branch:
         raise GithubRunError("the lane has a detached HEAD, so no branch can carry the commit to GitHub")

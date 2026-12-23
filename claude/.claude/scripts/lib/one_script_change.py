@@ -111,7 +111,7 @@ def scoped_run_text(root, script, test, cap_available):
     )
 
 
-def one_script_deny_text(places, cap_available):
+def one_script_block_text(places, cap_available):
     """The scoped-run block text for the first place whose repo is a toolkit checkout with a pair, else None."""
     for place in places:
         root = script_utils.work_tree_top(place)

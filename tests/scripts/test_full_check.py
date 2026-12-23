@@ -325,7 +325,7 @@ class FullCheckTest(unittest.TestCase):
     def test_diff_narrowed_parts_and_resolution(self):
         self.commit_two_parts_and_touch_the_frontend()
         self.assertEqual("npm run lint", full_check.resolved_check(self.repo, base="HEAD").command)
-        whole_check = full_check.configured_check_command(self.repo)
+        whole_check = full_check.resolved_check_command(self.repo)
         self.assertTrue("pytest" in whole_check and "npm run lint" in whole_check)
         completed = self.cli("--base", "HEAD", "--", "npm run lint")
         self.assertIn("command: npm run lint", completed.stdout.splitlines())
@@ -333,7 +333,7 @@ class FullCheckTest(unittest.TestCase):
         started, _ = full_check_receipt.latest_run(self.repo)
         self.assertEqual("npm run lint", started["configured"])
         self.log.unlink(missing_ok=True)
-        full_check.run(self.repo, full_check.configured_check_command(self.repo, "HEAD"), self.log, 60, base="HEAD")
+        full_check.run(self.repo, full_check.resolved_check_command(self.repo, "HEAD"), self.log, 60, base="HEAD")
         started, _ = full_check_receipt.latest_run(self.repo)
         self.assertEqual(("npm run lint", "npm run lint"), (started["command"], started["configured"]))
         (self.repo / "plan.md").write_text(
@@ -543,7 +543,7 @@ class FullCheckTest(unittest.TestCase):
 
     def test_no_part_discovery_local_overrides_and_ci_markers(self):
         self.commit_python_part_and_touch_a_frontend_subfolder_file()
-        self.assertIsNone(full_check.configured_check_command(self.repo, "HEAD"))
+        self.assertIsNone(full_check.resolved_check_command(self.repo, "HEAD"))
         res = self.run_res(None, base="HEAD")
         self.assertEqual(
             (res, full_check.fault_note(res)), ("not run (the change touches no part of the discovered check)", "")

@@ -276,15 +276,15 @@ class WholeBranchBaseRefTest(unittest.TestCase):
         (self.repo / name).write_text(content)
 
     def test_a_base_at_the_branch_start_gives_the_default_ref(self):
-        found = review_credit.whole_branch_base_ref(self.repo, "HEAD~2")
+        found = review_credit.credit_base_ref(self.repo, "HEAD~2")
         self.assertEqual(found, "master")
 
     def test_a_base_after_the_branch_start_gives_itself(self):
-        found = review_credit.whole_branch_base_ref(self.repo, "HEAD~1")
+        found = review_credit.credit_base_ref(self.repo, "HEAD~1")
         self.assertEqual(found, "HEAD~1")
 
     def test_no_base_gives_the_default_ref(self):
-        found = review_credit.whole_branch_base_ref(self.repo, None)
+        found = review_credit.credit_base_ref(self.repo, None)
         self.assertEqual(found, "master")
 
     def test_a_narrow_base_folded_with_a_later_master_merge_gives_itself(self):
@@ -297,7 +297,7 @@ class WholeBranchBaseRefTest(unittest.TestCase):
         narrow_tree = self.git("rev-parse", "HEAD~1^{tree}")
         folded = self.git("commit-tree", narrow_tree, "-p", "HEAD~2", "-p", "master", "-m", "folded")
 
-        found = review_credit.whole_branch_base_ref(self.repo, folded)
+        found = review_credit.credit_base_ref(self.repo, folded)
 
         self.assertEqual(found, folded)
 

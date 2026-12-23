@@ -110,7 +110,7 @@ class TurnEndState:
 
         try:
             transcript = loop_transcript.LoopTranscript(self.transcript_path)
-            return transcript.open_dispatches() + len(transcript.open_skill_forks())
+            return transcript.open_dispatch_and_shell_count() + len(transcript.open_skill_forks())
         except OSError as error:
             self.report_read_error(error)
             return 0

@@ -49,9 +49,9 @@ Steps, in order:
                       in `proof` (settled_ruling.py; the component pages are rebuilt first; a component with no
                       finding passes, a failed build or read fails)
      When any check fails the test result is not asked for and nothing is pushed to <base>.
-  6. The test result comes from land_lane.tests_pass: a green script-tests GitHub run on the exact merged commit (a
-     failed run the first read finds already finished gets its failed jobs rerun once; the new attempt must end
-     green); with --local-tests (hotfix lanes only) the local suite stands in for that run, as in land_lane.py.
+  6. The test result comes from land_lane.require_passing_tests: a green script-tests GitHub run on the exact merged
+     commit (a failed run the first read finds already finished gets its failed jobs rerun once; the new attempt must
+     end green); with --local-tests (hotfix lanes only) the local suite stands in for that run, as in land_lane.py.
   7. Fetch and fast-forward <main> without autostash or overwriting ignored files. After a confirmed PR merge,
      require <main> to be clean, on <base> and tracking the verified remote base before and after fetching;
      a skipped or failed sync warns and exits 0. The direct push path uses <main>'s configured upstream.
@@ -561,7 +561,7 @@ def trusted_files(main):
 def stop_on_untrusted_gate():
     """Stop unless this script runs from a main checkout whose gate files are the committed ones."""
     gate_top = script_repo_top()
-    checkout = script_utils.main_checkout_dir(gate_top)
+    checkout = script_utils.find_main_checkout(gate_top)
     if checkout is None:
         raise land_lane.GitStepError(f"git rev-parse --git-common-dir failed in {gate_top}")
     if checkout.folder.resolve() != gate_top.resolve():
@@ -632,7 +632,7 @@ def main_gate_path():
     top = script_utils.repo_root(TOOLS_DIR)
     if top is None:
         return str(script)
-    checkout = script_utils.main_checkout_dir(top)
+    checkout = script_utils.find_main_checkout(top)
     if checkout is None:
         return str(script)
     try:

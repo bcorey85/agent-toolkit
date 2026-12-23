@@ -316,7 +316,7 @@ class MaskedCommitPipelinesTest(unittest.TestCase):
         for command in cases:
             with self.subTest(command=command):
                 want = bash_ast.UNREADABLE if not bash_ast.read_command(command).readable else expected
-                self.assertIs(masked_commit_pipelines.has_masked_commit(command), want)
+                self.assertIs(masked_commit_pipelines.masked_commit_answer(command), want)
 
     def test_a_commit_that_hangs_on_a_pipeline_into_tail_or_head_is_refused(self):
         groups = (
@@ -363,18 +363,18 @@ class MaskedCommitPipelinesTest(unittest.TestCase):
         for level in range(1, 4):
             command = "bash -c " + shlex.quote(command)
             with self.subTest(level=level):
-                self.assertTrue(masked_commit_pipelines.has_masked_commit(command))
+                self.assertTrue(masked_commit_pipelines.masked_commit_answer(command))
         command = "bash -c " + shlex.quote(command)
-        self.assertFalse(masked_commit_pipelines.has_masked_commit(command))
+        self.assertFalse(masked_commit_pipelines.masked_commit_answer(command))
 
     def test_a_nested_commit_is_read_to_the_depth_limit_only(self):
         commit = COMMIT
         for level in range(1, 4):
             commit = "bash -c " + shlex.quote(commit)
             with self.subTest(level=level):
-                self.assertTrue(masked_commit_pipelines.has_masked_commit("a | tail && " + commit))
+                self.assertTrue(masked_commit_pipelines.masked_commit_answer("a | tail && " + commit))
         too_deep = "bash -c " + shlex.quote(commit)
-        self.assertFalse(masked_commit_pipelines.has_masked_commit("a | tail && " + too_deep))
+        self.assertFalse(masked_commit_pipelines.masked_commit_answer("a | tail && " + too_deep))
 
     def test_unreadable_nested_text_names_a_commit_only_when_a_command_runs_it(self):
         self.assert_all(UNREADABLE_NESTED_PASSED, False)
@@ -382,7 +382,7 @@ class MaskedCommitPipelinesTest(unittest.TestCase):
 
     def test_the_caller_can_start_with_pipefail_on(self):
         command = "a | tail && " + COMMIT
-        self.assertFalse(masked_commit_pipelines.has_masked_commit(command, pipefail=True))
+        self.assertFalse(masked_commit_pipelines.masked_commit_answer(command, pipefail=True))
 
 
 if __name__ == "__main__":

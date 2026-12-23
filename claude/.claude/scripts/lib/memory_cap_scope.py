@@ -12,10 +12,10 @@ cap_available says whether this machine can run the scope: Linux, systemd-run on
 capped_command answers the case the hook fixes itself: when each uncapped test step of the command is a plain
 step that runs a test runner or the repo's tests/run.sh, it puts CAPPED_PREFIX (which carries the shared slice) in
 front of the program of each, or of a plain `timeout <duration>` that wraps it, after any leading reserved word and
-literal NAME=value words (script_utils.ENV_ASSIGNMENTS). The hook blocks other uncapped test runs with DENY_TEXT;
+literal NAME=value words (script_utils.ENV_ASSIGNMENTS). The hook blocks other uncapped test runs with BLOCK_TEXT;
 gates/inline_interpreter_hint.py says which block answers first.
 
-foreground_full_suite names a command with a full-suite step (tests/run.sh, `unittest discover`, a bare runner),
+has_full_suite_step names a command with a full-suite step (tests/run.sh, `unittest discover`, a bare runner),
 capped or not: a main session's tool call must run it with run_in_background so the conversation stays open. A run
 of one or a few named test files is not one."""
 
@@ -75,7 +75,7 @@ EXIT_CODE_CLAUSE = (
     f"When another session may be running checks, use a log name of your own in place of the "
     f"shared one."
 )
-DENY_TEXT = (
+BLOCK_TEXT = (
     f"A test run outside a memory cap can take all the memory on this machine and end every session on it. "
     f"Put `{CAPPED_PREFIX}` in front of the test program in each test step: the run must go in the "
     f"shared slice {TEST_SLICE}, which caps all test runs together. For example "
@@ -103,7 +103,7 @@ def cap_available():
     return bool(runtime_dir) and os.path.exists(os.path.join(runtime_dir, "bus"))
 
 
-def background_deny_text():
+def background_block_text():
     """The block text for a full suite run in the foreground: it names the memory cap only where cap_available."""
     cap_clause = f", inside the cap (`{CAPPED_PREFIX} <test command>`)" if cap_available() else ""
     scoped_cap_clause = " (still inside the cap)" if cap_available() else ""
@@ -375,7 +375,7 @@ def step_is_full_suite(words):
     return check_scope.direct_check_scope(final_words) == "whole"
 
 
-def foreground_full_suite(command):
+def has_full_suite_step(command):
     """True when the command has a full-suite test step. The caller has checked the call is not in the background."""
     if not TEST_WORDS.search(command):
         return False

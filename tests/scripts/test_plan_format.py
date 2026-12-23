@@ -1445,10 +1445,10 @@ class ManualFormatHelpersTest(unittest.TestCase):
 
 
 class CriteriaIdsTest(unittest.TestCase):
-    def test_criterion_ids_in_reads_a_bare_upper_case_id_and_skips_names_and_ticket_ids(self):
+    def test_ac_ids_in_reads_a_bare_upper_case_id_and_skips_names_and_ticket_ids(self):
         text = "AC1 holds: see ac3-evidence.md; ticket AC5 also; test_ac1_x"
 
-        self.assertEqual(plan_format.criterion_ids_in(text), ["AC1"])
+        self.assertEqual(plan_format.ac_ids_in(text), ["AC1"])
 
 
 class CriteriaReaderStopsTest(unittest.TestCase):
