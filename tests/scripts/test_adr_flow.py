@@ -9,7 +9,6 @@ import time
 import unittest
 
 import toolkit_paths
-from toolkit_paths import PLAN_FORMAT_LIB_MODULES
 
 CLAUDE_DIR = toolkit_paths.CLAUDE_DIR
 SCRIPT = pathlib.Path(os.environ.get("ADR_FLOW_PATH") or CLAUDE_DIR / "skills" / "adr" / "scripts" / "adr_flow.py")
@@ -31,7 +30,7 @@ def install_into_home(home):
     for source, target in (
         (SCRIPT, installed),
         (SCRIPT_UTILS, home / ".claude" / "scripts" / "lib" / "script_utils.py"),
-        *[(LIB_DIR / name, home / ".claude" / "scripts" / "lib" / name) for name in PLAN_FORMAT_LIB_MODULES],
+        *[(module, home / ".claude" / "scripts" / "lib" / module.name) for module in LIB_DIR.glob("*.py")],
         (RESOLVE_SCRIPT, home / ".claude" / "scripts" / "tools" / "resolve-task-dir.sh"),
         (TEMPLATE, home / ".claude" / "skills" / "adr" / "adr-template.md"),
     ):
@@ -1478,6 +1477,21 @@ class AdrFlowTest(unittest.TestCase):
         finished = self.run_flow(*command)
         self.assertEqual(finished.returncode, 0, finished.stdout + finished.stderr)
         self.assertFalse((self.repo / task_dir).exists())
+
+    def test_finish_close_keeps_a_named_extra_file_that_has_uncommitted_edits(self):
+        task_dir = self.make_task_dir()
+        notes = self.write(f"{task_dir}/vendor-notes.md", "committed\n")
+        self.commit_paths("notes", PLANS)
+        notes.write_text("edited\n")
+        adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
+        self.make_draft_newest(adr)
+
+        result = self.run_flow(
+            "finish-close", str(adr), "--task-dir", self.absolute(task_dir), "--extra-file", "vendor-notes.md"
+        )
+
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertEqual(notes.read_text(), "edited\n")
 
     def test_finish_close_does_not_accept_the_standalone_no_adr_flag(self):
         task_dir = self.make_task_dir()

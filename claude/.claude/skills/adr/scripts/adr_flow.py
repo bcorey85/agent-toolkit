@@ -6,8 +6,8 @@
   adr_flow.py check <adr-path>
   adr_flow.py finish <adr-path> [--task-dir <absolute-task-dir>] [--draft-is-current] [--keep-task-dir]
   adr_flow.py finish --no-adr --task-dir <absolute-task-dir>
-  adr_flow.py finish-close <adr-path> [--task-dir <absolute-task-dir>] [--draft-is-current]
-  adr_flow.py cleanup-close --task-dir <absolute-task-dir>
+  adr_flow.py finish-close <adr-path> [--task-dir <absolute-task-dir>] [--draft-is-current] [--extra-file <name>]...
+  adr_flow.py cleanup-close --task-dir <absolute-task-dir> [--extra-file <name>]...
 
 Env overrides (tests): ADR_RESOLVE_SCRIPT, ADR_TEMPLATE, ADR_GH.
 Exit: 0 ok, 1 usage / not a repo / check failed, 2 refused delete.
@@ -21,10 +21,13 @@ import subprocess
 import sys
 from datetime import date
 from pathlib import Path
+from typing import NamedTuple
 
 CLAUDE_DIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(CLAUDE_DIR / "scripts" / "lib"))
+import plan_folder_files
 import plan_format
+import review_credit
 import script_utils
 
 RESOLVE_SCRIPT = script_utils.toolkit_script("ADR_RESOLVE_SCRIPT", "scripts/tools/resolve-task-dir.sh")
@@ -33,13 +36,7 @@ GH_COMMAND = os.environ.get("ADR_GH") or "gh"
 
 TASK_SLUG_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 TICKET_KEY_PATTERN = re.compile(rf"^({plan_format.TICKET_KEY})(?:-(.+))?$")
-PLAN_FILE_PATTERN = re.compile(
-    r"^(?:00-ticket|01-questions|01-leak-check|02-research|03-decisions|04-exploration|05-plan-review-r[0-9]+"
-    r"|plan-review-round[0-9]+|plan|spec|acceptance-criteria|(?:(?:spec|plan)-)?review-shard-[A-Za-z]+"
-    r"|[0-9]+-(?:backend|frontend)-plan|review-round[0-9]+-shard-[A-Za-z]+)\.md$"
-)
 SOURCE_FILES = ("spec.md", "03-decisions.md", "02-research.md")
-PRIOR_WORK_FILE = "prior-work.md"
 DEFAULT_BRANCHES = ("main", "master")
 
 SECTION_CAPS = {"Problem": 8, "Decision": 8, "Alternatives rejected": 12, "Assumptions": 6, "Watch out for": 10}
@@ -78,6 +75,16 @@ MODEL_STEPS_FINISH = (
 
 class RefusedError(Exception):
     pass
+
+
+class FinishOptions(NamedTuple):
+    """The flags of a finish or finish-close call. `closing` is finish-close; only it takes `extra_files`."""
+
+    task_dir: str | None
+    draft_is_current: bool
+    keep_task_dir: bool
+    closing: bool
+    extra_files: tuple[str, ...]
 
 
 def run(command, cwd=None, timeout=30):
@@ -228,6 +235,17 @@ def _prep_source_lines(kind, task_path, resolve_error, *, close_folder=None):
     return [f"no spec ({resolve_error}): use the conversation, the branch diff and the ticket"]
 
 
+def is_committed(root, relative):
+    listing = run(["git", "--literal-pathspecs", "ls-tree", "HEAD", "--", relative], cwd=root)
+    return listing.returncode == 0 and bool(listing.stdout.strip())
+
+
+def is_own_record(root, target):
+    """True when the record is committed and this branch changed it."""
+    relative = target.relative_to(root).as_posix()
+    return is_committed(root, relative) and review_credit.branch_changed_path(root, relative, "HEAD")
+
+
 def _resolve_prep_input(root, argument, *, closing):
     if closing:
         if not argument:
@@ -287,7 +305,9 @@ def prep(raw_argument, *, closing=False):
     else:
         target = root / "docs" / "decisions" / f"{slug}.md"
         report.append(f"target: {target}")
-        if target.exists():
+        if closing and target.exists() and is_own_record(root, target):
+            report.append(f"OWN RECORD: {target} is this branch's own record. Run finish-close on it.")
+        elif target.exists():
             report.append(f"COLLISION: {target} already exists. Ask the user: pick another name or supersede it.")
 
     template_file = Path(TEMPLATE_PATH)
@@ -463,22 +483,34 @@ def refuse_hidden_edits(root, relative):
         )
 
 
-def is_plan_file(name, *, closing=False):
-    return bool(PLAN_FILE_PATTERN.match(name)) or (closing and name == PRIOR_WORK_FILE)
+def removable_extra_files(root, task_dir, status_entries):
+    """{repo-relative path: name} of the extra files that git can give back: regular, committed and unchanged."""
+    changed = {path for _status, path in status_entries}
+    removable = {}
+    for name in plan_folder_files.extra_files(task_dir):
+        extra = task_dir / name
+        relative = extra.relative_to(root).as_posix()
+        if extra.is_symlink() or not extra.is_file() or relative in changed:
+            continue
+        if is_committed(root, relative):
+            removable[relative] = name
+    return removable
 
 
 def non_plan_entries(root, task_dir, status_entries, *, closing=False):
     relative = task_dir.relative_to(root).as_posix()
     offenders = []
     for path in sorted(task_dir.rglob("*")):
-        unsafe_prior = closing and path.name == PRIOR_WORK_FILE and (path.is_symlink() or not path.is_file())
-        if path.parent != task_dir or path.is_dir() or not is_plan_file(path.name, closing=closing) or unsafe_prior:
+        is_prior = path.name == plan_folder_files.PRIOR_WORK_FILE
+        unsafe_prior = closing and is_prior and (path.is_symlink() or not path.is_file())
+        is_named = plan_folder_files.is_plan_file(path.name, closing=closing)
+        if path.parent != task_dir or path.is_dir() or not is_named or unsafe_prior:
             offenders.append(path.relative_to(root).as_posix())
     for status, path in status_entries:
         if status == "!!" and (relative + "/").startswith(path):
             continue
         inside = path[len(relative) + 1 :] if path.startswith(relative + "/") else path
-        if "/" in inside or not is_plan_file(inside, closing=closing):
+        if "/" in inside or not plan_folder_files.is_plan_file(inside, closing=closing):
             offenders.append(path)
     return list(dict.fromkeys(offenders))
 
@@ -498,26 +530,28 @@ def refuse_task_files_newer_than(task_files, cutoff_ns):
         )
 
 
-def refuse_unproven_draft(root, adr_file, task_dir, status_entries, draft_is_current):
+def refuse_unproven_draft(root, adr_file, task_dir, status_entries, options):
     adr_path = adr_file.resolve()
     tracked = run(["git", "ls-files", "--error-unmatch", "--", str(adr_path)], cwd=root)
     changes = run(["git", "status", "--porcelain", "--", str(adr_path)], cwd=root)
     draft_mtime_ns = adr_path.stat().st_mtime_ns
     if tracked.returncode != 0 or changes.stdout.strip():
-        if not draft_is_current:
+        if not options.draft_is_current:
             refuse_task_files_newer_than(list(task_dir.rglob("*")), draft_mtime_ns)
         return
 
-    uncommitted = [path for status, path in status_entries if status != "!!"]
+    relative = task_dir.relative_to(root).as_posix()
+    # The close writes this copy from the tracker, so deleting it loses nothing.
+    ticket_copy = ("??", f"{relative}/{plan_format.TICKET_FILE_NAME}") if options.closing else None
+    uncommitted = [path for status, path in status_entries if status != "!!" and (status, path) != ticket_copy]
     if uncommitted:
         raise RefusedError(
             f"task dir has uncommitted changes: {', '.join(uncommitted[:10])}. "
             "Commit or discard them, then run finish again"
         )
-    if draft_is_current:
+    if options.draft_is_current:
         return
 
-    relative = task_dir.relative_to(root).as_posix()
     ignored = []
     for status, path in status_entries:
         if status == "!!":
@@ -552,7 +586,7 @@ def _check_task_dir_path(root, given):
         )
 
 
-def validate_task_dir(root, task_dir_argument, *, closing=False):
+def validate_task_dir(root, task_dir_argument, *, closing=False, extra_files=()):
     if not task_dir_argument:
         raise RefusedError("--task-dir is empty; pass the absolute task dir printed by prep, or omit the flag")
     if not os.path.isabs(task_dir_argument):
@@ -569,9 +603,17 @@ def validate_task_dir(root, task_dir_argument, *, closing=False):
             f"STOP: staged entries in the task dir: {', '.join(staged_paths[:10])}. "
             "The user must commit or unstage them, then run finish again. Nothing was unstaged."
         )
-    offenders = non_plan_entries(root, given, status_entries, closing=closing)
+    removable = removable_extra_files(root, given, status_entries) if closing else {}
+    named = {path for path, name in removable.items() if name in extra_files}
+    entries = non_plan_entries(root, given, status_entries, closing=closing)
+    offenders = [path for path in entries if path not in named]
     if offenders:
-        raise RefusedError(f"the task dir holds files that are not plan files: {', '.join(offenders[:10])}")
+        refusal = f"the task dir holds files that are not plan files: {', '.join(offenders[:10])}"
+        unnamed = [removable[path] for path in offenders if path in removable]
+        if unnamed:
+            flags = " ".join(f"--extra-file {name}" for name in unnamed)
+            refusal += f". These are committed and unchanged: name each in the recap first, then pass {flags}"
+        raise RefusedError(refusal)
     return given, status_entries
 
 
@@ -596,36 +638,45 @@ def _finish_keep_task_dir(kept, task_dir_argument, draft_inside_task_dir):
     return 0
 
 
-def _finish_delete_task_dir(
-    root, adr_file, adr_path, task_dir_argument, draft_is_current, kept, draft_inside_task_dir, *, closing=False
-):
+def delete_task_dir(root, task_dir):
+    """Delete a task dir that validate_task_dir passed, which leaves no extra file in it that was not named."""
+    extra_files = plan_folder_files.extra_files(task_dir)
+    shutil.rmtree(task_dir)
+    print(f"deleted task dir: {task_dir.relative_to(root)}")
+    if extra_files:
+        print(f"deleted extra files: {', '.join(extra_files)}")
+
+
+def _finish_delete_task_dir(root, adr_path, options, kept, draft_inside_task_dir):
     if draft_inside_task_dir:
         print("REFUSED delete: the draft lives inside the task dir; move it to the prep target")
         print(f"The draft passed the checks and stays at {adr_path}. Task dir kept.")
         return 2
+    adr_file = Path(adr_path)
     try:
-        task_dir, status_entries = validate_task_dir(root, task_dir_argument, closing=closing)
+        task_dir, status_entries = validate_task_dir(
+            root, options.task_dir, closing=options.closing, extra_files=options.extra_files
+        )
         adr_parts, task_parts = split_key_slug(adr_file.stem), split_key_slug(task_dir.name)
         if adr_parts and task_parts and adr_parts[0] != task_parts[0]:
             raise RefusedError(f"the draft is for {adr_parts[0]} but the task dir is for {task_parts[0]}")
-        refuse_unproven_draft(root, adr_file, task_dir, status_entries, draft_is_current)
+        refuse_unproven_draft(root, adr_file, task_dir, status_entries, options)
     except RefusedError as refusal:
         outcome = "Task dir kept." if kept is not None else "Nothing was deleted."
         print(f"REFUSED delete: {refusal}")
         print(f"The draft passed the checks and stays at {adr_path}. {outcome}")
-        if not closing:
+        if not options.closing:
             print(
                 "To finish without deleting the task dir, rerun finish with --keep-task-dir."
                 if kept is not None
                 else "Pass the absolute task dir printed by prep, or omit --task-dir."
             )
         return 2
-    shutil.rmtree(task_dir)
-    print(f"deleted task dir: {task_dir.relative_to(root)}")
+    delete_task_dir(root, task_dir)
     return 0
 
 
-def finish(adr_path, task_dir_argument, draft_is_current, keep_task_dir, *, closing=False):
+def finish(adr_path, options):
     adr_file = Path(adr_path)
     if not adr_file.is_file():
         print(f"adr-flow: no such file: {adr_path}", file=sys.stderr)
@@ -643,14 +694,12 @@ def finish(adr_path, task_dir_argument, draft_is_current, keep_task_dir, *, clos
         print("Nothing deleted. Fix the draft, then run finish again.")
         return 1
 
-    kept = kept_task_dir(root, task_dir_argument)
+    kept = kept_task_dir(root, options.task_dir)
     draft_inside = kept is not None and kept in adr_file.resolve().parents
-    if keep_task_dir:
-        rc = _finish_keep_task_dir(kept, task_dir_argument, draft_inside)
-    elif task_dir_argument is not None:
-        rc = _finish_delete_task_dir(
-            root, adr_file, adr_path, task_dir_argument, draft_is_current, kept, draft_inside, closing=closing
-        )
+    if options.keep_task_dir:
+        rc = _finish_keep_task_dir(kept, options.task_dir, draft_inside)
+    elif options.task_dir is not None:
+        rc = _finish_delete_task_dir(root, adr_path, options, kept, draft_inside)
     else:
         print("no task dir deleted (none passed)")
         rc = 0
@@ -659,27 +708,44 @@ def finish(adr_path, task_dir_argument, draft_is_current, keep_task_dir, *, clos
 
     print(
         f"Checked close ADR: {adr_file.resolve()}"
-        if closing
+        if options.closing
         else f"Drafted to {adr_path}. Adjust?\n{MODEL_STEPS_FINISH}"
     )
     return 0
 
 
-def finish_no_adr(task_dir_argument, *, closing=False):
+def finish_no_adr(task_dir_argument, *, closing=False, extra_files=()):
     root = _git_root()
     if root is None:
         return 1
     try:
-        task_dir, _ = validate_task_dir(root, task_dir_argument, closing=closing)
+        task_dir, _ = validate_task_dir(root, task_dir_argument, closing=closing, extra_files=extra_files)
     except RefusedError as refusal:
         print(f"REFUSED delete: {refusal}\nNothing was deleted.")
         return 2
-    shutil.rmtree(task_dir)
-    print(f"deleted task dir: {task_dir.relative_to(root)}")
+    delete_task_dir(root, task_dir)
     return 0
 
 
+def take_extra_files(arguments):
+    """(the `--extra-file` names, the other arguments). A flag with no value stays among the others, so the caller's
+    usage check refuses it."""
+    names, others = [], []
+    position = 0
+    while position < len(arguments):
+        if arguments[position] == "--extra-file" and position + 1 < len(arguments):
+            names.append(arguments[position + 1])
+            position += 2
+            continue
+        others.append(arguments[position])
+        position += 1
+    return tuple(names), others
+
+
 def _run_finish_cli(rest, *, closing=False):
+    extra_files = ()
+    if closing:
+        extra_files, rest = take_extra_files(rest)
     task_dir_argument = None
     if "--task-dir" in rest:
         position = rest.index("--task-dir")
@@ -710,7 +776,8 @@ def _run_finish_cli(rest, *, closing=False):
             file=sys.stderr,
         )
         return 1
-    return finish(rest[0], task_dir_argument, draft_is_current, keep_task_dir, closing=closing)
+    options = FinishOptions(task_dir_argument, draft_is_current, keep_task_dir, closing, extra_files)
+    return finish(rest[0], options)
 
 
 def main(argv):
@@ -733,10 +800,14 @@ def main(argv):
             return 1
         return command_check(rest[0])
     if verb == "cleanup-close":
+        extra_files, rest = take_extra_files(rest)
         if len(rest) != 2 or rest[0] != "--task-dir":
-            print("usage: adr_flow.py cleanup-close --task-dir <absolute-task-dir>", file=sys.stderr)
+            print(
+                "usage: adr_flow.py cleanup-close --task-dir <absolute-task-dir> [--extra-file <name>]...",
+                file=sys.stderr,
+            )
             return 1
-        return finish_no_adr(rest[1], closing=True)
+        return finish_no_adr(rest[1], closing=True, extra_files=extra_files)
     return _run_finish_cli(rest, closing=verb == "finish-close")
 
 
