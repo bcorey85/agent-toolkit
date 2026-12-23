@@ -114,13 +114,3 @@ def text_record(text="done"):
 def jsonl_text(records, torn_tail=""):
     lines = [json.dumps(record) for record in records]
     return "\n".join(lines) + "\n" + torn_tail
-
-
-def fixture_lines():
-    return FIXTURE.read_text().splitlines()
-
-
-def fixture_text_with(*extra_records):
-    """The captured fork transcript with records appended after its last record."""
-    extra_lines = [json.dumps(record) for record in extra_records]
-    return "\n".join(fixture_lines() + extra_lines) + "\n"
