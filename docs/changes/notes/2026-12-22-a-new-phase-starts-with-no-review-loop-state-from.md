@@ -11,6 +11,7 @@ components: ["script/phase-start"]
 evidence: ["reproduced on master 2026-12-22 with phase_start.py in a scratch repo", "a fork hit the failed Write on 2026-12-23 01:11 UTC"]
 watches: []
 test: "tests/scripts/test_phase_start.py::PhaseStartTest.test_review_loop_state_is_kept_only_by_a_resume_at_the_same_phase"
+asked: "2026-12-22T23:50:54-06:00: the user asked for #995, the bug that keeps a finished phase from saving its stop, to be fixed, and approved this line"
 queue: "995"
 ---
 

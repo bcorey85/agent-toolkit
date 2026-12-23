@@ -138,6 +138,29 @@ class CrashInScopeCheckTest(unittest.TestCase):
 
 
 STOP_EVENT = pathlib.Path(__file__).parent / "fixtures" / "hook_event_code_fork_write_stop.json"
+PHASE_AND_CLOSE_PLAN = """# Plan
+
+## Phase Status
+
+- [ ] Phase 1: One (risk: low)
+- [ ] Phase 2: Close pass
+
+## Phase 1: One
+
+### Success Criteria
+
+#### Automated Verification
+
+- [ ] `true`
+
+## Phase 2: Close pass
+
+### Success Criteria
+
+#### Automated Verification
+
+- [ ] `true`
+"""
 
 
 def git(repo, *args):
@@ -181,6 +204,29 @@ class ResumeReviewTest(unittest.TestCase):
 
     def edit_source(self):
         (self.repo / "app.py").write_text("x = 2\n")
+
+    def test_a_passing_phase_check_counts_for_an_ordinary_phase_and_not_for_the_close_pass(self):
+        plan = self.repo / "docs" / "plan.md"
+        plan.parent.mkdir()
+        plan.write_text(PHASE_AND_CLOSE_PLAN)
+        home = self.repo.parent / "home"
+        env = {**os.environ, "HOME": str(home), "CLAUDE_CONFIG_DIR": str(home / ".claude")}
+        env.pop("CLAUDE_CODE_SESSION_ID", None)
+
+        def run(script, *args):
+            command = [sys.executable, str(script), *args]
+            done = subprocess.run(command, cwd=self.repo, env=env, text=True, capture_output=True, check=False)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            return done.stdout.strip()
+
+        for phase, source, expected in (("1", "x = 2\n", "allow"), ("2", "x = 3\n", "deny")):
+            base = run(toolkit_paths.CODE_DIR / "phase_start.py", "--resume", "--phase", str(plan), phase)
+            (self.repo / "app.py").write_text(source)
+            check_args = [str(self.repo), "--targeted", "--base", base, "--log", str(self.run_folder / "check.log")]
+            check_args += ["--plan", str(plan), "--phase", phase]
+            run(toolkit_paths.REVIEW_DIR / "full_check.py", *check_args)
+
+            self.assertEqual(decision(self.write_stop()), expected, f"phase {phase}")
 
     def test_a_source_edit_with_no_review_loop_is_denied_naming_the_file(self):
         self.edit_source()

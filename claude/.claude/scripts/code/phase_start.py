@@ -49,9 +49,9 @@ newer than the session's last relayed stop (lib/code_stop_record.py), and that s
 names both and the stop's recorded `To go on:` line (`/code resume <repo top>` for a finished stop).
 `--resume` checks for staleness before the repeat-stop check; a stale resume skips it. Otherwise, before anything
 is moved or written, it exits 3 (REPEAT_STOP_EXIT) when stop.md carries a `Repeat stop:` line and nothing changed
-since the last resume record (same HEAD, same full work tree, and no new feedback, or the same feedback as that
-resume got; this start's note counts as feedback). It prints stop.md and leaves it in place. Missing fields or a read
-error let it go on.
+since the last resume record (same HEAD, same full work tree, same plan file, and no new feedback, or the same
+feedback as that resume got; this start's note counts as feedback). It prints stop.md and leaves it in place. Missing
+fields or a read error let it go on.
 An existing <git dir>/code-phase/stop.md is renamed to stop.prev.md first (review-stop.md stays: review_launch
 moves it), and an existing handoff.txt to handoff.prev.txt, so a review start never reads an earlier phase's
 hand-off as this phase's; loop-dir goes to loop-dir.prev, so a wait never returns an earlier phase's packet before
@@ -351,11 +351,11 @@ def write_record(repo, record):
     script_utils.write_text_atomically(folder / START_FILE, json.dumps(record, indent=2) + "\n")
 
 
-def record_resume_or_exit(run_folder, repo, note):
+def record_resume_or_exit(run_folder, repo, note, plan_path):
     """Writes resume.json after the start record. A git fault there removes any stale resume.json (it would hold an
     older head and tree) and exits non-zero naming what was written, with no base printed."""
     try:
-        resume_review_gate.record_resume(run_folder, repo, note)
+        resume_review_gate.record_resume(run_folder, repo, note, plan_path)
     except script_utils.GitCallError as error:
         resume_review_gate.clear_resume(run_folder)
         sys.exit(
@@ -710,7 +710,7 @@ def main():
         script_utils.move_aside(run_folder, code_run_names.RULINGS_FILE, code_run_names.PREVIOUS_RULINGS_FILE, CALLER)
     save_run_note(run_folder, note, is_new_run, run_id)
     if is_resume:
-        record_resume_or_exit(run_folder, repo, note)
+        record_resume_or_exit(run_folder, repo, note, plan_path)
     same_run_resume = is_resume and kept_id is not None and snapshot is prior
     _write_phase_binding(run_folder, args.phase, base, run_id=run_id, preserve_matching=same_run_resume)
     script_utils.write_text_atomically(run_folder / code_run_names.PHASE_BASE_FILE, base + "\n")
