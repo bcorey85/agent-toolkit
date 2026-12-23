@@ -24,6 +24,7 @@ JEST_TESTS_LINE = re.compile(r"^Tests: +(\S.*?)\s*$", re.MULTILINE)
 MAX_RUNNER_SUMMARIES = 5
 # The mark node --test's spec reporter prints in front of a summary line.
 INFO_MARK = "\N{INFORMATION SOURCE}"
+OTHER_PASSED_TESTS = re.compile(rf"[1-9]\d* (?:tests? passed|flaky)\b|^(?:#|{INFO_MARK}) pass [1-9]", re.MULTILINE)
 # Pytest's summary line with the `=` bars, then without them: no line matches both.
 PYTEST_SUMMARY_LINES = (
     re.compile(r"^=+ .*\b\d+ (?:passed|failed|errors?)\b.* in [\d.:]+s.*=+$", re.MULTILINE),
@@ -152,6 +153,14 @@ def ran_test_ids(output):
     on the next line, so only the name line is read."""
     plain = strip_ansi(output)
     return {unittest_test_id(found["name"], found["owner"]) for found in UNITTEST_TEST_LINE.finditer(plain)}
+
+
+def shows_passed_test(output):
+    """Whether the output reports a passed test, ava's `N tests passed`, node's `pass N` and Playwright's `N flaky`
+    (passed on a retry) included, which `passed_test_count` does not count."""
+    if passed_test_count(output):
+        return True
+    return OTHER_PASSED_TESTS.search(strip_ansi(output)) is not None
 
 
 def passed_test_count(output):

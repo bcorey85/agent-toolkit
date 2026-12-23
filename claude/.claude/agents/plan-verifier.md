@@ -88,8 +88,8 @@ it is a failed check; `CLOSING` lines are not run. The script exits 1 whenever a
 code says nothing at branch end: read only the lines.
 
 
-Always add `--scoped-only` to that call. A `CHECK` line `CLOSE_RUN_<VERDICT>` cites the close run; never run that
-command yourself. An Agent-run test has no such line and is yours to run. A `CLOSE_RUN_` line is a failed check only when a `FLAG` line is under it.
+Always add `--scoped-only` to that call. It runs nothing: a `CHECK` line `CLOSE_RUN_<VERDICT>` cites the close run,
+which owns every command item; never run that command yourself. An Agent-run item has no such line and is yours to run. A `CLOSE_RUN_` line is a failed check only when a `FLAG` line is under it.
 `ANSWERED_BY_A_PERSON` is cited as answered, never as passed. `NO_RESULT` means the close run comes after you: not a
 failed check, and an AC it covers is verdicted from the diff and the test's source. Do not run any
 whole-suite Agent-run or Manual Verification command yourself; cite the close run or the `close check:` when it covers

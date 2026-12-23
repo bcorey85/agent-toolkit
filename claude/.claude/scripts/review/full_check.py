@@ -35,6 +35,8 @@ import check_output
 import check_parts
 import check_scan
 import check_scope
+import close_proof
+import close_state
 import collision_retry
 import expected_red
 import format_files
@@ -44,6 +46,7 @@ import gate_env
 import github_run
 import lint_commands
 import memory_cap_scope
+import plan_format
 import process_group
 import reviewed_tree
 import script_utils
@@ -99,7 +102,21 @@ from full_check_base import (
     is_unverified as is_unverified,
 )
 from test_run_output import MAX_RUNNER_SUMMARIES, passed_test_count, runner_summaries
-from worktree_snapshot import CHANGE_KINDS, changes_since, take
+from worktree_snapshot import CHANGE_KINDS, WorkTreeTreeError, changes_since, take
+
+
+def close_refusal(repo):
+    """Why a whole check may not start during a close, or "". With no triage statement, or once the branch has its
+    close boundary, no close is under way. A close state that cannot be read refuses."""
+    try:
+        root = script_utils.repo_root(repo)
+        if root is None or close_proof.triage_statement(root) is None:
+            return ""
+        if close_state.branch_state_path(root).exists():
+            return ""
+        return close_proof.long_run_refusal(root)
+    except (close_state.CloseError, plan_format.PlanFormatError, WorkTreeTreeError, OSError, ValueError) as error:
+        return f"the close state cannot be read: {error}"
 
 
 def run_check_command(repo, check_command, log, timeout, env, on_start):
@@ -659,6 +676,11 @@ def main(argv, source=suites_on_github.DEFAULT_SOURCE):
         if args.ci_gate or separator < len(argv):
             parser.error("--targeted does not take a CI gate or a handed command")
         return full_check_targeted.run_targeted(args, parser, run_fn=run)
+
+    refusal = close_refusal(args.repo)
+    if refusal:
+        print(f"full check: not run (the long tests may not start: {refusal})")
+        return 1
 
     declared = resolved_check_command(args.repo, args.base)
     command_words = argv[separator + 1 :]

@@ -96,7 +96,12 @@ class CloseCommandsTest(unittest.TestCase):
         argv = [sys.executable, str(script), *args]
         return subprocess.run(argv, cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=120)
 
+    def triage(self):
+        stated = self.run_script(SCRIPT, "triage", str(self.repo), "--plan", PLAN, "--none")
+        self.assertEqual(stated.returncode, 0, stated.stdout + stated.stderr)
+
     def close_run(self):
+        self.triage()
         return self.run_script(SCRIPT, "run", str(self.repo), "--plan", PLAN, "--base", "main")
 
     def start_branch(self):
@@ -156,6 +161,7 @@ class CloseCommandsTest(unittest.TestCase):
         self.commit({"test_app.py": body})
         self.start_branch()
         self.commit({PLAN: self.plan("python3 -m unittest test_app")})
+        self.triage()
 
         argv = [sys.executable, str(SCRIPT), "run", str(self.repo), "--plan", PLAN, "--base", "main"]
         with subprocess.Popen(argv, cwd=self.repo, env=self.env, stdout=subprocess.PIPE, text=True) as caller:
@@ -457,6 +463,7 @@ class CloseCommandsTest(unittest.TestCase):
         self.start_branch()
         plan = self.plan("python3 -m unittest test_one")
         self.commit({PLAN: plan + "- [ ] **Waits**: it passes — `python3 -m unittest test_two`\n"})
+        self.triage()
 
         argv = [sys.executable, str(SCRIPT), "run", str(self.repo), "--plan", PLAN, "--base", "main"]
         with subprocess.Popen(argv, cwd=self.repo, env=self.env, stdout=subprocess.PIPE, text=True) as caller:
@@ -514,7 +521,41 @@ class CloseCommandsTest(unittest.TestCase):
 
         self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
         self.assertIn("test_more", ran.stdout)
-        self.assertIn("not run here: `python3 -m this`", ran.stdout)
+        self.assertIn("passed: `python3 -m this`", ran.stdout)
+
+    def test_one_search_listed_twice_is_judged_by_each_item(self):
+        self.commit({"app.py": "needle = 1\n"})
+        self.start_branch()
+        search = "rg needle app.py"
+        gone = f"- [ ] **Verified**: the name is gone, no match — `{search}`\n"
+        present = self.plan(search).replace("it passes", "the name is present")
+        self.commit({PLAN: present + gone})
+
+        ran = self.run_script(SCRIPT, "run", str(self.repo), "--plan", PLAN, "--base", "main", "--quick")
+
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+        self.assertEqual(ran.stdout.count(f"running `{search}`"), 1, ran.stdout)
+        self.assertIn(f"passed: `{search}`", ran.stdout)
+        self.assertIn(f"failed: `{search}`", ran.stdout)
+
+    def test_the_long_tests_start_only_on_a_triage_statement_of_this_tree(self):
+        self.commit({"test_app.py": PASSING, "CLAUDE.md": "Quality check: `python3 -m unittest test_app`\n"})
+        self.start_branch()
+        self.commit({PLAN: self.plan("python3 -m unittest test_app")})
+
+        def full_check():
+            log = str(self.tmp / "full.log")
+            return self.run_script(toolkit_paths.REVIEW_DIR / "full_check.py", str(self.repo), "--log", log)
+
+        self.triage()
+        started = full_check()
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+
+        self.commit({"app.py": "x = 1\n"})
+        run = self.run_script(SCRIPT, "run", str(self.repo), "--plan", PLAN, "--base", "main")
+        for refused in (full_check(), run):
+            self.assertEqual(refused.returncode, 1, refused.stdout)
+            self.assertIn("made on another tree", refused.stdout)
 
 
 if __name__ == "__main__":
