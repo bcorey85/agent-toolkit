@@ -11,7 +11,7 @@ components: ["skill/close-branch", "shared/review-loop", "agent/plan-verifier", 
 evidence: ["issue #994"]
 watches: []
 asked: "2026-12-22T17:11:40Z: the user approved the write gate passing a rewrite of only the Comments section of an existing 00-ticket.md"
-proof: ["2026-12-23: a run of repro.py, a script that builds small repos and calls the changed commands, on the merged tree 756c0f31. `verifier_rows.py record` printed the unchecked row `Ticket #2`, `CI-verified: make test`, beside PASS."]
+proof: ["2026-12-23: the /close-branch run on fix/994-valid-closes-refused, base 58d612d7. In Step 4 the plan-verifier, on the new wording, gave 11 rows, and `verifier_rows.py record` printed 3 of them as `unchecked`. One is AC11, the GitHub `script-tests` run with its macOS job: `CI checks this after the push; it is not met yet`. In the same reply it gave AC6 the verdict partial, a real gap, and record counted that as 1 gap."]
 queue: "994"
 ---
 
@@ -19,9 +19,9 @@ queue: "994"
 
 1. `claude/.claude/agents/plan-verifier.md` gives an item that only a person or CI can check the verdict `needs-manual`, with who checks it and why the verifier could not. `verifier_rows.py record` refuses such a row with no evidence and prints the kept ones as `unchecked`. `claude/.claude/skills/_shared/review-loop.md` carries them to the recap of `claude/.claude/skills/close-branch/SKILL.md`, which lists them as not checked here, never as passed.
 2. `plan_criteria.py` reads criteria and odd criteria headings only before the ticket's `## Comments` section. It reads the whole ticket when no criteria heading stands before the comments.
-3. `close_state.py done --adr` accepts a decision record that did not change in the close when the branch itself wrote it before the review. `adr_flow.py prep-close` names that record in place of a collision, `claude/.claude/skills/adr/SKILL.md` uses it as the draft, and an untracked `00-ticket.md` no longer blocks `finish-close`.
+3. `close_state.py done --adr` accepts a decision record that did not change in the close when the branch itself wrote it before the review. `adr_flow.py prep-close` names that record in place of a collision, `claude/.claude/skills/adr/SKILL.md` uses it as the draft, and an untracked ticket copy, `00-ticket.md`, no longer blocks `finish-close`. For a record the branch wrote, commit order counts only the decision log, `03-decisions.md`.
 4. `close_state.py resolve-task` and `prepare-cleanup` return `extra_files`. `finish-close` and `cleanup-close` delete an extra file only when `--extra-file` names it, it sits at the top level, and it is committed and identical to HEAD. The recap names each one before the delete.
-5. `close_state.py done` accepts a plain `.md` file added under `docs/`, outside `docs/decisions/`, when its content is that of a file deleted with the plan folder.
+5. `close_state.py done` accepts a plain `.md` file added under `docs/`, outside `docs/decisions/`, when its content is that of a file deleted with the plan folder. Any other move after the review needs a new review, because reviewers do not read the plan folder. Step 1 lists the extra files, so one can be moved to any place before the review.
 
 ## Evidence
 
@@ -35,7 +35,7 @@ Each valid case passes and its nearest bad case is still refused, in `repro.py` 
 | --- | --- | --- |
 | 1 | A CI-only item: PASS, 0 gaps, 1 `unchecked` row | A missing item, or a CI item reported as a failed check: NEEDS CHANGES, 1 gap |
 | 2 | `## Acceptance run` in a comment: PASS | The same heading in the ticket body: exit 2. A body criterion with no verdict: 1 gap |
-| 3 | A record the branch wrote and had reviewed | A record of an older branch; a second record nobody reviewed |
+| 3 | A record the branch wrote and had reviewed | A record of an older branch; a second record nobody reviewed; a decision-log commit newer than the record; a tracked ticket with uncommitted edits |
 | 4 | A committed notes file named with `--extra-file`; an untracked ticket copy | An untracked notes file; a named file with uncommitted edits |
 | 5 | A notes file moved unchanged to `docs/` | A notes file changed on the way; a code change beside it |
 
@@ -55,7 +55,7 @@ The verifier wording was run directly on one fixture with four criteria (claude-
 | Final 3 | 7c7318bb3e | done | done | missing | partial | $0.0807 |
 | Final 4 | 7c7318bb3e | done | done | missing | partial | $0.0697 |
 
-The draft had one ambiguous sentence, so its run was replaced: 3 runs per arm, about $0.44 in all. The runs show only that no real gap was relabelled `needs-manual`. They do not measure how often the verifier picks that verdict correctly. The transcripts do not show the system prompt, so the evidence that each arm loaded its own file is the hash of the prompt the runner passed.
+The draft had one ambiguous sentence, so its run was replaced: 3 runs per arm, about $0.44 in all. The runs show only that no real gap was relabelled `needs-manual`. They do not measure how often the verifier picks that verdict correctly. The close run in `proof` is one case where it did, for a CI-only item. The transcripts do not show the system prompt, so the evidence that each arm loaded its own file is the hash of the prompt the runner passed.
 
 ## Watch
 

@@ -11,6 +11,7 @@ CLAUDE_DIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(CLAUDE_DIR / "scripts" / "lib"))
 import plan_folder_files
 import plan_format
+import review_credit
 import script_utils
 
 TASK_SLUG_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
@@ -109,8 +110,10 @@ def non_plan_entries(root, task_dir, status_entries, *, closing=False):
 
 def last_commit_of(root, path):
     listing = run(["git", "log", "-1", "--format=%H %at", "--", str(path)], cwd=root)
+    if listing.returncode != 0:
+        raise RefusedError(f"git log failed: {listing.stderr.strip()}")
     fields = listing.stdout.split()
-    return (fields[0], int(fields[1]) * 10**9) if listing.returncode == 0 and len(fields) == 2 else None
+    return (fields[0], int(fields[1]) * 10**9) if len(fields) == 2 else None
 
 
 def refuse_task_files_newer_than(task_files, cutoff_ns):
@@ -122,20 +125,63 @@ def refuse_task_files_newer_than(task_files, cutoff_ns):
         )
 
 
+def ignored_task_dir_paths(root, task_dir, status_entries):
+    relative = task_dir.relative_to(root).as_posix()
+    ignored = []
+    for status, path in status_entries:
+        if status == "!!":
+            ignored.extend(task_dir.rglob("*") if (relative + "/").startswith(path) else [root / path])
+    return ignored
+
+
+def is_untracked(task_relative, relative, status_entries):
+    """True when git status lists the file as untracked or ignored, by itself or through a folder above it."""
+    folder = task_relative + "/"
+    for status, path in status_entries:
+        if status == "??" and path == relative:
+            return True
+        if status == "!!" and (path == relative or folder.startswith(path)):
+            return True
+    return False
+
+
+def is_committed_unchanged(root, relative, status_entries):
+    changed = {path for _status, path in status_entries}
+    return relative not in changed and is_committed(root, relative)
+
+
+def refuse_newer_decision_log(root, adr_file, task_dir, record_commit):
+    decision_log = (task_dir / plan_format.DECISION_LOG_NAME).relative_to(root).as_posix()
+    log_commit = last_commit_of(root, decision_log)
+    if log_commit is None or script_utils.is_ancestor(root, log_commit[0], record_commit):
+        return
+    raise RefusedError(
+        f"{decision_log} was committed after {adr_file}; fold the decision log into the record and commit it. "
+        "If the user says the committed draft already holds the decision, rerun finish with --draft-is-current"
+    )
+
+
 def refuse_unproven_draft(root, adr_file, task_dir, status_entries, options):
     adr_path = adr_file.resolve()
     tracked = run(["git", "ls-files", "--error-unmatch", "--", str(adr_path)], cwd=root)
     changes = run(["git", "status", "--porcelain", "--", str(adr_path)], cwd=root)
     draft_mtime_ns = adr_path.stat().st_mtime_ns
+    relative = task_dir.relative_to(root).as_posix()
+    ticket = task_dir / plan_format.TICKET_FILE_NAME
+    ticket_relative = f"{relative}/{plan_format.TICKET_FILE_NAME}"
+    # The close writes this copy from the tracker, so deleting an untracked one loses nothing.
+    untracked_ticket = options.closing and is_untracked(relative, ticket_relative, status_entries)
+    skipped_ticket = ticket if untracked_ticket else None
     if tracked.returncode != 0 or changes.stdout.strip():
-        if not options.draft_is_current:
-            refuse_task_files_newer_than(list(task_dir.rglob("*")), draft_mtime_ns)
+        if options.draft_is_current:
+            return
+        if options.closing and is_committed_unchanged(root, ticket_relative, status_entries):
+            skipped_ticket = ticket
+        task_files = [path for path in task_dir.rglob("*") if path != skipped_ticket]
+        refuse_task_files_newer_than(task_files, draft_mtime_ns)
         return
 
-    relative = task_dir.relative_to(root).as_posix()
-    # The close writes this copy from the tracker, so deleting it loses nothing.
-    ticket_copy = ("??", f"{relative}/{plan_format.TICKET_FILE_NAME}") if options.closing else None
-    uncommitted = [path for status, path in status_entries if status != "!!" and (status, path) != ticket_copy]
+    uncommitted = [path for status, path in status_entries if status != "!!" and root / path != skipped_ticket]
     if uncommitted:
         raise RefusedError(
             f"task dir has uncommitted changes: {', '.join(uncommitted[:10])}. "
@@ -144,14 +190,16 @@ def refuse_unproven_draft(root, adr_file, task_dir, status_entries, options):
     if options.draft_is_current:
         return
 
-    ignored = []
-    for status, path in status_entries:
-        if status == "!!":
-            ignored.extend(task_dir.rglob("*") if (relative + "/").startswith(path) else [root / path])
-
+    ignored = ignored_task_dir_paths(root, task_dir, status_entries)
     draft_commit = last_commit_of(root, adr_path)
     if draft_commit is not None:
-        refuse_task_files_newer_than(ignored, min(draft_mtime_ns, draft_commit[1]))
+        ignored_files = [path for path in ignored if path != skipped_ticket]
+        refuse_task_files_newer_than(ignored_files, min(draft_mtime_ns, draft_commit[1]))
+        record = adr_path.relative_to(root).as_posix()
+        # A later tick or ticket copy does not date a record this branch wrote; a later ruling does.
+        if options.closing and review_credit.branch_changed_path(root, record, "HEAD"):
+            refuse_newer_decision_log(root, adr_file, task_dir, draft_commit[0])
+            return
         task_commit = last_commit_of(root, task_dir)
         if task_commit is not None and script_utils.is_ancestor(root, task_commit[0], draft_commit[0]):
             return

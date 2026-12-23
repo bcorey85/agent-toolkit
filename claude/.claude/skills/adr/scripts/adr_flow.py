@@ -569,9 +569,9 @@ def _run_finish_cli(rest, *, closing=False):
             return 1
         return finish_no_adr(task_dir_argument)
     if len(rest) != 1:
+        verb, last_flag = ("finish-close", "[--extra-file <name>]...") if closing else ("finish", "[--keep-task-dir]")
         print(
-            "usage: adr_flow.py finish <adr-path> [--task-dir <absolute-task-dir>] "
-            "[--draft-is-current] [--keep-task-dir]",
+            f"usage: adr_flow.py {verb} <adr-path> [--task-dir <absolute-task-dir>] [--draft-is-current] {last_flag}",
             file=sys.stderr,
         )
         return 1

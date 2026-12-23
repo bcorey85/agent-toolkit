@@ -162,6 +162,31 @@ class AdrTaskDirDeleteTest(AdrFlowTestCase):
         self.assertTrue(review.exists())
         self.assertEqual(spec.read_text(), "edited spec\n")
 
+    def test_finish_close_dates_the_branch_record_against_the_decision_log_only(self):
+        task_dir = self.make_task_dir()
+        self.git("branch", "master")
+        adr = self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR)
+        self.commit_paths("adr", DECISIONS, at="2030-01-01T00:00:00Z")
+        self.write(f"{task_dir}/03-decisions.md", "a later ruling\n")
+        self.commit_paths("ruling", PLANS, at="2030-02-01T00:00:00Z")
+        command = ("finish-close", str(adr), "--task-dir", self.absolute(task_dir))
+
+        refused = self.run_flow(*command)
+
+        self.assertEqual(refused.returncode, 2, refused.stdout + refused.stderr)
+        self.assertIn("03-decisions.md", refused.stdout)
+        self.assertTrue((self.repo / task_dir / "03-decisions.md").exists())
+
+        self.write(f"{DECISIONS}/LED-5-yield-view.md", GOOD_ADR + "- the later ruling\n")
+        self.commit_paths("fold", DECISIONS, at="2030-03-01T00:00:00Z")
+        self.write(f"{task_dir}/spec.md", "ticked\n")
+        self.commit_paths("tick", PLANS, at="2030-04-01T00:00:00Z")
+
+        finished = self.run_flow(*command)
+
+        self.assertEqual(finished.returncode, 0, finished.stdout + finished.stderr)
+        self.assertFalse((self.repo / task_dir).exists())
+
     def assert_refused(self, task_dir_argument, expected_text=None, absolute=True):
         adr = self.repo / DECISIONS / "a.md"
         if not adr.exists():
