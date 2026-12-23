@@ -42,7 +42,7 @@ Rule meter SM05, Opus, 2 runs per arm at each prompt level, scored by a separate
 
 Each run held four planted copies: one fact at three agreeing sites, one limit at two disagreeing sites, a copied block and a rewritten helper. All 12 runs found all four and cited every site. With the rule each was must-fix; without it each was should-fix. No run filed the control, a value repeated at two agreeing sites. No on run gave must-fix to anything else as a structure finding.
 
-The meter's off side is not the shipped reviewer, which graded these cases should-fix and could never file a must-fix. It keeps the older accretion text and loses the graded copy rules, every passage that names smell:M1 or smell:M2, and the two sentences this change adds to the accretion rule. The runs measure the level, not detection.
+The meter's off side is not the shipped reviewer, which graded these cases should-fix and could never file a must-fix. It keeps the older accretion text and loses the graded copy rules, every passage that names smell:M1 or smell:M2, and the three sentences this change adds to the accretion rule. The runs measure the level, not detection.
 
 ## Watch
 
