@@ -14,11 +14,11 @@ A `/code` phase whose targeted check fails only on unittest-format failures that
 
 Phase credit reads only the targeted check's completion row, which `full_check_targeted.run_targeted_steps` writes only when every step passes. In the t4 run of the Django eval, four tests already failed on the base commit, so every targeted check exited 1, no completion row was written, and phases 3 to 9 were coded but never ticked across 43 resumes.
 
-The existing base-failure proof (#351, `outside_dependencies`) compares whole reports and serves branch credit. It never matches once a phase adds tests (`Ran N` changes) or shifts line numbers. The t4 diff moved every failing frame by three lines. Each resume then wrote the same stop in new words, so nothing named the loop.
+The former base-failure proof (#351, `outside_dependencies`), replaced on 2026-12-22 by the per-test comparison (see Assumptions), compared whole reports and served branch credit. It never matched once a phase added tests (`Ran N` changes) or shifted line numbers. The t4 diff moved every failing frame by three lines. Each resume then wrote the same stop in new words, so nothing named the loop.
 
 ## Decision
 
-When a targeted `python -m unittest` or Django `manage.py test` step fails, `review/base_failure_run.py` makes a toolkit-owned worktree of the base commit. It symlinks only the git-ignored directories the command names (such as `.venv`) and runs that one command once, with the step's timeout and environment. The worktree is always removed and pruned. Results go to `full-check/base-failures.jsonl`, keyed by (base, command, environment digest). The step is excused when every head failure block has an identical base block: same kind and test id, same final exception lines, and same in-checkout frames as path, function and source text (with UUIDs and `at 0x...` addresses masked in the exception lines and frames, as `mask_random_values` in lib/failure_report.py does). The check then prints `pre-existing failure: <sha>`, exits 0, and records `base_failures` on the completion row, so `plan_edit.py tick` accepts the phase from that row unchanged.
+When a targeted test step fails (unittest or Django read its printed report; pytest, vitest and jest run again with a report flag), `review/base_failure_run.py` makes a temp worktree of the base commit. It links the command's named git-ignored folders and every ignored `node_modules` of the checkout (`review/base_environment.py` `link_packages`), and runs the command once, without the named test files the base lacks. The worktree is always removed and pruned. Results go to `full-check/base-failures.jsonl`, keyed by (base, command, environment digest). The step is excused when every head failure block has an identical base block: same kind and test id, same final exception lines, and same in-checkout frames as path, function and source text (with UUIDs and `at 0x...` addresses masked in the exception lines and frames, as `mask_random_values` in lib/failure_report.py does). The check then prints `pre-existing failure: <sha>`, exits 0, and records `base_failures` on the completion row, so `plan_edit.py tick` accepts the phase from that row unchanged.
 
 A `/code` resume whose new stop repeats the previous `To go on:` line, at the same HEAD and work tree, has its stop.md Write denied once until the stop carries `Repeat stop: <step>`. The next resume of that stop with nothing changed exits 3 from `phase_start.py --resume` and dispatches no coder.
 
@@ -32,7 +32,7 @@ A `/code` resume whose new stop repeats the previous `To go on:` line, at the sa
 
 ## Assumptions
 
-- Valid while the eval rigs' test steps are unittest-format; revisit if a pytest repo stalls on base failures.
+- The eval rigs' test steps are unittest-format; pytest, vitest and jest reports are read from each runner's report file (`lib/failure_report.py` `read_report`), so revisit if one of those reports stops naming each failed test.
 - Branch credit uses the same per-test comparison. On 2026-12-22 the user approved that review credit may excuse a test that already failed the same way on the base, in every kind of repo. That replaces the #351 whole-report `outside_dependencies` proof, which covered only flat unittest checkouts.
 - Valid while one extra run of a failing command per (base, command, environment) is cheap next to a stalled phase.
 - Revisit if sessions start setting a rotating environment variable for every check, which would force a base run each time.

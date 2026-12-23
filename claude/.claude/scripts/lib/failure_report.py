@@ -11,7 +11,7 @@ from xml.etree import ElementTree
 
 from ansi_text import strip_ansi
 from source_paths import ENVIRONMENT_FOLDERS
-from test_run_output import UNITTEST_SUMMARY, pytest_broken_count
+from test_run_output import UNITTEST_SUMMARY, vitest_ran_every_test
 
 # A stored result of another version is never compared.
 READER_VERSION = 2
@@ -39,6 +39,7 @@ COVERAGE_REFUSAL = (
     re.compile(
         r"Required test coverage of .* not reached|Coverage failure:"
         r"|Coverage for .* does not meet .* threshold|Coverage data for .* was not found"
+        r"|coverage threshold for .* not met|Uncovered .* exceeds? .* threshold"
     ),
     "a coverage threshold failed",
 )
@@ -59,15 +60,10 @@ TEXT_REFUSALS = {
         (re.compile(r"^\s*Cause:\s*$", re.MULTILINE), "an error has a cause that jest's report leaves out"),
     ),
 }
-SUMMARY_LINES = {
-    "vitest": re.compile(r"^ *Tests  +(\S.*?)\s*$", re.MULTILINE),
-    "jest": re.compile(r"^Tests: +(\S.*?)\s*$", re.MULTILINE),
-}
-VITEST_FILES_LINE = re.compile(r"^ *Test Files  +(\S.*?)\s*$", re.MULTILINE)
-# `<states> (<total>)`.
-VITEST_TOTALLED_STATES = re.compile(r"(.+) \((\d+)\)")
 STOPPED_VITEST = "vitest stopped before running every test"
 JUNIT_KEY_SUFFIXES = {"failure": "", "error": " (error)"}
+# The kind a key carries: a unittest title starts with it, a JUnit error ends with it.
+KEY_KIND = re.compile(r"^(?:FAIL|ERROR): | \(error\)$")
 PACKAGE_FOLDERS = ENVIRONMENT_FOLDERS | {"site-packages"}
 # `path:line: in function`, or `path:line` alone. A line that starts with `E` or `>` quotes the failure.
 PYTEST_FRAME = re.compile(r"(?!E\s|>)(?P<path>\S[^:]*):(?P<line>\d+)(?:: in (?P<function>.+))?")
@@ -111,6 +107,11 @@ def root_prefix(path):
 
 def mask_random_values(text):
     return RANDOM_VALUE.sub("<random>", text)
+
+
+def identity_without_kind(key):
+    """The test a report's key names, the same whether it failed or errored."""
+    return KEY_KIND.sub("", key)
 
 
 def read_unittest(root, output, left_out_dirs=()):
@@ -168,7 +169,7 @@ def _output_refusal(runner, plain):
     for pattern, reason in TEXT_REFUSALS[runner]:
         if pattern.search(plain):
             return reason
-    if runner == "vitest" and not _vitest_ran_every_test(plain):
+    if runner == "vitest" and not vitest_ran_every_test(plain):
         return STOPPED_VITEST
     return ""
 
@@ -186,42 +187,6 @@ def _reported_failures(runner, report_file, root):
     if not texts:
         return ReportedFailures({}, NO_NAMED_FAILURE)
     return ReportedFailures(texts, "")
-
-
-def failed_count(runner, output):
-    """The failed plus error count of the runner's own summary line, None when it cannot be read."""
-    plain = strip_ansi(output)
-    if runner == "pytest":
-        return pytest_broken_count(plain)
-
-    states = _summary_states(runner, plain)
-    if states is None:
-        return None
-    failed = re.search(r"(\d+) failed", states)
-    return int(failed[1]) if failed else 0
-
-
-def _summary_states(runner, plain):
-    """The text of the last `Tests` summary line of vitest or jest, None when there is none."""
-    found = SUMMARY_LINES[runner].findall(plain)
-    return found[-1] if found else None
-
-
-def _vitest_ran_every_test(plain):
-    """Whether the states on the `Test Files` and `Tests` lines each add up to their total: a run that bailed leaves
-    tests out, and the tests of a file that never started are missing from the `Tests` total."""
-    file_lines = VITEST_FILES_LINE.findall(plain)
-    files = file_lines[-1] if file_lines else None
-    tests = _summary_states("vitest", plain)
-    return _states_add_up(files) and _states_add_up(tests)
-
-
-def _states_add_up(states):
-    totalled = VITEST_TOTALLED_STATES.fullmatch(states or "")
-    if not totalled:
-        return False
-    counted = sum(int(count) for count in re.findall(r"\d+", totalled[1]))
-    return counted == int(totalled[2])
 
 
 def _jest_outside_tests(report, root):

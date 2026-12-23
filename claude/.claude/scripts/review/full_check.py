@@ -407,8 +407,9 @@ def judged_runs(repo, parts, base, env, timeout):
             return None, f"{label}{judgment.note}"
 
         entry = judgment.entry
+        # The entry's command is the one that ran on the base, which the stored row is keyed by.
         runs.append(
-            {"command": part.command, "run_id": entry["base_run"], "exit": part.exit_code, "tests": entry["tests"]}
+            {"command": entry["command"], "run_id": entry["base_run"], "exit": part.exit_code, "tests": entry["tests"]}
         )
     return runs, ""
 

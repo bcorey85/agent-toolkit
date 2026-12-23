@@ -345,7 +345,11 @@ class CloseRun:
             or branch.blocks.get(title) not in (None, original.get(title))
         )
         if differing:
-            new_here = any(title in branch.blocks and title not in base.blocks for title in differing)
+            base_tests = {failure_report.identity_without_kind(title) for title in base.blocks}
+            new_here = any(
+                title in branch.blocks and failure_report.identity_without_kind(title) not in base_tests
+                for title in differing
+            )
             verdict = close_proof.FAILED if new_here else close_proof.NOT_COMPARABLE
             return verdict, "differs from the base: " + "; ".join(differing)
         if branch.exit_code != base.exit_code:

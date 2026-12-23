@@ -29,6 +29,14 @@ class Old(unittest.TestCase):
     def test_old(self):
         self.assertEqual(app.VALUE, 0)
 """
+DATA_TEST = """import pathlib
+import unittest
+
+
+class DataTest(unittest.TestCase):
+    def test_data(self):
+        self.assertEqual(pathlib.Path("data.txt").read_text(), "expected")
+"""
 SUM_TEST = """def total(items):
     return sum(items)
 
@@ -45,10 +53,17 @@ E   assert {received} == 4</failure>
 STAND_IN_PYTEST = """import os
 import pathlib
 import shlex
+import sys
 
+for word in sys.argv[1:]:
+    if word.endswith(".py") and not pathlib.Path(word).is_file():
+        print(f"ERROR: file or directory not found: {word}")
+        raise SystemExit(4)
 for word in shlex.split(os.environ.get("PYTEST_ADDOPTS", "")):
     if word.startswith("--junitxml="):
         pathlib.Path(word.removeprefix("--junitxml=")).write_text(pathlib.Path("report.xml").read_text())
+if pathlib.Path("interrupted.txt").is_file():
+    print(pathlib.Path("interrupted.txt").read_text())
 print("=== 1 failed in 0.01s ===")
 raise SystemExit(1)
 """
@@ -152,6 +167,56 @@ class GuardedBaseRunTest(CloseRunCase):
         self.assertIn("imports the checkout's code", completed.stdout)
         self.assertNotIn("tree", self.last_evidence())
 
+    def test_a_close_failure_is_refused_when_a_wrapper_assignment_points_at_the_checkout(self):
+        command = f"env PYTHONPATH={self.repo.resolve()} python3 -m unittest test_app"
+        self.commit_live_repo(command, BROKEN_TEST)
+        self.commit_close_plan(command)
+
+        completed = self.close_run()
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        self.assertIn("inside the checkout", completed.stdout)
+
+    def test_a_close_failure_is_refused_when_the_command_runs_in_a_container(self):
+        # Runs what follows the container name in the current folder, as a container with the checkout mounted does.
+        self.stand_in("docker", "import os\nimport sys\n\nos.execvp(sys.argv[3], sys.argv[3:])\n")
+        command = "docker exec app python3 -m unittest test_app"
+        self.commit_live_repo(command, BROKEN_TEST)
+        self.commit_close_plan(command)
+
+        completed = self.close_run()
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        self.assertIn("the command runs in a container", completed.stdout)
+
+    def test_a_close_failure_is_refused_when_the_base_raises_where_the_branch_fails_an_assertion(self):
+        command = "python3 -m unittest test_app"
+        self.commit_live_repo(command, DATA_TEST)
+        self.commit_close_plan(command)
+        (self.repo / "data.txt").write_text("another")
+
+        completed = self.close_run()
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        self.assertIn(f"not comparable: `{command}`", completed.stdout)
+
+    def test_a_report_file_the_command_writes_on_both_sides_does_not_stop_a_passing_phase(self):
+        # As with a repo whose `addopts` names a report file: an added `--junitxml` takes its place.
+        self.stand_in(
+            "pytest",
+            "import os\nimport pathlib\n\n"
+            "if '--junitxml=' not in os.environ.get('PYTEST_ADDOPTS', ''):\n"
+            "    pathlib.Path('report.xml').write_text('<testsuites/>')\n"
+            "print('=== 1 passed in 0.01s ===')\n",
+        )
+        self.commit_live_repo("pytest test_app.py", SUM_TEST)
+        self.change_test_file()
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertIn("removed files the base run also creates: report.xml", completed.stdout)
+
     def test_a_close_failure_is_refused_when_the_branch_changed_the_lockfile(self):
         command = "python3 -m unittest test_app"
         self.commit_live_repo(command, BROKEN_TEST)
@@ -197,11 +262,64 @@ class WholeCheckCreditTest(CloseRunCase):
         self.assertIsNotNone(full_check_receipt.receipt_problem(self.repo))
 
         (self.repo / "app.py").write_text("VALUE = 2\n")
+        stale = subprocess.run(record, capture_output=True, text=True, env=env, check=False, timeout=60)
+        self.assertEqual(stale.returncode, 1, stale.stdout + stale.stderr)
         subprocess.run(check, cwd=self.repo, capture_output=True, env=env, check=False, timeout=120)
         refused = subprocess.run(record, capture_output=True, text=True, env=env, check=False, timeout=60)
 
         self.assertIn("AssertionError: 2 != 0", log.read_text())
         self.assertEqual(refused.returncode, 1, refused.stdout + refused.stderr)
+
+    def test_a_failing_part_of_the_branchs_own_earns_no_credit_beside_a_base_failure(self):
+        (self.repo / "package.json").write_text(json.dumps({"scripts": {"lint": "eslint ."}}))
+        (self.repo / "pytest.ini").write_text("[pytest]\n")
+        (self.repo / "report.xml").write_text(SUM_REPORT.format(line=6, received=3))
+        # A passing lint on the base, so that only the branch's lint fails.
+        (self.repo / "lint_exit.txt").write_text("0")
+        self.stand_in("npm", "import pathlib\nraise SystemExit(int(pathlib.Path('lint_exit.txt').read_text()))\n")
+        # `python3 -m pytest` finds this module before an installed pytest.
+        stand_ins = self.home / "modules"
+        stand_ins.mkdir()
+        (stand_ins / "pytest.py").write_text(STAND_IN_PYTEST)
+        self.commit_live_repo("python3 -m pytest", SUM_TEST)
+        # With a `manage.py` the Python part is Django's, which runs no test here.
+        (self.repo / "manage.py").unlink()
+        self.git("add", "-A")
+        self.git("commit", "--amend", "-qm", "base")
+        base = self.git("rev-parse", "HEAD").stdout.strip()
+        (self.repo / "lint_exit.txt").write_text("1")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "break lint")
+        env = {**self.env, "REVIEW_GATE_DIR": str(self.home), "PYTHONPATH": str(stand_ins)}
+        check = [sys.executable, str(SCRIPT), ".", "--log", str(self.repo / ".git/check.log"), "--base", base]
+        record = [sys.executable, str(toolkit_paths.REVIEW_DIR / "loop_credit.py"), "record", str(self.repo)]
+        record += ["--base", base, "--reason", "no_actionable_findings"]
+
+        checked = subprocess.run(
+            check, cwd=self.repo, capture_output=True, text=True, env=env, check=False, timeout=120
+        )
+        refused = subprocess.run(record, capture_output=True, text=True, env=env, check=False, timeout=60)
+
+        log = (self.repo / ".git/check.log").read_text()
+        self.assertIn("PART package exit 1", log, checked.stdout)
+        self.assertIn("PART python exit 1", log, checked.stdout)
+        self.assertIn("part `package`: ", checked.stdout)
+        self.assertNotIn("pre-existing failure:", checked.stdout)
+        self.assertEqual(refused.returncode, 1, refused.stdout + refused.stderr)
+
+
+class PytestPhaseCheckTest(CloseRunCase):
+    def test_a_phase_passes_on_a_failure_that_is_on_the_base_and_names_it(self):
+        self.stand_in("pytest", STAND_IN_PYTEST)
+        (self.repo / "report.xml").write_text(SUM_REPORT.format(line=6, received=3))
+        self.commit_live_repo("pytest test_app.py", SUM_TEST)
+        self.change_test_file()
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertIn("test_app::test_sums_the_items", completed.stdout)
+        self.assertIn("tree", self.last_evidence())
 
 
 class PytestReportCloseTest(CloseRunCase):
@@ -234,6 +352,39 @@ class PytestReportCloseTest(CloseRunCase):
 
         self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
         self.assertIn("fails differently on the base: test_app::test_sums_the_items", completed.stdout)
+        self.assertIn("not comparable: `pytest test_app.py`", completed.stdout)
+
+    def test_a_second_failing_test_fails_the_close_and_is_named(self):
+        report = SUM_REPORT.format(line=6, received=3)
+        failure = "<failure>test_app.py:6: in test_new</failure>"
+        second = f'<testcase classname="test_app" name="test_new">{failure}</testcase>'
+        (self.repo / "report.xml").write_text(report.replace("</testsuite>", f"{second}</testsuite>"))
+
+        completed = self.close_run()
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        self.assertIn("failed: `pytest test_app.py`", completed.stdout)
+        self.assertIn("fails only here: test_app::test_new", completed.stdout)
+
+    def test_a_run_that_stopped_early_on_both_sides_stays_red_and_says_why(self):
+        (self.repo / "interrupted.txt").write_text("!!!!! Interrupted: 1 error during collection !!!!!\n")
+        self.commit_close_plan("pytest test_app.py")
+
+        completed = self.close_run()
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        self.assertIn("not comparable: `pytest test_app.py`", completed.stdout)
+        self.assertIn("pytest stopped before running every test", completed.stdout)
+
+    def test_an_old_failure_passes_when_the_command_also_names_a_new_test_file(self):
+        command = "pytest test_app.py test_added.py"
+        self.commit_close_plan(command)
+        (self.repo / "test_added.py").write_text("def test_added():\n    pass\n")
+
+        completed = self.close_run()
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertIn("test_app::test_sums_the_items", completed.stdout)
 
 
 class JsReportCloseTest(CloseRunCase):
@@ -266,6 +417,7 @@ class JsReportCloseTest(CloseRunCase):
 
         self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
         self.assertIn("fails differently on the base: src/cart.test.js::cart", completed.stdout)
+        self.assertIn("not comparable: `npm test`", completed.stdout)
 
     def test_the_same_vitest_failure_passes_and_is_named(self):
         self.commit_js_repo("vitest run", VITEST_REPORT.format(received=2), VITEST_SUMMARY)
@@ -288,6 +440,26 @@ class JsReportCloseTest(CloseRunCase):
         (self.repo / "report.txt").write_text(jest_report(3))
 
         self.assert_stays_red_as_different()
+
+    def test_the_whole_check_excuses_a_package_script_failure_and_earns_credit(self):
+        (self.repo / "CLAUDE.md").write_text("Quality check: `npm test`\n")
+        self.commit_js_repo("vitest run", VITEST_REPORT.format(received=2), VITEST_SUMMARY)
+        base = self.git("rev-parse", "HEAD").stdout.strip()
+        (self.repo / "other.py").write_text("unrelated = True\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "unrelated change")
+        env = {**self.env, "REVIEW_GATE_DIR": str(self.home)}
+        check = [sys.executable, str(SCRIPT), ".", "--log", str(self.repo / ".git/check.log"), "--base", base]
+        record = [sys.executable, str(toolkit_paths.REVIEW_DIR / "loop_credit.py"), "record", str(self.repo)]
+        record += ["--base", base, "--reason", "no_actionable_findings"]
+
+        checked = subprocess.run(
+            check, cwd=self.repo, capture_output=True, text=True, env=env, check=False, timeout=120
+        )
+        allowed = subprocess.run(record, capture_output=True, text=True, env=env, check=False, timeout=60)
+
+        self.assertIn(f"pre-existing failure: {base}\n  src/cart.test.js::cart", checked.stdout)
+        self.assertEqual(allowed.returncode, 0, allowed.stdout + allowed.stderr)
 
     def test_a_failure_from_a_changed_workspace_package_stays_red(self):
         package = self.repo / "packages/lib"

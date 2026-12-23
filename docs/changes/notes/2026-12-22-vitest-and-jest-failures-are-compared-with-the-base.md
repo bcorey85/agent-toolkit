@@ -17,7 +17,7 @@ unmeasured: "How often a vitest or jest failure on the base stopped a close is n
 
 ## Change
 
-`lib/report_command.py` follows a package script, with its `pre` and `post` scripts, to the `vitest` or `jest` step it ends in, and adds that runner's report flags to the command. `lib/failure_report.py` reads vitest's junit report and jest's JSON report. A vitest bail, an unhandled error or async leak, a jest file that failed outside its tests, and a jest error with a `cause` are not compared. Both worktrees of a comparison get each `node_modules` as a real folder of links, so a workspace package loads from that worktree.
+`lib/report_command.py` follows a package script, with its `pre` and `post` scripts, to the `vitest` or `jest` step it ends in, and adds that runner's report flags to the command. `lib/failure_report.py` reads vitest's junit report and jest's JSON report. A failed coverage threshold (checked on real jest 29 and 30 and vitest 5), a vitest bail, an unhandled error or async leak, a jest file that failed outside its tests, and a jest error with a `cause` are not compared. Both worktrees of a comparison get each `node_modules` as a real folder of links, so a workspace package loads from that worktree.
 
 ## Evidence
 

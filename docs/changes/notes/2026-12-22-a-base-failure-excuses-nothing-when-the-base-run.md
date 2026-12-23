@@ -17,7 +17,7 @@ asked: "2026-12-22T17:51:07-06:00: the user said to work through every open non-
 
 ## Change
 
-`review/base_environment.py` holds the guards, and both checks ask it before a base failure excuses anything. The base worktree moved from `.git/full-check/base-run` to a temp folder of the checkout, with one lock per checkout.
+`review/base_environment.py` holds the guards, and both checks ask it before a base failure excuses anything. The base worktree moved from `.git/full-check/base-run` to a `base-run-<digest>` folder under the system temp dir, named for this checkout's git dir, with one lock per checkout.
 
 ## Evidence
 

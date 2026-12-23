@@ -17,7 +17,6 @@ import base_environment
 import base_failure_run
 import bash_ast
 import check_scope
-import coder_gate_commands
 import command_runs
 import command_targets
 import expected_red
@@ -115,7 +114,7 @@ def _judge_changes(repo, command, changes, base, timeout, env, run_fn):
         return ArtifactJudgment(False, None, f"targeted check: {problem}")
 
     why = "it changed files here"
-    found = base_failure_run.base_blocks(repo, base, command, env, timeout, run_fn, why=why)
+    found = base_failure_run.base_blocks(repo, base, command, env, timeout, run_fn, why=why, with_report=False)
     if found.unfinished:
         raise base_failure_run.BaseRunNoResultError(found.reason)
     if found.row is None:
@@ -610,24 +609,9 @@ def _drop_deleted_targets(repo, base, commands):
         return commands
     filtered = []
     for command in commands:
-        parsed = bash_ast.read_command(command)
-        statement = command_targets.runner_statement(parsed) if parsed.readable else None
-        if statement is None:
-            filtered.append(command)
-            continue
-        cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
-        words = list(statement.all_words)
-        kept, changed_stmt, drop = command_targets.strip_deleted_from_statement(repo, cwd, words, deleted)
-        if drop:
-            continue
-        if not changed_stmt:
-            filtered.append(command)
-            continue
-        rebuilt = shlex.join(kept)
-        if statement is not parsed.statements[0]:
-            cd_step = shlex.join(parsed.statements[0].all_words)
-            rebuilt = f"{cd_step} {statement.operator} {rebuilt}"
-        filtered.append(rebuilt)
+        kept = command_targets.without_files(command, repo, deleted)
+        if kept is not None:
+            filtered.append(kept)
     return filtered
 
 

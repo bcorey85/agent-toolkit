@@ -12,7 +12,9 @@ sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
 
 import check_scope
 import coder_gate_commands
+import docker_command
 import editable_installs
+import launched_command
 import package_scripts
 import script_core
 import script_utils
@@ -21,7 +23,7 @@ import source_paths
 # Linked into a comparison worktree, never copied.
 PACKAGES_FOLDER = "node_modules"
 ENVIRONMENT_FOLDERS = source_paths.ENVIRONMENT_FOLDERS
-# Folders of `node_modules` whose entries are linked one by one, besides the `@scope` folders.
+# Folders of `node_modules`: `.bin` is linked entry by entry, as the `@scope` folders are; `.pnpm` is linked whole.
 PROGRAMS_FOLDER = ".bin"
 PNPM_STORE = ".pnpm"
 CACHE_FOLDER = "__pycache__"
@@ -32,6 +34,9 @@ RUNNER_CONFIG_PREFIXES = ("vitest.config.", "vite.config.", "jest.config.")
 def comparison_problem(repo, base, command, env):
     """Why `command` cannot be compared with the base commit, or "". A git failure raises ValueError."""
     repo = pathlib.Path(repo).resolve()
+    if _runs_in_container(command):
+        return "the command runs in a container, so a base run could test the checkout"
+
     leak = checkout_leak(repo, command, env)
     if leak:
         return f"{leak} imports the checkout's code"
@@ -48,6 +53,15 @@ def comparison_problem(repo, base, command, env):
     if word:
         return f"the command names {word}, inside the checkout, so a base run would test the checkout"
     return ""
+
+
+def _runs_in_container(command):
+    for words in check_scope.simple_command_words(command) or []:
+        # check_scope.step_words_after_wrappers would peel the container call off.
+        unwrapped = launched_command.command_after_wrappers(words, peel_containers=False)
+        if docker_command.is_container_call(unwrapped):
+            return True
+    return False
 
 
 def checkout_leak(repo, command, env):
@@ -167,11 +181,10 @@ def _is_test_config(path):
 
 def _changed_paths(repo, base):
     """The paths that differ between `base` and the work tree, untracked ones included, sorted."""
-    changed = script_core.diff_paths(repo, "--end-of-options", base, "--")
-    untracked = script_core.untracked_paths(repo)
-    if changed is None or untracked is None:
+    changed = script_core.work_tree_changed_paths(repo, base)
+    if changed is None:
         raise ValueError(f"git cannot list the changes of {repo} against {base}")
-    return sorted({*changed, *untracked})
+    return changed
 
 
 def _changed_dependencies(repo, base):
@@ -197,12 +210,14 @@ def _changes_packages(path, tracks_lockfile):
 
 def _checkout_word(repo, command):
     """The first word of the command that names the checkout by an absolute path, outside its environment folders."""
-    for words in check_scope.step_words_after_wrappers(command):
+    # Not peeled: peeling drops `NAME=value` words and wrapper options, which can point the run at the checkout.
+    for words in check_scope.simple_command_words(command) or []:
         for word in words:
-            value = word.partition("=")[2] if word.startswith("-") else word
-            if not os.path.isabs(value):
-                continue
-            target = pathlib.Path(value).resolve()
-            if target.is_relative_to(repo) and ENVIRONMENT_FOLDERS.isdisjoint(target.relative_to(repo).parts):
-                return word
+            value = word if os.path.isabs(word) else word.partition("=")[2]
+            for entry in value.split(os.pathsep):
+                if not os.path.isabs(entry):
+                    continue
+                target = pathlib.Path(entry).resolve()
+                if target.is_relative_to(repo) and ENVIRONMENT_FOLDERS.isdisjoint(target.relative_to(repo).parts):
+                    return word
     return ""

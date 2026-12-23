@@ -226,12 +226,10 @@ def changed_test_paths(repo, base):
     fails."""
     import script_core
 
-    changed = script_core.diff_paths(repo, "--end-of-options", base, "--")
-    untracked = script_core.untracked_paths(repo)
-    if changed is None or untracked is None:
+    changed = script_core.work_tree_changed_paths(repo, base)
+    if changed is None:
         return None
-    changed.update(untracked)
-    return sorted(path for path in changed if is_test_path(path))
+    return [path for path in changed if is_test_path(path)]
 
 
 if __name__ == "__main__":
