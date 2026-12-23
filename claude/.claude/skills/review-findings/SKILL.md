@@ -1,6 +1,6 @@
 ---
 name: review-findings
-description: The `/review findings=` run on a Sonnet code-fork. Called only by /review when its args start with `findings=`; never call it otherwise.
+description: The `/review findings=` run on a Sonnet code-fork. Called only by /review, /cc and /pr-comments, with args that start with `findings=`; never call it otherwise. When it hands back, run `python3 ~/.claude/scripts/code/code_relay.py` in the same directory and do what it prints. When the user replies to its stop, run the stop's `To go on:` line with their reply.
 user-invocable: false
 context: fork
 agent: code-fork
@@ -27,7 +27,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
    {"findings": [{"file": "<repo-relative path>", "line": 1, "severity": "fix", "title": "<short title>", "detail": "<detail>", "level": "<must-fix|should-fix|nit>", "rule_id": "<core:M3|code:S1|...>", "class": "<bug|smell|...>", "user_reported": true, "stage": "<pr-human|cc>", "reflect_id": "<id, only when the args give one>"}]}
    ```
 
-   Grade each new finding by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`. Take them from the args: a findings file, `/cc` entries (`path`, `line`, `body`, `id` — highest priority, user-authored), PR comments, a `/review` report, a `/reflect` report, or findings the caller pasted. Every finding needs `user_reported`: `true` for a user-reported defect, `false` otherwise (including a new requirement or change of direction). A `/reflect` finding is `false`; one that came as a `/cc` comment stays `true`. Set `stage` `pr-human` on a finding a person found reading the PR; seed stamps PR comments itself and gives `cc` to a finding with no stage.
+   Grade each new finding by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`. Take them from the args: a findings file, `/cc` entries (`path`, `line`, `body`, `id` — highest priority, user-authored), PR comments, a `/review` report, a `/reflect` report, or findings the caller pasted. For a bare `/reflect` id, take the file, line and text from `python3 ~/.claude/scripts/telemetry/reflect_rows.py list --repo '<repo>'` and keep the id as `reflect_id`; end the run with one line naming an id it does not print. Every finding needs `user_reported`: `true` for a user-reported defect, `false` otherwise (including a new requirement or change of direction). A `/reflect` finding is `false`; one that came as a `/cc` comment stays `true`. Set `stage` `pr-human` on a finding a person found reading the PR; seed stamps PR comments itself and gives `cc` to a finding with no stage.
 
    - When `/pr-comments` already seeded the supplied JSON in `<repo>`, copy it unchanged to `<run folder>/seeded-findings-<stamp>.json`. Keep its original credit and line stamps; do not reseed it.
    - For new findings, run `python3 ~/.claude/scripts/review/fix_loop_end.py seed --repo "<repo>" --findings "<run folder>/seeded-findings-<stamp>.json"`, with `--pr-comments <file>` when the args carry the fetch output. On exit 2, fix the input and rerun. If the seed reports `failed`, carry the stamped file through the loop and report the failure in step 2.
@@ -64,7 +64,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
 
    Offer one unlogged guard per logged escape class group in your closing line, per `~/.claude/skills/_shared/escape-ratchet.md`.
 
-3. **End the run.** Per `fork-runner.md`, make the stop file your final reply. A STOP that waits on the user (an `ask`, a `blocker`, an unresolved `failed_check`, or `open` findings) ends with `To go on: /review findings= resume <your feedback>`; a finished run with `credit: recorded` has no `To go on:` line.
+3. **End the run** per `fork-runner.md` § Ending the run hands back. A STOP that waits on the user (an `ask`, a `blocker`, an unresolved `failed_check`, or `open` findings) ends with `To go on: /review findings= resume <your feedback>`; a finished run with `credit: recorded` has no `To go on:` line.
 
 4. **Resume** (the text after `findings=` starts with `resume`; the rest is the user's reply to the stop file). Read the stop file and `<state>`; `<stamp>`, `<base>`, `<scope>`, the saved addendum HEAD if present, the lane, the PR number, the `comment_id`s and the user-reported flag are the ones `<state>` holds.
    - The loop stopped on `action: ask`: go to the review loop's Step 6 with the rulings, then step 2. Leave the saved state untouched until Step 6 checks the tree.

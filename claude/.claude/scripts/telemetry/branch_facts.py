@@ -177,7 +177,10 @@ def run_pre(payload):
     target = snapshot_file(payload)
     target.parent.mkdir(parents=True, exist_ok=True)
     prune_old_snapshots(target.parent)
-    snapshot = {top: ref_snapshot(top) for top in tops}
+    snapshot = {}
+    for top in tops:
+        git_dir = branch_facts.facts_dir(top).parent
+        snapshot[top] = {**ref_snapshot(top), "git_dir": str(git_dir)}
     script_core.write_text_atomically(target, json.dumps(snapshot))
 
 
@@ -278,6 +281,9 @@ def record_branch_commits(repo, ref, sha, excluded, removed, session, old_sha):
 
 
 def refresh_pushed_branch(repo, ref, sha, old, new):
+    if script_utils.repo_root(repo) is None:
+        return
+
     branch = ref.removeprefix(HEADS_PREFIX)
     tracking_moved = any(
         tip == sha
@@ -314,6 +320,14 @@ def record_commits(repo, old, session):
             report_failure("commit", error, repo, branch)
 
 
+def surviving_repo(top, old):
+    """The checkout, or its common Git directory when the call removed the checkout."""
+    git_dir = old.get("git_dir")
+    if git_dir and script_utils.repo_root(top) is None and os.path.isdir(git_dir):
+        return git_dir
+    return top
+
+
 def run_commit(payload):
     stored = snapshot_file(payload)
     if not stored.exists():
@@ -325,11 +339,12 @@ def run_commit(payload):
 
     before = json.loads(stored.read_text(encoding="utf-8"))
     stored.unlink()
-    for repo, old in before.items():
+    for top, old in before.items():
+        repo = surviving_repo(top, old)
         try:
             record_commits(repo, old, payload.get("session_id"))
         except (HookFailureError, branch_facts.BranchFactsError, OSError, subprocess.SubprocessError) as error:
-            report_failure("commit", error, repo, branch_for_failure(repo))
+            report_failure("commit", error, repo, branch_for_failure(top))
 
 
 def run_ask(payload):

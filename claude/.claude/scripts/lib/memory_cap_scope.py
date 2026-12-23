@@ -58,6 +58,7 @@ RUN_SCRIPT = re.compile(r"(^|/)tests/" + re.escape(RUN_SCRIPT_NAME) + "$")
 # A command that holds none of these words runs no test: skip the heavy check_runners import for it.
 TEST_WORDS = re.compile(r"test|jest|mocha|run\.sh", re.I)
 HELP_FLAGS = {"--help", "-h", "--version", "-V"}
+TIMEOUT_DURATION = re.compile(r"\d+(\.\d+)?[smhd]?")
 # The log every check block text names; gates import it, never a second copy.
 CHECK_LOG = "/tmp/check.log"
 LOG_REDIRECT = f"> {CHECK_LOG} 2>&1"
@@ -212,13 +213,13 @@ def capped_command(command):
     """The command with the capped prefix in front of the program of each uncapped test step, or None when the hook
     cannot cap them all in place. It can when the command has an uncapped test step and each one is a plain step that
     the prefix changes nothing else in. A plain step may open with NAME=value words (none setting PATH or zsh's
-    `path`), and carry output and fd-merge redirections (`> log`, `2>&1`); it has no wrapper word (`sudo`, `exec`,
-    `time`, `env`), subshell, brace group, input redirection or heredoc, and no usage flag. Steps that run no tests
-    are left as they are, in any list, loop or pipe, and so are heredoc bodies. A path is accepted only for the repo's
-    own tests/run.sh (`tests/run.sh` or `./tests/run.sh`, alone or after a shell) and tests/parallel_tests.py
-    (`tests/parallel_tests.py` or `./tests/parallel_tests.py`, after a python program). A command with a
-    substitution, or one whose capped form still holds an uncapped test run, gives None. The caller sends the
-    rewritten command back for the normal permission check, so any doubt is None."""
+    `path`), and carry output and fd-merge redirections (`> log`, `2>&1`); its only wrapper is `timeout <duration>`
+    with no options (no `sudo`, `exec`, `time`, `env`), and it has no subshell, brace group, input redirection or
+    heredoc, and no usage flag. Steps that run no tests are left as they are, in any list, loop or pipe, and so are
+    heredoc bodies. A path is accepted only for the repo's own tests/run.sh (`tests/run.sh` or `./tests/run.sh`, alone
+    or after a shell) and tests/parallel_tests.py (`tests/parallel_tests.py` or `./tests/parallel_tests.py`, after a
+    python program). A command with a substitution, or one whose capped form still holds an uncapped test run, gives
+    None. The caller sends the rewritten command back for the normal permission check, so any doubt is None."""
     if not TEST_WORDS.search(command):
         return None
     parsed = bash_ast.read_command(command)
@@ -279,16 +280,23 @@ def _has_allowed_rewritable_paths(words):
     return not (runs_runner_script and not is_own_tests_path(words[1], check_runners.TEST_RUNNER_SCRIPT))
 
 
+def _without_plain_timeout(words):
+    """The words after a leading `timeout <duration>`. A `timeout` with options comes back as it is."""
+    if len(words) > 2 and words[0] == "timeout" and TIMEOUT_DURATION.fullmatch(words[1]):
+        return words[2:]
+    return words
+
+
 def _is_rewritable_step(statement):
-    """True when one statement is a plain test runner command (with optional leading literal NAME=value assignments and
-    plain output/fd redirections)."""
+    """True when one statement is a plain test runner command (with optional leading literal NAME=value assignments, a
+    plain `timeout <duration>` and plain output/fd redirections)."""
     if statement.negated:
         return False
     if any("<" in redirect.operator for redirect in statement.redirects):
         return False
     if not has_only_literal_assignments(statement.assignments):
         return False
-    words = list(statement.words)
+    words = _without_plain_timeout(list(statement.words))
     if not words or HELP_FLAGS.intersection(words):
         return False
     if not _has_allowed_rewritable_paths(words):

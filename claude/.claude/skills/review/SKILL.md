@@ -10,9 +10,9 @@ allowed-tools: [Agent, Bash, Read, Write, Skill]
 
 `<run folder>` is the path `git rev-parse --path-format=absolute --git-path code-phase` prints in the repo; create it with `mkdir -p`. `<repo>` is the repo's absolute root.
 
-0. **Findings hand-off.** When `$ARGUMENTS` starts with `findings=`, or holds `findings=` after modifiers such as `+fast`, call the Skill tool with skill `review-findings` and `$ARGUMENTS` as its args, with `findings=` moved to the front, and do nothing else in this skill. When it hands back, run `python3 ~/.claude/scripts/code/code_relay.py` in the same directory and do what it prints. When the user replies to its stop, run the stop's `To go on:` line with their reply as its feedback.
+0. **Findings hand-off.** When the text under § Arguments starts with `findings=`, or holds `findings=` after modifiers such as `+fast`, call the Skill tool with skill `review-findings` and that text as its args, with `findings=` moved to the front, and do nothing else in this skill. When it hands back, run `python3 ~/.claude/scripts/code/code_relay.py` in the same directory and do what it prints. When the user replies to its stop, run the stop's `To go on:` line with their reply as its feedback.
 
-1. **Start**, unless `$ARGUMENTS` starts with `resume`. Resolve the loop's inputs here from the arguments and the commands below only; never read the source diff or the review loop's text in this session. Map `$ARGUMENTS` to the loop's inputs:
+1. **Start**, unless the arguments start with `resume`. Resolve the loop's inputs here from the arguments and the commands below only; never read the source diff or the review loop's text in this session. Map the arguments to the loop's inputs:
    - `--repo <absolute path>` when the work lives outside your cwd's repo: that path is `<repo>`
    - From `/refactor`, pass `HELPER TRIAL:` lines before `handoff:` to the loop as caller observations, not notes.
    - a `handoff:` block or a brief file in the session scratchpad: Write its text to `<run folder>/review-notes.txt`; it is the loop's notes
@@ -33,7 +33,7 @@ allowed-tools: [Agent, Bash, Read, Write, Skill]
 
 2. **When it hands back**, run `python3 ~/.claude/scripts/code/code_relay.py` in the same directory and do what it prints. When the user replies to its stop, run the stop's `To go on:` line with their reply.
 
-3. **Resume** (`$ARGUMENTS` starts with `resume`; the rest is the user's ruling): call the Skill tool with skill `review-run` and args `resume <the ruling>`, then step 2.
+3. **Resume** (the arguments start with `resume`; the rest is the user's ruling): call the Skill tool with skill `review-run` and args `resume <the ruling>`, then step 2.
 
 ## Arguments
 
