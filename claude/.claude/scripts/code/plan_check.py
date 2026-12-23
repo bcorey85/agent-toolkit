@@ -158,7 +158,7 @@ def check_plan(plan_lines, plan, plan_path, final):
     folder_rows = wrong_folder_django_rows(plan_lines, plan_path, repo_dir, plan["entries"])
     for row in folder_rows:
         print(row)
-    quality_check = full_check.configured_check_command(repo_dir)
+    quality_check = full_check.resolved_check_command(repo_dir)
     red_failure = print_failure(expected_red_failure(plan_lines, plan_path, quality_check))
     for row in plan_format.plain_verification_item_warnings(plan_lines, plan_path):
         print(row)

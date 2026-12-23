@@ -7,7 +7,7 @@ of the work tree (`run_on_branch_snapshot`), which gets a copy of the checkout's
 not. A failure that the first base run would excuse is compared with a second base run that has the copy, when the
 checkout has ignored files; its row is also keyed by a digest of them.
 `confirmed_base_failure` checks a full check's excused failure again before review credit, and runs nothing.
-`base_blocks` also tells the targeted check which tracked files the command changes or
+`base_run_result` also tells the targeted check which tracked files the command changes or
 deletes on the base (`changed`) and which untracked files it creates (`created`). That ask runs the command as written,
 since an added report flag can change which files a run writes. The base run happens at most once per (base, command,
 environment digest, whether report flags were added): its row is stored in `full-check/base-failures.jsonl` of the
@@ -350,7 +350,7 @@ def _run_on_snapshot(repo, command, env, timeout, base, run_fn, ignored):
         script_utils.run_git(repo, "update-ref", "-d", SNAPSHOT_REF)
 
 
-def base_blocks(repo, base, command, env, timeout, run_fn, *, why="", with_report=True, ignored=None):
+def base_run_result(repo, base, command, env, timeout, run_fn, *, why="", with_report=True, ignored=None):
     """BaseResult(row, reason): the stored row of `command` on the base commit under the environment `env` (digest in
     `env_digest`), run once per base, command, environment digest and `report_flags` when none exists. `with_report`
     asks for a run whose failures can be read, else for one of the command as written; `report_flags` says whether the
@@ -458,7 +458,7 @@ def judge_against_base(repo, command, step_output, exit_code, base, timeout, env
 def _judge_on_base_run(comparison, why, ignored=None):
     """The BaseJudgment against one base run, which has a copy of `ignored` when given."""
     repo, base, command, env, timeout, run_fn, blocks, exit_code = comparison
-    found = base_blocks(repo, base, command, env, timeout, run_fn, why=why, ignored=ignored)
+    found = base_run_result(repo, base, command, env, timeout, run_fn, why=why, ignored=ignored)
     if found.unfinished == NOT_RUN_INTERRUPTED:
         raise BaseRunNoResultError(found.reason)
     if found.row is None:
@@ -559,7 +559,7 @@ def confirmed_base_failure(repo, base):
     sha = full_check_receipt.comparison_ancestor(repo, base)
     if sha != base_failure["commit"] or finished["head"] != full_check_receipt.current_head(repo):
         return False
-    if not finished["tree"] or finished["tree"] != full_check_receipt.current_tree(repo, finished.get("log")):
+    if not finished["tree"] or finished["tree"] != full_check_receipt.current_fingerprint(repo, finished.get("log")):
         return False
 
     try:

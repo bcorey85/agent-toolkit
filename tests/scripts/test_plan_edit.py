@@ -369,7 +369,7 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         log = self.root / ".git/targeted.log"
         log.write_text("")
         run_id = full_check_receipt.start_targeted_evidence(self.root, base, str(plan), "1")
-        tree = full_check_receipt.current_tree(self.root, log)
+        tree = full_check_receipt.current_fingerprint(self.root, log)
         full_check_receipt.write_targeted_evidence(self.root, run_id, log, tree, base, str(plan), "1", False)
         started = (self.root / ".git/code-phase/phase.json").stat().st_mtime
         passed = full_check_receipt.current_phase_evidence(self.root, plan.resolve(), "1", base, started)
@@ -389,7 +389,7 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         log = self.root / ".git/targeted.log"
         log.write_text("")
         run_id = full_check_receipt.start_targeted_evidence(self.root, base, str(plan), "1")
-        tree = full_check_receipt.current_tree(self.root, log)
+        tree = full_check_receipt.current_fingerprint(self.root, log)
         full_check_receipt.write_targeted_evidence(self.root, run_id, log, tree, base, str(plan), "1", False)
         evidence = self.root / ".git/full-check/targeted-evidence.jsonl"
         *earlier_rows, last_row = evidence.read_text().splitlines()
@@ -527,7 +527,7 @@ class BaseFailureStoreKeyTests(unittest.TestCase):
         return full_check_base.PASSED, "", {**full_check_base.empty_details(), "exit_code": 0}
 
     def ask(self, env):
-        return base_failure_run.base_blocks(self.repo, self.base, self.COMMAND, env, 60, self.run_fn)
+        return base_failure_run.base_run_result(self.repo, self.base, self.COMMAND, env, 60, self.run_fn)
 
     def test_same_environment_reuses_the_base_run(self):
         env = {"PLUGINS": "off"}

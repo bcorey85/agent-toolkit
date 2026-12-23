@@ -13,7 +13,7 @@ import time
 
 import import_guard
 import script_utils
-from gate_refusal import GATE_TAG, decision_line, emit_decision, hook_name, refusal_reason  # noqa: F401  (re-exported)
+from gate_refusal import GATE_TAG, decision_line, emit_decision, hook_name, tagged_block_reason  # noqa: F401  (re-exported)
 
 JQ_WHITESPACE = " \t\r\n"
 # The parsed payload of an empty stdin: jq prints nothing for it, so every field of it is empty.
@@ -265,7 +265,7 @@ def claude_temp_folder():
     return f"claude-{os.getuid()}"
 
 
-def claude_temp_root():
+def fixed_claude_temp_root():
     """The real path of the session temp root, /tmp/claude-<uid>, where Claude Code keeps its scratchpads."""
     return os.path.realpath(os.path.join("/tmp", claude_temp_folder()))
 
@@ -284,7 +284,7 @@ SESSION_TEMP_ROOT_FORMS = "/tmp/claude-<uid>/, $TMPDIR/claude-<uid>/ or $CLAUDE_
 def session_temp_roots():
     """The real paths of the session temp roots, where Claude Code keeps its scratchpads: /tmp/claude-<uid>, the
     claude-<uid> folder of the system temp dir or CLAUDE_CODE_TMPDIR, and $TMPDIR/claude-<uid> when TMPDIR is set."""
-    roots = [claude_temp_root(), os.path.realpath(claude_code_temp_root())]
+    roots = [fixed_claude_temp_root(), os.path.realpath(claude_code_temp_root())]
     if os.environ.get("TMPDIR"):
         roots.append(os.path.realpath(os.path.join(os.environ["TMPDIR"], claude_temp_folder())))
     return list(dict.fromkeys(roots))

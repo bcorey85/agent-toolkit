@@ -545,8 +545,8 @@ class CriteriaGrammarTest(unittest.TestCase):
 
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         ids = list(plan_format.criteria_by_id(SUFFIXED))
-        self.assertEqual(sorted(ids, key=plan_format.criterion_id_order), [ids[2], ids[0], ids[1]])
-        self.assertEqual(plan_format.criterion_ids_in("covers AC12a and ticket AC4"), ["AC12a"])
+        self.assertEqual(sorted(ids, key=plan_format.ac_id_order), [ids[2], ids[0], ids[1]])
+        self.assertEqual(plan_format.ac_ids_in("covers AC12a and ticket AC4"), ["AC12a"])
         self.assertEqual(plan_format.criteria_by_id(SUFFIXED)["AC12a"], "first part.")
 
 

@@ -24,6 +24,8 @@ import subprocess
 import sys
 import tempfile
 
+from bash_ast_bench_probes import DECISION_PROBES, FORMER_NAMES, SIDE_HOLD_PROBES
+
 SIDE_SUBFOLDERS = ("lib", "gates", "tools", "review", "code")
 CLASS_NAMES = ("bug-fix", "regression", "grammar-bug")
 READER_PROBES = frozenset({"steps"})
@@ -65,54 +67,15 @@ SAMPLE_CHARACTERS = 160
 MAX_CONSTANT_CHARACTERS = 2000
 COMMAND_SECONDS = 10
 SHARDS_PER_SIDE = 7
-SIDE_HOLD_PROBES = frozenset(
-    {
-        "git_calls.git_calls",
-        "git_commit_calls.git_commit_dirs",
-        "directory_emptying_deletes.rm_target_paths",
-        "masked_commit_pipelines.has_masked_commit",
-        "land_lane_calls.runs_script",
-    }
-)
 SOURCE_RANK = {"corpus": 0, "test": 1, "transcript": 2}
 MISSING = "missing"
-
-# (module, function, argument kind) per decision probe; the probe is named `<module>.<function>`.
-DECISION_PROBES = (
-    ("wait_loop_gate", "deny_reason", "command"),
-    ("wait_loop_gate", "kill_reason", "command"),
-    ("wait_loop_gate", "starts_detached_job", "command"),
-    ("rg_path_gate", "hanging_rg", "command"),
-    ("rg_path_gate", "rewrite_hanging_rg", "command"),
-    ("inline_interpreter_hint", "runs_stdin_code", "command"),
-    ("inline_interpreter_hint", "runs_inline_code", "command"),
-    ("pipe_shell_check", "pipes_into_shell", "command"),
-    ("memory_cap_scope", "capped_command", "command"),
-    ("memory_cap_scope", "uncapped_test_run", "command"),
-    ("memory_cap_scope", "foreground_full_suite", "command"),
-    ("check_scan", "command_check_scope", "command_cwd"),
-    ("check_scan", "and_step_scopes", "command_cwd"),
-    ("check_scan", "runs_whole_check", "command_cwd"),
-    ("check_scope", "runs_tests", "command"),
-    ("check_runners", "names_test_runner", "command"),
-    ("masked_commit_pipelines", "has_masked_commit", "command"),
-    ("git_calls", "git_calls", "command_dot"),
-    ("git_commit_calls", "git_commit_dirs", "commit_dirs"),
-    ("directory_emptying_deletes", "rm_target_paths", "command_cwd"),
-    ("bash_opened_paths", "bash_opened_paths", "command_cwd"),
-    ("docker_run_names", "unnamed_docker_runs", "command_cwd"),
-    ("land_lane_calls", "runs_script", "command_script"),
-    ("deferred_push_check", "is_trigger", "command"),
-    ("criteria_verdict", "has_pipe", "command"),
-    ("suites_on_github", "may_run_locally", "command_cwd"),
-)
 
 
 def command_hash(probe, command):
     return hashlib.sha256((probe + "\0" + command).encode("utf-8", "surrogatepass")).hexdigest()
 
 
-# ---------------------------------------------------------------- side: one side's rows (runs under `python3 -I`)
+# ---------------------------------------------------------------- side: one side's rows (runs under `python3 -sE`)
 
 
 class ProbeTimeoutError(Exception):
@@ -219,6 +182,9 @@ class Side:
         """The probe's value as JSON data, MISSING, or {"error": <type name>}."""
         module = self.module(module_name)
         function = getattr(module, function_name, None) if module != MISSING else None
+        former_name = FORMER_NAMES.get((module_name, function_name))
+        if function is None and former_name and module != MISSING:
+            function = getattr(module, former_name, None)
         if function is None:
             return MISSING
         try:
@@ -480,7 +446,7 @@ def side_environment(grammar_dir, workdir):
 def start_side(scripts_dir, commands_file, out_file, workdir, environment, reader_only=False):
     arguments = [
         sys.executable,
-        "-I",
+        "-sE",  # not -I, which would hide bash_ast_bench_probes.py
         str(pathlib.Path(__file__).resolve()),
         "side",
         "--scripts",

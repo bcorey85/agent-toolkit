@@ -1,4 +1,4 @@
-"""Outcome classification, failure sorting, and hand-back/denial formatting for coder_gate.py."""
+"""Outcome classification, failure sorting, and hand-back/block formatting for coder_gate.py."""
 
 import pathlib
 from collections import namedtuple
@@ -31,7 +31,7 @@ NOT_STARTED_DETAIL = "the gate's time budget was used up before this command cou
 # Only the earlier failed tests ran, and they still fail: this command was left out of the run.
 NOT_RUN = "not-run"
 NOT_RUN_DETAIL = "only the tests that failed before ran, and they still fail"
-NARROWED_DENIAL_OPENING = (
+NARROWED_BLOCK_OPENING = (
     "The hand-back gate ran only the tests that failed before, and they still fail. The other checks were not run."
 )
 # The outcome of a whole gate run, in the result vocabulary the coder stores.
@@ -227,11 +227,11 @@ def failure_text(failures):
     return "\n\n".join(chunks)
 
 
-def denial(failures, narrowed=False, derived=False):
+def block_message(failures, narrowed=False, derived=False):
     # `derived` is a gate set with --phase, which picks its checks again at each run.
     opening = "The hand-back gate ran the phase's checks and they failed."
     if narrowed:
-        opening = NARROWED_DENIAL_OPENING
+        opening = NARROWED_BLOCK_OPENING
     failed = failure_text(failures)
     next_run = "lint and the changed test files" if derived else "the stored commands again"
     advice = (

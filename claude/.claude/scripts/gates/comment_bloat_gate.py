@@ -620,7 +620,7 @@ def touches_comment_line(tool_input, file_lines, comment_lines, added_lines, edi
     return any(file_lines[number - 1].strip() in candidates for number in charged)
 
 
-def is_scratch_file(file_path):
+def is_outside_or_ignored(file_path):
     """True for a file outside a git work tree or one git ignores: a scratch probe there is free to name plan paths
     and other workflow strings, and to comment as it likes."""
     return not script_utils.inside_git_work_tree(file_path, GIT_PROBE_TIMEOUT_SECONDS) or script_utils.is_git_ignored(
@@ -630,7 +630,7 @@ def is_scratch_file(file_path):
 
 def block_inside_repo(file_path, reason, listing):
     """Exit 2 with the reason, the on-disk sentence and the listing, except for a scratch file."""
-    if is_scratch_file(file_path):
+    if is_outside_or_ignored(file_path):
         return 0
     emit_stderr(reason + EDIT_ON_DISK + listing)
     return 2
@@ -638,7 +638,7 @@ def block_inside_repo(file_path, reason, listing):
 
 def nudge_inside_repo(file_path, text):
     """Pass the edit with `text` as additionalContext, except for a scratch file."""
-    if not is_scratch_file(file_path):
+    if not is_outside_or_ignored(file_path):
         hook_input.emit_added_context("PostToolUse", text)
     return 0
 

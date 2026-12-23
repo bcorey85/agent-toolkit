@@ -76,7 +76,7 @@ class ResolveInputsTest(RowsBase):
         self.assertEqual(found.labels, ["Ticket #1", "Ticket #2", "Ticket #3"])
         self.assertEqual(found.ids, ["AC1", "AC2", "AC3"])
         self.assertEqual(
-            found.criterion_texts["Ticket #2"],
+            found.ac_texts["Ticket #2"],
             ["Second thing wraps onto a second line nested detail is not its own criterion"],
         )
         self.assertEqual(found.plan_rel, "docs/plans/LED-9-thing/spec.md")
@@ -112,7 +112,7 @@ class ResolveInputsTest(RowsBase):
 
         found = self.inputs()
 
-        self.assertEqual(found.criterion_texts["Ticket #3"], ["Criterion gamma"])
+        self.assertEqual(found.ac_texts["Ticket #3"], ["Criterion gamma"])
 
     def test_a_ticket_with_no_plan_resolves_with_no_plan(self):
         self.task_dir(spec=None, criteria=None)
@@ -215,7 +215,7 @@ class QueueTicketCriteriaTest(RowsBase):
 
     def labelled_lines(self):
         found = self.inputs()
-        return [f"{label}: {found.criterion_texts[label][0]}" for label in found.labels]
+        return [f"{label}: {found.ac_texts[label][0]}" for label in found.labels]
 
     def test_a_bullet_wrapped_over_two_lines_is_one_criterion(self):
         self.assertEqual(

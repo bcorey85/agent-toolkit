@@ -216,7 +216,7 @@ def viewer_report():
 def open_background_jobs(transcript):
     """The count of background shells and subagents the transcript started that have not reported back."""
     try:
-        return loop_transcript.LoopTranscript(transcript).open_dispatches()
+        return loop_transcript.LoopTranscript(transcript).open_dispatch_and_shell_count()
     except (OSError, ValueError) as error:
         # An unreadable or torn transcript leaves the plain status: the pane state is still true.
         print(f"lane_status: could not read {transcript}: {error}", file=sys.stderr)
@@ -349,7 +349,7 @@ class LaneGitView:
         )
         return system_resources.size_text(total)
 
-    def finished_idle_text(self, lane, state):
+    def merged_idle_text(self, lane, state):
         """`, finished idle (Claude RSS <size>)` for a merged lane whose claude agents are all idle or done, else ``."""
         if state != "merged":
             return ""
@@ -382,7 +382,7 @@ class LaneGitView:
         except GitStateError as error:
             reason = str(error).replace("\n", " ")
             return f"{head}, git failed ({reason}), {owner}"
-        finished = self.finished_idle_text(lane, state)
+        finished = self.merged_idle_text(lane, state)
         return f"{head}, {state}, {dirty} dirty{finished}, {owner}"
 
 

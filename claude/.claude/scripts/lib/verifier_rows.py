@@ -105,13 +105,13 @@ class CriteriaInputs(typing.NamedTuple):
     labels: list
     owner: dict
     ids: list
-    criterion_texts: dict[str, list[str]]
+    ac_texts: dict[str, list[str]]
 
 
 run = functools.partial(script_utils.run_or_raise, error_type=CriteriaError)
 
 
-def manual_items(plan_text, name):
+def check_manual_sections(plan_text, name):
     """Raise PlanFormatError on a Manual Verification section or a moved Phase Status line that does not parse."""
     plan_format.manual_verification(plan_text, name)
     plan_format.moved_phases(plan_text, name)
@@ -237,9 +237,9 @@ def resolve_issue_inputs(top, refs):
     ticket_ref = ", ".join(ref.label for ref in parsed_refs)
     text = queue_ticket_text.ticket_text(items)
     owner = queue_ticket_text.checked_owner("<criteria>", text, items)
-    criteria = [criterion for item in items for criterion in item.criteria]
+    criteria = [ac_text for item in items for ac_text in item.criteria]
     labels = [f"Ticket #{index}" for index in range(1, len(criteria) + 1)]
-    criterion_texts = {f"Ticket #{index}": [criterion] for index, criterion in enumerate(criteria, 1)}
+    ac_texts = {f"Ticket #{index}": [ac_text] for index, ac_text in enumerate(criteria, 1)}
     return CriteriaInputs(
         ticket=ticket_ref,
         plan=None,
@@ -247,7 +247,7 @@ def resolve_issue_inputs(top, refs):
         labels=labels,
         owner=owner,
         ids=[],
-        criterion_texts=criterion_texts,
+        ac_texts=ac_texts,
     )
 
 
@@ -279,13 +279,13 @@ def read_criteria(top, mode, ticket_path, plan_path):
     if criteria_path is not None:
         if not entries and not manual_entries:
             raise CriteriaError(plan_format.no_criteria_message(criteria_path))
-        ids = sorted({entry["id"] for entry in [*entries, *manual_entries]}, key=plan_format.criterion_id_order)
+        ids = sorted({entry["id"] for entry in [*entries, *manual_entries]}, key=plan_format.ac_id_order)
     if plan_path is not None:
-        manual_items(plan_path.read_text(), str(plan_path))
+        check_manual_sections(plan_path.read_text(), str(plan_path))
     plan_file = plan_path or ticket_path
-    criterion_texts = {entry["label"]: [entry["text"]] for entry in labelled if entry["label"] not in ids}
+    ac_texts = {entry["label"]: [entry["text"]] for entry in labelled if entry["label"] not in ids}
     for entry in [*entries, *manual_entries]:
-        criterion_texts.setdefault(entry["id"], []).append(entry["text"])
+        ac_texts.setdefault(entry["id"], []).append(entry["text"])
     return CriteriaInputs(
         ticket=str(ticket_path) if ticket_path else None,
         plan=str(plan_path) if plan_path else None,
@@ -293,7 +293,7 @@ def read_criteria(top, mode, ticket_path, plan_path):
         labels=[entry["label"] for entry in labelled],
         owner=plan_folder.owner(),
         ids=ids,
-        criterion_texts=criterion_texts,
+        ac_texts=ac_texts,
     )
 
 

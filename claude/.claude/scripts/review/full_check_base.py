@@ -230,7 +230,7 @@ def changed_paths_since(repo, base):
     return script_utils.changed_files(repo, base, with_deleted=True)
 
 
-def configured_check_command(repo, base=None):
+def resolved_check_command(repo, base=None):
     """The command resolved_check gives for `base`, or None when it finds none."""
     return resolved_check(repo, base).command
 

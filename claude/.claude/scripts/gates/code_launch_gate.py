@@ -24,7 +24,7 @@ from code_fork_runs import code_forks, fork_is_running, is_code_skill, parse_lau
 from plan_format import repo_root_for_plan
 from session_registry import checkout_holder_refusal, process_start_epoch
 
-DENY_TEXT = (
+BLOCK_TEXT = (
     "code-fork {ids} from this session still runs on {plan}. Send it the ruling or feedback with "
     "SendMessage to that agent id; do not start a second run. To replace it, SendMessage it `stop` and "
     "wait for its stop, run python3 ~/.claude/scripts/code/fork_children.py <its id> (it names live "
@@ -33,7 +33,7 @@ DENY_TEXT = (
 )
 
 
-def running_forks(event, plan, checkout):
+def running_code_forks(event, plan, checkout):
     """This session's live code-forks on `plan`, or on named plans in `checkout` for a pathless resume."""
     process_start = process_start_epoch(event.get("session_id"))
     if process_start is None:
@@ -62,7 +62,7 @@ def running_forks(event, plan, checkout):
     return running
 
 
-def second_launch_reason(event):
+def code_dispatch_block_reason(event):
     """Return the checkout-holder or overlapping code-fork block for this Skill call, or None if neither applies."""
     if os.environ.get("CLAUDE_SKIP_HOOKS"):
         return None
@@ -86,16 +86,16 @@ def second_launch_reason(event):
         if not launch.resume or launch.explicit_checkout or repo is None:
             return None
         checkout = repo.resolve()
-    ids = running_forks(event, plan, checkout)
+    ids = running_code_forks(event, plan, checkout)
     if not ids:
         return None
-    return DENY_TEXT.format(ids=", ".join(ids), plan=plan or checkout)
+    return BLOCK_TEXT.format(ids=", ".join(ids), plan=plan or checkout)
 
 
 def main():
     try:
         event = json.loads(sys.stdin.read())
-        reason = second_launch_reason(event)
+        reason = code_dispatch_block_reason(event)
         if reason:
             gate_refusal.emit_decision("deny", reason)
     except Exception as error:  # fail-open: a gate bug never blocks a start

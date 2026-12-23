@@ -40,7 +40,7 @@ def is_rg(word):
     return word == "rg" or word.endswith("/rg")
 
 
-def positional_count_and_flags(arguments):
+def rg_operands_and_flags(arguments):
     """(positional words, whether -e/-f/--regexp/--file gave the pattern, whether a no-search option is present)."""
     parsed = parse_rg_arguments(arguments)
     names = {option.name for option in parsed.options}
@@ -54,7 +54,7 @@ def rg_without_path(words):
     words = without_assignments(words)
     if not words or not is_rg(words[0]):
         return False
-    positionals, has_pattern_option, has_no_search = positional_count_and_flags(words[1:])
+    positionals, has_pattern_option, has_no_search = rg_operands_and_flags(words[1:])
     if has_no_search:
         return False
     paths = positionals if has_pattern_option else positionals[1:]
@@ -126,7 +126,7 @@ def decision(tool_input, command, words):
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
-            "permissionDecisionReason": gate_refusal.refusal_reason(reason),
+            "permissionDecisionReason": gate_refusal.tagged_block_reason(reason),
         }
     }
 

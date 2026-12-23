@@ -68,7 +68,9 @@ class GithubRunTest(unittest.TestCase):
         return finished.stdout.strip()
 
     def require(self, branch="lane", base="master"):
-        return github_run.require_green_run(str(self.lane), "origin", branch, self.sha, base, self.fake.clock())
+        return github_run.push_and_require_green_run(
+            str(self.lane), "origin", branch, self.sha, base, self.fake.clock()
+        )
 
     def assert_stops(self, *words, to_user=False):
         with self.assertRaises(github_run.GithubRunError) as raised:

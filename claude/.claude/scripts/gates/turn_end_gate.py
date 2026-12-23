@@ -37,7 +37,7 @@ def guarded(name, check, *args):
 
 def permission_question_reason(message, state, cwd):
     """The permission-question reason for a message that ends on an offer the user did not ask for, or None."""
-    if not permission_question.closing_question(message, cwd):
+    if not permission_question.closing_permission_question(message, cwd):
         return None
     # The prompt is read only for a message that ends on an offer; no readable prompt judges the message alone.
     prompt = state.latest_prompt

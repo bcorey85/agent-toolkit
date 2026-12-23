@@ -241,7 +241,7 @@ def check_flags(words):
     return flags
 
 
-def check_is_live(folder, run):
+def check_is_live_or_exit(folder, run):
     try:
         return waited_check.is_live(folder, run)
     except process_group.ProcessQueryError as error:
@@ -250,7 +250,7 @@ def check_is_live(folder, run):
 
 
 def check_has_ended(folder, run, seconds):
-    return script_utils.wait_for(lambda: not check_is_live(folder, run), seconds, POLL_SECONDS)
+    return script_utils.wait_for(lambda: not check_is_live_or_exit(folder, run), seconds, POLL_SECONDS)
 
 
 def print_check_output(folder):
@@ -323,7 +323,7 @@ def start_or_join_check(repo, folder, restart, words):
     log = str(pathlib.Path(flags.log).resolve())
 
     running = waited_check.recorded_run(folder)
-    if running is None or not check_is_live(folder, running):
+    if running is None or not check_is_live_or_exit(folder, running):
         return start_check(repo, folder, base, plan, log, flags)
     if running.identity != (base, plan, flags.phase):
         raise UsageError(
@@ -408,7 +408,7 @@ def print_still_working(agent_id, printed):
     )
 
 
-def agent_report(agent_id):
+def take_agent_report(agent_id):
     """The lines to print for the agent's newest unprinted report, recorded as printed; None while the agent still
     works after WAIT_SECONDS."""
     printed = printed_report(agent_id)
@@ -431,7 +431,7 @@ def agent_report(agent_id):
 
 def wait_agent(agent_id):
     printed = printed_report(agent_id)
-    lines = agent_report(agent_id)
+    lines = take_agent_report(agent_id)
     if lines is None:
         print_still_working(agent_id, printed)
         return 0

@@ -29,6 +29,6 @@ def plant_receipt(repo, result="passed", satisfied=True, finish=True, steps=("np
     for index, step in enumerate(steps):
         full_check_receipt.write_step_row(repo, run_id, index, step, True, "whole")
     if finish:
-        tree = full_check_receipt.current_tree(repo)
+        tree = full_check_receipt.current_fingerprint(repo)
         full_check_receipt.write_finished_row(repo, run_id, result, 0, False, False, satisfied, tree, "")
     return run_id

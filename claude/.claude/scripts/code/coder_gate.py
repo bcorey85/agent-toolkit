@@ -55,9 +55,9 @@ from agent_names import FORK_AGENT_TYPE
 from check_scan import scanned_command
 from coder_gate_commands import refusal_kind, whole_package_reason, whole_recipe_lines
 from coder_gate_outcomes import (
-    NARROWED_DENIAL_OPENING,
+    NARROWED_BLOCK_OPENING,
+    block_message,
     command_lists_text,
-    denial,
     failure_text,
     restored_note,
     scope_note,
@@ -155,7 +155,7 @@ def set_gate(commands, gate_assignments):
     print(f"coder gate set: {len(commands)} command(s)")
 
 
-def report_gate(verb):
+def run_gate_verb(verb):
     # Finish acts as clear unless no coder handed back through the hook.
     gate_file = coder_gate_state.gate_path(".")
     gate = coder_gate_state.read_gate(gate_file)
@@ -189,7 +189,7 @@ def finish_gate(gate_file, checked_gate):
         f"{finish['runs']} run(s), {command_lists_text(finish)}{restored_note(finish)}{scope_note(finish)}"
     )
     if finish.get("narrowed"):
-        print(NARROWED_DENIAL_OPENING)
+        print(NARROWED_BLOCK_OPENING)
 
     if finish["result"] == "deny":
         print(failure_text(report.failures))
@@ -312,7 +312,7 @@ def run_hook():
     if report.coder["result"] == "deny":
         narrowed = report.coder.get("narrowed", False)
         derived = bool(checked_gate.get(coder_gate_state.DERIVED_KEY))
-        reason = denial(report.failures, narrowed=narrowed, derived=derived)
+        reason = block_message(report.failures, narrowed=narrowed, derived=derived)
         hook_input.emit_decision("deny", reason + restored_note(report.coder))
         return
 
@@ -332,7 +332,7 @@ def run_bash_hook():
     # A crash here fails closed (run_gate exits 2). Only the write check fails open on a missing parser.
     written_paths = repo_file_writes(command, cwd, allow_intra_repo_mv=(agent_type == "coder"))
     if written_paths:
-        log_bash_deny(cwd, "shell-write-deny")
+        log_bash_block(cwd, "shell-write-deny")
         paths = ", ".join(written_paths)
         reason = (
             f"The code-fork cannot write {paths}. Dispatch a coder and run review before ticking the phase."
@@ -348,11 +348,11 @@ def run_bash_hook():
     if reason is None:
         return
 
-    log_bash_deny(cwd, "whole-package-deny")
+    log_bash_block(cwd, "whole-package-deny")
     hook_input.emit_decision("deny", reason)
 
 
-def log_bash_deny(cwd, result):
+def log_bash_block(cwd, result):
     repo_name = pathlib.Path(cwd).name
     row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "repo": repo_name, "result": result}
     append_gate_log(row)
@@ -384,7 +384,7 @@ def main():
         return
     if verb in ("summary", "clear", "finish"):
         try:
-            report_gate(verb)
+            run_gate_verb(verb)
         except coder_gate_state.PhaseBindingError as error:
             sys.exit(f"coder-gate: {error}")
         return

@@ -248,10 +248,10 @@ def rm_recursive_force(call, _reading):
     if not recursive:
         return False
     paths = operands(call.args)
-    return not paths or not all(_scratch_path(path, RM_SAFE_NAMES) for path in paths)
+    return not paths or not all(_is_disposable_path(path, RM_SAFE_NAMES) for path in paths)
 
 
-def _scratch_path(path, safe_names):
+def _is_disposable_path(path, safe_names):
     """True when `path` lies below /tmp/ or names a build or cache folder (or a file inside one) by an exact part. A
     path the shell still expands (`$X`, a substitution, `{a,..}`) is never scratch: it may climb out."""
     if re.search(r"[$`{]", path):
@@ -486,7 +486,7 @@ def find_delete(call, _reading):
     if call.name != "find" or "-delete" not in call.args:
         return False
     paths = _find_start_paths(call.args)
-    return not paths or not all(_scratch_path(path, FIND_DELETE_SAFE_NAMES) for path in paths)
+    return not paths or not all(_is_disposable_path(path, FIND_DELETE_SAFE_NAMES) for path in paths)
 
 
 def find_exec(call, _reading):

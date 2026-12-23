@@ -96,7 +96,7 @@ from git_subcommand_options import (
 )
 from hook_input import JqError, jq_get, jq_str
 
-UNREADABLE_DENY_WORDS = re.compile(
+UNREADABLE_BLOCK_WORDS = re.compile(
     r"\b(?:git|gh|rm|" + "|".join(re.escape(name) for name in land_lane_calls.LANDING_SCRIPT_NAMES) + r")\b",
     re.I,
 )
@@ -125,7 +125,7 @@ ORDERS_AMEND = re.compile(
     re.I,
 )
 NEGATION = re.compile(r"\b(no|not|never|don'?t|stop|without|hold off)\b|n't\b", re.I)
-AMEND_DENIED = (
+AMEND_BLOCKED = (
     "[git-discipline-gate] git commit --amend is blocked: never rewrite history unless the user "
     "explicitly asked. Make a new commit, or ask the user to rule on the amend in a prompt they type "
     'that names it (for example "amend the last commit"); amends then pass until their next prompt. A '
@@ -136,17 +136,17 @@ INDEX_WRITING_COMMANDS = word_set(
     "add stage mv rm commit reset update-index read-tree cherry-pick revert am merge pull rebase"
 )
 CODER_WAY_OUT = "To undo your own edit, reverse it with Edit; when Edit cannot, report the file to your caller."
-CODER_INDEX_DENIED = (
+CODER_INDEX_BLOCKED = (
     "[git-discipline-gate] a coder may not write the index: the index is the user's, and files "
     "already staged are ones the user chose. Move files with plain `mv` and leave staging, "
     "commits, merges, pulls and rebases to the main session. " + CODER_WAY_OUT
 )
-CODER_DISCARD_DENIED = (
+CODER_DISCARD_BLOCKED = (
     "[git-discipline-gate] a coder may not discard uncommitted work: {cause}. An earlier call may "
     "have written it. " + CODER_WAY_OUT
 )
 LS_FILES_TIMEOUT_SECONDS = 5
-MASKED_COMMIT_DENIED = (
+MASKED_COMMIT_BLOCKED = (
     "[git-discipline-gate] git commit after a pipeline into tail or head is blocked: the pipeline "
     "takes tail's or head's exit code, so the commit runs even when the command before the pipe "
     "failed. Run `cmd > log; rc=$?; tail log; [ $rc -eq 0 ] && git commit` instead. "
@@ -155,7 +155,7 @@ MASKED_COMMIT_DENIED = (
 )
 
 
-class DenyError(Exception):
+class BlockError(Exception):
     pass
 
 
@@ -357,7 +357,7 @@ def check_coder_discard(call):
             cause = f"{edited[0]} holds uncommitted changes"
         else:
             return
-    raise DenyError(CODER_DISCARD_DENIED.format(cause=cause))
+    raise BlockError(CODER_DISCARD_BLOCKED.format(cause=cause))
 
 
 def payload_of(raw):
@@ -382,7 +382,7 @@ def check_coder_index(payload, calls):
     if not script_utils.CODERS.match(agent_type):
         return
     if any(writes_index(call) for call in calls):
-        raise DenyError(CODER_INDEX_DENIED)
+        raise BlockError(CODER_INDEX_BLOCKED)
     for call in calls:
         check_coder_discard(call)
 
@@ -392,7 +392,7 @@ def check_autostash(calls):
     if not any(is_autostash(call) for call in calls):
         return
     push_command = suites_on_github.PUSH_BRANCH_COMMAND.format(quoted="<repo>")
-    raise DenyError(
+    raise BlockError(
         "[git-discipline-gate] git autostash is blocked: it runs a git stash, which every worktree "
         "shares and which resets staged files. Pass --no-autostash to the command, or do not set the "
         f"autostash config. To pull right before a push, run `{push_command}`: it pulls with no stash "
@@ -408,8 +408,8 @@ def _handle_unreadable(command, parsed):
             file=sys.stderr,
         )
         return
-    if UNREADABLE_DENY_WORDS.search(command):
-        raise DenyError(
+    if UNREADABLE_BLOCK_WORDS.search(command):
+        raise BlockError(
             f"[git-discipline-gate] command could not be parsed ({parsed.unreadable_reason}) and names a git, gh, "
             "rm or land-lane command — failing closed. Fix the shell syntax and retry."
         )
@@ -421,7 +421,7 @@ def run(raw):
         payload = payload_of(raw)
         command = command_of(payload)
     except (ValueError, JqError):
-        raise DenyError(
+        raise BlockError(
             "[git-discipline-gate] hook input did not parse — failing closed. Report this to the user."
         ) from None
     if not command:
@@ -440,7 +440,7 @@ def run(raw):
     check_coder_index(payload, calls)
 
     if any(is_stash(call) for call in calls):
-        raise DenyError(
+        raise BlockError(
             "[git-discipline-gate] git stash is blocked in every form, a tagged `git stash push -m <tag>` "
             "included: every worktree shares one stash stack, and a stash resets staged files. "
             f"{MERGE_WITH_WORK_UNCOMMITTED} If stashing is genuinely needed, ask the user — they can run "
@@ -453,10 +453,10 @@ def run(raw):
         transcript_path = jq_str(jq_get(payload, "transcript_path"))
         approved = user_approved_amend(transcript_path)
         if not approved or any(is_force_push(call) for call in calls):
-            raise DenyError(AMEND_DENIED)
+            raise BlockError(AMEND_BLOCKED)
 
     if COMMIT_OR_PR.search(command) and ATTRIBUTION.search(command):
-        raise DenyError(
+        raise BlockError(
             "[git-discipline-gate] Commit and PR text must carry no attribution or session trailer. Remove "
             "it and retry."
         )
@@ -466,13 +466,13 @@ def run(raw):
         check_branch(call)
 
     check_push_expansion(command, calls)
-    check_land_lane(payload, command)
+    check_landing_scripts(payload, command)
     check_directory_emptying(command, payload_cwd)
     check_docker_run_names(command, payload_cwd)
     check_masked_commit(command)
 
 
-def check_land_lane(payload, command):
+def check_landing_scripts(payload, command):
     """Rule 12: a step that runs tools/merge_gate.py or tools/land_lane.py, which push to master inside Python, where
     no git-push rule sees the push. Never for a coder, and otherwise only in a form scripts/lib/land_lane_calls.py
     accepts. The session lands a lane the user accepted itself; it never hands the user a land line.
@@ -481,17 +481,18 @@ def check_land_lane(payload, command):
     is_coder = bool(script_utils.CODERS.match(agent_type))
     home = os.path.expanduser("~")
     for script_name in land_lane_calls.LANDING_SCRIPT_NAMES:
-        steps = land_lane_calls.gate_steps(command, script_name)
+        steps = land_lane_calls.landing_steps(command, script_name)
         if not steps:
             continue
         if is_coder:
-            raise DenyError(f"[git-discipline-gate] {script_name} pushes to master; a coder never runs it.")
+            raise BlockError(f"[git-discipline-gate] {script_name} pushes to master; a coder never runs it.")
         if all(
-            (step.plain or step.prints_help) and land_lane_calls.is_trusted_gate_path(step.words[1], home, script_name)
+            (step.plain or step.prints_help)
+            and land_lane_calls.is_main_checkout_script(step.words[1], home, script_name)
             for step in steps
         ):
             continue
-        raise DenyError(
+        raise BlockError(
             f"[git-discipline-gate] {script_name} runs only as `python3 ~/.claude/scripts/tools/"
             f"{script_name} <lane worktree> [options]`: the main checkout's copy, with no wrapper, "
             "variable, quote, redirection, pipe, interpreter option or launcher, and no other step in the "
@@ -501,16 +502,16 @@ def check_land_lane(payload, command):
 
 def check_masked_commit(command):
     """Rule 13: a `git commit` that runs only after the success of a pipeline into tail or head, with pipefail off."""
-    if masked_commit_pipelines.has_masked_commit(command) is not True:
+    if masked_commit_pipelines.masked_commit_answer(command) is not True:
         return
-    raise DenyError(MASKED_COMMIT_DENIED)
+    raise BlockError(MASKED_COMMIT_BLOCKED)
 
 
 def check_docker_run_names(command, payload_cwd):
     """Rule 10: a `docker run` with no `--name`, blocked with the fixed form of the first one."""
     forms = docker_run_names.unnamed_docker_runs(command, payload_cwd)
     if forms:
-        raise DenyError(
+        raise BlockError(
             "[git-discipline-gate] docker run without --name: an unnamed container cannot be tied to a "
             f"ticket or session, and one that hangs runs on unseen. Run it as: {forms[0]}\n"
             "--name carries the ticket key and the purpose, and --rm removes the container at "
@@ -524,7 +525,7 @@ def check_directory_emptying(command, payload_cwd):
     if not folders or folders is bash_ast.UNREADABLE:
         return
     folder = folders[0]
-    raise DenyError(
+    raise BlockError(
         f"[git-discipline-gate] rm of every entry in {folder} empties it: this is the recursive "
         "delete bash-safety-gate blocks as rm_recursive_force, split into files. A blocked delete "
         "is never split or disguised. Leave the files and report the delete as a stop, so the user "
@@ -538,7 +539,7 @@ def check_push_expansion(command, calls):
     main_pushes = [call for call in calls if call.subcommand == "push" and not is_linked_worktree(call)]
     if not main_pushes or not raw_push_has_expanding_refspec(command):
         return
-    raise DenyError(
+    raise BlockError(
         "[git-discipline-gate] a push whose refspec holds a shell expansion ($VAR, $(...) or backticks) "
         "is blocked in a main checkout: the gate cannot verify it does not target main or master. Spell "
         "out the branch name literally, or ask the user to run it themselves."
@@ -564,7 +565,7 @@ def check_destructive(call):
         notes.append("this call runs in a repo the gate cannot place, so it reads as a main checkout")
     detail = f" ({'; '.join(notes)})" if notes else ""
     scope = "in a linked worktree" if linked else "in a main checkout"
-    raise DenyError(
+    raise BlockError(
         f"[git-discipline-gate] {reason} is blocked {scope}{detail}: it destroys work or skips "
         "a check that other sessions rely on. Ask the user to run it themselves."
     )
@@ -577,13 +578,13 @@ def check_branch(call):
     branch = script_utils.current_branch(call.directory) or ""
 
     if branch.startswith("worktree-"):
-        raise DenyError(
+        raise BlockError(
             "[git-discipline-gate] branch '" + branch + "' still carries the auto-generated worktree- "
             "prefix. Rename it to the plain TICKET-NUM-desc form and push it with -u first, then retry."
         )
 
     if call.subcommand == "commit" and branch in PROTECTED_BRANCHES and not is_direct_edit_repo(call.directory):
-        raise DenyError(
+        raise BlockError(
             "[git-discipline-gate] git commit on " + branch + " is blocked: create a feature branch "
             "first (global rule). If committing here is genuinely intended, the user can run it "
             "themselves."
@@ -596,8 +597,8 @@ def main():
     internal = False
     try:
         run(sys.stdin.buffer.read().decode("utf-8", "replace"))
-    except DenyError as denied:
-        hook_input.emit_decision("deny", str(denied))
+    except BlockError as blocked:
+        hook_input.emit_decision("deny", str(blocked))
     except Exception as error:
         print(f"[git-discipline-gate] internal error: {type(error).__name__}: {error}", file=sys.stderr)
         internal = True

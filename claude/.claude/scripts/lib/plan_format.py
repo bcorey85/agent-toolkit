@@ -55,6 +55,7 @@ from plan_automated_items import (
 from plan_criteria import (
     AC_HEADING,
     AC_HEADING_LOOSE,
+    AC_LINE,
     AC_REFERENCE,
     AC_STOP_WORDS,
     AC_TOKEN,
@@ -64,7 +65,6 @@ from plan_criteria import (
     CRITERIA_OWNER_PLAN,
     CRITERIA_OWNER_SESSION,
     CRITERIA_OWNER_USER,
-    CRITERION_LINE,
     DECISION_LOG_NAME,
     DONE_WHEN,
     DONE_WHEN_HEADING,
@@ -86,19 +86,19 @@ from plan_criteria import (
     _ac_reference_failure,
     _fold_item_line,
     ac_drift_failures,
+    ac_id_order,
+    ac_ids_in,
     content_words,
     criteria_by_id,
     criteria_file_failure,
     criteria_section_items,
     criteria_sections,
-    criterion_id_order,
-    criterion_ids_in,
     draft_criteria_step,
     drift_from_entries,
     find_plan_in_dir,
     heading_level,
     lift_done_when,
-    names_ticket_criterion,
+    names_ticket_ac,
     no_criteria_message,
     normalized_words,
     paragraph_items,
@@ -114,7 +114,7 @@ from plan_criteria import (
     ticket_entries,
     ticket_label_pattern,
     top_level_items,
-    unread_criterion_tokens,
+    unread_ac_tokens,
 )
 from plan_file_names import (
     PLAN_FILES_GLOB,
@@ -468,11 +468,11 @@ def ac_reference_failures(spec_text, criteria_text, spec_name=SPEC_FILE_NAME, cr
     lines = spec_text.splitlines()
     fenced = script_utils.fenced_line_indexes(lines)
     failures = []
-    for index, criterion_id in _bare_references(lines, fenced):
+    for index, ac_id in _bare_references(lines, fenced):
         window = " ".join(lines[index : index + 2])
         nearby = content_words(window)
         where = f"{spec_name}:{index + 1}:"
-        failure = _ac_reference_failure(criterion_id, where, criteria, criteria_name, nearby)
+        failure = _ac_reference_failure(ac_id, where, criteria, criteria_name, nearby)
         if failure:
             failures.append(failure)
     return failures
@@ -484,7 +484,7 @@ def _bare_references(lines, fenced):
     for index, line in enumerate(lines):
         if index in fenced:
             continue
-        references += [(index, criterion_id) for criterion_id in criterion_ids_in(line)]
+        references += [(index, ac_id) for ac_id in ac_ids_in(line)]
     return references
 
 
@@ -492,6 +492,7 @@ __all__ = [
     "ACCEPTANCE_HEADING",
     "AC_HEADING",
     "AC_HEADING_LOOSE",
+    "AC_LINE",
     "AC_REFERENCE",
     "AC_STOP_WORDS",
     "AC_TOKEN",
@@ -507,7 +508,6 @@ __all__ = [
     "CRITERIA_OWNER_RULES",
     "CRITERIA_OWNER_SESSION",
     "CRITERIA_OWNER_USER",
-    "CRITERION_LINE",
     "DECISION_LOG_NAME",
     "DEFERRED_TAG_NAMES",
     "DEFERRED_VERIFICATION",
@@ -574,6 +574,8 @@ __all__ = [
     "_refuse_misworded_heading",
     "_section_open_at_heading",
     "ac_drift_failures",
+    "ac_id_order",
+    "ac_ids_in",
     "automated_item_text",
     "automated_verification_rows",
     "content_words",
@@ -582,8 +584,6 @@ __all__ = [
     "criteria_owner",
     "criteria_section_items",
     "criteria_sections",
-    "criterion_id_order",
-    "criterion_ids_in",
     "deferred_verification_tag",
     "deviation_records_move",
     "draft_criteria_step",
@@ -604,7 +604,7 @@ __all__ = [
     "moving_base_diff",
     "named_folders",
     "named_paths",
-    "names_ticket_criterion",
+    "names_ticket_ac",
     "no_criteria_message",
     "normalized_words",
     "owner_record",
@@ -631,7 +631,7 @@ __all__ = [
     "ticket_entries",
     "ticket_label_pattern",
     "top_level_items",
-    "unread_criterion_tokens",
+    "unread_ac_tokens",
     "verification_commands",
     "verification_item",
     "verification_list_items",
