@@ -46,7 +46,6 @@ REPEAT_DENY_TEXT = (
     "phase_start.py --resume (same HEAD, same work tree). Write it again with a `Repeat stop: <the one step that "
     "clears it>` line above `To go on:`."
 )
-REVIEW_STATE_FILES = ("review-loop.md", "close-review-loop.md")
 UNREADABLE_RESUME_TEXT = (
     "[fork-write-scope] the resume record {resume_file} cannot be checked ({error}), so stop.md "
     "cannot be written. Run step 4's review loop (~/.claude/skills/_shared/review-loop.md, "
@@ -146,7 +145,7 @@ def changed_source_paths(repo, head):
 
 def review_state_since(run_folder, since):
     """Whether a review loop wrote its state file in the run folder at or after `since` (epoch seconds)."""
-    for name in REVIEW_STATE_FILES:
+    for name in stop_file_names.REVIEW_STATE_FILES:
         state_file = run_folder / name
         if state_file.is_file() and state_file.stat().st_mtime >= since:
             return True
