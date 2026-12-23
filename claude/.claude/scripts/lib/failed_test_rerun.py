@@ -7,7 +7,7 @@ import check_output
 import check_scope
 import command_words
 from ansi_text import strip_ansi
-from test_run_output import pytest_broken_count
+from test_run_output import pytest_broken_count, unittest_test_id
 
 # `test_x (mod.Class.test_x)`, the older `test_x (mod.Class)`, and either with a subtest suffix.
 UNITTEST_HEADER = re.compile(r"(?:FAIL|ERROR): (?P<name>\w+) \((?P<owner>[\w.]+)\)(?: .*)?")
@@ -50,9 +50,7 @@ def _unittest_selectors(output, repo_root):
         if not header or "_FailedTest" in header["owner"]:
             return []
         name, owner = header["name"], header["owner"]
-        if name not in FIXTURE_NAMES and not owner.endswith(f".{name}"):
-            owner = f"{owner}.{name}"
-        selectors.append(owner)
+        selectors.append(owner if name in FIXTURE_NAMES else unittest_test_id(name, owner))
     return list(dict.fromkeys(selectors))
 
 

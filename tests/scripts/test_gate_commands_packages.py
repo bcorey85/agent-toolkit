@@ -155,59 +155,6 @@ class CargoCommandsTest(GateCommandsTestCase):
 
         self.assertEqual([CLIPPY], commands)
 
-    def test_scoped_clippy_lints_examples_benches_and_build_scripts_as_their_own_targets(self):
-        repo = self.new_repo({"crate/Cargo.toml": '[package]\nname = "crate"\n', "crate/src/lib.rs": ""})
-        cases = [
-            (
-                "a changed example and an example folder",
-                ["crate/examples/demo.rs", "crate/examples/wide/main.rs"],
-                f"cargo clippy --example demo --example wide {CRATE_MANIFEST} -- -D warnings",
-            ),
-            (
-                "a helper folder of examples and benches",
-                ["crate/examples/common/helpers.rs", "crate/benches/common/helpers.rs"],
-                f"cargo clippy --examples --benches {CRATE_MANIFEST} -- -D warnings",
-            ),
-            (
-                "a build script",
-                ["crate/build.rs"],
-                f"cargo clippy --lib --bins --tests {CRATE_MANIFEST} -- -D warnings",
-            ),
-        ]
-        for name, paths, expected in cases:
-            with self.subTest(name):
-                self.assertEqual([expected], gate_commands.scoped_clippy_commands(repo, paths))
-
-    def test_scoped_clippy_merges_the_targets_of_one_crate_into_one_run(self):
-        repo = self.new_repo(
-            {
-                "crate/Cargo.toml": '[package]\nname = "crate"\n',
-                "crate/src/lib.rs": "",
-                "tool/Cargo.toml": '[package]\nname = "tool"\n',
-            }
-        )
-        paths = [
-            "crate/tests/orders.rs",
-            "crate/src/a.rs",
-            "crate/tests/orders.rs",
-            "crate/src/b.rs",
-            "crate/tests/side_streams.rs",
-            "crate/src/bin/tool.rs",
-            "tool/Cargo.toml",
-            "notes.md",
-        ]
-
-        commands = gate_commands.scoped_clippy_commands(repo, paths)
-
-        self.assertEqual(
-            [
-                "cargo clippy --test orders --lib --bins --tests --test side_streams --bin tool"
-                f" {CRATE_MANIFEST} -- -D warnings",
-                "cargo clippy --bins --tests --manifest-path tool/Cargo.toml -- -D warnings",
-            ],
-            commands,
-        )
-
     def test_a_listed_clippy_runs_beside_the_derived_clippy(self):
         repo = self.new_repo({"crate/Cargo.toml": '[package]\nname = "crate"\n', "crate/src/lib.rs": ""})
         phase = (

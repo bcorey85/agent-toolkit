@@ -7,7 +7,8 @@ plan_check.py check [--final] <plan>   print each way the plan (a plan file, or 
                                        the expected plan-file names. Each new unit's Reuse Map search is rerun
                                        (lib/reuse_searches.py). In a repo that tracks a glossary, a `spec.md` with no
                                        `## Domain Language` section fails, and so does a word ruling line (decision
-                                       log or Plan Deviations) that does not parse (lib/domain_language.py).
+                                       log or Plan Deviations) that does not parse (lib/domain_language.py). A
+                                       `manage.py test` item with no label, run outside the manage.py folder, fails.
 plan_check.py owner <plan>             print who owns the criteria of the ticket beside the plan (a plan file or a
                                        plan folder) as JSON (owner, ticket, source, rule, lane_reports_to); with no
                                        ticket beside it,
@@ -25,6 +26,8 @@ import sys
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / folder) for folder in ("code", "lib", "review")]
 import check_scope
+import command_targets
+import django_manage
 import domain_language
 import expected_red
 import full_check
@@ -78,30 +81,61 @@ def domain_language_rows(plan_lines, plan_path):
     return rows
 
 
-def wide_phase_command_rows(plan_lines, plan_name, repo_dir, entries):
-    """One row per open feature phase command that runs a whole app or suite, which belongs in the Close pass."""
-    rows = []
+def open_phase_commands(plan_lines, plan_name, repo_dir, entries):
+    """(phase entry, `name:line: Phase N`, command) of each command an open phase's items run."""
     for entry in entries:
         section = plan_format.phase_section(plan_lines, entry["number"])
-        if not entry["open"] or entry["closing"] or section is None:
+        if not entry["open"] or section is None:
             continue
         try:
-            items = plan_format.phase_verification_rows(plan_lines, section, False, plan_name, entry["number"])
+            items = plan_format.phase_verification_rows(
+                plan_lines, section, entry["closing"], plan_name, entry["number"]
+            )
         except plan_format.PlanFormatError:
             # The verification format check reports it.
             continue
         for index, line in items:
             command, _problem = plan_format.verification_item(line, repo_dir)
-            if command and runs_wide(command, repo_dir):
-                rows.append(
-                    f"{plan_name}:{section['start'] + index + 1}: Phase {entry['number']}: `{command}` runs a whole "
-                    "app or suite; put it in the Close pass section"
-                )
+            if command:
+                yield entry, f"{plan_name}:{section['start'] + index + 1}: Phase {entry['number']}", command
+
+
+def wide_phase_command_rows(plan_lines, plan_name, repo_dir, entries):
+    """One row per open feature phase command that runs a whole app or suite, which belongs in the Close pass."""
+    commands = open_phase_commands(plan_lines, plan_name, repo_dir, entries)
+    return [
+        f"{location}: `{command}` runs a whole app or suite; put it in the Close pass section"
+        for entry, location, command in commands
+        if not entry["closing"] and runs_wide(command, repo_dir)
+    ]
+
+
+def wrong_folder_django_rows(plan_lines, plan_name, repo_dir, entries):
+    """One row per open `manage.py test` command with no label that runs outside the manage.py folder: Django
+    discovers from the run folder, finds no test there and exits 0."""
+    rows = []
+    for _entry, location, command in open_phase_commands(plan_lines, plan_name, repo_dir, entries):
+        run = command_targets.read_django_run(command, repo_dir)
+        if run and _discovers_elsewhere(run):
+            folder = os.path.relpath(run.project_folder, pathlib.Path(repo_dir).resolve())
+            rows.append(
+                f"{location}: `{command}` names no app and does not run in the manage.py folder, so Django finds no "
+                f"test; start it with `cd {folder} &&`, or name the apps"
+            )
     return rows
 
 
+def _discovers_elsewhere(run):
+    if run.labels or run.run_folder == run.project_folder:
+        return False
+    # A top-level directory changes discovery, and a container or a manage.py not found here hides the real folder.
+    sets_top_level = any(option.startswith(("-t", "--top-level-directory")) for option in run.options)
+    in_container = any(pathlib.PurePath(word).name in ("docker", "docker-compose", "podman") for word in run.prefix)
+    return not sets_top_level and not in_container and (run.project_folder / "manage.py").is_file()
+
+
 def runs_wide(command, repo_dir):
-    django = check_scope.listed_django(command)
+    django = django_manage.listed_django(command)
     if django:
         words = check_scope.step_words_after_wrappers(command)[0]
         arguments = words[words.index("test") + 1 :]
@@ -121,6 +155,9 @@ def check_plan(plan_lines, plan, plan_path, final):
     wide_rows = wide_phase_command_rows(plan_lines, plan_path, repo_dir, plan["entries"])
     for row in wide_rows:
         print(row if final else f"warning: {row}")
+    folder_rows = wrong_folder_django_rows(plan_lines, plan_path, repo_dir, plan["entries"])
+    for row in folder_rows:
+        print(row)
     quality_check = full_check.configured_check_command(repo_dir)
     red_failure = print_failure(expected_red_failure(plan_lines, plan_path, quality_check))
     for row in plan_format.plain_verification_item_warnings(plan_lines, plan_path):
@@ -148,6 +185,7 @@ def check_plan(plan_lines, plan, plan_path, final):
         or search_failures
         or domain_rows
         or (final and wide_rows)
+        or folder_rows
         or criteria_failure
     )
 

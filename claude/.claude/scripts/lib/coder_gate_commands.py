@@ -11,7 +11,8 @@ import launched_command
 import memory_cap_scope
 import script_utils
 from bash_ast import read_command
-from check_scope import is_readable, scanned_command
+from check_scan import scanned_command
+from check_scope import is_readable
 from command_words import options_before_separator, without_assignments, words_with_operators
 from source_paths import is_runnable_test_file
 from test_run_output import vitest_test_counts

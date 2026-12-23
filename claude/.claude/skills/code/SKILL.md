@@ -131,7 +131,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
    1. In your first response, Read every plan range and every file above, in parallel, in that one response.
    2. Do not re-read them. Do not explore with cat, rg, grep, ls or find. Open a file outside this list only for a question it does not answer, such as where a field is set or whether a helper already exists.
    3. Plan all edits first. Then make them with as many Edit and Write calls per response as you can, in parallel.
-   4. <gate set:> Run the `coder-core` helper lookup on applicable edits. Pick and run your own tests while working. Do not run the plan's test commands: the gate runs lint and the changed test files at hand-back.
+   4. <gate set:> Run the `coder-core` helper lookup on applicable edits. While working, run only the test files you changed and the named tests of the code you changed, by module. Never run whole apps, the whole suite or the base for comparison: the close does that. Do not run the plan's test commands: the gate runs lint and the changed test files at hand-back.
       <no gate:> Run the phase's checks once, after all edits, as your directives say.
    ```
 

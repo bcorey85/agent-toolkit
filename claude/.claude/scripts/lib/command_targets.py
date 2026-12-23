@@ -7,6 +7,7 @@ import shlex
 from typing import NamedTuple
 
 import bash_ast
+import check_runners
 import check_scope
 import coder_gate_commands
 import command_words
@@ -15,6 +16,8 @@ import launched_command
 _PATH_VALUE_OPTIONS = frozenset(
     {"-c", "--config", "-k", "-m", "--ignore-path", "--ignore-pattern", "--settings", "--exclude"}
 )
+# A value read as a label would make two different selections look alike.
+_DJANGO_COVER_VALUE_OPTIONS = check_scope.MANAGE_TEST_VALUE_OPTIONS | {"-k", "--database", "--durations"}
 
 
 def _runner_prefix(words):
@@ -178,6 +181,84 @@ def _runner_step(command, repo):
     if context is None:
         return None
     return _RunnerStep(parsed.text, statement, words, *context)
+
+
+class DjangoRun(NamedTuple):
+    """One `manage.py test` run. `prefix` is every word up to `test`; `options` every later word but the labels."""
+
+    run_folder: pathlib.Path
+    project_folder: pathlib.Path
+    prefix: tuple
+    options: tuple
+    labels: tuple
+
+
+def read_django_run(command, repo):
+    """The DjangoRun of the command, or None when it is not one plain `manage.py test` step."""
+    step = _runner_step(command, repo)
+    if step is None or step.mode != "django":
+        return None
+    statement, words = step.statement, step.words
+    # An expansion can give two equal commands different words.
+    expands = any(mark in word for word in words for mark in "$`*?{")
+    if expands or statement.background or statement.negated:
+        return None
+
+    arguments = words[step.arg_start :]
+    labels = set(check_runners.django_label_positions(arguments, _DJANGO_COVER_VALUE_OPTIONS))
+    run_folder = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
+    return DjangoRun(
+        run_folder.resolve(),
+        step.target_dir.resolve(),
+        tuple(words[: step.arg_start]),
+        tuple(word for index, word in enumerate(arguments) if index not in labels),
+        tuple(word for index, word in enumerate(arguments) if index in labels),
+    )
+
+
+def with_django_labels(command, repo, labels):
+    """The `manage.py test` command with `labels` in the place of its own, or None when it has no label to replace."""
+    step = _runner_step(command, repo)
+    if step is None or step.mode != "django":
+        return None
+    arguments = step.words[step.arg_start :]
+    positions = sorted(check_runners.django_label_positions(arguments, _DJANGO_COVER_VALUE_OPTIONS))
+    if not positions:
+        return None
+
+    statement = step.statement
+    first = step.arg_start - len(statement.assignments)
+    nodes = [statement.word_nodes[first + position] for position in positions]
+    encoded = step.text.encode()
+    # A label that is cut takes the blanks before it, so a person can type the command back as printed.
+    spans = [(nodes[0].start, nodes[0].end)]
+    spans += [(len(encoded[: node.start].rstrip()), node.end) for node in nodes[1:]]
+    return _spliced(step.text, spans, shlex.join(labels))
+
+
+def django_verbosity(options):
+    """The verbosity the options of `manage.py test` set, or None."""
+    for index, word in enumerate(options):
+        if word in ("-v", "--verbosity"):
+            return "".join(options[index + 1 : index + 2])
+        if word.startswith("--verbosity="):
+            return word.partition("=")[2]
+        if word.startswith("-v"):
+            return word[2:]
+    return None
+
+
+def with_django_verbosity(command, repo):
+    """The `manage.py test` command made to name each test it runs, or as it is when it sets a verbosity."""
+    step = _runner_step(command, repo)
+    if step is None or step.mode != "django":
+        return command
+    if django_verbosity(step.words[step.arg_start :]) is not None:
+        return command
+
+    statement = step.statement
+    end = statement.word_nodes[step.arg_start - 1 - len(statement.assignments)].end
+    return _spliced(step.text, [(end, end)], " -v 2")
 
 
 def read_targets(command, repo, value_options):

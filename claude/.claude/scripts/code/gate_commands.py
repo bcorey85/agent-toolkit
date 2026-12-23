@@ -281,38 +281,30 @@ def python_commands(
     return commands
 
 
-TARGET_DIRECTORIES = {
-    "tests": ("--test", "--tests"),
-    "examples": ("--example", "--examples"),
-    "benches": ("--bench", "--benches"),
-}
 ALL_TESTS = ("--tests",)
 
 
-def directory_target(crate_dir, parts):
-    # A helper in a directory without main.rs can be included by any target in that family.
-    single, all_targets = TARGET_DIRECTORIES[parts[0]]
+def test_directory_target(crate_dir, parts):
+    # A helper in a directory without main.rs can be included by any test target.
     if len(parts) == 2 or parts[2:] == ("main",) or (crate_dir / parts[0] / parts[1] / "main.rs").is_file():
-        return single, parts[1]
-    return (all_targets,)
+        return "--test", parts[1]
+    return ALL_TESTS
 
 
 def cargo_targets(crate_dir, parts):
-    """Clippy target groups and optional test arguments for a path. Keep each named flag with its value."""
+    """The `cargo test` target arguments for a path, or () when it has no test run. Keep each named flag with its
+    value."""
     folder = parts[0] if len(parts) >= 2 else None
-    if folder in TARGET_DIRECTORIES:
-        target = directory_target(crate_dir, parts)
-        # Examples and benchmarks are linted, not tested.
-        return (target,), target if folder == "tests" else ()
+    if folder == "tests":
+        return test_directory_target(crate_dir, parts)
     if parts[:2] == ("src", "bin") and len(parts) > 2:
-        binary = ("--bin", parts[2])
-        return (binary, ALL_TESTS), binary
+        return "--bin", parts[2]
+    # Examples, benchmarks, manifests and files outside the target folders are linted, not tested.
+    if folder != "src":
+        return ()
 
-    # Unit tests live in main.rs and binary-only modules too. Clippy needs --tests for #[cfg(test)].
-    # Manifests and files outside the target folders get the same lint, but no test run.
-    units = ("--lib", "--bins") if (crate_dir / "src/lib.rs").is_file() else ("--bins",)
-    clippy = tuple((flag,) for flag in (*units, *ALL_TESTS))
-    return clippy, units if folder == "src" else ()
+    # Unit tests live in main.rs and binary-only modules too.
+    return ("--lib", "--bins") if (crate_dir / "src/lib.rs").is_file() else ("--bins",)
 
 
 def targets_by_crate(repo_dir, paths):
@@ -325,39 +317,28 @@ def targets_by_crate(repo_dir, paths):
         if crate is None:
             continue
         parts = (repo_dir / path).relative_to(crate).with_suffix("").parts if rust_file else ()
-        lint_targets, test_args = cargo_targets(crate, parts)
-        clippy, tests = by_crate.setdefault(crate, ({}, {}))
-        for target in lint_targets:
-            clippy[target] = None
+        test_args = cargo_targets(crate, parts)
+        # A crate is recorded with no test arguments too: its Clippy run is still owed.
+        tests = by_crate.setdefault(crate, {})
         if test_args:
             tests[test_args] = None
     return by_crate
 
 
-def scoped_clippy_commands(repo_dir, paths):
-    return cargo_commands(repo_dir, paths, derives_tests=False, targeted=True)
-
-
-def cargo_commands(repo_dir, paths, derives_tests, *, targeted=False):
-    # Scoped Clippy runs precede all tests. Otherwise run Clippy and tests together for each crate.
-    scoped = []
+def cargo_commands(repo_dir, paths, derives_tests):
     commands = []
-    for crate, (clippy, tests) in targets_by_crate(repo_dir, paths).items():
+    for crate, tests in targets_by_crate(repo_dir, paths).items():
         crate_rel = script_utils.directory_relative_to(repo_dir, crate)
         manifest = ["--manifest-path", f"{crate_rel}/Cargo.toml"] if crate_rel else []
-        flags = [arg for target in clippy for arg in target] if targeted else ["--all-targets"]
-        lint = shlex.join(["cargo", "clippy", *flags, *manifest, "--", "-D", "warnings"])
-        if targeted:
-            scoped.append(lint)
-        else:
-            commands.append(lint)
+        lint = shlex.join(["cargo", "clippy", "--all-targets", *manifest, "--", "-D", "warnings"])
+        commands.append(lint)
         if not derives_tests:
             continue
         # When a shared helper selects `--tests`, drop narrower derived test commands for this crate.
         test_runs = [ALL_TESTS] if ALL_TESTS in tests else tests
         for args in test_runs:
             commands.append(shlex.join(["cargo", "test", *args, *manifest]))
-    return scoped + commands
+    return commands
 
 
 def derive_gate_commands_for(repo_dir, paths, listed, env=None):

@@ -30,16 +30,15 @@ READER_PROBES = frozenset({"steps"})
 # The library readers that read a command through read_command, with the value each gives for text it cannot read
 # (the value its docstring states). and_step_scopes gives the stripped text as its one step.
 UNREADABLE_VALUES = {
-    "check_scope.command_check_scope": "unresolved",
-    "check_scope.runs_whole_check": False,
+    "check_scan.command_check_scope": "unresolved",
+    "check_scan.runs_whole_check": False,
     "check_scope.runs_tests": False,
-    "check_scope.runs_cargo_clippy": False,
     "criteria_verdict.has_pipe": False,
     "suites_on_github.may_run_locally": False,
     "bash_opened_paths.bash_opened_paths": [],
     "docker_run_names.unnamed_docker_runs": [],
 }
-AND_STEP_PROBE = "check_scope.and_step_scopes"
+AND_STEP_PROBE = "check_scan.and_step_scopes"
 READ_PROBES = frozenset(UNREADABLE_VALUES) | {AND_STEP_PROBE}
 SCOPE_RANK = {"none": 0, "targeted": 1, "unresolved": 2, "whole": 3}
 # tree-sitter-bash 0.25.1 reads a redirect between a heredoc's opener and a pipe on that line as an ERROR.
@@ -55,9 +54,8 @@ LIVE_SUBSTITUTION = re.compile(r"(?<!\\)(?:\\\\)*(\$\(|`)")
 SHELL_PROGRAMS = frozenset({"bash", "sh", "zsh", "dash", "ksh", "ssh", "eval", "source", "."})
 ANY_TRUE_PROBES = frozenset(
     {
-        "check_scope.runs_whole_check",
+        "check_scan.runs_whole_check",
         "check_scope.runs_tests",
-        "check_scope.runs_cargo_clippy",
         "criteria_verdict.has_pipe",
     }
 )
@@ -92,12 +90,11 @@ DECISION_PROBES = (
     ("memory_cap_scope", "capped_command", "command"),
     ("memory_cap_scope", "uncapped_test_run", "command"),
     ("memory_cap_scope", "foreground_full_suite", "command"),
-    ("check_scope", "command_check_scope", "command_cwd"),
-    ("check_scope", "and_step_scopes", "command_cwd"),
-    ("check_scope", "runs_whole_check", "command_cwd"),
-    ("check_scope", "runs_cargo_clippy", "command"),
+    ("check_scan", "command_check_scope", "command_cwd"),
+    ("check_scan", "and_step_scopes", "command_cwd"),
+    ("check_scan", "runs_whole_check", "command_cwd"),
     ("check_scope", "runs_tests", "command"),
-    ("check_scope", "names_test_runner", "command"),
+    ("check_runners", "names_test_runner", "command"),
     ("masked_commit_pipelines", "has_masked_commit", "command"),
     ("git_calls", "git_calls", "command_dot"),
     ("git_commit_calls", "git_commit_dirs", "commit_dirs"),
@@ -726,7 +723,7 @@ def new_value_adds_inner_scopes(new_value, reduced_value, inner):
         return False
     for (step, scope), (_reduced_step, reduced_scope) in zip(new_value, reduced_value, strict=True):
         scopes = [reduced_scope]
-        scopes += [entry["probes"]["check_scope.command_check_scope"] for entry in inner if entry["text"] in step]
+        scopes += [entry["probes"]["check_scan.command_check_scope"] for entry in inner if entry["text"] in step]
         if not all(value in SCOPE_RANK for value in scopes) or scope != widest_scope(scopes):
             return False
     return True
