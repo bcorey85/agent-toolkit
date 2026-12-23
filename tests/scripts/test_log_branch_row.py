@@ -87,6 +87,18 @@ class LogBranchRowTest(unittest.TestCase):
             text=True,
         )
 
+    def sweep(self, session, transcript, cwd):
+        event = {"session_id": session, "transcript_path": str(transcript), "cwd": str(cwd)}
+        subprocess.run(
+            [sys.executable, str(toolkit_paths.TELEMETRY_DIR / "branch_facts.py"), "sweep"],
+            cwd=self.repo,
+            env=self.environment(),
+            input=json.dumps(event),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+
     def write_facts(self, branch, facts):
         facts_file = self.repo / ".git" / "branch-facts" / (urllib.parse.quote(branch, safe="") + ".jsonl")
         facts_file.parent.mkdir(parents=True, exist_ok=True)
@@ -182,6 +194,33 @@ class LogBranchRowTest(unittest.TestCase):
             text=True,
             check=True,
         )
+        failure_log = self.repo / ".git" / "branch-facts" / "_failed.jsonl"
+        failure = json.loads(failure_log.read_text())
+        self.write_facts(BRANCH, [{**self.turn_fact(), "at": failure["at"]}])
+
+        self.run_writer()
+
+        (row,) = self.branch_rows()
+        self.assertNotIn("hook", row.get("failed", []))
+
+    def test_a_sweep_failure_of_a_removed_detached_worktree_is_not_attributed(self):
+        removed = self.temp_root / "removed"
+        self.git("worktree", "add", "--detach", str(removed), "HEAD")
+        record = {
+            "type": "assistant",
+            "cwd": str(removed),
+            "gitBranch": "HEAD",
+            "requestId": "r1",
+            "message": {"model": "claude-sonnet-4", "usage": {"input_tokens": 1, "output_tokens": 1}},
+        }
+        ended = self.temp_root / "ended.jsonl"
+        ended.write_text("")
+        live = self.temp_root / "live.jsonl"
+        live.write_text("")
+        self.sweep("ended", ended, removed)
+        ended.write_text(json.dumps(record) + "\n")
+        self.git("worktree", "remove", str(removed))
+        self.sweep("live", live, self.repo)
         failure_log = self.repo / ".git" / "branch-facts" / "_failed.jsonl"
         failure = json.loads(failure_log.read_text())
         self.write_facts(BRANCH, [{**self.turn_fact(), "at": failure["at"]}])
