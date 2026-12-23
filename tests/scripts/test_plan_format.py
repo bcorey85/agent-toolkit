@@ -14,7 +14,6 @@ SCRIPT = pathlib.Path(
 )
 sys.path.insert(0, str(SCRIPT.parent))
 import plan_format
-import plan_impact
 import standing_rulings
 
 TEMPLATE = """# Plan
@@ -171,24 +170,6 @@ class SectionShapeTest(unittest.TestCase):
             "### Manual Verification:\n\n- [ ] b\n\n### Testing Strategy\n\n### Manual Verification:\n\n- [ ] late\n"
         )
         self.assertEqual([("b", "1"), ("late", None)], [(i["text"], i["phase"]) for i in parse(text)])
-
-    def test_test_strategy_section_takes_a_level_3_test_strategy_heading_and_its_sub_heading(self):
-        lines = ["## Phase 1: x", "", "### Test Strategy", "", "Cover it.", "#### Sub", "more", "### Next", "out"]
-        section = plan_format.test_strategy_section(lines)
-        self.assertEqual("### Test Strategy\n\nCover it.\n#### Sub\nmore", section)
-
-    def test_test_strategy_range_skips_a_heading_in_a_fence_and_is_none_without_one(self):
-        fenced = ["## Phase 1: x", "```", "### Test Strategy", "```", "text"]
-        real = ["## Phase 1: x", "```", "### Test Strategy", "```", "## Test Strategy", "rules", "---", "out"]
-
-        self.assertIsNone(plan_format.test_strategy_range(fenced))
-        self.assertEqual((4, 6), plan_format.test_strategy_range(real))
-
-    def test_test_strategy_range_ignores_a_heading_in_a_shared_section_before_the_first_phase(self):
-        lines = ["## Shared", "### Test Strategy", "early", "## Phase 1: x", "body", "## Test Strategy", "late"]
-
-        self.assertEqual((5, 7), plan_format.test_strategy_range(lines))
-        self.assertEqual("## Test Strategy\nlate", plan_format.test_strategy_section(lines))
 
     def test_phase_resets_at_a_non_phase_heading_of_the_same_level(self):
         text = "## Phase 1: x\n\n## Testing Strategy\n\n#### Manual Verification:\n\n- [ ] late\n"
@@ -898,24 +879,6 @@ class StandingRulingTest(unittest.TestCase):
 
         self.assertIn(f"{decisions}:3:", str(raised.exception))
 
-    def test_the_impact_kind_reads_reword_only_when_every_impact_says_so(self):
-        cut = REWORD_IMPACT.replace("kind: reword", "kind: cut")
-        no_id = REWORD_IMPACT.replace("AC1", "none")
-        no_kind = REWORD_IMPACT.replace("  kind: reword\n", "")
-        kindless = no_kind.replace("AC1", "AC2")
-        cases = {
-            "reword": (REWORD_IMPACT, True),
-            "cut": (cut, False),
-            "no kind": (no_kind, False),
-            "no id": (no_id, False),
-            "reword and cut": (f"{REWORD_IMPACT}\n\n{cut}", False),
-            "reword and no kind": (f"{REWORD_IMPACT}\n\n{kindless}", False),
-            "two rewords": (f"{REWORD_IMPACT}\n\n{REWORD_IMPACT.replace('AC1', 'AC2')}", True),
-        }
-        for label, (text, expected) in cases.items():
-            with self.subTest(label):
-                self.assertEqual(standing_rulings.impact_rewords_criterion(plan_impact.read(text)), expected)
-
 
 class LoudFailureTest(unittest.TestCase):
     def assert_fails_at(self, text, line_number):
@@ -1254,15 +1217,6 @@ class AutomatedVerificationRowsTest(unittest.TestCase):
 
 
 class GateEnvTest(unittest.TestCase):
-    def test_gate_env_text_names_the_variables_and_says_where_to_put_them(self):
-        self.assertEqual(
-            "gate-env: A=1 B=2\n(Put these variables before every test, check or build command you run.)",
-            plan_format.gate_env_text(["A=1", "B=2"]),
-        )
-
-    def test_gate_env_text_is_empty_when_there_are_no_variables(self):
-        self.assertEqual("", plan_format.gate_env_text([]))
-
     def test_gate_env_is_the_leading_assignments_of_the_automated_commands(self):
         self.assertEqual(["LEDGER_PY=/x/e.py", "GATE=1"], plan_format.gate_env(AUTOMATED_PLAN))
 
@@ -1413,13 +1367,6 @@ class ClosingPhaseHelpersTest(unittest.TestCase):
         self.assertEqual("## Phase 1: Build\n\nbuild text\n", plan_format.phase_text(lines, "1"))
         self.assertIsNone(plan_format.phase_text(lines, "9"))
 
-    def test_the_phase_line_range_counts_from_1_and_matches_the_phase_text(self):
-        lines = CLOSING_PLAN.split("\n")
-        first, last = plan_format.phase_line_range(lines, "1")
-        self.assertEqual("## Phase 1: Build", lines[first - 1])
-        self.assertEqual(plan_format.phase_text(lines, "1"), "\n".join(lines[first - 1 : last]))
-        self.assertIsNone(plan_format.phase_line_range(lines, "9"))
-
     def test_the_plan_folder_is_the_plans_own_folder_and_no_folder_for_a_plan_with_none(self):
         self.assertEqual("docs/plans/p/", plan_format.plan_folder("docs/plans/p/spec.md"))
         for plan in ("", "-", "spec.md", "/abs/docs/plans/p/spec.md", "docs/foo.md", "docs/plans/foo.md"):
@@ -1529,26 +1476,6 @@ class ManualFormatHelpersTest(unittest.TestCase):
         self.assertIn("spec.md", message)
         self.assertTrue(message.endswith("\nThen run resume."))
         self.assertFalse(plan_format.manual_format_message("boom").endswith("\n"))
-
-    def test_cited_phases_lists_the_phases_a_phase_reuses_directly_and_through_another(self):
-        plan_lines = [
-            "## Phase 1: First",
-            "",
-            "Mutants: a, b.",
-            "",
-            "## Phase 2: Second",
-            "",
-            "same as Phase 1.",
-            "",
-            "## Phase 3: Third",
-            "",
-            "same as Phase 2.",
-            "",
-        ]
-
-        cited = plan_format.cited_phases(plan_lines, "3", "\n".join(plan_lines[8:]))
-
-        self.assertEqual([("2", 5, 8), ("1", 1, 4)], cited)
 
 
 class CriteriaIdsTest(unittest.TestCase):

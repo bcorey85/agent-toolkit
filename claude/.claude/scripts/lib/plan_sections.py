@@ -15,8 +15,6 @@ FOLDER_IN_BACKTICKS = re.compile(rf"`((?:{PATH_SEGMENT}/)+)`")
 FILE_ENTRY = re.compile(r"^\s*(?:[-*]\s+)?\*\*Files?\*\*:?")
 TOP_LEVEL_BULLET = re.compile(r"^[-*]\s+")
 PHASE_ID = r"(?=[A-Za-z0-9.-]*\d)[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*"
-# "same as Phase N" in a phase's text: the phase reuses that phase's steps.
-SAME_AS_PHASE = re.compile(rf"\bsame as (?:the )?Phase ({PHASE_ID})", re.IGNORECASE)
 PHASE_HEADING = re.compile(rf"^(#{{2,4}})\s+Phase\s+({PHASE_ID})(?![A-Za-z0-9])")
 MANUAL_HEADING = re.compile(r"^(#{1,6})\s+manual verification\b(.*)$", re.I)
 SUCCESS_GROUP_HEADING = re.compile(r"^#{1,6}\s+(?:success criteria|automated verification|manual verification)\b", re.I)

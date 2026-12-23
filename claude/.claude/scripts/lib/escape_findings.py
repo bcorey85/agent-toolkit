@@ -23,7 +23,7 @@ REQUIRED_KEYS = ("file", "line", "severity", "title", "detail", "level", "rule_i
 TOP_STRING_KEYS = ("stage", "line_commit", "branch", "seeded_at", "line_commit_failure")
 PR_ID_KEYS = ("comment_id", "review_id")
 ITEM_STRING_KEYS = ("stage", "line_commit", "reflect_id")
-FIELD_IN_MESSAGE = re.compile(r"findings\[\d+\]\.(\w+)|key '(\w+)'")
+FIELD_IN_MESSAGE = re.compile(r"findings\[\d+\]\.(\w+)")
 UNNAMED_FIELD = "finding"
 
 
@@ -48,12 +48,12 @@ class EscapeFindings(NamedTuple):
 
 
 def field_of(message):
-    """The field a validate_one_finding message names, or UNNAMED_FIELD."""
+    """The field a review_row_vocab message names, or UNNAMED_FIELD."""
     match = FIELD_IN_MESSAGE.search(message)
     if match is None:
         return UNNAMED_FIELD
 
-    return match.group(1) or match.group(2)
+    return match.group(1)
 
 
 def read_payload(path):
@@ -127,14 +127,14 @@ def pr_source_fields(index, raw):
 
 def validate_one_finding(idx, raw):
     if not isinstance(raw, dict):
-        raise ValueError(f"findings[{idx}] is not an object")
+        raise EscapeFindingsError(idx, UNNAMED_FIELD, "is not an object")
     for key in REQUIRED_KEYS:
         if key not in raw:
-            raise ValueError(f"findings[{idx}] missing required key {key!r}")
+            raise EscapeFindingsError(idx, key, "missing required key")
     if not isinstance(raw["file"], str) or not raw["file"].strip():
-        raise ValueError(f"findings[{idx}].file must be a non-empty string")
+        raise EscapeFindingsError(idx, "file", "must be a non-empty string")
     if type(raw["line"]) is not int or raw["line"] < 1:
-        raise ValueError(f"findings[{idx}].line must be an integer >= 1")
+        raise EscapeFindingsError(idx, "line", "must be an integer >= 1")
     finding = {
         "file": raw["file"].strip(),
         "line": raw["line"],
