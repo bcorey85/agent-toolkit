@@ -86,7 +86,7 @@ If decisions remain, stop before Step 4 with each open finding, completed work a
 `<repo>` is the repo root, and `<criteria>` is the ticket, task dir or plan resolved in Step 1 or supplied by the caller. Make no repo edit until the loop ends.
 
 - **Outside a `code-fork`:** never delegate to a general-purpose agent. Write any caller notes (such as unresolved Step 3 check failures) to `<run folder>/close-review-notes.txt`, then invoke the Skill tool with skill `review-run` and one `key=value` per line: `repo=<repo>`, `base=<base>`, `scope=branch-exit`, `close_check=true`, `lane=verify`, `state=<run folder>/close-review-loop.md`, and when set `plan=<plan>`, `criteria=<criteria>`, `ci_gate=<run>`, `notes=<run folder>/close-review-notes.txt`, plus any `HELPER TRIAL:` lines from the finder and coders (caller observations, never notes).
-- **Inside a `code-fork` (a `/code` Close pass):** run `python3 ~/.claude/scripts/code/write_stop.py --start close-review-loop.md`, never on a resume, and name each file it moved in the recap. Then run `~/.claude/skills/_shared/review-loop.md` inline with those same inputs.
+- **Inside a `code-fork` (a `/code` Close pass):** follow `~/.claude/skills/_shared/fork-runner.md` § Moving an earlier run's files aside with `close-review-loop.md`, and name each file it moved in the recap. Then run `~/.claude/skills/_shared/review-loop.md` inline with those same inputs.
 
 Read the loop's result and act. Outside a `code-fork`, when the Skill result is a `Stop written: <path>` line, read that file. With any other reply, the reply is the result: never read an older `close-review-stop.md`. Inside a `code-fork` it is the loop's own result block.
 
