@@ -58,6 +58,10 @@ DONE = 0
 STOPPED = 1
 # Least-squares fit over the 62 Sonnet 5.6 readers of runs 653f6e319df5 (47 readers, 178 pages) and f003abc90c22
 # (15 readers, 45 pages). A reader's output has no fixed part.
+# A run whose readers take more calls for each page costs far more than the fit: e0d90a9ac937 (207 groups,
+# 731 pages) used 1.65 times it. The two factors hold the use of all three runs, in total and in each part.
+READER_LOW_FACTOR = 0.95
+READER_HIGH_FACTOR = 1.75
 READER_FRESH_BASE = 15_161
 READER_CACHE_READ_BASE = 43_369
 READER_FRESH_PER_PAGE = 14_409
@@ -212,8 +216,14 @@ def count_lines(run, summaries):
     return lines
 
 
+def token_range(fitted):
+    low = round(fitted * READER_LOW_FACTOR)
+    high = round(fitted * READER_HIGH_FACTOR)
+    return f"{low:,} to {high:,}"
+
+
 def projected_cost_line(groups):
-    """Projected readers, pages and tokens for `list`, from the measured per-reader and per-page rates."""
+    """Projected readers, pages and token ranges for `list`, from the measured per-reader and per-page rates."""
     readers = len(groups)
     pages = sum(last - first + 1 for ranges in groups.values() for _item, first, last in ranges)
     fresh = readers * READER_FRESH_BASE + pages * READER_FRESH_PER_PAGE
@@ -222,8 +232,9 @@ def projected_cost_line(groups):
     total = fresh + cache_read + output
     main_turns = readers * MAIN_TURNS_PER_READER
     return (
-        f"projected cost: {readers} readers, {pages} pages, ~{total:,} Sonnet tokens "
-        f"({fresh:,} fresh / {cache_read:,} cache read / {output:,} output), ~{main_turns} main turns"
+        f"projected cost: {readers} readers, {pages} pages, {token_range(total)} Sonnet tokens "
+        f"(fresh {token_range(fresh)} / cache read {token_range(cache_read)} / output {token_range(output)}), "
+        f"~{main_turns} main turns"
     )
 
 
