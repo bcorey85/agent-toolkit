@@ -31,9 +31,9 @@ Rule meter SM06, scorer seal e54e6cd3, one InvenTree diff with four planted unus
 
 | Reviewer text | Reviews that file all four as must-fix with proof |
 |---|---|
-| smell:M3 as shipped | 2 of 2 |
-| smell:M3 before a one-line correction | 3 of 3 |
-| No smell:M3 | 0 of 3, all four found at should-fix |
+| Rule on, as shipped | 2 of 2 |
+| Rule on, before a one-line correction | 3 of 3 |
+| Rule off | 0 of 3, all four found at should-fix |
 
 No review raised a control. The text before the correction also lost a correct smell:S3 finding in 3 of 3 reviews, a call the diff made redundant. The shipped text brought it back in 2 of 2.
 
