@@ -1,5 +1,5 @@
 """Reading a coder hand-back report: whether it holds a plan-impact record, the open questions, the eng-spec marker,
-the why and behavior notes, and the findings reported as already applied."""
+and the why and behavior notes."""
 
 import pathlib
 import re
@@ -10,7 +10,6 @@ import plan_impact
 import script_utils
 
 OPEN_QUESTIONS_LINE = re.compile(r"^[ \t>*`_-]*OPEN QUESTIONS[*`_]*:[*`_]*[ \t]*(.*)$", re.M)
-ALREADY_APPLIED_MARKER = "ALREADY APPLIED"
 UNREADABLE_QUOTE_LIMIT = 120
 
 
@@ -52,27 +51,6 @@ def why_by_file(report):
     for match in re.finditer(r"^WHY:\s*`?(\S+?)`?(?::|\s+)(\d+-\d+)\s*[—-]+\s*(.+)$", report, re.M):
         grouped.setdefault(match.group(1), []).append({"lines": match.group(2), "note": match.group(3).strip()})
     return grouped
-
-
-def finding_marker_lines(report, word, finding_count):
-    """Finding number -> the first `<word> <n>: ...` line of the report that names it, for numbers that name a listed
-    finding. `word` is the marker's words (`ALREADY APPLIED`); an `ALREADY APPLIED small <n>` line is no match."""
-    pattern = re.compile(rf"\s*[-*]?\s*(?:\*\*|`)?{re.escape(word)} (\d+)(?:\*\*|`)?:")
-    lines = {}
-    for line in report.splitlines():
-        match = pattern.match(line)
-        if not match:
-            continue
-        number = int(match.group(1))
-        if 1 <= number <= finding_count:
-            lines.setdefault(number, line.strip())
-    return lines
-
-
-def already_applied_findings(report, finding_count):
-    """Finding number -> the coder's `ALREADY APPLIED <n>: <where>` line, for the findings the coder reported as already
-    in the tree, for numbers that name a listed finding."""
-    return finding_marker_lines(report, ALREADY_APPLIED_MARKER, finding_count)
 
 
 def behavior_lines(report):

@@ -701,19 +701,19 @@ class CallerSkippedReceiptTest(ReceiptTestCase):
 
         self.assertEqual(skipped_rows, [True, False])
 
-    def test_every_reader_but_the_review_driver_treats_a_skipped_run_as_not_run(self):
+    def test_a_reader_without_accepts_skipped_treats_a_skipped_run_as_not_run(self):
         self.run_skipped()
 
         self.assertEqual(full_check_receipt.receipt_problem(self.repo), "the caller skipped the full check")
 
-    def test_the_review_driver_accepts_a_skipped_run(self):
+    def test_a_reader_with_accepts_skipped_accepts_a_skipped_run(self):
         self.run_skipped()
 
         reason = full_check_receipt.receipt_problem(self.repo, accepts_skipped=True)
 
         self.assertIsNone(reason)
 
-    def test_the_review_driver_rejects_a_skipped_run_when_the_tree_changed_after_it(self):
+    def test_a_reader_with_accepts_skipped_rejects_a_skipped_run_when_the_tree_changed_after_it(self):
         self.run_skipped()
         self.edit("x = 3\n")
 
@@ -721,7 +721,7 @@ class CallerSkippedReceiptTest(ReceiptTestCase):
 
         self.assertEqual(reason, "the work tree changed after the latest full check run")
 
-    def test_the_review_driver_still_asks_for_a_receipt_when_none_exists(self):
+    def test_a_reader_with_accepts_skipped_still_asks_for_a_receipt_when_none_exists(self):
         reason = full_check_receipt.receipt_problem(self.repo, accepts_skipped=True)
 
         self.assertEqual(reason, "no full check has run in this work tree")
@@ -741,10 +741,10 @@ class SettingSkippedReceiptTest(ReceiptTestCase):
         self.assertEqual(finished["skipped_by"], "setting")
         self.assertTrue(finished["satisfied"])
 
-    def test_every_reader_but_the_review_driver_refuses_it_with_its_own_text(self):
+    def test_a_reader_without_accepts_skipped_refuses_it_with_its_own_text(self):
         self.assertEqual(full_check_receipt.receipt_problem(self.repo), self.SETTING_PROBLEM)
 
-    def test_the_review_driver_alone_accepts_it(self):
+    def test_a_reader_with_accepts_skipped_accepts_it(self):
         reason = full_check_receipt.receipt_problem(self.repo, accepts_skipped=True)
 
         self.assertIsNone(reason)
