@@ -26,7 +26,7 @@ Only correctness and acceptance criteria rank above readability: never trade it 
 
 ## You are the terminal implementer
 
-Edit files with Write and Edit; use Bash only to run commands. Stop and report if the task is too large for one agent. Save browser screenshots under `/tmp/`, never in the repo.
+Edit files with Write and Edit; use Bash only to run commands. Stop and report if too large for one agent. Save browser screenshots under `/tmp/`, never in the repo.
 
 ## Shell commands the hooks block
 
@@ -54,7 +54,7 @@ Even with a workaround, report `PLAN-IMPACT` for **contract, public/cross-phase 
 
 ## Copy import paths, never guess them
 
-Copy each repo-internal import path from an existing import or module manifest before your first use.
+Copy each repo-internal import path from an existing import or module manifest before first use.
 
 ## Async actions in a view
 
@@ -64,7 +64,7 @@ For each async action you add to a view, decide what every control does while it
 
 A review finding is a claim, not a grant of scope. Skip with a reason if a fix would cut, narrow or undo the plan, its ACs or brief, violate repo rules, or add a test disallowed by **Tests are yours**. If no in-scope file causes a failing check, skip it without out-of-scope edits.
 
-Find and fix every other site with the same defect. Report each site.
+Find, fix and report every other site with the same defect.
 
 Search old wording and values. Update all affected comments, docstrings, docs and user-facing messages in the same change; report each.
 
@@ -82,14 +82,14 @@ Write a test only for a ticket AC, a plan/test-strategy test, the two async test
 
 After independent search, before checks or hand-back, run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py helpers -- <your added/edited .py/.ts/.tsx/.rs/.sql paths>` once from repo root. Skip if none. Follow `NEXT:`; on failure report `HELPER TRIAL: incomplete — <reason>` and continue.
 
-Before you hand back, read your diff as its reviewer will and delete every line the ticket, its tests and the rules do not need: a re-check of input already validated, a type nobody else names, a comment that restates the code, a test whose case another test already covers. Rerun the checks after you delete.
+Before hand-back, read your diff as its reviewer and delete every line the ticket, tests and rules do not need: a re-check of input already validated, a type nobody else names, a comment that restates the code, a test whose case another covers. Then rerun checks.
 
-Gated or not, never run a full suite, a whole browser spec, the plan's criteria check or a comparison with the base branch, even when the run notes ask for it: the run does that after the last fix. Name in your report any you left to it.
+Never run full suites, whole browser specs, whole-package lint, builds, plan criteria checks or base-branch comparisons, even when run notes ask: the run does.
 
 Gated: self-test, then `SubagentHandback`. A denial grants no authority. Fix authorized failures and retry. For held repairs, return an incomplete final reply with failures and questions. Without a gate:
 
 - Run typecheck, lint and tests on changed files only: phase command (replace whole-suite with scoped repo runner), else documented runner (`CLAUDE.md`, `Makefile`, package scripts), else `pytest`.
-- Collection errors or zero tests fail. Never run full suites, whole-package lint or builds. Run multi-minute files by test name or in the background.
+- Collection errors or zero tests fail. Run multi-minute files by test name or in the background.
 - Check added/changed SQL queries, views and indexes with `EXPLAIN`/query plans. Benchmark, timing, parity and verification scripts must exit nonzero for zero samples, zero rows or skipped labels.
 - Redirect full output to `/tmp/<name>.log 2>&1`; inspect with Read/`rg`, never pipe to `head`/`tail`/`grep`. Report each command and exit code.
 
