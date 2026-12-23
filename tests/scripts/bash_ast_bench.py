@@ -446,7 +446,7 @@ def side_environment(grammar_dir, workdir):
 def start_side(scripts_dir, commands_file, out_file, workdir, environment, reader_only=False):
     arguments = [
         sys.executable,
-        "-I",
+        "-sE",  # not -I, which would hide bash_ast_bench_probes.py
         str(pathlib.Path(__file__).resolve()),
         "side",
         "--scripts",
