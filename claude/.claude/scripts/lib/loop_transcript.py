@@ -271,7 +271,7 @@ class LoopTranscript:
             return False
         return not self.agent_died(agent_id)
 
-    def open_background_count(self):
+    def open_dispatch_and_shell_count(self):
         """The count of background dispatches that have not reported back and whose agent has not ended on an API
         error, including each background resume of an agent whose earlier notification already closed its launch, and
         each background shell call with no task notification yet, unless its result comes before the loop's last

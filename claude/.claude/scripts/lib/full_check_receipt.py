@@ -96,7 +96,7 @@ def current_fingerprint(repo, log=None):
         return None
 
 
-def fingerprint_without_notes(repo, base, log=None, *, plan=None):
+def log_and_notes_free_fingerprint(repo, base, log=None, *, plan=None):
     """Fingerprint against `base` with the log, committed notes paths, and the exact in-repo Markdown `plan`,
     if supplied and valid as a notes path, left out.
 
@@ -120,8 +120,8 @@ def fingerprint_without_notes(repo, base, log=None, *, plan=None):
 
 
 def notes_base(repo):
-    """The base `fingerprint_without_notes` is taken against at finish time: HEAD's commit, or the empty tree before
-    the first commit; None when it cannot be read."""
+    """The base `log_and_notes_free_fingerprint` is taken against at finish time: HEAD's commit, or the empty tree
+    before the first commit; None when it cannot be read."""
     top = script_utils.repo_root(repo)
     if top is None:
         return None
@@ -197,7 +197,7 @@ def write_finished_row(
     against `notes_base` with the notes paths left out, which a later commit of notes alone leaves as it is."""
     log_file = str(pathlib.Path(log).resolve()) if log else ""
     base = notes_base(repo)
-    notes_tree = fingerprint_without_notes(repo, base, log_file) if tree else None
+    notes_tree = log_and_notes_free_fingerprint(repo, base, log_file) if tree else None
     row = {
         "kind": FINISHED,
         "run_id": run_id,
@@ -331,7 +331,7 @@ def write_targeted_evidence(
             "phase": phase,
             "plan_digest": plan_digest(plan),
         }
-        row["notes_tree"] = targeted_notes_tree(repo, row)
+        row["notes_tree"] = targeted_notes_fingerprint(repo, row)
         row["at"] = datetime.datetime.now(datetime.timezone.utc).timestamp()
         if base_failures:
             row["base_failures"] = list(base_failures)
@@ -355,12 +355,12 @@ def targeted_row_covers_tree(repo, row):
         return False
     if not row.get("head") or row["head"] != current_head(repo):
         return False
-    return row["notes_tree"] == targeted_notes_tree(repo, row)
+    return row["notes_tree"] == targeted_notes_fingerprint(repo, row)
 
 
-def targeted_notes_tree(repo, row):
+def targeted_notes_fingerprint(repo, row):
     plan = row.get("plan") if row.get("phase") and row.get("plan_digest") else None
-    return fingerprint_without_notes(repo, row["base"], row["log"], plan=plan)
+    return log_and_notes_free_fingerprint(repo, row["base"], row["log"], plan=plan)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -421,7 +421,7 @@ def current_phase_evidence(repo, plan, phase, base, started=0):
         and row.get("plan_digest")
         and row["plan_digest"] == plan_digest(plan)
         and row.get("notes_tree")
-        and row["notes_tree"] == targeted_notes_tree(repo, row)
+        and row["notes_tree"] == targeted_notes_fingerprint(repo, row)
     ):
         return None
     # An older check wrote this for commands it left to CI and never ran.
@@ -497,7 +497,7 @@ def tree_change_problem(repo, finished):
     """Why the work tree of `repo` is no longer the tree the `finished` run checked, or None when it still is."""
     log = finished.get("log")
     notes_tree = finished.get("notes_tree")
-    if notes_tree and fingerprint_without_notes(repo, finished.get("notes_base"), log) == notes_tree:
+    if notes_tree and log_and_notes_free_fingerprint(repo, finished.get("notes_base"), log) == notes_tree:
         return None
 
     head_moved = finished.get("head") != current_head(repo)

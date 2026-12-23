@@ -1,4 +1,4 @@
-"""Outcome classification, failure sorting, and hand-back/denial formatting for coder_gate.py."""
+"""Outcome classification, failure sorting, and hand-back/block formatting for coder_gate.py."""
 
 import pathlib
 from collections import namedtuple

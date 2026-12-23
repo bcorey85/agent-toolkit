@@ -21,8 +21,7 @@ unmeasured: "No behavior changes, so there is nothing to measure. No intake numb
 - A name that read wider or narrower than its result is corrected: `runs_in_foreground` is `is_main_foreground_call`, `refused_call_ids` is `errored_call_ids`.
 - A hook stopping a call is a "block" in names, never a "deny" or a "refusal". The `permissionDecision` value, stored keys and printed text keep their words.
 - "Receipt" names only the full-check receipt: `receipt_covers_tree` is `suite_receipt_covers_tree`, `targeted_receipt_problem` is `targeted_evidence_problem`.
-
-- An acceptance criterion is an `ac` in names (`criterion_ids_in` is `ac_ids_in`), and a value that is a tree fingerprint is no longer called a tree (`current_tree` is `current_fingerprint`).
+- An acceptance criterion is an `ac` in names (`criterion_ids_in` is `ac_ids_in`), and a function that returns a tree fingerprint is no longer named for a tree (`current_tree` is `current_fingerprint`).
 
 Left out: the names that dotfiles scripts import, such as `is_waiting`.
 

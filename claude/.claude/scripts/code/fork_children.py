@@ -28,7 +28,7 @@ import open_child_gate
 import script_utils
 from agent_names import FORK_AGENT_TYPE
 
-KIND_TASKSTOP_DENIED = "taskstop_children_denied"
+KIND_TASKSTOP_BLOCKED = "taskstop_children_denied"
 HOOK_VERB = "hook"
 BLOCK_REASON = (
     "code-fork {fork} has live children: {ids}. Run python3 {script} {fork}: TaskStop each agent id it "
@@ -87,10 +87,10 @@ def taskstop_block_reason(hook):
         return None
 
     session_id = hook.get("session_id")
-    if not session_id or handback_store.was_recorded(session_id, task_id, KIND_TASKSTOP_DENIED):
+    if not session_id or handback_store.was_recorded(session_id, task_id, KIND_TASKSTOP_BLOCKED):
         return None
     handback_store.record(
-        session_id, KIND_TASKSTOP_DENIED, agent_id=task_id, children=children, unresolved_launches=unresolved
+        session_id, KIND_TASKSTOP_BLOCKED, agent_id=task_id, children=children, unresolved_launches=unresolved
     )
     names = [*children, *(UNRESOLVED_LAUNCH.format(launch=launch) for launch in unresolved)]
     return BLOCK_REASON.format(fork=task_id, ids=", ".join(names), script=pathlib.Path(__file__).resolve())

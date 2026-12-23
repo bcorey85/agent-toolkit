@@ -237,9 +237,9 @@ def resolve_issue_inputs(top, refs):
     ticket_ref = ", ".join(ref.label for ref in parsed_refs)
     text = queue_ticket_text.ticket_text(items)
     owner = queue_ticket_text.checked_owner("<criteria>", text, items)
-    criteria = [criterion for item in items for criterion in item.criteria]
+    criteria = [ac_text for item in items for ac_text in item.criteria]
     labels = [f"Ticket #{index}" for index in range(1, len(criteria) + 1)]
-    ac_texts = {f"Ticket #{index}": [criterion] for index, criterion in enumerate(criteria, 1)}
+    ac_texts = {f"Ticket #{index}": [ac_text] for index, ac_text in enumerate(criteria, 1)}
     return CriteriaInputs(
         ticket=ticket_ref,
         plan=None,

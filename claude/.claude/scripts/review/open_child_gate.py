@@ -4,8 +4,9 @@ the background agents it dispatched have reported or ended.
 
 goal-blind-researcher: blocks a hand-back while the researcher's own transcript holds a background dispatch with no
 task notification whose agent has not ended on an API error (the count
-`loop_transcript.LoopTranscript.open_background_count` keeps), and tells it to wait for the notice, Glob for the file
-the child writes, then hand back, and to hand back a failure when the child failed. The block is once per agent.
+`loop_transcript.LoopTranscript.open_dispatch_and_shell_count` keeps), and tells it to wait for the notice, Glob for
+the file the child writes, then hand back, and to hand back a failure when the child failed. The block is once per
+agent.
 
 code-fork: blocks a hand-back while a background dispatch has not reported back and its agent's own transcript does
 not show it finished or dead (`loop_transcript.agent_finished`: its meta file says finished or it delivered a
@@ -52,11 +53,11 @@ CODE_FORK_BLOCK_REASON = (
 
 
 def researcher_block_reason_once(hook, transcript):
-    open_children = transcript.open_background_count()
+    open_children = transcript.open_dispatch_and_shell_count()
     if not open_children:
         return None
 
-    # Once per agent: a child that never sends a notice must not trap the hand-back. Without a session id the denial
+    # Once per agent: a child that never sends a notice must not trap the hand-back. Without a session id the block
     # cannot be remembered, so the call passes.
     session_id, agent_id = hook.get("session_id"), hook.get("agent_id") or "unknown"
     if not session_id or handback_store.was_recorded(session_id, agent_id, BLOCKED_KIND):
@@ -91,18 +92,18 @@ def code_fork_block_reason_once(hook, transcript):
     if not children:
         return None
 
-    # Once per child: a child that never ends must not trap the fork. Without a session id the denial cannot be
+    # Once per child: a child that never ends must not trap the fork. Without a session id the block cannot be
     # remembered, so the call passes.
     session_id, agent_id = hook.get("session_id"), hook.get("agent_id") or "unknown"
     if not session_id:
         return None
-    denied_rows = handback_store.session_rows(session_id, BLOCKED_KIND, agent_id)
-    denied = {child for row in denied_rows for child in row.get("children", [])}
-    undenied = [child for child in children if child not in denied]
-    if not undenied:
+    blocked_rows = handback_store.session_rows(session_id, BLOCKED_KIND, agent_id)
+    blocked = {child for row in blocked_rows for child in row.get("children", [])}
+    unblocked = [child for child in children if child not in blocked]
+    if not unblocked:
         return None
 
-    handback_store.record(session_id, BLOCKED_KIND, agent_id=agent_id, children=undenied)
+    handback_store.record(session_id, BLOCKED_KIND, agent_id=agent_id, children=unblocked)
     return CODE_FORK_BLOCK_REASON.format(children=", ".join(children))
 
 

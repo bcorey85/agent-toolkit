@@ -656,8 +656,8 @@ def main():
     internal = None
     try:
         run(sys.stdin.buffer.read().decode("utf-8", "replace"), state)
-    except BlockError as denied:
-        hook_input.emit_decision("deny", str(denied))
+    except BlockError as blocked:
+        hook_input.emit_decision("deny", str(blocked))
     except JqError as error:
         internal = error.rc
     except Exception as error:

@@ -216,7 +216,7 @@ def viewer_report():
 def open_background_jobs(transcript):
     """The count of background shells and subagents the transcript started that have not reported back."""
     try:
-        return loop_transcript.LoopTranscript(transcript).open_background_count()
+        return loop_transcript.LoopTranscript(transcript).open_dispatch_and_shell_count()
     except (OSError, ValueError) as error:
         # An unreadable or torn transcript leaves the plain status: the pane state is still true.
         print(f"lane_status: could not read {transcript}: {error}", file=sys.stderr)

@@ -92,7 +92,7 @@ def state_before(repo, command, env, plan, log=None):
         log=log,
         cwd=str(repo),
         head=full_check_receipt.current_head(repo),
-        tree=full_check_receipt.fingerprint_without_notes(repo, notes_base, log, plan=plan_path),
+        tree=full_check_receipt.log_and_notes_free_fingerprint(repo, notes_base, log, plan=plan_path),
         checked_tree=full_check_receipt.current_fingerprint(repo, log),
     )
 

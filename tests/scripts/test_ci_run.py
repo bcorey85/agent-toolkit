@@ -68,7 +68,7 @@ class RunStateTest(CiRunTestCase):
 
     def test_an_unreadable_work_tree_is_a_reason(self):
         self.use_gh(stdout=fake_gh.run_json(head_sha=self.head))
-        with mock.patch.object(ci_run.full_check_receipt, "fingerprint_without_notes", return_value=None):
+        with mock.patch.object(ci_run.full_check_receipt, "log_and_notes_free_fingerprint", return_value=None):
             self.assertEqual(self.reason(), "the work tree cannot be read")
 
     def test_a_red_run_is_a_reason(self):

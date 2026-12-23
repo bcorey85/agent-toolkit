@@ -468,11 +468,11 @@ def ac_reference_failures(spec_text, criteria_text, spec_name=SPEC_FILE_NAME, cr
     lines = spec_text.splitlines()
     fenced = script_utils.fenced_line_indexes(lines)
     failures = []
-    for index, criterion_id in _bare_references(lines, fenced):
+    for index, ac_id in _bare_references(lines, fenced):
         window = " ".join(lines[index : index + 2])
         nearby = content_words(window)
         where = f"{spec_name}:{index + 1}:"
-        failure = _ac_reference_failure(criterion_id, where, criteria, criteria_name, nearby)
+        failure = _ac_reference_failure(ac_id, where, criteria, criteria_name, nearby)
         if failure:
             failures.append(failure)
     return failures
@@ -484,7 +484,7 @@ def _bare_references(lines, fenced):
     for index, line in enumerate(lines):
         if index in fenced:
             continue
-        references += [(index, criterion_id) for criterion_id in ac_ids_in(line)]
+        references += [(index, ac_id) for ac_id in ac_ids_in(line)]
     return references
 
 

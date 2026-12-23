@@ -2,8 +2,8 @@
 
 land_lane.py and merge_gate.py push to master from inside Python, so no git gate sees the push. The one form a
 non-coder may run either in is the plain `python3 <main checkout's script> <lane worktree>`, with only `cd <dir>`
-steps before it (`landing_steps` reads it; `is_trusted_script_word` says the script word is the main checkout's copy). A
-`python3 <script>` step with `--help` or `-h`, anywhere in a command, prints help and lands nothing (`prints_help`).
+steps before it (`landing_steps` reads it; `is_main_checkout_script` says the script word is the main checkout's copy).
+A `python3 <script>` step with `--help` or `-h`, anywhere in a command, prints help and lands nothing (`prints_help`).
 A step runs a script when its command, after wrappers (env, nice, timeout, systemd-run, ...), is the script itself or
 a Python interpreter whose first non-option word is the script or `-m` and its module, or when a launcher (xargs,
 parallel, watch, flock, find -exec), read past its own options by launched_command, a shell `-c` text, an ssh command
@@ -199,7 +199,7 @@ def plain_script_words(command, script_name=GATE_SCRIPT_NAME):
     return gate_words
 
 
-def is_trusted_script_word(word, home, script_name=GATE_SCRIPT_NAME):
+def is_main_checkout_script(word, home, script_name=GATE_SCRIPT_NAME):
     """True when the word is absolute or starts with a home-folder tilde, resolves to the script in the main
     checkout's toolkit folder under home, and that file exists."""
     if word.startswith("~/"):

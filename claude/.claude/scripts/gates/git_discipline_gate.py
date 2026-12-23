@@ -493,7 +493,7 @@ def check_landing_scripts(payload, command):
             raise BlockError(f"[git-discipline-gate] {script_name} pushes to master; a coder never runs it.")
         if all(
             (step.plain or step.prints_help)
-            and land_lane_calls.is_trusted_script_word(step.words[1], home, script_name)
+            and land_lane_calls.is_main_checkout_script(step.words[1], home, script_name)
             for step in steps
         ):
             continue

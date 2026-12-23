@@ -62,10 +62,10 @@ def criteria_by_id(criteria_text, name=CRITERIA_FILE_NAME):
         match = AC_LINE.match(line)
         if not match:
             continue
-        criterion_id = match.group(1)
-        if criterion_id in criteria:
-            raise PlanFormatError(f"{name}:{number}: {criterion_id} is defined twice; give each AC its own id")
-        criteria[criterion_id] = match.group(2)
+        ac_id = match.group(1)
+        if ac_id in criteria:
+            raise PlanFormatError(f"{name}:{number}: {ac_id} is defined twice; give each AC its own id")
+        criteria[ac_id] = match.group(2)
     return criteria
 
 
@@ -85,10 +85,10 @@ def ac_ids_in(text):
     return ids
 
 
-def ac_id_order(criterion_id):
+def ac_id_order(ac_id):
     """Sort key for `AC<n>` and `AC<n><letter>` ids: by number, then by suffix (AC12 before AC12a)."""
-    number = criterion_id[2:].rstrip("abcdefghijklmnopqrstuvwxyz")
-    return int(number), criterion_id[2 + len(number) :]
+    number = ac_id[2:].rstrip("abcdefghijklmnopqrstuvwxyz")
+    return int(number), ac_id[2 + len(number) :]
 
 
 def unread_ac_tokens(text):
@@ -98,20 +98,20 @@ def unread_ac_tokens(text):
     return [token.group() for token in AC_TOKEN.finditer(text) if token.start() not in read_starts]
 
 
-def _ac_reference_failure(criterion_id, where, criteria, criteria_name, nearby):
+def _ac_reference_failure(ac_id, where, criteria, criteria_name, nearby):
     """The failure row for one bare `AC<n>` reference, or None when it names its AC."""
-    if criterion_id not in criteria:
+    if ac_id not in criteria:
         return (
-            f"{where} {criterion_id} is not an id in {criteria_name}; write "
-            f"`ticket {criterion_id}` for the ticket's number, or cite the criteria file's id"
+            f"{where} {ac_id} is not an id in {criteria_name}; write "
+            f"`ticket {ac_id}` for the ticket's number, or cite the criteria file's id"
         )
-    criterion_words = content_words(criteria[criterion_id])
-    if len(nearby & criterion_words) >= MIN_SHARED_WORDS:
+    ac_words = content_words(criteria[ac_id])
+    if len(nearby & ac_words) >= MIN_SHARED_WORDS:
         return None
     return (
-        f"{where} {criterion_id} shares no wording with {criterion_id} in {criteria_name} "
-        f"({criteria[criterion_id][:60]!r}); it may be the ticket's number. Write "
-        f"`ticket {criterion_id}`, or name the AC's behavior beside it"
+        f"{where} {ac_id} shares no wording with {ac_id} in {criteria_name} "
+        f"({criteria[ac_id][:60]!r}); it may be the ticket's number. Write "
+        f"`ticket {ac_id}`, or name the AC's behavior beside it"
     )
 
 
