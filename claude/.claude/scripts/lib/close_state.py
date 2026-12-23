@@ -11,6 +11,7 @@ import format_files
 import gate_env
 import git_raw_diff
 import local_check
+import plan_file_names
 import plan_folder_files
 import plan_format
 import pre_commit_format
@@ -198,9 +199,14 @@ def write_state(path, state):
 def is_moved_note(entry, removed_task_blobs):
     """True for an added plain Markdown file under docs/, outside docs/decisions/, whose content is that of a file
     removed with the task folder."""
-    in_notes_place = entry.path.startswith("docs/") and not entry.path.startswith("docs/decisions/")
+    in_notes_place = entry.path.startswith("docs/") and not entry.path.startswith(plan_file_names.DECISIONS_DIR)
     is_plain_markdown = entry.new_mode == "100644" and entry.path.endswith(".md")
     return entry.status == "A" and in_notes_place and is_plain_markdown and entry.new_sha in removed_task_blobs
+
+
+def is_inside_task(path, task_prefix):
+    """True for a path below the task folder, never the folder path itself; False when there is no task folder."""
+    return bool(task_prefix) and path.startswith(task_prefix)
 
 
 def unexplained_changes(repo, state, record):
@@ -212,8 +218,10 @@ def unexplained_changes(repo, state, record):
     entries = git_raw_diff.raw_entries(output)
     task = state["task_dir"]
     task_prefix = f"{pathlib.Path(task).relative_to(repo).as_posix()}/" if task else None
-    outside_task = [entry for entry in entries if not (task_prefix and entry.path.startswith(task_prefix))]
-    removed_task_blobs = {entry.old_sha for entry in entries if entry not in outside_task and entry.status == "D"}
+    outside_task = [entry for entry in entries if not is_inside_task(entry.path, task_prefix)]
+    removed_task_blobs = {
+        entry.old_sha for entry in entries if is_inside_task(entry.path, task_prefix) and entry.status == "D"
+    }
     return [
         entry.path for entry in outside_task if entry.path != record and not is_moved_note(entry, removed_task_blobs)
     ]
@@ -228,8 +236,9 @@ def require_cleanup(repo, state, adr):
         if not adr:
             raise CloseError("commit the ADR before recording done")
         target = repo / adr
-        if target.parent != repo / "docs/decisions" or target.suffix != ".md" or target.is_symlink():
-            raise CloseError("the close ADR must be a Markdown file in docs/decisions")
+        if target.parent != repo / plan_file_names.DECISIONS_DIR or target.suffix != ".md" or target.is_symlink():
+            decisions_folder = plan_file_names.DECISIONS_DIR.rstrip("/")
+            raise CloseError(f"the close ADR must be a Markdown file in {decisions_folder}")
         relative = target.relative_to(repo).as_posix()
         if not target.is_file() or not require_git_output(
             repo, "--literal-pathspecs", "ls-tree", "HEAD", "--", relative

@@ -31,7 +31,6 @@ def install_into_home(home):
     for source, target in (
         (SCRIPT, installed),
         (SCRIPT.parent / "task_dir_delete.py", installed.parent / "task_dir_delete.py"),
-        (SCRIPT_UTILS, home / ".claude" / "scripts" / "lib" / "script_utils.py"),
         *[(module, home / ".claude" / "scripts" / "lib" / module.name) for module in LIB_DIR.glob("*.py")],
         (RESOLVE_SCRIPT, home / ".claude" / "scripts" / "tools" / "resolve-task-dir.sh"),
         (TEMPLATE, home / ".claude" / "skills" / "adr" / "adr-template.md"),

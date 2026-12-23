@@ -20,7 +20,6 @@ import source_paths
 
 # Linked into a comparison worktree, never copied.
 PACKAGES_FOLDER = "node_modules"
-ENVIRONMENT_FOLDERS = source_paths.ENVIRONMENT_FOLDERS
 # Folders of `node_modules`: `.bin` is linked entry by entry, as the `@scope` folders are; `.pnpm` is linked whole.
 PROGRAMS_FOLDER = ".bin"
 PNPM_STORE = ".pnpm"
@@ -87,7 +86,7 @@ def survey_ignored(repo, linked=()):
     paths = ignored_paths(repo)
     folders, files, size = [], [], 0
     for entry in [*paths.folders, *paths.files]:
-        if entry in linked or pathlib.PurePosixPath(entry).name in ENVIRONMENT_FOLDERS:
+        if entry in linked or source_paths.is_environment_folder(entry):
             continue
         for found, status in _walk_followed(repo, entry):
             if stat.S_ISDIR(status.st_mode):
@@ -145,7 +144,7 @@ def fill_worktree(repo, worktree, ignored, links):
     """Give `worktree` the checkout's environment folders and untracked `links` as links, and a copy of `ignored`."""
     repo = pathlib.Path(repo).resolve()
     folders = ignored_folders(repo)
-    environments = [entry for entry in folders if pathlib.PurePosixPath(entry).name in ENVIRONMENT_FOLDERS]
+    environments = [entry for entry in folders if source_paths.is_environment_folder(entry)]
     for entry in [*environments, *links]:
         target = worktree / entry
         if target.exists() or target.is_symlink():

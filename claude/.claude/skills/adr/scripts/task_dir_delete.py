@@ -21,16 +21,21 @@ class RefusedError(Exception):
     pass
 
 
-def run(command, cwd=None, timeout=30):
+def required_git_stdout(root, *args):
+    """stdout of `git <args>`; any failure refuses, naming the subcommand in args[0]."""
+    failed = f"git {args[0]} failed"
     try:
-        return subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        finished = script_utils.run_git(root, *args, timeout=30)
     except (OSError, subprocess.TimeoutExpired) as error:
-        return subprocess.CompletedProcess(command, 127, "", str(error))
+        raise RefusedError(f"{failed}: {str(error).strip()}") from error
+    if finished.returncode != 0:
+        raise RefusedError(f"{failed}: {finished.stderr.strip()}")
+    return finished.stdout
 
 
 def is_committed(root, relative):
-    listing = run(["git", "--literal-pathspecs", "ls-tree", "HEAD", "--", relative], cwd=root)
-    return listing.returncode == 0 and bool(listing.stdout.strip())
+    listing = script_utils.git_output(root, "--literal-pathspecs", "ls-tree", "HEAD", "--", relative, timeout=30)
+    return bool(listing and listing.strip())
 
 
 def task_dir_problem(root, task_dir):
@@ -44,14 +49,11 @@ def task_dir_problem(root, task_dir):
 
 
 def git_status_entries(root, relative):
-    listing = run(
-        ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=matching", "--", relative],
-        cwd=root,
+    listing = required_git_stdout(
+        root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=matching", "--", relative
     )
-    if listing.returncode != 0:
-        raise RefusedError(f"git status failed: {listing.stderr.strip()}")
     entries, skip_next = [], False
-    for field in listing.stdout.split("\0"):
+    for field in listing.split("\0"):
         if skip_next or not field:
             skip_next = False
             continue
@@ -64,12 +66,8 @@ def git_status_entries(root, relative):
 
 
 def refuse_hidden_edits(root, relative):
-    listing = run(["git", "ls-files", "-v", "-z", "--", relative], cwd=root)
-    if listing.returncode != 0:
-        raise RefusedError(f"git ls-files failed: {listing.stderr.strip()}")
-    hidden = [
-        entry[2:] for entry in listing.stdout.split("\0") if len(entry) >= 3 and (entry[0] == "S" or entry[0].islower())
-    ]
+    listing = required_git_stdout(root, "ls-files", "-v", "-z", "--", relative)
+    hidden = [entry[2:] for entry in listing.split("\0") if len(entry) >= 3 and (entry[0] == "S" or entry[0].islower())]
     if hidden:
         raise RefusedError(
             f"tracked files hidden from git status (skip-worktree or assume-unchanged): {', '.join(hidden[:5])}"
@@ -78,14 +76,13 @@ def refuse_hidden_edits(root, relative):
 
 def removable_extra_files(root, task_dir, status_entries):
     """{repo-relative path: name} of the extra files that git can give back: regular, committed and unchanged."""
-    changed = {path for _status, path in status_entries}
     removable = {}
     for name in plan_folder_files.extra_files(task_dir):
         extra = task_dir / name
         relative = extra.relative_to(root).as_posix()
-        if extra.is_symlink() or not extra.is_file() or relative in changed:
+        if extra.is_symlink() or not extra.is_file():
             continue
-        if is_committed(root, relative):
+        if is_committed_unchanged(root, relative, status_entries):
             removable[relative] = name
     return removable
 
@@ -109,10 +106,8 @@ def non_plan_entries(root, task_dir, status_entries, *, closing=False):
 
 
 def last_commit_of(root, path):
-    listing = run(["git", "log", "-1", "--format=%H %at", "--", str(path)], cwd=root)
-    if listing.returncode != 0:
-        raise RefusedError(f"git log failed: {listing.stderr.strip()}")
-    fields = listing.stdout.split()
+    listing = required_git_stdout(root, "log", "-1", "--format=%H %at", "--", str(path))
+    fields = listing.split()
     return (fields[0], int(fields[1]) * 10**9) if len(fields) == 2 else None
 
 
@@ -163,8 +158,8 @@ def refuse_newer_decision_log(root, adr_file, task_dir, record_commit):
 
 def refuse_unproven_draft(root, adr_file, task_dir, status_entries, options):
     adr_path = adr_file.resolve()
-    tracked = run(["git", "ls-files", "--error-unmatch", "--", str(adr_path)], cwd=root)
-    changes = run(["git", "status", "--porcelain", "--", str(adr_path)], cwd=root)
+    tracked = script_utils.git_output(root, "ls-files", "--error-unmatch", "--", str(adr_path), timeout=30)
+    changes = script_utils.git_output(root, "status", "--porcelain", "--", str(adr_path), timeout=30)
     draft_mtime_ns = adr_path.stat().st_mtime_ns
     relative = task_dir.relative_to(root).as_posix()
     ticket = task_dir / plan_format.TICKET_FILE_NAME
@@ -172,7 +167,7 @@ def refuse_unproven_draft(root, adr_file, task_dir, status_entries, options):
     # The close writes this copy from the tracker, so deleting an untracked one loses nothing.
     untracked_ticket = options.closing and is_untracked(relative, ticket_relative, status_entries)
     skipped_ticket = ticket if untracked_ticket else None
-    if tracked.returncode != 0 or changes.stdout.strip():
+    if tracked is None or changes:
         if options.draft_is_current:
             return
         if options.closing and is_committed_unchanged(root, ticket_relative, status_entries):

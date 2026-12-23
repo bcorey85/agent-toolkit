@@ -59,7 +59,7 @@ def move_review_run_files_aside(names):
         current_file = folder / name
         if not current_file.is_file():
             continue
-        previous_name = stop_file_names.REVIEW_RUN_FILES[name]
+        previous_name = stop_file_names.PREVIOUS_NAMES[name]
         script_utils.move_aside(folder, name, previous_name, "write_stop")
         if current_file.is_file():
             exit_code = 1

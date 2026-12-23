@@ -23,6 +23,7 @@ from typing import NamedTuple
 
 CLAUDE_DIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(CLAUDE_DIR / "scripts" / "lib"))
+import plan_file_names
 import plan_format
 import review_credit
 import script_utils
@@ -80,6 +81,10 @@ class FinishOptions(NamedTuple):
     extra_files: tuple[str, ...]
 
 
+class CommandError(Exception):
+    """A program could not start, ran past its timeout or, where checked, exited non-zero."""
+
+
 def _git_root(path=None, message="adr-flow: not inside a git repository"):
     root = script_utils.repo_root(path)
     if root is None:
@@ -97,7 +102,10 @@ def default_branches(root):
 
 def resolve_task_dir(root, argument):
     command = ["bash", RESOLVE_SCRIPT, *([argument] if argument else [])]
-    resolution = task_dir_delete.run(command, cwd=root)
+    try:
+        resolution = script_utils.run_or_raise(command, CommandError, cwd=root, timeout=30)
+    except CommandError as error:
+        raise SystemExit(f"adr-flow: resolve-task-dir.sh exited 127: {error.__cause__}") from error
     lines = [line for line in resolution.stdout.splitlines() if line.strip()]
     kind = {0: "task-dir", 5: "legacy-plan", 3: "ambiguous", 4: "none"}.get(resolution.returncode)
     if kind is None:
@@ -148,19 +156,25 @@ def ticket_url(task_dir):
     return None
 
 
+def gh_stdout(root, *args):
+    """stdout of `gh <args>`, or None when gh gives no answer, which leaves the PR pending."""
+    command = [GH_COMMAND, *args]
+    try:
+        finished = script_utils.run_or_raise(command, CommandError, cwd=root, check=True, timeout=20)
+    except CommandError:
+        return None
+    return finished.stdout
+
+
 def detect_pr(root, branch):
     if not branch or branch in default_branches(root):
         return PENDING_PR
-    view = task_dir_delete.run([GH_COMMAND, "pr", "view", "--json", "url", "-q", ".url"], cwd=root, timeout=20)
-    if view.returncode == 0 and view.stdout.strip().startswith("http"):
-        return view.stdout.strip()
-    listing = task_dir_delete.run(
-        [GH_COMMAND, "pr", "list", "--head", branch, "--state", "all", "--json", "url", "--limit", "1"],
-        cwd=root,
-        timeout=20,
-    )
-    if listing.returncode == 0:
-        pull_requests = json.loads(listing.stdout or "[]")
+    viewed = gh_stdout(root, "pr", "view", "--json", "url", "-q", ".url")
+    if viewed and viewed.strip().startswith("http"):
+        return viewed.strip()
+    listing = gh_stdout(root, "pr", "list", "--head", branch, "--state", "all", "--json", "url", "--limit", "1")
+    if listing is not None:
+        pull_requests = json.loads(listing or "[]")
         if pull_requests and str(pull_requests[0].get("url", "")).startswith("http"):
             return pull_requests[0]["url"]
     return PENDING_PR
@@ -274,7 +288,7 @@ def prep(raw_argument, *, closing=False):
     if slug is None:
         report.append("target: (no ticket key or feature/<slug> branch: ask the user for a name)")
     else:
-        target = root / "docs" / "decisions" / f"{slug}.md"
+        target = root / plan_file_names.DECISIONS_DIR / f"{slug}.md"
         report.append(f"target: {target}")
         if closing and target.exists() and is_own_record(root, target):
             report.append(f"OWN RECORD: {target} is this branch's own record. Run finish-close on it.")
