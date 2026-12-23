@@ -10,7 +10,7 @@ kind: "user-rule"
 components: ["agent/smell-reviewer", "skill/peer-review", "skill/refactor"]
 evidence: ["user rule"]
 watches: []
-asked: "2026-12-23: the user ruled that code proven unused is a must-fix, that the reviewer must show that nothing uses it, and that older unused code the branch did not touch never blocks; the same day the user ruled that in every repo /refactor may delete a test when the only thing it tests is proven unused code that the same change deletes"
+asked: "2026-12-23T17:57:42-06:00: the user ruled that the branch lands, including /refactor deleting a test whose only subject is proven unused code, despite the HOLD of finding 2026-12-23-one-collapse-pass-on-a-messy-module-made-its on skill/refactor, which is about the token cost of cleanup passes and unrelated (relayed by the orchestrating session). Earlier that day the user ruled that code proven unused is a must-fix, that the reviewer must show that nothing uses it, and that older unused code the branch did not touch never blocks; the same day the user ruled that in every repo /refactor may delete a test when the only thing it tests is proven unused code that the same change deletes"
 queue: "1028"
 ---
 
