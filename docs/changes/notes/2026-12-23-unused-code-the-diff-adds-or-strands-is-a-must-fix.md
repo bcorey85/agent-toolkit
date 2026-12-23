@@ -7,10 +7,10 @@ generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-23T15:27:32-06:0
 seq: 7
 origin: "user"
 kind: "user-rule"
-components: ["agent/smell-reviewer", "skill/peer-review"]
+components: ["agent/smell-reviewer", "skill/peer-review", "skill/refactor"]
 evidence: ["user rule"]
 watches: []
-asked: "2026-12-23: the user ruled that code proven unused is a must-fix, that the reviewer must show that nothing uses it, and that older unused code the branch did not touch never blocks"
+asked: "2026-12-23: the user ruled that code proven unused is a must-fix, that the reviewer must show that nothing uses it, and that older unused code the branch did not touch never blocks; the same day the user ruled that in every repo /refactor may delete a test when the only thing it tests is proven unused code that the same change deletes"
 queue: "1028"
 ---
 
@@ -21,10 +21,11 @@ queue: "1028"
 - The tag line lets smell:M3 carry `[blocker]`, and the report template has a line for it.
 - `claude/.claude/agents/smell-reviewer.md` is rebuilt from the pack.
 - `claude/.claude/skills/peer-review/comment-bar.md`: a finding its pack rule grades must-fix is kept, with its proof. Before, none of the bar's questions fitted unused code, so `/peer-review` could drop it.
+- `claude/.claude/skills/refactor/SKILL.md`: the ban on deleting tests gets one exception, for a test whose only subject is code that the reviewer proved unused and the same change deletes. A test that also covers live code stays, and the coder stops and reports it. The coder gets the section itself, not a second wording. The report names each deleted test with the code it tested.
 
 ## Evidence
 
-User ruling, 2026-12-23. Without the rule the reviewer found the planted unused code and graded it should-fix (Result).
+User rulings, 2026-12-23: the must-fix level, and the `/refactor` test exception. Without the rule the reviewer found the planted unused code and graded it should-fix (Result).
 
 ## Result
 
@@ -38,7 +39,7 @@ Rule meter SM06, scorer seal e54e6cd3, one InvenTree diff with four planted unus
 
 No review raised a control. The text before the correction also lost a correct smell:S3 finding in 3 of 3 reviews, a call the diff made redundant. The shipped text brought it back in 2 of 2.
 
-Limits: one diff and few runs. The runs measure the level, not detection. The comment bar line was not metered. The pack's older Evidence line still asks for a reference count for every dead-code claim, while smell:M3 also accepts a contract line, and smell:S3 a cited line for a redundant statement; the text ships as tested.
+Limits: one diff and few runs. The runs measure the level, not detection. The comment bar line and the `/refactor` exception were not metered. The pack's older Evidence line still asks for a reference count for every dead-code claim, while smell:M3 also accepts a contract line, and smell:S3 a cited line for a redundant statement; the text ships as tested.
 
 ## Watch
 
