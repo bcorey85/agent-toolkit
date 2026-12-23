@@ -79,7 +79,7 @@ MISSING = "missing"
 
 # (module, function, argument kind) per decision probe; the probe is named `<module>.<function>`.
 DECISION_PROBES = (
-    ("wait_loop_gate", "deny_reason", "command"),
+    ("wait_loop_gate", "wait_block_reason", "command"),
     ("wait_loop_gate", "kill_reason", "command"),
     ("wait_loop_gate", "starts_detached_job", "command"),
     ("rg_path_gate", "hanging_rg", "command"),
@@ -89,7 +89,7 @@ DECISION_PROBES = (
     ("pipe_shell_check", "pipes_into_shell", "command"),
     ("memory_cap_scope", "capped_command", "command"),
     ("memory_cap_scope", "uncapped_test_run", "command"),
-    ("memory_cap_scope", "foreground_full_suite", "command"),
+    ("memory_cap_scope", "has_full_suite_step", "command"),
     ("check_scan", "command_check_scope", "command_cwd"),
     ("check_scan", "and_step_scopes", "command_cwd"),
     ("check_scan", "runs_whole_check", "command_cwd"),

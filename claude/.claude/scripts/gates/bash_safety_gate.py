@@ -49,13 +49,13 @@ def append_log_row(path, row):
     return True
 
 
-DENIED = []
+BLOCKED = []
 
 
-def deny(reason, command):
+def print_block(reason, command):
     """Print the one deny decision this run gives, then log it; a log that fails changes nothing."""
-    if not DENIED:
-        DENIED.append(reason)
+    if not BLOCKED:
+        BLOCKED.append(reason)
         decision = {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
@@ -69,7 +69,7 @@ def deny(reason, command):
     return 0
 
 
-def write_shadow_row(event, reason):
+def record_pilot_pass(event, reason):
     """Log a moved rule's match under auto mode; False when it must block instead."""
     if (claude_home() / "security-pilot-off").exists():
         return False
@@ -102,26 +102,26 @@ def deny_entries_hold():
     return all(entry in have for entry in bash_gate_pilot.PERMISSION_DENY_ENTRIES)
 
 
-def passes_under_pilot(rule, calls, reading, event):
+def record_if_rule_passes(rule, calls, reading, event):
     if rule.rule_id not in bash_gate_pilot.MOVED_RULES:
         return False
     stands_on_deny_entries = rule.rule_id in bash_gate_pilot.COMMAND_RULES
     if stands_on_deny_entries and not (bash_gate_pilot.deny_entry_stands_in(calls, reading) and deny_entries_hold()):
         return False
-    return write_shadow_row(event, rule.message)
+    return record_pilot_pass(event, rule.message)
 
 
 def judge(event):
     command = (event.get("tool_input") or {}).get("command") or ""
     if not command:
-        return deny("Could not parse command from hook input — denying for safety", "")
+        return print_block("Could not parse command from hook input — denying for safety", "")
     reading = bash_calls.read_calls(command)
     if reading.unreadable:
-        return deny(UNREADABLE_MESSAGE.format(reason=reading.unreadable), command)
+        return print_block(UNREADABLE_MESSAGE.format(reason=reading.unreadable), command)
     for rule, calls in bash_safety_rules.matching_rules(reading):
-        if passes_under_pilot(rule, calls, reading, event):
+        if record_if_rule_passes(rule, calls, reading, event):
             continue
-        return deny(rule.message, command)
+        return print_block(rule.message, command)
     return 0
 
 
@@ -131,9 +131,9 @@ def main():
     try:
         event = json.loads(sys.stdin.read() or "{}")
     except ValueError:
-        return deny("Could not parse hook input — denying for safety", "")
+        return print_block("Could not parse hook input — denying for safety", "")
     if not isinstance(event, dict):
-        return deny("Could not parse hook input — denying for safety", "")
+        return print_block("Could not parse hook input — denying for safety", "")
     return judge(event)
 
 
@@ -141,5 +141,7 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except Exception as error:
-        deny(f"bash-safety-gate encountered an unexpected error ({type(error).__name__}) — denying for safety", "")
+        print_block(
+            f"bash-safety-gate encountered an unexpected error ({type(error).__name__}) — denying for safety", ""
+        )
         sys.exit(0)

@@ -90,7 +90,7 @@ def note_unreadable_metas(fork_transcript):
             print(f"fork-close-pass: skipped {meta_file}: {problem}", file=sys.stderr)
 
 
-def run_ticks(fork_transcript, fork_id):
+def child_coder_ticks(fork_transcript, fork_id):
     """The distinct Ticks of the coders whose meta file names the fork as parent, in the order read."""
     note_unreadable_metas(fork_transcript)
     ticks = {}
@@ -166,7 +166,7 @@ def fork_ticks(review):
 def reason_for_run(fork_transcript, fork_id, review, cwd=None):
     """The reason text for the run, None when it holds none. `review` is lib/fork_review's read of the code-fork's own
     calls: its tick calls, and whether they include a Skill call of /close-branch."""
-    ticks = dict.fromkeys(fork_ticks(review) + run_ticks(fork_transcript, fork_id))
+    ticks = dict.fromkeys(fork_ticks(review) + child_coder_ticks(fork_transcript, fork_id))
     ticked = ticked_close_passes(list(ticks), cwd=cwd)
     if not ticked:
         return None

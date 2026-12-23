@@ -20,8 +20,8 @@ subshell, or a runner word only among arguments) is blocked with the capped form
 the foreground of a main session (no agent_id, run_in_background not true) is blocked with the way to background it,
 never rewritten. A plain runner step that the inline check matches is blocked, even when the auto-mode pilot lets it
 pass. Any other error there passes the call. The answers come in this order: the inline block, the scoped-run block
-(a full suite while the uncommitted change is one toolkit script and its test: scoped_run_deny_text(), any call),
-the foreground full-suite block (background_deny_text()), the cap rewrite, then the cap block (DENY_TEXT). So an
+(a full suite while the uncommitted change is one toolkit script and its test: scoped_run_block_text(), any call),
+the foreground full-suite block (background_block_text()), the cap rewrite, then the cap block (BLOCK_TEXT). So an
 uncapped foreground full suite in a chain gets the background text, unless the scoped-run block answers first.
 
 The same hook also rewrites unquoted `grep`/`egrep`/`fgrep` `--include`, `--exclude`, and `--exclude-dir` glob flags
@@ -67,7 +67,7 @@ TEXT = (
 )
 
 
-def deny_text(payload):
+def block_text(payload):
     """TEXT with the route naming the session's scratchpad folder when it exists, else the general words."""
     scratchpad = hook_input.existing_session_scratchpad(payload.get("transcript_path"), payload.get("session_id"))
     return TEXT.format(place=scratchpad or GENERAL_PLACE)
@@ -172,7 +172,7 @@ PILOT_OFF_SWITCH = os.path.expanduser("~/.claude/security-pilot-off")
 SHADOW_LOG = os.path.expanduser("~/.claude/security-hook-shadow-log.jsonl")
 
 
-def pilot_passes(payload, command):
+def record_inline_pilot_pass(payload, command):
     """Pilot: under auto mode the safety gate records an inline run and lets it go on to the classifier, so this
     hook does the same. A run that cannot be recorded is blocked as before."""
     if payload.get("permission_mode") != "auto" or os.path.exists(PILOT_OFF_SWITCH):
@@ -278,7 +278,7 @@ def background_tasks_disabled():
     return os.environ.get("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "").strip().lower() not in DISABLED_ENV_FALSE
 
 
-def runs_in_foreground(payload):
+def is_main_foreground_call(payload):
     """True for a main session's Bash call without run_in_background. A subagent (agent_id set) waits on its own
     tests, and a session with CLAUDE_CODE_DISABLE_BACKGROUND_TASKS set has no run_in_background parameter, so neither
     gets the foreground full-suite block."""
@@ -287,7 +287,7 @@ def runs_in_foreground(payload):
     return not tool_call_flags.runs_in_background(payload.get("tool_input") or {})
 
 
-def scoped_run_deny_text(payload, command, cap_available):
+def scoped_run_block_text(payload, command, cap_available):
     """The scoped-run block text when a full-suite step runs in a toolkit checkout whose uncommitted change is one
     script and its test (lib/one_script_change.py), else None. No absolute `cwd` in the payload gives None. Fails open
     on purpose: an error here is reported on stderr and the call goes on to the later answers."""
@@ -300,7 +300,7 @@ def scoped_run_deny_text(payload, command, cap_available):
             return None
         import one_script_change  # pylint: disable=import-outside-toplevel
 
-        return one_script_change.one_script_deny_text(places, cap_available)
+        return one_script_change.one_script_block_text(places, cap_available)
     except Exception as error:
         sys.stderr.write(f"[inline-interpreter-hint] scoped-run check failed, call passed on: {error}\n")
         return None
@@ -318,18 +318,18 @@ def main():
             sys.exit(0)
         is_blocked = blocked(command)
         cap_available = memory_cap_scope.cap_available()
-        scoped_text = scoped_run_deny_text(payload, command, cap_available)
+        scoped_text = scoped_run_block_text(payload, command, cap_available)
         rewritten_grep = quote_grep_globs(command)
-        if is_blocked and not pilot_passes(payload, command):
-            hook_input.emit_decision("deny", deny_text(payload))
+        if is_blocked and not record_inline_pilot_pass(payload, command):
+            hook_input.emit_decision("deny", block_text(payload))
         elif scoped_text is not None:
             hook_input.emit_decision("deny", scoped_text)
-        elif runs_in_foreground(payload) and memory_cap_scope.foreground_full_suite(command):
-            hook_input.emit_decision("deny", memory_cap_scope.background_deny_text())
+        elif is_main_foreground_call(payload) and memory_cap_scope.has_full_suite_step(command):
+            hook_input.emit_decision("deny", memory_cap_scope.background_block_text())
         elif cap_available and not is_blocked and (capped := memory_cap_scope.capped_command(command)) is not None:
             emit_capped_rewrite(payload["tool_input"], capped)
         elif cap_available and memory_cap_scope.uncapped_test_run(command):
-            hook_input.emit_decision("deny", memory_cap_scope.DENY_TEXT)
+            hook_input.emit_decision("deny", memory_cap_scope.BLOCK_TEXT)
         elif rewritten_grep is not None:
             emit_grep_glob_rewrite(payload["tool_input"], rewritten_grep)
     except Exception as error:

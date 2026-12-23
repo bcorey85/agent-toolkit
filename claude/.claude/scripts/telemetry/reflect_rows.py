@@ -152,7 +152,7 @@ def send_reflect_row(directory, kind, fields, desc_argument=None):
     arguments.extend(f"{key}={value}" for key, value in fields.items())
     if desc_argument:
         arguments.append(desc_argument)
-    return review_row_logger.finding_failure_stderr(arguments, directory)
+    return review_row_logger.run_finding_logger(arguments, directory)
 
 
 # ---- log

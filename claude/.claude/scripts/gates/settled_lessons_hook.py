@@ -65,7 +65,7 @@ def settled_section(page_text):
     return "\n".join(lines[index] for index in body_indexes).strip()
 
 
-def already_shown(session, component):
+def check_and_mark_shown(session, component):
     """Record the component for the session; True when it was recorded before."""
     state_dir = os.path.join(os.environ["HOME"], ".claude", "state", "settled-lessons", session)
     os.makedirs(state_dir, exist_ok=True)
@@ -100,7 +100,7 @@ def main():
         return 0
 
     session = payload.get("session_id") or "unknown"
-    if already_shown(str(session), component):
+    if check_and_mark_shown(str(session), component):
         return 0
 
     context = HEADER.format(component=component) + "\n" + section

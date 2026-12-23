@@ -206,7 +206,7 @@ def stop_on_unfinished_merge(lane):
     raise LandError(f"{lane} has a merge in progress; commit the resolved merge, then rerun land_lane")
 
 
-def receipt_covers_tree(lane, remote_base):
+def suite_receipt_covers_tree(lane, remote_base):
     """True when suite_receipt.check says the lane HEAD needs no suite run; an unreadable receipt is a stop."""
     try:
         code, _message = suite_receipt.check(lane, "HEAD", git_calls.remote_base_ref(remote_base))
@@ -248,18 +248,18 @@ def run_suite(lane, suite_command=None):
     )
 
 
-def tests_pass(lane, remote, remote_base, vouched, test_source=GITHUB_RUN, suite_command=None):
+def require_passing_tests(lane, remote, remote_base, vouched, test_source=GITHUB_RUN, suite_command=None):
     """The one test result for a lane commit, for land_lane and the merge gate alike: the summary phrase, or a
     LandError. `test_source` picks a green GitHub run on the exact commit (GITHUB_RUN) or the local suite
     (LOCAL_SUITE), which runs unless a green suite receipt covers the tree."""
     if test_source == LOCAL_SUITE:
-        if receipt_covers_tree(lane, remote_base):
+        if suite_receipt_covers_tree(lane, remote_base):
             return "suite skipped on receipt"
         run_suite(lane, suite_command)
         return "suite ran"
     base = remote_base.removeprefix(f"{remote}/")
     try:
-        return github_run.require_green_run(lane, remote, vouched.branch, vouched.head, base)
+        return github_run.push_and_require_green_run(lane, remote, vouched.branch, vouched.head, base)
     except github_run.GithubRunError as error:
         raise GithubRunStopError(str(error), to_user=error.to_user) from error
 
@@ -383,7 +383,7 @@ def land_once(
         raise
     if is_pr and test_source == LOCAL_SUITE and not target.hotfix:
         raise LandError(f"{target.url} needs exact-commit GitHub CI; local tests are only for claimed hotfixes")
-    test_phrase = tests_pass(lane, remote, remote_base, vouched, test_source, suite_command=suite_command)
+    test_phrase = require_passing_tests(lane, remote, remote_base, vouched, test_source, suite_command=suite_command)
     outcome = f"{merge_phrase}, {test_phrase}"
     guard = push_guard() if push_guard is not None else contextlib.nullcontext()
     with guard:
@@ -733,7 +733,7 @@ def print_land(text):
         print(f"land_lane: {line}")
 
 
-def direct_check_pass(lane, remote_base, _vouched, _repo):
+def print_direct_rule_text_findings(lane, remote_base, _vouched, _repo):
     """Print rule-text findings on a direct run without stopping the user-approved landing."""
     base_ref = git_calls.remote_base_ref(remote_base)
     paths = script_utils.diff_paths(lane, f"{base_ref}..HEAD")
@@ -775,7 +775,7 @@ def main(argv):
             main_checkout,
             args.remote,
             args.base,
-            check_pass=direct_check_pass,
+            check_pass=print_direct_rule_text_findings,
             test_source=test_source_for(args.local_tests),
             suite_command=args.suite,
         )

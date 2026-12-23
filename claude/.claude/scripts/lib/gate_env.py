@@ -1,7 +1,7 @@
 """The environment variables a repo's gate commands need: the plans' `NAME=value` words, the ones a personal
 per-repo file lists, and the leading `NAME=value` words of the declared quality check's `&&` steps (lowest
 precedence). `repo_check_env` owns the environment a repo's check commands run in: those variables, then
-`check_env` (the pyenv pin and pnpm PATH).
+`toolchain_env` (the pyenv pin and pnpm PATH).
 The linters of lib/format_files.py run in the caller's own environment.
 
 The personal file is `~/.claude/gate-env.json` (the file `CLAUDE_GATE_ENV_FILE` names instead, when set), shaped
@@ -222,7 +222,7 @@ def _apply_pnpm_path(repo, environment):
     environment["PATH"] = os.pathsep.join([current_path, str(found)]) if current_path else str(found)
 
 
-def check_env(repo, env=None):
+def toolchain_env(repo, env=None):
     """The pyenv and pnpm step of `repo_check_env`, also called alone by gate_commands.project_python_runner: `env`
     (default `os.environ`) as a new dict. The repo's Python pin is the
     nearest `.python-version` from `repo` up to the top of its work tree, else the main checkout's. When only the
@@ -238,32 +238,33 @@ def check_env(repo, env=None):
 
 def repo_check_env(repo, plan_rel=None, overrides=None, env=None):
     """The environment every test or check command of `repo` runs in: `env` (default `os.environ`), the repo's gate-env
-    assignments (`repo_gate_env`: the plans', the personal file's, and the declared quality check's at lowest
-    precedence) over it, the name-to-value dict `overrides` over those, then `check_env`. Raises ValueError when the
+    assignments (`repo_gate_assignments`: the plans', the personal file's, and the declared quality check's at lowest
+    precedence) over it, the name-to-value dict `overrides` over those, then `toolchain_env`. Raises ValueError when the
     personal file is malformed."""
-    assignments = repo_gate_env(repo, plan_rel)
+    assignments = repo_gate_assignments(repo, plan_rel)
     environment = dict(os.environ if env is None else env)
     # It changes what `rg` matches, and a hook and a Bash call do not both have it.
     environment.pop("RIPGREP_CONFIG_PATH", None)
     environment.update(script_utils.environment_from_assignments(assignments))
     environment.update(overrides or {})
-    return check_env(repo, environment)
+    return toolchain_env(repo, environment)
 
 
-def repo_gate_env(repo_root, plan_rel=None):
+def repo_gate_assignments(repo_root, plan_rel=None):
     """The environment variables the repo's gate commands need: the plans' assignments (`plan_format.plan_gate_env`)
-    on top of the ones the personal file lists for the repo (`personal_gate_env`), on top of the leading assignments of
-    the declared quality check's steps (`declared_check_env`). A plan's assignment wins over the personal file's, and
-    the personal file's over the declared check's, for the same name. Raises ValueError when the personal file is
+    on top of the ones the personal file lists for the repo (`personal_gate_assignments`), on top of the leading
+    assignments of the declared quality check's steps (`declared_check_assignments`). A plan's assignment wins over the
+    personal file's, and the personal file's over the declared check's, for the same name.
+    Raises ValueError when the personal file is
     malformed."""
     root = pathlib.Path(repo_root)
-    declared = declared_check_env(root)
-    personal = personal_gate_env(root)
+    declared = declared_check_assignments(root)
+    personal = personal_gate_assignments(root)
     planned = plan_format.plan_gate_env(root, plan_rel)
     return script_utils.last_per_name(declared + personal + planned)
 
 
-def declared_check_env(repo):
+def declared_check_assignments(repo):
     """The literal `NAME=value` words that the `&&` steps of the repo's declared quality check start with, the first
     step to set a name deciding it. [] when the repo declares no quality check."""
     import bash_ast
@@ -292,7 +293,7 @@ def personal_gate_env_file():
     return pathlib.Path(os.environ.get(PERSONAL_GATE_ENV_VAR) or PERSONAL_GATE_ENV_FILE).expanduser()
 
 
-def personal_gate_env(root):
+def personal_gate_assignments(root):
     """The literal `NAME=value` words that the personal file (`personal_gate_env_file`) lists under this repo's name.
     A missing file gives []. Raises ValueError naming the file and the entry for text that is not JSON, a shape other
     than {"<repo>": ["NAME=value", ...]}, or a word that is not a literal NAME=value (no quoting the loop cannot read

@@ -77,7 +77,7 @@ STATED_IN_ITEM = re.compile(
 )
 
 
-class Criterion(NamedTuple):
+class VerificationItem(NamedTuple):
     label: str
     line: str
     command: str | None
@@ -192,10 +192,10 @@ def phase_code_lines(lines, section):
     return [line for index, line in enumerate(section_lines) if index in fenced and not FENCE_LINE.match(line)]
 
 
-def criteria_in_plan(lines, repo_dir, plan_name="plan"):
-    """A Criterion for each Automated Verification item, in plan order; label is `<phase>.<n>` with n counting from 1
-    across the whole plan. Every closing-phase item is returned, carrying its skill; it is not run, because that skill
-    checks it from the session's evidence. An item in any other phase is returned only when `runs_no_command` is
+def verification_items_in_plan(lines, repo_dir, plan_name="plan"):
+    """A VerificationItem for each Automated Verification item, in plan order; label is `<phase>.<n>` with n counting
+    from 1 across the whole plan. Every closing-phase item is returned, carrying its skill; it is not run, because that
+    skill checks it from the session's evidence. An item in any other phase is returned only when `runs_no_command` is
     false, and its command is None only when the item names no command that can be parsed. A misworded verification
     heading raises PlanFormatError."""
     spans, _ = plan_format.phase_spans(lines)
@@ -212,7 +212,7 @@ def criteria_in_plan(lines, repo_dir, plan_name="plan"):
             if not skill and plan_format.runs_no_command(line):
                 continue
             command = plan_verification.verification_command(line, repo_dir)
-            criteria.append(Criterion(label, line, command, code_lines, skill))
+            criteria.append(VerificationItem(label, line, command, code_lines, skill))
     return criteria
 
 
@@ -266,7 +266,7 @@ def dry_run(plan_path, repo_dir, skipped, timeout, *, scoped_only=False):
     plan_rel = os.path.relpath(plan_path, repo_dir)
     check_environment = gate_env.repo_check_env(repo_dir, plan_rel)
     try:
-        criteria = criteria_in_plan(lines, repo_dir, str(plan_path))
+        criteria = verification_items_in_plan(lines, repo_dir, str(plan_path))
     except plan_format.PlanFormatError as error:
         print(error)
         return 1

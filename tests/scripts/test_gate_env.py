@@ -36,32 +36,32 @@ class RepoGateEnvTest(unittest.TestCase):
         self.init_repo_with_origin("git@x:org/app.git")
         self.gate_env_file.write_text(json.dumps({"app": ["PLUGINS=1"], "other": ["NOPE=1"]}))
 
-        self.assertEqual(["PLUGINS=1"], gate_env.repo_gate_env(self.root))
+        self.assertEqual(["PLUGINS=1"], gate_env.repo_gate_assignments(self.root))
 
     def test_a_plan_assignment_wins_over_the_personal_file_for_the_same_name(self):
         self.init_repo_with_origin("git@x:org/app.git")
         self.gate_env_file.write_text(json.dumps({"app": ["PLUGINS=1", "KEEP=1"]}))
         own_plan = self.write_plan("one", "PLUGINS=0 cargo test")
 
-        self.assertEqual(["KEEP=1", "PLUGINS=0"], sorted(gate_env.repo_gate_env(self.root, own_plan)))
+        self.assertEqual(["KEEP=1", "PLUGINS=0"], sorted(gate_env.repo_gate_assignments(self.root, own_plan)))
 
     def test_an_agreed_plan_assignment_wins_over_the_personal_file_when_the_run_has_no_plan(self):
         self.init_repo_with_origin("git@x:org/app.git")
         self.gate_env_file.write_text(json.dumps({"app": ["PLUGINS=1", "KEEP=1"]}))
         self.write_plan("one", "PLUGINS=0 cargo test")
 
-        self.assertEqual(["KEEP=1", "PLUGINS=0"], sorted(gate_env.repo_gate_env(self.root, None)))
+        self.assertEqual(["KEEP=1", "PLUGINS=0"], sorted(gate_env.repo_gate_assignments(self.root, None)))
 
     def test_a_repo_with_no_origin_is_named_by_its_folder(self):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         self.gate_env_file.write_text(json.dumps({self.root.name: ["PLUGINS=1"]}))
 
-        self.assertEqual(["PLUGINS=1"], gate_env.repo_gate_env(self.root))
+        self.assertEqual(["PLUGINS=1"], gate_env.repo_gate_assignments(self.root))
 
     def test_a_folder_that_is_not_a_git_repo_is_named_by_its_folder(self):
         self.gate_env_file.write_text(json.dumps({self.root.name: ["PLUGINS=1"]}))
 
-        self.assertEqual(["PLUGINS=1"], gate_env.repo_gate_env(self.root))
+        self.assertEqual(["PLUGINS=1"], gate_env.repo_gate_assignments(self.root))
 
     def test_a_linked_worktree_with_no_origin_is_named_by_the_main_checkout_folder(self):
         main_checkout = self.root / "main-checkout"
@@ -87,12 +87,12 @@ class RepoGateEnvTest(unittest.TestCase):
         subprocess.run(["git", "-C", str(main_checkout), "worktree", "add", "-q", str(linked)], check=True)
         self.gate_env_file.write_text(json.dumps({"main-checkout": ["PLUGINS=1"], "linked": ["NOPE=1"]}))
 
-        self.assertEqual(["PLUGINS=1"], gate_env.repo_gate_env(linked))
+        self.assertEqual(["PLUGINS=1"], gate_env.repo_gate_assignments(linked))
 
     def test_a_missing_personal_file_adds_nothing(self):
         self.init_repo_with_origin("git@x:org/app.git")
 
-        self.assertEqual([], gate_env.repo_gate_env(self.root))
+        self.assertEqual([], gate_env.repo_gate_assignments(self.root))
 
     def test_the_personal_file_path_is_the_one_the_variable_names_else_the_home_file(self):
         self.assertEqual(self.gate_env_file, gate_env.personal_gate_env_file())
@@ -118,7 +118,7 @@ class RepoGateEnvTest(unittest.TestCase):
                 self.gate_env_file.write_text(text)
 
                 with self.assertRaises(ValueError) as caught:
-                    gate_env.repo_gate_env(self.root)
+                    gate_env.repo_gate_assignments(self.root)
 
                 self.assertIn(str(self.gate_env_file), str(caught.exception))
                 if label not in ("not json", "not a mapping"):
@@ -133,39 +133,39 @@ class RepoGateEnvTest(unittest.TestCase):
         return f"docs/plans/{folder}/spec.md"
 
     def test_a_repo_with_no_plans_has_no_gate_env(self):
-        self.assertEqual([], gate_env.repo_gate_env(self.root))
+        self.assertEqual([], gate_env.repo_gate_assignments(self.root))
 
     def test_plans_that_agree_on_a_value_give_it(self):
         self.write_plan("one", "A=1 cargo test")
         self.write_plan("two", "A=1 B=2 cargo test")
 
-        self.assertEqual(["A=1", "B=2"], sorted(gate_env.repo_gate_env(self.root)))
+        self.assertEqual(["A=1", "B=2"], sorted(gate_env.repo_gate_assignments(self.root)))
 
     def test_plans_that_disagree_on_a_value_leave_the_name_out(self):
         self.write_plan("one", "A=1 cargo test")
         self.write_plan("two", "A=2 cargo test")
         self.write_plan("three", "B=3 cargo test")
 
-        self.assertEqual(["B=3"], gate_env.repo_gate_env(self.root))
+        self.assertEqual(["B=3"], gate_env.repo_gate_assignments(self.root))
 
     def test_the_plan_of_the_run_decides_its_own_value_over_the_others(self):
         self.write_plan("one", "A=1 cargo test")
         own_plan = self.write_plan("two", "A=2 cargo test")
         self.write_plan("three", "A=3 cargo test")
 
-        self.assertEqual(["A=2"], gate_env.repo_gate_env(self.root, own_plan))
+        self.assertEqual(["A=2"], gate_env.repo_gate_assignments(self.root, own_plan))
 
     def test_the_plan_of_the_run_takes_no_name_that_only_other_plans_set(self):
         self.write_plan("one", "B=9 cargo test")
         own_plan = self.write_plan("two", "A=2 cargo test")
 
-        self.assertEqual(["A=2"], gate_env.repo_gate_env(self.root, own_plan))
+        self.assertEqual(["A=2"], gate_env.repo_gate_assignments(self.root, own_plan))
 
     def test_a_plan_with_no_names_gives_none_even_when_other_plans_agree(self):
         self.write_plan("one", "B=9 cargo test")
         own_plan = self.write_plan("two", "cargo test")
 
-        self.assertEqual([], gate_env.repo_gate_env(self.root, own_plan))
+        self.assertEqual([], gate_env.repo_gate_assignments(self.root, own_plan))
 
     def test_shell_junk_in_other_plans_adds_no_names_and_literal_settings_stay(self):
         self.write_plan("one", "n=$(ledger count) && test 1 = 1")
@@ -175,7 +175,7 @@ class RepoGateEnvTest(unittest.TestCase):
         self.write_plan("five", "S=...; cargo test")
         self.write_plan("six", "CARGO_BUILD_JOBS=4 cargo test")
 
-        self.assertEqual(["CARGO_BUILD_JOBS=4"], gate_env.repo_gate_env(self.root))
+        self.assertEqual(["CARGO_BUILD_JOBS=4"], gate_env.repo_gate_assignments(self.root))
 
     def test_an_old_plan_with_a_misworded_verification_heading_does_not_stop_the_read(self):
         old_dir = self.root / "docs/plans/old"
@@ -184,12 +184,12 @@ class RepoGateEnvTest(unittest.TestCase):
         (old_dir / "spec.md").write_text(old_plan)
         self.write_plan("current", "B=2 cargo test")
 
-        self.assertEqual(["B=2"], gate_env.repo_gate_env(self.root))
+        self.assertEqual(["B=2"], gate_env.repo_gate_assignments(self.root))
 
     def test_a_plan_path_that_does_not_exist_is_read_as_a_plan_with_no_names(self):
         self.write_plan("one", "B=9 cargo test")
 
-        self.assertEqual(["B=9"], gate_env.repo_gate_env(self.root, "docs/plans/gone/spec.md"))
+        self.assertEqual(["B=9"], gate_env.repo_gate_assignments(self.root, "docs/plans/gone/spec.md"))
 
 
 class CheckEnvTest(unittest.TestCase):
@@ -225,7 +225,7 @@ class CheckEnvTest(unittest.TestCase):
     def test_a_worktree_with_the_pin_only_in_the_main_checkout_gets_its_version_and_the_shims_first(self):
         (self.main_checkout / ".python-version").write_text("\n3.12.4\n3.11.9\n")
 
-        result = gate_env.check_env(self.linked, self.base_env)
+        result = gate_env.toolchain_env(self.linked, self.base_env)
 
         self.assertEqual("3.12.4", result["PYENV_VERSION"])
         self.assertEqual(f"{self.shims}{os.pathsep}/usr/bin", result["PATH"])
@@ -234,7 +234,7 @@ class CheckEnvTest(unittest.TestCase):
         (self.main_checkout / ".python-version").write_text("3.12.4\n")
         caller_env = dict(self.base_env, PYENV_VERSION="3.9.0")
 
-        result = gate_env.check_env(self.linked, caller_env)
+        result = gate_env.toolchain_env(self.linked, caller_env)
 
         self.assertEqual("3.9.0", result["PYENV_VERSION"])
 
@@ -242,7 +242,7 @@ class CheckEnvTest(unittest.TestCase):
         (self.main_checkout / ".python-version").write_text("3.12.4\n")
         (self.linked / ".python-version").write_text("3.10.1\n")
 
-        result = gate_env.check_env(self.linked, self.base_env)
+        result = gate_env.toolchain_env(self.linked, self.base_env)
 
         self.assertNotIn("PYENV_VERSION", result)
         self.assertTrue(result["PATH"].startswith(str(self.shims)), result["PATH"])
@@ -253,7 +253,7 @@ class CheckEnvTest(unittest.TestCase):
         subfolder = self.linked / "pkg"
         subfolder.mkdir()
 
-        result = gate_env.check_env(subfolder, self.base_env)
+        result = gate_env.toolchain_env(subfolder, self.base_env)
 
         self.assertNotIn("PYENV_VERSION", result)
         self.assertTrue(result["PATH"].startswith(str(self.shims)), result["PATH"])
@@ -264,7 +264,7 @@ class CheckEnvTest(unittest.TestCase):
         subfolder.mkdir()
         (subfolder / ".python-version").write_text("3.10.1\n")
 
-        result = gate_env.check_env(subfolder, self.base_env)
+        result = gate_env.toolchain_env(subfolder, self.base_env)
 
         self.assertNotIn("PYENV_VERSION", result)
         self.assertTrue(result["PATH"].startswith(str(self.shims)), result["PATH"])
@@ -272,13 +272,13 @@ class CheckEnvTest(unittest.TestCase):
     def test_an_empty_main_checkout_pin_sets_no_version_and_still_adds_the_shims(self):
         (self.main_checkout / ".python-version").write_text("\n\n")
 
-        result = gate_env.check_env(self.linked, self.base_env)
+        result = gate_env.toolchain_env(self.linked, self.base_env)
 
         self.assertNotIn("PYENV_VERSION", result)
         self.assertEqual(f"{self.shims}{os.pathsep}/usr/bin", result["PATH"])
 
     def test_no_pin_anywhere_leaves_the_env_as_it_is(self):
-        self.assertEqual(self.base_env, gate_env.check_env(self.linked, self.base_env))
+        self.assertEqual(self.base_env, gate_env.toolchain_env(self.linked, self.base_env))
 
     def test_a_worktree_of_a_bare_repo_takes_no_pin_from_the_git_dir(self):
         bare = self.root / "bare.git"
@@ -293,7 +293,7 @@ class CheckEnvTest(unittest.TestCase):
         (self.main_checkout / ".python-version").write_text("3.12.4\n")
         self.shims.rmdir()
 
-        result = gate_env.check_env(self.linked, self.base_env)
+        result = gate_env.toolchain_env(self.linked, self.base_env)
 
         self.assertEqual("/usr/bin", result["PATH"])
 
@@ -301,13 +301,13 @@ class CheckEnvTest(unittest.TestCase):
         plain = self.root / "plain"
         plain.mkdir()
 
-        self.assertEqual(self.base_env, gate_env.check_env(plain, self.base_env))
+        self.assertEqual(self.base_env, gate_env.toolchain_env(plain, self.base_env))
 
     def test_the_given_env_is_not_changed(self):
         (self.main_checkout / ".python-version").write_text("3.12.4\n")
         given = dict(self.base_env)
 
-        gate_env.check_env(self.linked, given)
+        gate_env.toolchain_env(self.linked, given)
 
         self.assertEqual(self.base_env, given)
 
@@ -324,7 +324,7 @@ class CheckEnvTest(unittest.TestCase):
         pnpm_bin.chmod(0o755)
         caller_env = dict(self.base_env, HOME=str(fake_home))
 
-        result = gate_env.check_env(self.linked, caller_env)
+        result = gate_env.toolchain_env(self.linked, caller_env)
 
         self.assertEqual(f"{self.shims}{os.pathsep}/usr/bin{os.pathsep}{pnpm_dir}", result["PATH"])
 

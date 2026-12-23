@@ -206,7 +206,7 @@ def other_live_sessions_in(folder, own_session_id):
     ]
 
 
-def _record_wrote_inside(record, folder_path):
+def _record_edited_inside(record, folder_path):
     for block in script_utils.record_blocks(record, "tool_use"):
         if block.get("name") not in FILE_WRITE_TOOLS:
             continue
@@ -217,14 +217,14 @@ def _record_wrote_inside(record, folder_path):
     return False
 
 
-def wrote_inside(session_id, folder):
+def edited_inside(session_id, folder):
     """True when the session or one of its subagents made an Edit, Write, MultiEdit or NotebookEdit call on a file
     inside `folder`. False for a session with no transcript or with no such call."""
     folder_path = pathlib.Path(folder).resolve()
     for transcript in session_and_subagent_transcripts(session_id):
         with transcript_lines.mapped_file(transcript) as mapped:
             for found in transcript_lines.records_forward(mapped, b'"tool_use"'):
-                if _record_wrote_inside(found.record, folder_path):
+                if _record_edited_inside(found.record, folder_path):
                     return True
     return False
 
@@ -234,7 +234,7 @@ def checkout_holder_refusal(repo, own_session_id, caller):
     if not own_session_id:
         return None
     in_checkout = other_live_sessions_in(repo, own_session_id)
-    others = [row for row in in_checkout if wrote_inside(row.get("sessionId"), repo)]
+    others = [row for row in in_checkout if edited_inside(row.get("sessionId"), repo)]
     if not others:
         return None
     holders = ", ".join(dict.fromkeys(holder_label(row) for row in others))

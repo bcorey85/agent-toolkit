@@ -347,7 +347,9 @@ class HookTest(unittest.TestCase):
         )
 
     def test_denies_with_the_capped_form_where_a_scope_runs(self):
-        decision, _ = self.assert_denied(hook_input("echo a && time pytest -x", True), TAG + memory_cap_scope.DENY_TEXT)
+        decision, _ = self.assert_denied(
+            hook_input("echo a && time pytest -x", True), TAG + memory_cap_scope.BLOCK_TEXT
+        )
         reason = decision["permissionDecisionReason"]
         for needle in ("systemd-run --user --scope", "MemorySwapMax=0", memory_cap_scope.CAPPED_PREFIX, "shared slice"):
             self.assertIn(needle, reason)
@@ -358,22 +360,22 @@ class HookTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             os.makedirs(os.path.join(home, ".claude"))
             payload = hook_input(command, True, permission_mode="auto")
-            self.assert_denied(payload, TAG + memory_cap_scope.DENY_TEXT, env={**os.environ, "HOME": home})
+            self.assert_denied(payload, TAG + memory_cap_scope.BLOCK_TEXT, env={**os.environ, "HOME": home})
 
     def test_a_command_that_is_not_one_plain_step_is_still_denied(self):
         for name, command in NOT_REWRITABLE.items():
             with self.subTest(name):
-                self.assert_denied(hook_input(command, True), TAG + memory_cap_scope.DENY_TEXT)
+                self.assert_denied(hook_input(command, True), TAG + memory_cap_scope.BLOCK_TEXT)
 
     def test_an_inline_interpreter_run_is_denied_with_the_inline_interpreter_text(self):
         payload = hook_input(INLINE_INTERPRETER_WITH_RUNNER_WORD, True)
-        _decision, result = self.assert_denied(payload, TAG + inline_interpreter_hint.deny_text(payload))
+        _decision, result = self.assert_denied(payload, TAG + inline_interpreter_hint.block_text(payload))
         self.assertNotIn("updatedInput", result.stdout)
-        self.assertNotIn(memory_cap_scope.DENY_TEXT, result.stdout)
+        self.assertNotIn(memory_cap_scope.BLOCK_TEXT, result.stdout)
 
     def test_a_foreground_full_suite_is_denied_with_the_background_text(self):
         with unittest.mock.patch.object(memory_cap_scope, "cap_available", return_value=True):
-            expected = memory_cap_scope.background_deny_text()
+            expected = memory_cap_scope.background_block_text()
         self.assert_denied(hook_input("python3 -m unittest discover"), TAG + expected)
 
     def test_passed_without_output(self):
@@ -404,9 +406,9 @@ class HookTest(unittest.TestCase):
 
     def test_text_names_the_cap_only_where_a_scope_runs(self):
         with unittest.mock.patch.object(memory_cap_scope, "cap_available", return_value=True):
-            capped = memory_cap_scope.background_deny_text()
+            capped = memory_cap_scope.background_block_text()
         with unittest.mock.patch.object(memory_cap_scope, "cap_available", return_value=False):
-            uncapped = memory_cap_scope.background_deny_text()
+            uncapped = memory_cap_scope.background_block_text()
         self.assertIn(memory_cap_scope.CAPPED_PREFIX, capped)
         self.assertIn("run_in_background", capped)
         self.assertIn("run_in_background", uncapped)
@@ -486,12 +488,12 @@ def example_commands_in(text):
 class DenyTextExamplesTest(unittest.TestCase):
     def test_every_example_command_is_in_the_text_and_clean(self):
         for command in memory_cap_scope.EXAMPLE_COMMANDS:
-            self.assertIn(f"`{command}`", memory_cap_scope.DENY_TEXT)
+            self.assertIn(f"`{command}`", memory_cap_scope.BLOCK_TEXT)
             for token in ("|", ";", "&&"):
                 self.assertNotIn(token, command)
-        self.assertEqual(example_commands_in(memory_cap_scope.DENY_TEXT), list(memory_cap_scope.EXAMPLE_COMMANDS))
-        self.assertIn("run_in_background set to true", memory_cap_scope.DENY_TEXT)
-        self.assertIn(memory_cap_scope.EXIT_CODE_CLAUSE, memory_cap_scope.DENY_TEXT)
+        self.assertEqual(example_commands_in(memory_cap_scope.BLOCK_TEXT), list(memory_cap_scope.EXAMPLE_COMMANDS))
+        self.assertIn("run_in_background set to true", memory_cap_scope.BLOCK_TEXT)
+        self.assertIn(memory_cap_scope.EXIT_CODE_CLAUSE, memory_cap_scope.BLOCK_TEXT)
         clause = memory_cap_scope.EXIT_CODE_CLAUSE
         for needle in (
             f"> {memory_cap_scope.CHECK_LOG} 2>&1",
@@ -504,7 +506,7 @@ class DenyTextExamplesTest(unittest.TestCase):
         for available in (True, False):
             with self.subTest(cap_available=available):
                 with unittest.mock.patch.object(memory_cap_scope, "cap_available", return_value=available):
-                    text = memory_cap_scope.background_deny_text()
+                    text = memory_cap_scope.background_block_text()
                 self.assertIn(memory_cap_scope.EXIT_CODE_CLAUSE, text)
                 self.assertEqual("systemd-run" in text, available)
 
@@ -528,7 +530,7 @@ class DenyTextExamplesTest(unittest.TestCase):
             piped = run_sh(OLD_PIPED_EXAMPLE)
             self.assertEqual(piped.returncode, 0, f"the old piped form must hide the failure: {piped.stderr}")
             log_file = pathlib.Path(folder, "check.log")
-            commands = example_commands_in(memory_cap_scope.DENY_TEXT)
+            commands = example_commands_in(memory_cap_scope.BLOCK_TEXT)
             self.assertEqual(len(commands), len(memory_cap_scope.EXAMPLE_COMMANDS))
             for command in commands:
                 with self.subTest(command):
@@ -694,7 +696,7 @@ class FullSuitePlacesTest(unittest.TestCase):
             with self.subTest(name):
                 places = memory_cap_scope.full_suite_places(FULL_SUITES[name], START_DIR)
                 self.assertEqual(places, [expected], FULL_SUITES[name])
-                self.assertTrue(memory_cap_scope.foreground_full_suite(FULL_SUITES[name]))
+                self.assertTrue(memory_cap_scope.has_full_suite_step(FULL_SUITES[name]))
 
     def test_known_suite_places(self):
         run_sh = [f"{START_DIR}/tests/run.sh"]

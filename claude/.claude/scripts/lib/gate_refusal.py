@@ -22,7 +22,7 @@ def hook_name():
     return script_stem.replace("_", "-")
 
 
-def refusal_reason(reason):
+def tagged_block_reason(reason):
     """A block reason that opens with the gate's `[name]` tag, so a block names the gate that made it."""
     if GATE_TAG.match(reason):
         return reason
@@ -32,7 +32,7 @@ def refusal_reason(reason):
 def decision_line(decision, reason):
     """The one-line PreToolUse permission decision JSON, as `jq -nc` prints it. A block reason opens with its tag."""
     if decision == "deny":
-        reason = refusal_reason(reason)
+        reason = tagged_block_reason(reason)
     encoded = json.dumps(
         {
             "hookSpecificOutput": {

@@ -101,7 +101,7 @@ def credit_problem(repo):
         return "no completed criteria verdict; rerun plan-verifier"
     if state["result"] not in (RESULT_PASS, RESULT_NA):
         return f"criteria: {state['result']}"
-    tree = reviewed_tree.reviewed_fingerprint(repo)
+    tree = reviewed_tree.notes_free_fingerprint(repo)
     if not tree or state.get("head") != script_utils.head_commit(repo) or state.get("tree") != tree[1]:
         return "criteria verdict does not cover this tree; rerun plan-verifier"
     return None
@@ -170,7 +170,7 @@ def row_labels(item, labels):
     return [label for label in labels if re.match(LEADING_MARKS + re.escape(label) + r"\b", text)]
 
 
-def criterion_key(task, item, criterion_texts):
+def ac_key(task, item, criterion_texts):
     labels = row_labels(item, criterion_texts)
     if not labels:
         return digest([task, "item", item])
@@ -333,11 +333,11 @@ def log_rows(repo, branch, base, inputs, rows, result, *, report_id=None, deferr
     if branch is None:
         checkout_id = hashlib.sha256(str(pathlib.Path(repo).resolve()).encode()).hexdigest()
         path = path.parent / "unresolved" / f"{checkout_id}.json"
-    tree = reviewed_tree.reviewed_fingerprint(repo)
+    tree = reviewed_tree.notes_free_fingerprint(repo)
     task = task_key(repo, inputs)
-    keyed_rows = [(row, criterion_key(task, row["item"], inputs.criterion_texts) if branch else None) for row in rows]
+    keyed_rows = [(row, ac_key(task, row["item"], inputs.criterion_texts) if branch else None) for row in rows]
     counts = collections.Counter(key for _, key in keyed_rows)
-    counts.update(criterion_key(task, row["item"], inputs.criterion_texts) for row in deferred)
+    counts.update(ac_key(task, row["item"], inputs.criterion_texts) for row in deferred)
     verdict = VerdictLog(finding_prefix(repo_name, branch), base, inputs.plan_rel, result, keyed_rows, counts)
     identity = [report_id, repo_name, branch, head, base, result, keyed_rows, counts]
     try:

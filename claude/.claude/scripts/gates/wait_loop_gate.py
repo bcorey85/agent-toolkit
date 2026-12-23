@@ -251,7 +251,7 @@ def _standalone_sleep_reason(parsed):
     return None
 
 
-def deny_reason(command):
+def wait_block_reason(command):
     parsed = bash_ast.read_command(command)
     if not parsed.readable or not parsed.statements:
         return None
@@ -341,7 +341,7 @@ def subagent_reason(payload, tool_input, command):
         reason = kill_reason(command)
         if reason:
             return reason
-    return deny_reason(command)
+    return wait_block_reason(command)
 
 
 def _pgrep_full_pattern(words):
@@ -414,7 +414,7 @@ def task_outputs_read_after_sleep(command):
     return task_ids
 
 
-def ends_by_itself(command, cwd):
+def is_test_or_landing_run(command, cwd):
     """True for a landing run or a test run. A server or an unknown script may never end."""
     import check_scope  # pylint: disable=import-outside-toplevel
     import land_lane_calls  # pylint: disable=import-outside-toplevel
@@ -442,7 +442,7 @@ def main_session_reason(payload, tool_input, command):
 
     for task_id in task_ids:
         started_by = background_runs.running_command(payload["transcript_path"], task_id)
-        if started_by and ends_by_itself(started_by, payload["cwd"]):
+        if started_by and is_test_or_landing_run(started_by, payload["cwd"]):
             return SELF_REPORTING_RUN_REASON
     return None
 

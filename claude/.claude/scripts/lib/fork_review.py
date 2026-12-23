@@ -31,7 +31,7 @@ from fork_review_transcript import (
     loop_finished,
     phase_ticks,
     read_fork_review,
-    segment_reviewed,
+    segment_review_settled,
 )
 from stop_file_names import STOP_FILE
 from transcript_time import epoch_of_timestamp
@@ -116,10 +116,10 @@ def phase_base_problem(repo, segment, check):
     if problem:
         return problem
     phase = segment.phase if check.phase is not None else None
-    return targeted_receipt_problem(repo, check, plan, phase, base)
+    return targeted_evidence_problem(repo, check, plan, phase, base)
 
 
-def targeted_receipt_problem(repo, check, plan, phase, expected_base):
+def targeted_evidence_problem(repo, check, plan, phase, expected_base):
     log = check.log if check.log and RUNTIME_VALUE not in check.log else None
     if not isinstance(check.started, str) or not isinstance(check.finished, str):
         return "the targeted check needs call and result timestamps to verify its receipt; rerun the check"
@@ -200,7 +200,7 @@ def last_segment_gaps(segment):
 def review_gaps(fork_review):
     """What keeps the code-fork's phases from counting as reviewed; empty when every phase is."""
     *earlier, last = fork_review.segments
-    if not all(segment_reviewed(segment) for segment in earlier):
+    if not all(segment_review_settled(segment) for segment in earlier):
         return ["an earlier phase of this run has no review after its coder"]
     return last_segment_gaps(last)
 

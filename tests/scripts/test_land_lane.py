@@ -542,7 +542,7 @@ class LandLaneTest(LandLaneFixture):
         failure = suite_receipts.ReceiptError("git rev-parse failed in lane: boom")
         patched_check = unittest.mock.patch.object(land_lane.suite_receipt, "check", side_effect=failure)
         with patched_check, self.assertRaises(land_lane.GitStepError) as raised:
-            land_lane.receipt_covers_tree("lane", "origin/master")
+            land_lane.suite_receipt_covers_tree("lane", "origin/master")
         self.assertNotIn("repair or remove", str(raised.exception))
 
     def test_lane_already_up_to_date_with_no_proof_runs_the_suite(self):

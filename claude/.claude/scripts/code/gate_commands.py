@@ -162,8 +162,8 @@ def project_venv_runner(repo_dir):
 
 def project_python_runner(repo_dir, env=None):
     # The runner the repo's lock file or virtualenv names, or None when it names none. A lock file's runner counts only
-    # when the program is on the PATH gate_env.check_env gives for `env` (the gate's environment; default os.environ);
-    # otherwise the project virtualenv runs them. With
+    # when the program is on the PATH gate_env.toolchain_env gives for `env` (the gate's environment; default
+    # os.environ); otherwise the project virtualenv runs them. With
     # neither, the lock file's runner stays, so the run names the missing program.
     venv_runner = project_venv_runner(repo_dir)
     for lock_file, runner in PYTHON_RUNNERS:
@@ -171,7 +171,7 @@ def project_python_runner(repo_dir, env=None):
             continue
         if venv_runner is None:
             return runner
-        check_path = gate_env.check_env(repo_dir, env).get("PATH")
+        check_path = gate_env.toolchain_env(repo_dir, env).get("PATH")
         if shutil.which(runner[0], path=check_path):
             return runner
         return venv_runner
