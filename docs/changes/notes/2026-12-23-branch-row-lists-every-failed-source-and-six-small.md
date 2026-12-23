@@ -16,7 +16,12 @@ queue: "1020"
 
 ## Change
 
-`log_branch_row.py` drops its second list of failure labels, so `failed` cannot silently leave a source out. `log_agent_usage.py` reads one JSON document. `log_escape.py` caches the checkout branch and the seed snapshot with `cached_property`. `adr_flow.py` prints the resolver's own error when it times out or cannot start. `is_ordinary_phase` moved to `lib/plan_format.py`, sharing its read with `phase_is_done`. The `fork_write_scope.py` docstrings name all that clears the resume block. The smell-reviewer description says it joins reviews outside phase scope, as it has since #871. The hillclimb reader brief drops its line on a refused quote: each refusal prints what to do.
+`log_branch_row.py` drops its second list of failure labels, so `failed` cannot silently leave a source out. `log_agent_usage.py` reads one JSON document. `log_escape.py` caches the checkout branch and the seed snapshot with `cached_property`. `adr_flow.py` prints the resolver's own error when it times out or cannot start. `is_ordinary_phase` moved to `lib/plan_format.py`, sharing its read with `phase_is_done`. The `fork_write_scope.py` docstrings name all that clears the resume block.
+
+Two stale prompt lines, no rule added or reworded:
+
+- `claude/.claude/skills/_shared/reviewer/packs/smell.md` and the built `claude/.claude/agents/smell-reviewer.md`: the frontmatter description says the review loop sends the reviewer outside phase reviews, as it has since #871.
+- `claude/.claude/skills/hillclimb/reader-brief.md` drops its line on a refused quote: `hillclimb_reads.py` prints the next step with each refusal.
 
 ## Evidence
 
