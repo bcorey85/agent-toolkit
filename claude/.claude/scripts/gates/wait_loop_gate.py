@@ -421,7 +421,7 @@ def is_test_or_landing_run(command, cwd):
     import memory_cap_scope  # pylint: disable=import-outside-toplevel
 
     script_names = land_lane_calls.LANDING_SCRIPT_NAMES
-    if any(land_lane_calls.runs_script(command, name) is True for name in script_names):
+    if any(land_lane_calls.script_run_answer(command, name) is True for name in script_names):
         return True
     if check_scope.runs_tests(command) or check_scope.runs_test_runner_script(command):
         return True

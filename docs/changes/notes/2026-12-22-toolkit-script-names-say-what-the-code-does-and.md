@@ -2,7 +2,7 @@
 type: "Change"
 change_type: "changed"
 title: "Toolkit script names say what the code does and use the glossary's words"
-description: "About 75 function, constant and class names in the toolkit scripts now say what the code does and use the glossary's words; no output, key, flag or exit code changes."
+description: "About 105 function, constant and class names in the toolkit scripts now say what the code does and use the glossary's words; no output, key, flag or exit code changes."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-22T23:14:17-06:00"}
 seq: 16
 origin: "user"
@@ -22,7 +22,9 @@ unmeasured: "No behavior changes, so there is nothing to measure. No intake numb
 - A hook stopping a call is a "block" in names, never a "deny" or a "refusal". The `permissionDecision` value, stored keys and printed text keep their words.
 - "Receipt" names only the full-check receipt: `receipt_covers_tree` is `suite_receipt_covers_tree`, `targeted_receipt_problem` is `targeted_evidence_problem`.
 
-Left out: names in files that lanes 776, 980 and 994 change (queued), and the names that dotfiles scripts import.
+- An acceptance criterion is an `ac` in names (`criterion_ids_in` is `ac_ids_in`), and a value that is a tree fingerprint is no longer called a tree (`current_tree` is `current_fingerprint`).
+
+Left out: the names that dotfiles scripts import, such as `is_waiting`.
 
 ## Evidence
 
@@ -30,7 +32,7 @@ user request.
 
 ## Result
 
-The string constants of each changed Python file were compared with the version before: only the benchmark tables that name functions differ. The full suite passed on the renames, 4920 tests with 0 failures. Docstring lines were rewrapped after it.
+The string constants of each changed Python file were compared with the version before: only the benchmark tables that name functions differ. The full suite passed on the first 75 renames, 4920 tests with 0 failures. The other 30 came after the merge of lanes 776, 980, 994 and 995; the script-tests run of the pull request covers the whole.
 
 ## Watch
 

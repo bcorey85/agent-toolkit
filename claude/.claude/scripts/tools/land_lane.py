@@ -712,7 +712,7 @@ def stop_message(stop, lane, main_checkout):
 def lane_main_checkout(lane, base=DEFAULT_BASE):
     """The main checkout of the repo that holds the lane, read from its git common dir.
     For a bare repo, returns the worktree checked out to `base`."""
-    checkout = script_utils.main_checkout_dir(lane)
+    checkout = script_utils.find_main_checkout(lane)
     if checkout is None:
         raise LandError(f"{lane} is not a worktree of a repo with a main checkout")
     if not checkout.is_bare:

@@ -144,7 +144,7 @@ def run_verdict(repo, text, log):
 
 def _work_tree_verdict(repo, head, run_id, log):
     """RUN_VERIFIED when the work tree equals HEAD apart from the log and the notes paths, else why not."""
-    tree = full_check_receipt.notes_free_tree(repo, head, log)
+    tree = full_check_receipt.fingerprint_without_notes(repo, head, log)
     if tree is None:
         return RunVerdict(RUN_UNVERIFIED, "the work tree cannot be read")
 
@@ -178,7 +178,7 @@ def _counted_workflow_runs(repo, workflow, selector):
 
 def _differs_only_in_notes(repo, sha):
     """True when the work tree equals the commit `sha` apart from the notes paths."""
-    tree = full_check_receipt.notes_free_tree(repo, sha)
+    tree = full_check_receipt.fingerprint_without_notes(repo, sha)
     return tree == reviewed_tree.NO_CHANGE_FINGERPRINT
 
 

@@ -45,7 +45,7 @@ def main_checkout_name(repo):
     """The folder name of the main checkout of the repo that holds `repo`: that of a linked worktree's main checkout
     too. Outside git, or with a git that cannot answer, the folder name of `repo` itself."""
     repo_path = pathlib.Path(repo).resolve()
-    main_dir = script_utils.main_checkout_dir(repo_path)
+    main_dir = script_utils.find_main_checkout(repo_path)
     if main_dir is None:
         return repo_path.name
     if main_dir.is_bare:

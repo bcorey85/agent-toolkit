@@ -71,7 +71,7 @@ class LoopCreditCase(unittest.TestCase):
 
     def plant_skipped_by_setting(self):
         run_id = full_check_receipt.write_started_row(self.repo, "make test", "make test")
-        tree = full_check_receipt.current_tree(self.repo)
+        tree = full_check_receipt.current_fingerprint(self.repo)
         full_check_receipt.write_finished_row(
             self.repo,
             run_id,
@@ -222,7 +222,7 @@ class RoundCapCreditTest(LoopCreditCase):
         self.assertEqual(self.record_at_round_cap(), "recorded")
 
     def test_credited_on_a_ci_gate_check_and_refused_on_a_check_that_found_nothing_to_run(self):
-        tree = full_check_receipt.current_tree(self.repo)
+        tree = full_check_receipt.current_fingerprint(self.repo)
         cases = (
             ("not run (no check found; the coder's scoped tests stand)", False, False),
             ("not run (CI gate: https://example.test/runs/7)", True, True),
@@ -263,15 +263,15 @@ class RoundCapCreditTest(LoopCreditCase):
         receipt_repo.plant_receipt(self.repo)
         self.edit_app("*")
 
-        self.assertIsNotNone(round_cap_coverage.round_cap_coverage_problem(self.repo))
+        self.assertIsNotNone(round_cap_coverage.round_budget_coverage_problem(self.repo))
 
     def coverage_problem_with_ci_runs(self, runs):
-        """round_cap_coverage_problem for a check deferred to CI, with `runs` as the gh run list."""
+        """round_budget_coverage_problem for a check deferred to CI, with `runs` as the gh run list."""
         self.git("checkout", "-q", "app.py")
         receipt_repo.plant_receipt(self.repo, result="not run (CI)")
         entries = [fake_gh.run_list_entry(1, conclusion=conclusion, sha=self.head) for conclusion in runs]
         fake_gh.patch_path(self, stdout=json.dumps(entries))
-        return round_cap_coverage.round_cap_coverage_problem(self.repo)
+        return round_cap_coverage.round_budget_coverage_problem(self.repo)
 
     def test_a_check_deferred_to_ci_is_refused_while_a_run_on_the_tree_failed(self):
         problem = self.coverage_problem_with_ci_runs(["failure"])

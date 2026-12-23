@@ -146,7 +146,7 @@ def size_fields(repo, base):
 
 def full_check_fields(repo, failures):
     try:
-        problem, finished = full_check_receipt.latest_receipt(repo, accepts_skipped=True)
+        problem, finished = full_check_receipt.check_latest_receipt(repo, accepts_skipped=True)
         if finished and finished.get("result") and result_is_recordable(finished, problem):
             return {"full_check": finished["result"]}
         reason = problem or "the finished receipt recorded no result"

@@ -68,7 +68,7 @@ def record_command(repo, base_ref, reason, criteria_run=False, review=None, plan
 def ci_deferral_problem(repo):
     """ "" unless the newest receipt defers the full check to CI; then "" when GitHub shows green runs on the tree,
     else why it does not."""
-    _, finished = full_check_receipt.latest_receipt(repo, accepts_skipped=True)
+    _, finished = full_check_receipt.check_latest_receipt(repo, accepts_skipped=True)
     if not full_check_receipt.defers_to_ci(finished):
         return ""
     return ci_run.head_tree_runs_reason(repo)
@@ -88,7 +88,7 @@ def reason_refusal(repo, reason, criteria_run=False, base_ref=None, review=None)
     if reason not in CREDITED_REASONS:
         return f"the loop ended {reason}"
     if reason == MAX_ROUNDS_REACHED:
-        problem = round_cap_coverage.round_cap_coverage_problem(repo)
+        problem = round_cap_coverage.round_budget_coverage_problem(repo)
         ci_problem = ci_deferral_problem(repo) if problem else ""
         handoff = ci_handoff(repo, base_ref, reason, criteria_run, review) if ci_problem else ""
         if handoff:
@@ -96,7 +96,7 @@ def reason_refusal(repo, reason, criteria_run=False, base_ref=None, review=None)
         return problem
     if base_failure_run.confirmed_base_failure(repo, base_ref):
         return None
-    problem, finished = full_check_receipt.latest_receipt(repo, accepts_skipped=True)
+    problem, finished = full_check_receipt.check_latest_receipt(repo, accepts_skipped=True)
     closing = criteria_run or (review and review["scope"] == review_row_vocab.SCOPE_BRANCH_EXIT)
     if closing and finished and finished.get("skipped_by") == full_check_receipt.SKIPPED_BY_SETTING:
         return round_cap_coverage.setting_skip_coverage_problem(repo)

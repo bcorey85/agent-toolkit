@@ -170,13 +170,13 @@ def row_labels(item, labels):
     return [label for label in labels if re.match(LEADING_MARKS + re.escape(label) + r"\b", text)]
 
 
-def ac_key(task, item, criterion_texts):
-    labels = row_labels(item, criterion_texts)
+def ac_key(task, item, ac_texts):
+    labels = row_labels(item, ac_texts)
     if not labels:
         return digest([task, "item", item])
-    if len(labels) == 1 and len(criterion_texts[labels[0]]) == 1:
+    if len(labels) == 1 and len(ac_texts[labels[0]]) == 1:
         label = labels[0]
-        return digest([task, "label", label, criterion_texts[label][0]])
+        return digest([task, "label", label, ac_texts[label][0]])
     return None
 
 
@@ -335,9 +335,9 @@ def log_rows(repo, branch, base, inputs, rows, result, *, report_id=None, deferr
         path = path.parent / "unresolved" / f"{checkout_id}.json"
     tree = reviewed_tree.notes_free_fingerprint(repo)
     task = task_key(repo, inputs)
-    keyed_rows = [(row, ac_key(task, row["item"], inputs.criterion_texts) if branch else None) for row in rows]
+    keyed_rows = [(row, ac_key(task, row["item"], inputs.ac_texts) if branch else None) for row in rows]
     counts = collections.Counter(key for _, key in keyed_rows)
-    counts.update(ac_key(task, row["item"], inputs.criterion_texts) for row in deferred)
+    counts.update(ac_key(task, row["item"], inputs.ac_texts) for row in deferred)
     verdict = VerdictLog(finding_prefix(repo_name, branch), base, inputs.plan_rel, result, keyed_rows, counts)
     identity = [report_id, repo_name, branch, head, base, result, keyed_rows, counts]
     try:

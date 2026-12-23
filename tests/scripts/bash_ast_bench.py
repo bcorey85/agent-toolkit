@@ -70,8 +70,8 @@ SIDE_HOLD_PROBES = frozenset(
         "git_calls.git_calls",
         "git_commit_calls.git_commit_dirs",
         "directory_emptying_deletes.rm_target_paths",
-        "masked_commit_pipelines.has_masked_commit",
-        "land_lane_calls.runs_script",
+        "masked_commit_pipelines.masked_commit_answer",
+        "land_lane_calls.script_run_answer",
     }
 )
 SOURCE_RANK = {"corpus": 0, "test": 1, "transcript": 2}
@@ -95,13 +95,13 @@ DECISION_PROBES = (
     ("check_scan", "runs_whole_check", "command_cwd"),
     ("check_scope", "runs_tests", "command"),
     ("check_runners", "names_test_runner", "command"),
-    ("masked_commit_pipelines", "has_masked_commit", "command"),
+    ("masked_commit_pipelines", "masked_commit_answer", "command"),
     ("git_calls", "git_calls", "command_dot"),
     ("git_commit_calls", "git_commit_dirs", "commit_dirs"),
     ("directory_emptying_deletes", "rm_target_paths", "command_cwd"),
     ("bash_opened_paths", "bash_opened_paths", "command_cwd"),
     ("docker_run_names", "unnamed_docker_runs", "command_cwd"),
-    ("land_lane_calls", "runs_script", "command_script"),
+    ("land_lane_calls", "script_run_answer", "command_script"),
     ("deferred_push_check", "is_trigger", "command"),
     ("criteria_verdict", "has_pipe", "command"),
     ("suites_on_github", "may_run_locally", "command_cwd"),

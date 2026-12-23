@@ -87,7 +87,7 @@ def receipts_path(repo):
     return script_utils.git_path(repo, RECEIPTS_GIT_PATH)
 
 
-def current_tree(repo, log=None):
+def current_fingerprint(repo, log=None):
     """The fingerprint (lib/reviewed_tree.py) of the work tree that holds `repo` now, `log` left out, or None when it
     cannot be taken."""
     try:
@@ -96,7 +96,7 @@ def current_tree(repo, log=None):
         return None
 
 
-def notes_free_tree(repo, base, log=None, *, plan=None):
+def fingerprint_without_notes(repo, base, log=None, *, plan=None):
     """Fingerprint against `base` with the log, committed notes paths, and the exact in-repo Markdown `plan`,
     if supplied and valid as a notes path, left out.
 
@@ -120,8 +120,8 @@ def notes_free_tree(repo, base, log=None, *, plan=None):
 
 
 def notes_base(repo):
-    """The base `notes_free_tree` is taken against at finish time: HEAD's commit, or the empty tree before the first
-    commit; None when it cannot be read."""
+    """The base `fingerprint_without_notes` is taken against at finish time: HEAD's commit, or the empty tree before
+    the first commit; None when it cannot be read."""
     top = script_utils.repo_root(repo)
     if top is None:
         return None
@@ -197,7 +197,7 @@ def write_finished_row(
     against `notes_base` with the notes paths left out, which a later commit of notes alone leaves as it is."""
     log_file = str(pathlib.Path(log).resolve()) if log else ""
     base = notes_base(repo)
-    notes_tree = notes_free_tree(repo, base, log_file) if tree else None
+    notes_tree = fingerprint_without_notes(repo, base, log_file) if tree else None
     row = {
         "kind": FINISHED,
         "run_id": run_id,
@@ -360,7 +360,7 @@ def targeted_row_covers_tree(repo, row):
 
 def targeted_notes_tree(repo, row):
     plan = row.get("plan") if row.get("phase") and row.get("plan_digest") else None
-    return notes_free_tree(repo, row["base"], row["log"], plan=plan)
+    return fingerprint_without_notes(repo, row["base"], row["log"], plan=plan)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -388,7 +388,7 @@ def base_from_targeted_call(repo, scope):
     started, finished = rows[-2:]
     if not finished.get("run_id") or started.get("run_id") != finished["run_id"] or started.get("tree"):
         return None
-    if not targeted_receipt_in_call(scope, started.get("at"), finished.get("at")):
+    if not targeted_evidence_in_call(scope, started.get("at"), finished.get("at")):
         return None
     base = finished.get("base")
     if not isinstance(base, str) or not base or (scope.base and scope.base != base):
@@ -404,7 +404,7 @@ def base_from_targeted_call(repo, scope):
     return base if targeted_row_covers_tree(repo, finished) else None
 
 
-def targeted_receipt_in_call(scope, started, finished):
+def targeted_evidence_in_call(scope, started, finished):
     if not isinstance(started, (int, float)) or not isinstance(finished, (int, float)) or not started <= finished:
         return False
     if scope.started is None or scope.finished is None:
@@ -458,7 +458,7 @@ def command_is_readable(started):
     return bash_ast.read_command(command).readable
 
 
-def latest_receipt(repo, accepts_skipped=False):
+def check_latest_receipt(repo, accepts_skipped=False):
     """(why no receipt is valid for the work tree of `repo` as it stands, or None when one is; the finished row of the
     latest run, or None when it never finished). Reads the receipts file once. A run the caller or the setting skipped
     is valid only with `accepts_skipped`; else SKIPPED_PROBLEM, or SETTING_SKIPPED_PROBLEM for the setting's."""
@@ -497,13 +497,13 @@ def tree_change_problem(repo, finished):
     """Why the work tree of `repo` is no longer the tree the `finished` run checked, or None when it still is."""
     log = finished.get("log")
     notes_tree = finished.get("notes_tree")
-    if notes_tree and notes_free_tree(repo, finished.get("notes_base"), log) == notes_tree:
+    if notes_tree and fingerprint_without_notes(repo, finished.get("notes_base"), log) == notes_tree:
         return None
 
     head_moved = finished.get("head") != current_head(repo)
     if head_moved:
         return "HEAD moved after the latest full check run"
-    if notes_tree or finished.get("tree") != current_tree(repo, log):
+    if notes_tree or finished.get("tree") != current_fingerprint(repo, log):
         return "the work tree changed after the latest full check run"
     return None
 

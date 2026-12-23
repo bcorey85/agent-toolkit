@@ -561,7 +561,7 @@ def trusted_files(main):
 def stop_on_untrusted_gate():
     """Stop unless this script runs from a main checkout whose gate files are the committed ones."""
     gate_top = script_repo_top()
-    checkout = script_utils.main_checkout_dir(gate_top)
+    checkout = script_utils.find_main_checkout(gate_top)
     if checkout is None:
         raise land_lane.GitStepError(f"git rev-parse --git-common-dir failed in {gate_top}")
     if checkout.folder.resolve() != gate_top.resolve():
@@ -632,7 +632,7 @@ def main_gate_path():
     top = script_utils.repo_root(TOOLS_DIR)
     if top is None:
         return str(script)
-    checkout = script_utils.main_checkout_dir(top)
+    checkout = script_utils.find_main_checkout(top)
     if checkout is None:
         return str(script)
     try:

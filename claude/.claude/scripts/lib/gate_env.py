@@ -123,7 +123,7 @@ def main_checkout_pin(repo):
     """The `.python-version` file of the repo's main checkout, or None when git cannot say or the main checkout has
     none. Read only when the repo has no pin of its own, as a linked worktree has when the file is gitignored and not
     linked."""
-    main_dir = script_utils.main_checkout_dir(repo)
+    main_dir = script_utils.find_main_checkout(repo)
     if main_dir is None or main_dir.is_bare:
         return None
 

@@ -13,7 +13,7 @@ from plan_sections import (
     PlanFormatError,
 )
 
-CRITERION_LINE = re.compile(r"^\s*[-*]\s+\**(AC\d+[a-z]?)\**\s*[:.—–-]*\s*(.*)$")
+AC_LINE = re.compile(r"^\s*[-*]\s+\**(AC\d+[a-z]?)\**\s*[:.—–-]*\s*(.*)$")
 
 CONTENT_WORD = re.compile(r"[a-z]{4,}")
 
@@ -59,7 +59,7 @@ def criteria_by_id(criteria_text, name=CRITERIA_FILE_NAME):
     PlanFormatError (`name:line:`)."""
     criteria = {}
     for number, line in enumerate(criteria_text.splitlines(), start=1):
-        match = CRITERION_LINE.match(line)
+        match = AC_LINE.match(line)
         if not match:
             continue
         criterion_id = match.group(1)
@@ -74,7 +74,7 @@ def content_words(text):
     return set(words) - AC_STOP_WORDS
 
 
-def criterion_ids_in(text):
+def ac_ids_in(text):
     """Every criterion id the text names, in order of appearance: a bare upper-case `AC<n>`, with an optional
     lower-case letter (`AC12a`), that stands alone, as AC_REFERENCE reads it. A `ticket AC<n>` and a name such as
     `ac3-evidence.md` name none."""
@@ -85,15 +85,15 @@ def criterion_ids_in(text):
     return ids
 
 
-def criterion_id_order(criterion_id):
+def ac_id_order(criterion_id):
     """Sort key for `AC<n>` and `AC<n><letter>` ids: by number, then by suffix (AC12 before AC12a)."""
     number = criterion_id[2:].rstrip("abcdefghijklmnopqrstuvwxyz")
     return int(number), criterion_id[2 + len(number) :]
 
 
-def unread_criterion_tokens(text):
+def unread_ac_tokens(text):
     """The `AC<n>...` tokens in the text that AC_REFERENCE does not read, such as `AC3ab` or `AC3A`. A `ticket AC<n>` is
-    read, so it is not listed. `criterion_ids_in` skips these tokens without a word."""
+    read, so it is not listed. `ac_ids_in` skips these tokens without a word."""
     read_starts = {reference.start("number") - len("AC") for reference in AC_REFERENCE.finditer(text)}
     return [token.group() for token in AC_TOKEN.finditer(text) if token.start() not in read_starts]
 
@@ -207,8 +207,8 @@ def parse_criteria_file(text, name=CRITERIA_FILE_NAME):
                 f"`- **ACn** — text`: {line.strip()[:80]}"
             )
         target = manual_entries if in_manual else entries
-        ac_ids = criterion_ids_in(match.group(1))
-        unread = unread_criterion_tokens(match.group(1))
+        ac_ids = ac_ids_in(match.group(1))
+        unread = unread_ac_tokens(match.group(1))
         if unread:
             raise PlanFormatError(
                 f"{name}:{number}: id span holds {', '.join(unread)}, which is not a readable "
@@ -639,7 +639,7 @@ def ticket_label_pattern(entry):
     return re.compile(rf"ticket\s*#{entry['number']}(?!\d)", re.I)
 
 
-def names_ticket_criterion(lines, entry):
+def names_ticket_ac(lines, entry):
     """True when a line says `Ticket #<n>` for the ticket AC `entry`."""
     label = ticket_label_pattern(entry)
     return any(label.search(line) for line in lines)
@@ -682,7 +682,7 @@ def drift_from_entries(ticket_entries, criteria_text, spec_text, criteria_name, 
     for entry in ticket_entries:
         if normalized_words(entry["text"]) in criteria_texts or sign_off_names(sign_off_lines, entry, mark):
             continue
-        if rewords_ruled and names_ticket_criterion(ac_texts, entry):
+        if rewords_ruled and names_ticket_ac(ac_texts, entry):
             continue
         if session_owned:
             failures.append(
