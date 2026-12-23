@@ -7,7 +7,10 @@ import sys
 import unittest
 
 import toolkit_paths
-from test_targeted_review_check import PLAN, UNITTEST_COMMAND, LivePlanCase
+from test_targeted_review_check import PLAN, SCRIPT, UNITTEST_COMMAND, LivePlanCase
+
+sys.path.insert(0, str(toolkit_paths.LIB_DIR))
+import full_check_receipt
 
 CLOSE_SCRIPT = toolkit_paths.REVIEW_DIR / "close_commands.py"
 BROKEN_TEST = """import unittest
@@ -16,6 +19,15 @@ BROKEN_TEST = """import unittest
 class AppTest(unittest.TestCase):
     def test_value(self):
         self.fail("broken on both")
+"""
+VALUE_TEST = """import unittest
+
+import app
+
+
+class Old(unittest.TestCase):
+    def test_old(self):
+        self.assertEqual(app.VALUE, 0)
 """
 SUM_TEST = """def total(items):
     return sum(items)
@@ -102,7 +114,7 @@ class CloseRunCase(LivePlanCase):
         self.env["PATH"] = f"{programs}{os.pathsep}{self.env['PATH']}"
 
     def git(self, *args):
-        subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True)
+        return subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True, capture_output=True, text=True)
 
     def commit_close_plan(self, command):
         (self.repo / PLAN).write_text(
@@ -152,6 +164,44 @@ class GuardedBaseRunTest(CloseRunCase):
         self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
         self.assertIn("the branch changed `uv.lock`", completed.stdout)
         self.assertIn("a person has to decide", completed.stdout)
+
+
+class WholeCheckCreditTest(CloseRunCase):
+    def test_review_credit_requires_the_same_failure_not_just_the_same_test_on_base(self):
+        # An ignored interpreter and the repo given as `.`: the base worktree has to link to the interpreter.
+        command = ".venv/bin/python -m unittest discover"
+        (self.repo / ".venv/bin").mkdir(parents=True)
+        (self.repo / ".venv/bin/python").symlink_to(sys.executable)
+        with (self.repo / ".git/info/exclude").open("a") as exclude:
+            exclude.write(".venv/\n")
+        (self.repo / "CLAUDE.md").write_text(f"Quality check: `{command}`\n")
+        self.commit_live_repo(command, VALUE_TEST)
+        base = self.git("rev-parse", "HEAD").stdout.strip()
+        (self.repo / "other.py").write_text("unrelated = True\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "unrelated change")
+        log = self.repo / ".git/check.log"
+        # Without it a same-second edit of the same size runs the cached module.
+        env = {**self.env, "REVIEW_GATE_DIR": str(self.home), "PYTHONDONTWRITEBYTECODE": "1"}
+        check = [sys.executable, str(SCRIPT), ".", "--log", str(log), "--base", base]
+        record = [sys.executable, str(toolkit_paths.REVIEW_DIR / "loop_credit.py"), "record", str(self.repo)]
+        record += ["--base", base, "--reason", "no_actionable_findings"]
+
+        checked = subprocess.run(
+            check, cwd=self.repo, capture_output=True, text=True, env=env, check=False, timeout=120
+        )
+        allowed = subprocess.run(record, capture_output=True, text=True, env=env, check=False, timeout=60)
+
+        self.assertIn("pre-existing failure:", checked.stdout)
+        self.assertEqual(allowed.returncode, 0, allowed.stdout + allowed.stderr)
+        self.assertIsNotNone(full_check_receipt.receipt_problem(self.repo))
+
+        (self.repo / "app.py").write_text("VALUE = 2\n")
+        subprocess.run(check, cwd=self.repo, capture_output=True, env=env, check=False, timeout=120)
+        refused = subprocess.run(record, capture_output=True, text=True, env=env, check=False, timeout=60)
+
+        self.assertIn("AssertionError: 2 != 0", log.read_text())
+        self.assertEqual(refused.returncode, 1, refused.stdout + refused.stderr)
 
 
 class PytestReportCloseTest(CloseRunCase):

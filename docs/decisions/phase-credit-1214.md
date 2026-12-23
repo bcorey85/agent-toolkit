@@ -18,7 +18,7 @@ The existing base-failure proof (#351, `outside_dependencies`) compares whole re
 
 ## Decision
 
-When a targeted `python -m unittest` or Django `manage.py test` step fails, `review/base_failure_run.py` makes a toolkit-owned worktree of the base commit. It symlinks only the git-ignored directories the command names (such as `.venv`) and runs that one command once, with the step's timeout and environment. The worktree is always removed and pruned. Results go to `full-check/base-failures.jsonl`, keyed by (base, command, environment digest). The step is excused when every head failure block has an identical base block: same kind and test id, same final exception lines, and same in-checkout frames as path, function and source text (with UUIDs and `at 0x...` addresses masked in the exception lines and frames, as `mask_random_values` in lib/check_output.py does). The check then prints `pre-existing failure: <sha>`, exits 0, and records `base_failures` on the completion row, so `plan_edit.py tick` accepts the phase from that row unchanged.
+When a targeted `python -m unittest` or Django `manage.py test` step fails, `review/base_failure_run.py` makes a toolkit-owned worktree of the base commit. It symlinks only the git-ignored directories the command names (such as `.venv`) and runs that one command once, with the step's timeout and environment. The worktree is always removed and pruned. Results go to `full-check/base-failures.jsonl`, keyed by (base, command, environment digest). The step is excused when every head failure block has an identical base block: same kind and test id, same final exception lines, and same in-checkout frames as path, function and source text (with UUIDs and `at 0x...` addresses masked in the exception lines and frames, as `mask_random_values` in lib/failure_report.py does). The check then prints `pre-existing failure: <sha>`, exits 0, and records `base_failures` on the completion row, so `plan_edit.py tick` accepts the phase from that row unchanged.
 
 A `/code` resume whose new stop repeats the previous `To go on:` line, at the same HEAD and work tree, has its stop.md Write denied once until the stop carries `Repeat stop: <step>`. The next resume of that stop with nothing changed exits 3 from `phase_start.py --resume` and dispatches no coder.
 
@@ -33,14 +33,14 @@ A `/code` resume whose new stop repeats the previous `To go on:` line, at the sa
 ## Assumptions
 
 - Valid while the eval rigs' test steps are unittest-format; revisit if a pytest repo stalls on base failures.
-- Valid while branch credit at /close-branch keeps #351's stricter `outside_dependencies` proof, which catches what the per-block match hides.
+- Branch credit uses the same per-test comparison. On 2026-12-22 the user approved that review credit may excuse a test that already failed the same way on the base, in every kind of repo. That replaces the #351 whole-report `outside_dependencies` proof, which covered only flat unittest checkouts.
 - Valid while one extra run of a failing command per (base, command, environment) is cheap next to a stalled phase.
 - Revisit if sessions start setting a rotating environment variable for every check, which would force a base run each time.
 
 ## Watch out for
 
-- **Hidden break:** a new break after an assertion that already fails on base, in the same test, stays hidden from phase credit.
-- **Credit split:** phase credit and branch credit now differ, so the close check can still exit 1 on a failure the phase was excused for.
+- **Hidden break:** a new break after an assertion that already fails on base, in the same test, stays hidden from phase credit and from branch credit.
+- **No credit split:** the phase check, the whole check and the close compare the same way. The whole check still exits 1 and never writes a passing receipt, and branch credit is lost when the code changes after it.
 - **Ignored files:** git-ignored files in the head work tree (such as generated config files) are missing from the base worktree. When they change results, the step is refused, never wrongly excused (queued 2026-12-14).
 - **Destructive teardown:** `git worktree remove --force` runs on a recorded, toolkit-owned path. A bug in that path's derivation would remove the wrong tree.
 - **Model judgment:** the step a `Repeat stop:` line names is the model's guess.

@@ -3,7 +3,8 @@ judgment of a failure against them.
 
 `judge_against_base` compares the failed tests of a run with those of the same command on the base commit. unittest and
 Django print their report, so the finished run is read. Other runners write one, so the command runs again on a snapshot
-of the work tree (`branch_run`). `base_blocks` also tells the targeted check which tracked files the command changes or
+of the work tree (`branch_run`). `confirmed_base_failure` checks a full check's excused failure again before review
+credit, and runs nothing. `base_blocks` also tells the targeted check which tracked files the command changes or
 deletes on the base (`changed`) and which untracked files it creates (`created`). The base run happens at most once per
 (base, command, environment digest): its row is stored in `full-check/base-failures.jsonl` of the repo's git dir. A run
 that timed out or was killed by a stop signal stores no row, so the next ask runs the base again. A row from another
@@ -35,6 +36,7 @@ import base_environment
 import check_scope
 import failure_report
 import file_lock
+import full_check_receipt
 import report_command
 import script_utils
 import worktree_snapshot
@@ -235,11 +237,13 @@ def sweep_leftovers(repo, folder):
 
 
 def link_env_dirs(repo, worktree, dirs):
+    # A relative target would resolve inside the worktree, to the link itself.
+    checkout = pathlib.Path(repo).resolve()
     for name in dirs:
         link = worktree / name
         if link.exists() or link.is_symlink():
             continue
-        link.symlink_to(pathlib.Path(repo) / name)
+        link.symlink_to(checkout / name)
 
 
 def run_on_commit(repo, commit, command, env, timeout, base, run_fn):
@@ -456,5 +460,41 @@ def _compare_with_base(command, base, blocks, row, exit_code):
         return BaseJudgment(False, DIFFERS, None, None, note)
 
     base_failure = {"commit": base, "run_id": row["run_id"]}
-    entry = {"command": command, "base": base, "base_run": row["run_id"], "tests": sorted(blocks)}
+    tests = {test: blocks[test] for test in sorted(blocks)}
+    entry = {"command": command, "base": base, "base_run": row["run_id"], "tests": tests}
     return BaseJudgment(True, "", base_failure, entry, "")
+
+
+def confirmed_base_failure(repo, base):
+    """Whether the latest full check excused its failure against `base` and that still holds for this HEAD and tree.
+    It never turns the check into a passing one."""
+    started, rows = full_check_receipt.latest_run(repo)
+    finished = full_check_receipt.finished_row(rows)
+    base_failure = finished.get("base_failure") if finished else None
+    # A row with no `runs` is of the older shape and earns nothing.
+    if not base_failure or not base_failure.get("runs"):
+        return False
+
+    sha = full_check_receipt.comparison_ancestor(repo, base)
+    if sha != base_failure["commit"] or finished["head"] != full_check_receipt.current_head(repo):
+        return False
+    if not finished["tree"] or finished["tree"] != full_check_receipt.current_tree(repo, finished.get("log")):
+        return False
+
+    try:
+        stored = {row["run_id"]: row for row in read_rows(store_path(repo))}
+    except (OSError, ValueError) as error:
+        print(f"base failure run: cannot read the base results for {sha}: {error}", file=sys.stderr)
+        return False
+    if not all(_row_holds(stored.get(run["run_id"]), sha, run) for run in base_failure["runs"]):
+        return False
+    return started["run_id"] == full_check_receipt.latest_run_id(repo)
+
+
+def _row_holds(row, base, run):
+    """Whether the stored base row still shows every failure the full check excused with it."""
+    if not row or row.get("reader") != READER_VERSION or row["timed_out"] or row["blocks"] is None:
+        return False
+    if (row["base"], row["command"], row["exit"]) != (base, run["command"], run["exit"]):
+        return False
+    return all(row["blocks"].get(test) == digest for test, digest in run["tests"].items())

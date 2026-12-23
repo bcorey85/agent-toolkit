@@ -23,6 +23,7 @@ import sys
 import types
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib")]
+import base_failure_run
 import ci_run
 import close_proof
 import close_state
@@ -93,7 +94,7 @@ def reason_refusal(repo, reason, criteria_run=False, base_ref=None, review=None)
         if handoff:
             return f"{problem}: the full check defers to CI and {ci_problem}{handoff}"
         return problem
-    if full_check_receipt.confirmed_base_failure(repo, base_ref):
+    if base_failure_run.confirmed_base_failure(repo, base_ref):
         return None
     problem, finished = full_check_receipt.latest_receipt(repo, accepts_skipped=True)
     closing = criteria_run or (review and review["scope"] == review_row_vocab.SCOPE_BRANCH_EXIT)
