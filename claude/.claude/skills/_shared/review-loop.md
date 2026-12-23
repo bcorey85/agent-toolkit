@@ -69,7 +69,7 @@ In round 1 of `standalone` without a plan, resolve the ticket even for seeded fi
 - Several matches, a resolver error or an unreadable identified ticket: stop without credit and report the
   candidates or error as a blocker.
 
-In round 1 of `branch-exit` with `<criteria>`, read Step 8's sources before dispatch, even without a plan.
+In round 1 of `branch-exit` with `<criteria>`, read Step 7's sources before dispatch, even without a plan.
 Use the named ticket or plan file and its task folder, the supplied directory, or resolve a ticket id with
 `bash ~/.claude/scripts/tools/resolve-task-dir.sh '<id>'` from `<repo>`. Include the ticket's criteria and
 comment rulings and the folder's `acceptance-criteria.md` when present. On ambiguous or unreadable input,
@@ -334,25 +334,10 @@ if the snapshot fails, end with the failed command as a blocker.
 Once all asks are resolved, end with `all_asks_rejected` if all were rejected. After a verified repair
 with nothing open, end with `no_actionable_findings`. Never clear an unrelated failure.
 
-## Step 7 (close check only): full suite
+## Step 7 (close check with criteria): plan-verifier
 
-Only after the loop ends done with no blocker and no open finding, run `python3
-~/.claude/scripts/review/full_check.py '<repo>' --log '<run folder>/close-check.log' --base <base>`, plus
-`--ci-gate <run>` when the caller names one. Record the result in `<state>`. Run this once, after all fixes and asks
-settle. On a `pre-existing failure: <commit>` line, report `failed_check` and go to the credit decision, which
-revalidates the matching failure. On any other nonzero exit or an unverified result, stop with `failed_check`; do not
-retry in a fix round. A resume uses the result on the unchanged tree. Continue to Step 8 or credit after a pass or
-declared CI deferral; the credit command verifies any required CI.
-
-Then, also after a `pre-existing failure:` line, run the close run: `python3
-~/.claude/scripts/review/close_commands.py run '<repo>' --plan <plan> --base <base>` (`--no-plan` without a plan). On
-exit 4 (also CI still pending) repeat the same call. Exit 1 or 3 is `failed_check`; after a timeout pass a longer `--timeout <seconds>`. A command that is `cannot run here` or `not comparable`
-goes to the user with its reason; record the reply with `close_commands.py answer '<repo>' --plan <plan> --command
-<text> --reason <text> --by <who>`, then repeat `run`. Name each answered command in the result.
-
-## Step 8 (close check with criteria): plan-verifier
-
-After the close check, dispatch ONE `plan-verifier` with this prompt:
+Only after the loop ends done with no blocker and no open finding, and before any full suite, dispatch ONE
+`plan-verifier` with this prompt. The full suite runs once, in Step 8, after the last code change.
 
 ```
 scope: branch
@@ -362,11 +347,11 @@ ticket: <criteria label>
 plan: <plan or none>
 decision log: <task dir>/03-decisions.md (when present; read for sign-offs)
 diff scope: base <base>; `git diff <base>` covers committed and uncommitted changes
-close check: <result and command; add the path to close-check.log only when that file exists>
+close check: runs after you; the credit step refuses a tree without it
 ticket labels: <Ticket #n per ticket criterion, ACn instead when the ticket lacks a criteria section; omit without a ticket>
 criteria file ids: <each remaining id in acceptance-criteria.md>; one row per label or id, starting `item` with it
 run rules:
-- Run no test command that has a `CLOSE_RUN_` line: cite that verdict. Beyond the plan's other verification, run only the file of a covering test the plan's commands do not run.
+- Run no test command that has a `CLOSE_RUN_` line: the close run does, after you. `CLOSE_RUN_NO_RESULT` is not a failed check. Beyond the plan's other verification, run only the file of a covering test the plan's commands do not run.
 - Outside the plan's own commands, never run a test or command that snapshots, edits, creates or deletes files outside this checkout (the home config folders, sibling repos). A tool reading its own config (git, npm) is fine. A covering test file this forbids is not run: its AC can still be covered by reading the test; note that it was not run. A Manual Verification item whose command does this is human-only: do not run it.
 - Run every command in the foreground and read its output from the call. Start no background run, and leave no process running when you report. A Manual Verification item that needs a process left running (a server, a watcher) is human-only: do not start it.
 - Delete, move or kill nothing. Create no file yourself: your only write is a Manual Verification checkbox line, and command output you redirect to a file, which goes only under <run folder>. Test runs keep the default TMPDIR: never set TMPDIR.
@@ -387,6 +372,27 @@ Save and record its reply verbatim. Never reconstruct verdicts yourself.
 On any remaining error return stderr as a blocker for Open items, not `NA`. On success take the verdict and
 counts from stdout (`NA` means no criteria in scope). Use the report and criteria sources for gap and deferred
 details and the human-only checklist.
+
+When a gap has a fix that needs no ruling, send all such gaps through one Step 5 pass now, then have the same verifier
+return its complete report again, rechecking only the rows the pass could change. Record that report. Do this once;
+a gap still open after it, or one that needs a ruling, is an open item. Go to Step 8 with no gap open.
+
+## Step 8 (close check only): full suite
+
+Only after Step 7 leaves no gap open (or, without criteria, after the loop ends done with no blocker and no open
+finding), run `python3
+~/.claude/scripts/review/full_check.py '<repo>' --log '<run folder>/close-check.log' --base <base>`, plus
+`--ci-gate <run>` when the caller names one. Record the result in `<state>`. Run this once, after all fixes and asks
+settle. On a `pre-existing failure: <commit>` line, report `failed_check` and go to the credit decision, which
+revalidates the matching failure. On any other nonzero exit or an unverified result, stop with `failed_check`; do not
+retry in a fix round. A resume uses the result on the unchanged tree. Continue to credit after a pass or
+declared CI deferral; the credit command verifies any required CI.
+
+Then, also after a `pre-existing failure:` line, run the close run: `python3
+~/.claude/scripts/review/close_commands.py run '<repo>' --plan <plan> --base <base>` (`--no-plan` without a plan). On
+exit 4 (also CI still pending) repeat the same call. Exit 1 or 3 is `failed_check`; after a timeout pass a longer `--timeout <seconds>`. A command that is `cannot run here` or `not comparable`
+goes to the user with its reason; record the reply with `close_commands.py answer '<repo>' --plan <plan> --command
+<text> --reason <text> --by <who>`, then repeat `run`. Name each answered command in the result.
 
 ## Rows
 
