@@ -1,0 +1,48 @@
+---
+type: "Change"
+change_type: "changed"
+title: "Unused code the diff adds or strands is a must-fix from the smell-reviewer"
+description: "smell:M3 makes code proven unused a must-fix when the diff adds it or removes its last use; other dead weight stays smell:S3."
+generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-23T15:27:32-06:00"}
+seq: 7
+origin: "user"
+kind: "user-rule"
+components: ["agent/smell-reviewer"]
+evidence: ["user rule"]
+watches: []
+asked: "2026-12-23: the user ruled that code proven unused is a must-fix, that the reviewer must show that nothing uses it, and that older unused code the branch did not touch never blocks"
+queue: "1028"
+---
+
+## Change
+
+- `claude/.claude/skills/_shared/reviewer/packs/smell.md`: new rule smell:M3. Dead weight that the diff adds, or strands by removing its last use, is must-fix when the finding carries its proof: the search and its zero count, or, for a branch or guard that cannot run, the contract line that rules the case out. A test of the code itself is not a use. A use by string, registry, route, signal, template or framework hook is.
+- Any other dead weight the diff adds or makes redundant stays smell:S3 at should-fix.
+- The tag line lets smell:M3 carry `[blocker]`, and the report template has a line for it.
+- `claude/.claude/agents/smell-reviewer.md` is rebuilt from the pack.
+
+## Evidence
+
+User ruling, 2026-12-23. Without the rule the reviewer found the planted unused code and graded it should-fix (Result).
+
+## Result
+
+Rule meter SM06, scorer seal e54e6cd3, one InvenTree diff with four planted unused items and controls, claude-opus-5-6, 8 reviews:
+
+| Reviewer text | Reviews that file all four as must-fix with proof |
+|---|---|
+| smell:M3 as shipped | 2 of 2 |
+| smell:M3 before a one-line correction | 3 of 3 |
+| No smell:M3 | 0 of 3, all four found at should-fix |
+
+No review raised a control. The text before the correction also lost a correct smell:S3 finding in 3 of 3 reviews, a call the diff made redundant. The shipped text brought it back in 2 of 2.
+
+Limits: one diff and few runs. The runs measure the level, not detection.
+
+## Watch
+
+-
+
+## Back-out
+
+Revert this change and rebuild the agent with `build_reviewers.py`.
