@@ -38,8 +38,6 @@ IMPORT_EVERY_SCRIPT = PYTHON_310_STAND_IN + textwrap.dedent("""\
     failures = {}
     for index, script in enumerate(json.loads(sys.argv[2])):
         sys.path.insert(0, script.rsplit("/", 1)[0])
-        # coder_packet.py reads its arguments at its top level: --help makes it print its usage and exit.
-        sys.argv = [script, "--help"]
         try:
             runpy.run_path(script, run_name=f"py310_import_check_{index}")
         except SystemExit:

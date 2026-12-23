@@ -83,6 +83,25 @@ class ResolveInputsTest(RowsBase):
         self.assertEqual(found.plan_rel, "docs/plans/LED-9-thing/spec.md")
         self.assertEqual(found.manual_count, 3)
 
+    def test_a_ticket_row_covers_the_criteria_file_id_used_as_ticket_fallback(self):
+        ticket = "# T-1: Thing\n\n## Work\n\nDo the thing.\n"
+        criteria = "# Acceptance Criteria\n\n- **AC1** \u2014 Do the thing.\n- **AC2** \u2014 Check the thing.\n"
+        self.task_dir(ticket=ticket, spec=None, criteria=criteria)
+
+        rows, _ = verifier_rows.checked_rows(self.reply([done_row("_Ticket AC1_")]), self.inputs(), None)
+
+        self.assertEqual(["AC2"], [row["item"] for row in rows if verifier_rows.is_gap(row)])
+
+    def test_ticket_rows_do_not_verdict_separate_criteria_file_ids(self):
+        ticket = "# T-1: Thing\n\n## Acceptance\n\n- First thing.\n"
+        criteria = "# Acceptance Criteria\n\n- **AC1** \u2014 Separate requirement.\n"
+        self.task_dir(ticket=ticket, spec=None, criteria=criteria)
+        reply = self.reply([done_row("Ticket #1"), done_row("Ticket **AC1**", "First thing")])
+
+        rows, _ = verifier_rows.checked_rows(reply, self.inputs(), None)
+
+        self.assertEqual(["AC1"], [row["item"] for row in rows if verifier_rows.is_gap(row)])
+
     def test_ticket_comments_do_not_become_required_labels(self):
         self.task_dir(ticket=COMMENTED_TICKET, spec=None, criteria=None)
 

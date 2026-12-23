@@ -27,21 +27,18 @@ import ci_run
 import close_proof
 import close_state
 import full_check_receipt
-import review_core
 import review_credit
 import review_row_vocab
 import round_cap_coverage
 import script_utils
 import verifier_rows
 
-CREDITED_REASONS = (
-    review_core.NO_ACTIONABLE_FINDINGS,
-    review_core.ALL_ASKS_REJECTED,
-    review_core.ALL_FIXES_SKIPPED,
-    review_core.MAX_ROUNDS_REACHED,
-)
+NO_ACTIONABLE_FINDINGS = "no_actionable_findings"
+ALL_ASKS_REJECTED = "all_asks_rejected"
+ALL_FIXES_SKIPPED = "all_fixes_skipped"
+MAX_ROUNDS_REACHED = "max_rounds_reached"
+CREDITED_REASONS = (NO_ACTIONABLE_FINDINGS, ALL_ASKS_REJECTED, ALL_FIXES_SKIPPED, MAX_ROUNDS_REACHED)
 CREDIT_RECORDED = "recorded"
-CLOSE_CHECK_REQUIRED = "reserved for /close-branch"
 NO_WRITE_TEXT = "no credit was recorded: no default base ref, or the tree could not be fingerprinted"
 SCRIPT_PATH = str(pathlib.Path(__file__).resolve())
 
@@ -89,7 +86,7 @@ def reason_refusal(repo, reason, criteria_run=False, base_ref=None, review=None)
     """None when a clean loop end on `reason` earns the credit for the repo's tree, else why it does not."""
     if reason not in CREDITED_REASONS:
         return f"the loop ended {reason}"
-    if reason == review_core.MAX_ROUNDS_REACHED:
+    if reason == MAX_ROUNDS_REACHED:
         problem = round_cap_coverage.round_cap_coverage_problem(repo)
         ci_problem = ci_deferral_problem(repo) if problem else ""
         handoff = ci_handoff(repo, base_ref, reason, criteria_run, review) if ci_problem else ""
