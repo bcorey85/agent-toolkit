@@ -30,6 +30,7 @@ import sys
 _SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 sys.path[:0] = [os.path.join(os.path.dirname(_SCRIPT_DIR), "lib")]
 import bash_ast
+import command_words
 import gate_refusal
 import launched_command
 import tool_call_flags
@@ -39,7 +40,6 @@ from harness_limits import BACKGROUND_AFTER_SECONDS
 MAX_TOTAL_WAIT = 120
 MAX_STANDALONE_SLEEP = 30
 LOOP_KINDS = ("for_statement", "c_style_for_statement", "while_statement", "until_statement", "select_statement")
-DURATION = re.compile(r"^(\d+(?:\.\d+)?)([smhd]?)$")
 BRACE_RANGE = re.compile(r"^\{(\d+)\.\.(\d+)\}$")
 FOLLOW_FLAGS = re.compile(r"^-[A-Za-z0-9]*[fF][A-Za-z0-9]*$")
 LOG_COMMANDS = {"docker", "docker-compose", "podman", "podman-compose", "kubectl"}
@@ -125,14 +125,6 @@ PGREP_SELF_MATCH_REASON = (
 )
 
 
-def seconds_of(word):
-    found = DURATION.match(word or "")
-    if not found:
-        return None
-    unit = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[found.group(2)]
-    return float(found.group(1)) * unit
-
-
 def _seq_count(item):
     if item.startswith("$(") and item.endswith(")"):
         body = item[2:-1]
@@ -198,7 +190,7 @@ def bad_loop(parsed, compound_index, compound):
         return None
 
     count = for_count(compound)
-    sleep_seconds = [seconds_of(words[1] if len(words) > 1 else None) for words in sleeps]
+    sleep_seconds = [command_words.duration_seconds(words[1] if len(words) > 1 else None) for words in sleeps]
     if count is None or None in sleep_seconds:
         return FOR_REASON
     if count * sum(sleep_seconds) > MAX_TOTAL_WAIT:
@@ -215,7 +207,7 @@ def strip_timeout(words):
         index += 2 if words[index] in TIMEOUT_FLAGS_WITH_VALUE else 1
     if index >= len(words):
         return None, []
-    return seconds_of(words[index]), words[index + 1 :]
+    return command_words.duration_seconds(words[index]), words[index + 1 :]
 
 
 def is_follow(words):
@@ -239,7 +231,7 @@ def _standalone_sleep_reason(parsed):
             continue
         if any(kind in LOOP_KINDS for kind, _part, _idx in statement.compound):
             continue
-        sleep_seconds = seconds_of(words[1] if len(words) > 1 else None)
+        sleep_seconds = command_words.duration_seconds(words[1] if len(words) > 1 else None)
         if sleep_seconds is not None and sleep_seconds > MAX_STANDALONE_SLEEP:
             return SLEEP_REASON
     return None
