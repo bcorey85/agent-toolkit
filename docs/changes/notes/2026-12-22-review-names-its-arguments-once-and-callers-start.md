@@ -18,6 +18,8 @@ unmeasured: "The run wrote the Skill call and did not send it. The token saving 
 
 `skills/review/SKILL.md` keeps the argument placeholder only under Arguments. `/cc` and `/pr-comments` call `review-findings`, whose description now carries the relay step.
 
+Rule files: `claude/.claude/skills/review/SKILL.md`, `claude/.claude/skills/review-findings/SKILL.md`, `claude/.claude/skills/cc/SKILL.md`, `claude/.claude/skills/pr-comments/SKILL.md`.
+
 ## Evidence
 
 Seen in one user session of 2026-12-22, read by /hillclimb.

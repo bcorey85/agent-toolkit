@@ -18,6 +18,8 @@ unmeasured: "No full /code or /close-branch run was made on the new text."
 
 `_shared/fork-runner.md` ends a run on one line with the stop file's path. `code_relay.py` already prints the stop file to the session. `/close-branch` Step 4, which does not use that script, now names the file it reads. A run that wrote no stop file still replies with the text.
 
+Rule files: `claude/.claude/skills/_shared/fork-runner.md`, `claude/.claude/skills/review-run/SKILL.md`, `claude/.claude/skills/review-findings/SKILL.md`, `claude/.claude/skills/close-branch/SKILL.md`.
+
 ## Evidence
 
 Seen in one user session of 2026-12-22, read by /hillclimb.

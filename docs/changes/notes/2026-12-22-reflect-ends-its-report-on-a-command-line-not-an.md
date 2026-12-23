@@ -18,6 +18,8 @@ unmeasured: "One dry run; no work-log metric reads how a reflect report ends. No
 
 Step 6 of `/reflect` told the session to end by offering a hand-off, which the turn-end gate blocks. It now ends on a command line. `/review findings=` takes a bare violation id and reads its file, line and text from `reflect_rows.py list`.
 
+Rule files: `claude/.claude/skills/reflect/SKILL.md`, `claude/.claude/skills/review-findings/SKILL.md`.
+
 ## Evidence
 
 Seen in one user session of 2026-12-22, read by /hillclimb.

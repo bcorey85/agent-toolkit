@@ -18,6 +18,8 @@ unmeasured: "One dry run of the prompt text. The clause that names the file not 
 
 Step 3 of `_shared/review-loop.md` gives the short line when the tree matched the base before the fix.
 
+Rule files: `claude/.claude/skills/_shared/review-loop.md`.
+
 ## Evidence
 
 Seen in one user session of 2026-12-22, read by /hillclimb.
