@@ -240,6 +240,18 @@ class GuardedBaseRunTest(CloseRunCase):
         self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
         self.assertIn(f"not comparable: `{command}`", completed.stdout)
 
+    def test_a_close_failure_is_refused_when_the_output_names_no_failed_test(self):
+        command = "python3 -m unittest test_app"
+        self.commit_live_repo(command, "import sys\n\nsys.exit(1)\n")
+        self.commit_close_plan(command)
+
+        completed = self.close_run()
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        self.assertIn("does not name each failed test", completed.stdout)
+        self.assertNotIn("failed as on the base", completed.stdout)
+        self.assertNotIn("settled by rerun", completed.stdout)
+
     def test_a_report_file_the_command_writes_on_both_sides_does_not_stop_a_passing_phase(self):
         # As with a repo whose `addopts` names a report file: an added `--junitxml` takes its place.
         self.stand_in(
