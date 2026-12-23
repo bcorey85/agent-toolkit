@@ -25,9 +25,10 @@ Every exempt ask lives in one table (`EXEMPT_ASKS`), which drives both `closing_
   process, server, daemon, instance, worker, tunnel, watcher, listener, or PID; or closing/ending/stopping/killing
   another live/Claude/active session, or a session holding the checkout, as the object of the verb, while keeping local
   DB/HTTP/test sessions and test runners local).
-- A step another hook or the auto-mode check refused, when the reply names the refusal (not redone) and, within the
-  next two sentences, calls for the user's approval.
-- A decision a repo rule reserves for the user (named in the reply, or matched against `CLAUDE.md`).
+- A decision that is the user's: the reply says so in any sentence up to the question (`USER_DECIDES`: `needs your
+  yes`, `is your call`, `only you can`), and no sentence in the two before that one, or in it, reports a step redone;
+  or `CLAUDE.md` reserves the asked step (`RESERVED_ACTIONS`). The gate cannot tell whether that sentence is about the
+  closing question, so a needless question passes when the reply leaves another decision to the user.
 
 A span in backticks or double quotes (straight or curly) on one line whose whole text is one permission
 question is dropped first (`message_text.without_quoted_spans`): a question cited as an example is no question asked.
@@ -200,7 +201,8 @@ WORKTREE_STEP = re.compile(
 )
 OTHER_PROCESS_OR_SESSION_STEP = re.compile(
     r"\b(?:stop|kill|terminate|restart|halt|shut\s+down)\w*"
-    r"(?:\s+[\w'\u2019-]+){0,4}?\s+"
+    # A process is often named by its script: `stop the 56 leftover `full_check.py` test processes`.
+    r"(?:\s+[\w'\u2019`./-]+){0,5}?\s+"
     r"(?:process(?:es)?|servers?|daemons?|instances?|workers?|tunnels?|watchers?|listeners?|pid\s+#?\d+)\b"
     r"|\b(?:clos(?:e|es|ed|ing)|end(?:s|ed|ing)?|stop\w*|kill\w*|terminat\w*|shut\s+down)"
     r"(?:(?:\s+[\w'\u2019-]+){0,3}?\s+"
@@ -248,11 +250,7 @@ LEFT_VALUE = re.compile(rf"(?<!\S){CHOICE_VALUE}$")
 RIGHT_VALUE = re.compile(rf"{CHOICE_VALUE}(?=$|\s+(?i:as|for|in|to|with)\b)")
 TAIL_CHARACTERS = 400
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
-# A reply that names a repo/project rule reserving the decision for the user (e.g. glossary term changes).
-RULE_SOURCE = re.compile(
-    r"\b(?:CLAUDE\.md|AGENTS\.md|(?:repo|project|glossary|standing)\s+rules?|the\s+rule\s+in\s+[\w./-]+)\b",
-    re.IGNORECASE,
-)
+# A CLAUDE.md sentence that reserves a decision for the user.
 USER_DECISION_REQUIRED = re.compile(
     r"\b(?:reserves?|requires?|needs?|asks?\s+for|only\s+the\s+user)\b[^.!?\n]{0,80}"
     r"\b(?:user(?:'|\N{RIGHT SINGLE QUOTATION MARK})?s?|your|human|dev)\b"
@@ -276,45 +274,43 @@ def asks_a_question(prompt):
     return "?" in words or bool(QUESTION_OPENING.match(words))
 
 
-REFUSAL_SOURCE = (
-    r"(?:auto[- ]mode(?:\s+(?:safety\s+)?(?:check|classifier))?|(?:safety|permission)\s+check|classifier"
-    r"|[\w-]+-(?:gate|guard|hook)|hooks?|gate|guard)"
-)
-REFUSED_STEP = re.compile(
-    rf"\b{REFUSAL_SOURCE}\b[^.?!\n]{{0,60}}\b(?:refus\w*|block\w*|den(?:y|ies|ied))\b"
-    rf"|\b(?:refused|blocked|denied)\s+by\s+(?:the\s+)?{REFUSAL_SOURCE}\b",
+DECISION_OWNER = rf"(?:your|(?:the\s+)?user(?:{APOSTROPHE}s)?|a\s+human)"
+RULING_WORD = r"approval|ruling|sign-?off|decision"
+ASSENT_WORD = r"yes|go-?ahead|ok(?:ay)?"
+NEED_VERB = r"needs?|requires?|takes?"
+NOT_NEGATED = rf"(?<!not )(?<!n{APOSTROPHE}t )(?<!never )"
+# A report that says the decision is still the user's. A past one (`your December 6 ruling`) does not match.
+# A wait for a go-ahead, yes or ok is left out: any report can end on one.
+USER_DECIDES = re.compile(
+    rf"{NOT_NEGATED}\b(?:{NEED_VERB}|asks?\s+for|without|is|are)\s+(?:still\s+)?"
+    rf"{DECISION_OWNER}\s+(?:explicit\s+|own\s+)?(?:{RULING_WORD}|{ASSENT_WORD}|call)\b"
+    rf"|\bwait(?:s|ing)?\s+(?:on|for)\s+(?:still\s+)?{DECISION_OWNER}\s+(?:explicit\s+|own\s+)?(?:{RULING_WORD}|call)\b"
+    rf"|{NOT_NEGATED}\b(?:{NEED_VERB})\s+explicit\s+{DECISION_OWNER}\s+(?:{RULING_WORD}|{ASSENT_WORD}|call)\b"
+    rf"|{NOT_NEGATED}\b(?:{NEED_VERB})\s+(?:explicit\s+)?(?:approval|sign-?off|a\s+ruling)\s+"
+    r"(?:from|by)\s+(?:you|the\s+user)\b"
+    rf"|\b{DECISION_OWNER}\s+(?:explicit\s+)?(?:{RULING_WORD}|{ASSENT_WORD})\s+is\s+(?:still\s+)?(?:needed|required)\b"
+    r"|\breserve[sd]?\b[^.!?\n]{0,80}\bfor\s+(?:you|your|the\s+user|a\s+human)\b"
+    r"|\bonly\s+(?:you|the\s+user)\s+can\b"
+    r"|\bunless\s+you\s+(?:tell|ask)\b"
+    r"|\buntil\s+you\s+(?:rule|decide|approve)\b"
+    r"|\bleaves?\s+(?:the|that|this)\s+decision\s+to\s+(?:you|the\s+user)\b",
     re.IGNORECASE,
 )
-REDONE_BLOCK = re.compile(r"\b(?:redone|redid|reran|instead|allowed\s+way)\b", re.IGNORECASE)
-APPROVAL_NEEDED = re.compile(
-    r"\b(?:your|the\s+user['\u2019]?s)\s+(?:explicit\s+|own\s+)?(?:yes|approval|go-?ahead|ruling|sign-?off|ok(?:ay)?)\b"
-    r"|\bunless\s+you\s+(?:tell|ask)\b|\bwithout\s+your\b",
-    re.IGNORECASE,
-)
-# The approval must come in the refusal sentence or the two after it, before any sentence that reports a redo.
-APPROVAL_WINDOW = 3
+REDONE_BLOCK = re.compile(r"\b(?:redone|redid|reran|allowed\s+way)\b", re.IGNORECASE)
+# A redone block this many sentences before the claim, or in it, settles that claim.
+REDONE_WINDOW = 2
 
 
-def names_refused_step(asked_step, unquoted_message, _cwd):
-    """Whether the reply names a refused step, not redone, followed closely by a call for the user's approval."""
+def says_the_user_decides(asked_step, unquoted_message):
+    """Whether the reply says, up to its closing question, that a decision is the user's and no redo settled it."""
     # Text after the closing question is not part of the ask.
     question_end = unquoted_message.rfind(asked_step) + len(asked_step)
     sentences = SENTENCE_END.split(unquoted_message[:question_end])
     for index, sentence in enumerate(sentences):
-        if not REFUSED_STEP.search(sentence):
+        if not USER_DECIDES.search(sentence):
             continue
-        for following in sentences[index : index + APPROVAL_WINDOW]:
-            if REDONE_BLOCK.search(following):
-                break
-            if APPROVAL_NEEDED.search(following):
-                return True
-    return False
-
-
-def names_rule_reserved_decision(message):
-    """Whether any sentence in the message names a repo rule that reserves the decision for the user."""
-    for sentence in SENTENCE_END.split(message):
-        if RULE_SOURCE.search(sentence) and USER_DECISION_REQUIRED.search(sentence):
+        nearby = sentences[max(0, index - REDONE_WINDOW) : index + 1]
+        if not any(REDONE_BLOCK.search(near) for near in nearby):
             return True
     return False
 
@@ -344,8 +340,8 @@ def reserved_by_repo(asked_step, cwd):
     return False
 
 
-def is_rule_reserved(asked_step, unquoted_message, cwd):
-    return names_rule_reserved_decision(unquoted_message) or reserved_by_repo(asked_step, cwd)
+def is_user_decision(asked_step, unquoted_message, cwd):
+    return says_the_user_decides(asked_step, unquoted_message) or reserved_by_repo(asked_step, cwd)
 
 
 def match_step(pattern):
@@ -369,8 +365,7 @@ EXEMPT_ASKS = (
     ),
     ExemptAsk("making a worktree", match_step(WORKTREE_STEP)),
     ExemptAsk("stopping or closing another live session or process", match_step(OTHER_PROCESS_OR_SESSION_STEP)),
-    ExemptAsk("a step another hook or the auto-mode check refused", names_refused_step),
-    ExemptAsk("a decision a repo rule reserves for the user", is_rule_reserved),
+    ExemptAsk("a decision that is the user's to make, when your report says so and why", is_user_decision),
 )
 
 

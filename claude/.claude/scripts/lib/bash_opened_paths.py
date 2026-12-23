@@ -56,8 +56,7 @@ def _reader_operands(name, statement, first, directory):
     operands = []
     for position in positions:
         node, word = nodes[position], words[position]
-        expands = command_words.unquoted_expanding_word(node) or command_words.has_substitution_or_tilde(node)
-        if word == "-" or expands:
+        if word == "-" or not command_words.is_literal_word(node):
             continue
         if not os.path.isabs(word):
             if directory is None:

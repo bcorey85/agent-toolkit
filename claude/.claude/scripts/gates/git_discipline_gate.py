@@ -35,7 +35,9 @@
      `docker exec` pass
  12. a step that runs tools/merge_gate.py or tools/land_lane.py (land_lane_calls.py), which push to master inside
      Python, where no git-push rule sees it. Each passes only as the plain `python3 <main checkout's script> <lane
-     worktree>` with only plain `cd <dir>` steps before it, and never for a coder; the reader is land_lane_calls.py's:
+     worktree>` with only plain `cd <dir>` steps before it, or as a `python3 <main checkout's script>` step with
+     `--help` or `-h`, which may sit anywhere in a command whose every step that runs a landing script is plain or
+     such a help call, and never for a coder; the reader is land_lane_calls.py's:
      a run it does not see (such as through a variable, a substitution, env
      -S, a joined -m, a path built by an expansion, or a program it does not model) is not blocked; the committed
      script still runs AC18's checks, an altered copy or environment need not.
@@ -477,8 +479,8 @@ def run(raw):
 
 def check_land_lane(payload, command):
     """Rule 12: a step that runs tools/merge_gate.py or tools/land_lane.py, which push to master inside Python, where
-    no git-push rule sees the push. Each passes only in its plain form with the trusted script word, and never for a
-    coder. The session lands a lane the user accepted itself; it never hands the user a land line.
+    no git-push rule sees the push. Each passes only in its plain form or as a help call, with the trusted script word,
+    and never for a coder. The session lands a lane the user accepted itself; it never hands the user a land line.
     Fails closed like the rest of the gate: a step the parser cannot read is still cut on its operators."""
     agent_type = jq_str(jq_get(payload, "agent_type"))
     is_coder = bool(script_utils.CODERS.match(agent_type))
@@ -489,7 +491,10 @@ def check_land_lane(payload, command):
             continue
         if is_coder:
             raise DenyError(f"[git-discipline-gate] {script_name} pushes to master; a coder never runs it.")
-        if all(step.plain and land_lane_calls.is_trusted_gate_path(step.words[1], home, script_name) for step in steps):
+        if all(
+            (step.plain or step.prints_help) and land_lane_calls.is_trusted_gate_path(step.words[1], home, script_name)
+            for step in steps
+        ):
             continue
         raise DenyError(
             f"[git-discipline-gate] {script_name} runs only as `python3 ~/.claude/scripts/tools/"
