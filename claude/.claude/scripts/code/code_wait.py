@@ -46,10 +46,9 @@ from code_run_names import NO_REPORT, STILL_WORKING
 from full_check_base import NO_RESULT_EXIT
 from harness_limits import BACKGROUND_AFTER_SECONDS
 
-# Stay under both the harness's BACKGROUND_AFTER_SECONDS (180 s) and a subagent's Bash tool timeout
-# (120 s default; forks commonly pass 110-115 s) so the wait returns in the foreground instead of being
-# moved to the background.
-WAIT_SECONDS = min(BACKGROUND_AFTER_SECONDS - 30, 90)
+# Under the harness's BACKGROUND_AFTER_SECONDS, so the wait returns in the foreground. A call whose own Bash timeout is
+# shorter moves to the background at that timeout.
+WAIT_SECONDS = BACKGROUND_AFTER_SECONDS - 30
 POLL_SECONDS = 5
 # How long a finished agent's empty report is re-read before it counts as no report.
 SETTLE_SECONDS = 3
@@ -366,7 +365,7 @@ def wait_check(repo, start):
     if run is None:
         return NO_RESULT_EXIT
 
-    # Stopping an old check comes out of this call's wait, so the call stays under its Bash timeout.
+    # Stopping an old check uses up part of this call's WAIT_SECONDS, so the wait stays within it.
     seconds_left = max(0, WAIT_SECONDS - (time.monotonic() - began))
     if not check_has_ended(folder, run, seconds_left):
         print_run_again(code_run_names.WAIT_CHECK_VERB, repo)

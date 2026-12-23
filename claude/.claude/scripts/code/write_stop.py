@@ -4,6 +4,11 @@
 Fallback when the harness's worktree-isolation check refuses Write to a bare-layout worktree's run folder.
 Accepts only a file name from ALLOWED_FILES (never a path), enforces the same resume_review_gate check as
 gates/fork_write_scope.py for stop.md, and writes atomically from stdin.
+
+    write_stop.py --start <file> [<file>]
+
+moves a review run's old files to their .prev.md names (stop_file_names.REVIEW_RUN_FILES), so the run's next Write of
+each name is new. It reads no stdin. Any other name exits 2 and nothing moves; a failed move exits 1.
 """
 
 import argparse
@@ -24,16 +29,43 @@ ALLOWED_FILES = frozenset(
     {
         stop_file_names.STOP_FILE,
         stop_file_names.REVIEW_STOP_FILE,
-        "close-review-stop.md",
+        stop_file_names.CLOSE_REVIEW_STOP_FILE,
         code_run_names.CLOSE_RECAP_FILE,
         *stop_file_names.REVIEW_STATE_FILES,
         "close-review-notes.txt",
         "review-notes.txt",
-        "seeded-loop.md",
+        stop_file_names.SEEDED_STATE_FILE,
         "pr-findings.json",
         "verifier-report.json",
     }
 )
+
+
+def move_review_run_files_aside(names):
+    """The --start mode: the exit code of moving each named file that exists to its moved-aside name."""
+    for name in names:
+        if name not in stop_file_names.REVIEW_RUN_FILES:
+            own_files = ", ".join(sorted(stop_file_names.REVIEW_RUN_FILES))
+            print(
+                f"write_stop: {name!r} is not a review run's own file (a /code phase's file may hold its pending "
+                f"asks); --start moves only a review run's own files ({own_files}).",
+                file=sys.stderr,
+            )
+            return 2
+
+    folder = code_run_folder.phase_dir(os.getcwd(), caller="write_stop")
+    exit_code = 0
+    for name in names:
+        current_file = folder / name
+        if not current_file.is_file():
+            continue
+        previous_name = stop_file_names.REVIEW_RUN_FILES[name]
+        script_utils.move_aside(folder, name, previous_name, "write_stop")
+        if current_file.is_file():
+            exit_code = 1
+            continue
+        print(f"moved {current_file} to {folder / previous_name}; any asks it held are still readable there")
+    return exit_code
 
 
 def main(argv=None):
@@ -44,7 +76,10 @@ def main(argv=None):
         default=stop_file_names.STOP_FILE,
         help=f"run-folder file name to write (default: {stop_file_names.STOP_FILE})",
     )
+    parser.add_argument("--start", nargs="+", metavar="FILE", help="move a review run's old files aside")
     args = parser.parse_args(argv)
+    if args.start:
+        return move_review_run_files_aside(args.start)
     if args.name not in ALLOWED_FILES:
         allowed = ", ".join(sorted(ALLOWED_FILES))
         print(f"write_stop: {args.name!r} is not an allowed run-folder file name (allowed: {allowed})", file=sys.stderr)
