@@ -123,6 +123,8 @@ Then, in round 2: `Review scope (this round):`, `owned files:` with each file of
 each round-1 fix and its status (`fixed` or `skipped` with the coder's reason), and the line `Round-one fix diff (what
 the coder changed since the first review; read it, and review only the owned files under Review scope (this round)):`
 followed by the fix diff, which you save to `<run folder>/round1-fix.diff` from `git diff` before and after the fix.
+When the diff against `<base>` was empty before the fix, write `Round-one fix diff: the same as git diff <base>.`
+in place of that line and the diff, and save no `round1-fix.diff`.
 
 Then, with a plan: `plan: <plan>`. Then `Exclude the plan from review. Only for a plan under docs/plans/<task>/,
 exclude that task folder too. Of its files, open only the plan, acceptance-criteria.md, 00-ticket.md and 03-decisions.md.` When `03-decisions.md` exists, add
