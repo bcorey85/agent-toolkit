@@ -10,6 +10,7 @@ kind: "procedure-rule"
 components: ["skill/review", "skill/review-findings", "skill/cc", "skill/pr-comments"]
 evidence: ["transcript read"]
 watches: []
+asked: "2026-12-22T20:30:22-06:00: after a report that listed the six problems, this one among them, the user asked for all of them to be fixed"
 proof: ["2026-12-22: a subagent followed the new /cc text for one change comment; its output shows a Skill call to review-findings with args that start with findings=, then code_relay.py after the hand-back"]
 unmeasured: "The run wrote the Skill call and did not send it. The token saving was not measured."
 ---

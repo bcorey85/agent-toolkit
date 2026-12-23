@@ -10,6 +10,7 @@ kind: "fix"
 components: ["script/inline-interpreter-hint", "script/memory-cap-scope"]
 evidence: ["transcript read"]
 watches: []
+asked: "2026-12-22T20:30:22-06:00: after a report that listed the six problems, this one among them, the user asked for all of them to be fixed"
 test: ""
 ---
 
