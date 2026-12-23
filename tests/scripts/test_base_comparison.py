@@ -71,7 +71,7 @@ VITEST_REPORT = """<testsuites><testsuite><testcase classname="src/cart.test.js"
  \u276f src/cart.test.js:1:1</failure>
 </testcase></testsuite></testsuites>
 """
-VITEST_SUMMARY = "      Tests  1 failed | 1 passed (2)\n"
+VITEST_SUMMARY = " Test Files  1 failed (1)\n      Tests  1 failed | 1 passed (2)\n"
 JEST_MESSAGE = """Error: expect(received).toBe(expected)
 
 Expected: 5

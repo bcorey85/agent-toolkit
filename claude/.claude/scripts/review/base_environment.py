@@ -20,7 +20,7 @@ import source_paths
 
 # Linked into a comparison worktree, never copied.
 PACKAGES_FOLDER = "node_modules"
-ENVIRONMENT_FOLDERS = frozenset({".venv", "venv", PACKAGES_FOLDER})
+ENVIRONMENT_FOLDERS = source_paths.ENVIRONMENT_FOLDERS
 # Folders of `node_modules` whose entries are linked one by one, besides the `@scope` folders.
 PROGRAMS_FOLDER = ".bin"
 PNPM_STORE = ".pnpm"
@@ -190,7 +190,7 @@ def _changes_packages(path, tracks_lockfile):
     pure = pathlib.PurePosixPath(path)
     if pure.name in source_paths.LOCKFILE_NAMES or source_paths.is_requirements_file(pure.name):
         return True
-    if pure.parent.name == "requirements":
+    if source_paths.is_in_requirements_folder(path):
         return True
     return not tracks_lockfile and source_paths.is_unlocked_dependency_file(path)
 

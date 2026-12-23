@@ -10,6 +10,7 @@ from typing import NamedTuple
 from xml.etree import ElementTree
 
 from ansi_text import strip_ansi
+from source_paths import ENVIRONMENT_FOLDERS
 from test_run_output import UNITTEST_SUMMARY, pytest_broken_count
 
 # A stored result of another version is never compared.
@@ -62,11 +63,12 @@ SUMMARY_LINES = {
     "vitest": re.compile(r"^ *Tests  +(\S.*?)\s*$", re.MULTILINE),
     "jest": re.compile(r"^Tests: +(\S.*?)\s*$", re.MULTILINE),
 }
+VITEST_FILES_LINE = re.compile(r"^ *Test Files  +(\S.*?)\s*$", re.MULTILINE)
 # `<states> (<total>)`.
 VITEST_TOTALLED_STATES = re.compile(r"(.+) \((\d+)\)")
 STOPPED_VITEST = "vitest stopped before running every test"
 JUNIT_KEY_SUFFIXES = {"failure": "", "error": " (error)"}
-PACKAGE_FOLDERS = frozenset({"node_modules", ".venv", "venv", "site-packages"})
+PACKAGE_FOLDERS = ENVIRONMENT_FOLDERS | {"site-packages"}
 # `path:line: in function`, or `path:line` alone. A line that starts with `E` or `>` quotes the failure.
 PYTEST_FRAME = re.compile(r"(?!E\s|>)(?P<path>\S[^:]*):(?P<line>\d+)(?:: in (?P<function>.+))?")
 SOURCE_INDENT = "    "
@@ -206,8 +208,15 @@ def _summary_states(runner, plain):
 
 
 def _vitest_ran_every_test(plain):
-    """Whether the states on the `Tests` line add up to the total: a run that bailed leaves tests out."""
-    states = _summary_states("vitest", plain)
+    """Whether the states on the `Test Files` and `Tests` lines each add up to their total: a run that bailed leaves
+    tests out, and the tests of a file that never started are missing from the `Tests` total."""
+    file_lines = VITEST_FILES_LINE.findall(plain)
+    files = file_lines[-1] if file_lines else None
+    tests = _summary_states("vitest", plain)
+    return _states_add_up(files) and _states_add_up(tests)
+
+
+def _states_add_up(states):
     totalled = VITEST_TOTALLED_STATES.fullmatch(states or "")
     if not totalled:
         return False

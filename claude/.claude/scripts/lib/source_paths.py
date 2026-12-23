@@ -30,6 +30,8 @@ LOCKFILE_NAMES = {
 DEPENDENCY_MANIFEST_NAMES = {"package.json", "pnpm-workspace.yaml", "pyproject.toml"}
 # Manifests that only a repo with no lockfile has to treat as its list of packages.
 UNLOCKED_MANIFEST_NAMES = {"setup.py", "setup.cfg", "Pipfile", "environment.yml"}
+# Folders that hold the installed packages of a checkout.
+ENVIRONMENT_FOLDERS = frozenset({".venv", "venv", "node_modules"})
 SCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs")
 INDEX_NAMES = {"index.js", "index.jsx", "index.ts", "index.tsx", "index.mjs", "index.cjs", "__init__.py"}
 STYLE_SUFFIXES = (".css", ".scss", ".sass", ".less", ".styl", ".pcss")
@@ -79,6 +81,11 @@ def is_requirements_file(name):
     return name.startswith("requirements") and name.endswith(".txt")
 
 
+def is_in_requirements_folder(path):
+    """Whether a file sits directly in a folder named `requirements`."""
+    return pathlib.PurePosixPath(path).parent.name == "requirements"
+
+
 def is_dependency_file(path):
     """Whether a path is a dependency manifest or lockfile, at any depth: a name in LOCKFILE_NAMES or
     DEPENDENCY_MANIFEST_NAMES, or a requirements file."""
@@ -87,9 +94,11 @@ def is_dependency_file(path):
 
 
 def is_unlocked_dependency_file(path):
-    """What counts as a dependency file when the repo tracks no lockfile: `is_dependency_file` and the Python and conda
-    manifests the phase scope check leaves out."""
-    return is_dependency_file(path) or path.rsplit("/", 1)[-1] in UNLOCKED_MANIFEST_NAMES
+    """What counts as a dependency file when the repo tracks no lockfile: `is_dependency_file`, a file in a
+    `requirements` folder, and the Python and conda manifests the phase scope check leaves out."""
+    if is_dependency_file(path) or is_in_requirements_folder(path):
+        return True
+    return path.rsplit("/", 1)[-1] in UNLOCKED_MANIFEST_NAMES
 
 
 def is_python_path(path):
