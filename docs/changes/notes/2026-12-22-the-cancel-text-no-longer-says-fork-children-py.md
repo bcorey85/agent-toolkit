@@ -11,6 +11,7 @@ components: ["skill/code", "script/fork-children"]
 evidence: ["user rule"]
 watches: []
 test: ""
+asked: "2026-12-22T17:09:12-06:00: the user said yes to deleting the old review scripts now, ending the two-week watch early"
 queue: "395"
 ---
 

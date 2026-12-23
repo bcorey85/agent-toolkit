@@ -11,7 +11,7 @@ components: ["script/code-phase", "script/review-driver", "script/review-core", 
 evidence: ["user rule", "work logs"]
 watches: []
 test: ""
-asked: "2026-12-22T17:30:00-06:00: the user said yes to deleting the old review scripts now, ending the two-week watch early"
+asked: "2026-12-22T17:09:12-06:00: the user said yes to deleting the old review scripts now, ending the two-week watch early"
 unmeasured: "The work logs could not say whether the prose loop matches the scripts on escapes, asks or cost; they show no retired-script run at work after 2026-12-13"
 queue: "395"
 ---
