@@ -88,7 +88,6 @@ VERDICTS = verifier_report.VERDICTS
 NOT_VERDICTED = "not verdicted by plan-verifier"
 LEADING_INT = re.compile(r"^\s*(\d+)")
 PLAN_ONLY_MODE = "plan-only"
-ISSUE_MODE = "issue"
 FOLDER_MODES = ("dir", PLAN_ONLY_MODE)
 HASH_ISSUE_REF = re.compile(r"^#(\d+)$")
 GITHUB_REMOTE = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?$")
@@ -96,44 +95,24 @@ GITHUB_REMOTE = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?$")
 
 class CriteriaInputs(typing.NamedTuple):
     """What a plan-verifier run is given. `ticket` and `plan` are paths (None when absent); `labels` are the ticket
-    AC labels; `ids` the criteria-file ids; `manual_count` the plan's open Manual Verification items."""
+    AC labels; `ids` the criteria-file ids."""
 
-    mode: str
     ticket: str | None
     plan: str | None
     plan_rel: str
-    criteria_path: str | None
     labels: list
-    ticket_lines: list
     owner: dict
     ids: list
-    manual_count: int
     criterion_texts: dict[str, list[str]]
 
 
 run = functools.partial(script_utils.run_or_raise, error_type=CriteriaError)
 
 
-def partition_manual_items(plan_text, name):
-    """Unchecked items owed here and (phase, unchecked count) for every moved phase in Phase Status order."""
-    parsed = plan_format.manual_verification(plan_text, name)
-    moved = plan_format.moved_phases(plan_text, name)
-    counts = dict.fromkeys((entry["number"] for entry in moved), 0)
-    retained = []
-    for item in parsed:
-        if item["checked"]:
-            continue
-        if item["phase"] in counts:
-            counts[item["phase"]] += 1
-        else:
-            retained.append({"text": item["text"], "humanOnly": item["humanOnly"]})
-    return retained, [(entry, counts[entry["number"]]) for entry in moved]
-
-
 def manual_items(plan_text, name):
-    """Unchecked Manual Verification items this branch owes, tagged human-only from the heading or the item."""
-    retained, _ = partition_manual_items(plan_text, name)
-    return retained
+    """Raise PlanFormatError on a Manual Verification section or a moved Phase Status line that does not parse."""
+    plan_format.manual_verification(plan_text, name)
+    plan_format.moved_phases(plan_text, name)
 
 
 # ---------- inputs ----------
@@ -258,19 +237,14 @@ def resolve_issue_inputs(top, refs):
     owner = queue_ticket_text.checked_owner("<criteria>", text, items)
     criteria = [criterion for item in items for criterion in item.criteria]
     labels = [f"Ticket #{index}" for index in range(1, len(criteria) + 1)]
-    ticket_lines = [f"Ticket #{index}: {criterion}" for index, criterion in enumerate(criteria, 1)]
     criterion_texts = {f"Ticket #{index}": [criterion] for index, criterion in enumerate(criteria, 1)}
     return CriteriaInputs(
-        mode=ISSUE_MODE,
         ticket=ticket_ref,
         plan=None,
         plan_rel=ticket_ref,
-        criteria_path=None,
         labels=labels,
-        ticket_lines=ticket_lines,
         owner=owner,
         ids=[],
-        manual_count=0,
         criterion_texts=criterion_texts,
     )
 
@@ -304,24 +278,19 @@ def read_criteria(top, mode, ticket_path, plan_path):
         if not entries and not manual_entries:
             raise CriteriaError(plan_format.no_criteria_message(criteria_path))
         ids = sorted({entry["id"] for entry in [*entries, *manual_entries]}, key=plan_format.criterion_id_order)
-    manual_count = 0
     if plan_path is not None:
-        manual_count = len(manual_items(plan_path.read_text(), str(plan_path)))
+        manual_items(plan_path.read_text(), str(plan_path))
     plan_file = plan_path or ticket_path
     criterion_texts = {entry["label"]: [entry["text"]] for entry in labelled if entry["label"] not in ids}
     for entry in [*entries, *manual_entries]:
         criterion_texts.setdefault(entry["id"], []).append(entry["text"])
     return CriteriaInputs(
-        mode=mode,
         ticket=str(ticket_path) if ticket_path else None,
         plan=str(plan_path) if plan_path else None,
         plan_rel=script_utils.repo_relative(top.resolve(), plan_file) or str(plan_file),
-        criteria_path=None if criteria_path is None else str(criteria_path),
         labels=[entry["label"] for entry in labelled],
-        ticket_lines=[f"{entry['label']}: {entry['text']}" for entry in labelled],
         owner=plan_folder.owner(),
         ids=ids,
-        manual_count=manual_count,
         criterion_texts=criterion_texts,
     )
 

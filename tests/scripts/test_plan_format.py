@@ -760,10 +760,6 @@ OWNER_LINES_LINE = (
 CRITERIA_NAMING_TICKET = (
     "# Acceptance Criteria\n\n- **AC1** — The cache may reuse a stored value (Ticket #1, reworded)\n"
 )
-REWORD_IMPACT = (
-    "PLAN-IMPACT:\n  assumed: AC1 as worded\n  found: the cache may reuse\n"
-    "  changes: the wording moves\n  kind: reword\n  acceptance_criteria: AC1\n  cause: plan"
-)
 
 
 class StandingRulingTest(unittest.TestCase):
@@ -1429,36 +1425,6 @@ class PlanFileEditTest(unittest.TestCase):
         with self.assertRaisesRegex(plan_format.PlanFormatError, "empty-folder"):
             plan_format.append_deviation(folder, ["- note"])
 
-    def test_a_ruling_entry_names_the_phase_decision_owner_ruling_and_disagreement(self):
-        entry = plan_format.ruling_deviation(
-            "2",
-            "Adopt plan change",
-            "Pat Signer",
-            "2026-10-25 09:30",
-            "use the  new\ntable",
-            "assumed: one table\nfound: two",
-        )
-        self.assertEqual(
-            [
-                "- 2026-10-25 (Phase 2): Adopt plan change. Ruled by Pat Signer at 2026-10-25 09:30.",
-                "",
-                "  The ruling: use the new table",
-                "",
-                "  The disagreement:",
-                "  assumed: one table",
-                "  found: two",
-            ],
-            entry,
-        )
-
-    def test_a_ruling_entry_with_no_phase_leaves_the_phase_out(self):
-        entry = plan_format.ruling_deviation(
-            None, "Keep plan as written", "the session, not the user", "2026-10-25 09:30", "keep it", "found: two"
-        )
-        self.assertEqual(
-            "- 2026-10-25: Keep plan as written. Ruled by the session, not the user at 2026-10-25 09:30.", entry[0]
-        )
-
 
 class ManualFormatHelpersTest(unittest.TestCase):
     GOOD = (
@@ -1483,37 +1449,6 @@ class CriteriaIdsTest(unittest.TestCase):
         text = "AC1 holds: see ac3-evidence.md; ticket AC5 also; test_ac1_x"
 
         self.assertEqual(plan_format.criterion_ids_in(text), ["AC1"])
-
-
-RULING_ENTRY = plan_format.ruling_deviation(
-    3,
-    "Keep plan as written",
-    "the session, not the user",
-    "2026-11-11 03:17",
-    "kept\n  as written",
-    "path:1 the finding",
-)
-SIGNOFF_PLAN = "\n".join(
-    [
-        "# Plan",
-        "",
-        "A sign-off is mentioned here, outside the log.",
-        "",
-        "## Plan Deviations",
-        "",
-        *RULING_ENTRY,
-        "",
-        "- 2026-11-10: AC1 narrowed. Ruled by the orchestrating session x,",
-        "  not the user, 2026-11-10.",
-        "- AC5 cut: user sign-off, Brandon, 2026-11-10.",
-        "- Rulings by x, 2026-11-13, on the items:",
-        "- an entry with no mark",
-        "",
-        "## Phase 1: x",
-        "",
-        "Ruled by nobody here.",
-    ]
-)
 
 
 class CriteriaReaderStopsTest(unittest.TestCase):

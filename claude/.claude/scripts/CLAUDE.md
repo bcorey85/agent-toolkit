@@ -62,7 +62,7 @@ Before you add a parser, rule, status, store or classifier, run `rg` for the fac
 - Whether the uncommitted change is one toolkit script plus its test, and the scoped-run block text: `lib/one_script_change.py` (`script_and_test`, `one_script_deny_text`); a command's full-suite steps with the place of each: `lib/memory_cap_scope.py` (`full_suite_places`).
 - The memory cap of an agent's Bash call: `scripts/.local/lib/agent-script-cap.zsh`, sourced by `zsh/.zshenv`. A test run's cap: `lib/memory_cap_scope.py`.
 - Whether a git commit runs only after the success of a pipeline into tail or head, with pipefail off: `lib/masked_commit_pipelines.py` (`has_masked_commit`).
-- Ask outcome words (`accepted`, `rejected`): `lib/ask_outcome_words.py`, standard library only.
+- The `rejected` ask outcome word: `lib/ask_outcome_words.py`, standard library only.
 - A lock held across processes: `lib/file_lock.py`. Never write a second flock helper.
 - Whether a process id is alive: `lib/process_group.py` `pid_is_alive`. Never call `os.kill(pid, 0)` elsewhere.
 - A command started outside the caller's process tree, with its exit status kept (`start_detached`, which returns `DetachedProcess`, `DetachedStartError`, `detached_returncode`, `returncode_text`): `lib/process_group.py`.
@@ -101,7 +101,7 @@ Before you add a parser, rule, status, store or classifier, run `rg` for the fac
 - Automated Verification command selection and validation: `lib/plan_automated_items.py` (`verification_item`, `verification_commands` for gate commands and their environment).
 - Tracked files a /code phase changed that no phase so far names, with the refusal on unnamed dependency files and on more than 20 unnamed files: `code/phase_scope.py`, over `code/phase_change_file.py` `changed_tracked_paths`.
 - Phase Status rows, folder selection and ticket criteria: `lib/plan_format.py` (`phase_status_rows`, `find_plan_in_dir`, `PlanFolder.ticket_entries`).
-- Manual checklist items and moved counts: `lib/verifier_rows.py` (`partition_manual_items`).
+- The parse check of a plan's Manual Verification section and moved phases before a verifier verdict: `lib/verifier_rows.py` (`manual_items`).
 - Concentration and diff split counts, verdicts and recap lines: `code/concentration.py` (`concentration_gate`, `gate_line`, `split_line`, `require_recap_lines`).
 - Added lines git's move detection marks as moved, per file, and the (source, destination) moved-block pairs whose text is unambiguous on both sides: `lib/moved_lines.py` `moved_added_lines`, `moved_pairs`.
 - 90-day fix-commit churn per file and its summary lines: `lib/fix_churn.py`. The files a branch grows over the line limit or past the churn threshold (`collapse_findings`): `lib/file_growth.py`; the queue reads and writes behind the merge gate's `collapse` check (a branch's issues, their hotfix label, a file's collapse issue): `lib/collapse_queue.py`. A component's newest settled avoid finding and whether a change note records the ruling or newer finding that lets a branch land on it (the merge gate's `settled` check): `lib/settled_ruling.py`. rg option facts (value, pattern and program-running options, `parse_rg_arguments`): `lib/rg_options.py`. A plan's Reuse Map searches and their rerun: `lib/reuse_searches.py`.

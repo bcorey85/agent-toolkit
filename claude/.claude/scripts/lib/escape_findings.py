@@ -48,7 +48,7 @@ class EscapeFindings(NamedTuple):
 
 
 def field_of(message):
-    """The field a review_row_vocab message names, or UNNAMED_FIELD."""
+    """The field a review_row_vocab message names, or UNNAMED_FIELD, which every plan_impact message gets."""
     match = FIELD_IN_MESSAGE.search(message)
     if match is None:
         return UNNAMED_FIELD

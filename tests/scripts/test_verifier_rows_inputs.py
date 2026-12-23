@@ -68,7 +68,7 @@ class ResolveInputsTest(RowsBase):
         self.assertIn("00-ticket.md", message)
         self.assertIn("jira-ticket.md", message)
 
-    def test_ticket_labels_ids_and_ticket_lines_come_from_the_ticket_and_the_criteria_file(self):
+    def test_ticket_labels_ids_and_texts_come_from_the_ticket_and_the_criteria_file(self):
         self.task_dir()
 
         found = self.inputs()
@@ -76,11 +76,10 @@ class ResolveInputsTest(RowsBase):
         self.assertEqual(found.labels, ["Ticket #1", "Ticket #2", "Ticket #3"])
         self.assertEqual(found.ids, ["AC1", "AC2", "AC3"])
         self.assertEqual(
-            found.ticket_lines[1],
-            "Ticket #2: Second thing wraps onto a second line nested detail is not its own criterion",
+            found.criterion_texts["Ticket #2"],
+            ["Second thing wraps onto a second line nested detail is not its own criterion"],
         )
         self.assertEqual(found.plan_rel, "docs/plans/LED-9-thing/spec.md")
-        self.assertEqual(found.manual_count, 3)
 
     def test_a_ticket_row_covers_the_criteria_file_id_used_as_ticket_fallback(self):
         ticket = "# T-1: Thing\n\n## Work\n\nDo the thing.\n"
@@ -113,7 +112,7 @@ class ResolveInputsTest(RowsBase):
 
         found = self.inputs()
 
-        self.assertEqual(found.ticket_lines[2], "Ticket #3: Criterion gamma")
+        self.assertEqual(found.criterion_texts["Ticket #3"], ["Criterion gamma"])
 
     def test_a_ticket_with_no_plan_resolves_with_no_plan(self):
         self.task_dir(spec=None, criteria=None)
@@ -130,6 +129,23 @@ class ResolveInputsTest(RowsBase):
         with self.assertRaises(verifier_rows.CriteriaError):
             self.inputs()
 
+    def test_a_moved_line_with_no_deviation_entry_stops_with_the_line(self):
+        self.task_dir(spec=MOVED_PLAN.split("## Plan Deviations")[0], criteria=None)
+
+        with self.assertRaises(verifier_rows.CriteriaError) as caught:
+            self.inputs()
+
+        self.assertRegex(str(caught.exception), r"spec\.md:\d+")
+
+    def test_a_moved_line_with_no_ticket_key_stops_with_the_line(self):
+        no_key = MOVED_PLAN.replace("moved to LED-16, per the user", "deferred, per the user")
+        self.task_dir(spec=no_key, criteria=None)
+
+        with self.assertRaises(verifier_rows.CriteriaError) as caught:
+            self.inputs()
+
+        self.assertIn("spec.md:6:", str(caught.exception))
+
 
 class PlanOnlyTest(RowsBase):
     PLAN_REL = "docs/plans/x/plan.md"
@@ -141,7 +157,6 @@ class PlanOnlyTest(RowsBase):
         self.commit_all("plan folder")
 
     def assert_plan_only(self, found):
-        self.assertEqual(found.mode, "plan-only")
         self.assertIsNone(found.ticket)
         self.assertEqual(found.labels, ["AC1", "AC2", "AC3"])
         self.assertEqual(len(found.ids), 3)
@@ -196,7 +211,11 @@ class QueueTicketCriteriaTest(RowsBase):
 
     def ticket_lines(self, done_when):
         self.task_dir(ticket=f"# T\n\n## Done when\n\n{done_when}", spec=None, criteria=None)
-        return self.inputs().ticket_lines
+        return self.labelled_lines()
+
+    def labelled_lines(self):
+        found = self.inputs()
+        return [f"{label}: {found.criterion_texts[label][0]}" for label in found.labels]
 
     def test_a_bullet_wrapped_over_two_lines_is_one_criterion(self):
         self.assertEqual(
@@ -273,14 +292,14 @@ class QueueTicketCriteriaTest(RowsBase):
         text = "# T\n\n## Done when\n\n\n## Acceptance Criteria\n\n- From acceptance\n"
         self.task_dir(ticket=text, spec=None, criteria=None)
 
-        self.assertEqual(["Ticket #1: From acceptance"], self.inputs().ticket_lines)
+        self.assertEqual(["Ticket #1: From acceptance"], self.labelled_lines())
 
     def test_the_heading_matches_in_any_case(self):
         for heading in ("## Done When", "## DONE WHEN", "### done when:"):
             with self.subTest(heading=heading):
                 self.task_dir(ticket=f"# T\n\n{heading}\n\n- one\n- two\n- three\n", spec=None, criteria=None)
 
-                self.assertEqual(3, len(self.inputs().ticket_lines))
+                self.assertEqual(3, len(self.inputs().labels))
 
     def test_a_paragraph_wrapped_over_three_lines_is_joined_by_one_space_per_line_break(self):
         self.assertEqual(
@@ -309,7 +328,7 @@ class QueueTicketCriteriaTest(RowsBase):
         text = "# T\n\n## Done when\n\n- From done when\n\n## Acceptance Criteria\n\n- From acceptance\n"
         self.task_dir(ticket=text, spec=None, criteria=None)
 
-        self.assertEqual(["Ticket #1: From done when", "Ticket #2: From acceptance"], self.inputs().ticket_lines)
+        self.assertEqual(["Ticket #1: From done when", "Ticket #2: From acceptance"], self.labelled_lines())
 
     def test_a_done_when_with_no_frontmatter_is_owned_by_the_user(self):
         self.task_dir(ticket="# T\n\n## Done when\n\n- one\n", spec=None, criteria=None)

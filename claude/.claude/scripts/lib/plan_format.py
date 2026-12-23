@@ -107,7 +107,6 @@ from plan_criteria import (
     plan_author_criteria_missing,
     plan_file_of,
     read_utf8,
-    run_criteria_entries,
     section_body,
     sign_off_names,
     text_around_section,
@@ -141,7 +140,6 @@ from plan_owner import (
 from plan_sections import (
     ACCEPTANCE_HEADING,
     AGENT_VERIFIED_MARK,
-    DEVIATION_RULING_PREFIX,
     DEVIATIONS_HEADING,
     FILE_ENTRY,
     FOREIGN_START,
@@ -158,7 +156,6 @@ from plan_sections import (
     PHASE_STATUS_LINE,
     RISK_MARK,
     SECTION_LEVELS,
-    SESSION_RULING_OWNER,
     STATUS_ITEM_START,
     SUCCESS_GROUP_HEADING,
     TICKET_KEY,
@@ -349,33 +346,6 @@ def append_deviation(plan_path, entry):
     script_utils.write_text_atomically(plan_path, "\n".join(lines))
 
 
-USER_RULING = "user"
-SESSION_RULING = "session"
-PLAN_CHECK_OWNER_COMMAND = "python3 ~/.claude/scripts/code/plan_check.py owner <plan>"
-
-
-def is_ruling_by(by):
-    """True when a `--by` value names who ruled: the user or the session."""
-    return by in (USER_RULING, SESSION_RULING)
-
-
-def ruling_deviation(phase, decision, owner, ruled_at, ruling_words, disagreement):
-    """The `## Plan Deviations` entry lines for one plan-impact ruling. `ruled_at` is "YYYY-MM-DD HH:MM"; a phase of
-    None leaves the phase out of the entry's first line."""
-    ruled_on = ruled_at.split()[0]
-    dated = f"- {ruled_on} (Phase {phase})" if phase is not None else f"- {ruled_on}"
-    ruling_line = " ".join(ruling_words.split())
-    entry = [
-        f"{dated}: {decision}. Ruled by {owner} at {ruled_at}.",
-        "",
-        f"{DEVIATION_RULING_PREFIX}{ruling_line}",
-        "",
-        "  The disagreement:",
-    ]
-    entry += ["  " + line for line in disagreement.splitlines()]
-    return entry
-
-
 def plan_failure_rows(plan, plan_name):
     return [f"{plan_name}:{f['line']}: {f['kind']}: {f['detail']}" for f in plan["failures"]]
 
@@ -543,7 +513,6 @@ __all__ = [
     "DEFERRED_TAG_NAMES",
     "DEFERRED_VERIFICATION",
     "DEVIATIONS_HEADING",
-    "DEVIATION_RULING_PREFIX",
     "DONE_WHEN",
     "DONE_WHEN_HEADING",
     "FILE_ENTRY",
@@ -583,7 +552,6 @@ __all__ = [
     "RISK_MARK",
     "SECTION_LEVELS",
     "SESSION_RULING_MARK",
-    "SESSION_RULING_OWNER",
     "SIGN_OFF",
     "SOURCE_LINE",
     "SPEC_FILE_NAME",
@@ -656,7 +624,6 @@ __all__ = [
     "plan_criteria_owner",
     "plan_file_of",
     "required_structure",
-    "run_criteria_entries",
     "runs_no_command",
     "section_body",
     "sign_off_names",

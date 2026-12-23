@@ -505,15 +505,8 @@ def labelled_ticket_criteria(ticket_text, ticket_name="ticket", criteria_entries
     """The ticket's criteria, labelled `Ticket #n`. A ticket with no Acceptance, Requirements or Done when heading
     (criteria under topical headings) takes `criteria_entries` instead (the non-manual entries parsed from
     acceptance-criteria.md), each labelled by its id; with no entries it raises the missing-heading error."""
-    return run_criteria_entries(ticket_text, ticket_name, criteria_entries, None)
-
-
-def run_criteria_entries(ticket_text, ticket_name, criteria_entries, criteria_name, *, manual_entries=()):
-    """The labelled criteria of a run. `ticket_text` None (no ticket) takes the criteria file's non-manual entries,
-    each labelled by its id, and raises when there are none. A headingless ticket with only manual file entries
-    returns no ordinary labels; the manual IDs remain in scope for the verifier."""
     ticket = ticket_entries(ticket_text, ticket_name)
-    return _select_criteria(ticket, ticket_name, criteria_entries, criteria_name, manual_entries)
+    return _select_criteria(ticket, ticket_name, criteria_entries, None, ())
 
 
 def read_utf8(path):

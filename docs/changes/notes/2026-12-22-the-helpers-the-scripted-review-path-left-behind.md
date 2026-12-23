@@ -29,10 +29,15 @@ Deleted, with no caller outside tests:
 - `code/coder_report.py`: `already_applied_findings` and `finding_marker_lines`.
 - Plan modules: `cited_phases`, `phase_line_range`, `test_strategy_range`, `test_strategy_section`, `gate_env_text`, `QUESTIONS_FILE_NAME`, `SAME_AS_PHASE`; `plan_impact.JSON_SCHEMA`; `standing_rulings.impact_rewords_criterion`.
 - `tests/scripts/no_code_notes.py`, which nothing imports.
+- `lib/verifier_rows.py`: the `CriteriaInputs` fields `mode`, `criteria_path`, `ticket_lines` and `manual_count`, `ISSUE_MODE`, and `partition_manual_items` with its moved-phase counts. `manual_items` now returns nothing: it stays for the errors it raises on a plan that does not parse.
+- `lib/plan_criteria.py`: `run_criteria_entries`, folded into `labelled_ticket_criteria`.
+- Plan modules: `ruling_deviation`, `is_ruling_by`, `USER_RULING`, `SESSION_RULING`, `PLAN_CHECK_OWNER_COMMAND`, `DEVIATION_RULING_PREFIX` and `SESSION_RULING_OWNER`.
+- Constants: `review_row_vocab.RESULT_PASS_WITH_WARNINGS` and `RESULT_NOT_DISPATCHED`, `loop_end.RULED_BY_SESSION`, `ask_outcome_words.ACCEPTED`.
+- The `scripts/code` entry `land_lane.py` put on `sys.path`.
 
 Two /reflect findings from #395 are fixed here:
 
-- `536a235863eef42c`: `validate_one_finding` in `lib/escape_findings.py` raises `EscapeFindingsError` with the index and the field for its own checks, so the message names the field once. `field_of` now serves only the messages of `review_row_vocab`.
+- `536a235863eef42c`: `validate_one_finding` in `lib/escape_findings.py` raises `EscapeFindingsError` with the index and the field for its own checks, so the message names the field once. `field_of` now serves the messages of `review_row_vocab` and `plan_impact`, and names no field for the latter.
 - `1ce9caaab3a1ffca`: six test names in `test_full_check_receipt.py` said "review driver"; they now say whether the reader passes `accepts_skipped`. No assertion changed.
 
 Left for later, because an open branch edits the files: `check_run_ids`, `review_test_evidence`, `latest_targeted_evidence`, `targeted_tested_tree`, `run_tested_tree`, `rows_of_run_since` and `receipt_problem` in `lib/full_check_receipt.py`; `targeted_setup_failed`, `targeted_no_result` and `_runs_targeted_check` in `review/full_check_targeted.py`.
@@ -41,11 +46,11 @@ Tests deleted, because their only subject is deleted code:
 
 - `test_named_test_targets.py`: every case but the one on which words are targets, which now calls `named_test_targets`.
 - `test_land_lane.py` and `test_merge_gate.py`: the stop during a review, one case each.
-- `test_verifier_rows_inputs.py`: `VerifierPromptTest` and `ChecklistTest`.
+- `test_verifier_rows_inputs.py`: `VerifierPromptTest` and `ChecklistTest`. Its two cases on a moved line that stops the input read stay, now in `ResolveInputsTest`.
 - `test_script_utils.py`: `NamesPathTest`, `NamesPathSigilTest`, `TextsNamePathTest`, and five cases of `TextsNamePathBySuffixTest`; its `path_has_tail` case stays.
 - `test_source_text.py`: `NormalizedBlockCommasTest`.
 - `test_process_group.py`: three `stop_group` cases, and the `group_id` assertion of one case.
-- `test_plan_format.py`: three test strategy cases, two `gate_env_text` cases, and one each for `phase_line_range`, `cited_phases` and `impact_rewords_criterion`.
+- `test_plan_format.py`: three test strategy cases, two `gate_env_text` cases, and one each for `phase_line_range`, `cited_phases` and `impact_rewords_criterion`; the two `ruling_deviation` cases and the unread `RULING_ENTRY` and `SIGNOFF_PLAN` fixtures.
 
 ## Evidence
 
