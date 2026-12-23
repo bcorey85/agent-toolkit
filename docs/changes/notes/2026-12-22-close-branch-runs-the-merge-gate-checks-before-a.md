@@ -10,7 +10,7 @@ kind: "procedure-rule"
 components: ["skill/close-branch"]
 evidence: ["census"]
 watches: []
-proof: ["2026-12-22: `lane_check.py .` in the lane fix/978-early-landing-checks at 2c3d85ca, from the lane copy because the command is not installed yet, printed one line per check: excluded FAIL naming gates/wait_loop_gate.py and tools/merge_gate.py as files the orchestrating session must read, every other check pass, verify-branch not run, exit 0"]
+proof: ["2026-12-22: the /close-branch run on fix/978-early-landing-checks ran `lane_check.py .` in Step 1 at 00e37cb4 and again before Step 6 at 4e5946fe, from the lane copy because the command is not installed yet. Both printed excluded FAIL naming gates/wait_loop_gate.py and tools/merge_gate.py as files the orchestrating session must read, every other check pass and verify-branch not run. The recap listed both files."]
 queue: "978"
 ---
 
