@@ -16,8 +16,8 @@ sys.path.insert(0, str(toolkit_paths.REVIEW_DIR))
 
 
 class LandLaneGateTest(GateCaseBase):
-    """Rule 12: a step that runs land_lane.py in any but the plain form is denied; a mention that runs nothing
-    passes."""
+    """Rule 12: a step that runs land_lane.py in any but the plain form or a help call is denied; a mention that
+    runs nothing passes."""
 
     DENIED = "[git-discipline-gate] land_lane.py runs only as"
 
@@ -314,7 +314,8 @@ class LandLaneGateTest(GateCaseBase):
 
 
 class MergeGateRuleTest(GateCaseBase):
-    """Rule 12: only the plain merge_gate.py form of the main checkout passes, and never for a coder."""
+    """Rule 12: only the plain merge_gate.py form of the main checkout, or a help call of it, passes, and never for a
+    coder."""
 
     TRUSTED = "~/.claude/scripts/tools/merge_gate.py"
     DENIED = "[git-discipline-gate] merge_gate.py runs only as"
