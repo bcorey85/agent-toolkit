@@ -1,7 +1,7 @@
 """Checks for reflect_rows.py: what /reflect's rows store, and what `counts` makes of them.
 
-Every case runs in a temp git repo with HOME set to a temp dir that holds a small ENGINEERING.md, and the row files
-in it, so nothing reaches a real log.
+Every case runs in a temp git repo with HOME set to a temp dir that holds a small ENGINEERING.md and class list, and
+the row files in it, so nothing reaches a real log.
 """
 
 import json
@@ -35,6 +35,12 @@ ENGINEERING = """# Philosophy
 ### Ownership: where would a maintainer look first?
 """
 
+FAILURE_CLASSES = [
+    {"slug": "same-rule-twice", "name": "Same rule or fact in two places"},
+    {"slug": "misleading-name", "name": "Name that misleads"},
+    {"slug": "wrong-module", "name": "Code in the wrong module"},
+]
+
 
 def finding(section, file_path, **extra):
     return {
@@ -44,6 +50,8 @@ def finding(section, file_path, **extra):
         "component": "agent/coder",
         "pattern": f"planted pattern of {file_path}",
         "detail": f"planted detail of {file_path}",
+        "failure_class": "same-rule-twice",
+        "reason": f"planted reason of {file_path}",
         **extra,
     }
 
@@ -56,6 +64,7 @@ class ReflectRowsTest(unittest.TestCase):
         self.engineering = self.temp_root / "home" / "agent-evals" / "ENGINEERING.md"
         self.engineering.parent.mkdir(parents=True)
         self.engineering.write_text(ENGINEERING)
+        (self.engineering.parent / "failure-classes.json").write_text(json.dumps(FAILURE_CLASSES))
         self.row_env = row_files.install(self.temp_root)
         self.repo = self.temp_root / "repo"
         self.repo.mkdir()
@@ -91,6 +100,7 @@ class ReflectRowsTest(unittest.TestCase):
         self.assertEqual(rows[0]["n_findings"], 2)
         self.assertNotIn("planted pattern", json.dumps(rows))
         self.assertNotIn("planted detail", json.dumps(rows))
+        self.assertNotIn("planted reason", json.dumps(rows))
         self.assertEqual(row_files.file_rows(self.row_env, "FINDING_TEXT_FILE"), [])
 
     def test_an_unknown_section_exits_2_and_writes_no_row(self):
@@ -103,13 +113,14 @@ class ReflectRowsTest(unittest.TestCase):
         self.assertEqual(row_files.file_rows(self.row_env, "REVIEW_FINDINGS_FILE"), [])
 
     def test_counts_totals_violations_over_the_counted_runs(self):
-        reused_id, declined_id = self.log(finding("UI state", "a.py"), finding("Testing", "b.py"))
+        misleading = finding("Testing", "b.py", failure_class="misleading-name")
+        reused_id, declined_id = self.log(finding("UI state", "a.py"), misleading)
         declined = self.run_script("outcome", "--id", declined_id, "declined")
         self.assertEqual(declined.returncode, 0, declined.stderr)
-        self.log(finding("UI state", "a.py", finding_id=reused_id), finding("Ownership", "c.py"))
+        misplaced = finding("Ownership", "c.py", failure_class="wrong-module")
+        self.log(finding("UI state", "a.py", finding_id=reused_id), misplaced)
         stopped = self.run_script("log", "--stopped")
         self.assertEqual(stopped.returncode, 0, stopped.stderr)
-        self.engineering.write_text(ENGINEERING.replace("Ownership:", "Owners:"))
         with open(self.row_env["REVIEW_FINDINGS_FILE"], "a", encoding="utf-8") as findings_file:
             findings_file.write("{torn\n")
 
@@ -121,10 +132,10 @@ class ReflectRowsTest(unittest.TestCase):
             [
                 "counted runs: 2",
                 "stopped early: 1",
-                "category\tviolations\tper run\tfixed\tdeclined\topen",
-                "ownership\t1\t0.50\t0\t0\t1\tnot a current section",
-                "testing\t1\t0.50\t0\t1\t0",
-                "ui-state\t1\t0.50\t0\t0\t1",
+                "class\tviolations\tper run\tfixed\tdeclined\topen",
+                "Code in the wrong module\t1\t0.50\t0\t0\t1",
+                "Name that misleads\t1\t0.50\t0\t1\t0",
+                "Same rule or fact in two places\t1\t0.50\t0\t0\t1",
                 "total\t3\t1.50\t0\t1\t2",
                 "skipped unreadable lines: 1",
             ],
@@ -174,7 +185,7 @@ class ReflectRowsTest(unittest.TestCase):
 
     def test_a_user_catch_is_counted_apart_from_the_runs_and_the_rate(self):
         self.log(finding("UI state", "a.py"))
-        self.catch(finding("Testing", "b.py"))
+        self.catch(finding("Testing", "b.py", failure_class="misleading-name"))
 
         done = self.run_script("counts")
 
@@ -184,13 +195,13 @@ class ReflectRowsTest(unittest.TestCase):
             [
                 "counted runs: 1",
                 "stopped early: 0",
-                "category\tviolations\tper run\tfixed\tdeclined\topen",
-                "ui-state\t1\t1.00\t0\t0\t1",
+                "class\tviolations\tper run\tfixed\tdeclined\topen",
+                "Same rule or fact in two places\t1\t1.00\t0\t0\t1",
                 "total\t1\t1.00\t0\t0\t1",
                 "",
                 "caught by the user (not in the runs or rate above)",
-                "category\tviolations\tfixed\tdeclined\topen",
-                "testing\t1\t0\t0\t1",
+                "class\tviolations\tfixed\tdeclined\topen",
+                "Name that misleads\t1\t0\t0\t1",
                 "total\t1\t0\t0\t1",
             ],
         )
@@ -231,6 +242,36 @@ class ReflectRowsTest(unittest.TestCase):
         self.assertEqual((arguments[0], arguments[-1]), ("sighting", "planted pattern of a.py"))
         self.assertEqual(arguments[arguments.index("--components") + 1], "agent/coder")
         self.assertNotIn("planted detail", call)
+
+    def test_approve_moves_the_violations_of_a_proposed_name_and_a_declined_one_stays_declined(self):
+        self.row_env["CLAUDE_TOOLKIT_TELEMETRY"] = "1"
+        proposal = {
+            "failure_class": "no-class-fits",
+            "proposed_class": "Unsafe default value",
+            "closest_class_problem": "planted problem",
+        }
+        _open_id, declined_id = self.log(
+            finding("UI state", "a.py", **proposal), finding("Testing", "b.py", **proposal)
+        )
+        declined = self.run_script("outcome", "--id", declined_id, "declined")
+        self.assertEqual(declined.returncode, 0, declined.stderr)
+
+        approved = self.run_script("approve", "Unsafe default value")
+
+        self.assertEqual(approved.returncode, 0, approved.stderr)
+        done = self.run_script("counts")
+        self.assertIn("Unsafe default value\t2\t2.00\t0\t1\t1", done.stdout.splitlines())
+
+    def test_a_class_set_by_classify_outlives_a_later_outcome_row(self):
+        (violation_id,) = self.log(finding("UI state", "a.py"))
+        classified = self.run_script("classify", "misleading-name", violation_id)
+        self.assertEqual(classified.returncode, 0, classified.stderr)
+
+        fixed = self.run_script("outcome", "--id", violation_id, "fixed")
+
+        self.assertEqual(fixed.returncode, 0, fixed.stderr)
+        done = self.run_script("counts")
+        self.assertIn("Name that misleads\t1\t1.00\t1\t0\t0", done.stdout.splitlines())
 
 
 if __name__ == "__main__":
