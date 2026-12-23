@@ -157,16 +157,15 @@ class SpecBudgetGateTest(unittest.TestCase):
             "agents/spec-leak-check.md",
             "agents/spec-research.md",
             "agents/spec-criteria.md",
-            "agents/goal-blind-researcher.md",
             "skills/_shared/plan-format.md",
             "skills/_shared/closing-phases.md",
         ]
         for name in names:
             self.put(name, words(1000))
         path = self.put("skills/eng-spec/SKILL.md", words(100))
-        reason = self.denial(self.write(str(self.base / "agents/spec-questions.md"), words(2601)))
+        reason = self.denial(self.write(str(self.base / "agents/spec-questions.md"), words(3601)))
         self.assertIn("~8701 words", reason)
-        self.assertIn("currently 7100", reason)
+        self.assertIn("currently 6100", reason)
         self.assert_allowed(self.write(path, words(100)))
 
     def test_deleted_design_decision_file_is_not_guarded(self):
