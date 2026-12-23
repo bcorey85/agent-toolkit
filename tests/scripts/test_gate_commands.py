@@ -20,9 +20,6 @@ import coder_gate_commands
 module_spec = importlib.util.spec_from_file_location("gate_commands", toolkit_paths.CODE_DIR / "gate_commands.py")
 gate_commands = importlib.util.module_from_spec(module_spec)
 module_spec.loader.exec_module(gate_commands)
-coder_gate_spec = importlib.util.spec_from_file_location("coder_gate", toolkit_paths.CODE_DIR / "coder_gate.py")
-coder_gate = importlib.util.module_from_spec(coder_gate_spec)
-coder_gate_spec.loader.exec_module(coder_gate)
 
 RUFF_CONFIG = "[tool.ruff]\n"
 BACKEND_FILES = "**File**: `backend/app/models.py`\n**File**: `backend/app/tests/test_models.py`\n"
@@ -300,7 +297,7 @@ class CoderTestFilesTest(GateCommandsTestCase):
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
         commands = derive(repo, phase)
         test_command = next(command for command in commands if marker in command)
-        return coder_gate.fill_files(test_command, str(repo))
+        return coder_gate_commands.fill_files(test_command, str(repo))
 
     def package_files(self, folder, names, package_json, lock_file="pnpm-lock.yaml"):
         repo_files = {f"{folder}/{name}": "export {}\n" for name in names}

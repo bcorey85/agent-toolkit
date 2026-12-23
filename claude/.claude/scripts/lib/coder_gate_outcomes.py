@@ -103,6 +103,7 @@ RESTORED_NOTE = (
 
 SortedFailures = namedtuple("SortedFailures", ["real_failures", "setup_faults", "command_errors"])
 SetupFault = namedtuple("SetupFault", ["command", "code", "output"])
+GateFailure = namedtuple("GateFailure", ["command", "outcome", "output"])
 
 
 def joined_commands(coder, outcome):
@@ -153,13 +154,12 @@ def setup_fault_note(fault):
     return f" ({text})"
 
 
-def classify_failures(failures, repo_root, changed_file_list=None):
+def classify_failures(failures, repo_root):
     # A command error names a path that does not exist: the command is wrong, not the code.
     real_failures = []
     setup_faults = []
     command_errors = []
-    if changed_file_list is None:
-        changed_file_list = changed_files(repo_root) if failures else []
+    changed_file_list = changed_files(repo_root) if failures else []
     for command, outcome, output in failures:
         code = int(outcome.removeprefix("exit "))
         error_line = missing_path_line(command, output, repo_root)
@@ -179,7 +179,7 @@ def classify_failures(failures, repo_root, changed_file_list=None):
 def gate_outcome(real_failures, command_errors, setup_faults, timed_out, not_started=()):
     # The one outcome of a gate run, worst first. A command error ranks above a setup-fault: the command names a path
     # that does not exist, so the command is wrong whatever the environment is, and the fix is to correct the command.
-    # A command that fails and also shows a setup-fault was already sorted as a command error by sort_failures.
+    # A command that fails and also shows a setup-fault was already sorted as a command error by classify_failures.
     if real_failures:
         return RESULT_FAILED
     if command_errors:
@@ -191,7 +191,7 @@ def gate_outcome(real_failures, command_errors, setup_faults, timed_out, not_sta
     return RESULT_PASS
 
 
-def command_outcomes(sorted_failures, timed_out, skipped, not_started=(), not_run=()):
+def command_outcomes(sorted_failures, timed_out, skipped, not_started, not_run=()):
     # The coder's {command: {"outcome": ..., "detail": ...}} map for every command that did not pass.
     outcomes = {}
     for command, _outcome, _output in sorted_failures.real_failures:
@@ -227,14 +227,16 @@ def failure_text(failures):
     return "\n\n".join(chunks)
 
 
-def denial(failures, narrowed=False):
+def denial(failures, narrowed=False, derived=False):
+    # `derived` is a gate set with --phase, which picks its checks again at each run.
     opening = "The hand-back gate ran the phase's checks and they failed."
     if narrowed:
         opening = NARROWED_DENIAL_OPENING
     failed = failure_text(failures)
+    next_run = "lint and the changed test files" if derived else "the stored commands again"
     advice = (
-        "Fix these, running the tests you need while you work, then call SubagentHandback again: the gate runs lint "
-        "and the changed test files."
+        "Fix these, running the tests you need while you work, then call SubagentHandback again: the gate runs "
+        f"{next_run}."
     )
     return f"{opening}\n\n{failed}\n\n{advice}"
 
