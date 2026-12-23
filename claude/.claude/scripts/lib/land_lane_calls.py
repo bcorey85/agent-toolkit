@@ -2,7 +2,8 @@
 
 land_lane.py and merge_gate.py push to master from inside Python, so no git gate sees the push. The one form a
 non-coder may run either in is the plain `python3 <main checkout's script> <lane worktree>`, with only `cd <dir>`
-steps before it (`gate_steps` reads it; `is_trusted_gate_path` says the script word is the main checkout's copy).
+steps before it (`gate_steps` reads it; `is_trusted_gate_path` says the script word is the main checkout's copy). A
+`python3 <script>` step with `--help` or `-h`, anywhere in a command, prints help and lands nothing (`prints_help`).
 A step runs a script when its command, after wrappers (env, nice, timeout, systemd-run, ...), is the script itself or
 a Python interpreter whose first non-option word is the script or `-m` and its module, or when a launcher (xargs,
 parallel, watch, flock, find -exec), read past its own options by launched_command, a shell `-c` text, an ssh command
@@ -19,6 +20,7 @@ import bash_ast
 import command_words
 import launched_command
 import memory_cap_scope
+import script_utils
 
 SCRIPT_NAME = "land_lane.py"
 GATE_SCRIPT_NAME = "merge_gate.py"
@@ -137,13 +139,6 @@ def step_runs_script(words, script_name):
     return nested_code_runs_script(program, script_name)
 
 
-def _command_step_words(command):
-    parsed = bash_ast.read_command(command)
-    if not parsed.readable:
-        return []
-    return [list(statement.all_words) for statement in parsed.statements]
-
-
 def runs_script(command, script_name):
     """True when a step of the command runs the script. Unreadable text returns `bash_ast.UNREADABLE`."""
     parsed = bash_ast.read_command(command)
@@ -155,17 +150,33 @@ def runs_script(command, script_name):
 class GateStep(typing.NamedTuple):
     words: list
     plain: bool
+    prints_help: bool
+
+
+def prints_help(statement):
+    """True for `python3 <script> ...` with a help flag among its arguments, all literal: both landing scripts print
+    help and return before any work when `help_requested` finds the flag at any place."""
+    words = statement.words
+    if statement.assignments or len(words) < 3 or words[0] != "python3":
+        return False
+    if not all(command_words.is_literal_word(node) for node in statement.word_nodes[2:]):
+        return False
+    return script_utils.help_requested(words[2:])
 
 
 def gate_steps(command, script_name=GATE_SCRIPT_NAME):
     """The steps of the command that run the script, each with whether it is the command's plain step
-    (plain_gate_words)."""
+    (plain_gate_words) and whether it only prints help."""
+    parsed = bash_ast.read_command(command)
+    if not parsed.readable:
+        return []
     plain_words = plain_gate_words(command, script_name)
-    return [
-        GateStep(words, words == plain_words)
-        for words in _command_step_words(command)
-        if step_runs_script(words, script_name)
-    ]
+    steps = []
+    for statement in parsed.statements:
+        words = list(statement.all_words)
+        if step_runs_script(words, script_name):
+            steps.append(GateStep(words, words == plain_words, prints_help(statement)))
+    return steps
 
 
 def plain_gate_words(command, script_name=GATE_SCRIPT_NAME):

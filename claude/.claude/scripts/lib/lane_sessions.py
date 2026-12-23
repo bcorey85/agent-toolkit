@@ -240,7 +240,7 @@ def call_branch(arguments, row_number, nodes=None):
         return None
     branch_word = arguments[position]
     branch_node = nodes[position] if nodes is not None else _branch_node(branch_word, row_number)
-    if command_words.has_substitution_or_tilde(branch_node) or command_words.unquoted_expanding_word(branch_node):
+    if not command_words.is_literal_word(branch_node):
         raise LaneBranchError(
             f"transcript row {row_number} calls {LAUNCHER} with a branch the script cannot read "
             "(it holds a substitution, a tilde, a glob, an =command or a brace list); "

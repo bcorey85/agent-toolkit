@@ -1,7 +1,7 @@
 """command_words.py: what a command's words mean, with no parsing of command text: option shapes, cd targets and path
 words, pipefail settings, `redirection_writes_file`, shell quoting for output, and what the shell expands in a word
-node (`has_substitution_or_tilde`, `unquoted_expanding_word`, `expand_braces`). Owner of each: import it, never add a
-second copy. Imports the standard library and bash_ast only."""
+node (`has_substitution_or_tilde`, `unquoted_expanding_word`, `is_literal_word`, `expand_braces`). Owner of each:
+import it, never add a second copy. Imports the standard library and bash_ast only."""
 
 import itertools
 import os
@@ -510,6 +510,13 @@ def _text_without_expansions(word_node):
             characters[position] = EXPANSION_FILLER
             replaced.add(position)
     return "".join(characters), replaced
+
+
+def is_literal_word(word_node):
+    """True when the shell passes the word on as written: no expansion, substitution, glob, brace list or tilde."""
+    if has_substitution_or_tilde(word_node):
+        return False
+    return not unquoted_expanding_word(word_node)
 
 
 def has_substitution_or_tilde(word_node):
