@@ -10,7 +10,7 @@ kind: "fix"
 components: ["skill/eng-spec"]
 evidence: ["session report"]
 watches: []
-test: ""
+test: "tests/scripts/test_goal_blind_research.py::TestGoalBlindResearch.test_the_headless_claude_gets_no_herdr_variables"
 queue: "1000"
 ---
 
