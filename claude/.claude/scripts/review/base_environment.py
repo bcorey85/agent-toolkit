@@ -1,6 +1,7 @@
 """Whether a run of a test command on the base commit would use the branch's own code or packages. A base failure
 excuses nothing then. Also the ignored folders and untracked links a second worktree of the checkout needs."""
 
+import json
 import os
 import pathlib
 import shutil
@@ -11,6 +12,7 @@ sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
 import check_scope
 import coder_gate_commands
 import editable_installs
+import package_scripts
 import script_core
 import script_utils
 import source_paths
@@ -18,6 +20,8 @@ import source_paths
 # Linked into a comparison worktree, never copied.
 ENVIRONMENT_FOLDERS = frozenset({".venv", "venv", "node_modules"})
 CACHE_FOLDER = "__pycache__"
+TEST_CONFIG_NAMES = frozenset({"pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml", "conftest.py"})
+RUNNER_CONFIG_PREFIXES = ("vitest.config.", "vite.config.", "jest.config.")
 
 
 def comparison_problem(repo, base, command, env):
@@ -84,17 +88,62 @@ def _listed_paths(repo, *arguments):
     return [entry.rstrip("/") for entry in finished.stdout.split("\0") if entry]
 
 
-def _changed_dependencies(repo, base):
-    """The changed paths, untracked ones included, that can give the work tree other packages than the base."""
+def changed_test_setup(repo, base):
+    """The test scripts and runner config files that the work tree changed against `base`. It informs: it refuses
+    nothing."""
+    repo = pathlib.Path(repo).resolve()
+    changed = _changed_paths(repo, base)
+    manifests = [path for path in changed if pathlib.PurePosixPath(path).name == package_scripts.MANIFEST_NAME]
+    names = []
+    if any(_scripts_differ(repo, base, path) for path in manifests):
+        names.append(f"{package_scripts.MANIFEST_NAME} scripts")
+    names.extend(path for path in changed if _is_test_config(path))
+    return names
+
+
+def _scripts_differ(repo, base, path):
+    before = script_utils.git_output(repo, "show", f"{base}:{path}")
+    manifest = repo / path
+    after = manifest.read_text(encoding="utf-8", errors="replace") if manifest.is_file() else None
+    return _scripts_of(path, before) != _scripts_of(path, after)
+
+
+def _scripts_of(path, text):
+    """The `scripts` of a package.json text; the whole text when it is no JSON object, so any change to it shows."""
+    if text is None:
+        return {}
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError as error:
+        print(f"base environment: {path} is not JSON, compared as text: {error}", file=sys.stderr)
+        return text
+    return payload.get("scripts", {}) if isinstance(payload, dict) else text
+
+
+def _is_test_config(path):
+    name = pathlib.PurePosixPath(path).name
+    return name in TEST_CONFIG_NAMES or name.startswith(RUNNER_CONFIG_PREFIXES)
+
+
+def _changed_paths(repo, base):
+    """The paths that differ between `base` and the work tree, untracked ones included, sorted."""
     changed = script_core.diff_paths(repo, "--end-of-options", base, "--")
     untracked = script_core.untracked_paths(repo)
-    tracked = script_utils.git_output(repo, "ls-files", "-z")
-    if changed is None or untracked is None or tracked is None:
+    if changed is None or untracked is None:
         raise ValueError(f"git cannot list the changes of {repo} against {base}")
+    return sorted({*changed, *untracked})
+
+
+def _changed_dependencies(repo, base):
+    """The changed paths, untracked ones included, that can give the work tree other packages than the base."""
+    changed = _changed_paths(repo, base)
+    tracked = script_utils.git_output(repo, "ls-files", "-z")
+    if tracked is None:
+        raise ValueError(f"git cannot list the files of {repo}")
 
     tracked_names = {pathlib.PurePosixPath(path).name for path in tracked.split("\0")}
     tracks_lockfile = not source_paths.LOCKFILE_NAMES.isdisjoint(tracked_names)
-    return sorted(path for path in {*changed, *untracked} if _changes_packages(path, tracks_lockfile))
+    return [path for path in changed if _changes_packages(path, tracks_lockfile)]
 
 
 def _changes_packages(path, tracks_lockfile):

@@ -1,22 +1,24 @@
-"""One run of a test command on a clean temporary worktree of the base commit, and the store of its results.
+"""Runs of a test command on a clean temporary worktree of a commit, the store of the base commit's results, and the
+judgment of a failure against them.
 
-The targeted check (review/full_check_targeted.py) asks `base_blocks` whether the failures of a step also fail on the
-base commit, which tracked files the command changes or deletes there (`changed`) and which untracked files it creates
-(`created`). The run happens at most once per (base, command, environment digest): its result row is stored in
-`full-check/base-failures.jsonl` of the repo's git dir, and every later ask with the same key reuses it. A run that
-timed out or was killed by a stop signal stores no row, so the next ask runs the base again. A row from another
-environment, an old timed-out row, an old row with no digest, or an old row with no `changed`, `created` or `masked`
-is never reused (without `masked`, its block hashes include random values). A command that uses a variable the digest
-leaves out reuses only a row this process wrote.
+`judge_against_base` compares the failed tests of a run with those of the same command on the base commit. unittest and
+Django print their report, so the finished run is read. Other runners write one, so the command runs again on a snapshot
+of the work tree (`branch_run`). `base_blocks` also tells the targeted check which tracked files the command changes or
+deletes on the base (`changed`) and which untracked files it creates (`created`). The base run happens at most once per
+(base, command, environment digest): its row is stored in `full-check/base-failures.jsonl` of the repo's git dir. A run
+that timed out or was killed by a stop signal stores no row, so the next ask runs the base again. A row from another
+environment or another reader version is never reused. A command that uses a variable the digest leaves out reuses only
+a row this process wrote.
 
 The worktree lives in a temp folder of this checkout's git dir, outside `.git` because jest finds no test under it, and
 is gone once `git worktree list` no longer lists it. It is removed after every run, also on error or timeout, and a
-leftover one from a killed run is swept before the next. One lock per checkout covers the store lookup through the row
-write.
+leftover one from a killed run is swept before the next. One lock per checkout covers a branch run, and the store
+lookup through the row write of a base run.
 Fail policy: the base never excuses a failure unless its blocks matched; a store that cannot be read or written raises
 ValueError or OSError, which the caller turns into a setup fault. A worktree that cannot be made or removed is reported
 and never raised past the run's own result."""
 
+import contextlib
 import hashlib
 import json
 import os
@@ -29,17 +31,26 @@ from typing import NamedTuple
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib")]
 
-import check_output
+import base_environment
 import check_scope
+import failure_report
 import file_lock
+import report_command
 import script_utils
 import worktree_snapshot
-from full_check_base import NO_RESULT_RESULTS, NOT_RUN_TIMEOUT
+from failure_report import READER_VERSION, FailureReport
+from full_check_base import CHECK_ONLY_PASSED, NO_RESULT_RESULTS, NOT_RUN_INTERRUPTED, NOT_RUN_TIMEOUT, PASSED
 from gate_env import env_digest, uses_excluded_variable
 
 STORE_GIT_PATH = "full-check/base-failures.jsonl"
 LOCK_GIT_PATH = "full-check/base-run.lock"
+# git keeps refs under refs/worktree apart for each linked worktree.
+SNAPSHOT_REF = "refs/worktree/base-run/snapshot"
 WORKTREE_LINE_PREFIX = "worktree "
+LOCKED_PROBLEM = "another base run of this checkout is still running"
+CHANGED_ON_RERUN = "the failures changed when the command ran again on a copy of this branch"
+# Why a failure is not excused.
+ONLY_HERE, DIFFERS, NOT_COMPARED = "only here", "differs", "not compared"
 # The run ids of the rows this process wrote.
 _OWN_RUN_IDS = set()
 
@@ -50,6 +61,32 @@ class BaseResult(NamedTuple):
     row: dict | None
     reason: str
     unfinished: str = ""
+
+
+class ReportedRun(NamedTuple):
+    """One run on a commit. `result` is empty when nothing ran; `report.problem` then says why, as it says how a run
+    with a NO_RESULT_RESULTS result ended."""
+
+    report: FailureReport
+    result: str
+    output: str
+    details: dict
+    changed: dict
+    created: list
+
+
+class BaseJudgment(NamedTuple):
+    """`difference` is empty when excused, else ONLY_HERE, DIFFERS or NOT_COMPARED. `note` is for a person."""
+
+    excused: bool
+    difference: str
+    base_failure: dict | None
+    entry: dict | None
+    note: str
+
+
+class BaseRunNoResultError(Exception):
+    """A base run or report run the verdict needs timed out or was killed, so the check has no result."""
 
 
 def store_path(repo):
@@ -65,6 +102,8 @@ def parse_row(path, number, line):
         raise ValueError(f"{path}:{number}: row is not an object")
 
     expected_types = {"run_id": str, "base": str, "command": str, "timed_out": bool, "at": (int, float)}
+    if row.get("reader") == READER_VERSION:
+        expected_types |= {"problem": str, "exit": int}
     for key, expected in expected_types.items():
         if key not in row or not isinstance(row[key], expected):
             raise ValueError(f"{path}:{number}: row has no valid {key!r}")
@@ -109,10 +148,10 @@ def read_rows(path):
 
 
 def recorded_row(rows, base, command, digest):
-    """The newest row for this base, command and environment digest, or None. A timed-out row and a row with no digest,
-    no `changed` key, no `created` key or no `masked` key never match."""
+    """The newest row for this base, command and environment digest, or None. A timed-out row, a row with no digest and
+    a row of another reader version never match."""
     for row in reversed(rows):
-        if "created" not in row or "changed" not in row or "masked" not in row or row["timed_out"]:
+        if row.get("reader") != READER_VERSION or row["timed_out"]:
             continue
         if row["base"] == base and row["command"] == command and row.get("env_digest") == digest:
             return row
@@ -203,54 +242,115 @@ def link_env_dirs(repo, worktree, dirs):
         link.symlink_to(pathlib.Path(repo) / name)
 
 
-def run_on_worktree(repo, worktree, base, command, env, timeout, run_fn):
-    """The BaseResult of one run of `command` in `worktree`, its row not yet stored."""
-    digest = env_digest(env)
+def run_on_commit(repo, commit, command, env, timeout, base, run_fn):
+    """The ReportedRun of `command` on a fresh worktree of `commit`. The caller holds the base run lock, so the sweep
+    never removes a live worktree."""
+    folder = owned_folder(repo)
+    refusal = claim_folder(folder)
+    if refusal:
+        return _not_run(refusal)
+    sweep_leftovers(repo, folder)
+    worktree = folder / uuid.uuid4().hex
+    added = script_utils.run_git(repo, "worktree", "add", "--detach", str(worktree), commit)
+    if added.returncode != 0:
+        problem = added.stderr.strip() or f"git worktree add exited {added.returncode}"
+        return _not_run(problem)
+    try:
+        return _run_in_worktree(repo, worktree, command, env, timeout, base, run_fn)
+    finally:
+        remove_worktree(repo, worktree)
+
+
+def _not_run(problem):
+    return ReportedRun(FailureReport(None, problem), "", "", {}, {}, [])
+
+
+def _run_in_worktree(repo, worktree, command, env, timeout, base, run_fn):
     dirs = env_dirs(repo, command)
     link_env_dirs(repo, worktree, dirs)
     log_file = worktree.parent / f"{worktree.name}.log"
+    report_file = worktree.parent / f"{worktree.name}.xml"
+    reported = report_command.report_command(repo, command, env, report_file)
+    run_command, run_env = command, env
+    if reported and not reported.problem:
+        run_command, run_env = reported.command, reported.env
+
     try:
-        result, _tail, details = run_fn(worktree, command, str(log_file), timeout, env=env, base=base, targeted=True)
+        result, _tail, details = run_fn(
+            worktree, run_command, str(log_file), timeout, env=run_env, base=base, targeted=True
+        )
         if result in NO_RESULT_RESULTS:
             ending = "timed out" if result == NOT_RUN_TIMEOUT else "was killed by a stop signal"
-            return BaseResult(None, f"the base run of this command {ending}", result)
+            return ReportedRun(FailureReport(None, ending), result, "", details, {}, [])
+
         output = log_file.read_text(errors="replace")
-        blocks = check_output.failure_blocks(worktree, output, dirs)
         touched = [*details["changed"], *details["rewrote_edited"]]
         changed = worktree_snapshot.file_hashes(worktree, touched)
-        created = sorted(details["created"])
+        ran = ReportedRun(None, result, output, details, changed, sorted(details["created"]))
+        report = _read_failures(worktree, reported, ran, report_file, dirs)
+        return ran._replace(report=report)
     finally:
         log_file.unlink(missing_ok=True)
-    row = {
-        "run_id": uuid.uuid4().hex,
-        "base": base,
-        "command": command,
-        "env_digest": digest,
-        "blocks": blocks,
-        "masked": True,
-        "changed": changed,
-        "created": created,
-        "timed_out": False,
-        "at": time.time(),
-    }
-    return BaseResult(row, "")
+        report_file.unlink(missing_ok=True)
+
+
+def _read_failures(worktree, reported, ran, report_file, env_folders):
+    if reported is None:
+        return FailureReport(None, "the command runs no test")
+    if reported.problem:
+        return FailureReport(None, reported.problem)
+    if ran.details["exit_code"] == 0:
+        if ran.result in (PASSED, CHECK_ONLY_PASSED):
+            return FailureReport({}, "")
+        return FailureReport(None, f"it exits 0 with the result `{ran.result}`")
+    if reported.runner == report_command.UNITTEST:
+        return failure_report.read_unittest(worktree, ran.output, env_folders)
+    return failure_report.read_report(worktree, reported.folder, reported.runner, report_file, ran.output)
+
+
+@contextlib.contextmanager
+def _base_run_lock(repo, timeout):
+    lock_path = script_utils.required_git_path(repo, LOCK_GIT_PATH)
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with file_lock.hold_exclusive(lock_path, timeout):
+        yield
+
+
+def branch_run(repo, command, env, timeout, base, run_fn):
+    """The ReportedRun of `command` on a snapshot commit of the work tree, which is never written."""
+    try:
+        with _base_run_lock(repo, timeout):
+            return _run_on_snapshot(repo, command, env, timeout, base, run_fn)
+    except file_lock.LockTimeoutError as error:
+        print(f"base failure run: {error}", file=sys.stderr)
+        return _not_run(LOCKED_PROBLEM)
+
+
+def _run_on_snapshot(repo, command, env, timeout, base, run_fn):
+    try:
+        snapshot = worktree_snapshot.save_snapshot(repo, SNAPSHOT_REF)
+        return run_on_commit(repo, snapshot, command, env, timeout, base, run_fn)
+    except (worktree_snapshot.WorkTreeTreeError, script_utils.GitCallError) as error:
+        print(f"base failure run: no snapshot of {repo}: {error}", file=sys.stderr)
+        return _not_run(str(error))
+    finally:
+        script_utils.run_git(repo, "update-ref", "-d", SNAPSHOT_REF)
 
 
 def base_blocks(repo, base, command, env, timeout, run_fn, *, why=""):
     """BaseResult(row, reason): the stored row of `command` on the base commit under the environment `env` (digest in
-    `env_digest`), run once per base, command and environment digest when none exists. The row's `blocks` are
-    check_output.failure_blocks of the run (None when its report cannot be compared), its `changed` the hash of each
-    tracked file the run changed, None for a deleted one, and its `created` the sorted untracked files the run left in
-    the worktree. With no row, `reason` says why: the git error, or how the run ended with no result, which
-    `unfinished` then names. `run_fn` is review/full_check.run. `why` goes into the line printed before a new run."""
-    lock_path = script_utils.required_git_path(repo, LOCK_GIT_PATH)
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    `env_digest`), run once per base, command and environment digest when none exists. The row's `blocks` are the
+    failed tests of the run (None when they cannot be compared, `problem` then saying why), its `exit` the exit code,
+    its `changed` the hash of each tracked file the run changed, None for a deleted one, and its `created` the sorted
+    untracked files the run left in the worktree. With no row, `reason` says why: the git error, or how the run ended
+    with no result, which `unfinished` then names. `run_fn` is review/full_check.run. `why` goes into the line printed
+    before a new run."""
     try:
-        with file_lock.hold_exclusive(lock_path, timeout):
+        with _base_run_lock(repo, timeout):
             return _recorded_or_run(repo, base, command, env, timeout, run_fn, why)
     except file_lock.LockTimeoutError as error:
         print(f"base failure run: {error}", file=sys.stderr)
-        return BaseResult(None, "another base run of this checkout is still running", NOT_RUN_TIMEOUT)
+        return BaseResult(None, LOCKED_PROBLEM, NOT_RUN_TIMEOUT)
 
 
 def _recorded_or_run(repo, base, command, env, timeout, run_fn, why):
@@ -259,23 +359,101 @@ def _recorded_or_run(repo, base, command, env, timeout, run_fn, why):
     if recorded and (not uses_excluded_variable(command) or recorded["run_id"] in _OWN_RUN_IDS):
         return BaseResult(recorded, "")
 
-    folder = owned_folder(repo)
-    refusal = claim_folder(folder)
-    if refusal:
-        return BaseResult(None, f"no base run was made: {refusal}")
-    sweep_leftovers(repo, folder)
-    worktree = folder / uuid.uuid4().hex
-    added = script_utils.run_git(repo, "worktree", "add", "--detach", str(worktree), base)
-    if added.returncode != 0:
-        problem = added.stderr.strip() or f"git worktree add exited {added.returncode}"
-        return BaseResult(None, f"no base run was made: {problem}")
-
     print(f"base run: started `{command}` on {base[:8]}: {why}", flush=True)
-    try:
-        ran = run_on_worktree(repo, worktree, base, command, env, timeout, run_fn)
-    finally:
-        remove_worktree(repo, worktree)
-    if ran.row:
-        script_utils.append_jsonl(path, ran.row)
-        _OWN_RUN_IDS.add(ran.row["run_id"])
-    return ran
+    ran = run_on_commit(repo, base, command, env, timeout, base, run_fn)
+    if not ran.result:
+        return BaseResult(None, f"no base run was made: {ran.report.problem}")
+    if ran.result in NO_RESULT_RESULTS:
+        return BaseResult(None, f"the base run of this command {ran.report.problem}", ran.result)
+
+    row = {
+        "run_id": uuid.uuid4().hex,
+        "base": base,
+        "command": command,
+        "env_digest": env_digest(env),
+        "reader": READER_VERSION,
+        "blocks": ran.report.blocks,
+        "problem": ran.report.problem,
+        "exit": ran.details["exit_code"],
+        "changed": ran.changed,
+        "created": ran.created,
+        "timed_out": False,
+        "at": time.time(),
+    }
+    script_utils.append_jsonl(path, row)
+    _OWN_RUN_IDS.add(row["run_id"])
+    return BaseResult(row, "")
+
+
+def judge_against_base(repo, command, step_output, exit_code, base, timeout, env, run_fn):
+    """Whether every failed test of a finished run of `command` fails the same way on the base commit, with the same
+    exit code. None when the command runs no test. A store that cannot be read raises ValueError or OSError."""
+    reported = report_command.report_command(repo, command, env, "")
+    if reported is None:
+        return None
+    problem = reported.problem or base_environment.comparison_problem(repo, base, command, env)
+    if problem:
+        return _not_compared(problem)
+
+    if reported.runner == report_command.UNITTEST:
+        branch = failure_report.read_unittest(repo, step_output, env_dirs(repo, command))
+    else:
+        print(f"report run: started `{command}`", flush=True)
+        ran = branch_run(repo, command, env, timeout, base, run_fn)
+        if ran.result == NOT_RUN_INTERRUPTED:
+            raise BaseRunNoResultError(f"the report run of this command {ran.report.problem}")
+        problem = _rerun_problem(reported.runner, ran, step_output, exit_code)
+        if problem:
+            return _not_compared(problem)
+        branch = ran.report
+    if branch.blocks is None:
+        return _not_compared(branch.problem)
+
+    why = f"it fails here with {len(branch.blocks)} failed tests"
+    found = base_blocks(repo, base, command, env, timeout, run_fn, why=why)
+    if found.unfinished == NOT_RUN_INTERRUPTED:
+        raise BaseRunNoResultError(found.reason)
+    if found.row is None:
+        return _not_compared(found.reason)
+    if found.row["blocks"] is None:
+        return _not_compared(f"the base run: {found.row['problem']}")
+    return _compare_with_base(command, base, branch.blocks, found.row, exit_code)
+
+
+def _rerun_problem(runner, ran, step_output, exit_code):
+    """Why the report run cannot stand for the run that failed, or ""."""
+    if not ran.result:
+        return f"no run on a copy of this branch was made: {ran.report.problem}"
+    if ran.result in NO_RESULT_RESULTS:
+        return f"the report run of this command {ran.report.problem}"
+
+    first_count = failure_report.failed_count(runner, step_output)
+    second_count = failure_report.failed_count(runner, ran.output)
+    if ran.details["exit_code"] != exit_code or first_count is None or first_count != second_count:
+        return CHANGED_ON_RERUN
+    return ""
+
+
+def _not_compared(reason):
+    return BaseJudgment(False, NOT_COMPARED, None, None, f"cannot compare with the base: {reason}")
+
+
+def _compare_with_base(command, base, blocks, row, exit_code):
+    on_base = row["blocks"]
+    only_here = sorted(test for test in blocks if test not in on_base)
+    differing = sorted(test for test, digest in blocks.items() if test in on_base and on_base[test] != digest)
+    notes = []
+    if only_here:
+        notes.append("fails only here: " + "; ".join(only_here))
+    if differing:
+        notes.append("fails differently on the base: " + "; ".join(differing))
+    if notes:
+        difference = ONLY_HERE if only_here else DIFFERS
+        return BaseJudgment(False, difference, None, None, "; ".join(notes))
+    if exit_code != row["exit"]:
+        note = f"exits {exit_code} here and {row['exit']} on the base"
+        return BaseJudgment(False, DIFFERS, None, None, note)
+
+    base_failure = {"commit": base, "run_id": row["run_id"]}
+    entry = {"command": command, "base": base, "base_run": row["run_id"], "tests": sorted(blocks)}
+    return BaseJudgment(True, "", base_failure, entry, "")

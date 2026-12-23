@@ -32,6 +32,7 @@ import check_scan
 import check_scope
 import collision_retry
 import expected_red
+import failure_report
 import format_files
 import full_check_receipt
 import full_check_targeted
@@ -393,7 +394,7 @@ def failure_evidence(repo, command, log, base, start, result, output, details, e
     match = full_check_receipt.matching_base_run(repo, base, command, signature)
     if match:
         details["base_failure"] = match
-        blocks = check_output.split_failure_blocks(output)
+        blocks = failure_report.split_failure_blocks(output)
         details["base_failure_tests"] = [header for _kind, header, _lines in blocks]
     return signature
 

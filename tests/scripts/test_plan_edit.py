@@ -567,7 +567,7 @@ class BaseFailureStoreKeyTests(unittest.TestCase):
     def run_fn(self, worktree, command, log_file, timeout, env=None, base=None, targeted=False):
         self.calls += 1
         pathlib.Path(log_file).write_text("")
-        return full_check_base.PASSED, "", full_check_base.empty_details()
+        return full_check_base.PASSED, "", {**full_check_base.empty_details(), "exit_code": 0}
 
     def ask(self, env):
         return base_failure_run.base_blocks(self.repo, self.base, self.COMMAND, env, 60, self.run_fn)

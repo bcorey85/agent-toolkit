@@ -18,17 +18,18 @@ import shutil
 import sys
 import time
 import uuid
+from typing import NamedTuple
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib", "../code")]
 
 import base_environment
 import base_failure_run
-import check_output
 import check_scope
 import close_proof
 import command_cover
 import command_targets
 import failed_test_rerun
+import failure_report
 import file_lock
 import full_check
 import full_check_base
@@ -69,6 +70,13 @@ class NoResultError(Exception):
     """A command ended with no result, so nothing is judged."""
 
 
+class SideRun(NamedTuple):
+    """One rerun of the failed tests. `blocks` is {} when it passed, None when its output cannot be read."""
+
+    blocks: dict | None
+    exit_code: int
+
+
 class CloseRun:
     def __init__(self, repo, plan, base, timeout):
         self.repo = repo
@@ -106,10 +114,13 @@ class CloseRun:
                 return statuses
             time.sleep(CI_POLL_SECONDS)
 
-    def record(self, command, tree, verdict, reason="", log=None, *, rejudge=False):
+    def record(self, command, tree, verdict, reason="", log=None, *, rejudge=False, exit_code=None):
         fields = {"verdict": verdict, "reason": reason, "base": self.base, "env_digest": self.env_digest}
         fields["log"] = str(log) if log else ""
         fields["rejudge"] = rejudge
+        # A later comparison of this log needs the exit code of the run that wrote it.
+        if exit_code is not None:
+            fields["exit"] = exit_code
         if log and command in self.shared_runs.values():
             output = pathlib.Path(log).read_text(errors="replace")
             fields["ran_labels"] = command_cover.labels_that_ran(command, self.repo, output)
@@ -146,7 +157,7 @@ class CloseRun:
 
         saved = self.saved_failure(status)
         if saved:
-            return self.judge(command, tree, saved)
+            return self.judge(command, tree, saved, status.row["exit"])
         return self.run_command(command, tree)
 
     def executed(self, command):
@@ -158,7 +169,7 @@ class CloseRun:
     def saved_failure(self, status):
         """The log of a finished run that only its comparison with the base can still change, else None."""
         row = status.row
-        if not row or not row.get("log") or not pathlib.Path(row["log"]).is_file():
+        if not row or "exit" not in row or not row.get("log") or not pathlib.Path(row["log"]).is_file():
             return None
         if status.verdict == close_proof.UNJUDGED or row.get("rejudge"):
             return pathlib.Path(row["log"])
@@ -213,8 +224,8 @@ class CloseRun:
             return self.record(command, tree, close_proof.CANNOT_RUN, result, log)
         if details["exit_code"] == 0:
             return self.record(command, tree, close_proof.NOT_COMPARABLE, result, log)
-        self.record(command, tree, close_proof.UNJUDGED, result, log)
-        return self.judge(command, tree, log)
+        self.record(command, tree, close_proof.UNJUDGED, result, log, exit_code=details["exit_code"])
+        return self.judge(command, tree, log, details["exit_code"])
 
     def undo_after_stop(self, command, run_id, before, groups, dirty_files):
         """Put back what a stopped command changed. Only the first stop signal raises, so a later one cannot cut
@@ -248,7 +259,7 @@ class CloseRun:
             raise CloseStopError(f"`{command}` changed files that cannot be put back: {problem}")
         print(f"close run: put back the files the command changed: {', '.join(changes.paths)}")
 
-    def judge(self, command, tree, log):
+    def judge(self, command, tree, log, exit_code):
         """The failed tests run alone first; the whole command on the base only when that does not settle it."""
         output = log.read_text(errors="replace")
         # The base and the rerun print at the run's verbosity.
@@ -268,31 +279,40 @@ class CloseRun:
             verdict, reason, no_result = None, "", error
 
         if verdict != close_proof.SETTLED:
-            as_base = self.tests_failing_as_on_base(executed, output)
-            if as_base:
-                verdict, reason, rejudge = close_proof.FAILED_AS_BASE, as_base, False
+            judgment = self.base_judgment(executed, output, exit_code)
+            if judgment and judgment.excused:
+                verdict, rejudge = close_proof.FAILED_AS_BASE, False
+                reason = "; ".join(judgment.entry["tests"])
             elif no_result:
                 raise no_result
+            elif judgment and verdict != close_proof.FAILED:
+                only_here = judgment.difference == base_failure_run.ONLY_HERE
+                verdict = close_proof.FAILED if only_here else close_proof.NOT_COMPARABLE
+                reason = f"`{command}` {judgment.note}"
 
-        problem = ""
         if verdict in close_proof.GREEN:
-            problem = base_environment.comparison_problem(self.repo, self.base, command, self.env)
-        if problem:
-            reason = f"`{command}` could not be compared with the base: {problem}"
-            return self.record(command, tree, close_proof.NOT_COMPARABLE, reason, log)
-        return self.record(command, tree, verdict, reason, log, rejudge=rejudge)
+            verdict, reason = self.checked_green(command, verdict, reason)
+        return self.record(command, tree, verdict, reason, log, rejudge=rejudge, exit_code=exit_code)
 
-    def tests_failing_as_on_base(self, command, output):
-        """The failed tests when the whole command fails the same way on the base, else ""."""
+    def checked_green(self, command, verdict, reason):
+        """(verdict, reason) of a green comparison: refused when the base run would not use the base's code, else with
+        the changed test setup named."""
+        problem = base_environment.comparison_problem(self.repo, self.base, command, self.env)
+        if problem:
+            return close_proof.NOT_COMPARABLE, f"`{command}` could not be compared with the base: {problem}"
+        changed = base_environment.changed_test_setup(self.repo, self.base)
+        if changed:
+            reason = f"{reason}; the branch changed {', '.join(changed)}"
+        return verdict, reason
+
+    def base_judgment(self, command, output, exit_code):
+        """The whole command compared with the base, None when it runs no test."""
         try:
-            judgment = full_check_targeted.judge_against_base(
-                self.repo, command, output, self.base, self.timeout, self.env, full_check.run
+            return base_failure_run.judge_against_base(
+                self.repo, command, output, exit_code, self.base, self.timeout, self.env, full_check.run
             )
-        except full_check_targeted.BaseRunNoResultError as error:
+        except base_failure_run.BaseRunNoResultError as error:
             raise NoResultError(str(error)) from error
-        if judgment and judgment.excused:
-            return "; ".join(judgment.entry["tests"])
-        return ""
 
     def timeout_reason(self):
         return f"it did not finish within {self.timeout} s; run again with a longer --timeout"
@@ -303,7 +323,7 @@ class CloseRun:
         folders = base_environment.ignored_folders(self.repo)
         environment_names = base_environment.ENVIRONMENT_FOLDERS
         left_out = [folder for folder in folders if pathlib.PurePosixPath(folder).name in environment_names]
-        original = check_output.failure_blocks(self.repo, output, left_out)
+        original = failure_report.read_unittest(self.repo, output, left_out).blocks
         selectors = failed_test_rerun.failed_tests(command, output, self.repo)
         if not original or not selectors:
             return close_proof.NOT_COMPARABLE, f"{not_compared}: its failed tests cannot be named"
@@ -314,23 +334,29 @@ class CloseRun:
         print(f"close run: rerunning only the failed tests: `{narrowed}`", flush=True)
         with _comparison_worktrees(self.repo, self.base, command, folders) as worktrees:
             sides = [self.failures_in(worktree, narrowed, left_out) for worktree in worktrees]
-        if None in sides:
+        if any(side.blocks is None for side in sides):
             return close_proof.NOT_COMPARABLE, f"{not_compared}: the rerun's output cannot be read test by test"
 
         branch, base = sides
         differing = sorted(
             title
-            for title in {*original, *branch, *base}
-            if branch.get(title) != base.get(title) or branch.get(title) not in (None, original.get(title))
+            for title in {*original, *branch.blocks, *base.blocks}
+            if branch.blocks.get(title) != base.blocks.get(title)
+            or branch.blocks.get(title) not in (None, original.get(title))
         )
         if differing:
-            return close_proof.FAILED, "differs from the base: " + "; ".join(differing)
+            new_here = any(title in branch.blocks and title not in base.blocks for title in differing)
+            verdict = close_proof.FAILED if new_here else close_proof.NOT_COMPARABLE
+            return verdict, "differs from the base: " + "; ".join(differing)
+        if branch.exit_code != base.exit_code:
+            codes = f"exits {branch.exit_code} here and {base.exit_code} on the base"
+            return close_proof.NOT_COMPARABLE, f"{not_compared}: the rerun {codes}"
         return close_proof.SETTLED, "; ".join(sorted(original))
 
     def failures_in(self, worktree, command, left_out):
-        """The failure blocks of one run in `worktree`, {} when it passed, None when they cannot be read."""
+        """The SideRun of one run in `worktree`."""
         log = worktree.parent / f"{worktree.name}.log"
-        result, _tail, _details = full_check.run(
+        result, _tail, details = full_check.run(
             worktree, command, str(log), self.timeout, env=self.env, base=self.base, targeted=True
         )
         status = full_check_targeted.targeted_exit(result)
@@ -339,10 +365,11 @@ class CloseRun:
         if status == full_check_targeted.NO_RESULT_EXIT:
             raise NoResultError(result)
         if status == 0:
-            return {}
+            return SideRun({}, 0)
         # A message can hold the worktree's own path; both sides must read as the checkout.
         output = log.read_text(errors="replace").replace(str(worktree), str(self.repo))
-        return check_output.failure_blocks(self.repo, output, left_out)
+        blocks = failure_report.read_unittest(self.repo, output, left_out).blocks
+        return SideRun(blocks, details["exit_code"])
 
 
 def _edit_warning(changes):

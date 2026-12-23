@@ -39,9 +39,9 @@ notes_tree is valid only while HEAD still names the commit in its head and its t
 A later started run with no finished row (a killed run) leaves no older receipt valid.
 
 Targeted evidence is a separate store, `full-check/targeted-evidence.jsonl`: a start row per attempt, then one
-completion row when every step passed or was excused. A step is excused when it failed only in unittest-format test
-blocks that fail the same way on the base commit; the completion row then lists it under `base_failures` and its
-`tested` stays false for that step. A green test step whose only change to the tree is new files the same command also
+completion row when every step passed or was excused. A step is excused when it failed only in tests that fail the
+same way on the base commit; the completion row then lists it under `base_failures` and its `tested` stays false for
+that step. A green test step whose only change to the tree is new files the same command also
 creates on the base commit has them removed, and the row lists the step under `base_artifacts`. A step judged from a
 recorded run of the same command (lib/command_runs.py) is listed under `reused`.
 """
