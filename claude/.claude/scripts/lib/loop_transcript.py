@@ -45,6 +45,16 @@ def notification_carrier(record):
     return user_text + " " + prompt
 
 
+def queued_command_attachment(record):
+    """The attachment of a queued_command attachment record, or None."""
+    attachment = record.get("attachment")
+    if record.get("type") != "attachment" or not isinstance(attachment, dict):
+        return None
+    if attachment.get("type") != "queued_command":
+        return None
+    return attachment
+
+
 def background_fork_id(tool_use_result):
     """The agent id of the background forked run a Skill result says it started: the `agentId` of a dict whose
     `status` is "forked" and whose `background` and `agentId` are truthy. None for any other value."""

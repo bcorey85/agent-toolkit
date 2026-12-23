@@ -2,23 +2,25 @@
 
 Parses code-fork Bash calls (`phase_start.py`, `plan_edit.py`, `full_check.py --targeted` and
 `code_wait.py check`) with `cd` directory tracking and shell-assignment expansion, and
-classifies incomplete-stop Write calls to `<run folder>/stop.md`. Consumed by `lib/fork_review_transcript.py` and
-`lib/fork_review.py`."""
+reads incomplete stops of `<run folder>/stop.md`, written by Write or by write_stop.py. Consumed by
+`lib/fork_review_transcript.py` and `lib/fork_review.py`."""
 
 import dataclasses
 import os
 import pathlib
 import re
+import sys
 
+import code_run_folder
 from bash_ast import read_command, unquote_word
 from code_run_names import (
     FULL_CHECK_SCRIPT,
     PHASE_START_SCRIPT,
     PLAN_EDIT_SCRIPT,
-    RUN_FOLDER_NAME,
     TARGETED_FLAG,
     WAIT_CHECK_VERB,
     WAIT_SCRIPT,
+    WRITE_STOP_SCRIPT,
     check_start,
 )
 from command_words import (
@@ -30,8 +32,10 @@ from command_words import (
     variable_assignments,
     word_names_command,
 )
-from launched_command import placed_statements
+from full_check_receipt import TargetedCallScope, targeted_evidence_in_call
+from launched_command import interpreter_family, is_trusted_script_path, placed_statements, toolkit_dirs
 from stop_file_names import STOP_FILE
+from transcript_time import epoch_of_timestamp
 
 RUNTIME_VALUE = "\0"
 TARGETED_VALUE_OPTIONS = frozenset({"--base", "--log", "--plan", "--phase", "--timeout", "--ci-gate"})
@@ -58,12 +62,51 @@ class TargetedCheck:
     joined: bool = False
 
 
-def is_run_folder_stop(file_path):
-    """Whether a path is the stop file of a /code run folder: `stop.md` in a `code-phase` folder inside a git dir."""
-    path = pathlib.PurePath(file_path)
-    if path.name != STOP_FILE or path.parent.name != RUN_FOLDER_NAME:
+def run_folder_stop(repo):
+    """The resolved stop.md path of the run folder of `repo`, or None when there is no repo or git cannot say."""
+    if not repo:
+        return None
+    folder = code_run_folder.phase_dir_or_none(repo)
+    return (folder / STOP_FILE).resolve() if folder else None
+
+
+def is_toolkit_write_stop(word):
+    """Whether the script word is the toolkit's own write_stop.py, links resolved."""
+    if not is_trusted_script_path(word):
         return False
-    return ".git" in path.parts[:-2]
+    resolved = os.path.realpath(os.path.expanduser(word))
+    for toolkit_dir in toolkit_dirs():
+        helper = os.path.join(toolkit_dir, "scripts", "code", WRITE_STOP_SCRIPT)
+        if resolved == os.path.realpath(helper):
+            return True
+    return False
+
+
+def runs_write_stop(command):
+    """Whether a call in `command` runs the toolkit's write_stop.py for stop.md."""
+    parsed = read_command(command)
+    for placed in placed_statements(parsed, "/", on_unread=lambda _reason: None):
+        words = placed.words
+        if interpreter_family(words[0]) == "python":
+            words = words[1:]
+        if words and is_toolkit_write_stop(words[0]) and words[1:] in ([], [STOP_FILE]):
+            return True
+    return False
+
+
+def stop_text_written_in_call(stop, started, finished):
+    """The text of the file `stop` when it was last written between the two transcript timestamps, else None."""
+    if not isinstance(started, str) or not isinstance(finished, str):
+        return None
+    try:
+        window = TargetedCallScope(None, None, epoch_of_timestamp(started), epoch_of_timestamp(finished), None, None)
+        written = stop.stat().st_mtime
+        if not targeted_evidence_in_call(window, written, written):
+            return None
+        return stop.read_text(encoding="utf-8")
+    except (OSError, ValueError) as error:
+        print(f"fork-review: cannot read the stop {stop}: {error}", file=sys.stderr)
+        return None
 
 
 def is_incomplete_stop_text(text):
@@ -74,12 +117,6 @@ def is_incomplete_stop_text(text):
         return False
     reason_lines = [line for line in text.splitlines() if line.strip() and not RESUME_LINE.match(line)]
     return bool(reason_lines)
-
-
-def is_incomplete_stop_write(tool_input):
-    """Whether a Write call's input writes an incomplete stop to a run folder's stop file."""
-    file_path = str(tool_input.get("file_path") or "")
-    return is_run_folder_stop(file_path) and is_incomplete_stop_text(tool_input.get("content"))
 
 
 def option_value(words, option):

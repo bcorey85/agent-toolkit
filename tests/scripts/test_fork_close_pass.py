@@ -179,8 +179,9 @@ class ForkClosePassTests(unittest.TestCase):
     def test_a_ticked_close_pass_with_no_close_branch_call_is_sent_back_however_the_run_ends(self):
         self.write_plan()
         self.write_coder(tick_edit(self.plan))
-        stop_by_bash = ft.bash_record(f"cat > {ft.STOP_FILE_PATH} <<'EOF'\nstopped\nEOF")
-        endings = {"stop.md by Write": [ft.stop_write_record()], "stop.md by Bash": [stop_by_bash], "no stop.md": []}
+        stop_repo = ft.StopRepo(self)
+        stop_by_bash = ft.bash_record(f"cat > {stop_repo.stop_file} <<'EOF'\nstopped\nEOF")
+        endings = {"stop.md by Write": [stop_repo.write_record()], "stop.md by Bash": [stop_by_bash], "no stop.md": []}
         for label, calls in endings.items():
             with self.subTest(label):
                 self.write_fork(*calls)
