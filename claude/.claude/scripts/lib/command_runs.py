@@ -2,8 +2,9 @@
 `full-check/command-runs.jsonl` of the git dir, its output in `full-check/command-runs/<run_id>.log`.
 
 A row is matched on the folder, the command text, HEAD, the tree with the notes paths and the plan left out, and the
-environment digest (lib/gate_env.py), and lives for gate_env.MAX_GATE_AGE_SECONDS. A run whose working tree differs
-after it from before it leaves no row."""
+environment digest (lib/gate_env.py), and lives for gate_env.MAX_GATE_AGE_SECONDS. A hand-back gate row also matches an
+environment that differs only as gate_env.names_differing_from_hand_back allows. A run whose working tree differs after
+it from before it leaves no row."""
 
 import json
 import pathlib
@@ -156,7 +157,7 @@ def find_reusable_run(state):
     key = {"cwd": state.cwd, "command": state.command, "head": state.head, "tree": state.tree}
     same_place = [row for row in rows if all(row.get(name) == value for name, value in key.items())]
     digest = gate_env.env_digest(state.env)
-    same_environment = [row for row in same_place if row.get("env_digest") == digest]
+    same_environment = [row for row in same_place if _had_same_environment(row, state, digest)]
     if same_environment:
         return Lookup(_recorded_run(state.repo, same_environment[-1]), [])
     if not same_place:
@@ -165,8 +166,26 @@ def find_reusable_run(state):
     other = _recorded_run(state.repo, same_place[-1])
     if other is None:
         return nothing
-    differs = gate_env.differing_env_names(other.row["env"], gate_env.env_hashes(state.env))
+    differs = _differing_names(other.row, state.env)
     return Lookup(None, differs)
+
+
+def _had_same_environment(row, state, digest):
+    if row.get("env_digest") == digest:
+        return True
+    if row.get("source") != HAND_BACK_GATE or not isinstance(row.get("env"), dict):
+        return False
+    if gate_env.uses_harness_difference(state.command):
+        return False
+    return not gate_env.names_differing_from_hand_back(row["env"], state.env)
+
+
+def _differing_names(row, env):
+    if row["source"] == HAND_BACK_GATE:
+        return gate_env.names_differing_from_hand_back(row["env"], env)
+
+    current_hashes = gate_env.env_hashes(env)
+    return gate_env.differing_env_names(row["env"], current_hashes)
 
 
 def _reads_beyond_the_key(state):

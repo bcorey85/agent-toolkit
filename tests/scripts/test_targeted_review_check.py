@@ -607,6 +607,21 @@ class CommandRunReuseTest(LivePlanCase):
 
             self.assert_ran_again(self.targeted())
 
+    def test_a_hand_back_pass_is_reused_from_the_bash_call_of_an_interactive_session(self):
+        guard_folder = self.home / ".claude/rm-guard" / ("0" * 32)
+        guard_folder.mkdir(parents=True)
+        self.env.pop("CLAUDE_CONFIG_DIR", None)
+        self.env.update(COLUMNS="200", LINES="50")
+        self.hand_back()
+        del self.env["COLUMNS"], self.env["LINES"]
+
+        completed = self.targeted(PATH=f"{guard_folder}{os.pathsep}{self.env['PATH']}")
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertEqual(self.run_count(), 1, completed.stdout)
+        reused = self.last_evidence()["reused"]
+        self.assertEqual([entry["command"] for entry in reused], [UNITTEST_COMMAND])
+
     def test_a_tree_edited_during_the_hand_back_is_not_reused(self):
         self.hand_back(marker="edit-app-once")
 
