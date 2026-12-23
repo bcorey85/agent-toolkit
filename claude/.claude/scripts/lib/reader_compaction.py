@@ -7,6 +7,7 @@ top-level file and its subagent files (`run_transcripts.every_transcript_of`). S
 import collections
 import pathlib
 import re
+import time
 
 import read_run_store
 import run_transcripts
@@ -27,6 +28,8 @@ PRINT_HEADER = read_run_store.PRINT_MARK_BYTES
 CONVERSATION_TYPES = (*script_utils.CONVERSATION_RECORD_TYPES, "USER_INPUT", "PLANNER_RESPONSE")
 SCRIPT_BYTES = re.escape(read_run_store.SCRIPT.encode())
 RUN_HEADER_BYTES = read_run_store.RUN_HEADER_PREFIX.encode()
+TRANSCRIPT_WAIT_SECONDS = 5
+TRANSCRIPT_POLL_SECONDS = 0.5
 
 
 def _merge_fallback_verdicts(verdicts, updates):
@@ -232,25 +235,40 @@ class ReadLog:
 
     def __init__(self, run, *, record_lost=False):
         self.run_id = run["run_id"]
-        rows = read_run_store.read_log_rows(self.run_id)
-        prints = read_run_store.unlost_prints(rows)
-        self.verdicts = look_up(prints, run["since_epoch"], fallback_sessions_of(run))
+        self.since_epoch = run["since_epoch"]
+        self.fallback_sessions = fallback_sessions_of(run)
+        prints = self._look_up_prints()
         if record_lost:
             for print_row in prints:
                 if self.verdicts.get(print_row["print_id"]) == LOST:
                     read_run_store.record_lost(self.run_id, print_row)
-            rows = read_run_store.read_log_rows(self.run_id)
+            self.reload_rows()
+
+    def _look_up_prints(self):
+        """Read the rows and judge each print that is not lost; returns those print rows."""
+        rows = read_run_store.read_log_rows(self.run_id)
+        prints = read_run_store.unlost_prints(rows)
         self.rows = read_run_store.index_rows(rows)
+        self.verdicts = look_up(prints, self.since_epoch, self.fallback_sessions)
         self.not_held = {pid for pid, verdict in self.verdicts.items() if verdict == NO_TRANSCRIPT_HOLDS}
+        return prints
+
+    def evidence_after_wait(self, item, page, body):
+        """The page's evidence, looked up again for a few seconds while no transcript holds its print: a reader's
+        transcript file can lag behind the page it just printed."""
+        deadline = time.monotonic() + TRANSCRIPT_WAIT_SECONDS
+        evidence = self.evidence(item, page, body)
+        while evidence.unread_reason == read_run_store.NO_TRANSCRIPT and time.monotonic() < deadline:
+            time.sleep(TRANSCRIPT_POLL_SECONDS)
+            self._look_up_prints()
+            evidence = self.evidence(item, page, body)
+        return evidence
 
     def reload_rows(self):
         self.rows = read_run_store.index_rows(read_run_store.read_log_rows(self.run_id))
 
     def evidence(self, item, page, body):
         return read_run_store.page_evidence(self.rows, item, page, body, self.not_held)
-
-    def is_printed(self, item, page, body):
-        return read_run_store.is_printed(self.rows, item, page, body, self.not_held)
 
     def counting_verdict(self, evidence):
         return verdict_for_prints(evidence.counted_prints, self.verdicts)

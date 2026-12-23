@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import threading
 import unittest
 from unittest import mock
 
@@ -334,6 +335,19 @@ class HillclimbReadsCheckTests(HillclimbReadsCase):
         self.write(f"{OTHER}.jsonl", [user_row("reader"), result_row(printed.stdout), *reader_rows_after_print])
         self.run_script("next", run, "t1", "--quote", LONG_LINE, env=env)
         return run, env, print_id
+
+    def test_next_waits_for_a_reader_transcript_that_does_not_hold_the_print_yet(self):
+        self.write(f"{SESSION}.jsonl", [user_row("hello"), assistant_row(LONG_LINE)])
+        env = {**self.env, SESSION_ENV: OTHER}
+        run = self.run_script("list", SESSION, env=env).stdout.split()[1]
+        self.write(f"{OTHER}.jsonl", [user_row("reader")])
+        printed = self.run_script("next", run, "t1", env=env)
+        late_write = threading.Timer(1.0, self.append_to_reader, (printed.stdout, 10))
+        late_write.start()
+        self.addCleanup(late_write.cancel)
+        quoted = self.run_script("next", run, "t1", "--quote", LONG_LINE, env=env)
+        self.assertEqual(quoted.returncode, 0, quoted.stderr)
+        self.assertEqual([row["kind"] for row in self.state_rows(run)], ["print", "quote"])
 
     def test_a_reader_that_compacted_after_the_print_leaves_the_page_unread_with_a_lost_row(self):
         boundary = {"type": "system", "subtype": "compact_boundary", "timestamp": stamp_at(9)}

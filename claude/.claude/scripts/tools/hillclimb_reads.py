@@ -454,6 +454,21 @@ def group_read_text(run, run_id, group):
     return "\n".join(lines) + "\n"
 
 
+def require_live_print(log, entry, page, body, never_printed, second_refusal):
+    """Stop when the page has no live print to quote, after a wait for a lagging reader transcript. `never_printed` is
+    the message for any other reason; `second_refusal` says what to do if the wait fails twice."""
+    evidence = log.evidence_after_wait(entry["item"], page, body)
+    if evidence.unread_reason == read_run_store.NO_TRANSCRIPT:
+        label = run_rendering.entry_label(entry)
+        raise StopError(
+            f"page {page} of {label} was printed, but the reader's transcript does not hold it yet; wait a few "
+            "seconds and run the same command again, and do not print the page again; if that is refused too, "
+            f"{second_refusal}"
+        )
+    if not evidence.live_prints:
+        raise StopError(never_printed)
+
+
 def cmd_next(args):
     run = read_run_store.load_run(args.run)
     if args.group not in run["groups"]:
@@ -466,15 +481,21 @@ def cmd_next(args):
         target = next_target(pages, log)
         if target is None:
             return emit_result(group_read_text(run, args.run, args.group))
-        (entry, index, body), evidence = target
+        (entry, index, body), _evidence = target
         label = run_rendering.entry_label(entry)
-        if quote is not None and not evidence.live_prints:
-            raise StopError("no printed page waits for a quote; run `next` without --quote first")
         if quote is None:
             footer = page_print.next_footer(args.run, args.group, body)
             rendering = require_rendering(run, entry)
             first_page = range_first_page(run, args.group, entry["item"], index + 1)
             return print_next_page(args.run, entry, rendering, index, footer, quoted_page, first_page)
+        require_live_print(
+            log,
+            entry,
+            index + 1,
+            body,
+            "no printed page waits for a quote; run `next` without --quote first",
+            "run `next` without --quote",
+        )
         problem = page_text.check_quote(body, quote)
         if problem:
             raise StopError(
@@ -541,15 +562,15 @@ def cmd_quote(args):
     rendering = require_page(run, entry, args.page)
     body = rendering.bodies()[args.page - 1]
     log = reader_compaction.ReadLog(run)
-    if not log.is_printed(entry["item"], args.page, body):
-        label = run_rendering.entry_label(entry)
-        raise StopError(f"page {args.page} of {label} was not printed as it renders now; `show` it first")
+    label = run_rendering.entry_label(entry)
+    never_printed = f"page {args.page} of {label} was not printed as it renders now; `show` it first"
+    require_live_print(log, entry, args.page, body, never_printed, "`show` the page again")
     quote = read_quote(args.quote)
     problem = page_text.check_quote(body, quote)
     if problem:
         raise StopError(f"quote refused for page {args.page}: {problem}")
     read_run_store.record_quote(args.run, entry["item"], args.page, quote, body)
-    return emit_result(f"quote accepted for page {args.page} of {run_rendering.entry_label(entry)}\n")
+    return emit_result(f"quote accepted for page {args.page} of {label}\n")
 
 
 def require_group_read(run_id, run, group, pages):

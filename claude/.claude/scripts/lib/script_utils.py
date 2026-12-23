@@ -119,6 +119,7 @@ from script_text import (
     positive_int,
     repo_name_from_url,
     rounded_percent,
+    slugify,
     split_new,
     text_similarity,
     top_level_sections,
