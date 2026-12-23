@@ -56,11 +56,17 @@ SESSION_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
 SCRIPT = page_print.SCRIPT
 DONE = 0
 STOPPED = 1
-# Measured per-page Sonnet reader tokens from run 11da15ff8f47 (993 pages, 146 readers:
-# 11,115,168 fresh / 87,281,686 cache read / 580,252 output = 98,977,106 total).
-READER_FRESH_PER_PAGE = 11_194
-READER_CACHE_READ_PER_PAGE = 87_897
-READER_OUTPUT_PER_PAGE = 584
+# Least-squares fit over the 62 Sonnet 5.6 readers of runs 653f6e319df5 (47 readers, 178 pages) and f003abc90c22
+# (15 readers, 45 pages). A reader's output has no fixed part.
+# A run whose readers take more calls for each page costs far more than the fit: e0d90a9ac937 (207 groups,
+# 731 pages) used 1.65 times it. The two factors hold the use of all three runs, in total and in each part.
+READER_LOW_FACTOR = 0.95
+READER_HIGH_FACTOR = 1.75
+READER_FRESH_BASE = 15_161
+READER_CACHE_READ_BASE = 43_369
+READER_FRESH_PER_PAGE = 14_409
+READER_CACHE_READ_PER_PAGE = 126_827
+READER_OUTPUT_PER_PAGE = 1_243
 MAIN_TURNS_PER_READER = 2
 
 
@@ -210,18 +216,25 @@ def count_lines(run, summaries):
     return lines
 
 
+def token_range(fitted):
+    low = round(fitted * READER_LOW_FACTOR)
+    high = round(fitted * READER_HIGH_FACTOR)
+    return f"{low:,} to {high:,}"
+
+
 def projected_cost_line(groups):
-    """Projected readers, pages and tokens for `list`, from the per-page rates of run 11da15ff8f47."""
+    """Projected readers, pages and token ranges for `list`, from the measured per-reader and per-page rates."""
     readers = len(groups)
     pages = sum(last - first + 1 for ranges in groups.values() for _item, first, last in ranges)
-    fresh = pages * READER_FRESH_PER_PAGE
-    cache_read = pages * READER_CACHE_READ_PER_PAGE
+    fresh = readers * READER_FRESH_BASE + pages * READER_FRESH_PER_PAGE
+    cache_read = readers * READER_CACHE_READ_BASE + pages * READER_CACHE_READ_PER_PAGE
     output = pages * READER_OUTPUT_PER_PAGE
     total = fresh + cache_read + output
     main_turns = readers * MAIN_TURNS_PER_READER
     return (
-        f"projected cost: {readers} readers, {pages} pages, ~{total:,} Sonnet tokens "
-        f"({fresh:,} fresh / {cache_read:,} cache read / {output:,} output), ~{main_turns} main turns"
+        f"projected cost: {readers} readers, {pages} pages, {token_range(total)} Sonnet tokens "
+        f"(fresh {token_range(fresh)} / cache read {token_range(cache_read)} / output {token_range(output)}), "
+        f"~{main_turns} main turns"
     )
 
 

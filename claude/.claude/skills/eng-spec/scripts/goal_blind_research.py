@@ -84,9 +84,12 @@ def run_agent(agent, prompt, repo, timeout_s=DEFAULT_TIMEOUT_SECONDS, claude_bin
     """Invoke `claude -p --output-format json --permission-mode auto --agent <agent>` with prompt on stdin."""
     binary = claude_bin or os.environ.get("GOAL_BLIND_CLAUDE_BIN") or "claude"
     cmd = [binary, "-p", "--output-format", "json", "--permission-mode", "auto", "--agent", agent]
+    # herdr's SessionStart hook would report the headless run as the session of the caller's pane.
+    child_env = {name: value for name, value in os.environ.items() if not name.startswith("HERDR_")}
     try:
         proc = subprocess.run(
             cmd,
+            env=child_env,
             input=prompt,
             cwd=repo,
             capture_output=True,
