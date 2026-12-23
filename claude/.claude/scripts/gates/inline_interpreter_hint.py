@@ -11,18 +11,18 @@ here-string, a pipe in, also into `manage.py shell`), which the gate also blocks
 what to do instead. An error while reading the input or judging the command exits 0 with no output; an error in
 the scoped-run check is reported on stderr and the call goes on to the later answers.
 
-The same hook also handles a test run that is not inside a memory-capped systemd scope (lib/memory_cap_scope.py) on a
-machine that can run one: a command whose uncapped test steps are each a plain step whose program word is a test
+The same hook also handles a test run that is not inside a memory-capped systemd scope (lib/memory_cap_scope.py) on
+a machine that can run one: a command whose uncapped test steps are each a plain step whose program word is a test
 runner (a plain `timeout <duration>` may come first), in any list, loop or pipe, is rewritten with the capped prefix
 added to each through updatedInput (other tool_input keys kept), with no permission decision, so the normal
 permission flow still judges the rewritten command; any other uncapped test command (wrapped otherwise, in a
-subshell, or a runner word only among arguments) is blocked with the capped form to run. A full-suite test run in the
-foreground of a main session (no agent_id, run_in_background not true) is blocked with the way to background it, never rewritten. A plain
-runner step that the inline check matches is blocked, even when the auto-mode pilot lets it pass. Any other error there
-passes the call. The answers come in this order: the inline block, the scoped-run block (a full suite while the
-uncommitted change is one toolkit script and its test: scoped_run_deny_text(), any call), the foreground full-suite
-block (background_deny_text()), the cap rewrite, then the cap block (DENY_TEXT). So an uncapped foreground full suite
-in a chain gets the background text, unless the scoped-run block answers first.
+subshell, or a runner word only among arguments) is blocked with the capped form to run. A full-suite test run in
+the foreground of a main session (no agent_id, run_in_background not true) is blocked with the way to background it,
+never rewritten. A plain runner step that the inline check matches is blocked, even when the auto-mode pilot lets it
+pass. Any other error there passes the call. The answers come in this order: the inline block, the scoped-run block
+(a full suite while the uncommitted change is one toolkit script and its test: scoped_run_deny_text(), any call),
+the foreground full-suite block (background_deny_text()), the cap rewrite, then the cap block (DENY_TEXT). So an
+uncapped foreground full suite in a chain gets the background text, unless the scoped-run block answers first.
 
 The same hook also rewrites unquoted `grep`/`egrep`/`fgrep` `--include`, `--exclude`, and `--exclude-dir` glob flags
 with single quotes through `updatedInput` (with no permission decision) so zsh passes the pattern to grep instead of
