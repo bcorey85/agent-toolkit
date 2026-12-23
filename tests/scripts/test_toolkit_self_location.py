@@ -90,6 +90,7 @@ ALLOWED_HITS = [
     ("scripts/code/code_relay.py", "python3 ~/.claude/scripts/code/code_relay.py", PRINTED),
     ("scripts/code/resume_review_gate.py", "review loop (~/.claude/skills/_shared/review-loop.md", PRINTED),
     ("scripts/lib/fork_review.py", "the review loop in `~/.claude/skills/_shared/review-loop.md`", PRINTED),
+    ("scripts/lib/fork_review.py", "run `python3 ~/.claude/scripts/code/{WRITE_STOP_SCRIPT}`", PRINTED),
     ("scripts/review/open_child_gate.py", "code_wait.py agent <agentId>", PRINTED),
     ("scripts/gates/code_launch_gate.py", "python3 ~/.claude/scripts/code/fork_children.py", PRINTED),
     ("scripts/gates/git_discipline_gate.py", "{script_name} runs only as `python3 ~/.claude/scripts/tools/", PRINTED),
