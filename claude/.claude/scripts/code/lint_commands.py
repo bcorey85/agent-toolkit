@@ -1,5 +1,5 @@
-"""Choosing the lint command for a repo or plan phase: repo lint scripts, ruff check, Makefile lint, and
-plan-listed lint commands. Shared by code/gate_commands.py and code/check_discovery.py."""
+"""Choosing the lint command for a repo or plan phase (repo lint scripts, ruff check, Makefile lint,
+plan-listed lint commands), and telling which commands only lint."""
 
 import os
 import pathlib
@@ -11,14 +11,23 @@ from typing import NamedTuple
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "code")]
 
+import bash_ast
+import check_parts
 import check_scan
 import check_scope
 import command_targets
 import makefile_text
 import script_utils
+import suites_on_github
 import whole_suite_steps
 from coder_gate_commands import FILES_PLACEHOLDER
-from launched_command import SHELL_INTERPRETERS, interpreter_family, resolved_command_words, script_operand_index
+from launched_command import (
+    SHELL_INTERPRETERS,
+    command_after_wrappers,
+    interpreter_family,
+    resolved_command_words,
+    script_operand_index,
+)
 from source_paths import SCRIPT_SUFFIXES
 
 REPO_LINT_SCRIPTS = ("tests/lint.sh", "scripts/lint.sh")
@@ -29,6 +38,10 @@ PYTHON_LINT_IN_SCRIPT = re.compile(r"\b(?:ruff|flake8|pylint)\b")
 SCRIPT_ACCEPTS_ARGS = re.compile(r"\$(?:@|\*|#|1\b|\{@|\{\*|\{1\b)")
 LINT_SCRIPT_SUFFIXES = (".sh", ".py")
 TYPE_CHECKERS = {"tsc", "mypy", "pyright"}
+SCRIPT_RUNNERS = frozenset({"npm", "pnpm", "yarn", "bun", "make"})
+LINT_SCRIPT_WORDS = frozenset({"lint", "typecheck", "type-check"})
+# Each of these only reports when given `--check`; without it, it rewrites files.
+FORMAT_PROGRAMS = (["ruff", "format"], ["black"], ["prettier"])
 
 
 class Linter(NamedTuple):
@@ -189,21 +202,78 @@ def discovered_python_lint_command(repo_dir, runner):
     return ruff_check_command(repo_dir, runner)
 
 
+def _step_names_lint_script(words):
+    index = script_operand_index(words)
+    if index is None:
+        return False
+    operand = words[index]
+    if "lint" not in pathlib.PurePosixPath(operand).name.lower():
+        return False
+    if index > 0:
+        launcher = pathlib.PurePosixPath(words[0]).name.lower()
+        return launcher in SHELL_INTERPRETERS or interpreter_family(words[0]) == "python"
+    return "/" in operand and operand.endswith(LINT_SCRIPT_SUFFIXES)
+
+
 def _names_lint_script(command):
-    for words in resolved_command_words(command):
-        index = script_operand_index(words)
-        if index is None:
-            continue
-        operand = words[index]
-        if "lint" not in pathlib.PurePosixPath(operand).name.lower():
-            continue
-        if index > 0:
-            launcher = pathlib.PurePosixPath(words[0]).name.lower()
-            if launcher in SHELL_INTERPRETERS or interpreter_family(words[0]) == "python":
-                return True
-        elif "/" in operand and operand.endswith(LINT_SCRIPT_SUFFIXES):
-            return True
-    return False
+    return any(_step_names_lint_script(words) for words in resolved_command_words(command))
+
+
+def _program_step(words):
+    """The words from the program a step runs, past a launcher such as npx or `python -m`, the program named without
+    its folder; [] when none is left."""
+    words = check_scope.launched_runner(words)
+    if "-m" in words:
+        words = words[words.index("-m") + 1 :]
+    if not words:
+        return []
+    return [pathlib.PurePath(words[0]).name, *words[1:]]
+
+
+def is_lint_step(words):
+    """True when a step's words, wrappers peeled, run a linter or type checker, or a lint or typecheck script of a
+    script runner."""
+    words = _program_step(words)
+    if not words:
+        return False
+    if suites_on_github.words_after_start(words, suites_on_github.LINT_PROGRAMS) is not None:
+        return True
+    script = words[2:3] if words[1:2] == ["run"] else words[1:2]
+    return words[0] in SCRIPT_RUNNERS and bool(script) and script[0] in LINT_SCRIPT_WORDS
+
+
+def _is_format_check_step(words):
+    arguments = suites_on_github.words_after_start(_program_step(words), FORMAT_PROGRAMS)
+    return arguments is not None and "--check" in arguments
+
+
+def _joined_by_and_alone(parsed):
+    """True when the command is a flat list of steps joined by `&&`, none negated or in the background."""
+    if parsed.compounds:
+        return False
+    if any(statement.negated or statement.background for statement in parsed.statements):
+        return False
+    return all(bash_ast.list_operator(statement) == "&&" for statement in parsed.statements[1:])
+
+
+def runs_only_lint(command):
+    """True when every step of `command` other than a `cd` is a lint step, a format check or a lint script, there is
+    at least one, and none runs a test. A step that does not say what it ran (`make check`, `echo`) makes it False.
+    A joined check of several parts is judged part by part."""
+    parts = check_parts.part_commands(command)
+    if parts is not None:
+        return all(runs_only_lint(part_command) for _name, part_command in parts)
+
+    parsed = bash_ast.read_command(command)
+    if not parsed.readable or not _joined_by_and_alone(parsed) or check_scope.runs_tests(command):
+        return False
+
+    steps = [command_after_wrappers(list(statement.all_words)) for statement in parsed.statements]
+    checks = [words for words in steps if words[:1] != ["cd"]]
+    return bool(checks) and all(
+        words and (is_lint_step(words) or _is_format_check_step(words) or _step_names_lint_script(words))
+        for words in checks
+    )
 
 
 def _is_python_lint_step(words):

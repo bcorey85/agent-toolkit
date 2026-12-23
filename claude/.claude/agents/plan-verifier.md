@@ -63,13 +63,17 @@ Read that file. For **every** id in it, verdict:
 - **manual** — listed under `## Manual only`; satisfied by appearing on the smoke-test
   checklist, never by a test.
 - **bar-exempt** — a non-ticket AC (such as under `## Damage-path additions`) whose failure is not likely and costly in normal use; verified by diff evidence (`file:line`), not a required test.
-- **MISSING** — no test asserts a ticket AC (or a non-ticket AC whose failure is reached in normal use, likely, and costly). Quote the AC verbatim. This is a `missing` item on
+- **no-test** — no test can apply to the AC, such as a README typo; settled by reading the code. `evidence` gives the
+  `file:line` and one line on why no test can apply. Judge what the change can do, never its file type: a config
+  default can change permissions, and a test can check that. An AC that a test could check is MISSING, and one that
+  only a person can check is manual evidence, never `no-test`.
+- **MISSING** — no test asserts a ticket AC that a test can check (or a non-ticket AC whose failure is reached in normal use, likely, and costly). Quote the AC verbatim. This is a `missing` item on
   the report, never a note.
 
 Judge by **behavior, not markers**: tests carry no ids to grep — read the AC, read candidate, decide whether it would actually fail if the behavior broke. Where the AC's sentence and the test's assertion differ, quote both.
 
-An AC the work claims to have implemented must be covered by a test the suite actually
-**collects and runs** — a skipped, pending, or never-imported test is MISSING.
+`covered` takes a test the suite actually **collects and runs**, new or already there — a skipped, pending, or
+never-imported test is MISSING, and a passing lint or type check is no test.
 
 **Any `partial` or `missing` → report Job 1, run the Automated Verification commands anyway,
 but do NOT execute the Manual Verification items.**
@@ -123,7 +127,7 @@ Return one JSON object matching the dispatch's schema:
 - one `failed-check` row per failed check: `item` is the command (the `criteria_dry_run.py` call when the output names none), `evidence` its `CHECK` and `FLAG` lines, or the other output.
 - one `missing` row per MISSING id.
 - `not_applicable: true` with no rows when no criteria are in scope.
-- criteria-id grades map to verdicts: covered or bar-exempt -> `done`, manual -> `needs-manual`, MISSING -> `missing`.
+- criteria-id grades map to verdicts: covered, bar-exempt or no-test -> `done`, manual -> `needs-manual`, MISSING -> `missing`.
 
 ## What this is not
 

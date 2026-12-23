@@ -74,6 +74,7 @@ def round_cap_coverage_problem(repo):
         if ci_run.head_tree_runs_reason(repo):
             return NO_PASSED_CHECK
         return None
-    if finished.get("skipped") or not (finished.get("result") == full_check.PASSED or finished.get("ci_gate")):
+    passed = finished.get("result") in (full_check.PASSED, full_check.LINT_ONLY_PASSED)
+    if finished.get("skipped") or not (passed or finished.get("ci_gate")):
         return NO_PASSED_CHECK
     return None

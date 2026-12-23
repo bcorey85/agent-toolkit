@@ -33,6 +33,8 @@ PASSED = "passed"
 UNVERIFIED = "unverified (exit 0, no test result shown)"
 # Exit 0 of the declared check of a repo whose full suite runs in CI: a compile or format check that runs no test.
 CHECK_ONLY_PASSED = "passed (check only; CI runs the full suite)"
+# Exit 0 of a declared check that only lints, in a repo whose full suite does not run in CI.
+LINT_ONLY_PASSED = "passed (lint only; no test result)"
 # Exit 0 whose runner summary still counts failures: a wrapper that swallowed the runner's exit code.
 FAILED_EXIT_ZERO = "failed (exit 0, summary reports failures)"
 CHECK_COMMAND_ERROR_PREFIX = "not run (check-command error: "

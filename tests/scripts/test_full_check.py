@@ -640,6 +640,24 @@ class FullCheckTest(unittest.TestCase):
         for command in EXIT_ZERO_PASS_CASES:
             self.check_rc(command, 0, "full check: passed")
 
+    def test_a_lint_only_check_passes_with_no_ci_and_other_steps_stay_unverified(self):
+        fake_ruff = self.repo / "bin" / "ruff"
+        fake_ruff.parent.mkdir()
+        fake_ruff.write_text("#!/bin/sh\necho 'All checks passed!'\n")
+        fake_ruff.chmod(0o755)
+        (self.repo / "check.sh").write_text("echo checked\n")
+        env = {**self.env_with_home(), "PATH": f"{fake_ruff.parent}{os.pathsep}{os.environ['PATH']}"}
+        lint_only = "full check: passed (lint only; no test result)"
+        unverified = "full check: unverified (exit 0, no test result shown)"
+        cases = (
+            ("ruff check . && ruff format --check .", lint_only),
+            ("ruff check . || true", unverified),
+            ("ruff check . && bash check.sh", unverified),
+        )
+        for command, line in cases:
+            with self.subTest(command=command):
+                self.assertEqual(self.first(command, env=env), line)
+
     def test_phase_expected_red_and_default_limit(self):
         qc = f"{PASSING_SUITE} && exit 1"
         plan = (
