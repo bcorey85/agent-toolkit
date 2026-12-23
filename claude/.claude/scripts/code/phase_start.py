@@ -589,10 +589,9 @@ def _same_phase(binding, phase_args):
     if not phase_args:
         return not binding
     plan, phase = phase_args
-    bound_plan = binding.get("plan")
-    if not bound_plan or binding.get("phase") != phase:
+    if binding.get("phase") != phase:
         return False
-    canonical_bound = _canonical_plan_path(bound_plan)
+    canonical_bound = _canonical_plan_path(binding["plan"])
     return canonical_bound == _canonical_plan_path(plan)
 
 

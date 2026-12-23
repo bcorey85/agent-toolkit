@@ -291,7 +291,7 @@ class PhaseStartTest(PhaseStartFixture):
             (self.repo / ".git/code-phase/review-scope.prev.json").read_text(), '{"held_changed": ["old.py"]}'
         )
 
-    def test_a_resume_moves_the_review_loop_state_aside_only_when_the_phase_changes(self):
+    def test_review_loop_state_is_kept_only_by_a_resume_at_the_same_phase(self):
         self.commit_plan(" ", "the plan")
         plan = "docs/plans/x/plan.md"
         self.phase_start_with("--phase", plan, "1")
@@ -307,6 +307,13 @@ class PhaseStartTest(PhaseStartFixture):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertFalse((run_folder / "review-loop.md").exists())
         self.assertEqual((run_folder / "review-loop.prev.md").read_text(), "phase 1 asks\n")
+
+        self.phase_start_with("--new-run")
+        (run_folder / "review-loop.md").write_text("planless asks\n")
+
+        self.phase_start_with("--new-run")
+
+        self.assertFalse((run_folder / "review-loop.md").exists())
 
     def test_resume_records_the_head_and_tree_and_a_plain_start_removes_the_record(self):
         self.phase_start()

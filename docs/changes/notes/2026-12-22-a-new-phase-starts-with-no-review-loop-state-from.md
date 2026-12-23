@@ -10,13 +10,13 @@ kind: "fix"
 components: ["script/phase-start"]
 evidence: ["reproduced on master 2026-12-22 with phase_start.py in a scratch repo", "a fork hit the failed Write on 2026-12-23 01:11 UTC"]
 watches: []
-test: "tests/scripts/test_phase_start.py::PhaseStartTest.test_a_resume_moves_the_review_loop_state_aside_only_when_the_phase_changes"
+test: "tests/scripts/test_phase_start.py::PhaseStartTest.test_review_loop_state_is_kept_only_by_a_resume_at_the_same_phase"
 queue: "995"
 ---
 
 ## Change
 
-Any phase start other than a same-phase resume renames review-loop.md and close-review-loop.md to their .prev.md names.
+Any phase start other than a non-stale, same-phase resume renames review-loop.md and close-review-loop.md to their .prev.md names.
 
 ## Evidence
 
@@ -24,7 +24,7 @@ A resume that started another phase left the last phase's state file in place. T
 
 ## Result
 
-A new phase writes a new state file. A resume at the same phase keeps the file and its pending asks.
+A new phase writes a new state file. A non-stale, same-phase resume keeps the file and its pending asks.
 
 ## Watch
 
