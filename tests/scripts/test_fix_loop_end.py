@@ -312,7 +312,10 @@ class SeedAndEscapeTest(unittest.TestCase):
         engineering = self.home / "agent-evals" / "ENGINEERING.md"
         engineering.parent.mkdir()
         engineering.write_text("# Philosophy\n\n## Testing: what failure would this catch?\n")
+        class_list = engineering.with_name("failure-classes.json")
+        class_list.write_text(json.dumps([{"slug": "stale-docs", "name": "Docs left out of date"}]))
         common = {"section": "Testing", "file": "app.py", "component": "agent/coder"}
+        common.update({"failure_class": "stale-docs", "reason": "planted"})
         findings = [{**common, "line": line, "pattern": "planted", "detail": "planted"} for line in lines]
         printed = self.run_reflect("log", stdin=json.dumps({"findings": findings}))
         return [line.split("\t")[0] for line in printed]

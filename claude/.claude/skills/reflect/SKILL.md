@@ -12,13 +12,21 @@ The rows go through `python3 ~/.claude/scripts/telemetry/reflect_rows.py <verb>`
 
 ## Steps
 
-1. **Find the branch's changes.** From the repo, run:
+1. **Find the branch's changes.** `tip` is `HEAD`, or the branch the user names. From the repo, run:
 
    ```bash
-   git rev-parse --show-toplevel && default=$(git symbolic-ref --short refs/remotes/origin/HEAD) && base=$(git merge-base HEAD "$default") && echo "$base" && git diff --stat "$base" && git -C "$(git rev-parse --show-toplevel)" ls-files --others --exclude-standard
+   tip=HEAD
+   default=$(git symbolic-ref --short refs/remotes/origin/HEAD) && base=$(git merge-base "$tip" "$default")
+   if [ "$base" = "$(git rev-parse "$tip")" ]; then
+     merge=$(git rev-list --first-parent --ancestry-path --merges "$tip..$default" | tail -1)
+     [ -z "$merge" ] || base=$(git merge-base "$merge^1" "$tip")
+   fi
+   echo "$base" && git diff --stat "$base" "$tip" && git status --short
    ```
 
-   The scope is `git diff <base>` (committed and uncommitted) plus the untracked files listed. If `origin/HEAD` is unset, the command stops at `git symbolic-ref`: run it again with `default` set by hand to `origin/main`, then `origin/master`. Done when you hold the base hash and the changed-file list. If that list is empty, run `log --stopped`, say so and stop.
+   The `if` is for a merged branch: its base is where it left the default branch before the merge that took it in. If `origin/HEAD` is unset, set `default` by hand to `origin/main`, then `origin/master`. The scope is `git diff <base> <tip>`, plus the uncommitted and untracked files when `tip` is `HEAD`. Done when you hold the base hash and the changed-file list.
+
+   If the diff is empty but the branch has commits, it was merged with no merge commit: take as base the commit the branch was created at, the last line of `git reflog show --format=%H <branch>`, or ask the user for it. Run `log --stopped`, say so and stop only when the branch has no commit and no uncommitted change of its own. When `tip` is not the checked-out branch, pass `--branch <branch>` to `list`, `log` and `catch`.
 
 2. **Read `~/agent-evals/ENGINEERING.md` in full.** Each finding quotes it, so read it now and never quote from memory. If the file is missing, run `log --stopped`, say so and stop. Skip a section that cannot apply to this repo, such as the UI sections in a repo with no frontend, and name what you skipped in the report.
 
@@ -34,6 +42,8 @@ The rows go through `python3 ~/.claude/scripts/telemetry/reflect_rows.py <verb>`
    - Name the line and the exact sentence of ENGINEERING.md it breaks.
    - Say what a reader or maintainer pays for it: what they would misread, change in two places, or fail to find.
    - Drop it if you cannot name that cost, if the document's own example says that case is fine, or if a ticket, plan decision or repo rule settled it. Look for a decision log under `docs/plans/` on the branch before you flag a design choice.
+   - Give it a class. Run `classes` once and pick the approved class that fits. When none fits, use `no-class-fits`, with a `proposed_class` of a few words and a `closest_class_problem`: the closest approved class and why it is wrong. Reuse a proposed name that means the same. Never force a class, and never run `approve`: only the user adds one.
+   - Find the reason it got through: a cause someone can act on, such as "the existing owner was never searched for", not the defect again. Take it from evidence: the plan, the brief, or the rule that should have caught it. Without evidence, write `not known`.
 
    Count a change that the branch's ticket or plan does not ask for as an Autonomy violation (an out-of-scope edit).
 
@@ -41,7 +51,7 @@ The rows go through `python3 ~/.claude/scripts/telemetry/reflect_rows.py <verb>`
 
    ```bash
    python3 ~/.claude/scripts/telemetry/reflect_rows.py log <<'EOF'
-   {"findings": [{"section": "UI state", "file": "src/a.ts", "line": 12, "component": "agent/coder", "pattern": "<one line>", "detail": "<quoted sentence, reader cost, fix>"}]}
+   {"findings": [{"section": "UI state", "file": "src/a.ts", "line": 12, "component": "agent/coder", "failure_class": "<slug>", "reason": "<one line>", "pattern": "<one line>", "detail": "<quoted sentence, reader cost, fix>"}]}
    EOF
    ```
 
@@ -51,6 +61,7 @@ The rows go through `python3 ~/.claude/scripts/telemetry/reflect_rows.py <verb>`
    - its id
    - `path:line`
    - the principle, as `Section: "quoted sentence"`
+   - its class by name, not its slug, and the reason it got through
    - what goes wrong for the reader
    - the smallest change that fixes it
 

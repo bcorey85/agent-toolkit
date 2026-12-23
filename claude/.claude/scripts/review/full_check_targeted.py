@@ -24,7 +24,6 @@ import file_lock
 import format_files
 import full_check_receipt
 import gate_env
-import launched_command
 import pre_commit_format
 import process_group
 import script_utils
@@ -75,29 +74,6 @@ def targeted_exit(result):
     ):
         return 2
     return 1
-
-
-def targeted_setup_failed(check):
-    return check["exit_code"] == 2 and _runs_targeted_check(check["cmd"])
-
-
-def targeted_no_result(check):
-    """Whether a targeted check ended with neither a pass nor a failure."""
-    exit_code = check["exit_code"]
-    no_result = exit_code == NO_RESULT_EXIT or process_group.is_stop_exit(exit_code)
-    return no_result and _runs_targeted_check(check["cmd"])
-
-
-def _runs_targeted_check(command):
-    parsed = bash_ast.read_command(command)
-    if not parsed.readable:
-        return False
-    return any(
-        pathlib.Path(word).name == "full_check.py" and "--targeted" in words
-        for statement in parsed.statements
-        for words in (launched_command.command_after_wrappers(list(statement.all_words)),)
-        for word in words[:2]
-    )
 
 
 class ArtifactJudgment(NamedTuple):
