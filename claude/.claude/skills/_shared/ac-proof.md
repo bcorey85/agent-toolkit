@@ -10,6 +10,6 @@ Take the first line that fits the AC. A ticket promise in a comment or under `##
 
 Judge what the change can do, never its file type: a config default can change permissions, and a test can check that. A passing lint or type check is no test.
 
-This is the proof the finished branch needs, not when a test runs. It never asks a planner or a test reviewer to run the suite, and a run that is still to come is no failure.
+This is the proof the finished branch needs, not when a test runs. It never asks a planner or a test reviewer to run the suite. A scheduled run is neither a failure nor proof, and a test marked pending or skipped has not run.
 
-Non-ticket criteria, such as damage-path additions, do not follow this file: your own file names their bar.
+Your own file decides which non-ticket criteria need a test. When one does, the same test proof applies.
