@@ -1,5 +1,5 @@
 """The target words of a check command (files, folders, node ids and dotted test labels): which words they are, the
-command without the deleted ones, and the command with others in their place."""
+command without the deleted or named ones, and the command with others in their place."""
 
 import os
 import pathlib

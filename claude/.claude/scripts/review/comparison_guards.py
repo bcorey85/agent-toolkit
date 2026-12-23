@@ -55,6 +55,10 @@ def comparison_problem(repo, base, command, env):
     if leak:
         return f"{leak} imports the checkout's code"
 
+    shim = _unknown_python_shim(repo, command, env)
+    if shim:
+        return f"{shim} is a version manager's shim, so an editable install of the repo behind it cannot be seen"
+
     changed = _changed_dependencies(repo, base)
     if changed:
         names = ", ".join(f"`{path}`" for path in changed)
@@ -80,25 +84,60 @@ def _runs_in_container(command):
 
 def checkout_leak(repo, command, env):
     """What would make the base run import the checkout's code, or "": an absolute PYTHONPATH or NODE_PATH entry, or an
-    editable install in the linked environment folders or in the environment of a program the command starts."""
+    editable install in the linked environment folders, in the environment of a program the command starts, or in any
+    interpreter of the version manager whose Python shim it starts."""
     for name in ("PYTHONPATH", "NODE_PATH"):
         for entry in env.get(name, "").split(os.pathsep):
             # A relative entry resolves in the worktree.
             if os.path.isabs(entry) and pathlib.Path(entry).resolve().is_relative_to(repo):
                 return f"the {name} entry {entry}"
 
-    folder = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
     linked = [*base_environment.ignored_folders(repo), *base_environment.named_links(repo, command)]
     environments = [
         repo / entry for entry in linked if pathlib.PurePosixPath(entry).name in source_paths.ENVIRONMENT_FOLDERS
     ]
+    for program, words in _started_programs(repo, command, env):
+        # Not resolved: a virtual environment's python is a link to the system one.
+        environments.append(program.parent.parent)
+        if _is_python_shim(program, words):
+            environments.extend(_shimmed_interpreters(program))
+    return editable_installs.checkout_import(repo, environments)
+
+
+def _unknown_python_shim(repo, command, env):
+    """The first Python shim the command starts whose version manager's interpreters are not found, or ""."""
+    for program, words in _started_programs(repo, command, env):
+        if _is_python_shim(program, words) and not _shimmed_interpreters(program):
+            return str(program)
+    return ""
+
+
+def _is_python_shim(program, words):
+    if program.parent.name != "shims":
+        return False
+
+    if launched_command.interpreter_family(program.name) == "python":
+        return True
+    # `coverage run -m pytest` starts Python without naming it.
+    return bool(check_scope.pytest_invocation(words)) or check_runners.step_runs_unittest_format(words)
+
+
+def _shimmed_interpreters(shim):
+    """Every interpreter folder of the version manager that owns `shim`: pyenv's layout, and that of asdf and mise. A
+    shim does not say which one it starts."""
+    manager = shim.parent.parent
+    folders = [*manager.glob("versions/*"), *manager.glob("installs/python/*")]
+    return [folder for folder in folders if folder.is_dir()]
+
+
+def _started_programs(repo, command, env):
+    """The file of the program each step of the command starts, links not followed, with the step's words."""
+    folder = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
     for words in check_scope.step_words_after_wrappers(command):
         program = words[0] if words else ""
         found = str(folder / program) if "/" in program else shutil.which(program, path=env.get("PATH"))
         if found:
-            # Not resolved: a virtual environment's python is a link to the system one.
-            environments.append(pathlib.Path(found).parent.parent)
-    return editable_installs.checkout_import(repo, environments)
+            yield pathlib.Path(found), words
 
 
 def changed_test_setup(repo, base):

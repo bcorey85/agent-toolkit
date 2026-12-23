@@ -131,8 +131,8 @@ def jest_report(received):
 
 
 class CloseRunCase(LivePlanCase):
-    def stand_in(self, name, source):
-        programs = self.home / "bin"
+    def stand_in(self, name, source, folder="bin"):
+        programs = self.home / folder
         programs.mkdir()
         program = programs / name
         program.write_text(f"#!{sys.executable}\n{source}")
@@ -177,6 +177,25 @@ class GuardedBaseRunTest(CloseRunCase):
         self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
         self.assertIn("imports the checkout's code", completed.stdout)
         self.assertNotIn("tree", self.last_evidence())
+
+    def test_a_close_failure_is_refused_when_a_script_in_the_checkout_hides_no_editable_install(self):
+        # The folder above `./manage.py` holds the checkout, so it must not pass for an environment.
+        command = "./manage.py test test_app"
+        self.commit_live_repo(command, BROKEN_TEST)
+        manage = self.repo / "manage.py"
+        manage.write_text(f"#!{sys.executable}\nimport sys, unittest\nunittest.main(None, argv=sys.argv[1:])\n")
+        manage.chmod(0o755)
+        with (self.repo / ".git/info/exclude").open("a") as exclude:
+            exclude.write(".venv/\n")
+        self.commit_close_plan(command)
+        site_packages = self.repo / ".venv/lib/python3/site-packages"
+        site_packages.mkdir(parents=True)
+        (site_packages / "__editable__.app.pth").write_text(f"{self.repo.resolve()}\n")
+
+        completed = self.close_run()
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        self.assertIn("imports the checkout's code", completed.stdout)
 
     def test_a_close_failure_is_refused_when_a_wrapper_assignment_points_at_the_checkout(self):
         command = f"env PYTHONPATH={self.repo.resolve()} python3 -m unittest test_app"
@@ -250,6 +269,23 @@ class GuardedBaseRunTest(CloseRunCase):
         self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
         self.assertIn("the branch changed `uv.lock`", completed.stdout)
         self.assertIn("a person has to decide", completed.stdout)
+
+
+class ShimGuardTest(CloseRunCase):
+    def test_a_phase_failure_is_refused_when_an_interpreter_behind_a_shim_imports_the_checkout(self):
+        self.stand_in("pytest", STAND_IN_PYTEST, folder="shims")
+        site_packages = self.home / "versions/3.12.0/lib/python3.12/site-packages"
+        site_packages.mkdir(parents=True)
+        (site_packages / "__editable__.app.pth").write_text(f"{self.repo.resolve()}\n")
+        (self.repo / "report.xml").write_text(SUM_REPORT.format(line=6, received=3))
+        self.commit_live_repo("pytest test_app.py", SUM_TEST)
+        self.change_test_file()
+
+        completed = self.targeted()
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        self.assertIn("imports the checkout's code", completed.stdout)
+        self.assertNotIn("tree", self.last_evidence())
 
 
 class WholeCheckCreditTest(CloseRunCase):

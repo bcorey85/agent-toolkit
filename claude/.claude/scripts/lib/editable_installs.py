@@ -11,9 +11,10 @@ EDITABLE_PREFIX = "__editable__"
 
 def checkout_import(repo, environments):
     """The first file of the `environments` (their root folders) that imports code from `repo`, or "". A path inside
-    one of the environments does not count."""
+    one of the environments does not count, unless that environment folder also holds `repo`."""
     repo = pathlib.Path(repo).resolve()
-    roots = [pathlib.Path(root).resolve() for root in environments]
+    resolved = [pathlib.Path(root).resolve() for root in environments]
+    roots = [root for root in resolved if not repo.is_relative_to(root)]
     # The checkout's path as written in an editable finder: a whole path, up to a quote or a line end.
     mention = re.compile(re.escape(str(repo)) + r"""[^\s'"]*""")
     for root in environments:

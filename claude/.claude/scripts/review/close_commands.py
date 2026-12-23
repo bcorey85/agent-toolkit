@@ -360,6 +360,9 @@ class CloseRun:
         # A skip leaves no block, so the test would read as passing on both sides.
         if branch.skipped and any(title not in branch.blocks for title in original):
             return close_proof.NOT_COMPARABLE, f"{not_compared}: the rerun skipped a test that had failed"
+        # Both sides had this branch's copy, so a file the branch generated makes them fail alike.
+        if ignored.files and branch.blocks:
+            return close_proof.NOT_COMPARABLE, f"{not_compared}: the rerun had the checkout's ignored files"
         return close_proof.SETTLED, "; ".join(sorted(original))
 
     def failures_in(self, worktree, command, left_out):

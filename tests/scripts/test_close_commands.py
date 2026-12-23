@@ -212,6 +212,22 @@ class CloseCommandsTest(unittest.TestCase):
         self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
         self.assertNotIn("settled by rerun", ran.stdout)
 
+    def test_a_new_failure_hidden_by_a_generated_ignored_file_is_not_settled_by_rerun(self):
+        body = (
+            "import pathlib\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_data(self):\n"
+            "        self.assertEqual(pathlib.Path('built.txt').read_text(), 'old')\n"
+        )
+        self.commit({".gitignore": "built.txt\n", "test_data.py": body})
+        self.start_branch()
+        self.commit({PLAN: self.plan("python3 -m unittest test_data")})
+        # As a build step leaves it after the branch changed its source.
+        (self.repo / "built.txt").write_text("new")
+
+        ran = self.close_run()
+
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+        self.assertNotIn("settled by rerun", ran.stdout)
+
     def commit_submodule(self, content):
         folder = self.repo / "vendor"
         folder.mkdir(exist_ok=True)
