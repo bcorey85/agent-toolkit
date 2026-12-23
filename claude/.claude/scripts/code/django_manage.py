@@ -5,17 +5,48 @@ import functools
 import os
 import pathlib
 import re
+from collections import namedtuple
 
-import check_scope
+import bash_ast
+from check_runners import django_invocation
 from coder_gate_commands import wrapper_directory
 from command_words import has_substitution_or_tilde, unquoted_expanding_word
-from launched_command import script_operand_index, wrapper_cwd_operands
+from launched_command import program_words, script_operand_index, wrapper_cwd_operands
 from script_utils import is_executable_file_inside
 from source_paths import is_runnable_test_file
 
 ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 SKIP_MANAGE_DIRS = frozenset({".git", "node_modules", ".venv", "venv", "__pycache__", ".tox", ".mypy_cache"})
 MAX_MANAGE_DEPTH = 3
+
+
+ListedDjango = namedtuple("ListedDjango", ["runner", "test", "python_node", "script_node"])
+
+
+def listed_django(command, *, launcher_args=None):
+    """Only a leading invocation can supply a runner or be rewritten at the repo root, never one after `cd`."""
+    parsed = bash_ast.read_command(command)
+    if not parsed.readable or not parsed.statements:
+        return None
+    statement = parsed.statements[0]
+    if not bash_ast.is_outer(statement) or len(statement.word_nodes) != len(statement.words):
+        return None
+    called = program_words(list(statement.words))
+    test = django_invocation(called)
+    if not test:
+        if not called or launcher_args is None or statement.background or statement.compound or statement.negated:
+            return None
+        _, step, _ = bash_ast.sequence_steps(parsed.root, bash_ast.encode_source(parsed.text))[0]
+        if bash_ast.statement_at(parsed, step) is statement:
+            called = program_words(launcher_args(statement, called))
+            test = django_invocation(called)
+        if not test:
+            return None
+    index = len(statement.words) - len(called)
+
+    # Node positions omit assignments; the runner used for Ruff and changed tests must keep them.
+    runner = [*statement.all_words[: len(statement.assignments) + index + 1], "-m"]
+    return ListedDjango(runner, test, statement.word_nodes[index], statement.word_nodes[index + 1])
 
 
 def wrapper_shell(script):
@@ -218,4 +249,4 @@ def _repo_launcher_arguments(repo_dir, statement, called):
 
 def repo_django_invocation(repo_dir, command):
     """Read a leading Django candidate, with filesystem lookup for an explicitly named repo launcher."""
-    return check_scope.listed_django(command, launcher_args=functools.partial(_repo_launcher_arguments, repo_dir))
+    return listed_django(command, launcher_args=functools.partial(_repo_launcher_arguments, repo_dir))

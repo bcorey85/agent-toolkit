@@ -3,7 +3,8 @@ review loop takes, and the result words of its rows. Imports only review_scope_n
 Owner of the review-row vocabulary. Import it; never list these values again.
 
   review_row_vocab.py check KEY=VALUE ...   exit 0 when every value is valid, else 1 with one stderr line per bad field
-  review_row_vocab.py check-labels --finding SEVERITY RULE_ID CLASS ...   one --finding per row of one report
+  review_row_vocab.py check-labels --finding SEVERITY RULE_ID CLASS ...   one --finding per row of one report;
+                                            with none, prints `no findings` and exits 0
 """
 
 import argparse
@@ -206,11 +207,14 @@ def check_labels(words):
         "--finding",
         nargs=3,
         action="append",
-        required=True,
+        default=[],
         metavar=("SEVERITY", "RULE_ID", "CLASS"),
         help="one per finding; CLASS: " + ", ".join(FINDING_CLASSES),
     )
     args = parser.parse_args(words)
+    if not args.finding:
+        print("no findings")
+        return 0
     checked = []
     errors = []
     for index, (severity, rule_id, category) in enumerate(args.finding):

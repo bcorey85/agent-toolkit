@@ -96,4 +96,4 @@ class CommandCheckScopeCase(unittest.TestCase):
         (makefile_folder / name).write_text(text)
 
     def scope(self, command):
-        return load_check_scope().command_check_scope(command, self.project)
+        return importlib.import_module("check_scan").command_check_scope(command, self.project)

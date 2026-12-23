@@ -1,23 +1,16 @@
-"""The one owner of every question about a shell command line. It says whether the command runs tests (runs_tests,
-names_test_runner), whether the command's only real step runs `-m unittest` or `manage.py test`
-(runs_only_unittest_format_step), whether a
-step can print a runner summary of its own (prints_own_runner_summary), which runner
-families it runs (runner_family), whether it is a test, lint, typecheck or build run (is_check), whether it names a
-test filter (names_test_filter) or a cargo test target (names_cargo_test_target), and how wide a check it runs: a
-whole test suite, lint or build, a targeted run, or none (command_check_scope). A whole run of a runner in
-RUNNER_VALUE_FLAGS reads none, not whole. A make target or a docker exec or run call is judged by the commands it
-runs (make is read from the Makefile text; a NAME=value argument, a missing Makefile or a missing target makes the
-scope "unresolved", which the coder gate refuses; make -n, -q, -t or -h runs no
-recipe line except one marked `+` or one that names `$(MAKE)`, which is not judged). Runner wrappers (poetry,
-pdm, pipenv or uv run, env, timeout and the like) are peeled first, so the command they run is the one judged."""
+"""What the steps of a shell command line run. It says whether the command runs tests (runs_tests), whether the
+command's only real step runs `-m unittest` or `manage.py test` (runs_only_unittest_format_step), whether a step can
+print a runner summary of its own (prints_own_runner_summary), which runner families it runs (runner_family), whether
+it is a test, lint, typecheck or build run (is_check), whether it names a test filter (names_test_filter) or a cargo
+test target (names_cargo_test_target), and how wide a check one unwrapped step runs (direct_check_scope). A whole run
+of a runner in RUNNER_VALUE_FLAGS reads none, not whole. Runner wrappers (poetry, pdm, pipenv or uv run, env, timeout
+and the like) are peeled first, so the command they run is the one judged. lib/check_scan.py reads a whole command
+line."""
 
 import os
-import pathlib
-import shlex
 from collections import namedtuple
 
 import bash_ast
-import source_paths
 from check_runners import (  # noqa: F401  (re-exported: callers import these from check_scope)
     BUILD_PREFIXES,
     CARGO_WHOLE_TREE_FLAGS,
@@ -28,13 +21,9 @@ from check_runners import (  # noqa: F401  (re-exported: callers import these fr
     CHECK_SCRIPTS,
     CHECK_SUBCOMMANDS,
     DISCOVER_VALUE_OPTIONS,
-    FULL_SUITE_PATTERNS,
     JS_RUNNER_WORDS,
     LEAVES_OUT_FLAGS,
-    LOOKUP_PROGRAMS,
-    MAKE_PROGRAMS,
     MANAGE_TEST_VALUE_OPTIONS,
-    MAX_MAKE_DEPTH,
     NEXTEST_IGNORED_ONLY_VALUES,
     NEXTEST_SUBCOMMAND,
     NON_PROGRAM_KINDS,
@@ -44,38 +33,25 @@ from check_runners import (  # noqa: F401  (re-exported: callers import these fr
     PACKAGE_FOLDER_FLAGS,
     PACKAGE_MANAGERS,
     PACKAGE_SCRIPT_RUNNERS,
-    PACKAGE_VERBS_AND_LOOKUPS,
-    PYTEST_MODULE_WORDS,
     PYTHON_PROGRAM,
     RUNNER_FAMILY_PATTERNS,
     RUNNER_LAUNCHERS,
     RUNNER_SELECTOR_SWITCHES,
     RUNNER_SELECTOR_VALUE_FLAGS,
     RUNNER_VALUE_FLAGS,
-    SCOPE_RANK,
     SCRIPT_VARIANT_WORDS,
     SELECTION_VALUE_FLAGS,
     SUBCOMMAND_RUNNERS,
     TEST_FILTER,
     TEST_RUNNER_SCRIPT,
-    TEST_WORD,
-    UNITTEST_FLAG_OPTIONS,
-    UNITTEST_MODULE_WORDS,
-    UNITTEST_PATTERN_OPTIONS,
     UNITTEST_PREFIX,
     UNITTEST_SELECTION_FLAGS,
-    UNITTEST_START_OPTIONS,
     WHOLE_GO_MODULE,
     WHOLE_PACKAGE_PATHS,
     cargo_test_arguments,
     django_invocation,
-    names_django_test_run,
-    names_test_runner,
-    path_program_runs_tests,
-    program_runs_tests,
     runner_script_arguments,
     step_installs_or_looks_up,
-    step_runs_test_runner_script,
     step_runs_tests,
     step_runs_unittest_format,
     without_crate_wide_flags,
@@ -88,13 +64,7 @@ from command_words import (
     without_flag_values,
     word_set,
 )
-from launched_command import (
-    command_after_wrappers,
-    docker_forwarded_variables,
-    docker_set_variables,
-    program_words,
-    unwrap_docker,
-)
+from launched_command import command_after_wrappers, program_words
 
 
 def matches_prefix(words, prefix):
@@ -105,12 +75,6 @@ def matches_prefix(words, prefix):
         if word != expected and not script_variant:
             return False
     return True
-
-
-def test_root_directories(repo_dir):
-    from pytest_config import configured_test_roots
-
-    return configured_test_roots(repo_dir)
 
 
 def check_program_words(words):
@@ -162,10 +126,10 @@ def check_run_scope(words, prefix, cwd):
     pytest_run = prefix == ["pytest"]
     args = words[len(prefix) :]
     if pytest_run:
-        from pytest_config import pytest_scope_args
+        from pytest_config import configured_test_roots, pytest_scope_args
 
         args = pytest_scope_args(args)
-    roots = test_root_directories(cwd) if cwd is not None and pytest_run else frozenset()
+    roots = configured_test_roots(cwd) if cwd is not None and pytest_run else frozenset()
     named_roots = {os.path.normpath(word) for word in args} & roots
     # Naming one root of several leaves the others out, so the roots are no scope only when all are named.
     roots = roots if named_roots == roots else frozenset()
@@ -306,44 +270,6 @@ def runs_only_ignored_tests(cargo_words):
     return False
 
 
-class CheckScan:
-    # What a command line runs: the widest scope found, and the make recipe commands that run a whole suite.
-    def __init__(self, judge=None):
-        self.judge = judge
-        self.scope = "none"
-        self.whole_recipes = []
-        self.visited_depths = {}
-
-    def note(self, scope):
-        if SCOPE_RANK[scope] > SCOPE_RANK[self.scope]:
-            self.scope = scope
-
-    def runs_whole(self):
-        return self.scope == "whole"
-
-    def enter(self, visit_key, depth):
-        # False when this visit must stop. A visit at a shallower depth has already read everything under it.
-        scanned_depth = self.visited_depths.get(visit_key)
-        if scanned_depth is not None and scanned_depth <= depth:
-            return False
-        if depth > MAX_MAKE_DEPTH:
-            self.note("unresolved")
-            return False
-        self.visited_depths[visit_key] = depth
-        return True
-
-
-# One simple command being scanned. written_command is the command as written, with its NAME=value words and any
-# docker call; words are the same command with the NAME=value words dropped, which is what gets judged.
-# recipe is (the make call, the target) while the command is a line of a make recipe. from_script is True for a
-# command reached through a package.json script.
-# A namedtuple, not a dataclass: dataclasses loads inspect, which slows every hook that imports this module.
-SimpleCommand = namedtuple("SimpleCommand", ["words", "written_command", "cwd", "depth", "recipe", "from_script"])
-
-# The Makefile a target is read from, and what the scan of its targets shares.
-MakeTargetScan = namedtuple("MakeTargetScan", ["makefile", "makefile_key", "scan", "make_call", "from_script"])
-
-
 def program_statements(parsed):
     # The statements that start a program: `[ ... ]`, `[[ ... ]]`, `export`/`local` and `unset` start none.
     return [statement for statement in parsed.statements if statement.kind not in NON_PROGRAM_KINDS]
@@ -368,188 +294,6 @@ def step_words_after_wrappers(command):
     return [words for words in peeled_lists if words]
 
 
-PlacedCheckCommand = namedtuple("PlacedCheckCommand", ["written", "words", "cwd"])
-
-
-def place_check_commands(command, cwd):
-    """Estimate command and ending directories using only bare `cd X` moves."""
-    commands = simple_command_words(command)
-    if commands is None:
-        return None, cwd
-
-    placed = []
-    for written in commands:
-        words = without_assignments(written)
-        if len(words) == 2 and words[0] == "cd":
-            cwd = pathlib.Path(cwd) / words[1]
-        else:
-            placed.append(PlacedCheckCommand(written, words, cwd))
-    return placed, cwd
-
-
-def scan_command(command, cwd, scan, depth=0, recipe=None, *, from_script=False):
-    """Scan at the directories estimated from bare `cd X` and per-command package folder flags."""
-    commands, _ = place_check_commands(command, cwd)
-    if commands is None:
-        scan.note("unresolved")
-        return
-
-    for written, words, command_cwd in commands:
-        flag_folder, bare_words = package_command_folder(words)
-        if flag_folder:
-            command_cwd = pathlib.Path(command_cwd) / flag_folder
-        simple = SimpleCommand(bare_words, shlex.join(written), command_cwd, depth, recipe, from_script)
-        scan_words(simple, scan, dropped_assignment_names(written, words))
-
-
-def dropped_assignment_names(words, peeled_words):
-    # The names of the NAME=value words in the prefix that command_after_wrappers dropped from words.
-    dropped_words = words[: len(words) - len(peeled_words)]
-    return {word.split("=", 1)[0] for word in dropped_words if "=" in word and not word.startswith("-")}
-
-
-def scan_words(simple_command, scan, assigned_names):
-    # assigned_names holds the names of the NAME=value words that came before the command.
-    words = simple_command.words
-    peeled_words = command_after_wrappers(words, peel_containers=False)
-    assigned_names = assigned_names | dropped_assignment_names(words, peeled_words)
-    words = peeled_words
-    inner_words = unwrap_docker(words)
-    forwarded_names = docker_forwarded_variables(words)
-    set_names = docker_set_variables(words)
-    if inner_words is not None:
-        peeled_inner_words = command_after_wrappers(inner_words, peel_containers=False)
-        set_names = set_names | dropped_assignment_names(inner_words, peeled_inner_words)
-        words = peeled_inner_words
-    if not words:
-        return
-
-    if pathlib.PurePath(words[0]).name in MAKE_PROGRAMS:
-        # A NAME=value right before make can narrow the target, as one after it does. One before a docker call
-        # reaches the make inside the container only when the call forwards it with -e NAME or --env NAME. A docker
-        # -e NAME=value or --env NAME=value sets one inside the container, so it reaches the make as well, as does
-        # one set by a wrapper inside the container (docker exec x env NAME=v make).
-        reaches_make = assigned_names if inner_words is None else (assigned_names & forwarded_names) | set_names
-        if reaches_make:
-            scan.note("unresolved")
-            return
-        scan_make(simple_command._replace(words=words), scan)
-        return
-
-    if scan.judge:
-        scope = scan.judge(simple_command._replace(words=words), scan)
-    else:
-        scope = direct_check_scope(words, simple_command.cwd)
-    scan.note(scope)
-    if scope == "whole" and simple_command.recipe:
-        scan.whole_recipes.append((*simple_command.recipe, simple_command.written_command))
-
-
-def scan_make(simple_command, scan):
-    from makefile_text import load_makefile, parse_make_arguments  # Loaded here: the hooks must start fast.
-
-    arguments = parse_make_arguments(simple_command.words[1:])
-    # Printing the commands (-n), answering a question (-q), touching the targets (-t) or printing help (-h) runs no
-    # recipe line except one marked `+` or one that names `$(MAKE)`, which is not judged.
-    if arguments.runs_no_recipe:
-        return
-
-    # A NAME=value argument can narrow the target, so the coder gate and a full-check receipt both let the call
-    # through.
-    if arguments.has_variable_assignment or simple_command.depth >= MAX_MAKE_DEPTH:
-        scan.note("unresolved")
-        return
-
-    directory = pathlib.Path(simple_command.cwd) / arguments.directory
-    makefile = load_makefile(directory, arguments.files)
-    if makefile is None:
-        scan.note("unresolved")
-        return
-
-    recipe = simple_command.recipe
-    make_call = recipe[0] if recipe else simple_command.written_command
-    makefile_key = (directory, tuple(arguments.files))
-    target_scan = MakeTargetScan(makefile, makefile_key, scan, make_call, simple_command.from_script)
-    targets = arguments.targets or [makefile.default_goal]
-    for target in targets:
-        if target is None or not makefile.has_rule(target):
-            scan.note("unresolved")
-            continue
-        scan_target(target_scan, target, simple_command.depth + 1)
-
-
-def scan_target(target_scan, target, depth):
-    makefile = target_scan.makefile
-    makefile_key = target_scan.makefile_key
-    scan = target_scan.scan
-    visit_key = (*makefile_key, target, target_scan.from_script)
-    if not scan.enter(visit_key, depth):
-        return
-
-    # A prerequisite with no rule is a file, not a target.
-    for prerequisite in makefile.all_prerequisites(target):
-        if makefile.has_rule(prerequisite):
-            scan_target(target_scan, prerequisite, depth + 1)
-        elif scan.judge and not (makefile_key[0] / prerequisite).is_file():
-            scan.note("unresolved")
-
-    directory = makefile_key[0]
-    for recipe_command in makefile.recipe_commands(target):
-        recipe = (target_scan.make_call, target)
-        scan_command(recipe_command, directory, scan, depth, recipe, from_script=target_scan.from_script)
-
-
-def scanned_command(command, cwd, *, judge=None):
-    scan = CheckScan(judge)
-    scan_command(command, cwd, scan)
-    return scan
-
-
-def command_check_scope(command, cwd):
-    # "whole" when the command runs a whole test suite, lint or build, "targeted" when it runs one on named files,
-    # "unresolved" when what it runs cannot be read from the text (the coder gate refuses it), else "none". A make
-    # target or docker exec is judged by the commands it runs.
-    return scanned_command(command, cwd).scope
-
-
-def step_check_scope(step, cwd):
-    """Return `targeted` if a statement outside substitutions runs tests and its own scope is targeted.
-    Otherwise return the aggregate scope."""
-    statement_cwd = cwd
-    for text in statement_texts_outside_substitutions(step):
-        if runs_tests(text) and command_check_scope(text, statement_cwd) == "targeted":
-            return "targeted"
-        _, statement_cwd = place_check_commands(text, statement_cwd)
-    return command_check_scope(step, cwd)
-
-
-def statement_texts_outside_substitutions(command):
-    # The text of each simple command, those inside a compound included; [] when the text cannot be read. A command
-    # inside `$(...)` is part of the text of the command that holds it.
-    parsed = bash_ast.read_command(command)
-    texts = []
-    for statement in parsed.statements:
-        if any(kind in bash_ast.SUBSTITUTION_KINDS for kind, _part, _number in statement.compound):
-            continue
-        texts.append(parsed.text[statement.span.start : statement.span.end])
-    return texts
-
-
-def and_step_scopes(command, cwd):
-    """[(step, its check scope)] for each && step of the command (the whole command when it joins its steps another
-    way). A `cd X` step moves the directory the later steps are judged in."""
-    step_scopes = []
-    for step in bash_ast.and_steps_or_whole(command):
-        step_scopes.append((step, step_check_scope(step, cwd)))
-        _, cwd = place_check_commands(step, cwd)
-    return step_scopes
-
-
-def runs_whole_check(command, cwd):
-    # True when the command runs a whole test suite, lint or build.
-    return scanned_command(command, cwd).runs_whole()
-
-
 def is_readable(command):
     # False when the text cannot be parsed, so nothing can be said about what it runs.
     return simple_command_words(command) is not None
@@ -560,47 +304,15 @@ def runs_cargo(command):
     return any(os.path.basename(words[0]) == "cargo" for words in step_words_after_wrappers(command))
 
 
-def runs_cargo_clippy(command):
-    # True when a step of the command runs `cargo clippy` once its wrappers are peeled: `cd crate && cargo clippy`,
-    # `nice -n 19 cargo +nightly clippy`. A quoted "cargo clippy" is one word of another command, so it is no run.
-    for words in step_words_after_wrappers(command):
-        if os.path.basename(words[0]) != "cargo":
-            continue
+def step_runs_cargo_clippy(words):
+    # True when the step, its wrappers already peeled, runs `cargo clippy`: `cargo +nightly clippy`. A quoted
+    # "cargo clippy" is one word of another command, so it is no run.
+    if os.path.basename(words[0]) != "cargo":
+        return False
 
-        subcommand_words = without_flag_values(words[1:], RUNNER_VALUE_FLAGS["cargo"])
-        cargo_words = [word for word in subcommand_words if not word.startswith(("+", "-"))]
-        if cargo_words[:1] == ["clippy"]:
-            return True
-    return False
-
-
-ListedDjango = namedtuple("ListedDjango", ["runner", "test", "python_node", "script_node"])
-
-
-def listed_django(command, *, launcher_args=None):
-    """Only a leading invocation can supply a runner or be rewritten at the repo root, never one after `cd`."""
-    parsed = bash_ast.read_command(command)
-    if not parsed.readable or not parsed.statements:
-        return None
-    statement = parsed.statements[0]
-    if not bash_ast.is_outer(statement) or len(statement.word_nodes) != len(statement.words):
-        return None
-    called = program_words(list(statement.words))
-    test = django_invocation(called)
-    if not test:
-        if not called or launcher_args is None or statement.background or statement.compound or statement.negated:
-            return None
-        _, step, _ = bash_ast.sequence_steps(parsed.root, bash_ast.encode_source(parsed.text))[0]
-        if bash_ast.statement_at(parsed, step) is statement:
-            called = program_words(launcher_args(statement, called))
-            test = django_invocation(called)
-        if not test:
-            return None
-    index = len(statement.words) - len(called)
-
-    # Node positions omit assignments; the runner used for Ruff and changed tests must keep them.
-    runner = [*statement.all_words[: len(statement.assignments) + index + 1], "-m"]
-    return ListedDjango(runner, test, statement.word_nodes[index], statement.word_nodes[index + 1])
+    subcommand_words = without_flag_values(words[1:], RUNNER_VALUE_FLAGS["cargo"])
+    cargo_words = [word for word in subcommand_words if not word.startswith(("+", "-"))]
+    return cargo_words[:1] == ["clippy"]
 
 
 PytestInvocation = namedtuple("PytestInvocation", ["words", "prefix"])
@@ -679,20 +391,6 @@ def runs_tests(command):
     check, a `cd`, a tool whose argument merely names a test folder, or a package-verb step whose `test-` word names
     a package (`npm install test-x`) is not. False for text that cannot be read."""
     return bool(test_steps(command))
-
-
-NODE_SEPARATOR = "::"
-
-
-def named_test_targets(command):
-    """The words of the command's test-running steps that name a test file or a `file::name` node id, in order."""
-    targets = []
-    for words in test_steps(command):
-        for word in words:
-            path = word.split(NODE_SEPARATOR, 1)[0]
-            if not word.startswith("-") and source_paths.is_test_path(path):
-                targets.append(word)
-    return targets
 
 
 def runs_only_unittest_format_step(command):

@@ -10,7 +10,7 @@ Every row carries the `run_id` of one run and a `kind`:
             of a default check that hit a setup-fault or an environment gap, or was itself overridden), command (the
             command run), left_out (the Expected red steps it left out: [{"command", "until"}]).
   step      one per && step of the command run, written from the parsed command before it starts: index, step (its
-            text), runs_tests, scope (its lib/check_scope.py scope).
+            text), runs_tests, scope (its lib/check_scan.py scope).
   finished  ts, result (full_check's result string), exit (of the whole command), timed_out, ci (the repo leaves its
             full suite to CI, or a caller's CI gate stood: full_check.standing_gate), satisfied (the run met the full
             check this phase owes: the command exited 0, there was no command to run, or a caller's CI gate stood
@@ -175,7 +175,7 @@ def write_started_row(repo, configured, command, left_out=(), source=None, *, co
 
 
 def write_step_row(repo, run_id, index, step, runs_tests, scope):
-    """Write the row of one && step of the command about to run. `scope` is the step's lib/check_scope.py scope."""
+    """Write the row of one && step of the command about to run. `scope` is the step's lib/check_scan.py scope."""
     append(
         repo, {"kind": STEP, "run_id": run_id, "index": index, "step": step, "runs_tests": runs_tests, "scope": scope}
     )
