@@ -253,39 +253,14 @@ def latest_run_id(repo):
     return started.get("run_id") if started else None
 
 
-def rows_of_run_since(repo, run_id_before):
-    """The rows after the started row of the latest run, or None when no run started after `run_id_before`."""
-    started, rows = latest_run(repo)
-    if started is None or started.get("run_id") == run_id_before:
-        return None
-    return rows
-
-
 def finished_row(rows):
     """The finished row among one run's rows, or None when the run never finished."""
     return next((row for row in reversed(rows) if row.get("kind") == FINISHED), None)
 
 
-def run_tested_tree(repo, run_id_before):
-    """Whether the full check run started after `run_id_before` finished satisfied, not skipped, with a step that runs
-    tests; None when no run started since (the check is not full_check.py)."""
-    rows = rows_of_run_since(repo, run_id_before)
-    if rows is None:
-        return None
-    finished = finished_row(rows)
-    if finished is None or finished.get("skipped") or not finished.get("satisfied"):
-        return False
-    return any(row.get("kind") == STEP and row.get("runs_tests") for row in rows)
-
-
 def targeted_evidence_rows(repo):
     path = script_utils.git_path(repo, TARGETED_EVIDENCE_GIT_PATH)
     return script_utils.read_jsonl(path) if path else []
-
-
-def latest_targeted_evidence(repo):
-    rows = targeted_evidence_rows(repo)
-    return rows[-1] if rows else {}
 
 
 def start_targeted_evidence(repo, base, plan, phase):
@@ -369,17 +344,6 @@ def write_targeted_evidence(
         script_utils.append_jsonl(path, row)
 
 
-def targeted_tested_tree(repo, run_id_before):
-    row = latest_targeted_evidence(repo)
-    return bool(
-        row.get("tested")
-        and row.get("tree")
-        and row["run_id"] != run_id_before
-        and row.get("head") == current_head(repo)
-        and row["tree"] == current_tree(repo, row["log"])
-    )
-
-
 def targeted_row_covers_tree(repo, row):
     """Match HEAD and the fingerprint against the receipt base.
 
@@ -447,20 +411,6 @@ def targeted_receipt_in_call(scope, started, finished):
         return False
     # Claude truncates transcript timestamps to milliseconds; receipts have finer precision.
     return scope.started <= started and finished < scope.finished + 0.001
-
-
-def check_run_ids(repo):
-    """Capture both evidence streams before a review check runs."""
-    return latest_run_id(repo), latest_targeted_evidence(repo).get("run_id")
-
-
-def review_test_evidence(repo, before, scoped):
-    """Whether the check gives enough test evidence to keep a fix after stray-file cleanup."""
-    full_before, scoped_before = before
-    tested = run_tested_tree(repo, full_before)
-    if not scoped:
-        return tested is not False
-    return targeted_tested_tree(repo, scoped_before) if tested is None else tested
 
 
 def current_phase_evidence(repo, plan, phase, base, started=0):
@@ -561,9 +511,3 @@ def tree_change_problem(repo, finished):
 def defers_to_ci(finished):
     """True when the finished row of a run (None for a run that never finished) left the full check to CI."""
     return finished is not None and finished.get("result") == NOT_RUN_CI
-
-
-def receipt_problem(repo, accepts_skipped=False):
-    """Why no receipt is valid for the work tree of `repo` as it stands, or None when one is."""
-    problem, _finished = latest_receipt(repo, accepts_skipped)
-    return problem

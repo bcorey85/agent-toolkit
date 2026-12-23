@@ -6,7 +6,7 @@ import pathlib
 import re
 
 import script_utils
-from plan_file_names import SPEC_FILE_NAME, TICKET_FILE_NAME
+from plan_file_names import COMMENTS_HEADING, SPEC_FILE_NAME, TICKET_FILE_NAME
 from plan_sections import (
     DEVIATIONS_HEADING,
     NoCriteriaHeadingError,
@@ -386,19 +386,34 @@ def criteria_sections(lines, name):
     )
 
 
+def comments_start(lines):
+    """The index of the heading that opens a ticket copy's Comments section, else len(lines). Comment bodies are
+    pasted verbatim with their own headings, so the section runs to the end of the file."""
+    for index, line in enumerate(lines):
+        if line != COMMENTS_HEADING:
+            continue
+        following = next((later for later in lines[index + 1 :] if later.strip()), "")
+        if following.startswith("### ") or following.strip() == "none":
+            return index
+    return len(lines)
+
+
 def ticket_criteria(ticket_text, name="ticket"):
     """Criteria from a ticket (or legacy flat plan), numbered in order and labelled by source
     (`Ticket #2`): the ticket's own numbering, never an id from the criteria file. Every section at the highest
-    heading level that holds items is read, in document order; lower-level sections are not. Raises PlanFormatError
-    when none are found or when a heading starts like a criteria heading but is not one."""
+    heading level that holds items is read, in document order; lower-level sections are not. The Comments section is
+    read only when no criteria heading stands before it. Raises PlanFormatError when none are found or when a heading
+    before Comments starts like a criteria heading but is not one."""
     lines = ticket_text.splitlines()
-    for number, line in enumerate(lines, 1):
+    before_comments = lines[: comments_start(lines)]
+    for number, line in enumerate(before_comments, 1):
         if AC_HEADING_LOOSE.match(line) and not AC_HEADING.match(line):
             raise PlanFormatError(
                 f"{name}:{number}: heading `{line.strip()}` is not a recognized criteria heading "
                 f"({CRITERIA_HEADING_NAMES}); rename it or what it holds is not read"
             )
-    sections = criteria_sections(lines, name)
+    has_heading_before_comments = any(AC_HEADING.match(line) for line in before_comments)
+    sections = criteria_sections(before_comments if has_heading_before_comments else lines, name)
     items = [item for _index, section_items in sections for item in section_items]
     return [{"number": n, "label": f"Ticket #{n}", "text": text} for n, text in enumerate(items, 1)]
 
@@ -499,14 +514,6 @@ def _select_criteria(ticket, ticket_name, entries, criteria_name, manual):
     if manual:
         return []
     raise _missing_criteria_heading(ticket_name)
-
-
-def labelled_ticket_criteria(ticket_text, ticket_name="ticket", criteria_entries=None):
-    """The ticket's criteria, labelled `Ticket #n`. A ticket with no Acceptance, Requirements or Done when heading
-    (criteria under topical headings) takes `criteria_entries` instead (the non-manual entries parsed from
-    acceptance-criteria.md), each labelled by its id; with no entries it raises the missing-heading error."""
-    ticket = ticket_entries(ticket_text, ticket_name)
-    return _select_criteria(ticket, ticket_name, criteria_entries, None, ())
 
 
 def read_utf8(path):
