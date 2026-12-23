@@ -49,13 +49,16 @@ newer than the session's last relayed stop (lib/code_stop_record.py), and that s
 names both and the stop's recorded `To go on:` line (`/code resume <repo top>` for a finished stop).
 `--resume` checks for staleness before the repeat-stop check; a stale resume skips it. Otherwise, before anything
 is moved or written, it exits 3 (REPEAT_STOP_EXIT) when stop.md carries a `Repeat stop:` line and nothing changed
-since the last resume record (same HEAD, same full work tree, and no new feedback, or the same feedback as that
-resume got; this start's note counts as feedback). It prints stop.md and leaves it in place. Missing fields or a read
-error let it go on.
+since the last resume record (same HEAD, same full work tree, same plan file, and no new feedback, or the same
+feedback as that resume got; this start's note counts as feedback). It prints stop.md and leaves it in place. Missing
+fields or a read error let it go on.
 An existing <git dir>/code-phase/stop.md is renamed to stop.prev.md first (review-stop.md stays: review_launch
 moves it), and an existing handoff.txt to handoff.prev.txt, so a review start never reads an earlier phase's
 hand-off as this phase's; loop-dir goes to loop-dir.prev, so a wait never returns an earlier phase's packet before
 this phase's review starts.
+The review state files (review-loop.md, close-review-loop.md) go to their .prev.md names, so the next review loop
+writes new files. They stay only when `--resume` is not stale and names the plan and phase phase.json holds (or
+neither names one): a review loop resumes its pending asks from them.
 Notes are stamped with the run id in run-notes.id. On any start, notes not stamped with this run's id are moved to
 run-notes.prev.txt, so a resume with no start record never appends to an earlier run's notes.
 """
@@ -348,11 +351,11 @@ def write_record(repo, record):
     script_utils.write_text_atomically(folder / START_FILE, json.dumps(record, indent=2) + "\n")
 
 
-def record_resume_or_exit(run_folder, repo, note):
+def record_resume_or_exit(run_folder, repo, note, plan_path):
     """Writes resume.json after the start record. A git fault there removes any stale resume.json (it would hold an
     older head and tree) and exits non-zero naming what was written, with no base printed."""
     try:
-        resume_review_gate.record_resume(run_folder, repo, note)
+        resume_review_gate.record_resume(run_folder, repo, note, plan_path)
     except script_utils.GitCallError as error:
         resume_review_gate.clear_resume(run_folder)
         sys.exit(
@@ -493,7 +496,7 @@ def retire_previous_run(folder, new_run, resume):
     return had_stop
 
 
-def prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, plan_path, note):
+def prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, phase_args, note):
     """Return the folder, whether it held a stop, the eligible prior run (empty if none), and the base snapshot.
     Only a retained snapshot is the prior record itself."""
     if is_new_run or is_resume:
@@ -509,6 +512,7 @@ def prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, plan_path, note
         if refusal is not None:
             sys.exit(refusal)
         kept = read_kept_record(repo)
+        plan_path = _plan_arg_path(phase_args)
         stale_reason = stale_run_reason(kept, fresh_stamp, plan_path)
         if stale_reason is None and resume_review_gate.repeat_stop_unchanged(run_folder, repo, note):
             stop_text = (run_folder / stop_file_names.STOP_FILE).read_text()
@@ -524,6 +528,8 @@ def prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, plan_path, note
     script_utils.move_aside(run_folder, code_run_names.HANDOFF_FILE, code_run_names.PREVIOUS_HANDOFF_FILE, CALLER)
     script_utils.move_aside(run_folder, stop_file_names.LOOP_DIR_FILE, stop_file_names.PREVIOUS_LOOP_DIR_FILE, CALLER)
     script_utils.move_aside(run_folder, code_run_names.SCOPE_FILE, code_run_names.PREVIOUS_SCOPE_FILE, CALLER)
+    continues_run = is_resume and stale_reason is None
+    move_old_review_state_aside(run_folder, repo, phase_args, continues_run)
     if not is_resume:
         resume_review_gate.clear_resume(run_folder)
         kept = read_kept_record(repo)
@@ -536,6 +542,15 @@ def prepare_run_folder(repo, is_new_run, is_resume, fresh_stamp, plan_path, note
         return run_folder, had_stop, {}, record
     snapshot = _select_snapshot(repo, record, kept, is_resume)
     return run_folder, had_stop, kept or {}, snapshot
+
+
+def move_old_review_state_aside(run_folder, repo, phase_args, continues_run):
+    """Keep the review state only for a continued run at the phase phase.json still names."""
+    if continues_run and _same_phase(code_run_folder.phase_binding(repo), phase_args):
+        return
+    names = zip(stop_file_names.REVIEW_STATE_FILES, stop_file_names.PREVIOUS_REVIEW_STATE_FILES, strict=True)
+    for name, previous_name in names:
+        script_utils.move_aside(run_folder, name, previous_name, CALLER)
 
 
 def read_kept_record(repo):
@@ -569,25 +584,35 @@ def _record_with_meta(base_record, run_id, launch_stamp, plan_path):
     return built
 
 
+def _same_phase(binding, phase_args):
+    """Whether a phase.json ({} when there is none) names the plan and phase of --phase, or neither names one."""
+    if not phase_args:
+        return not binding
+    plan, phase = phase_args
+    if binding.get("phase") != phase:
+        return False
+    canonical_bound = _canonical_plan_path(binding["plan"])
+    return canonical_bound == _canonical_plan_path(plan)
+
+
 def _write_phase_binding(run_folder, phase_args, base, *, run_id=None, preserve_matching=False):
     phase_file = run_folder / code_run_names.PHASE_BINDING_FILE
     (run_folder / "after-coder.json").unlink(missing_ok=True)
     if not phase_args:
         phase_file.unlink(missing_ok=True)
         return
-    plan, phase = phase_args
-    resolved_plan = str(pathlib.Path(plan).resolve())
     if preserve_matching and phase_file.is_file():
         existing = script_utils.read_json_object(phase_file)
         if (
-            existing.get("plan") == resolved_plan
-            and existing.get("phase") == phase
+            _same_phase(existing, phase_args)
             and existing.get("base") == base
             and existing.get("run_id") in (None, run_id)
         ):
             return
     phase_file.unlink(missing_ok=True)
-    binding = {"plan": resolved_plan, "phase": phase, "base": base}
+    plan, phase = phase_args
+    canonical_plan = _canonical_plan_path(plan)
+    binding = {"plan": canonical_plan, "phase": phase, "base": base}
     if run_id is not None:
         binding["run_id"] = run_id
     script_utils.write_json_atomically(phase_file, binding)
@@ -670,7 +695,7 @@ def main():
     raw_note = _resolve_note(args, launch_note)
     note = (raw_note or "").rstrip("\r\n")
     run_folder, had_stop, prior, snapshot = prepare_run_folder(
-        repo, is_new_run, is_resume, fresh_stamp, plan_path, note
+        repo, is_new_run, is_resume, fresh_stamp, args.phase, note
     )
     base = snapshot["head"]
     kept_id = prior.get("run_id")
@@ -685,7 +710,7 @@ def main():
         script_utils.move_aside(run_folder, code_run_names.RULINGS_FILE, code_run_names.PREVIOUS_RULINGS_FILE, CALLER)
     save_run_note(run_folder, note, is_new_run, run_id)
     if is_resume:
-        record_resume_or_exit(run_folder, repo, note)
+        record_resume_or_exit(run_folder, repo, note, plan_path)
     same_run_resume = is_resume and kept_id is not None and snapshot is prior
     _write_phase_binding(run_folder, args.phase, base, run_id=run_id, preserve_matching=same_run_resume)
     script_utils.write_text_atomically(run_folder / code_run_names.PHASE_BASE_FILE, base + "\n")

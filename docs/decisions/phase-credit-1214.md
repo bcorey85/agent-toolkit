@@ -20,7 +20,7 @@ The existing base-failure proof (#351, `outside_dependencies`) compares whole re
 
 When a targeted `python -m unittest` or Django `manage.py test` step fails, `review/base_failure_run.py` makes a toolkit-owned worktree of the base commit. It symlinks only the git-ignored directories the command names (such as `.venv`) and runs that one command once, with the step's timeout and environment. The worktree is always removed and pruned. Results go to `full-check/base-failures.jsonl`, keyed by (base, command, environment digest). The step is excused when every head failure block has an identical base block: same kind and test id, same final exception lines, and same in-checkout frames as path, function and source text (with UUIDs and `at 0x...` addresses masked in the exception lines and frames, as `mask_random_values` in lib/check_output.py does). The check then prints `pre-existing failure: <sha>`, exits 0, and records `base_failures` on the completion row, so `plan_edit.py tick` accepts the phase from that row unchanged.
 
-A `/code` resume whose new stop repeats the previous `To go on:` line, at the same HEAD and work tree, has its stop.md Write denied once until the stop carries `Repeat stop: <step>`. The next resume of that stop with nothing changed exits 3 from `phase_start.py --resume` and dispatches no coder.
+A `/code` resume whose new stop repeats the previous `To go on:` line, at the same HEAD, work tree and plan file, has its stop.md Write denied once until the stop carries `Repeat stop: <step>`. The next resume of that stop with nothing changed exits 3 from `phase_start.py --resume` and dispatches no coder.
 
 ## Alternatives rejected
 
