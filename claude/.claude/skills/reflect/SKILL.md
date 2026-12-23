@@ -61,7 +61,7 @@ The rows go through `python3 ~/.claude/scripts/telemetry/reflect_rows.py <verb>`
    - its id
    - `path:line`
    - the principle, as `Section: "quoted sentence"`
-   - its class, and the reason it got through
+   - its class by name, not its slug, and the reason it got through
    - what goes wrong for the reader
    - the smallest change that fixes it
 
