@@ -17,9 +17,9 @@ queue: "994"
 
 ## Change
 
-1. `agents/plan-verifier.md` gives an item that only a person or CI can check the verdict `needs-manual`, with who checks it and why the verifier could not. `verifier_rows.py record` refuses such a row with no evidence and prints the kept ones as `unchecked`. The recap lists them as not checked here, never as passed.
+1. `claude/.claude/agents/plan-verifier.md` gives an item that only a person or CI can check the verdict `needs-manual`, with who checks it and why the verifier could not. `verifier_rows.py record` refuses such a row with no evidence and prints the kept ones as `unchecked`. `claude/.claude/skills/_shared/review-loop.md` carries them to the recap of `claude/.claude/skills/close-branch/SKILL.md`, which lists them as not checked here, never as passed.
 2. `plan_criteria.py` reads criteria and odd criteria headings only before the ticket's `## Comments` section. It reads the whole ticket when no criteria heading stands before the comments.
-3. `close_state.py done --adr` accepts a decision record that did not change in the close when the branch itself wrote it before the review. `adr_flow.py prep-close` names that record in place of a collision, and an untracked `00-ticket.md` no longer blocks `finish-close`.
+3. `close_state.py done --adr` accepts a decision record that did not change in the close when the branch itself wrote it before the review. `adr_flow.py prep-close` names that record in place of a collision, `claude/.claude/skills/adr/SKILL.md` uses it as the draft, and an untracked `00-ticket.md` no longer blocks `finish-close`.
 4. `close_state.py resolve-task` and `prepare-cleanup` return `extra_files`. `finish-close` and `cleanup-close` delete an extra file only when `--extra-file` names it, it sits at the top level, and it is committed and identical to HEAD. The recap names each one before the delete.
 5. `close_state.py done` accepts a plain `.md` file added under `docs/`, outside `docs/decisions/`, when its content is that of a file deleted with the plan folder.
 
