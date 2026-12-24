@@ -7,7 +7,7 @@ generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T08:48:34-06:0
 seq: 4
 origin: "user"
 kind: "fix"
-components: ["skill/code", "skill/close-branch", "skill/hillclimb", "script/calibration-guard"]
+components: ["skill/code", "skill/close-branch", "skill/hillclimb", "skill/test-audit", "script/calibration-guard"]
 evidence: ["judgment"]
 watches: []
 test: ""
@@ -20,6 +20,7 @@ test: ""
 - `/hillclimb` queues a candidate with the `--direction` option that the queue command needs (`claude/.claude/skills/hillclimb/SKILL.md`).
 - `/peer-review` passes `stage: pr-human` to `/escape` (`claude/.claude/skills/peer-review/SKILL.md`).
 - `claude/.claude/skills/_shared/closing-phases.md`, `claude/.claude/skills/_shared/plan-format.md`, `claude/.claude/skills/code/SKILL.md`, `claude/.claude/skills/close-branch/SKILL.md` and the `inline_interpreter_hint.py` docstring no longer contradict the step they describe.
+- `/test-audit` (`claude/.claude/skills/test-audit/SKILL.md`) sends a `PINS-BUG` finding to `/review findings=` with the cull and weak findings. Before, the reviewer could report one and no step took it.
 - The README states the release level by `kind`, and that the security gates always log a block. `docs/agent-evals.md` drops four parts that no longer exist.
 
 ## Evidence
@@ -28,7 +29,7 @@ A whole-repo `/reflect` audit. Each text was checked against the code it names.
 
 ## Result
 
-Lint, the rule anchors check and the four affected test files pass.
+Lint, the rule anchors check and the four affected test files pass. The `/test-audit` route for a `PINS-BUG` finding has not been run.
 
 ## Watch
 
