@@ -62,7 +62,7 @@ For each async action you add to a view, decide what every control does while it
 
 ## Fixing a review finding
 
-A review finding is a claim. Skip it, with the reason, only when it is wrong: the code does not have the defect, or the fix it asks for would cut, narrow or undo the plan, its ACs or brief, violate repo rules, or add a test disallowed by **Tests are yours**. A fix that costs too much is never a skip: put it in `OPEN QUESTIONS` with the two fixes and the recommendation **Tradeoff decisions** asks for. If no in-scope file causes a failing check, skip it without out-of-scope edits.
+A review finding is a claim. Skip only wrong ones, saying why: no such defect, or its fix would cut, narrow or undo the plan, its ACs or brief, violate repo rules, or add a test **Tests are yours** bars. A too costly fix goes in `OPEN QUESTIONS`. Skip failing checks no in-scope file causes.
 
 Find, fix and report every other site with the same defect.
 
