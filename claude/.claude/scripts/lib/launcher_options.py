@@ -1,4 +1,5 @@
-"""Launcher option tables and command extraction (xargs, watch, flock, parallel, find) for launched_command.py."""
+"""Launcher option tables and command extraction (xargs, watch, flock, parallel, find) for launched_command.py, and
+the launchers that take no options before the program."""
 
 import os
 import posixpath
@@ -11,6 +12,18 @@ ARGUMENT_SOURCE_WORDS = (":::", ":::+", "::::", "::::+")
 SHELL_TEXT_FLOCK_OPTIONS = ("-c", "--command")
 # Programs that run the command named after their own words (`find -exec` is read apart: runs_through_launcher).
 LAUNCHER_PROGRAMS = ("xargs", "parallel", "watch", "flock")
+# Launchers read only in the form where the program is their very next word, with no options.
+NEXT_WORD_LAUNCHERS = (
+    ("npx",),
+    ("bunx",),
+    ("pnpm", "exec"),
+    ("uv", "run"),
+    ("poetry", "run"),
+    ("pipenv", "run"),
+    ("pdm", "run"),
+    ("python", "-m"),
+    ("python3", "-m"),
+)
 
 
 class LauncherOptions(NamedTuple):

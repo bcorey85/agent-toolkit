@@ -21,7 +21,6 @@ import makefile_text
 import whole_suite_steps
 from coder_gate_commands import FILES_PLACEHOLDER
 from launched_command import (
-    NEXT_WORD_LAUNCHERS,
     SHELL_INTERPRETERS,
     command_after_wrappers,
     interpreter_family,
@@ -29,6 +28,7 @@ from launched_command import (
     script_operand_index,
     wrapper_chain,
 )
+from launcher_options import NEXT_WORD_LAUNCHERS
 from source_paths import SCRIPT_SUFFIXES
 
 REPO_LINT_SCRIPTS = ("tests/lint.sh", "scripts/lint.sh")
