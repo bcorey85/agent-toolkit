@@ -95,7 +95,7 @@ def direct_check_scope(words, cwd=None):
     # After a pytest prefix, path words that name every test root of cwd between them are no scope; naming only some
     # is a scope.
     # The caller has peeled the runner wrappers. A python program is judged by its basename.
-    _, words = package_folder_split(words)
+    words = without_folder_flag(words)
     exec_runner = package_exec_runner(words)
     if exec_runner:
         # A package manager's exec step runs the binary as `npx` would.
@@ -172,14 +172,31 @@ def names_unittest_module(words):
     return len(discover_positionals) > 1
 
 
+def without_folder_flag(words):
+    # The words without a package manager's leading folder flag in any spelling: `--dir pkg`, `--dir=pkg`, `-Cpkg`.
+    program = os.path.basename(words[0]) if words else ""
+    flags = PACKAGE_FOLDER_FLAGS.get(program)
+    if flags is None or len(words) < 2:
+        return words
+
+    flag_word = words[1]
+    if flag_word in flags:
+        return [words[0], *words[3:]] if len(words) > 2 else words
+    for flag in flags:
+        joined_start = flag if len(flag) == 2 else f"{flag}="
+        if flag_word.startswith(joined_start):
+            return [words[0], *words[2:]]
+    return words
+
+
 def package_folder_split(words):
-    # (the folder a package manager's own folder flag names, the words without that flag): `pnpm -C pkg exec x` gives
+    # (the folder a package manager's first folder flag names, the words without that flag): `pnpm -C pkg exec x` gives
     # ("pkg", ["pnpm", "exec", "x"]). (None, words) when the command has no such leading flag.
     program = os.path.basename(words[0]) if words else ""
-    folder_flag = PACKAGE_FOLDER_FLAGS.get(program)
-    if folder_flag is None or words[1:2] != [folder_flag] or len(words) < 3:
+    flags = PACKAGE_FOLDER_FLAGS.get(program)
+    if flags is None or words[1:2] != [flags[0]] or len(words) < 3:
         return None, words
-    return words[2], [words[0], *words[3:]]
+    return words[2], without_folder_flag(words)
 
 
 def package_command_folder(words):
@@ -463,7 +480,7 @@ def names_test_filter(command):
 def words_run_a_check(words):
     # True when the step is a test, lint, typecheck or build run: a program of CHECK_PROGRAMS, a subcommand of
     # CHECK_SUBCOMMANDS, a package script of CHECK_SCRIPTS, or anything direct_check_scope reads as a check.
-    _, words = package_folder_split(words)
+    words = without_folder_flag(words)
     words = launched_runner(words)
     if not words:
         return False
@@ -492,6 +509,17 @@ def is_check(command):
         not step_installs_or_looks_up(words) and (words_run_a_check(words) or step_runs_tests(words))
         for words in step_words_after_wrappers(command)
     )
+
+
+def keeps_folder_flag(command):
+    # True when a step, or the runner it launches, holds a folder flag that package_folder_split does not read. A caller
+    # for which an is_check yes is the permissive answer discounts it then.
+    for step in step_words_after_wrappers(command):
+        bare = package_folder_split(step)[1]
+        runner = package_folder_split(launched_runner(bare))[1]
+        if any(without_folder_flag(words) != words for words in (bare, runner)):
+            return True
+    return False
 
 
 def names_cargo_test_target(command):

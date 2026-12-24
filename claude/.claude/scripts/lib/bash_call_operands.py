@@ -5,6 +5,7 @@ import re
 
 from bash_calls import first_operand_index, split_cluster
 from bash_safety_patterns import AWKS, FLAGS, SEARCHERS, SEDS
+from git_subcommand_options import GIT_VALUE_OPTIONS
 
 SEARCH_VALUE_OPTIONS = frozenset(
     [
@@ -73,9 +74,6 @@ SEARCHER_VALUE_OPTIONS = {
 }
 PATTERN_OPTIONS = frozenset({"-e", "--regexp"})
 PATTERN_FILE_OPTIONS = frozenset({"-f", "--file"})
-GIT_VALUE_OPTIONS = frozenset(
-    {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--exec-path"}
-)
 COMMIT_VALUE_OPTIONS = frozenset(
     {
         "-m",
@@ -273,7 +271,7 @@ def git_parts(call):
         word = args[index]
         if word == "-c" and index + 1 < len(args):
             configs.append(args[index + 1])
-        if word in GIT_VALUE_OPTIONS:
+        if word in GIT_VALUE_OPTIONS or word == "--exec-path":
             index += 2
             continue
         if word.startswith("-"):

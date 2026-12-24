@@ -364,6 +364,17 @@ class SkipTest(unittest.TestCase):
         self.assertIn("SKIPPED", finished.stdout)
         self.assertEqual(finished.returncode, 0)
 
+    def test_skip_takes_the_check_number_under_a_dotted_phase_id(self):
+        with tempfile.TemporaryDirectory() as temp:
+            plan = pathlib.Path(temp) / "plan.md"
+            plan.write_text(
+                "# Plan\n\n## Phase 2.5: Added\n\n#### Automated Verification:\n\n- [ ] `test -e not-there` exits 0\n"
+            )
+            finished = subprocess.run(
+                [sys.executable, str(SCRIPT), str(plan), "--repo", temp, "--skip", "1"], capture_output=True, text=True
+            )
+        self.assertIn("CHECK 2.5.1 SKIPPED", finished.stdout)
+
 
 class ClosingPhaseTest(unittest.TestCase):
     def test_a_closing_phase_item_is_listed_as_closing_and_not_run(self):

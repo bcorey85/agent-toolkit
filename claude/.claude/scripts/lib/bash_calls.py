@@ -14,8 +14,10 @@ import bash_ast
 import bash_known_values
 from bash_ast_nodes import _offset_converter, _walk
 from bash_ast_words import decode_ansi_c
+from command_words import redirection_writes_file
+from launched_command import SHELL_INTERPRETERS
 
-SHELLS = frozenset({"bash", "sh", "dash", "zsh", "ksh", "csh", "tcsh", "fish"})
+SHELLS = frozenset(SHELL_INTERPRETERS | {"csh", "tcsh", "fish"})
 STDIN_OPERANDS = frozenset({"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"})
 MAX_DEPTH = 4
 UNREADABLE_DEPTH = "nested-too-deep"
@@ -28,7 +30,6 @@ DECLARATION_NAMES = frozenset({"export", "local", "declare", "typeset", "readonl
 # A backslash-newline inside a word: the shell drops both, joining the two halves into one word.
 MIDWORD_CONTINUATION = re.compile(r"(?<=[^\s\\])\\\r?\n(?=\S)")
 
-WRITE_REDIRECT = re.compile(r"^\s*(?:\d+|&)?(>>|>\||>(?!&)|&>>|&>)|^\s*(?:\d+)?(>&)\s*(?!\d+\s*$|-\s*$)")
 REDIRECT_OPERATOR = re.compile(r"^\s*(?:\d+|&)?(<<<|<<-?|&>>|&>|>>|>\||>&|<&|<>|<|>)")
 
 
@@ -562,7 +563,10 @@ def _write_targets(root):
         if destination is None:
             continue
         prefix = node.text[: max(0, len(node.text) - len(destination.text))]
-        if WRITE_REDIRECT.match(prefix + destination.text) and not prefix.rstrip().endswith("<"):
+        redirect = REDIRECT_OPERATOR.match(prefix + destination.text)
+        if redirect is None or prefix.rstrip().endswith("<"):
+            continue
+        if redirection_writes_file(redirect.group(1), destination.text):
             targets.append(bash_ast.unquote_word(destination))
     return targets
 

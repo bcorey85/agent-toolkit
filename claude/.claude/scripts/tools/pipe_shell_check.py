@@ -11,7 +11,8 @@ sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__
 import bash_ast
 import launched_command
 
-SHELL_NAME_AFTER_BAR = r"&?\s*((/usr(/local)?/s?bin/)|/s?bin/)?(ba|z|da|k)?sh(?![\w.-])"
+SHELL_NAMES_PATTERN = "|".join(sorted(launched_command.SHELL_INTERPRETERS))
+SHELL_NAME_AFTER_BAR = rf"&?\s*((/usr(/local)?/s?bin/)|/s?bin/)?({SHELL_NAMES_PATTERN})(?![\w.-])"
 
 # A `|` followed by a shell name is a pipe unless it is the second bar of `||`. In shell text an odd run of
 # backslashes before a `|` escapes it, so a pipe follows; an even run is escaped backslashes, so the bars after it

@@ -8,6 +8,7 @@ import hook_input
 import script_utils
 from ansi_text import strip_ansi
 from check_scope import is_readable, prints_own_runner_summary, runs_tests
+from launched_command import SHELL_INTERPRETERS
 from test_run_output import matches_no_test, runner_summaries
 
 # What check_verdict returns.
@@ -37,7 +38,7 @@ RUNNER_CANNOT_START = re.compile(
     r"|Failed to start transient scope unit: "
 )
 # A shell name, with an optional path.
-SHELL_PROGRAM = r"(?:\S*/)?(?:ba|z|k|da)?sh"
+SHELL_PROGRAM = r"(?:\S*/)?(?:" + "|".join(sorted(SHELL_INTERPRETERS)) + ")"
 # A word with no `/` or `:`, which a shell looks up on PATH; a path (`./scripts/foo.sh`) that was not found is a
 # cannot-start line but names no tool.
 PATH_LOOKUP_NAME = r"[^\s:/]+"

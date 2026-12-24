@@ -17,8 +17,8 @@ LIST_TIMEOUT_SECONDS = 10
 # By package manager: the flags that pick workspaces, or name a folder in a form this reader does not resolve.
 SELECTOR_VALUE_FLAGS = {
     "npm": word_set("-w --workspace"),
-    "pnpm": word_set("--filter --filter-prod -F --dir -C"),
-    "yarn": word_set("--cwd"),
+    "pnpm": word_set("--filter --filter-prod -F").union(PACKAGE_FOLDER_FLAGS["pnpm"]),
+    "yarn": set(PACKAGE_FOLDER_FLAGS["yarn"]),
     "bun": word_set("--filter -F --cwd"),
 }
 SELECTOR_SWITCHES = {
@@ -49,7 +49,7 @@ CommandCall = namedtuple("CommandCall", ["call", "selected"])
 
 def split_npm_folder_flag(words):
     """(the folder of npm's folder flag, else None; the words without it). npm takes the flag anywhere before `--`."""
-    flag = PACKAGE_FOLDER_FLAGS["npm"]
+    flag = PACKAGE_FOLDER_FLAGS["npm"][0]
     folder = None
     kept = []
     remaining = iter(words)

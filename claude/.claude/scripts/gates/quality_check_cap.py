@@ -422,7 +422,10 @@ def writes_files(words):
     has_fix_flag = any(
         word in FIX_WRITE_FLAGS or any(word.startswith(flag + "=") for flag in FIX_WRITE_FLAGS) for word in words
     )
-    return has_fix_flag and check_scope.is_check(segment)
+    if not has_fix_flag or not check_scope.is_check(segment):
+        return False
+    # A rewrite lets a later check repeat, so a folder flag that package_folder_split does not read makes none.
+    return not check_scope.keeps_folder_flag(segment)
 
 
 def is_help_probe(words):

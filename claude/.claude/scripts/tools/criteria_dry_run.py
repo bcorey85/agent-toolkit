@@ -83,6 +83,7 @@ class AutomatedItem(NamedTuple):
     command: str | None
     code_lines: list
     closing_skill: str | None
+    number: int
 
 
 def self_matching_pgrep(command):
@@ -208,11 +209,12 @@ def automated_items_in_plan(lines, repo_dir, plan_name="plan"):
             section_lines, plan_name, section["start"] + 1, strict=True, phase=phase_id
         )
         for _, line in rows:
-            label = f"{phase_id}.{len(items) + 1}"
+            number = len(items) + 1
+            label = f"{phase_id}.{number}"
             if not skill and plan_format.runs_no_command(line):
                 continue
             command = plan_verification.verification_command(line, repo_dir)
-            items.append(AutomatedItem(label, line, command, code_lines, skill))
+            items.append(AutomatedItem(label, line, command, code_lines, skill, number))
     return items
 
 
@@ -271,10 +273,10 @@ def dry_run(plan_path, repo_dir, skipped, timeout, *, scoped_only=False):
         print(error)
         return 1
     deadline = time.monotonic() + timeout
-    for label, line, command, code_lines, closing_skill in items:
+    for label, line, command, code_lines, closing_skill, number in items:
         item_text = plan_format.automated_item_text(line)
         owed = scoped_only and command is not None and close_proof.is_owed(command, repo_dir)
-        if owed and int(label.split(".")[1]) not in skipped:
+        if owed and number not in skipped:
             needs_answer = report_close_verdict(label, command, plan_path, repo_dir) or needs_answer
             continue
         if closing_skill:
@@ -284,7 +286,7 @@ def dry_run(plan_path, repo_dir, skipped, timeout, *, scoped_only=False):
             print(f"CHECK {label} UNPARSED {item_text[:120]}")
             needs_answer = True
             continue
-        if int(label.split(".")[1]) in skipped:
+        if number in skipped:
             print(f"CHECK {label} SKIPPED {command}")
             continue
 
