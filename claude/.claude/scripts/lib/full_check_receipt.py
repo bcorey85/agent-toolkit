@@ -353,8 +353,7 @@ def targeted_row_covers_tree(repo, row):
     """Match HEAD and the fingerprint against the receipt base.
 
     The fingerprint excludes notes and the log, and may also exclude the exact in-repo Markdown plan when
-    the receipt has a phase and plan digest. The digest is checked separately when the tick relies on
-    phase evidence.
+    the receipt has a phase and plan digest.
     """
     if not row.get("tree") or not row.get("notes_tree") or not row.get("log"):
         return False
@@ -384,8 +383,7 @@ def base_from_targeted_call(repo, scope):
     """Match the latest targeted start and finish to this call and the current tree.
 
     The fingerprint excludes notes and the log, and may also exclude the exact in-repo Markdown plan when
-    the receipt has a phase and plan digest. The digest is checked separately when the tick relies on
-    phase evidence.
+    the receipt has a phase and plan digest.
     """
     rows = targeted_evidence_rows(repo)
     if len(rows) < 2:
@@ -411,38 +409,6 @@ def base_from_targeted_call(repo, scope):
 
 def targeted_evidence_in_call(scope, started, finished):
     return transcript_time.is_within_call(started, finished, scope.started, scope.finished)
-
-
-def current_phase_evidence(repo, plan, phase, base, started=0):
-    """Find the latest check evidence only if it covers the current phase tree."""
-    row = latest_phase_attempt(repo, plan, phase, base, started)
-    if not (
-        row
-        and row.get("plan_digest")
-        and row["plan_digest"] == plan_digest(plan)
-        and row.get("notes_tree")
-        and row["notes_tree"] == targeted_notes_fingerprint(repo, row)
-    ):
-        return None
-    # An older check wrote this for commands it left to CI and never ran.
-    if row.get("deferred_to_ci"):
-        return None
-    return row
-
-
-def latest_phase_attempt(repo, plan, phase, base, started):
-    return next(
-        (
-            row
-            for row in reversed(targeted_evidence_rows(repo))
-            if row.get("plan") == str(plan)
-            and row.get("phase") == phase
-            and row.get("base") == base
-            and isinstance(row.get("at"), (int, float))
-            and row["at"] >= started
-        ),
-        None,
-    )
 
 
 def command_is_readable(started):

@@ -1,7 +1,5 @@
 ## Phase-Complete Block
 
-When `plan_edit.py tick` warned that changed code has no test, the `No tests ran:` line names each of those files, with the test evidence you hold from another run or the reason no test applies. Never list a file without one of the two.
-
 **B — Stop for sign-off** (any phase but the last):
 
 ```
@@ -29,7 +27,7 @@ Check yourself (answer each in your head; open the file only for one you cannot)
 - <question about this phase's code>? `<path>:<line>`
 
 Left for the close: <each command the plan lists in this phase that you did not run, each test under `Suspected older:`, and each thing no test covers yet>
-No tests ran: <each changed code file the phase check named> — <the separate command that tested it and its result, or why no test applies>
+No tests ran: <each changed code file no test ran over> — <why no test applies>
 
 Files no phase names:
 - <path> — <why it changed>
