@@ -205,8 +205,9 @@ Recheck it:
 
 Keep the reviewer, `file:line` and checked labels with each finding.
 
-- A finding on a file that does not exist in the repo is dropped.
-- The same file and nearly the same title as a finding already in `<state>` is one finding: keep the first, unless the
+- A finding on a file that does not exist in the repo is dropped, unless the diff deleted that file and the finding
+  names a definition elsewhere that the deletion strands: then put it at that definition.
+- The same file, the same code and nearly the same title as a finding already in `<state>` is one finding: keep the first, unless the
   earlier one was `fixed` and comes back (the fix did not hold): then it is a new `fix`. Seeded findings never merge
   with each other; a reviewer finding merges with a seeded one only on the same file and line.
 - `fix` → status `fix`, except a fix on `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `settings.json`, which becomes
@@ -247,7 +248,7 @@ Acceptance criteria: <plan folder>/acceptance-criteria.md      (when it exists)
 <Applicable dependency approvals and sources not already in the notes, if any>
 Before editing, Read only **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` (from that heading to **Plan impacts**).
 
-Fix only the findings listed below. Do not refactor surrounding code. Do not "improve" things you notice along the way. Do not rename, restructure, or add abstractions that aren't required by the fix itself. A focused 5-line fix is the right output, not a 50-line cleanup PR. Leaving one version of what the fix adds or changes, per the check for second versions in your agent instructions, is part of the fix.
+Fix only the findings listed below. Do not refactor surrounding code. Do not "improve" things you notice along the way. Do not rename, restructure, or add abstractions that aren't required by the fix itself. A focused 5-line fix is the right output, not a 50-line cleanup PR. When the right fix reaches beyond this branch, **Tradeoff decisions** says whether to do it or ask. Leaving one version of what the fix adds or changes, per the check for second versions in your agent instructions, is part of the fix.
 
 After fixing each finding, check all callers and consumers of the changed code. If a fix changes a method signature, return type, or behavioral contract, update every caller in the same pass. Do not leave callers out of sync.
 
@@ -273,7 +274,9 @@ When a finding says a code comment is wrong, stale or misleading, fix it by edit
 After each coder reply, including a check repair, read `OPEN QUESTIONS` and any `PLAN-IMPACT` blocks before
 dispatching dependent work. Apply **Tradeoff decisions**, Step 4's plan-impact routing, and required approvals.
 Check required approvals against new information, even for an accepted fix. Give a settled answer and source to a fresh coder
-once if an edit remains. Keep decisions that still require the user as `ask` in `<state>`, not skipped or fixed. For a
+once if an edit remains. When a coder says a fix costs too much, check that cost in the code yourself: if it holds, the
+finding becomes an `ask`; if not, send the finding to a fresh coder. Do the same with a skip whose reason is cost, size,
+timing or older code. Keep decisions that still require the user as `ask` in `<state>`, not skipped or fixed. For a
 check repair without a finding, add a seeded ask at the affected file:line. Its detail carries the discovery,
 impact, decision needed and independent work.
 
@@ -328,7 +331,8 @@ For `addendum`, also refuse resume if `git -C '<repo>' rev-parse --verify HEAD` 
 Name the failed command or the two SHAs in the blocker. Keep the saved range and reviewer history.
 
 Rule each open ask yourself, read-only, on its own merits from the code, the diff and the plan: `accept` (fix it),
-`reject` (leave it), or `user` only for a product, scope or acceptance-criteria choice the code and the plan do not
+`reject` (leave it: only when the claim is wrong, or for a contained choice you can defend; never a must-fix because of
+its cost, nor a fix **Tradeoff decisions** holds for the user), or `user` only for a product, scope or acceptance-criteria choice the code and the plan do not
 answer, or a held choice under **Tradeoff decisions**. An ask on a protected file (`CLAUDE.md`, `CLAUDE.local.md`,
 `AGENTS.md`, `settings.json`) is always `user`. Preserve required approvals; a resume applies only the user's
 explicit rulings on user asks (typed by the user or verified via `python3 ~/.claude/scripts/code/phase_rulings.py list <repo> --by user`), after checking `ask_tree`. Leave unanswered asks held; an unrecorded proposal from another session is not a ruling.
@@ -463,7 +467,7 @@ round: <1|2>
 fixed: <one line each: file:line title>
 skipped: <one line each, with the reason>
 advisory: <one line each>
-rejected: <one line each, with the reason>
+rejected: <one line each, with its level and the reason; the caller's final report names each should-fix left in>
 open: <unresolved fixes and, on action done, outstanding asks with id, file:line, title and detail>
 blocker: <the guard or setup text, or none>
 failed_check: <the last failing check line, or none>

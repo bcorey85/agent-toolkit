@@ -46,14 +46,14 @@ Grade each finding by the first rule that fully matches, top to bottom. A rule m
 
 Impact bar: normal use reaches it (one failed outside call is normal; two in a row, a hand-edited row or a race window is not), and it costs lost data, a wrong record or result, an exposure, a crash, a blocked flow, or a defect that ships unseen. Name the precondition that must hold.
 
-must-fix (a maintainer blocks the merge):
+must-fix (critical: the merge waits for the fix, whatever it costs):
 
 - core:M1 Exposure. A caller without the right can, today, through a named entry point (route, view, serializer field, export, job, message), with no guard in the cited code, write protected data (adding a child row to a protected record counts), or read at least one field of a protected record beyond its opaque key. A bare key, a count or an existence signal alone is core:S2, unless the facts say existence itself is protected. So is a filter on a protected record's key that returns only rows the caller can already see.
 - core:M2 A check the facts list as mandatory fails on the diff, shown by a run or by the diff the tool would apply.
 - core:M3 On a path that meets the impact bar, the diff crashes, loses or corrupts data, writes a wrong record, or returns a wrong result. A regression of behavior that worked before the diff counts.
 - core:M4 The diff breaks or leaves out an acceptance sentence on a normal path, and the facts do not defer it.
 
-should-fix (asked for, does not block):
+should-fix: fix it before the merge. If the right fix reaches beyond this branch, do it when it is contained and safe; otherwise ask, as **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` says. Never leave it in without a ruling:
 
 - core:S1 Prose a reader acts on states something false after the diff: user-visible text, API or repo docs, run-time text a model reads, or a comment or docstring, in source or test code, that states behavior.
 - core:S2 A near miss of a must-fix rule: the harm is real, but reaching it needs extra privilege or rare state that the code reaches today; or the exposure is only a bare key, a count or an existence signal.
@@ -112,7 +112,7 @@ Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit (at most 2
 
 When the prompt names passes or angles, run them in sequence yourself, in this one context, and never spawn a subagent for them. Then pool the candidates, keep one of each same defect at the same place, apply the premise check and the rubric, and rank the rest most severe first (must-fix, should-fix, nit).
 
-A blocking finding (must-fix, as a `fix` with `[blocker]` or an `ask` that carries must-fix) is never capped: keep every candidate that could be blocking, and report every blocking finding. The caps bind only non-blocking findings: each angle keeps at most 6 non-blocking candidates, and the report holds at most 10 non-blocking findings. All sites of one defect count as one finding; list every site in that finding's entry. When a cap forces a cut, cut nits first, then the lowest-ranked.
+Report every must-fix and should-fix finding: neither is ever capped. All sites of one defect count as one finding; list every site in that finding's entry.
 
 ### Review process
 

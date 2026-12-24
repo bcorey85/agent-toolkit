@@ -133,8 +133,8 @@ a push after a `switch` or HEAD-moving `checkout` earlier in the same command an
 ### 4. Closing phase — after the last `/code` phase
 
 `/close-branch` runs the whole closing pass once: scripts, two report-only reviewers on the branch diff, one coder
-that fixes their blocking findings, then the review loop in `skills/_shared/review-loop.md` over the whole branch
-(review rounds, full check, credit and plan-verifier verdicts), then the recap sheet.
+that fixes the findings `/close-branch` Step 3 sends it, then the review loop in
+`skills/_shared/review-loop.md` over the whole branch (review rounds, full check, credit and plan-verifier verdicts), then the recap sheet.
 
 Read the residue queue and run the smoke checklist. After approval, `/close-branch` follows the plan's ADR decision (or repo default without a plan), runs guarded deletion of the plan folder, and saves local done. User close does not wait for CI or review credit; push and PR creation are separate. Autonomous lanes still wait for CI and credit and tick before cleanup.
 
