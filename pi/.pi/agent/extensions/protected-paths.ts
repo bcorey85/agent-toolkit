@@ -227,15 +227,27 @@ export default function (pi: ExtensionAPI) {
 					throw new Error("Invalid protected path rule");
 				}
 				const protects = compileProtectedPattern(pattern, home);
-				const matcher = (filePath: string) => !exempt?.test(filePath) && protects(filePath);
+				// An exemption covers the final name only, never the folders above it.
+				const matcher = (filePath: string) => {
+					const judged = exempt?.test(filePath) ? dirname(filePath) : filePath;
+					return protects(judged);
+				};
 				return { matcher, label };
 			});
 
 			const checkProtected = (filePath: string): void => {
 				if (filePath.includes("\0")) throw new Error("Invalid file path");
 				const path = filePath.replace(/^~/, () => home);
-				const rule = rules.find(({ matcher }) => matcher(path) || (sep !== "/" && matcher(path.split(sep).join("/"))));
-				if (rule) throw new Error(`"${filePath}" is protected (${rule.label}). Use a terminal directly.`);
+				const candidates = [path];
+				// A template name can be a link to a real secrets file, so where it leads must pass too.
+				if (isAbsolute(path) && ENV_TEMPLATE_NAME.test(path.split(sep).join("/"))) {
+					candidates.push(resolveNewTarget(path));
+				}
+				for (const candidate of candidates) {
+					const rule = rules.find(({ matcher }) =>
+						matcher(candidate) || (sep !== "/" && matcher(candidate.split(sep).join("/"))));
+					if (rule) throw new Error(`"${filePath}" is protected (${rule.label}). Use a terminal directly.`);
+				}
 			};
 
 			if ("input" in input && Object.hasOwn(input, "input")) {
