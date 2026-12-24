@@ -57,7 +57,7 @@ class GitPreflightTest(unittest.TestCase):
         self.assertEqual(fail.returncode, 1)
         self.assertIn("git apply --check failed", fail.stderr)
 
-    def test_missing_repo_fails_every_check_without_a_traceback(self):
+    def test_a_missing_repo_folder_fails_without_a_traceback(self):
         patch = self.root / "any.patch"
         patch.write_text("")
         self.repo = self.root / "missing"

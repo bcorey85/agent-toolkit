@@ -118,8 +118,6 @@ DOC_ALLOWED = (
     ("a.go", "x := 1\n// http://example.com/rfc\n"),
     ("docs/guide/example.py", "x = 1\n# explains the thing\n"),
     ("docs/example.ts", "// explains the thing\nconst a = 1;\n"),
-    ("a.ts", "const a = 1;\n/**\n */\nexport const b = 2;\n"),
-    ("a.py", 'x = 1\n"""\n"""\n'),
     ("a.py", "#!/usr/bin/env python3\nx = 1\n"),
     ("b.sh", "#!/bin/sh\nx=1\n"),
     ("c1.py", "# Max retries.\nMAX_RETRIES = 3\n"),

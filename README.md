@@ -60,7 +60,7 @@ Old `toolkit-YYYY-Www` tags stay but are no longer releases.
 
 ## Telemetry: off by default
 
-Except for the security gates, nothing in this toolkit records anything until you opt in:
+Except for the security gates' block log and the workflow rows named below, nothing in this toolkit records anything until you opt in:
 
 - **Toolkit logs:** agent use, skill use, escapes, finding text, scans, gate blocks, `spec_run`, `review_metrics` and `review_scope` rows in `~/.claude/*.jsonl`. They are written only when `CLAUDE_TOOLKIT_TELEMETRY=1` is set and never leave your machine.
 

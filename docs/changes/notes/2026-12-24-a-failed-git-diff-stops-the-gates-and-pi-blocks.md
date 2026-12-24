@@ -23,7 +23,7 @@ test: "tests/scripts/test_script_utils.py::ChangedFilesTest.test_changed_files_w
 - Pi plan mode blocks `find` options that delete, run or write, and `curl` options that write a file. It also blocks a harmless command that only names them, such as `rg "curl -o"`, `find -name "-delete"` or `curl -o -`, as the older patterns do.
 - Pi lets the env templates through that the Claude hooks let through, such as `.env.example`. The folder above the file and the real file behind a link must still pass every protected path rule.
 - Pi keeps a checkpoint for each prompt, so a fork can offer to restore it, and reports a restore that fails. The restore applies the saved changes on top of later edits.
-- The opencode reviewer does the checks it left to agents that no longer exist.
+- The opencode reviewer does the checks it left to agents that opencode does not have.
 - `tests/run.sh` runs the two Pi security tests when Pi is installed, and prints a skip line when it is not.
 
 ## Evidence
