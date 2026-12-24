@@ -31,7 +31,7 @@ WAIT_CHECK_VERB = "check"
 CHECK_RESTART_FLAG = "--restart"
 # In a `code_wait.py check` call, the word before the check's flags; a call with none only waits.
 CHECK_FLAGS_MARK = "--"
-# Printed by a flagged `check` call that started nothing: the fork hand-back gate reads it.
+# Printed by a flagged `check` call that started nothing: the fork review check reads it.
 CHECK_JOINED_LINE = "A targeted check of this base, plan and phase already runs: these flags started nothing."
 # The exit code of a `check` call whose check still runs: neither a pass nor a failure.
 CHECK_STILL_RUNNING_EXIT = 4

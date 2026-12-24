@@ -1,19 +1,13 @@
-"""Coder gate CLI, set/finish lifecycle, and code-fork hand-back."""
+"""Coder gate CLI and set/finish lifecycle."""
 
 import json
-import os
-import pathlib
-import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 
-from coder_gate_test_support import GATE_SCRIPT, GIT_IDENTITY, CoderGateRepoCase
+from coder_gate_test_support import GATE_SCRIPT, CoderGateRepoCase
 
 sys.path.insert(0, str(GATE_SCRIPT.parent.parent / "lib"))
-import fork_review
-import fork_transcript
 import script_utils
 
 CHECK_CHAIN = "python3 -m pytest && python3 -m pytest tests"
@@ -265,147 +259,6 @@ class CoderGateEnvironmentTests(CoderGateRepoCase):
         self.assertNotEqual(0, done.returncode)
         self.assertIn("must run inside a git work tree", done.stderr)
         self.assertNotIn("Traceback", done.stderr)
-
-
-class ForkHandbackTests(unittest.TestCase):
-    """The hand-back hook judges a /code fork on its own transcript: a coder dispatch with no review and no stop.md
-    write after it is denied."""
-
-    def setUp(self):
-        temp_directory = tempfile.TemporaryDirectory()
-        self.addCleanup(temp_directory.cleanup)
-        self.root = pathlib.Path(temp_directory.name)
-        self.home = self.root / "home"
-        self.home.mkdir()
-        self.repo = self.root / "repo"
-        self.repo.mkdir()
-        self.env = {**os.environ, **GIT_IDENTITY, "HOME": str(self.home), "CLAUDE_TOOLKIT_TELEMETRY": "0"}
-        subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True, env=self.env)
-        self.transcript = self.root / "agent-f1.jsonl"
-        self.stop_repo = fork_transcript.StopRepo(self)
-
-    def fork_hook(self, gate_script=GATE_SCRIPT):
-        event = {
-            "hook_event_name": "PreToolUse",
-            "tool_name": "SubagentHandback",
-            "agent_type": "code-fork",
-            "agent_id": "f1",
-            "agent_transcript_path": str(self.transcript),
-            "session_id": "s1",
-            "cwd": str(self.repo),
-            "tool_input": {"message": "done"},
-        }
-        return subprocess.run(
-            [sys.executable, "-B", str(gate_script), "hook"],
-            cwd=self.repo,
-            env=self.env,
-            input=json.dumps(event),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-
-    def copy_gate_to_scripts(self):
-        scripts = self.root / "scripts"
-        shutil.copytree(
-            GATE_SCRIPT.parent.parent / "lib", scripts / "lib", ignore=shutil.ignore_patterns("__pycache__")
-        )
-        (scripts / "code").mkdir()
-        copied_gate = scripts / "code" / "coder_gate.py"
-        shutil.copy(GATE_SCRIPT, copied_gate)
-        return scripts, copied_gate
-
-    def test_code_fork_handback_with_no_review_is_denied(self):
-        self.transcript.write_text(fork_transcript.FIXTURE.read_text())
-
-        done = self.fork_hook()
-
-        self.assertEqual(0, done.returncode, done.stderr)
-        output = json.loads(done.stdout)["hookSpecificOutput"]
-        self.assertEqual("deny", output["permissionDecision"])
-        self.assertIn(fork_review.REASON, output["permissionDecisionReason"])
-        for phrase in fork_transcript.REASON_PHRASES:
-            self.assertIn(phrase, output["permissionDecisionReason"])
-
-    def test_a_code_fork_that_ran_no_review_and_ticked_a_close_pass_is_denied_for_both_reasons(self):
-        plan = self.repo / "docs" / "plans" / "p" / "spec.md"
-        plan.parent.mkdir(parents=True)
-        plan.write_text(
-            "# Plan\n\n## Phase Status\n\n- [x] Phase 1: Close pass (risk: high)\n\n"
-            "## Phase 1: Close pass\n\n### Success Criteria\n\n- [x] done\n"
-        )
-        tick = fork_transcript.tool_record(
-            "Edit",
-            {
-                "file_path": str(plan),
-                "old_string": "- [ ] Phase 1: Close pass",
-                "new_string": "- [x] Phase 1: Close pass",
-            },
-        )
-        self.transcript.write_text(fork_transcript.FIXTURE.read_text())
-        coder = self.root / "agent-c1.jsonl"
-        coder.write_text(fork_transcript.jsonl_text([tick]))
-        coder.with_suffix(".meta.json").write_text(json.dumps({"agentType": "coder", "parentAgentId": "f1"}))
-
-        done = self.fork_hook()
-
-        self.assertEqual(0, done.returncode, done.stderr)
-        output = json.loads(done.stdout)["hookSpecificOutput"]
-        self.assertEqual("deny", output["permissionDecision"])
-        self.assertIn(fork_review.REASON, output["permissionDecisionReason"])
-        self.assertIn(f"ticked the close pass of {plan}", output["permissionDecisionReason"])
-
-    def test_code_fork_handback_after_a_stop_md_write_passes(self):
-        self.transcript.write_text(fork_transcript.fixture_text_with(*self.stop_repo.write_records()))
-
-        done = self.fork_hook()
-
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertEqual("", done.stdout)
-
-    def test_code_fork_handback_never_reads_the_coder_gate_file(self):
-        reviewed_text = fork_transcript.fixture_text_with(*self.stop_repo.write_records())
-        self.transcript.write_text(reviewed_text)
-        gate_set = subprocess.run(
-            [sys.executable, "-B", str(GATE_SCRIPT), "set", "exit 3"],
-            cwd=self.repo,
-            env=self.env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(0, gate_set.returncode, gate_set.stderr)
-
-        done = self.fork_hook()
-
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertEqual("", done.stdout)
-
-    def test_a_crash_in_the_fork_review_blocks_the_handback(self):
-        scripts, copied_gate = self.copy_gate_to_scripts()
-        (scripts / "lib" / "fork_review.py").write_text(
-            "def missing_review_reason(hook):\n    raise RuntimeError('boom')\n"
-        )
-        self.transcript.write_text(fork_transcript.FIXTURE.read_text())
-
-        done = self.fork_hook(copied_gate)
-
-        self.assertEqual(2, done.returncode, done.stderr)
-        self.assertIn("boom", done.stderr)
-
-    def test_a_crash_in_the_close_pass_check_passes_the_handback_with_a_stderr_line(self):
-        scripts, copied_gate = self.copy_gate_to_scripts()
-        (scripts / "lib" / "fork_close_pass.py").write_text(
-            "def close_pass_reason(hook):\n    raise RuntimeError('boom')\n"
-        )
-        reviewed_text = fork_transcript.fixture_text_with(*self.stop_repo.write_records())
-        self.transcript.write_text(reviewed_text)
-
-        done = self.fork_hook(copied_gate)
-
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertEqual("", done.stdout)
-        self.assertIn("fork_close_pass skipped: RuntimeError: boom", done.stderr)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ allowed-tools: [Agent, Bash, Read, Write]
 
 Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End the run only at a STOP or at the end of the run.**
 
-`<run folder>` is the fork-runner's run folder. `<repo>` is the repo's absolute root: the args' `--repo <absolute path>`, else your starting directory's repo. `<state>` is `<run folder>/seeded-loop.md`. The stop file is `<run folder>/review-stop.md`. The args start with `findings=`; the rest is the findings, or `resume` and the user's reply.
+`<run folder>` is the fork-runner's run folder. `<repo>` is its absolute root. `<state>` is `<run folder>/seeded-loop.md`. The stop file is `<run folder>/review-stop.md`. The args start with `findings=`; the rest is the findings, or `resume` and the user's reply.
 
 1. **Start the loop**, unless the text after `findings=` starts with `resume`. With no findings: end the run at once with one line asking for the findings, and start no loop. If `~/.claude/claude-comments.md` may hold inline comments, that line points the user at `/cc` rather than parsing that file here.
 
@@ -64,7 +64,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
 
    Offer one unlogged guard per logged escape class group in your closing line, per `~/.claude/skills/_shared/escape-ratchet.md`.
 
-3. **End the run** per `fork-runner.md` § Ending the run hands back. A STOP that waits on the user (an `ask`, a `blocker`, an unresolved `failed_check`, or `open` findings) ends with `To go on: /review findings= resume <your feedback>`; a finished run with `credit: recorded` has no `To go on:` line.
+3. **End the run** per `fork-runner.md` § Ending the run hands back. A STOP that waits on the user (an `ask`, a `blocker`, an unresolved `failed_check`, or `open` findings) ends with `To go on: /review findings= resume --repo <repo> <your feedback>`; a finished run with `credit: recorded` has no `To go on:` line.
 
 4. **Resume** (the text after `findings=` starts with `resume`; the rest is the user's reply to the stop file). Read the stop file and `<state>`; `<stamp>`, `<base>`, `<scope>`, the saved addendum HEAD if present, the lane, the PR number, the `comment_id`s and the user-reported flag are the ones `<state>` holds.
    - The loop stopped on `action: ask`: go to the review loop's Step 6 with the rulings, then step 2. Leave the saved state untouched until Step 6 checks the tree.
