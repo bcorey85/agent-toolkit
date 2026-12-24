@@ -1,98 +1,95 @@
-"""Which test commands a plan owes at the close, the stored result of each, and whether it counts.
-
-review/close_commands.py writes the rows of `full-check/close-commands.jsonl` in the git dir. The credit guard
-(review/loop_credit.py), the done guard (lib/close_state.py) and tools/criteria_dry_run.py read them here. Rows never
-expire. A row counts for a tree that differs from its own only in paths that never move review credit, or in the plan
-file. A store or plan that cannot be read is a problem, never a pass."""
+"""The close's record of the plan's commands: which items it asks for, the rows review/close_commands.py stores in
+`full-check/close-records.jsonl` in the git dir, and why the close is refused on them. It reads facts only: what a
+command is and what its output means is for the model that reads the log. A plan or store that cannot be read is a
+problem, never a pass."""
 
 import json
+import os
 import pathlib
 import time
 from typing import NamedTuple
 
-import bash_ast
-import check_scope
-import ci_run
-import coder_gate_commands
-import command_cover
 import full_check_receipt
-import github_run
-import local_check
-import named_test_targets
+import gate_env
 import notes_paths
 import plan_format
+import process_group
 import review_credit
 import script_utils
-import whole_suite_steps
 import worktree_snapshot
+from ansi_text import strip_ansi
 
-STORE_GIT_PATH = "full-check/close-commands.jsonl"
-
-PASSED = "passed"
-FAILED_AS_BASE = "failed as on the base"
-SETTLED = "settled by rerun"
-# The branch run finished and its comparison with the base has not.
-UNJUDGED = "not yet compared"
-FAILED = "failed"
-NOT_COMPARABLE = "not comparable"
-CANNOT_RUN = "cannot run here"
-ANSWERED = "answered by a person"
-MISSING = "no result"
-# The stored row of a command the suites-on-GitHub setting leaves to CI; CI is read again at every status.
-DEFERRED = "deferred to CI"
-CI_PENDING = "waiting for CI"
-CI_UNREACHABLE = "CI cannot cover this checkout"
-# A command that stands on one run shared with other owed commands is not run itself.
-COVERED = "covered"
-SHARED_RUN_NOT_GREEN = "its shared run is not green"
-GREEN = (PASSED, FAILED_AS_BASE, SETTLED)
-SATISFIED = (*GREEN, COVERED, DEFERRED, ANSWERED)
-ANSWERABLE = (NOT_COMPARABLE, CANNOT_RUN)
-
-RESULT_ROW = "result"
-ANSWER_ROW = "answer"
+STORE_GIT_PATH = "full-check/close-records.jsonl"
+STARTED, ENDED, VERDICT = "started", "ended", "verdict"
+CHECKOUT, BASE = "checkout", "base"
+PASS, FAIL = "pass", "fail"
+ROW_KEYS = {
+    STARTED: ("run_id", "command", "place", "tree", "base", "log", "at"),
+    ENDED: ("run_id", "exit", "timed_out", "note", "env", "at"),
+    VERDICT: ("item", "run_id", "run_of", "verdict", "line", "reason", "accepted_by", "base_line", "base_run_id", "at"),
+}
+PROBLEM_HEADER = "the close run does not cover every plan check (review/close_commands.py run, show, verdict):"
 
 
-class PlanCommands(NamedTuple):
-    """`owed` commands must have a result. `moved` commands and `not_owed` items (`<tag>: <item>`, run by CI, an agent
-    or a person) are named as not owed. `blocked` holds one line per item whose command cannot be read, that holds
-    more than one test command, or whose named test file is gone. `uncounted` holds the commands not read as tests."""
-
-    owed: list
-    moved: list
-    not_owed: list
-    blocked: list
-    uncounted: list
+class RecordError(Exception):
+    """The close's record cannot be read, or its base names no commit."""
 
 
-class Status(NamedTuple):
-    verdict: str
-    reason: str = ""
-    row: dict | None = None
-    # CI may still start the run this status misses.
-    awaiting: bool = False
+class Item(NamedTuple):
+    """One Automated Verification item. `left_out` says why the close does not ask for it, "" when it does; `command`
+    is None when the item has none that can be read, and `problem` then says why."""
+
+    number: int
+    text: str
+    command: str | None
+    problem: str
+    left_out: str
 
 
-class Checkout(NamedTuple):
-    repo: pathlib.Path
-    plan: pathlib.Path | None
-    tree: str
-    head: str
+class Record(NamedTuple):
+    """The rows of one run. `ended` is None while it has not finished."""
 
+    started: dict
+    ended: dict | None
 
-def is_owed(command, repo):
-    return check_scope.runs_tests(command) or whole_suite_steps.whole_verification_command(command, str(repo))
+    @property
+    def run_id(self):
+        return self.started["run_id"]
 
+    @property
+    def log(self):
+        return pathlib.Path(self.started["log"])
 
-def _missing_targets(command, repo):
-    folder = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
-    targets = named_test_targets.named_test_targets(command)
-    paths = [target.split(named_test_targets.NODE_SEPARATOR, 1)[0] for target in targets]
-    return [path for path in paths if "/" in path and "*" not in path and not (folder / path).exists()]
+    @property
+    def seconds(self):
+        return self.ended["at"] - self.started["at"]
+
+    @property
+    def outcome(self):
+        if self.ended["timed_out"]:
+            return "timed out"
+        if self.ended["exit"] is None:
+            return "not run"
+        return f"exit {self.ended['exit']}"
+
+    @property
+    def killed(self):
+        exit_code = self.ended["exit"]
+        return exit_code is not None and process_group.is_stop_exit(exit_code)
+
+    @property
+    def kept_off(self):
+        return self.ended is not None and self.ended["exit"] is None and not self.ended["timed_out"]
+
+    def holds_line(self, line):
+        """Whether `line` is a whole, non-blank line of the log, colors and outer spaces left out."""
+        wanted = strip_ansi(line).strip()
+        output = strip_ansi(self.log.read_text(errors="replace"))
+        return bool(wanted) and any(wanted == logged.strip() for logged in output.splitlines())
 
 
 def _item_rows(lines, plan_name):
-    """(phase id or None, is a closing phase, item line) of every item to read."""
+    """(phase id or None, is a closing phase, item line) of every item of the plan."""
     spans, _ = plan_format.phase_spans(lines)
     if not spans:
         return [(None, False, line) for _, line in plan_format.automated_verification_rows(lines, plan_name)]
@@ -105,77 +102,39 @@ def _item_rows(lines, plan_name):
     return rows
 
 
-def plan_commands(repo, plan):
-    """The PlanCommands of the plan file `plan`, or an empty one for no plan."""
-    found = PlanCommands([], [], [], [], [])
-    if plan is None:
-        return found
-
-    text = pathlib.Path(plan).read_text()
-    moved_ids = {entry["number"] for entry in plan_format.moved_phases(text, str(plan))}
-    for phase_id, closing, line in _item_rows(text.splitlines(), str(plan)):
-        spans = script_utils.backticked_spans(line)
-        tests = [span for span in spans if is_owed(span, repo)]
-        _name_tagged(found, line, tests)
-        if plan_format.runs_no_command(line):
-            continue
-        command, problem = plan_format.verification_item(line, repo)
-        if command is None:
-            if _must_be_readable(spans, closing):
-                found.blocked.append(f"cannot read the command of `{line.strip()}`: {problem}")
-            continue
-        if any(span != command for span in tests):
-            found.blocked.append(f"write one test command per item: `{line.strip()}`")
-        if not is_owed(command, repo):
-            found.uncounted.append(command)
-            continue
-        if phase_id in moved_ids:
-            found.moved.append(command)
-        elif command not in found.owed:
-            _add_owed(found, command, repo)
-    return found
-
-
-def _name_tagged(found, line, tests):
-    """Name an item someone else runs: every CI-verified one, and the others when they hold a test command."""
+def _left_out(line, moved, closing):
     tag = plan_format.deferred_verification_tag(line)
-    if tag == "CI-verified" or (tag and tests):
-        found.not_owed.append(f"{tag}: {plan_format.automated_item_text(line)}")
-
-
-def _must_be_readable(spans, closing):
-    """Whether an item with no readable command could hide a test. A lint or type check cannot, and a closing phase
-    also lists checks in prose."""
-    if any(check_scope.runs_tests(span) for span in spans):
-        return True
-    return not closing and not any(
-        check_scope.is_check(span) and not check_scope.has_unread_folder_flag(span) for span in spans
-    )
-
-
-def shape_refusal(command):
-    """Why the close cannot run `command` as written, or ""."""
-    parsed = bash_ast.read_command(command)
-    if not parsed.readable or any(statement.operator not in {"", "&&"} for statement in parsed.statements):
-        return "its steps must propagate failure with &&"
-    if len(check_scope.test_steps(command)) > 1:
-        return "list each test command separately"
+    if tag:
+        return tag
+    if plan_format.runs_no_command(line):
+        return "N/A"
+    if moved:
+        return "its phase moved"
+    if closing:
+        return "its closing skill runs it"
     return ""
 
 
-def _add_owed(found, command, repo):
-    gone = _missing_targets(command, repo)
-    if gone:
-        found.blocked.append(f"`{command}` names a test file that is gone: {', '.join(gone)}")
-    found.owed.append(command)
+def plan_items(repo, plan):
+    """Every Item of the plan, numbered in file order, the ones not asked for included."""
+    text = pathlib.Path(plan).read_text()
+    moved_ids = {entry["number"] for entry in plan_format.moved_phases(text, str(plan))}
+    rows = _item_rows(text.splitlines(), str(plan))
+    items = []
+    for number, (phase_id, closing, line) in enumerate(rows, 1):
+        command, problem = plan_format.verification_item(line, repo)
+        words = plan_format.automated_item_text(line)
+        left_out = _left_out(line, phase_id in moved_ids, closing)
+        items.append(Item(number, words, command, problem or "", left_out))
+    return items
 
 
-def close_store_path(repo):
+def records_path(repo):
     return script_utils.required_git_path(repo, STORE_GIT_PATH)
 
 
-def close_rows(repo):
-    path = close_store_path(repo)
+def read_records(repo):
+    path = records_path(repo)
     if not path.exists():
         return []
 
@@ -183,23 +142,30 @@ def close_rows(repo):
     for number, line in enumerate(path.read_text().splitlines(), 1):
         try:
             row = json.loads(line)
-            row["kind"], row["command"], row["tree"], row["head"]
+            missing = [key for key in ROW_KEYS[row["kind"]] if key not in row]
         except (json.JSONDecodeError, KeyError, TypeError) as error:
-            raise ValueError(f"{path}:{number}: not a close command row: {error!r}") from error
+            raise RecordError(f"{path}:{number}: not a close record row: {error!r}") from error
+        if missing:
+            raise RecordError(f"{path}:{number}: the row lacks {', '.join(missing)}")
         rows.append(row)
     return rows
 
 
-def append_close_row(repo, kind, command, tree, **fields):
-    head = full_check_receipt.current_head(repo)
-    row = {"kind": kind, "command": command, "tree": tree, "head": head, "at": time.time(), **fields}
-    path = close_store_path(repo)
+def append_record(repo, kind, **fields):
+    path = records_path(repo)
     path.parent.mkdir(parents=True, exist_ok=True)
-    script_utils.append_jsonl(path, row)
-    return row
+    script_utils.append_jsonl(path, {"kind": kind, "at": time.time(), **fields})
+
+
+def work_tree_id(repo):
+    tree = worktree_snapshot.work_tree_tree(repo)
+    if not tree:
+        raise RecordError(f"{repo}: the work tree cannot be fingerprinted")
+    return tree
 
 
 def _same_work(repo, saved_tree, tree, plan):
+    """Whether two trees differ only in the plan file and in paths that never move review credit."""
     if saved_tree == tree:
         return True
     changed = script_utils.diff_paths(repo, saved_tree, tree)
@@ -214,168 +180,160 @@ def _same_work(repo, saved_tree, tree, plan):
     )
 
 
-def _met_by_full_check(repo, command):
-    """How the repo's full check already proves this command now, or "" when it does not."""
-    declared = local_check.declared_quality_check(repo)
-    if declared is None or declared.command != command:
-        return ""
+def check_env(repo, plan):
+    """The environment the plan's commands run in."""
+    plan_rel = os.path.relpath(plan, repo) if plan else None
+    return gate_env.repo_check_env(repo, plan_rel)
 
-    problem, finished = full_check_receipt.check_latest_receipt(repo)
-    if not problem and finished.get("result") == PASSED:
-        return "the full-check receipt on this tree"
-    if not ci_run.head_tree_runs_reason(repo):
-        return "green CI on this HEAD"
+
+def named_base_commit(repo, base, *, required=False):
+    """The commit `base` names, or None when no base is given and none is `required`."""
+    commit = full_check_receipt.resolve_check_base(repo, base)
+    if not commit and (base or required):
+        raise RecordError(f"--base names no commit: {base}")
+    return commit
+
+
+class Records:
+    """The stored rows, read once, against the code and the environment as they stand now. A base run is read only for
+    the commit `base` names."""
+
+    def __init__(self, repo, plan, base=None):
+        self.repo = repo
+        self.plan = plan
+        self.base = named_base_commit(repo, base)
+        self.env = check_env(repo, plan)
+        self.tree = work_tree_id(repo)
+        self.rows = read_records(repo)
+
+    def starts(self, command, place=CHECKOUT):
+        """The Record of each start of `command` in `place` on this code, newest first."""
+        for row in reversed(self.rows):
+            if row["kind"] != STARTED or (row["command"], row["place"]) != (command, place):
+                continue
+            if place == BASE and row["base"] != self.base:
+                continue
+            if not _same_work(self.repo, row["tree"], self.tree, self.plan):
+                continue
+            ends = (end for end in self.rows if end["kind"] == ENDED and end["run_id"] == row["run_id"])
+            yield Record(row, next(ends, None))
+
+    def changed_env_names(self, record):
+        """The variables that differ from the run's. A run that stored no environment never matches."""
+        if not record.ended["env"]:
+            return ["the whole environment, which was not recorded"]
+        current = gate_env.comparable_env_hashes(record.started["command"], self.env)
+        return gate_env.differing_env_names(record.ended["env"], current)
+
+    def finished(self, command, place=CHECKOUT):
+        """The Record of the newest start, or None when there is none, it has not ended or its environment differs."""
+        record = next(self.starts(command, place), None)
+        if record is None or record.ended is None or self.changed_env_names(record):
+            return None
+        return record
+
+    def started_here(self, command):
+        return any(not record.kept_off for record in self.starts(command))
+
+    def verdict(self, item):
+        """The newest verdict row of `item`, or None."""
+        rows = reversed(self.rows)
+        return next((row for row in rows if row["kind"] == VERDICT and row["item"] == item.text), None)
+
+
+def _missing_record(records, command):
+    record = next(records.starts(command), None)
+    names = records.changed_env_names(record) if record and record.ended else []
+    if names:
+        return f"its newest record on this code ran with other values of {', '.join(names)}"
+    return "no finished record on this code"
+
+
+def _pass_problem(record, verdict):
+    if record.ended["exit"] is None:
+        return f"{record.outcome}: a `pass` verdict needs a run that ended with an exit code"
+    if record.killed:
+        return f"{record.outcome}: a stop signal killed the command, so a `pass` verdict does not count"
+    if record.ended["exit"] != 0 and not verdict["reason"]:
+        return f"{record.outcome} with a `pass` verdict and no reason"
     return ""
 
 
-def _unreachable_by_ci(checkout, row):
-    """The Status when CI cannot have run on this checkout's code, else None."""
-    repo, head = checkout.repo, checkout.head
-    head_tree = script_utils.git_output(repo, "rev-parse", "HEAD^{tree}")
-    if not head_tree or not _same_work(repo, head_tree, checkout.tree, checkout.plan):
-        return Status(CI_UNREACHABLE, "there is an uncommitted change; commit and push it", row)
-    if not script_utils.git_output(repo, "for-each-ref", "--count=1", "--contains", "HEAD", "refs/remotes"):
-        return Status(CI_UNREACHABLE, f"HEAD {head} is not pushed", row)
-    if not script_utils.current_branch(repo):
-        return Status(CANNOT_RUN, "HEAD is detached, so its CI runs cannot be read", row)
-    return None
+def _fail_problem(records, item, record, verdict):
+    """A failure stays open unless the base fails the same way or a person accepted it."""
+    if not verdict["reason"] or not (verdict["accepted_by"] or verdict["base_line"]):
+        return "a `fail` verdict needs --reason, with --base-line or --accepted-by"
+    if verdict["accepted_by"]:
+        return ""
+    if record.killed:
+        return f"{record.outcome}: a stop signal killed the command, so it needs --accepted-by"
+
+    if not records.base:
+        return "a verdict that cites a base line counts only for a named base commit; pass --base <the close's base>"
+    base = records.finished(item.command, BASE)
+    if base is None or base.run_id != verdict["base_run_id"]:
+        return "the cited base run is not the newest finished run of this base commit on this code"
+    if record.ended["exit"] is None or base.ended["exit"] is None:
+        return "a base comparison needs both runs to have ended with an exit code"
+    if not base.holds_line(verdict["base_line"]):
+        return "the cited base line is not a whole line of the base log"
+    return ""
 
 
-def _deferred_status(checkout, row):
-    """The Status of a command left to CI, read once from the runs on HEAD itself."""
-    repo, head = checkout.repo, checkout.head
-    unreachable = _unreachable_by_ci(checkout, row)
-    if unreachable:
-        return unreachable
-
-    run, why = ci_run.suite_run(repo, head)
-    if why:
-        return Status(CANNOT_RUN, why, row)
-    others = ci_run.head_tree_run_state(repo, only_head=head)
-    if others and ci_run.is_red(others):
-        return Status(FAILED, others["reason"], row)
-    if run is None:
-        workflow = github_run.workflow_for(repo)
-        return Status(CANNOT_RUN, f"no {workflow} run on HEAD {head}", row, awaiting=True)
-
-    named = f"CI run {run['databaseId']}"
-    if run["status"] != github_run.COMPLETED:
-        return Status(CI_PENDING, f"{named} is {run['status']}", row)
-    if run["conclusion"] in github_run.NO_VERDICT_CONCLUSIONS:
-        return Status(CANNOT_RUN, f"{named} ended {run['conclusion']}", row)
-    if run["conclusion"] != github_run.SUCCESS:
-        return Status(FAILED, f"{named} concluded {run['conclusion']}", row)
-    if others is None:
-        return Status(CANNOT_RUN, f"the other workflows on HEAD {head} cannot be read", row)
-    return Status(DEFERRED, f"green on {head}", row)
+def cited_command(item, run_of):
+    """The command whose run a verdict on `item` cites."""
+    return run_of or item.command
 
 
-def _status_from_rows(checkout, result, answer):
-    """The Status the stored rows settle by themselves or with CI, else None."""
-    if result and result["verdict"] in GREEN:
-        return Status(result["verdict"], result.get("reason", ""), result)
-    answered = Status(ANSWERED, f"{answer['by']}: {answer['reason']}", answer) if answer else None
-    if result and result["verdict"] == DEFERRED:
-        status = _deferred_status(checkout, result)
-        return answered if answered and status.verdict in (CI_PENDING, CANNOT_RUN) else status
-    if answered and (result is None or result["verdict"] in ANSWERABLE):
-        return answered
-    return None
+def verdict_problem(records, item, verdict):
+    """Why the verdict row does not count for `item`, or "". Recording and reading a verdict both ask here."""
+    command = cited_command(item, verdict["run_of"])
+    if verdict["run_of"] and records.started_here(item.command):
+        return "the item's own command was started on this code, so only its own run can be cited"
+    record = records.finished(command)
+    if record is None:
+        return _missing_record(records, command)
+    if record.run_id != verdict["run_id"]:
+        return "no verdict on the newest finished run"
+    if not record.holds_line(verdict["line"]):
+        return "the cited line is not a whole line of the newest log"
+    if verdict["verdict"] == PASS:
+        return _pass_problem(record, verdict)
+    return _fail_problem(records, item, record, verdict)
 
 
-def command_status(repo, plan, command, tree):
-    """The Status of one command on `tree`: its own green result, else that of the run it shares."""
-    own = _own_status(repo, plan, command, tree)
-    if own.verdict in GREEN:
-        return own
-    owed = plan_commands(repo, plan).owed
-    run = command_cover.shared_runs(owed, repo).get(command)
-    if not run:
-        return own
-
-    shared = _own_status(repo, plan, run, tree)
-    result, _answer = _latest_rows(repo, plan, run, tree, full_check_receipt.current_head(repo))
-    if result is None:
-        # A proof with no row of the run's own names no test.
-        if shared.verdict != MISSING:
-            return own
-        return Status(SHARED_RUN_NOT_GREEN, f"fix `{run}`, which is {shared.verdict}", own.row)
-    # A run left to CI or one that could not run here proves nothing, whatever a person answered for it.
-    if result["verdict"] in (DEFERRED, CANNOT_RUN):
-        return own
-    if not command_cover.ran_any_of(command, repo, result.get("ran_labels", [])):
-        return own
-    if shared.verdict in GREEN:
-        covered_by = f"green in `{run}`"
-        if shared.verdict != PASSED:
-            covered_by = f"{covered_by}, {shared.verdict}: {shared.reason}"
-        return Status(COVERED, covered_by, shared.row)
-    if shared.verdict == ANSWERED:
-        return Status(ANSWERED, f"{shared.reason}, for `{run}`", shared.row)
-    step = "answer or fix" if shared.verdict in ANSWERABLE else "fix"
-    return Status(SHARED_RUN_NOT_GREEN, f"{step} `{run}`, which is {shared.verdict}", own.row)
+def item_problem(records, item):
+    if not item.command:
+        return f"its command cannot be read ({item.problem})"
+    verdict = records.verdict(item)
+    if verdict:
+        return verdict_problem(records, item, verdict)
+    if records.finished(item.command) is None:
+        return _missing_record(records, item.command)
+    return "no verdict on the newest finished run"
 
 
-def _latest_rows(repo, plan, command, tree, head):
-    """(result row, answer row) that count for the command on `tree`, each None when there is none."""
-    result = None
-    answer = None
-    for row in close_rows(repo):
-        if row["command"] != command or not _same_work(repo, row["tree"], tree, plan):
-            continue
-        if row["kind"] == RESULT_ROW:
-            result = row
-        elif row["head"] == head:
-            answer = row
-    return result, answer
-
-
-def _own_status(repo, plan, command, tree):
-    """The Status the command's own rows and proofs give it."""
-    head = full_check_receipt.current_head(repo)
-    result, answer = _latest_rows(repo, plan, command, tree, head)
-
-    settled = _status_from_rows(Checkout(repo, plan, tree, head), result, answer)
-    if settled:
-        return settled
-    proof = _met_by_full_check(repo, command)
-    if proof:
-        return Status(PASSED, proof, result)
-    if result:
-        return Status(result["verdict"], result.get("reason", ""), result)
-    refusal = shape_refusal(command)
-    if refusal:
-        return Status(FAILED, f"{refusal}; edit the plan item")
-    return Status(MISSING)
-
-
-def status_line(command, status):
-    if status.verdict == DEFERRED:
-        return f"{DEFERRED}, {status.reason}: `{command}`"
-    reason = f" ({status.reason})" if status.reason else ""
-    return f"{status.verdict}: `{command}`{reason}"
-
-
-def work_tree_id(repo):
-    tree = worktree_snapshot.work_tree_tree(repo)
-    if not tree:
-        raise ValueError(f"{repo}: the work tree cannot be fingerprinted")
-    return tree
-
-
-def problem(repo, plan):
-    """ "" when every command the plan owes has a result that counts on the current tree, else one line each."""
+def problem(repo, plan, base=None):
+    """ "" when the close may rest on the records of every item the plan asks for, else one line each. `base` is the
+    close's base revision."""
+    if plan is None:
+        return ""
     try:
-        commands = plan_commands(repo, plan)
-        lines = list(commands.blocked)
-        if commands.owed:
-            tree = work_tree_id(repo)
-            for command in commands.owed:
-                status = command_status(repo, plan, command, tree)
-                if status.verdict not in SATISFIED:
-                    lines.append(status_line(command, status))
-    except (plan_format.PlanFormatError, worktree_snapshot.WorkTreeTreeError, OSError, ValueError) as error:
+        records = Records(repo, plan, base)
+        lines = []
+        for item in plan_items(repo, plan):
+            why = "" if item.left_out else item_problem(records, item)
+            if why:
+                lines.append(f"item {item.number}: {why}: {item.text}")
+    except (
+        plan_format.PlanFormatError,
+        worktree_snapshot.WorkTreeTreeError,
+        RecordError,
+        OSError,
+        ValueError,
+    ) as error:
         return f"the close run cannot be checked: {error}"
+
     if not lines:
         return ""
-    return "the close run does not cover every plan test command (review/close_commands.py run):\n" + "\n".join(lines)
+    return "\n".join([PROBLEM_HEADER, *lines])

@@ -1,5 +1,5 @@
-"""Choosing the lint command for a repo or plan phase: repo lint scripts, ruff check, Makefile lint, and
-plan-listed lint commands. Shared by code/gate_commands.py and code/check_discovery.py."""
+"""Choosing the lint command for a repo or plan phase (repo lint scripts, ruff check, Makefile lint,
+plan-listed lint commands), and telling whether a check command only lints."""
 
 import os
 import pathlib
@@ -11,9 +11,12 @@ from typing import NamedTuple
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "code")]
 
+import bash_ast
+import check_parts
 import check_scan
 import check_scope
 import command_targets
+import command_words
 import makefile_text
 import whole_suite_steps
 from coder_gate_commands import FILES_PLACEHOLDER
@@ -25,6 +28,7 @@ from launched_command import (
     script_operand_index,
     wrapper_chain,
 )
+from launcher_options import NEXT_WORD_LAUNCHERS
 from source_paths import SCRIPT_SUFFIXES
 
 REPO_LINT_SCRIPTS = ("tests/lint.sh", "scripts/lint.sh")
@@ -35,6 +39,26 @@ PYTHON_LINT_IN_SCRIPT = re.compile(r"\b(?:ruff|flake8|pylint)\b")
 SCRIPT_ACCEPTS_ARGS = re.compile(r"\$(?:@|\*|#|1\b|\{@|\{\*|\{1\b)")
 LINT_SCRIPT_SUFFIXES = (".sh", ".py")
 TYPE_CHECKERS = {"tsc", "mypy", "pyright"}
+# The options under which each command's exit code still says whether the code passed.
+LINT_OPTIONS = {
+    ("ruff", "check"): frozenset(
+        {"--select", "--ignore", "--extend-select", "--no-fix", "--no-cache", "--output-format"}
+    ),
+    ("ruff", "format"): frozenset({"--check", "--diff"}),
+    ("black",): frozenset({"--check", "--diff", "--config"}),
+    ("prettier",): frozenset({"--check", "--config", "--ignore-path"}),
+    ("flake8",): frozenset({"--config", "--max-line-length"}),
+    ("pylint",): frozenset({"--rcfile"}),
+    ("eslint",): frozenset({"-c", "--config", "--ext", "--max-warnings"}),
+    ("mypy",): frozenset({"--strict", "--config-file", "--ignore-missing-imports"}),
+    ("pyright",): frozenset({"-p", "--project"}),
+    ("tsc",): frozenset({"--noEmit", "-p", "--project"}),
+    ("shellcheck",): frozenset({"-x"}),
+    ("go", "vet"): frozenset(),
+    ("cargo", "clippy"): frozenset({"--all-targets", "--all-features", "--workspace", "--", "-D"}),
+}
+# These rewrite files unless given `--check`.
+FORMATTERS = frozenset({("ruff", "format"), ("black",), ("prettier",)})
 
 
 class Linter(NamedTuple):
@@ -251,3 +275,39 @@ def listed_lint_commands(repo_dir, listed):
     ]
     derives_python_lint = not any(covers_python_lint(command) for command in kept)
     return kept, derives_python_lint
+
+
+def _past_launchers(words):
+    for launcher in NEXT_WORD_LAUNCHERS:
+        if words[: len(launcher)] == launcher:
+            return _past_launchers(words[len(launcher) :])
+    return words
+
+
+def _exit_code_reports_lint(statement):
+    if any(command_words.has_substitution_or_tilde(node) for node in statement.word_nodes):
+        return False
+    words = _past_launchers(statement.words)
+    program = next((known for known in LINT_OPTIONS if words[: len(known)] == known), None)
+    if program is None or (program in FORMATTERS and "--check" not in words):
+        return False
+    options = {word.split("=", 1)[0] for word in words if word.startswith("-")}
+    return options <= LINT_OPTIONS[program]
+
+
+def runs_only_lint(command):
+    """True when `command` is lint steps and `cd`s joined by `&&`, so its exit code is the linters' own result. A
+    joined check of several parts is judged part by part."""
+    parts = check_parts.part_commands(command)
+    if parts is not None:
+        return all(runs_only_lint(part) for _, part in parts)
+
+    parsed = bash_ast.read_command(command)
+    if not parsed.readable or parsed.compounds:
+        return False
+    if any(statement.negated or statement.background for statement in parsed.statements):
+        return False
+    if any(bash_ast.list_operator(statement) != "&&" for statement in parsed.statements[1:]):
+        return False
+    steps = [statement for statement in parsed.statements if statement.words[:1] != ("cd",)]
+    return bool(steps) and all(_exit_code_reports_lint(step) for step in steps)

@@ -343,6 +343,20 @@ if the snapshot fails, end with the failed command as a blocker.
 Once all asks are resolved, end with `all_asks_rejected` if all were rejected. After a verified repair
 with nothing open, end with `no_actionable_findings`. Never clear an unrelated failure.
 
+## What is still open (close check only)
+
+Do this once the loop ends done with no blocker and no open finding, and again after every later code change:
+
+1. Go through every coder and reviewer report of this close, prose included, and every fix, ask and failed check. A
+   problem a report mentions, that can change code and that nobody fixed or ruled, is a finding: add it to `<state>`
+   and take it through Step 5 or Step 6 before you go on.
+2. With a plan, run `python3 ~/.claude/scripts/review/close_commands.py show '<repo>' --plan <plan> --base <base>`. It lists each
+   item with its number and command, and exits 1 while something is missing. Then run the items that take seconds (lint, types, searches):
+   `python3 ~/.claude/scripts/review/close_commands.py run '<repo>' --plan <plan> --base <base> --item <n> --item <n>`.
+   On exit 4 repeat the same call. Read each log. Send what is really broken through one Step 5 pass and start again at 1.
+
+Start no full suite and no long item while a problem from 1 or 2 that can change code is open.
+
 ## Step 7 (close check with criteria): plan-verifier
 
 Only after the loop ends done with no blocker and no open finding, and before any full suite, dispatch ONE
@@ -360,10 +374,10 @@ close check: runs after you; the credit step refuses a tree without it
 ticket labels: <Ticket #n per ticket criterion, ACn instead when the ticket lacks a criteria section; omit without a ticket>
 criteria file ids: <each remaining id in acceptance-criteria.md>; one row per label or id, starting `item` with it
 run rules:
-- Run no test command that has a `CLOSE_RUN_` line: the close run does, after you. `CLOSE_RUN_NO_RESULT` is not a failed check. Beyond the plan's other verification, run only the file of a covering test the plan's commands do not run.
-- Outside the plan's own commands, never run a test or command that snapshots, edits, creates or deletes files outside this checkout (the home config folders, sibling repos). A tool reading its own config (git, npm) is fine. A covering test file this forbids is not run: its AC can still be covered by reading the test; note that it was not run. A Manual Verification item whose command does this is human-only: do not run it.
+- Run no command that `close_commands.py show` lists: the close run does, and you judge its log. An Agent-run item is yours to run. Beyond the plan's other verification, run only the file of a covering test the plan's commands do not run.
+- Outside the plan's own commands, never run a test or command that snapshots, edits, creates or deletes files outside this checkout (the home config folders, sibling repos). A tool reading its own config (git, npm) is fine. A covering test file this forbids is not run. For a testable ticket promise, cite a safe run on the reviewed revision that shows its test ran and passed. If no such run exists but a close command, the Step 8 full check or a named CI job will run that test, mark the AC `waiting` and name which one in the evidence. With neither, mark the AC `missing` and say why running the test was forbidden; never `needs-manual` or `failed-check` only because it was not run. A Manual Verification item whose command does this is human-only: do not run it.
 - Run every command in the foreground and read its output from the call. Start no background run, and leave no process running when you report. A Manual Verification item that needs a process left running (a server, a watcher) is human-only: do not start it.
-- Delete, move or kill nothing. Create no file yourself: your only write is a Manual Verification checkbox line, and command output you redirect to a file, which goes only under <run folder>. Test runs keep the default TMPDIR: never set TMPDIR.
+- Delete, move or kill nothing. Create no file yourself: your only writes are `close_commands.py verdict`, a Manual Verification checkbox line, and command output you redirect to a file, which goes only under <run folder>. Test runs keep the default TMPDIR: never set TMPDIR.
 Return only one JSON object, without fences or prose. Its `rows` array holds one object per verdict with
 `item`, `verdict`, `evidence` and the other fields in your Output Format. With no criteria in scope return:
 {"rows":[],"not_applicable":true}
@@ -380,17 +394,16 @@ Save and record its reply verbatim. Never reconstruct verdicts yourself.
 
 On any remaining error return stderr as a blocker for Open items, not `NA`. On success take the verdict and
 counts from stdout (`NA` means no criteria in scope). Its `unchecked` rows are items a person or CI must still check:
-report each with its evidence as not checked here, never as passed. Use the report and criteria sources for gap and deferred
+report each with its evidence as not checked here, never as passed. Its `waiting` rows wait for a run that Step 8 or CI makes: no gap, and no pass. Report as `no-test` each report row whose evidence starts `no test applies:`, with its reason. Use the report and criteria sources for gap and deferred
 details and the human-only checklist.
 
-When a gap has a fix that needs no ruling, send all such gaps through one Step 5 pass now, then have the same verifier
+When a gap has a fix that needs no ruling, send all such gaps through one Step 5 pass now, do § What is still open again, then have the same verifier
 return its complete report again, rechecking only the rows the pass could change. Record that report. Do this once;
 a gap still open after it, or one that needs a ruling, is an open item. Go to Step 8 with no gap open.
 
 ## Step 8 (close check only): full suite
 
-Only after Step 7 leaves no gap open (or, without criteria, after the loop ends done with no blocker and no open
-finding), run `python3
+Only after Step 7 leaves no gap open (or, without criteria, after § What is still open leaves nothing open), run `python3
 ~/.claude/scripts/review/full_check.py '<repo>' --log '<run folder>/close-check.log' --base <base>`, plus
 `--ci-gate <run>` when the caller names one. Record the result in `<state>`. Run this once, after all fixes and asks
 settle. On a `pre-existing failure: <commit>` line, report `failed_check` and go to the credit decision, which
@@ -398,11 +411,54 @@ revalidates the matching failure. On any other nonzero exit or an unverified res
 retry in a fix round. A resume uses the result on the unchanged tree. Continue to credit after a pass or
 declared CI deferral; the credit command verifies any required CI.
 
-Then, also after a `pre-existing failure:` line, run the close run: `python3
-~/.claude/scripts/review/close_commands.py run '<repo>' --plan <plan> --base <base>` (`--no-plan` without a plan). On
-exit 4 (also CI still pending) repeat the same call. Exit 1 or 3 is `failed_check`; after a timeout pass a longer `--timeout <seconds>`. A command that is `cannot run here` or `not comparable`
-goes to the user with its reason; record the reply with `close_commands.py answer '<repo>' --plan <plan> --command
-<text> --reason <text> --by <who>`, then repeat `run`. Name each answered command in the result.
+With a plan, also after a `pre-existing failure:` line:
+
+1. Run only the checks that `show` asks for and that still need a run. Always name the items or the command:
+   `python3 ~/.claude/scripts/review/close_commands.py run '<repo>' --plan <plan> --base <base> --item <n>`.
+   - With suites-on-GitHub on, use § Proof from CI for a whole-suite wrapper. Without that proof leave it waiting; do
+     not run it here.
+   - Group compatible test items before running them separately: one `--command '<command>'` per group, in place of
+     `--item`, with output that shows each test's name and outcome, skips included. Prefer an existing wide command.
+     Preserve each item's selection, tags and settings. Run an explicitly required invocation as written.
+   - Before you run any grouped item by itself, give the verifier the exact command and the log path `run` printed. It
+     records `--pass --run-of '<command>'` only for the items that the named results and the assertions prove. Without
+     criteria, judge them yourself by `~/.claude/agents/plan-verifier.md` § Automated Verification. Keep any unexplained
+     failure in the group open.
+   - Run every remaining local item with `--item <n>`, the flag repeated. That includes each item the group did not
+     prove or could not be cited for. Judge it from its own log when you settle below.
+
+   Exit 1 means a command failed (its log is judged below), or that the call cannot go on:
+   then its `close run: stop:` line names why and there is no log to judge; fix that and run again. On exit 4 repeat the same call. After exit 3 run it
+   once more: a command ended with no record. After a timeout run that item again with `--item <n> --again --timeout
+   <seconds>`.
+2. When a failure looks older than this branch, run that item with `--on-base --item <n>`. A failure is pre-existing only
+   when the base log shows the same one. A timeout, a killed command, or a command that cannot run here, stops
+   blocking only when the user accepts it: put that ask to the user, and quote the ruling to the verifier.
+
+Then settle what waited:
+
+1. With criteria, have the same verifier return its complete report again. Give it the path of `close-check.log` and the
+   base logs. It judges every item from its log, settles each `waiting` row and checks every other row on this code again.
+   Save and record it as in Step 7. If `record` still lists a row as not verdicted, have the verifier return the
+   complete report again with the original `item` text and its actual verdict and evidence. Without criteria, judge the
+   items yourself by `~/.claude/agents/plan-verifier.md` § Automated Verification.
+2. With a plan, run `close_commands.py show '<repo>' --plan <plan> --base <base>`. Each line it still names is `failed_check`, except an
+   item that waits for CI proof. Name each `EXCEPTION` it prints in the result, with its reason, never as a pass.
+   Copy its `PASS ON A NONZERO EXIT` lines into `passes_on_nonzero_exit`, whole.
+3. When only CI proof is still missing, end `action: done` with each waiting row and item, and the job it needs, in
+   `waiting_for_ci`: never in `open`, never as passed. Take the snapshot and run the credit command as § The result says,
+   so `reviewed_tree` and `credit_command` are handed back. Credit and cleanup refuse until the caller settles each one by
+   § Proof from CI.
+
+### Proof from CI
+
+The caller of the close does this, not the verifier, once the job has ended on a commit that holds the reviewed code:
+
+1. Record the read as a run, on one line. With no plan leave out `--plan <plan>`:
+   `python3 ~/.claude/scripts/review/close_commands.py run '<repo>' --plan <plan> --base <base> --again --command "gh run view <run> -R <owner/repo> --json databaseId,url,headSha,attempt,status,conclusion,jobs && gh run view --job <job> -R <owner/repo> --log"`
+2. Have the verifier judge that log and return its complete report again. It settles each waiting AC from the log. For a
+   waiting plan item it also records a verdict that cites the run with `--run-of`. Save and record the report as in
+   Step 7, then run `credit_command`.
 
 ## Rows
 
@@ -471,6 +527,8 @@ rejected: <one line each, with its level and the reason; the caller's final repo
 open: <unresolved fixes and, on action done, outstanding asks with id, file:line, title and detail>
 blocker: <the guard or setup text, or none>
 failed_check: <the last failing check line, or none>
+waiting_for_ci: <each waiting row or item and the job it needs, or none; close only>
+passes_on_nonzero_exit: <per run: exit code and command; per item: number, cited line and reason; or none; close with a plan only>
 credit: <recorded, or why not>
 credit_command: <exact record command, only when invoked for close>
 reviewed_tree: <tree ID, only on a clean close>
@@ -478,5 +536,5 @@ coverage: <addendum only: pinned range, commits or empty, review status, and ear
 HELPER TRIAL: <combined line; omit without new reports>
 strays: <one line each: file, and the diff path; none when no pass left one>
 asks: <action ask only: id, file:line, title, detail>
-criteria: <close check with criteria only: result, gaps, deferred, unchecked, checklist>
+criteria: <close check with criteria only: result, gaps, deferred, unchecked, no-test, checklist>
 ```

@@ -9,8 +9,9 @@ The personal file is `~/.claude/gate-env.json` (the file `CLAUDE_GATE_ENV_FILE` 
 read through plan_format; this module reads and checks the personal file and merges it under the plans' assignments,
 over the declared check's.
 
-It also owns when two runs had the same environment (`env_digest`, without VOLATILE_ENV_NAMES) and how long a gate
-result counts (MAX_GATE_AGE_SECONDS).
+It also owns when two runs had the same environment (`env_digest`, without VOLATILE_ENV_NAMES), what a targeted check
+may differ in from a hand-back gate run (`names_differing_from_hand_back`) and how long a gate result counts
+(MAX_GATE_AGE_SECONDS).
 """
 
 import hashlib
@@ -22,6 +23,7 @@ import shutil
 
 import plan_format
 import script_utils
+import session_registry
 
 # The /code skill clears the gate after its coder hands back, and again at its start, which drops a gate a crashed
 # run left behind. The age is the backstop: it stops such a gate, or a recorded command run, from outliving a working
@@ -75,6 +77,14 @@ VOLATILE_NAME_USE = re.compile(
     r"(?<![A-Za-z0-9_])(?:" + "|".join(sorted(VOLATILE_ENV_NAMES - {"_"})) + r")(?![A-Za-z0-9_])"
     r"|\$\{?_(?![A-Za-z0-9_])"
 )
+# In an interactive session the gate's hook has the terminal size and a Bash call does not, and the Bash tool puts the
+# folder of its rm guard on PATH.
+TERMINAL_SIZE_NAMES = frozenset({"COLUMNS", "LINES"})
+GUARD_PARENT_NAME = "rm-guard"
+GUARD_FOLDER_NAME = re.compile(r"[0-9a-f]{32}")
+HARNESS_DIFFERENCE_USE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:" + "|".join(sorted(TERMINAL_SIZE_NAMES)) + r")(?![A-Za-z0-9_])|" + GUARD_PARENT_NAME
+)
 PERSONAL_GATE_ENV_FILE = pathlib.Path("~/.claude/gate-env.json")
 PERSONAL_GATE_ENV_VAR = "CLAUDE_GATE_ENV_FILE"
 PYTHON_VERSION_FILE = ".python-version"
@@ -112,6 +122,50 @@ def differing_env_names(recorded_hashes, current_hashes):
     """The sorted names that two `env_hashes` results do not agree on."""
     names = set(recorded_hashes) | set(current_hashes)
     return sorted(name for name in names if recorded_hashes.get(name) != current_hashes.get(name))
+
+
+def _is_guard_folder(entry, guard_parent):
+    folder = pathlib.Path(entry).resolve()
+    if folder.parent != guard_parent or not GUARD_FOLDER_NAME.fullmatch(folder.name):
+        return False
+    return folder.is_dir()
+
+
+def _without_guard_folder(env):
+    if "PATH" not in env:
+        return env
+
+    guard_parent = (session_registry.config_dir() / GUARD_PARENT_NAME).resolve()
+    entries = env["PATH"].split(os.pathsep)
+    kept = [entry for entry in entries if not _is_guard_folder(entry, guard_parent)]
+    return {**env, "PATH": os.pathsep.join(kept)}
+
+
+def names_differing_from_hand_back(recorded_hashes, env):
+    """The sorted names on which the `env_hashes` of a hand-back gate run and the environment of a targeted check
+    differ, leaving out what only the harness changes between the two: its guard folder on PATH, and a terminal size
+    name that the gate had and the check does not."""
+    comparable = _without_guard_folder(env)
+    current_hashes = env_hashes(comparable)
+    differs = differing_env_names(recorded_hashes, current_hashes)
+    gate_only_names = set(recorded_hashes) - set(current_hashes)
+    ignored = TERMINAL_SIZE_NAMES & gate_only_names
+    return [name for name in differs if name not in ignored]
+
+
+def uses_harness_difference(command):
+    """Whether the command text names something `names_differing_from_hand_back` leaves out."""
+    return HARNESS_DIFFERENCE_USE.search(command) is not None
+
+
+def comparable_env_hashes(command, env):
+    """`env_hashes` without what only the harness changes between two calls, unless the command names one of them."""
+    if uses_harness_difference(command):
+        return env_hashes(env)
+
+    unguarded = _without_guard_folder(env)
+    kept = {name: value for name, value in unguarded.items() if name not in TERMINAL_SIZE_NAMES}
+    return env_hashes(kept)
 
 
 def uses_excluded_variable(command):

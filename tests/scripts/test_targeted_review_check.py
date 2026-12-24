@@ -14,8 +14,8 @@ import unittest
 import suites_setting_file
 import toolkit_paths
 from coder_gate_test_support import CoderGateRepoCase
+from full_check_test_support import SCRIPT
 
-SCRIPT = os.environ.get("FULL_CHECK_SCRIPT") or toolkit_paths.REVIEW_DIR / "full_check.py"
 UNITTEST_COMMAND = "python3 manage.py test test_app --noinput"
 # Stands in for Django's runner, so a changed test file gives a unittest-format command.
 MANAGE_PY = """import sys
@@ -522,6 +522,20 @@ class LivePlanCase(CoderGateRepoCase):
         rows = (self.repo / ".git/full-check/targeted-evidence.jsonl").read_text().splitlines()
         return json.loads(rows[-1])
 
+    def hand_back(self, command=UNITTEST_COMMAND, marker=None):
+        self.commit_live_repo(command, COUNTING_TEST)
+        self.gate_set(command).check_returncode()
+        (self.repo / "app.py").write_text("VALUE = 2\n")
+        if command == UNITTEST_COMMAND:
+            self.change_test_file()
+        if marker:
+            (self.repo / ".git" / marker).touch()
+
+        handed_back = self.gate_hook()
+
+        self.assertEqual(handed_back.returncode, 0, handed_back.stdout + handed_back.stderr)
+        self.assertIn("HAND-BACK GATE: pass", handed_back.stdout)
+
 
 class PhaseScopeTest(LivePlanCase):
     def test_a_phase_that_changed_no_test_file_names_its_code_and_runs_no_plan_test_command(self):
@@ -568,20 +582,6 @@ class PhaseLintScopeTest(LivePlanCase):
 
 class CommandRunReuseTest(LivePlanCase):
     """A command the hand-back gate ran, then the targeted check of the same phase."""
-
-    def hand_back(self, command=UNITTEST_COMMAND, marker=None):
-        self.commit_live_repo(command, COUNTING_TEST)
-        self.gate_set(command).check_returncode()
-        (self.repo / "app.py").write_text("VALUE = 2\n")
-        if command == UNITTEST_COMMAND:
-            self.change_test_file()
-        if marker:
-            (self.repo / ".git" / marker).touch()
-
-        handed_back = self.gate_hook()
-
-        self.assertEqual(handed_back.returncode, 0, handed_back.stdout + handed_back.stderr)
-        self.assertIn("HAND-BACK GATE: pass", handed_back.stdout)
 
     def assert_ran_again(self, completed):
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)

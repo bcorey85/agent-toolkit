@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Run each test command a plan owes once on the final tree, compare a failure with the base, and keep the results.
+"""Run the plan's commands, record what happened, and take a verdict per item on what was recorded.
 
-    close_commands.py run <repo> (--plan <path> | --no-plan) --base <rev> [--timeout SECONDS]
-    close_commands.py problem <repo> (--plan <path> | --no-plan)
-    close_commands.py answer <repo> (--plan <path> | --no-plan) --command <text> --reason <text> --by <who>
+    close_commands.py run <repo> --base <rev> [--plan <path>] [--item <n>]... [--command <text>]... [--again]
+                                 [--on-base] [--timeout SECONDS]
+    close_commands.py show <repo> --plan <path> [--base <rev>]
+    close_commands.py verdict <repo> --plan <path> --item <n> (--pass | --fail) --line <log line> [--reason <text>]
+                                 [--run-of <item number or command>] [--base-line <line> | --accepted-by <who>]
+                                 [--base <rev>]
 
-`run` works detached and waits up to 540 s, then exits 4; the same call joins the live run. Exit 0 when every command
-is green, answered or deferred to a green CI, 1 on a failure or a stop, 3 when a command ended with no result, 4 also
-while CI has not finished."""
+`run` works detached and waits up to 540 s, then exits 4; the same call joins the live run, or prints the run that
+ended since. Exit 0 when every command it names has a record with exit 0; 1 when one does not or the call cannot go
+on; 3 when a command ended with no record or a stop signal ended the run. `show` exits 1 while lib/close_proof.py
+`problem` finds something."""
 
 import argparse
-import contextlib
 import json
-import os
 import pathlib
 import shutil
 import sys
@@ -24,28 +26,21 @@ sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder
 
 import base_environment
 import base_failure_run
-import check_scope
 import close_proof
-import command_cover
-import command_targets
 import comparison_guards
-import failed_test_rerun
-import failure_report
 import file_lock
 import full_check
 import full_check_base
-import full_check_targeted
+import full_check_receipt
+import gate_commands
 import gate_env
 import github_run
-import lint_commands
 import plan_format
 import process_group
 import script_utils
-import source_paths
 import step_changes
 import suites_on_github
 import worktree_snapshot
-from test_run_output import unittest_skipped_count
 
 SCRIPT_PATH = pathlib.Path(__file__).resolve()
 RUN_STATE_GIT_PATH = "full-check/close-run.json"
@@ -53,161 +48,129 @@ RUN_LOCK_GIT_PATH = "full-check/close-run.lock"
 RUN_OUTPUT_GIT_PATH = "full-check/close-run.log"
 RUN_EXIT_GIT_PATH = "full-check/close-run.exit"
 LOG_FOLDER_GIT_PATH = "full-check/close-logs"
-WORKTREE_FOLDER_GIT_PATH = "full-check/close-run"
-SNAPSHOT_REF = "refs/close-commands/snapshot"
-SCRIPT_RUNNERS = frozenset({"npm", "pnpm", "yarn", "bun", "make"})
-LINT_SCRIPT_WORDS = frozenset({"lint", "typecheck", "type-check"})
 
 WAIT_SECONDS = 540
-CI_GRACE_SECONDS = 120
-CI_POLL_SECONDS = 15
 DEFAULT_COMMAND_TIMEOUT = 3600
 EXIT_GREEN, EXIT_FAILED, EXIT_NO_RESULT, EXIT_STILL_RUNNING = 0, 1, 3, 4
+KEPT_OFF_LINE = "close run: not run on this machine: the suites-on-GitHub setting keeps it off\n"
 
 
 class CloseStopError(Exception):
-    """The run cannot go on."""
+    """The call cannot go on."""
 
 
 class NoResultError(Exception):
-    """A command ended with no result, so nothing is judged."""
+    """A command did not finish a run, so it gets no `ended` row."""
 
 
-class SideRun(NamedTuple):
-    """One rerun of the failed tests. `blocks` is {} when it passed, None when its output cannot be read."""
+class Ran(NamedTuple):
+    """How one run ended. `exit_code` is None for a timeout and for a command that was not run."""
 
-    blocks: dict | None
-    exit_code: int
-    skipped: int
+    exit_code: int | None
+    timed_out: bool = False
+    note: str = ""
+    env: dict | None = None  # A receipt's own; None for a run of this call.
 
 
-class CloseRun:
+class Recorder:
     def __init__(self, repo, plan, base, timeout):
         self.repo = repo
         self.plan = plan
         self.base = base
         self.timeout = timeout
-        plan_rel = os.path.relpath(plan, repo) if plan else None
-        self.env = gate_env.repo_check_env(repo, plan_rel)
-        self.env_digest = gate_env.env_digest(self.env)
+        self.env = close_proof.check_env(repo, plan)
         self.log_folder = script_utils.required_git_path(repo, LOG_FOLDER_GIT_PATH)
         self.log_folder.mkdir(parents=True, exist_ok=True)
-        owed = close_proof.plan_commands(repo, plan).owed
-        self.shared_runs = command_cover.shared_runs(owed, repo)
-        # A shared run is settled once, however many commands stand on it.
-        self.attempted = set()
-        # The command whose run or judgment started last.
-        self.last_attempt = None
-        # Short of the caller's wait, so the caller reads the verdicts.
-        self.ci_deadline = time.monotonic() + WAIT_SECONDS - CI_POLL_SECONDS
 
-    def wait_for_ci(self, commands):
-        """(command, Status) of each command left to CI, polled while a run is pending or may still start."""
-        started = time.monotonic()
-        while True:
-            tree = close_proof.work_tree_id(self.repo)
-            in_grace = time.monotonic() - started < CI_GRACE_SECONDS
-            statuses = []
-            for command in commands:
-                status = close_proof.command_status(self.repo, self.plan, command, tree)
-                if status.awaiting and in_grace:
-                    status = status._replace(verdict=close_proof.CI_PENDING)
-                statuses.append((command, status))
-            pending = any(status.verdict == close_proof.CI_PENDING for _, status in statuses)
-            if not pending or time.monotonic() >= self.ci_deadline:
-                return statuses
-            time.sleep(CI_POLL_SECONDS)
-
-    def record(self, command, tree, verdict, reason="", log=None, *, rejudge=False, exit_code=None):
-        fields = {"verdict": verdict, "reason": reason, "base": self.base, "env_digest": self.env_digest}
-        fields["log"] = str(log) if log else ""
-        fields["rejudge"] = rejudge
-        # A later comparison of this log needs the exit code of the run that wrote it.
-        if exit_code is not None:
-            fields["exit"] = exit_code
-        if log and command in self.shared_runs.values():
-            output = pathlib.Path(log).read_text(errors="replace")
-            fields["ran_labels"] = command_cover.labels_that_ran(command, self.repo, output)
-        close_proof.append_close_row(self.repo, close_proof.RESULT_ROW, command, tree, **fields)
-        return close_proof.Status(verdict, reason)
-
-    def settle_command(self, command):
-        """The Status of `command` after running or judging whatever it still misses."""
+    def record(self, command, place, again):
+        """Run `command` in `place` and store its started and ended rows."""
+        ignored = None  # The IgnoredCopy a base run gets; None for a run in the checkout.
+        if place == close_proof.BASE:
+            refusal = comparison_guards.checkout_problem(self.repo, command, self.env)
+            if refusal:
+                raise NoResultError(f"not run on the base: {refusal}")
+            # Before the started row, which would void an older base record.
+            ignored = self.survey_for_base(command)
         tree = close_proof.work_tree_id(self.repo)
-        status = close_proof.command_status(self.repo, self.plan, command, tree)
-        if status.verdict in close_proof.SATISFIED or command in self.attempted:
-            return status
-        if status.verdict == close_proof.SHARED_RUN_NOT_GREEN:
-            self.settle_command(self.shared_runs[command])
-            status = close_proof.command_status(self.repo, self.plan, command, tree)
-            # Anything else means the shared run proves nothing for it, so the command runs itself.
-            if status.verdict in (*close_proof.SATISFIED, close_proof.SHARED_RUN_NOT_GREEN):
-                return status
-        self.attempted.add(command)
-        self.last_attempt = command
+        run_id = uuid.uuid4().hex
+        log = self.log_folder / f"{run_id}.log"
+        row = {"run_id": run_id, "command": command, "place": place, "tree": tree, "base": self.base, "log": str(log)}
+        close_proof.append_record(self.repo, close_proof.STARTED, **row)
+        print(f"close run: running `{command}`", flush=True)
 
-        if close_proof.shape_refusal(command):
-            return status
+        ran = self.run(command, tree, log, again, ignored)
+        _name_silence(log, ran)
+        env = ran.env or gate_env.comparable_env_hashes(command, self.env)
+        ended = {"run_id": run_id, "exit": ran.exit_code, "timed_out": ran.timed_out, "note": ran.note, "env": env}
+        close_proof.append_record(self.repo, close_proof.ENDED, **ended)
+
+    def run(self, command, tree, log, again, ignored):
+        if self.kept_off(command):
+            script_utils.write_text_atomically(log, KEPT_OFF_LINE)
+            return Ran(None)
+        if ignored is not None:
+            return self.run_on_base(command, log, ignored)
+        receipt = None if again else _passed_full_check(self.repo, command, self.env)
+        if receipt:
+            source, exit_code, env = receipt
+            shutil.copyfile(source, log)
+            return Ran(exit_code, note=f"taken from the full-check receipt, log {source}", env=env)
+        return self.run_in_checkout(command, tree, log)
+
+    def kept_off(self, command):
+        """Whether the suites-on-GitHub setting keeps this test command off this machine."""
+        if not gate_commands.is_test_command(command, self.repo):
+            return False
         setting = suites_on_github.read_setting(suites_on_github.DEFAULT_SOURCE)
         workflow = self.repo / github_run.WORKFLOW_DIR / github_run.workflow_for(self.repo)
         in_ci = full_check_base.full_suite_runs_in_ci(self.repo)
-        left_out = suites_on_github.skips_check(setting, in_ci, command, self.repo, workflow.is_file())
-        if left_out and in_ci:
-            self.record(command, tree, close_proof.DEFERRED)
-            return close_proof.command_status(self.repo, self.plan, command, tree)
-        if left_out:
-            reason = "the suites-on-GitHub setting keeps it from running on this machine"
-            return self.record(command, tree, close_proof.CANNOT_RUN, reason)
+        return suites_on_github.skips_check(setting, in_ci, command, self.repo, workflow.is_file())
 
-        saved = self.saved_failure(status)
-        if saved:
-            return self.judge(command, tree, saved, status.row["exit"])
-        return self.run_command(command, tree)
+    def survey_for_base(self, command):
+        try:
+            linked = base_environment.env_dirs(self.repo, command)
+            return base_environment.survey_ignored(self.repo, linked)
+        except OSError as error:
+            raise NoResultError(f"not run on the base: an ignored file cannot be read: {error}") from error
 
-    def executed(self, command):
-        """The command as it runs: a shared run has to name its tests."""
-        if command not in self.shared_runs.values():
-            return command
-        return command_targets.with_django_verbosity(command, self.repo)
-
-    def saved_failure(self, status):
-        """The log of a finished run that only its comparison with the base can still change, else None."""
-        row = status.row
-        if not row or "exit" not in row or not row.get("log") or not pathlib.Path(row["log"]).is_file():
-            return None
-        if status.verdict == close_proof.UNJUDGED or row.get("rejudge"):
-            return pathlib.Path(row["log"])
-        same_environment = row.get("env_digest") == self.env_digest
-        if status.verdict == close_proof.FAILED and same_environment:
-            return pathlib.Path(row["log"])
-        return None
-
-    def run_command(self, command, tree):
+    def run_on_base(self, command, log, ignored):
         repo = self.repo
-        run_id = uuid.uuid4().hex
-        log = self.log_folder / f"{run_id}.log"
+        note = comparison_guards.failure_comparison_problem(repo, self.base, command, self.env)
+        if ignored.refusal:
+            note = "; ".join(filter(None, [note, ignored.refusal]))
+
+        def fill(worktree):
+            links = base_environment.named_links(repo, command)
+            base_environment.fill_worktree(repo, worktree, ignored, links)
+
+        fill_base = None if ignored.refusal else fill
+        ran = base_failure_run.run_as_written(
+            repo, self.base, command, self.env, self.timeout, full_check.run, fill_base
+        )
+        timed_out = ran.result == full_check_base.NOT_RUN_TIMEOUT
+        if not ran.result or (ran.result in full_check_base.NO_RESULT_RESULTS and not timed_out):
+            raise NoResultError(f"no base run: {ran.report.problem}")
+        if note:
+            print(f"close run: note on the base run: {note}")
+        script_utils.write_text_atomically(log, ran.output)
+        exit_code = None if timed_out else ran.details["exit_code"]
+        return Ran(exit_code, timed_out, note)
+
+    def run_in_checkout(self, command, tree, log):
+        repo = self.repo
+        run_id = log.stem
         head = script_utils.head_commit(repo)
         backup_dir = step_changes.backup_folder(repo) / f"close-{run_id}"
         dirty_files = step_changes.save_dirty_files(repo, log, backup_dir)
-        print(f"close run: running `{command}`", flush=True)
         before = worktree_snapshot.take(repo)
         groups = []
-        # Unbuffered, so migration output cannot glue onto a test's line. The stored digest stays that of self.env.
-        env = {**self.env, "PYTHONUNBUFFERED": "1"} if command in self.shared_runs.values() else self.env
+        note = ""
         try:
-            result, tail, details = full_check.run(
-                repo,
-                self.executed(command),
-                str(log),
-                self.timeout,
-                env=env,
-                base=self.base,
-                targeted=True,
-                on_start=groups.append,
-            )
-            changes = step_changes.left_by_step(repo, details)
+            exit_code = full_check.run_check_command(repo, command, str(log), self.timeout, self.env, groups.append)
+            changes = self.changes_since(before)
             with process_group.stop_requests.held():
                 if changes.paths:
+                    note = _edit_note(changes)
                     self.undo_changes(command, run_id, changes, dirty_files)
                 step_changes.settle_backup(dirty_files)
         except process_group.StopRequested:
@@ -216,20 +179,15 @@ class CloseRun:
         if script_utils.head_commit(repo) != head or close_proof.work_tree_id(repo) != tree:
             raise CloseStopError(f"`{command}` changed the checked tree or HEAD")
 
-        if result == full_check_base.NOT_RUN_TIMEOUT:
-            return self.record(command, tree, close_proof.CANNOT_RUN, self.timeout_reason(), log)
-        status = full_check_targeted.targeted_exit(result)
-        if status == full_check_targeted.NO_RESULT_EXIT:
-            raise NoResultError(result)
-        if status == 0:
-            return self.record(command, tree, close_proof.PASSED, _edit_warning(changes), log)
-        print(tail)
-        if status == 2:
-            return self.record(command, tree, close_proof.CANNOT_RUN, result, log)
-        if details["exit_code"] == 0:
-            return self.record(command, tree, close_proof.NOT_COMPARABLE, result, log)
-        self.record(command, tree, close_proof.UNJUDGED, result, log, exit_code=details["exit_code"])
-        return self.judge(command, tree, log, details["exit_code"])
+        if exit_code is None:
+            return Ran(None, timed_out=True, note=note)
+        if process_group.is_stop_exit(exit_code):
+            note = "; ".join(filter(None, ["a stop signal killed the command", note]))
+        return Ran(exit_code, note=note)
+
+    def changes_since(self, before):
+        kinds = zip(worktree_snapshot.CHANGE_KINDS, worktree_snapshot.changes_since(before), strict=True)
+        return step_changes.left_by_step(self.repo, dict(kinds))
 
     def undo_after_stop(self, command, run_id, before, groups, dirty_files):
         """Put back what a stopped command changed. Only the first stop signal raises, so a later one cannot cut
@@ -238,8 +196,7 @@ class CloseRun:
         if groups and not process_group.wait_until_group_gone(groups[-1], process_group.STOP_WAIT_SECONDS):
             print(f"close run: `{command}` still has processes running, nothing put back; {copies}")
             return
-        kinds = zip(("changed", "rewrote_edited", "created"), worktree_snapshot.changes_since(before), strict=True)
-        changes = step_changes.left_by_step(self.repo, dict(kinds))
+        changes = self.changes_since(before)
         if not changes.paths:
             return
         try:
@@ -263,344 +220,305 @@ class CloseRun:
             raise CloseStopError(f"`{command}` changed files that cannot be put back: {problem}")
         print(f"close run: put back the files the command changed: {', '.join(changes.paths)}")
 
-    def judge(self, command, tree, log, exit_code):
-        """The failed tests run alone first; the whole command on the base only when that does not settle it."""
-        output = log.read_text(errors="replace")
-        # The base and the rerun print at the run's verbosity.
-        executed = self.executed(command)
-        rejudge = False
-        no_result = None
-        try:
-            verdict, reason = self.compare_failed_tests(executed, output)
-        except TimeoutError:
-            verdict = close_proof.NOT_COMPARABLE
-            reason = f"the comparison with the base: {self.timeout_reason()}"
-            rejudge = True
-        except (OSError, shutil.Error) as error:
-            verdict = close_proof.NOT_COMPARABLE
-            reason = f"`{command}` could not be compared with the base: {_copy_failure(error)}"
-        except NoResultError as error:
-            verdict, reason, no_result = None, "", error
 
-        if verdict != close_proof.SETTLED:
-            judgment = self.base_judgment(executed, output, exit_code)
-            if judgment and judgment.excused:
-                verdict, rejudge = close_proof.FAILED_AS_BASE, False
-                reason = "; ".join(judgment.entry["tests"])
-            elif no_result:
-                raise no_result
-            elif judgment and verdict != close_proof.FAILED:
-                only_here = judgment.difference == base_failure_run.ONLY_HERE
-                verdict = close_proof.FAILED if only_here else close_proof.NOT_COMPARABLE
-                reason = f"`{command}` {judgment.note}"
-
-        if verdict in close_proof.GREEN:
-            verdict, reason = self.checked_green(command, verdict, reason)
-        return self.record(command, tree, verdict, reason, log, rejudge=rejudge, exit_code=exit_code)
-
-    def checked_green(self, command, verdict, reason):
-        """(verdict, reason) of a green comparison: refused when the base run would not use the base's code, else with
-        the changed test setup named."""
-        problem = comparison_guards.failure_comparison_problem(self.repo, self.base, command, self.env)
-        if problem:
-            return close_proof.NOT_COMPARABLE, f"`{command}` could not be compared with the base: {problem}"
-        changed = comparison_guards.changed_test_setup(self.repo, self.base)
-        if changed:
-            reason = f"{reason}; the branch changed {', '.join(changed)}"
-        return verdict, reason
-
-    def base_judgment(self, command, output, exit_code):
-        """The whole command compared with the base, None when it runs no test."""
-        try:
-            return base_failure_run.judge_against_base(
-                self.repo, command, output, exit_code, self.base, self.timeout, self.env, full_check.run
-            )
-        except base_failure_run.BaseRunNoResultError as error:
-            raise NoResultError(str(error)) from error
-
-    def timeout_reason(self):
-        return f"it did not finish within {self.timeout} s; run again with a longer --timeout"
-
-    def compare_failed_tests(self, command, output):
-        """(verdict, reason) after running only the failed tests on the final tree and on the base, side by side."""
-        not_compared = f"`{command}` could not be compared with the base"
-        folders = base_environment.ignored_folders(self.repo)
-        left_out = [folder for folder in folders if source_paths.is_environment_folder(folder)]
-        original = failure_report.read_unittest(self.repo, output, left_out).blocks
-        selectors = failed_test_rerun.failed_tests(command, output, self.repo)
-        if not original or not selectors:
-            return close_proof.NOT_COMPARABLE, f"{not_compared}: its failed tests cannot be named"
-        narrowed = command_targets.replace_targets(command, self.repo, selectors)
-        if narrowed is None or str(self.repo) in narrowed:
-            return close_proof.NOT_COMPARABLE, f"{not_compared}: its failed tests cannot be run alone"
-        ignored = base_environment.survey_ignored(self.repo)
-        if ignored.refusal:
-            return close_proof.NOT_COMPARABLE, f"{not_compared}: {ignored.refusal}"
-
-        print(f"close run: rerunning only the failed tests: `{narrowed}`", flush=True)
-        with _comparison_worktrees(self.repo, self.base, command, ignored) as worktrees:
-            sides = [self.failures_in(worktree, narrowed, left_out) for worktree in worktrees]
-        if any(side.blocks is None for side in sides):
-            return close_proof.NOT_COMPARABLE, f"{not_compared}: the rerun's output cannot be read test by test"
-
-        branch, base = sides
-        differing = sorted(
-            title
-            for title in {*original, *branch.blocks, *base.blocks}
-            if branch.blocks.get(title) != base.blocks.get(title)
-            or branch.blocks.get(title) not in (None, original.get(title))
-        )
-        if differing:
-            new_here = failure_report.tests_failing_only_on_branch(branch.blocks, base.blocks)
-            verdict = close_proof.FAILED if new_here else close_proof.NOT_COMPARABLE
-            return verdict, "differs from the base: " + "; ".join(differing)
-        if branch.exit_code != base.exit_code:
-            codes = f"exits {branch.exit_code} here and {base.exit_code} on the base"
-            return close_proof.NOT_COMPARABLE, f"{not_compared}: the rerun {codes}"
-        # A skip leaves no block, so the test would read as passing on both sides.
-        if branch.skipped and any(title not in branch.blocks for title in original):
-            return close_proof.NOT_COMPARABLE, f"{not_compared}: the rerun skipped a test that had failed"
-        # Both sides had this branch's copy, so a file the branch generated makes them fail alike.
-        if ignored.files and branch.blocks:
-            return close_proof.NOT_COMPARABLE, f"{not_compared}: the rerun had the checkout's ignored files"
-        return close_proof.SETTLED, "; ".join(sorted(original))
-
-    def failures_in(self, worktree, command, left_out):
-        """The SideRun of one run in `worktree`."""
-        log = worktree.parent / f"{worktree.name}.log"
-        result, _tail, details = full_check.run(
-            worktree, command, str(log), self.timeout, env=self.env, base=self.base, targeted=True
-        )
-        status = full_check_targeted.targeted_exit(result)
-        if result == full_check_base.NOT_RUN_TIMEOUT:
-            raise TimeoutError(result)
-        if status == full_check_targeted.NO_RESULT_EXIT:
-            raise NoResultError(result)
-        # A message can hold the worktree's own path; both sides must read as the checkout.
-        output = log.read_text(errors="replace").replace(str(worktree), str(self.repo))
-        skipped = unittest_skipped_count(output)
-        if status == 0:
-            return SideRun({}, 0, skipped)
-        blocks = failure_report.read_unittest(self.repo, output, left_out).blocks
-        return SideRun(blocks, details["exit_code"], skipped)
-
-
-def _edit_warning(changes):
+def _edit_note(changes):
     if not changes.changed:
         return ""
     changed = ", ".join(sorted(changes.changed))
-    return f"may include an edit made during the run; it left these changed: {changed}"
+    note = f"may include an edit made during the run; it left these changed: {changed}"
+    print(f"close run: {note}")
+    return note
 
 
-def _is_lint_or_type_check(command):
-    if lint_commands.covers_python_lint(command):
-        return True
-    steps = [words for words in check_scope.step_words_after_wrappers(command) if words and words[0] != "cd"]
-    return bool(steps) and all(_is_lint_step(words) for words in steps)
+def _name_silence(log, ran):
+    """Give a command that printed nothing a line a verdict can cite."""
+    if log.is_file() and log.read_bytes().strip():
+        return
+    ending = "timed out" if ran.timed_out else f"exit {ran.exit_code}"
+    with log.open("a") as handle:
+        handle.write(f"close run: no output, {ending}\n")
 
 
-def _is_lint_step(words):
-    words = check_scope.launched_runner(words)
-    if "-m" in words:
-        words = words[words.index("-m") + 1 :]
-    if not words:
+def _passed_full_check(repo, command, env):
+    """(log, exit code, environment hashes) of the newest full check when it passed on this tree and ran all of this
+    command in this environment, else None."""
+    problem, finished = full_check_receipt.check_latest_receipt(repo)
+    passed = (full_check_base.PASSED, full_check_base.CHECK_ONLY_PASSED, full_check_base.LINT_ONLY_PASSED)
+    if problem or finished.get("result") not in passed:
+        return None
+    started, _rows = full_check_receipt.latest_run(repo)
+    if started["run_id"] != finished["run_id"] or started.get("command") != command or started.get("left_out"):
+        return None
+    hashes = gate_env.comparable_env_hashes(command, env)
+    log = pathlib.Path(finished.get("log") or "")
+    if finished.get("env") != hashes or not log.is_file():
+        return None
+    return log, finished["exit"], hashes
+
+
+def asked_item(items, number):
+    item = next((item for item in items if item.number == number), None)
+    if item is None:
+        raise CloseStopError(f"the plan has no item {number}")
+    if item.left_out:
+        raise CloseStopError(f"item {number} is not asked for: {item.left_out}")
+    if not item.command:
+        raise CloseStopError(f"the command of item {number} cannot be read: {item.problem}")
+    return item
+
+
+def commands_to_run(repo, plan, base, args, place):
+    """(commands, unreadable items): the named items then the handed commands, or with neither every plan item that
+    has no finished record and no verdict that counts. Each command is listed once."""
+    items = close_proof.plan_items(repo, plan) if plan else []
+    if args.item or args.command:
+        named = [asked_item(items, number).command for number in args.item]
+        return list(dict.fromkeys([*named, *args.command])), []
+    if not plan:
+        raise CloseStopError("with no --plan, name the commands with --command")
+
+    asked = [item for item in items if not item.left_out]
+    unreadable = [item for item in asked if not item.command]
+    records = close_proof.Records(repo, plan, base)
+    missing = [item.command for item in asked if item.command and (args.again or _owes_run(records, item, place))]
+    return list(dict.fromkeys(missing)), unreadable
+
+
+def _owes_run(records, item, place):
+    if not close_proof.item_problem(records, item):
         return False
-    words = [pathlib.PurePath(words[0]).name, *words[1:]]
-    if suites_on_github.words_after_start(words, suites_on_github.LINT_PROGRAMS) is not None:
-        return True
-    script = words[2:3] if words[1:2] == ["run"] else words[1:2]
-    return words[0] in SCRIPT_RUNNERS and bool(script) and script[0] in LINT_SCRIPT_WORDS
+    return records.finished(item.command, place) is None
 
 
-def _copy_failure(error):
-    """The paths a failed copy names; shutil.Error carries (source, target, why) for each."""
-    if isinstance(error, shutil.Error):
-        return "; ".join(f"{source}: {why}" for source, _target, why in error.args[0][:3])
-    return str(error)
+def record_commands(args, repo, plan, base):
+    """The worker's run of `run`."""
+    place = close_proof.BASE if args.on_base else close_proof.CHECKOUT
+    commands, unreadable = commands_to_run(repo, plan, base, args, place)
+    for item in unreadable:
+        print(f"close run: item {item.number}: its command cannot be read ({item.problem})")
+    if not commands:
+        print("close run: nothing to run, `show` lists the results: no item owes a run on this code")
+    code = EXIT_FAILED if unreadable else EXIT_GREEN
 
-
-@contextlib.contextmanager
-def _comparison_worktrees(repo, base, command, ignored):
-    """A detached worktree of the final tree, uncommitted work included, and one of the base."""
-    folder = script_utils.required_git_path(repo, WORKTREE_FOLDER_GIT_PATH)
-    folder.mkdir(parents=True, exist_ok=True)
-    base_failure_run.sweep_leftovers(repo, folder)
-    links = base_environment.named_links(repo, command)
-    snapshot = worktree_snapshot.save_snapshot(repo, SNAPSHOT_REF)
-    worktrees = []
-    try:
-        for commit in (snapshot, base):
-            worktree = folder.resolve() / uuid.uuid4().hex
-            added = script_utils.run_git(repo, "worktree", "add", "--detach", str(worktree), commit)
-            if added.returncode != 0:
-                raise CloseStopError(f"no comparison worktree was made: {added.stderr.strip()}")
-            worktrees.append(worktree)
-            base_environment.fill_worktree(repo, worktree, ignored, links)
-        yield worktrees
-    finally:
-        for worktree in worktrees:
-            base_failure_run.remove_worktree(repo, worktree)
-        script_utils.run_git(repo, "update-ref", "-d", SNAPSHOT_REF)
-
-
-def _print_uncounted(commands):
-    for command in dict.fromkeys(commands):
-        if not _is_lint_or_type_check(command):
-            print(f"not counted as a test command, not run here: `{command}`")
-
-
-def run_owed_commands(repo, plan, base, timeout):
-    """The worker's run of every owed command."""
-    commands = close_proof.plan_commands(repo, plan)
-    if not commands.owed and not commands.blocked:
-        print("close run: no plan test command is owed")
-    for command in commands.owed:
-        print(f"owed: `{command}`")
-    for command in commands.moved:
-        print(f"not owed, its phase moved: `{command}`")
-    for item in commands.not_owed:
-        print(f"not owed, {item}")
-    _print_uncounted(commands.uncounted)
-    for line in commands.blocked:
-        print(f"close run: {line}")
-
-    code = EXIT_FAILED if commands.blocked else EXIT_GREEN
-    if not commands.owed:
-        return code
-
-    close_run = CloseRun(repo, plan, base, timeout)
+    recorder = Recorder(repo, plan, base, args.timeout)
     step_changes.name_left_backups(repo)
-    return _settle_owed(close_run, commands.owed, code)
-
-
-def _settle_owed(close_run, owed, code):
-    waiting = []
-    without_result = {}
-    for command in owed:
-        run = close_run.shared_runs.get(command, command)
-        if run in without_result:
-            print(f"close run: no result: `{command}` ({without_result[run]})", flush=True)
-            continue
+    for command in commands:
         try:
-            status = close_run.settle_command(command)
+            if args.again or not close_proof.Records(repo, plan, base).finished(command, place):
+                recorder.record(command, place, args.again)
         except NoResultError as error:
             print(f"close run: no result: `{command}` ({error})", flush=True)
-            without_result[close_run.last_attempt] = error
-            code = code or EXIT_NO_RESULT
+            code = EXIT_NO_RESULT
             continue
-        if status.verdict == close_proof.CI_PENDING or status.awaiting:
-            waiting.append(command)
-            continue
-        print(close_proof.status_line(command, status), flush=True)
-        code = _exit_after(code, status)
-    # Waited for last, so CI never delays a command that runs here.
-    for command, status in close_run.wait_for_ci(waiting):
-        print(close_proof.status_line(command, status), flush=True)
-        code = _exit_after(code, status)
+        record = close_proof.Records(repo, plan, base).finished(command, place)
+        if record is None:
+            raise CloseStopError(f"the code changed while `{command}` ran")
+        print(f"{_record_text(record)}: `{command}`", flush=True)
+        if record.ended["exit"] != 0:
+            code = code or EXIT_FAILED
     return code
 
 
-def _exit_after(code, status):
-    if status.verdict == close_proof.CI_PENDING:
-        return code or EXIT_STILL_RUNNING
-    if status.verdict not in close_proof.SATISFIED:
-        return EXIT_FAILED
-    return code
+def _record_text(record):
+    return f"{record.outcome}, {record.seconds:.0f} s, run {record.run_id}, log {record.log}"
 
 
 def run_worker(args, repo, plan, base):
     try:
         with process_group.stop_requests.raising():
-            return run_owed_commands(repo, plan, base, args.timeout)
+            return record_commands(args, repo, plan, base)
     except process_group.StopRequested:
         print("close run: stopped by a signal")
         return EXIT_NO_RESULT
 
 
 def start_or_join(repo, argv):
-    """Start the detached worker, or join the live one, and wait for it."""
+    """Start the detached worker, or join the one of this same call, and wait for it. A join is never refused: the
+    live run may be changing the tree."""
     state_path = script_utils.required_git_path(repo, RUN_STATE_GIT_PATH)
     output_path = script_utils.required_git_path(repo, RUN_OUTPUT_GIT_PATH)
     exit_path = script_utils.required_git_path(repo, RUN_EXIT_GIT_PATH)
     state_path.parent.mkdir(parents=True, exist_ok=True)
     with file_lock.hold_exclusive(script_utils.required_git_path(repo, RUN_LOCK_GIT_PATH), 30):
+        state = json.loads(state_path.read_text()) if state_path.is_file() else None
         live = None
-        if state_path.is_file():
-            state = json.loads(state_path.read_text())
+        if state:
             live = process_group.DetachedProcess(state["watcher_pid"], str(exit_path), state["command_pid"])
-            if live.has_ended():
-                live = None
-            elif state["argv"] != argv:
+            if not live.has_ended() and state["argv"] != argv:
                 raise CloseStopError(f"another close run is live: {' '.join(state['argv'])}")
+            # An ended run whose output no call has read yet is printed, not started again.
+            if live.has_ended() and (state["argv"] != argv or not state.get("unread")):
+                live = None
         if live is None:
             with output_path.open("wb") as output:
                 worker = [sys.executable, "-u", str(SCRIPT_PATH), *argv, "--worker"]
                 live = process_group.start_detached(worker, str(repo), output.fileno(), output.fileno(), exit_path)
-            state = {"argv": argv, "watcher_pid": live.watcher_pid, "command_pid": live.command_pid}
+            state = {"argv": argv, "watcher_pid": live.watcher_pid, "command_pid": live.command_pid, "unread": False}
             script_utils.write_json_atomically(state_path, state)
 
     deadline = time.monotonic() + WAIT_SECONDS
     while not live.has_ended() and time.monotonic() < deadline:
         time.sleep(0.2)
     ended = live.has_ended()
+    if state.get("unread") != (not ended):
+        script_utils.write_json_atomically(state_path, {**state, "unread": not ended})
     print(output_path.read_text(errors="replace"), end="")
     if not ended:
         print("close run: still running; repeat the same command to join it")
         return EXIT_STILL_RUNNING
     code = process_group.detached_returncode(exit_path)
-    return code if code in (EXIT_GREEN, EXIT_FAILED, EXIT_STILL_RUNNING) else EXIT_NO_RESULT
+    return code if code in (EXIT_GREEN, EXIT_FAILED) else EXIT_NO_RESULT
 
 
-def report_problem(repo, plan):
-    commands = close_proof.plan_commands(repo, plan)
-    if commands.owed:
-        tree = close_proof.work_tree_id(repo)
-        for command in commands.owed:
-            status = close_proof.command_status(repo, plan, command, tree)
-            print(close_proof.status_line(command, status))
-    problem = close_proof.problem(repo, plan)
+def show(repo, plan, base):
+    records = close_proof.Records(repo, plan, base)
+    items = close_proof.plan_items(repo, plan)
+    for item in items:
+        print(f"item {item.number}: {item.text}")
+        if item.left_out:
+            print(f"  not asked for: {item.left_out}")
+        elif not item.command:
+            print(f"  its command cannot be read: {item.problem}")
+        else:
+            _show_record(records, item)
+    _show_nonzero_passes(records, items)
+    problem = close_proof.problem(repo, plan, base)
     if problem:
         print(problem)
         return EXIT_FAILED
-    if not commands.owed:
-        print("close run: no plan test command is owed")
     return EXIT_GREEN
 
 
-def record_answer(repo, plan, args):
-    owed = close_proof.plan_commands(repo, plan).owed
-    if args.command not in [*owed, *command_cover.shared_runs(owed, repo).values()]:
-        raise CloseStopError(f"the plan owes no command `{args.command}`")
-    tree = close_proof.work_tree_id(repo)
-    status = close_proof.command_status(repo, plan, args.command, tree)
-    # An unfinished CI run takes an answer too, though nothing asks for one.
-    if status.verdict not in (*close_proof.ANSWERABLE, close_proof.CI_PENDING):
-        allowed = " or ".join(close_proof.ANSWERABLE)
-        raise CloseStopError(f"only a command that is {allowed} takes an answer; {args.command!r} is {status.verdict}")
-    if not args.reason.strip() or not args.by.strip():
-        raise CloseStopError("an answer needs a reason and who gave it")
-    close_proof.append_close_row(repo, close_proof.ANSWER_ROW, args.command, tree, reason=args.reason, by=args.by)
-    print(f"{close_proof.ANSWERED}: `{args.command}` ({args.by}: {args.reason})")
+def _show_record(records, item):
+    print(f"  command: {item.command}")
+    record = records.finished(item.command)
+    if record is None:
+        print("  no finished record on this code")
+    else:
+        _show_run("run", record)
+    base = records.finished(item.command, close_proof.BASE)
+    if base:
+        _show_run("base run", base)
+
+    verdict = records.verdict(item)
+    if verdict is None:
+        print("  no verdict")
+        return
+    print(f"  verdict: {verdict['verdict']}, cited line: {verdict['line']}")
+    cited = records.finished(verdict["run_of"]) if verdict["run_of"] else None
+    if cited:
+        _show_run(f"cited run of `{verdict['run_of']}`", cited)
+    if verdict["base_line"]:
+        print(f"  cited base line: {verdict['base_line']}")
+    if verdict["accepted_by"]:
+        when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(verdict["at"]))
+        print(f"  accepted by: {verdict['accepted_by']}, recorded {when}")
+    refusal = close_proof.verdict_problem(records, item, verdict)
+    if refusal:
+        print(f"  does not count: {refusal}")
+    if verdict["reason"]:
+        exception = verdict["verdict"] == close_proof.FAIL and not refusal
+        print(f"  {'EXCEPTION' if exception else 'reason'}: {verdict['reason']}")
+
+
+def _show_nonzero_passes(records, items):
+    """List, by run, each `pass` that counts on a nonzero exit. Such a pass can be real, so none is judged here."""
+    runs = {}
+    for item in items:
+        if item.left_out or not item.command:
+            continue
+        verdict = records.verdict(item)
+        if verdict is None or verdict["verdict"] != close_proof.PASS:
+            continue
+        if close_proof.verdict_problem(records, item, verdict):
+            continue
+        command = close_proof.cited_command(item, verdict["run_of"])
+        record = records.finished(command)
+        if record.ended["exit"] != 0:
+            _, passes = runs.setdefault(record.run_id, (record, []))
+            passes.append((item, verdict))
+
+    for record, passes in runs.values():
+        command = record.started["command"]
+        print(f"PASS ON A NONZERO EXIT: {record.outcome}: `{command}`, run {record.run_id}")
+        for item, verdict in passes:
+            cited = f"cited line: {verdict['line']}, reason: {verdict['reason']}"
+            print(f"  item {item.number}: {item.text}, {cited}")
+
+
+def _show_run(label, record):
+    print(f"  {label}: {_record_text(record)}")
+    if record.ended["note"]:
+        print(f"  {label} note: {record.ended['note']}")
+
+
+def take_verdict(repo, plan, args):
+    """Store the verdict. A `pass` that does not count is refused; a `fail` is stored either way, so that no earlier
+    pass outlives it."""
+    items = close_proof.plan_items(repo, plan)
+    item = asked_item(items, args.item)
+    run_of = args.run_of
+    if run_of.isdigit():
+        run_of = asked_item(items, int(run_of)).command
+    if run_of == item.command:
+        run_of = ""
+    passes = args.verdict == close_proof.PASS
+    if passes and (args.base_line or args.accepted_by):
+        raise CloseStopError("--base-line and --accepted-by go with --fail")
+    if run_of and not passes:
+        raise CloseStopError("--run-of goes with --pass")
+
+    records = close_proof.Records(repo, plan, args.base)
+    command = close_proof.cited_command(item, run_of)
+    record = records.finished(command)
+    base = records.finished(item.command, close_proof.BASE) if args.base_line else None
+    row = {"item": item.text, "run_id": record.run_id if record else "", "run_of": run_of}
+    row |= {"verdict": args.verdict, "line": args.line, "reason": args.reason.strip()}
+    row |= {"accepted_by": args.accepted_by.strip(), "base_line": args.base_line}
+    row |= {"base_run_id": base.run_id if base else ""}
+    refusal = close_proof.verdict_problem(records, item, row)
+    if refusal and passes:
+        raise CloseStopError(f"item {item.number}: {refusal}")
+
+    close_proof.append_record(repo, close_proof.VERDICT, **row)
+    print(f"verdict recorded: item {item.number} {args.verdict}")
+    if refusal:
+        print(f"close run: item {item.number} stays open: {refusal}")
+        return EXIT_FAILED
     return EXIT_GREEN
 
 
 def command_arguments(argv):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     verbs = parser.add_subparsers(dest="verb", required=True)
-    for verb in ("run", "problem", "answer"):
-        sub = verbs.add_parser(verb)
-        sub.add_argument("repo")
-        named = sub.add_mutually_exclusive_group(required=True)
-        named.add_argument("--plan")
-        named.add_argument("--no-plan", action="store_true")
-        if verb == "run":
-            sub.add_argument("--base", required=True)
-            sub.add_argument("--timeout", type=int, default=DEFAULT_COMMAND_TIMEOUT)
-            sub.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
-        elif verb == "answer":
-            sub.add_argument("--command", required=True)
-            sub.add_argument("--reason", required=True)
-            sub.add_argument("--by", required=True)
+    run = verbs.add_parser("run")
+    run.add_argument("repo")
+    run.add_argument("--plan")
+    run.add_argument("--base", required=True)
+    run.add_argument("--item", type=int, action="append", default=[])
+    run.add_argument("--command", action="append", default=[])
+    run.add_argument("--again", action="store_true", help="run a command that already has a record")
+    run.add_argument("--on-base", action="store_true", help="run on a copy of the base commit")
+    run.add_argument("--timeout", type=int, default=DEFAULT_COMMAND_TIMEOUT)
+    run.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
+    shown = verbs.add_parser("show")
+    shown.add_argument("repo")
+    shown.add_argument("--plan", required=True)
+    verdict = verbs.add_parser("verdict")
+    verdict.add_argument("repo")
+    verdict.add_argument("--plan", required=True)
+    for read in (shown, verdict):
+        read.add_argument("--base", help="the close's base, for a verdict that cites a base run")
+    verdict.add_argument("--item", type=int, required=True)
+    result = verdict.add_mutually_exclusive_group(required=True)
+    result.add_argument("--pass", dest="verdict", action="store_const", const=close_proof.PASS)
+    result.add_argument("--fail", dest="verdict", action="store_const", const=close_proof.FAIL)
+    verdict.add_argument("--line", required=True)
+    verdict.add_argument("--reason", default="")
+    verdict.add_argument("--run-of", default="", help="an item number or the exact text of a command that ran")
+    way_out = verdict.add_mutually_exclusive_group()
+    way_out.add_argument("--base-line", default="")
+    way_out.add_argument("--accepted-by", default="", help="who accepted the failure, only after the user said so")
     return parser.parse_args(argv)
 
 
@@ -614,14 +532,12 @@ def run_verb(args, argv):
         plan = repo / args.plan
         if not plan.is_file():
             raise CloseStopError(f"no plan file at {plan}")
-    if args.verb == "problem":
-        return report_problem(repo, plan)
-    if args.verb == "answer":
-        return record_answer(repo, plan, args)
+    if args.verb == "show":
+        return show(repo, plan, args.base)
+    if args.verb == "verdict":
+        return take_verdict(repo, plan, args)
 
-    base = script_utils.git_output(repo, "rev-parse", "--verify", "--end-of-options", f"{args.base}^{{commit}}")
-    if not base:
-        raise CloseStopError(f"--base names no commit: {args.base}")
+    base = close_proof.named_base_commit(repo, args.base, required=True)
     if args.worker:
         return run_worker(args, repo, plan, base)
     return start_or_join(repo, argv)
@@ -633,6 +549,7 @@ def main(argv):
         return run_verb(args, [word for word in argv if word != "--worker"])
     except (
         CloseStopError,
+        close_proof.RecordError,
         OSError,
         ValueError,
         plan_format.PlanFormatError,

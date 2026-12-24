@@ -35,9 +35,10 @@ WAIT_TOOLS = ("Monitor", "CronCreate")
 
 def queued_command(record, command_mode):
     """The attachment of a mid-turn queued_command record with that commandMode, else None."""
-    attachment = record.get("attachment") if record.get("type") == "attachment" else None
-    wanted = isinstance(attachment, dict) and attachment.get("type") == "queued_command"
-    return attachment if wanted and attachment.get("commandMode") == command_mode else None
+    attachment = loop_transcript.queued_command_attachment(record)
+    if attachment is None or attachment.get("commandMode") != command_mode:
+        return None
+    return attachment
 
 
 def origin_kind(holder):

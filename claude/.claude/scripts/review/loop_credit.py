@@ -108,9 +108,9 @@ def reason_refusal(repo, reason, criteria_run=False, base_ref=None, review=None)
     return None
 
 
-def close_run_problem(repo, plan, no_plan):
-    """ "" when the branch's plan owes no test command without a result on this tree, else why. With no `plan` named,
-    the plan close_state.py resolves for the branch; `no_plan` is refused when it resolves one."""
+def close_run_problem(repo, base_ref, plan, no_plan):
+    """ "" when every plan item the close asks for has a finished run and a verdict that counts, else why. With no
+    `plan` named, the plan close_state.py resolves for the branch; `no_plan` is refused when it resolves one."""
     root = script_utils.repo_root(repo)
     if root is None:
         return ""
@@ -118,14 +118,14 @@ def close_run_problem(repo, plan, no_plan):
     if plan:
         if not (root / plan).is_file():
             return f"no plan file at {root / plan}"
-        return close_proof.problem(root, root / plan)
+        return close_proof.problem(root, root / plan, base_ref)
     try:
         found = resolved_plan(root, no_plan)
     except (close_state.CloseError, OSError, ValueError) as error:
         return f"the branch's plan cannot be resolved: {error}; pass --plan <path> or --no-plan"
     if found and no_plan:
         return f"--no-plan, but the branch has the plan {found}; pass --plan <path>"
-    return close_proof.problem(root, found)
+    return close_proof.problem(root, found, base_ref)
 
 
 def resolved_plan(root, no_plan):
@@ -155,7 +155,7 @@ def write_verified_credit(repo, base_ref, by, criteria_run, review, plan=None, n
         if refusal:
             return refusal
     if review and review["scope"] == review_row_vocab.SCOPE_BRANCH_EXIT:
-        refusal = close_run_problem(repo, plan, no_plan)
+        refusal = verifier_rows.waiting_problem(repo) or close_run_problem(repo, base_ref, plan, no_plan)
         if refusal:
             return refusal
     written = review_credit.write_credit(repo, base_ref=base_ref, by=by, target=None, review=review)

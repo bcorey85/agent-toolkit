@@ -26,7 +26,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
    Write all supplied inputs at the top of a fresh `<state>` for resume. Run the review loop in `~/.claude/skills/_shared/review-loop.md` with those inputs and `<state>`. Make no edit in the repo until it ends.
 
 2. **Write the stop** from the loop's result block when it ends:
-   - `action: done`: `reason`, `round`, each `fixed`, `skipped`, `advisory` and `rejected` finding in one line, each `open` finding, any `blocker` and `failed_check`, `credit`, and when `close_check=true`, the `reviewed_tree`, exact `credit_command` and `criteria` (result, gaps, deferred, checklist), when present.
+   - `action: done`: `reason`, `round`, each `fixed`, `skipped`, `advisory` and `rejected` finding in one line, each `open` finding, any `blocker` and `failed_check`, `credit`, and when `close_check=true`, the `waiting_for_ci`, `reviewed_tree`, exact `credit_command` and every part of the result block's `criteria` field, when present.
    - Either action: `coverage` verbatim when present, on its own line outside credit; each `strays` line that is not `none`; and the combined `HELPER TRIAL:` line if present.
    - `action: ask`: each ask (id, file:line, title, detail), blocker and failing check. Never rule a user-handed ask yourself. End with `To go on: /close-branch resume <your ruling>` when `close_check=true`, else `To go on: /review resume --repo <repo> <your ruling>`.
 

@@ -30,13 +30,11 @@ from typing import NamedTuple
 
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "code")]
-import close_proof
 import gate_env
 import memory_cap_scope
 import plan_format
 import plan_verification
 import script_utils
-import worktree_snapshot
 from criteria_verdict import item_verdict
 
 # Leave headroom to report results before the harness's 600-second Bash limit.
@@ -239,27 +237,7 @@ def report_result(label, line, command, code_lines, code, output):
     return verdict != "RED" or bool(flags)
 
 
-def report_close_verdict(label, command, plan_path, repo_dir):
-    """Print the close run's verdict on a test command in place of running it. Return whether it needs an answer."""
-    try:
-        tree = close_proof.work_tree_id(repo_dir)
-        status = close_proof.command_status(repo_dir, plan_path.resolve(), command, tree)
-    except (OSError, ValueError, worktree_snapshot.WorkTreeTreeError) as error:
-        status = close_proof.Status(close_proof.MISSING, str(error))
-    verdict = status.verdict.upper().replace(" ", "_")
-    if status.verdict == close_proof.MISSING and not status.reason:
-        print(f"CHECK {label} CLOSE_RUN_NO_RESULT {command} (the close run comes after this check)")
-        return False
-    satisfied = status.verdict in close_proof.SATISFIED
-    note = f" ({status.reason})" if satisfied and status.reason else ""
-    print(f"CHECK {label} CLOSE_RUN_{verdict} {command}{note}")
-    if satisfied:
-        return False
-    print(f"  FLAG the close run does not show this command green: {status.reason or status.verdict}")
-    return True
-
-
-def dry_run(plan_path, repo_dir, skipped, timeout, *, scoped_only=False):
+def dry_run(plan_path, repo_dir, skipped, timeout):
     """Run the plan's criteria and print the report. Returns the exit code."""
     lines = plan_path.read_text().splitlines()
     needs_answer = False
@@ -273,10 +251,6 @@ def dry_run(plan_path, repo_dir, skipped, timeout, *, scoped_only=False):
     deadline = time.monotonic() + timeout
     for label, line, command, code_lines, closing_skill, number in items:
         item_text = plan_format.automated_item_text(line)
-        owed = scoped_only and command is not None and close_proof.is_owed(command, repo_dir)
-        if owed and number not in skipped:
-            needs_answer = report_close_verdict(label, command, plan_path, repo_dir) or needs_answer
-            continue
         if closing_skill:
             print(f"CHECK {label} CLOSING {closing_skill} {command or item_text[:120]}")
             continue
@@ -307,12 +281,9 @@ def main(argv):
     parser.add_argument("plan", type=pathlib.Path)
     parser.add_argument("--repo", type=pathlib.Path, default=pathlib.Path.cwd())
     parser.add_argument("--skip", type=int, action="append", default=[])
-    parser.add_argument(
-        "--scoped-only", action="store_true", help="give each test command the close run's verdict, without running it"
-    )
     parser.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT_SECONDS, help="total check budget in seconds")
     args = parser.parse_args(argv)
-    return dry_run(args.plan, args.repo, set(args.skip), args.timeout, scoped_only=args.scoped_only)
+    return dry_run(args.plan, args.repo, set(args.skip), args.timeout)
 
 
 if __name__ == "__main__":

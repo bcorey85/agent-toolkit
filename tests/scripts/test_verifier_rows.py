@@ -166,7 +166,7 @@ class CheckedRowsTest(RowsBase):
         with self.assertRaises(verifier_rows.CriteriaError) as caught:
             self.checked(rows)
 
-        self.assertIn("Agent-run item", str(caught.exception))
+        self.assertIn("**Agent-run**: time the import", str(caught.exception))
 
     def test_a_done_agent_run_row_with_output_and_a_missing_one_without_are_kept(self):
         rows = self.covering(
@@ -178,12 +178,11 @@ class CheckedRowsTest(RowsBase):
 
         self.assertEqual(2, sum(1 for row in kept if "Agent-run" in row["item"]))
 
-    def test_not_applicable_with_no_rows_is_no_rows_and_no_deferred(self):
+    def test_not_applicable_is_refused_when_criteria_are_known(self):
         self.task_dir()
 
-        result = verifier_rows.checked_rows({"rows": [], "not_applicable": True}, self.inputs(), None)
-
-        self.assertEqual(([], []), result)
+        with self.assertRaises(verifier_rows.CriteriaError):
+            verifier_rows.checked_rows({"rows": [], "not_applicable": True}, self.inputs(), None)
 
     def test_not_applicable_with_rows_stops(self):
         self.task_dir()
@@ -249,12 +248,11 @@ class CheckedRowsTest(RowsBase):
         self.assertEqual(verifier_rows.NOT_VERDICTED, by_item["Ticket #3"]["evidence"])
         self.assertEqual("missing", by_item["Ticket #3"]["verdict"])
 
-    def test_a_text_reply_that_says_no_criteria_in_scope_is_not_applicable(self):
+    def test_a_text_reply_that_says_no_criteria_in_scope_is_refused_when_criteria_are_known(self):
         self.task_dir()
 
-        result = verifier_rows.checked_rows({"text": "**Job 1**: N/A — no criteria in scope\n"}, self.inputs(), None)
-
-        self.assertEqual(([], []), result)
+        with self.assertRaises(verifier_rows.CriteriaError):
+            verifier_rows.checked_rows({"text": "**Job 1**: N/A — no criteria in scope\n"}, self.inputs(), None)
 
 
 class ClosePassRowTest(RowsBase):
@@ -647,7 +645,8 @@ class RecordVerbTest(RowsBase):
         code, printed = self.record(criteria=ticket, text=json.dumps(reply))
 
         self.assertEqual(code, 0)
-        self.assertEqual(json.loads(printed), {"criteria": "PASS", "gaps": 0, "deferred": 0, "unchecked": []})
+        counts = {"criteria": "PASS", "gaps": 0, "deferred": 0, "unchecked": [], "waiting": []}
+        self.assertEqual(json.loads(printed), counts)
 
     def test_record_turns_a_markdown_report_into_rows_and_a_state_result(self):
         self.task_dir()
@@ -655,7 +654,8 @@ class RecordVerbTest(RowsBase):
         code, printed = self.record()
 
         self.assertEqual(0, code)
-        self.assertEqual({"criteria": "NEEDS CHANGES", "gaps": 1, "deferred": 0, "unchecked": []}, json.loads(printed))
+        counts = {"criteria": "NEEDS CHANGES", "gaps": 1, "deferred": 0, "unchecked": [], "waiting": []}
+        self.assertEqual(counts, json.loads(printed))
         logged = row_files.local_rows(self.row_env)
         self.assertEqual(["review_run", "review_finding"], [row["_type"] for row in logged])
         self.assertEqual({"plan-verifier"}, {row["gate"] for row in logged})
@@ -679,7 +679,8 @@ class RecordVerbTest(RowsBase):
             code, printed = self.record(criteria="bcorey85/agent-evals#866", text=json.dumps(reply))
 
         self.assertEqual(0, code)
-        self.assertEqual({"criteria": "PASS", "gaps": 0, "deferred": 0, "unchecked": []}, json.loads(printed))
+        counts = {"criteria": "PASS", "gaps": 0, "deferred": 0, "unchecked": [], "waiting": []}
+        self.assertEqual(counts, json.loads(printed))
         self.assertFalse((self.repo / "docs/plans").exists())
         self.assertIsNone(verifier_rows.credit_problem(str(self.repo)))
 

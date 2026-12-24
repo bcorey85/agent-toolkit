@@ -93,6 +93,7 @@ Read the loop's result and act. Outside a `code-fork`, when the Skill result is 
 - `action: ask`: stop before Step 5, put the asks, blockers and failed checks to the user, and outside a `code-fork` end with `To go on: /close-branch resume <your ruling>`. On resume, outside a `code-fork` invoke the Skill tool with skill `review-run` and args `resume repo=<repo> state=<run folder>/close-review-loop.md <rulings>`; inside a `code-fork` go inline to `~/.claude/skills/_shared/review-loop.md` Step 6 with the rulings. Leave the saved state untouched until Step 6 checks the tree. With a plan, record the rulings in `03-decisions.md` or `## Plan Deviations` after resuming that tree.
 - A blocker, a failing check, an open finding or a criteria gap: put it under Open items and stop before cleanup.
 - Keep `reviewed_tree`, `credit` and the exact `credit_command` from **The result** for Step 7. For a user close, a credit refusal is not an open item or a reason to stop.
+- `waiting_for_ci` other than `none`: list each line under Open items as waiting for CI, and go on to Step 7.
 - `strays` other than `none`: list each line in the recap.
 - `criteria` of `NA`: not a pass; surface it to the user.
 - `criteria` deferred rows: list each row in the recap.
@@ -141,7 +142,7 @@ Write the recap below to `<run folder>/close-recap.md` with the Write tool, then
 <Report material changes to test expectations and why, separately from review or verification gaps. Omit if none.>
 
 ### Change map                    (from git diff --stat)
-### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; each should-fix ruled to stay in, with its reason; the loop's rounds, check, close run with each answered command and each excused failure by test name, from `close_commands.py problem`, and criteria result; credit recorded/not recorded; deferred close-pass rows)
+### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; each should-fix ruled to stay in, with its reason; the loop's rounds, check, each close-run exception with its written reason, from `close_commands.py show <repo> --plan <plan> --base <base>`, never as a pass; under its own `Passed on a nonzero exit` line each such item it lists, by run, with the exit code, the cited line and the reason, or `none`; and the criteria result, with each `no-test` AC and its reason, or `no-test: none`; credit recorded/not recorded; deferred close-pass rows)
 ### Helper search                 (the loop’s combined HELPER TRIAL: line, if any; not findings)
 ### Criteria changes              (each sign-off line rg printed: the AC, what changed, who signed, when)
 ### Not checked here              (each `unchecked` item and who checks it: CI or a person; or "none")
@@ -150,7 +151,7 @@ Write the recap below to `<run folder>/close-recap.md` with the Write tool, then
 ### Deferred findings             (deferred_findings.py's line as printed, or each row triaged fixed / stale / carried)
 ### Companion branches            (<repo>@<branch> — <PR url, or "no PR", or "not pushed">; or "none")
 ### Smoke-test checklist          (concrete verification steps from the loop's criteria checklist and every human-only item — no empty section or <model> placeholders)
-### Open items                    (asks and blockers only)
+### Open items                    (asks, blockers and waiting-for-CI lines only)
 ### Still unstaged                (from stage.mjs, blast-radius order)
 
 Next: <the local completion action from Step 7>
@@ -165,9 +166,11 @@ For an interactive `/code` Close pass, return here with the recap and Step 7 inp
 - **User close:** Obtain the existing approval after the recap, before any local commit or deletion. Read CI status for the reviewed commit with `gh run list --branch <branch> --json headSha,status,conclusion`. Report it as information, without asking the user to wait, push, or open a PR. If CI is green and the current tree still matches `reviewed_tree`, rerun `credit_command` when credit is not recorded. Do not delay local completion for credit.
 - **Autonomous lane:** Before publishing, confirm the commit's `git rev-parse <commit>^{tree}` equals `reviewed_tree`. Publish that commit if CI needs it under existing authority; do not integrate remote changes. If the verifier recorded its reply before the work was committed, re-record the saved reply using the `verifier_rows.py record` command while its criteria sources still exist. Wait for green CI covering that commit, then retry `credit_command` if it has no credit. Stop without cleanup if CI or credit fails. Before writing closing evidence and ticking, rerun the review loop's snapshot command and stop unless it still matches `reviewed_tree`.
 
+When the loop hands back a `waiting_for_ci` line, settle it by § Proof from CI in `~/.claude/skills/_shared/review-loop.md` before `credit_command` or `prepare-cleanup`: both refuse while a row or item waits. An autonomous lane publishes the reviewed commit first, under its existing authority. In a user close with no push authority, first settle each line whose job has already run on the reviewed code. If a needed job has not run yet, say that the close is waiting for CI and what it waits for, and stop. Never call it passed.
+
 For an autonomous tick, first read and keep the ADR decision with `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <plan>`. Stop on refusal. Write only evidence and tick marks in the selected plan before deletion. In a `/code` Close pass, return the recap, Step 7 inputs, pre-tick ADR decision and recorded credit to the caller for its existing evidence and tick step. The caller continues below only after the tick succeeds.
 
-From the same branch checkout, before drafting or deleting, run `python3 ~/.claude/scripts/lib/close_state.py prepare-cleanup . --reviewed-tree <reviewed_tree>` with `--plan <absolute plan file>` and `--task-dir <absolute task folder>` when resolved in Step 1. If Step 1 used `--no-task` and no task was added, pass it again. After an autonomous tick, add `--after-tick --reviewed-adr <pre-tick yes|no>`. The guard permits differences only in the selected plan file and refuses a changed ADR decision. It also refuses while a plan test command lacks a close-run result on this tree; run the loop's Step 7 close run. Use only the returned `task_dir`; stop on refusal. Commit any reviewed changes and approved cleanup, without adding unrelated changes.
+From the same branch checkout, before drafting or deleting, run `python3 ~/.claude/scripts/lib/close_state.py prepare-cleanup . --reviewed-tree <reviewed_tree> --base <base>` with `--plan <absolute plan file>` and `--task-dir <absolute task folder>` when resolved in Step 1. If Step 1 used `--no-task` and no task was added, pass it again. After an autonomous tick, add `--after-tick --reviewed-adr <pre-tick yes|no>`. The guard permits differences only in the selected plan file and refuses a changed ADR decision. It also refuses while a plan item lacks a finished run, a verdict or a needed reason on this code, and names each one; go back to the loop's Step 8. A commit, a plan tick or a note keeps the records. Use only the returned `task_dir`; stop on refusal. Commit any reviewed changes and approved cleanup, without adding unrelated changes.
 
 If `prepare-cleanup` returns an `extra_files` name the recap did not list, stop: add it to the recap and print it again, and for a user close get the approval again. An autonomous lane does this too. Pass `--extra-file <name>` for each listed file to the command below.
 

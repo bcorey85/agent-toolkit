@@ -23,11 +23,12 @@ import script_utils
 from ask_outcome_words import REJECTED
 from review_row_vocab import LEVEL_KEY, RESULT_NEEDS_CHANGES, RESULT_PASS, RULE_ID_KEY
 from review_scope_names import SCOPE_BRANCH_EXIT
-from verifier_report import NO_REPORTED_EVIDENCE, has_signoff
+from verifier_report import WAITING, has_signoff
 
 STATE_DIR_ENV = "TOOLKIT_STATE_DIR"
 STATE_FOLDER = "verifier-rows"
 PENDING_RECORD = "pending_record"
+OWED = "owed"
 RESULT_NA = "NA"
 LEADING_MARKS = r"[\s*_`]*"
 OPEN_FINDINGS = "open_findings"
@@ -80,9 +81,11 @@ def is_gap(row):
 
 
 def verdict_result(rows, not_applicable):
+    """A waiting row is no gap and no pass: its proof has not run yet."""
     if not_applicable:
         return RESULT_NA
-    return RESULT_NEEDS_CHANGES if any(is_gap(row) for row in rows) else RESULT_PASS
+    open_rows = any(is_gap(row) or row["verdict"] == WAITING for row in rows)
+    return RESULT_NEEDS_CHANGES if open_rows else RESULT_PASS
 
 
 def state_path(repo_name, branch):
@@ -90,12 +93,39 @@ def state_path(repo_name, branch):
     return script_utils.state_file_path(folder, f"{repo_name}-{branch}", ".json")
 
 
+def checkout_state_path(repo, branch):
+    repo_name = script_utils.repo_name(pathlib.Path(repo))
+    return state_path(repo_name, branch)
+
+
+def owed_items(repo, branch):
+    """The items once reported `waiting` that no report has proven or overridden since."""
+    if branch is None:
+        return []
+    path = checkout_state_path(repo, branch)
+    return script_utils.read_json_object(path, strict=True).get(OWED, [])
+
+
+def waiting_problem(repo):
+    """ "" unless the branch still owes a waiting item its proof, else one line that names each."""
+    branch = branch_for_rows(repo)
+    try:
+        owed = owed_items(repo, branch.name)
+    except (OSError, ValueError) as error:
+        return f"cannot read the stored criteria verdict: {error}"
+
+    if not owed:
+        return ""
+    names = "; ".join(log_text(item) for item in owed)
+    return f"criteria still waiting for their proof: {names}; prove them and rerun plan-verifier"
+
+
 def credit_problem(repo):
     """Only a completed verifier record for this branch and tree covers a criteria run."""
     branch = branch_for_rows(repo)
     if not branch.name:
         return f"cannot verify criteria: {branch.problem}"
-    path = state_path(script_utils.repo_name(pathlib.Path(repo)), branch.name)
+    path = checkout_state_path(repo, branch.name)
     state = script_utils.read_json_object(path)
     if PENDING_RECORD in state or not state.get("result"):
         return "no completed criteria verdict; rerun plan-verifier"
@@ -236,9 +266,8 @@ def finding_write(prefix, finding, action, *, with_text=False):
 
 
 def settlement_args(row):
-    """Map evidenced done to fixed and signed override to a rejected ask; otherwise leave the finding open."""
-    has_reported_evidence = not row.get(NO_REPORTED_EVIDENCE) and str(row["evidence"]).strip()
-    if row["verdict"] == "done" and has_reported_evidence:
+    """Map done to fixed and signed override to a rejected ask; otherwise leave the finding open."""
+    if row["verdict"] == "done":
         return ["actioned=fixed"]
     if row["verdict"] == "overridden" and not is_gap(row):
         return ["actioned=ask", f"ask_outcome={REJECTED}"]
@@ -325,7 +354,7 @@ def task_key(repo, inputs):
     return [task_rel or task_path, inputs.owner["source"]]
 
 
-def log_rows(repo, branch, base, inputs, rows, result, *, report_id=None, deferred=()):
+def log_rows(repo, branch, base, inputs, rows, result, *, report_id=None, deferred=(), owed=()):
     """Preflight the run, gaps, and outcomes before appending rows. Only successful writes publish credit state."""
     repo_name = script_utils.repo_name(pathlib.Path(repo))
     head = script_utils.git_output(repo, "rev-parse", "HEAD") or ""
@@ -342,8 +371,12 @@ def log_rows(repo, branch, base, inputs, rows, result, *, report_id=None, deferr
     identity = [report_id, repo_name, branch, head, base, result, keyed_rows, counts]
     try:
         state, resuming = begin_record(path, identity)
+        # Every checkpoint of this recording keeps what was owed and what it adds, so a stop loses neither.
+        owed_before = state.get(OWED, [])
+        state[OWED] = list(dict.fromkeys([*owed_before, *owed]))
         write_verdict(repo, path, state, [repo_name, branch], verdict, resuming=resuming)
         gaps = [row for row in rows if is_gap(row)]
+        state[OWED] = list(owed)
         state["tree"] = tree[1] if tree else None
         save_rows_state(path, state, head, rows, result, gaps)
     except (OSError, ValueError) as error:

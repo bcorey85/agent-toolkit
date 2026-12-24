@@ -6,8 +6,9 @@
 
 Runs the repo's resolved check (CLAUDE.local.md entry, CLAUDE.md `Quality check:` line, or check_discovery.py;
 skipped under `Full suite: CI` or the suites-on-GitHub setting), inside the shared systemd memory-capped slice when
-available. Prints `full check: <result>` (`passed`, `passed (check only; CI runs the full suite)`, `unverified`,
-`failed`, `setup fault`, or `not run (...)`), `summary:`, `tree:`, and `command:`, and writes the full-check receipt
+available. Prints `full check: <result>` (`passed`, `passed (check only; CI runs the full suite)`,
+`passed (lint only; no test result)`, `unverified`, `failed`, `setup fault`, or `not run (...)`), `summary:`, `tree:`,
+and `command:`, and writes the full-check receipt
 (lib/full_check_receipt.py). A failed whole check is compared with `--base` and prints `pre-existing failure:` when
 every failed part fails the same way there; it still fails. With `--targeted`, runs only changed-path commands and
 writes targeted evidence instead.
@@ -41,6 +42,7 @@ import full_check_receipt
 import full_check_targeted
 import gate_env
 import github_run
+import lint_commands
 import memory_cap_scope
 import process_group
 import reviewed_tree
@@ -61,6 +63,7 @@ from full_check_base import (
     ENVIRONMENT_GAP_PREFIX,
     FAILED_EXIT_ZERO,
     FAILED_LINT_SETTING_SKIPPED,
+    LINT_ONLY_PASSED,
     LINT_RULE_LINE,
     NOT_RUN_CALLER_SKIPPED,
     NOT_RUN_CI,
@@ -298,6 +301,7 @@ def run(
                 skipped_by,
                 ci_gate=gate is not None,
                 base_failure=details.get("base_failure"),
+                env=details.get("env_hashes"),
             )
         return result, tail, details
 
@@ -318,6 +322,7 @@ def run(
 
     env = env if targeted else gate_env.repo_check_env(repo, env=env)
     if recorded is None:
+        details["env_hashes"] = gate_env.comparable_env_hashes(check_command, env) if run_id else None
         before = take(repo)
         exit_code = run_check_command_retrying_collision(repo, check_command, log, timeout, env, on_start)
         record_changes(details, before, log)
@@ -338,13 +343,8 @@ def run(
         # run ran no test: the output says so and shows no passed test. A step or package that ran none beside tests
         # that passed keeps the receipt. No summary at all leaves the verdict to the exit code.
         ran_no_test = not check_only and verdict == check_output.NO_TESTS_RAN and passed_test_count(output) == 0
-        allows_check_only = check_only or (
-            (not check_scope.runs_tests(check_command) if targeted else in_ci)
-            and check_scope.is_readable(check_command)
-        )
-        result, result_tail = clean_exit_result(
-            verdict, output, tail, bool(all_summaries), allows_check_only, ran_no_test
-        )
+        fallback = no_summary_result(check_command, targeted, in_ci, check_only)
+        result, result_tail = clean_exit_result(verdict, output, tail, bool(all_summaries), fallback, ran_no_test)
         satisfied = result != FAILED_EXIT_ZERO and not ran_no_test
         return finish(result, result_tail, 0, satisfied=satisfied)
 
@@ -490,16 +490,28 @@ def setting_skip_lint_output(repo, base, skipped_by):
     return changed_files_lint_output(repo, base)
 
 
-def clean_exit_result(verdict, output, tail, has_summaries, in_ci, ran_no_test):
+def no_summary_result(check_command, targeted, in_ci, check_only):
+    """The result of a clean exit that shows no runner summary."""
+    allows_check_only = check_only or (
+        (not check_scope.runs_tests(check_command) if targeted else in_ci) and check_scope.is_readable(check_command)
+    )
+    if allows_check_only:
+        return CHECK_ONLY_PASSED
+    if not targeted and not in_ci and lint_commands.runs_only_lint(check_command):
+        return LINT_ONLY_PASSED
+    return UNVERIFIED
+
+
+def clean_exit_result(verdict, output, tail, has_summaries, fallback, ran_no_test):
     """(result, the lines that show it) for a check whose command exited 0, from check_output.check_verdict. A run
-    that ran no test is UNVERIFIED, in a CI repo too."""
+    that ran no test is UNVERIFIED, whatever `fallback` says."""
     if verdict == check_output.FAILED_EXIT_ZERO:
         return FAILED_EXIT_ZERO, tail_with_failing_tests(output, tail)
     if ran_no_test:
         return UNVERIFIED, tail
     if verdict == check_output.PASSED and has_summaries:
         return PASSED, tail
-    return (CHECK_ONLY_PASSED if in_ci else UNVERIFIED), tail
+    return fallback, tail
 
 
 def discovered_check_narrowed_away(repo, base):

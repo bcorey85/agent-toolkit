@@ -12,6 +12,7 @@ from unittest import mock
 
 import receipt_repo
 import toolkit_paths
+from full_check_test_support import SCRIPT
 
 sys.path.insert(0, str(toolkit_paths.REVIEW_DIR))
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
@@ -21,7 +22,6 @@ import full_check_receipt
 import reviewed_tree
 import script_utils
 
-SCRIPT = pathlib.Path(os.environ.get("FULL_CHECK_SCRIPT") or toolkit_paths.REVIEW_DIR / "full_check.py")
 PASSING_SUITE = "echo '3 passed in 0.1s'"
 
 

@@ -5,8 +5,9 @@ Library: resolve_inputs, record_verdict.
 CLI: verifier_rows.py record --repo <repo> --base <commit> --criteria <ticket|dir|plan> --report <file> [--branch <b>]
   Records the verifier's JSON reply or a legacy Markdown report and stores the verdict in the branch's state.
   `--branch` defaults to the branch of the checkout. Prints
-  {"criteria": <result>, "gaps": n, "deferred": m, "unchecked": [{"item", "evidence"}]}, where `unchecked` lists the
-  kept `needs-manual` rows.
+  {"criteria": <result>, "gaps": n, "deferred": m, "unchecked": [{"item", "evidence"}],
+  "waiting": [{"item", "evidence"}]}, where `unchecked` lists the kept `needs-manual` rows and `waiting` the rows whose
+  proof has not run yet.
   Exit 0 done, 2 bad input, 4 write failure or branch unresolved (rows marked failed=["branch"]).
 """
 
@@ -51,11 +52,13 @@ from verifier_rows_store import (
     is_gap,
     log_rows,
     log_text,
+    owed_items,
     row_labels,
     save_rows_state,
     state_path,
     state_rows,
     verdict_result,
+    waiting_problem,
     write_all,
 )
 
@@ -83,6 +86,7 @@ __all__ = [
     "state_path",
     "state_rows",
     "verdict_result",
+    "waiting_problem",
     "write_all",
 ]
 
@@ -106,6 +110,10 @@ class CriteriaInputs(typing.NamedTuple):
     owner: dict
     ids: list
     ac_texts: dict[str, list[str]]
+
+    @property
+    def known_labels(self):
+        return dict.fromkeys([*self.ids, *self.labels])
 
 
 run = functools.partial(script_utils.run_or_raise, error_type=CriteriaError)
@@ -300,14 +308,6 @@ def read_criteria(top, mode, ticket_path, plan_path):
 # ---------- the verifier's rows ----------
 
 
-def is_done_without_output(row):
-    """True for a `done` row of an Agent-run item whose `evidence` is empty: such a row is never accepted."""
-    if row["verdict"] != "done":
-        return False
-    is_agent_run = plan_format.deferred_verification_tag(f"- [ ] {row['item']}") == plan_format.AGENT_RUN_TAG
-    return is_agent_run and not str(row.get("evidence") or "").strip()
-
-
 def line_number_and_text(value):
     """(the line number, "") for an integer or a range like 12-20, which keeps its first number; (0, the text) for a
     `line` that starts with no number, such as a test name."""
@@ -359,7 +359,6 @@ def reply_rows(reply, declared_ids):
             if not isinstance(row.get("signoff", ""), str):
                 raise CriteriaError(f"row {index}: `signoff` must be text")
             row["item"] = str(row["item"])
-            row.pop(verifier_report.NO_REPORTED_EVIDENCE, None)
         collapsed = verifier_report.collapse_split_labels(rows, declared_ids)
         return collapsed, reply.get("not_applicable") is True
     if isinstance(reply.get("text"), str):
@@ -384,10 +383,10 @@ def normalized(rows, plan_rel):
             "file": str(row.get("file") or ""),
             "line": line,
         }
-        if is_done_without_output(row):
+        if row["verdict"] == "done" and not row["evidence"].strip():
             raise CriteriaError(
-                f"row {index}: the Agent-run item `{log_text(row['item'], 120)}` is marked done with "
-                "no command output in `evidence`; run it and paste its output, or use another verdict"
+                f"row {index}: `{log_text(row['item'], 120)}` is marked done with empty `evidence`; "
+                "give the output or the test that proves it, or use another verdict"
             )
         if row["verdict"] == "needs-manual" and not row["evidence"].strip():
             raise CriteriaError(
@@ -395,8 +394,6 @@ def normalized(rows, plan_rel):
                 "say who checks it and why the verifier could not"
             )
         if line_text:
-            if row["verdict"] == "done" and not row["evidence"].strip():
-                row[verifier_report.NO_REPORTED_EVIDENCE] = True
             row["evidence"] = f"{row['evidence']} (line given as `{line_text}`)".strip()
         if is_gap(row) and not row["file"]:
             row["file"] = plan_rel
@@ -429,8 +426,8 @@ def open_close_pass_rows(rows, plan_lines, plan_rel):
 
 
 def checked_rows(reply, inputs, plan_lines):
-    """(rows, deferred) from a plan-verifier reply. A headingless manual-only ticket still needs its declared IDs
-    covered when a reply says no criteria are in scope; other runs take that reply as ([], []).
+    """(rows, deferred) from a plan-verifier reply. A reply that says no criteria are in scope is ([], []) only when
+    no id or label is known: with ticket labels it is refused, and with ids alone each becomes `missing`.
 
     An id or ticket label with no row becomes a `missing` row. A `done` row for the plan's open close pass moves from
     `rows` to `deferred`. Raises CriteriaError for a malformed reply, rows beside `not_applicable`, or rows that
@@ -438,9 +435,10 @@ def checked_rows(reply, inputs, plan_lines):
     rows, not_applicable = reply_rows(reply, set(inputs.ids))
     if not_applicable and rows:
         raise CriteriaError("the plan-verifier sent `not_applicable` with rows: the gate had nothing to check")
-    # Only headingless manual-only tickets have file IDs and no ordinary labels.
-    if not_applicable and not (inputs.ticket and inputs.ids and not inputs.labels):
+    if not_applicable and not (inputs.ids or inputs.labels):
         return [], []
+    if not_applicable and inputs.labels:
+        raise CriteriaError("the plan-verifier said no criteria are in scope, but the ticket names some")
     if not rows and not not_applicable:
         raise CriteriaError("the plan-verifier sent no rows and did not say no criteria are in scope")
     rows = normalized(rows, inputs.plan_rel)
@@ -449,8 +447,7 @@ def checked_rows(reply, inputs, plan_lines):
         for row in rows:
             row["item"] = canonical_fallback_item(row["item"], fallback_ids)
     deferred = open_close_pass_rows(rows, plan_lines, inputs.plan_rel)
-    labels = dict.fromkeys([*inputs.ids, *inputs.labels])
-    for absent in labels_without_verdict_row(rows, labels):
+    for absent in labels_without_verdict_row(rows, inputs.known_labels):
         rows.append(
             {"item": absent, "verdict": "missing", "file": inputs.plan_rel, "line": 0, "evidence": NOT_VERDICTED}
         )
@@ -475,15 +472,48 @@ def read_source(path, what):
 # ---------- the logged rows ----------
 
 
+def keep_waiting(rows, deferred, owed, inputs):
+    """(rows, items still owed). An item once `waiting` is owed until a row gives it `done` or a signed `overridden`;
+    a report that leaves it out or says `needs-manual` leaves it `waiting`."""
+    labels = inputs.known_labels
+
+    def name_of(item):
+        matched = row_labels(item, labels)
+        return next(iter(matched), item)
+
+    reported_rows = [*rows, *deferred]
+    proven = {
+        name_of(row["item"]) for row in reported_rows if row["verdict"] in ("done", "overridden") and not is_gap(row)
+    }
+    still = {name_of(item): item for item in owed if name_of(item) not in proven}
+    still.update({name_of(row["item"]): row["item"] for row in rows if row["verdict"] == verifier_report.WAITING})
+
+    kept = []
+    for row in rows:
+        unsaid = row["verdict"] == "needs-manual" or row["evidence"] == NOT_VERDICTED
+        if unsaid and name_of(row["item"]) in still:
+            row = {**row, "verdict": verifier_report.WAITING}
+        kept.append(row)
+    reported = {name_of(row["item"]) for row in rows}
+    for name, item in still.items():
+        if name not in reported:
+            left_out = {"item": item, "verdict": verifier_report.WAITING, "file": inputs.plan_rel, "line": 0}
+            kept.append({**left_out, "evidence": NOT_VERDICTED})
+    return kept, list(still.values())
+
+
 def record_verdict(repo, branch, base, inputs, reply, *, report_id=None):
     """Check a plan-verifier reply, log its rows and store the verdict. `branch` is None when none resolves: the rows
     are then written with failed=["branch"]. Raises CriteriaError."""
     rows, deferred = checked_rows(reply, inputs, plan_lines_of(inputs))
+    try:
+        owed_before = owed_items(repo, branch)
+    except (OSError, ValueError) as error:
+        raise RowWriteError(f"cannot read the stored criteria verdict: {error}") from error
+    rows, owed = keep_waiting(rows, deferred, owed_before, inputs)
     not_applicable = not rows and not deferred
     result = verdict_result(rows, not_applicable)
-    log_rows(repo, branch, base, inputs, rows, result, report_id=report_id, deferred=deferred)
-    for row in [*rows, *deferred]:
-        row.pop(verifier_report.NO_REPORTED_EVIDENCE, None)
+    log_rows(repo, branch, base, inputs, rows, result, report_id=report_id, deferred=deferred, owed=owed)
     gaps = [row for row in rows if is_gap(row)]
     return VerdictRecord(rows, deferred, gaps, result, not_applicable)
 
@@ -506,6 +536,10 @@ def report_reply(path):
     return reply
 
 
+def rows_with_verdict(rows, verdict):
+    return [{"item": row["item"], "evidence": row["evidence"]} for row in rows if row["verdict"] == verdict]
+
+
 def record_report(args):
     """Record the verdict of the report `args` names; returns (the printed counts, the BranchChoice used)."""
     top = str(pathlib.Path(args.repo).resolve())
@@ -515,14 +549,12 @@ def record_report(args):
     record = record_verdict(
         top, choice.name, args.base, inputs, reply, report_id=str(pathlib.Path(args.report).resolve())
     )
-    unchecked = [
-        {"item": row["item"], "evidence": row["evidence"]} for row in record.rows if row["verdict"] == "needs-manual"
-    ]
     counts = {
         "criteria": record.result,
         "gaps": len(record.gaps),
         "deferred": len(record.deferred),
-        "unchecked": unchecked,
+        "unchecked": rows_with_verdict(record.rows, "needs-manual"),
+        "waiting": rows_with_verdict(record.rows, verifier_report.WAITING),
     }
     return counts, choice
 

@@ -6,11 +6,13 @@ from markdown_spans import unwrap_leading_span
 from plan_format import AC_REFERENCE
 from review_row_vocab import LEVEL_KEY, RULE_ID_KEY
 
-VERDICTS = ("done", "partial", "missing", "failed-check", "needs-manual", "overridden")
+WAITING = "waiting"
+VERDICTS = ("done", "partial", "missing", "failed-check", "needs-manual", "overridden", WAITING)
 VERDICT_SEVERITY = {
-    "missing": 6,
-    "failed-check": 5,
-    "partial": 4,
+    "missing": 7,
+    "failed-check": 6,
+    "partial": 5,
+    WAITING: 4,
     "needs-manual": 3,
     "overridden": 2,
     "done": 1,
@@ -22,7 +24,6 @@ TABLE_SEP = re.compile(r"^\|?(?:\s*:?-{2,}:?\s*\|)+\s*$")
 HEADING = re.compile(r"^\s*#{2,4}\s+(.+?)\s*$")
 SPLIT_LABEL = re.compile(r"^([\s*_`]*)(Ticket\s*#\d+|AC\d+)([a-z])(?=\b|[:.\s\)\]-])", re.I)
 AC_BULLET = re.compile(r"^\s*(?:[-*]\s+)?[*_`]*([^*_`:\s\-\u2014]+)[*_`]*\s*[:\-\u2014]\s*(.+)$")
-NO_REPORTED_EVIDENCE = "_no_reported_evidence"
 FAILED_AUTO = re.compile(r"^\s*[-*]\s+automated:\s*`([^`]+)`\s*(?:\u2192|->)\s*\u2717\s*(.*)$", re.I)
 NA_MARKER = re.compile(r"\bN/A\s*(?:\u2014|--|-)\s*no\s+criteria\s+in\s+scope\b", re.I)
 
@@ -110,6 +111,8 @@ def _parse_ac_section(lines, covered_ids, declared_ids):
         lower = body.lower()
         if "missing" in lower:
             verdict = "missing"
+        elif lower.startswith(WAITING):
+            verdict = WAITING
         elif lower.startswith("manual"):
             verdict = "needs-manual"
         elif lower.startswith("covered"):
@@ -151,7 +154,7 @@ def _merge_split_rows(group, base_label):
     line_num = (
         worst.get("line", 0) if worst.get("file") else next((r.get("line", 0) for r in group if r.get("file")), 0)
     )
-    evidences = [r["evidence"] for r in group if r.get("evidence")]
+    evidences = [r["evidence"] for r in group if r.get("evidence", "").strip()]
     merged = {
         "item": f"{base_label}: " + "; ".join(r["item"] for r in group),
         "verdict": worst["verdict"],
@@ -159,8 +162,6 @@ def _merge_split_rows(group, base_label):
         "line": line_num,
         "evidence": "; ".join(evidences),
     }
-    if merged["evidence"].strip() and not any(evidence.strip() for evidence in evidences):
-        merged[NO_REPORTED_EVIDENCE] = True
     for key in (LEVEL_KEY, RULE_ID_KEY):
         if worst.get(key):
             merged[key] = worst[key]

@@ -226,6 +226,7 @@ class RoundCapCreditTest(LoopCreditCase):
         cases = (
             ("not run (no check found; the coder's scoped tests stand)", False, False),
             ("not run (CI gate: https://example.test/runs/7)", True, True),
+            ("passed (lint only; no test result)", False, True),
         )
         for result, ci_gate, credited in cases:
             with self.subTest(result=result):

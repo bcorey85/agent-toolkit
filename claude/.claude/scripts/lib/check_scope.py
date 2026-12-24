@@ -507,14 +507,3 @@ def is_check(command):
         not step_installs_or_looks_up(words) and (words_run_a_check(words) or step_runs_tests(words))
         for words in step_words_after_wrappers(command)
     )
-
-
-def has_unread_folder_flag(command):
-    # True when a step, or the runner it launches, holds a folder flag that package_folder_split does not read. A caller
-    # for which an is_check yes is the permissive answer discounts it then.
-    for step in step_words_after_wrappers(command):
-        bare = package_folder_split(step)[1]
-        runner = package_folder_split(launched_runner(bare))[1]
-        if any(without_folder_flag(words) != words for words in (bare, runner)):
-            return True
-    return False

@@ -242,49 +242,6 @@ def read_django_run(command, repo):
     )
 
 
-def with_django_labels(command, repo, labels):
-    """The `manage.py test` command with `labels` in the place of its own, or None when it has no label to replace."""
-    step = _runner_step(command, repo)
-    if step is None or step.mode != "django":
-        return None
-    arguments = step.words[step.arg_start :]
-    positions = sorted(check_runners.django_label_positions(arguments, _DJANGO_COVER_VALUE_OPTIONS))
-    if not positions:
-        return None
-
-    statement = step.statement
-    first = step.arg_start - len(statement.assignments)
-    nodes = [statement.word_nodes[first + position] for position in positions]
-    spans = [(nodes[0].start, nodes[0].end)]
-    spans += [_cut_span(step.text, node) for node in nodes[1:]]
-    return _spliced(step.text, spans, shlex.join(labels))
-
-
-def django_verbosity(options):
-    """The verbosity the options of `manage.py test` set, or None."""
-    for index, word in enumerate(options):
-        if word in ("-v", "--verbosity"):
-            return "".join(options[index + 1 : index + 2])
-        if word.startswith("--verbosity="):
-            return word.partition("=")[2]
-        if word.startswith("-v"):
-            return word[2:]
-    return None
-
-
-def with_django_verbosity(command, repo):
-    """The `manage.py test` command made to name each test it runs, or as it is when it sets a verbosity."""
-    step = _runner_step(command, repo)
-    if step is None or step.mode != "django":
-        return command
-    if django_verbosity(step.words[step.arg_start :]) is not None:
-        return command
-
-    statement = step.statement
-    end = statement.word_nodes[step.arg_start - 1 - len(statement.assignments)].end
-    return _spliced(step.text, [(end, end)], " -v 2")
-
-
 def read_targets(command, repo, value_options):
     """The CommandTargets of the command, or None when it has no single runner step."""
     step = _runner_step(command, repo)
