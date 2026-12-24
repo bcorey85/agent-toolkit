@@ -411,6 +411,21 @@ def targeted_evidence_in_call(scope, started, finished):
     return transcript_time.is_within_call(started, finished, scope.started, scope.finished)
 
 
+def latest_phase_attempt(repo, plan, phase, base, started):
+    return next(
+        (
+            row
+            for row in reversed(targeted_evidence_rows(repo))
+            if row.get("plan") == str(plan)
+            and row.get("phase") == phase
+            and row.get("base") == base
+            and isinstance(row.get("at"), (int, float))
+            and row["at"] >= started
+        ),
+        None,
+    )
+
+
 def command_is_readable(started):
     """False when the started row names a command text that cannot be read as bash: its exit and summary then say
     nothing about what ran. A row with no command text is left to the other checks."""
