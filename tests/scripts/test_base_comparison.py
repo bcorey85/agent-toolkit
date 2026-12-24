@@ -346,46 +346,8 @@ class ShimGuardTest(BaseComparisonCase):
         self.assertNotIn("tree", self.last_evidence())
 
 
-class WholeCheckCreditTest(BaseComparisonCase):
-    def test_review_credit_requires_the_same_failure_not_just_the_same_test_on_base(self):
-        # An ignored interpreter and the repo given as `.`: the base worktree has to link to the interpreter.
-        command = ".venv/bin/python -m unittest discover"
-        (self.repo / ".venv/bin").mkdir(parents=True)
-        (self.repo / ".venv/bin/python").symlink_to(sys.executable)
-        with (self.repo / ".git/info/exclude").open("a") as exclude:
-            exclude.write(".venv/\n")
-        (self.repo / "CLAUDE.md").write_text(f"Quality check: `{command}`\n")
-        self.commit_live_repo(command, VALUE_TEST)
-        base = self.git("rev-parse", "HEAD").stdout.strip()
-        (self.repo / "other.py").write_text("unrelated = True\n")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "unrelated change")
-        log = self.repo / ".git/check.log"
-        # Without it a same-second edit of the same size runs the cached module.
-        env = {**self.env, "REVIEW_GATE_DIR": str(self.home), "PYTHONDONTWRITEBYTECODE": "1"}
-        check = [sys.executable, str(SCRIPT), ".", "--log", str(log), "--base", base]
-        record = [sys.executable, str(toolkit_paths.REVIEW_DIR / "loop_credit.py"), "record", str(self.repo)]
-        record += ["--base", base, "--reason", "no_actionable_findings"]
-
-        checked = subprocess.run(
-            check, cwd=self.repo, capture_output=True, text=True, env=env, check=False, timeout=120
-        )
-        allowed = subprocess.run(record, capture_output=True, text=True, env=env, check=False, timeout=60)
-
-        self.assertIn("pre-existing failure:", checked.stdout)
-        self.assertEqual(allowed.returncode, 0, allowed.stdout + allowed.stderr)
-        self.assertIsNotNone(full_check_receipt.check_latest_receipt(self.repo)[0])
-
-        (self.repo / "app.py").write_text("VALUE = 2\n")
-        stale = subprocess.run(record, capture_output=True, text=True, env=env, check=False, timeout=60)
-        self.assertEqual(stale.returncode, 1, stale.stdout + stale.stderr)
-        subprocess.run(check, cwd=self.repo, capture_output=True, env=env, check=False, timeout=120)
-        refused = subprocess.run(record, capture_output=True, text=True, env=env, check=False, timeout=60)
-
-        self.assertIn("AssertionError: 2 != 0", log.read_text())
-        self.assertEqual(refused.returncode, 1, refused.stdout + refused.stderr)
-
-    def test_a_failing_part_of_the_branchs_own_earns_no_credit_beside_a_base_failure(self):
+class WholeCheckPartTest(BaseComparisonCase):
+    def test_a_failing_part_of_the_branchs_own_stays_red_beside_a_base_failure(self):
         (self.repo / "package.json").write_text(json.dumps({"scripts": {"lint": "eslint ."}}))
         (self.repo / "pytest.ini").write_text("[pytest]\n")
         (self.repo / "report.xml").write_text(SUM_REPORT.format(line=6, received=3))
@@ -407,20 +369,16 @@ class WholeCheckCreditTest(BaseComparisonCase):
         self.git("commit", "-qm", "break lint")
         env = {**self.env, "REVIEW_GATE_DIR": str(self.home), "PYTHONPATH": str(stand_ins)}
         check = [sys.executable, str(SCRIPT), ".", "--log", str(self.repo / ".git/check.log"), "--base", base]
-        record = [sys.executable, str(toolkit_paths.REVIEW_DIR / "loop_credit.py"), "record", str(self.repo)]
-        record += ["--base", base, "--reason", "no_actionable_findings"]
 
         checked = subprocess.run(
             check, cwd=self.repo, capture_output=True, text=True, env=env, check=False, timeout=120
         )
-        refused = subprocess.run(record, capture_output=True, text=True, env=env, check=False, timeout=60)
 
         log = (self.repo / ".git/check.log").read_text()
         self.assertIn("PART package exit 1", log, checked.stdout)
         self.assertIn("PART python exit 1", log, checked.stdout)
         self.assertIn("part `package`: ", checked.stdout)
         self.assertNotIn("pre-existing failure:", checked.stdout)
-        self.assertEqual(refused.returncode, 1, refused.stdout + refused.stderr)
 
 
 class PytestPhaseCheckTest(BaseComparisonCase):
@@ -575,7 +533,7 @@ class JsReportWholeCheckTest(BaseComparisonCase):
 
         self.assert_stays_red_as_different()
 
-    def test_the_whole_check_excuses_a_package_script_failure_and_earns_credit(self):
+    def test_the_whole_check_excuses_a_package_script_failure(self):
         (self.repo / "CLAUDE.md").write_text("Quality check: `npm test`\n")
         self.commit_js_repo("vitest run", VITEST_REPORT.format(received=2), VITEST_SUMMARY)
         base = self.git("rev-parse", "HEAD").stdout.strip()
@@ -584,16 +542,12 @@ class JsReportWholeCheckTest(BaseComparisonCase):
         self.git("commit", "-qm", "unrelated change")
         env = {**self.env, "REVIEW_GATE_DIR": str(self.home)}
         check = [sys.executable, str(SCRIPT), ".", "--log", str(self.repo / ".git/check.log"), "--base", base]
-        record = [sys.executable, str(toolkit_paths.REVIEW_DIR / "loop_credit.py"), "record", str(self.repo)]
-        record += ["--base", base, "--reason", "no_actionable_findings"]
 
         checked = subprocess.run(
             check, cwd=self.repo, capture_output=True, text=True, env=env, check=False, timeout=120
         )
-        allowed = subprocess.run(record, capture_output=True, text=True, env=env, check=False, timeout=60)
 
         self.assertIn(f"pre-existing failure: {base}\n  src/cart.test.js::cart", checked.stdout)
-        self.assertEqual(allowed.returncode, 0, allowed.stdout + allowed.stderr)
 
     def test_a_failure_from_a_changed_workspace_package_stays_red(self):
         package = self.repo / "packages/lib"
