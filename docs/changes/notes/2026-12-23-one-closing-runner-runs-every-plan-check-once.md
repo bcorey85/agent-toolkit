@@ -11,6 +11,7 @@ components: ["shared/review-loop", "agent/plan-verifier", "script/close-commands
 evidence: ["procedure-run", "user-rule", "unproven"]
 proof: ["2026-12-23-the-thin-close-caught-all-six-planted-faults-and", "2026-12-24-the-thin-close-settles-more-acs-on-a-real-branch"]
 watches: []
+asked: "2026-12-24T09:28:00-06:00: the user ruled that #1015 may land with AC14 not shown, and despite the HOLD on agent/plan-verifier from finding 2026-12-24-the-thin-close-settles-more-acs-on-a-real-branch and the HOLD on agent/spec-criteria from finding 2026-10-09-critrun-dropped-at-smoke (relayed by the orchestrating session)"
 unmeasured: "The two proof findings cover only plan-verifier.md, review-loop.md and ac-proof.md, one session a side. Nothing tested the new text of close-branch and review-run, and no full close reached the final tests. No rule-meter run: the lane may not run a paid meter."
 queue: "1015"
 ---
@@ -37,11 +38,13 @@ In scratch repos, a plan with a shared unittest run, eight linters called by pat
 
 The two findings in `proof` are paid runs of the close's final checks, one session a side. Those sessions followed only `review-loop.md`, `plan-verifier.md` and `ac-proof.md`, so they prove nothing about the other rule files named above. On six planted faults (`fa22007a`) the new close and the old one each surfaced all six. On a real stopped branch (`c3db6751`) the new one agreed with the key on 31 of 32 ACs and the old one on 24, and both passed AC25, which is false.
 
-A repeat of the new side on that branch, on a shared machine, took 92.0 min and 4.28 USD. One scorer found 31 of 32 again, with the same false pass on AC25; the second score is pending. The old version took 55.0 min and 2.96 USD.
+A repeat of the new side on that branch, on a shared machine, took 92.0 min and 4.28 USD. Two scorers each found 31 of 32 again and no new blocker from this change. The old version took 55.0 min and 2.96 USD.
+
+Limits of these runs: AC25 is passed falsely in all three runs on that branch, the old version's included. None of the 6 hidden leaks was named. Time saved cannot be put down to grouping alone.
 
 ## Result
 
-No run shows that this close is faster. The scripts prove that each command ran on this code and that someone cited a real line. They do not prove that the verdict is right.
+No run shows that this close is faster. Not shown, accepted by the user: a close on the saved T15 tree that runs its final tests once (the done line of #1015). The scripts prove that each command ran on this code and that someone cited a real line. They do not prove that the verdict is right.
 
 ## Watch
 

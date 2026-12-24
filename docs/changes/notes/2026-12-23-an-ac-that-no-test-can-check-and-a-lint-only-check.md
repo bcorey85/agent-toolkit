@@ -10,6 +10,7 @@ kind: "fix"
 components: ["agent/plan-verifier", "agent/test-reviewer", "script/full-check"]
 evidence: ["user-rule", "unproven"]
 watches: []
+asked: "2026-12-24T09:28:00-06:00: the user ruled that #1015 may land with AC14 not shown, and despite the HOLD on agent/plan-verifier from finding 2026-12-24-the-thin-close-settles-more-acs-on-a-real-branch and the HOLD on agent/spec-criteria from finding 2026-10-09-critrun-dropped-at-smoke (relayed by the orchestrating session)"
 unmeasured: "Nothing tested the new text of test-reviewer, spec-criteria, plan-format, closing-phases, packs/test.md and 6-finalize.md. The no-test, testable-promise and human-evidence rules in plan-verifier have no measured lift. No rule-meter run: the lane may not run a paid meter."
 queue: "1015"
 ---

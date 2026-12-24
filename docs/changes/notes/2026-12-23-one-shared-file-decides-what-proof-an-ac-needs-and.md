@@ -11,6 +11,7 @@ components: ["agent/plan-verifier", "agent/test-reviewer", "agent/spec-criteria"
 evidence: ["user-rule", "unproven"]
 watches: []
 test: ""
+asked: "2026-12-24T09:28:00-06:00: the user ruled that #1015 may land with AC14 not shown, and despite the HOLD on agent/plan-verifier from finding 2026-12-24-the-thin-close-settles-more-acs-on-a-real-branch and the HOLD on agent/spec-criteria from finding 2026-10-09-critrun-dropped-at-smoke (relayed by the orchestrating session)"
 unmeasured: "Nothing tested the new text of test-reviewer, spec-criteria, plan-format, closing-phases, packs/test.md and 6-finalize.md. No rule-meter run: the forbidden-test rule in the review loop and the pointers to the shared proof file in the five prompt files have no measured lift. The lane may not run a paid meter."
 ---
 
