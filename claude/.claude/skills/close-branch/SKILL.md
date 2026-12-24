@@ -37,16 +37,9 @@ Run from the repo root. If the caller supplied `base=<ref>`, append `--base <ref
 python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep
 ```
 
-Note the base it prints as `<base>`, and keep the reviewer prompt and row it prints. Ignore its `NEXT:` line: this file has the steps. Unless already read this task or blinded, also run `python3 ~/.claude/scripts/tools/toolkit_brief.py`. Keep the weekly notes to yourself; continue on empty output or error. Then run, in one response:
+Note the base it prints as `<base>`, and keep the reviewer prompt and row it prints. Ignore its `NEXT:` line: this file has the steps. Unless already read this task or blinded, also run `python3 ~/.claude/scripts/tools/toolkit_brief.py`. Keep the weekly notes to yourself; continue on empty output or error. Then run `python3 ~/.claude/scripts/code/phase_change_file.py --branch <base>`, plus two branch hygiene checks on `<base>...HEAD`: (a) grep branch-touched doc files for stale merge-blocking placeholders (`pending.*(gate|phase|run)|TBD|TODO|FIXME`), and (b) list any newly added ticket-named one-off scripts under `scripts/` or `bin/` (`*<ticket-id>*`).
 
-```bash
-python3 ~/.claude/scripts/code/concentration.py <base>
-python3 ~/.claude/scripts/code/phase_change_file.py --branch <base>
-```
-
-plus two branch hygiene checks on `<base>...HEAD`: (a) grep branch-touched doc files for stale merge-blocking placeholders (`pending.*(gate|phase|run)|TBD|TODO|FIXME`), and (b) list any newly added ticket-named one-off scripts under `scripts/` or `bin/` (`*<ticket-id>*`).
-
-`concentration.py` counts commits only, so commit the last feature phase first. Keep both concentration counts and the `Diff split:` line for the recap; when it prints `TRIGGERED` or a `Collapse pass:` line, the recap's `Next:` line starts with that `/refactor simplify` run. Each `OVERSIZED:` and `TEST-FANOUT:` line, and each hygiene hit, is a finding for Step 3.
+Each hygiene hit is a finding for Step 3.
 
 If the branch change-note check exits nonzero, stop and report its output before dispatching reviewers.
 
@@ -82,7 +75,7 @@ When the repo's CLAUDE.md or the lane brief says `merge_gate.py` lands this bran
 
 ## Step 3: triage, then one batch of fixes
 
-**Collect.** Check each reviewer report as § Step 4 of the review loop says (read in part, labels, merging). Then make one list of every finding, criteria gap, weak or weakened test, concentration and hygiene hit, and your own findings. A problem that a report mentions only in prose is a finding too. Grade ungraded ones by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and its packs. An `OVERSIZED:` or `TEST-FANOUT:` line that no rule grades higher is a nit.
+**Collect.** Check each reviewer report as § Step 4 of the review loop says (read in part, labels, merging). Then make one list of every finding, criteria gap, weak or weakened test, hygiene hit, and your own findings. A problem that a report mentions only in prose is a finding too. Grade ungraded ones by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and its packs.
 
 **Decide before any edit.** Give every finding one end first, then edit:
 
@@ -174,7 +167,6 @@ Write the recap below to `<run folder>/close-recap.md` with the Write tool, afte
 ### Criteria changes              (each sign-off line rg printed: the AC, what changed, who signed, when)
 ### Not checked here              (each `unchecked` item and who checks it: CI or a person; or "none")
 ### Files cleanup deletes         (the plan folder, and by name each file still in `extra_files`; or "none")
-### Concentration                 (paste concentration.py's Concentration gate: and Diff split: lines verbatim, including any TRIGGERED or OVERSIZED: verdict)
 ### Deferred findings             (deferred_findings.py's line as printed, or each row triaged fixed / stale / carried)
 ### Companion branches            (<repo>@<branch> — <PR url, or "no PR", or "not pushed">; or "none")
 ### Smoke-test checklist          (concrete verification steps from the verifier's checklist and every human-only item — no empty section or <model> placeholders)
@@ -193,7 +185,7 @@ A user close writes no evidence and ticks nothing in the plan. Only an autonomou
 - **User close:** Obtain the existing approval after the recap, before any local commit or deletion. Read CI status for the reviewed commit with `gh run list --branch <branch> --json headSha,status,conclusion`. Report it as information, without asking the user to wait, push, or open a PR. Do not delay local completion for CI alone.
 - **Autonomous lane:** Before publishing, confirm the commit's `git rev-parse <commit>^{tree}` equals `reviewed_tree`. Publish that commit if CI needs it under existing authority; do not integrate remote changes. Wait for green CI covering that commit, which runs the whole suite. Stop without cleanup if CI fails. Before writing closing evidence and ticking, take the snapshot again and stop unless it still matches `reviewed_tree`.
 
-For an autonomous tick, first read and keep the ADR decision with `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <plan>`. Stop on refusal. Then, with credit recorded and before `prepare-cleanup`, tick each open Success Criteria box of the Close pass whose check passed, with one evidence line under it, and run `python3 ~/.claude/scripts/code/plan_edit.py tick <plan> <N>` once. Go on only after it succeeds. Write only evidence and tick marks in the selected plan before deletion.
+For an autonomous tick, first read and keep the ADR decision with `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <plan>`. Stop on refusal. Then, with credit recorded and before `prepare-cleanup`, tick each open Success Criteria box of the Close pass whose check passed, with one evidence line under it, and tick its `## Phase Status` line, all with a plain Edit. Write only evidence and tick marks in the selected plan before deletion.
 
 From the same branch checkout, before drafting or deleting, run `python3 ~/.claude/scripts/lib/close_state.py prepare-cleanup . --reviewed-tree <reviewed_tree>` with `--plan <absolute plan file>` and `--task-dir <absolute task folder>` when resolved in Step 1. If Step 1 used `--no-task` and no task was added, pass it again. After an autonomous tick, add `--after-tick --reviewed-adr <pre-tick yes|no>`. The guard permits differences only in the selected plan file and refuses a changed ADR decision. Use only the returned `task_dir`; stop on refusal. Commit any reviewed changes and approved cleanup, without adding unrelated changes.
 
