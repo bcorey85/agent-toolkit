@@ -273,8 +273,8 @@ impact, decision needed and independent work.
 
 Then verify, in this order:
 
-1. **Format.** Run the repo's formatter on the changed files when it has one (`npx prettier --write <files>` when
-   prettier is in its `node_modules/.bin` or config; `eslint --fix` when configured; `ruff format` when configured).
+1. **Format.** Run a formatter on the changed files only when the repo itself runs it (a package or make script,
+   lint-staged, a hook or CI), with that command; an installed package or a config file alone is not enough.
    Skip `docs/plans/` and prompt markdown.
 2. **Strays.** A file the pass changed that sits outside the round's files and that no finding names is a stray. Never
    put it back. Append its diff (`git -C '<repo>' diff <pre-pass tree> <after-pass tree> -- '<file>'`) to
@@ -331,7 +331,7 @@ with nothing open, end with `no_actionable_findings`. Never clear an unrelated f
 
 ## Rows
 
-Write the rows from `<state>` even for `lane=none` at the loop's end, one plain Bash call per row, each path and free-text value single-quoted.
+Write the rows from `<state>` even for `lane=none` at the loop's end, all rows of a round in one Bash call, one plain command per row, each path and free-text value single-quoted. A ruled ask's second call needs the id its ask row printed, so it goes in a later call.
 Use the saved scope and base in the applicable rows below. A seeded finding gets no row and a round with no reviewer gets no run row:
 
 - Each reviewer dispatch of each round: `~/.claude/skills/review/log-review-finding kind=run 'root=<repo>' lane=<lane>
