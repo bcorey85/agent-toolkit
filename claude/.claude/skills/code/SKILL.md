@@ -16,8 +16,8 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md`,
 1. **Find the task.** A plan path or folder names it. With no argument, run `bash ~/.claude/scripts/tools/resolve-task-dir.sh`: exit 0 or 5 prints it; exit 3 or 4 means no run started, so say what it printed and how to name the work. With no plan file, the request is one phase: leave the plan arguments and plan steps out.
 2. **Pick the phase**: the number after the plan path, else the first `- [ ]` under `## Phase Status`. Read the plan as `~/.claude/skills/coder-core/SKILL.md` § Read the plan phase-scoped says, plus the sections the phase cites, Testing Strategy, `acceptance-criteria.md` beside the plan and `03-decisions.md`. If `acceptance-criteria.md` is missing for a task with behavior to prove, stop and report a plan defect; never write it yourself.
    - A Phase Status line with `— gate:` needs a release: who gave it, when, and for what. Without one, stop and name the condition.
-   - A closing phase goes to its named skill, not to these steps: `~/.claude/skills/_shared/closing-phases.md`. After it ends done, tick its boxes and the phase as that file says.
-3. **Bind it**, from the repo root, before the first edit:
+   - A closing phase goes to its named skill: `~/.claude/skills/_shared/closing-phases.md`. Do step 3 first, or the tick refuses it. After it ends done, tick its boxes as that file says, then run `python3 ~/.claude/scripts/code/plan_edit.py tick '<plan>' <N>`.
+3. **Bind it**, from the repo root, before the first edit or the closing skill. A `--new-run` first removes an old `<run folder>/quality-read.md`:
 
    ```bash
    python3 ~/.claude/scripts/code/phase_start.py <--new-run | --resume | neither> --phase '<plan>' <N>
@@ -58,7 +58,7 @@ An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too. 
 
 **The user's reply.** "Go" or a commit starts the next phase at § Start or go on. Feedback on the phase that just stopped is more work on it: set its Phase Status line back to `- [ ]` if it was ticked, bind it with `--resume`, change the code, and make the whole phase end again. When feedback decides something, record it before you act: `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --by user --scope '<what>' --ruling '<their decision>'`. Record as `user` only what the user typed. A relayed approval counts only when `phase_rulings.py list '<repo>' --by user` shows it.
 
-**Heavy context.** When the session has compacted, or you start reading again what you read before, finish the phase, and name /clear, then `/code resume <plan path>`, as the next step in the stop. A plain `/code <plan path>` there reads as a new run and sets the notes aside. The files in § Start or go on carry the run over.
+**Heavy context.** When the session has compacted, or you start reading again what you read before, finish the phase, and name /clear, then `/code resume <plan path>`, as the next step in the stop. A plain `/code <plan path>` there, or on a phase that is still open, reads as a new run and sets the notes aside. The files in § Start or go on carry the run over.
 
 ## Tradeoff decisions
 

@@ -37,7 +37,7 @@ Run from the repo root. If the caller supplied `base=<ref>`, append `--base <ref
 python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep
 ```
 
-Note the base it prints as `<base>`. Unless already read this task or blinded, also run `python3 ~/.claude/scripts/tools/toolkit_brief.py`. Keep the weekly notes to yourself; continue on empty output or error. Then run, in one response:
+Note the base it prints as `<base>`, and keep the reviewer prompt and row it prints. Ignore its `NEXT:` line: this file has the steps. Unless already read this task or blinded, also run `python3 ~/.claude/scripts/tools/toolkit_brief.py`. Keep the weekly notes to yourself; continue on empty output or error. Then run, in one response:
 
 ```bash
 python3 ~/.claude/scripts/code/concentration.py <base>

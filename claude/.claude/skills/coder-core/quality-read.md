@@ -25,7 +25,7 @@ Read the whole phase diff as the next maintainer, fix what fails, then check the
 
 ## Record
 
-Append to `<run folder>/quality-read.md`, one block per phase:
+Write to `<run folder>/quality-read.md`, one block per phase; work on feedback replaces that phase's block:
 
 ```
 ## Phase <N>
