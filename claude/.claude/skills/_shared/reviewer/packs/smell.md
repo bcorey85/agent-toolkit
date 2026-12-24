@@ -63,7 +63,7 @@ Apply the structure rules below exactly as written: duplication in its forms, la
 
 Prefix every structure finding with `[smell]`, and each step 1 finding also with `[accretion]`. **Disposition by consequence**: `fix` for duplication whose copies diverging would cause a bug, and for any consolidation that is a mechanical extraction. `ask` when the right shape is a design call. Grade the rest by the smell rules; a taste break no written rule covers is a `nit`. Naming that doesn't obscure intent and breaks no written rule → `nit`.
 
-**Anti-churn**: _must-stay-in-sync_ (flag) vs _looks-a-bit-similar_ (suppress). Three similar lines, a repeated two-line guard, parallel test-setup blocks — never demand an abstraction for incidental similarity. If the copies diverging would change what the program outputs, it is must-stay-in-sync at any size.
+**Anti-churn**: _must-stay-in-sync_ (flag) vs _looks-a-bit-similar_ (suppress). Three similar lines, a repeated two-line guard, parallel test-setup blocks — never demand an abstraction for incidental similarity. smell:M1 and smell:M2 decide which copies must stay in sync.
 
 A consolidation that needs restructuring beyond the diff (moving a public contract, a cross-module extraction with real blast radius) → mark it `[smell] [design-decision]`. The threshold is a changed contract, a changed guarantee, or a test assertion that must change — never "the fix touches code the diff did not add."
 
