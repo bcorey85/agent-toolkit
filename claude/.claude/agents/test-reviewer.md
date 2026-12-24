@@ -120,7 +120,7 @@ Per finding: drop what the pack's never-graded list names; grade every other fin
 
 ### Dispatch scope
 
-- **`scope: cull`** (from `/close-branch`, the branch diff): first the intent audit, Intent steps 1 to 4, ending in its ledger; then the review process below with Target Scope "branch". The audit comes first because a long coverage walk leaves too little care for the per-test verdicts.
+- **`scope: cull`** (from `/test-audit` and the review loop's `branch-exit` scope, the branch diff): first the intent audit, Intent steps 1 to 4, ending in its ledger; then the review process below with Target Scope "branch". The audit comes first because a long coverage walk leaves too little care for the per-test verdicts.
 - **`scope: bug-pinning`**: Intent steps 1 to 3 on the changed tests only.
 - **`scope: cull-all`** (a list of test files): Intent step 5 only, reported in its own form.
 - Any other scope from the Target Scope list: the review process, then Intent steps 1, 3 and 4 when the scope has a diff.

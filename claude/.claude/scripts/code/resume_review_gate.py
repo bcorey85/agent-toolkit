@@ -1,10 +1,10 @@
-"""The resume record of a /code run and the check that a resume which changed source got a review.
+"""The resume record of a /code run and the check that a resume which changed source was checked again.
 
 phase_start.py --resume writes <run folder>/resume.json: {"repo", "head", "tree", "at", "denied"}, plus `work_tree` (the
 full work-tree fingerprint), `plan` and `plan_digest` (the phase's plan file and its content digest), `notes_length`
-(the run-notes.txt length now) and `feedback_digest` (the digest of the feedback this resume got). The code-fork's Write
-of stop.md asks resume_block_reason first (gates/fork_write_scope.py): a resume whose tree moved with no review loop
-started in the run is blocked once; then a stop that repeats the previous stop's `To go on:` line with nothing changed
+(the run-notes.txt length now) and `feedback_digest` (the digest of the feedback this resume got). The write of
+stop.md through code/write_stop.py asks resume_block_reason first: a resume whose tree moved with no phase check or
+review loop after it is blocked once; then a stop that repeats the previous stop's `To go on:` line with nothing changed
 is blocked once (`repeat_denied`) until it names a `Repeat stop:` step. A later phase_start.py --resume asks
 repeat_stop_unchanged before it moves stop.md aside.
 
@@ -12,9 +12,9 @@ A missing resume.json means the run is not a resume, so the check passes (fail-o
 loop-dir file, whatever resume.json holds, or a review state file newer than the record (its `at`, or for a record that
 cannot be read, the file's own time). So does a targeted check of the run's ordinary phase (phase.json; never a closing
 phase) that finished after the record and covers the tree as it stands. An unreadable resume.json or a failed
-fingerprint raises; the gate that calls this blocks the Write, naming the review to run (fail-closed), on every try
-until the review loop writes its state. A failed git call in the path list gives a wrong list (changed paths missing, or
-declared notes paths left in), not a raise.
+fingerprint raises; the gate that calls this blocks the Write, naming the way out (fail-closed), on every try
+until a new record or a review loop's state exists. A failed git call in the path list gives a wrong list (changed
+paths missing, or declared notes paths left in), not a raise.
 """
 
 import hashlib
@@ -52,15 +52,13 @@ REPEAT_BLOCK_TEXT = (
 )
 UNREADABLE_RESUME_TEXT = (
     "[fork-write-scope] the resume record {resume_file} cannot be checked ({error}), so stop.md "
-    "cannot be written. Run step 4's review loop (~/.claude/skills/_shared/review-loop.md, "
-    "--base <phase base>, the sha phase_start.py printed) on the resume diff; stop.md can be "
-    "written once the loop has written its state file, <run folder>/review-loop.md - blocked."
+    "cannot be written. Run phase_start.py --resume for this phase again: it writes a new record. Then run the "
+    "phase check (~/.claude/skills/code/SKILL.md, Phase end) and write stop.md again - blocked."
 )
 BLOCK_TEXT = (
     "[fork-write-scope] this /code resume changed source since phase_start.py --resume ({count} path(s): "
-    "{shown}), and no review loop ran on it. Run step 4's review loop (_shared/review-loop.md, "
-    "--base <phase base>, the sha phase_start.py printed) before the stop; write the stop again only "
-    "when the run ends before review."
+    "{shown}), and no phase check passed on it. Run the phase check (~/.claude/skills/code/SKILL.md, Phase end) "
+    "before the stop. When the phase stops unfinished, write the stop again: it is refused once."
 )
 
 

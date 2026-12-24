@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wait, inside the code-fork, for a background subagent or for the targeted check.
+"""Wait for the targeted check, or inside a code-fork for a background subagent.
 
     python3 ~/.claude/scripts/code/code_wait.py agent <agent id>
     code_wait.py check <repo> [--restart] -- --base <rev> --log <path> [--plan <path> --phase <id>] [--timeout <s>]

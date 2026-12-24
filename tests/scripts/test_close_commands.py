@@ -90,10 +90,11 @@ class CloseCommandsTest(unittest.TestCase):
         self.assertEqual(full.returncode, 0, full.stdout + full.stderr)
 
         def credit():
+            tree = self.git("rev-parse", "HEAD^{tree}")
             return self.run_script(
                 toolkit_paths.REVIEW_DIR / "loop_credit.py",
                 *("record", str(self.repo), "--base", "main", "--reason", "no_actionable_findings"),
-                *("--scope", "branch-exit", "--reviewers", "none", "--plan", PLAN),
+                *("--scope", "branch-exit", "--reviewers", "code-reviewer", "--reviewed-tree", tree, "--plan", PLAN),
             )
 
         def cleanup():
@@ -115,6 +116,37 @@ class CloseCommandsTest(unittest.TestCase):
         self.assert_exit(self.verdict(1, "OK"), 0)
         for allowed in (credit(), cleanup()):
             self.assert_exit(allowed, 0)
+
+    def test_cleanup_waits_for_a_criterion_the_verifier_found_missing(self):
+        self.commit({"app.py": "x = 1\n"})
+        self.start_branch()
+        ticket = "# Ticket\n\n## Acceptance Criteria\n\n- It adds two numbers\n"
+        self.commit({PLAN: "# Task\n\nADR: no\n", "docs/plans/task/00-ticket.md": ticket})
+        report = self.tmp / "report.json"
+
+        def record(verdict):
+            row = {"item": "Ticket #1", "verdict": verdict, "file": "app.py", "line": 1, "evidence": "read app.py"}
+            report.write_text(json.dumps({"rows": [row]}))
+            sources = ("--base", "main", "--criteria", str(self.repo / "docs/plans/task"), "--report", str(report))
+            recorded = self.run_script(
+                toolkit_paths.LIB_DIR / "verifier_rows.py", "record", "--repo", str(self.repo), *sources
+            )
+            self.assert_exit(recorded, 0)
+
+        def cleanup():
+            tree = self.git("rev-parse", "HEAD^{tree}")
+            return self.run_script(
+                toolkit_paths.LIB_DIR / "close_state.py",
+                *("prepare-cleanup", str(self.repo), "--task-dir", "docs/plans/task", "--reviewed-tree", tree),
+            )
+
+        record("missing")
+        refused = cleanup()
+        self.assert_exit(refused, 1)
+        self.assertIn("Ticket #1", refused.stdout)
+
+        record("done")
+        self.assert_exit(cleanup(), 0)
 
     def test_a_full_check_receipt_of_another_environment_is_not_taken_for_the_run(self):
         body = PASSING.replace("pass\n", "self.assertEqual(os.environ['MODE'], 'pass')\n")

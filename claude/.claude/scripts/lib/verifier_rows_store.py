@@ -105,14 +105,24 @@ def owed_items(repo, branch):
     return script_utils.read_json_object(path, strict=True).get(OWED, [])
 
 
-def waiting_problem(repo):
-    """ "" unless the branch still owes a waiting item its proof, else one line that names each."""
+def open_criteria_problem(repo):
+    """ "" unless the branch's last criteria report left a gap, was not saved in full, or still owes a waiting item its
+    proof, else one line that names each item. A branch with no criteria report has none."""
     branch = branch_for_rows(repo)
+    if branch.name is None:
+        return ""
     try:
-        owed = owed_items(repo, branch.name)
+        state = script_utils.read_json_object(checkout_state_path(repo, branch.name), strict=True)
     except (OSError, ValueError) as error:
         return f"cannot read the stored criteria verdict: {error}"
 
+    if PENDING_RECORD in state:
+        return "the last criteria report was not saved in full; record it again"
+    gaps = state.get("gaps")
+    if gaps:
+        names = "; ".join(f"{log_text(gap['item'])} ({gap['verdict']})" for gap in gaps)
+        return f"criteria not met: {names}; fix them or get the user's sign-off, then rerun plan-verifier"
+    owed = state.get(OWED)
     if not owed:
         return ""
     names = "; ".join(log_text(item) for item in owed)

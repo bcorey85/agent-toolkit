@@ -69,6 +69,11 @@ class LoopCreditCase(unittest.TestCase):
     def record(self, reason=loop_credit.NO_ACTIONABLE_FINDINGS, base="HEAD"):
         return loop_credit.record_credit(self.repo, base, reason, "loop-test")
 
+    def record_branch_exit(self, reviewed_tree):
+        argv = ["record", self.repo, "--base", self.head, "--reason", loop_credit.NO_ACTIONABLE_FINDINGS]
+        review = ["--scope", "branch-exit", "--reviewers", "code-reviewer", "--reviewed-tree", reviewed_tree]
+        return subprocess.run([sys.executable, LOOP_CREDIT, *argv, *review], capture_output=True, text=True)
+
     def plant_skipped_by_setting(self):
         run_id = full_check_receipt.write_started_row(self.repo, "make test", "make test")
         tree = full_check_receipt.current_fingerprint(self.repo)
@@ -139,15 +144,26 @@ class RecordCreditTest(LoopCreditCase):
         run["event"] = "push"
         fake_gh.patch_path(self, stdout=json.dumps([run]))
         self.plant_skipped_by_setting()
-        argv = ["record", self.repo, "--base", self.head, "--reason", loop_credit.NO_ACTIONABLE_FINDINGS]
 
-        credit = subprocess.run(
-            [sys.executable, LOOP_CREDIT, *argv, "--scope", "branch-exit", "--reviewers", "code-reviewer"],
-            capture_output=True,
-            text=True,
-        )
+        credit = self.record_branch_exit(self.git("rev-parse", "HEAD^{tree}"))
 
         self.assertEqual(credit.returncode, 1, credit.stdout + credit.stderr)
+
+    def test_branch_exit_credits_only_the_code_the_last_review_read(self):
+        self.git("commit", "-q", "-a", "-m", "reviewed")
+        reviewed = self.git("rev-parse", "HEAD^{tree}")
+        self.edit_app("*")
+        receipt_repo.plant_receipt(self.repo)
+
+        unreviewed = self.record_branch_exit(reviewed)
+
+        self.assertEqual(unreviewed.returncode, 1, unreviewed.stdout + unreviewed.stderr)
+        self.assertIn("app.py", unreviewed.stdout)
+
+        self.git("checkout", "-q", "app.py")
+        receipt_repo.plant_receipt(self.repo)
+        credited = self.record_branch_exit(reviewed)
+        self.assertEqual(credited.returncode, 0, credited.stdout + credited.stderr)
 
     def test_record_emits_parseable_credit_command_with_separate_reviewers(self):
         argv = [

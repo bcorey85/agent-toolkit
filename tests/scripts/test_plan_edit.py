@@ -73,23 +73,6 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         self.assertEqual(started.returncode, 0, started.stderr)
         return started.stdout.strip()
 
-    def test_tick_refuses_resume_edits_after_review(self):
-        plan = self.root / "spec.md"
-        plan.write_text(SAMPLE_PLAN)
-        base = self._start_phase(plan)
-        source = self.root / "app.py"
-        source.write_text("value = 1\n")
-        with mock.patch.dict(os.environ, self.env):
-            self.assertIsNotNone(review_credit.write_credit(self.root, base_ref=base, by_label=True))
-        source.write_text("value = 2\n")
-        tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
-        self.assertNotEqual(tick.returncode, 0)
-        self.assertEqual(plan.read_text(), SAMPLE_PLAN)
-        source.write_text("value = 1\n")
-        accepted = self._run(PLAN_EDIT, "tick", str(plan), "1")
-        self.assertEqual(accepted.returncode, 0, accepted.stdout + accepted.stderr)
-        self.assertIn("- [x] Phase 1: Core setup", plan.read_text())
-
     def test_tick_of_close_pass_needs_branch_exit_credit(self):
         plan = self.root / "spec.md"
         close_plan = SAMPLE_PLAN.replace("Phase 1: Core setup (risk: low)", "Phase 1: Close pass (risk: high)")
@@ -106,7 +89,7 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
             self.assertIsNotNone(written)
         refused = self._run(PLAN_EDIT, "tick", str(plan), "1")
         self.assertEqual(refused.returncode, 2)
-        self.assertIn("/close-branch Step 4", refused.stderr)
+        self.assertIn("/close-branch to its Step 5", refused.stderr)
         self.assertEqual(plan.read_text(), close_plan)
         with mock.patch.dict(os.environ, self.env):
             branch_review = {"scope": "branch-exit", "reviewers": ["code-reviewer"]}
@@ -492,7 +475,13 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         bad_multiline = self._run(PLAN_EDIT, "deviation", str(plan), "line one\nline two")
         self.assertEqual(bad_multiline.returncode, 2)
 
-        self._start_phase(plan)
+        base = self._start_phase(plan)
+        unchecked = self._run(PLAN_EDIT, "tick", str(plan), "1")
+        self.assertEqual(unchecked.returncode, 2, unchecked.stdout + unchecked.stderr)
+        log = str(self.root / ".git/targeted.log")
+        check_args = ("--targeted", "--base", base, "--plan", str(plan), "--phase", "1", "--log", log)
+        checked = self._run(CODE_DIR.parent / "review/full_check.py", str(self.root), *check_args)
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
         tick_res = self._run(PLAN_EDIT, "tick", str(plan), "1")
         self.assertEqual(tick_res.returncode, 0, tick_res.stderr)
         self.assertIn("- [x] Phase 1: Core setup (risk: low)", plan.read_text())

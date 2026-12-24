@@ -88,7 +88,7 @@ ALLOWED_HITS = [
     ("scripts/code/phase_start.py", "python3 ~/.claude/scripts/tools/lanes.py set-orchestrator", PRINTED),
     ("scripts/code/code_wait.py", "code_wait.py agent <agent id>", PRINTED),
     ("scripts/code/code_relay.py", "python3 ~/.claude/scripts/code/code_relay.py", PRINTED),
-    ("scripts/code/resume_review_gate.py", "review loop (~/.claude/skills/_shared/review-loop.md", PRINTED),
+    ("scripts/code/resume_review_gate.py", "phase check (~/.claude/skills/code/SKILL.md", PRINTED),
     ("scripts/lib/fork_review.py", "the review loop in `~/.claude/skills/_shared/review-loop.md`", PRINTED),
     ("scripts/lib/fork_review.py", "run `python3 ~/.claude/scripts/code/{WRITE_STOP_SCRIPT}`", PRINTED),
     ("scripts/review/open_child_gate.py", "code_wait.py agent <agentId>", PRINTED),

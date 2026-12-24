@@ -1,6 +1,6 @@
 ---
 name: coder
-description: "The implementer for any repo and any layer; no frontend or backend variant. Dispatched by /code, /refactor and the review loop."
+description: "The implementer for any repo and any layer; no frontend or backend variant. Dispatched by /refactor and the review loop; /code and /close-branch follow its rules in the main session."
 model: sonnet
 color: yellow
 tools: Bash, Read, Edit, Write, LSP

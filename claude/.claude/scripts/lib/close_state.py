@@ -182,7 +182,7 @@ def prepare_cleanup(repo, path, args):
         excluded = f":(exclude,literal){plan.relative_to(repo)}"
         if require_git_output(repo, "diff", "--name-only", args.reviewed_tree, current, "--", ".", excluded):
             raise CloseError("work outside the ticked plan changed after review; review it before cleanup")
-    uncovered = close_proof.problem(repo, plan, args.base) or verifier_rows_store.waiting_problem(repo)
+    uncovered = close_proof.problem(repo, plan, args.base) or verifier_rows_store.open_criteria_problem(repo)
     if uncovered:
         raise CloseError(uncovered)
     write_state(path, state)

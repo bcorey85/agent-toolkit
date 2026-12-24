@@ -1,8 +1,8 @@
-# Shared Fork-Runner Plumbing (`/code`, `/review`, `/review findings=`)
+# Shared Fork-Runner Plumbing (`/review`, `/review findings=`)
 
 ## Run folder
 
-In a review run, `<repo>` is the repo its `repo=` or `--repo` argument names, on a resume too. With no such argument, and in `/code`, it is your starting directory's repo. `git -C '<repo>' rev-parse --path-format=absolute --git-path code-phase` prints `<run folder>`. Create it with `mkdir -p` before the first write. Write only the skill's run-folder files, each with the Write tool.
+In a review run, `<repo>` is the repo its `repo=` or `--repo` argument names, on a resume too. With no such argument it is your starting directory's repo. `git -C '<repo>' rev-parse --path-format=absolute --git-path code-phase` prints `<run folder>`. Create it with `mkdir -p` before the first write. Write only the skill's run-folder files, each with the Write tool.
 
 ## Moving an earlier run's files aside
 

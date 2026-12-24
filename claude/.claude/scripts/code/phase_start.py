@@ -10,12 +10,12 @@ Start once after resolving the task, before a phase can stop. The printed base i
 A fresh run rotates notes before its first Write; a resume keeps them only when they are stamped with the run's id;
 foreign notes are moved aside first.
 With --note or --note-stdin, write the note verbatim on --new-run or append it verbatim on --resume.
---note-from-launch (for the /code fork, which must never retype a note) writes the notes span of the calling
+--note-from-launch (for /code, which must never retype a note) writes the notes span of the calling
 session's newest /code launch, read from its transcript (lib/code_launch_notes.py), with the same write semantics.
 It exits non-zero before anything is written when the session id, transcript or launch is missing or the launch is
 not this repo's; a launch with no notes span writes nothing.
 
-Run from the repo root before the phase's coder dispatch. Refuses when another live session holds the checkout
+Run from the repo root before the phase's first edit. Refuses when another live session holds the checkout
 (session_registry.checkout_holder_refusal; linked worktrees are their own checkouts). Writes
 `<git dir>/code-phase/start.json` only for a fresh snapshot or to backfill a missing run id or newly supplied plan:
 {"head": <sha>, "dirty": {<path>: <sha-256 of its bytes, or null when gone>}, "run_id": <hex>
@@ -37,13 +37,17 @@ parent can count.
 A Phase Status parse error reports the file, line and expected form and suppresses ticks from that source.
 With no saved snapshot or a non-ancestor head, `--resume` reports the fallback to HEAD on stderr.
 `--resume` also writes
-<run folder>/resume.json (resume_review_gate.record_resume), which the code-fork's stop.md Write reads; a start
+<run folder>/resume.json (resume_review_gate.record_resume), which write_stop.py reads before it writes stop.md; a start
 without `--resume` removes it.
 `--new-run` and `--resume` first check the lane file of the worktree they run in (lib/lane_entries.py): when the
 lane's `reports_to` session is not a live registry name, they exit non-zero before writing anything and list the live
 names. No lane file, an empty `reports_to`, a name that fits a live auto-named session (`nameSource` derived,
 `<cwd folder>-<2 hex>`; the registry stores another suffix than ListAgents shows) or an unreadable lane file passes
 (the last with a stderr note).
+A start that leaves the phase phase.json holds is refused before anything is moved while the user has typed nothing
+since that phase was bound and since the last stop.md, moved aside or not: the user reads each phase before the next
+one starts. A lane's worktree (lib/lane_entries.py) is let through, as its brief runs every phase. So is a session
+with no transcript to read, with a stderr note.
 Before anything is moved, `--resume` exits non-zero when this repo's run folder holds no stop.md and no stop.prev.md
 newer than the session's last relayed stop (lib/code_stop_record.py), and that stop is in another run folder: it
 names both and the stop's recorded `To go on:` line (`/code resume <repo top>` for a finished stop).
@@ -64,6 +68,7 @@ run-notes.prev.txt, so a resume with no start record never appends to an earlier
 """
 
 import argparse
+import datetime
 import json
 import os
 import pathlib
@@ -87,6 +92,7 @@ import run_notes_owner
 import script_utils
 import session_registry
 import stop_file_names
+import user_prompts
 import worktree_snapshot
 
 START_FILE = run_notes_owner.START_FILE
@@ -227,7 +233,7 @@ def read_start_record(repo):
         return checked_record(json.loads(record_file.read_text()))
     except (json.JSONDecodeError, KeyError, TypeError, AttributeError) as error:
         raise StartRecordError(
-            f"{record_file}: {error!r}; expected {RECORD_SHAPE}. Re-run phase_start.py before the next coder dispatch."
+            f"{record_file}: {error!r}; expected {RECORD_SHAPE}. Re-run phase_start.py before the next edit."
         ) from error
 
 
@@ -673,6 +679,46 @@ def same_session_fork_refusal(repo, session_id):
     )
 
 
+def unread_phase_refusal(repo, phase_args, session_id):
+    """Refusal text when a start would leave the bound phase before the user answered its stop, else None."""
+    binding = code_run_folder.phase_binding(repo)
+    if not binding or _same_phase(binding, phase_args) or runs_in_a_lane(repo):
+        return None
+
+    transcript = session_registry.session_transcript(session_id) if session_id else None
+    if transcript is None:
+        print(f"{CALLER}: no session transcript, so no check that the user answered the last stop", file=sys.stderr)
+        return None
+    run_folder = code_run_folder.phase_dir(repo, CALLER)
+    if user_prompts.user_wrote_since(transcript, last_phase_event(run_folder)):
+        return None
+    return (
+        f"{CALLER}: the user has not answered since phase {binding.get('phase')} started or stopped. Write its stop to "
+        f"{run_folder / stop_file_names.STOP_FILE} when it has none, give it to them and end your turn. "
+        "Nothing was written."
+    )
+
+
+def last_phase_event(run_folder):
+    """When the bound phase started or last stopped, whichever is later. A resume moves stop.md aside with its time."""
+    names = (
+        code_run_names.PHASE_BINDING_FILE,
+        stop_file_names.STOP_FILE,
+        stop_file_names.PREVIOUS_STOP_FILE,
+    )
+    present = [run_folder / name for name in names if (run_folder / name).is_file()]
+    latest = max(file.stat().st_mtime for file in present)
+    return datetime.datetime.fromtimestamp(latest, datetime.timezone.utc)
+
+
+def runs_in_a_lane(repo):
+    try:
+        return lane_entries.entry_containing(repo) is not None
+    except (lane_entries.LaneFileError, OSError) as error:
+        print(f"{CALLER}: the lane files cannot be read, so this counts as no lane: {error}", file=sys.stderr)
+        return False
+
+
 def main():
     args = parse_phase_start_args(sys.argv[1:])
     is_new_run, is_resume = args.new_run, args.resume
@@ -689,6 +735,10 @@ def main():
     fork_refusal = same_session_fork_refusal(repo, own_session_id)
     if fork_refusal is not None:
         sys.exit(fork_refusal)
+
+    stop_refusal = unread_phase_refusal(repo, args.phase, own_session_id)
+    if stop_refusal is not None:
+        sys.exit(stop_refusal)
 
     plan_path = _plan_arg_path(args.phase)
     fresh_stamp = current_fresh_launch_stamp(own_session_id, repo)

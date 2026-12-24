@@ -52,13 +52,13 @@ from verifier_rows_store import (
     is_gap,
     log_rows,
     log_text,
+    open_criteria_problem,
     owed_items,
     row_labels,
     save_rows_state,
     state_path,
     state_rows,
     verdict_result,
-    waiting_problem,
     write_all,
 )
 
@@ -82,11 +82,11 @@ __all__ = [
     "is_gap",
     "log_rows",
     "log_text",
+    "open_criteria_problem",
     "save_rows_state",
     "state_path",
     "state_rows",
     "verdict_result",
-    "waiting_problem",
     "write_all",
 ]
 

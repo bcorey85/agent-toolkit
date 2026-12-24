@@ -445,10 +445,6 @@ def latest_phase_attempt(repo, plan, phase, base, started):
     )
 
 
-def phase_check_attempted(repo, plan, phase, base, started):
-    return latest_phase_attempt(repo, plan, phase, base, started) is not None
-
-
 def command_is_readable(started):
     """False when the started row names a command text that cannot be read as bash: its exit and summary then say
     nothing about what ran. A row with no command text is left to the other checks."""

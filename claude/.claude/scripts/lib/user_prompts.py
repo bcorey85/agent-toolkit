@@ -7,6 +7,7 @@ hook itself."""
 
 import re
 
+import iso_time
 import script_utils
 from launched_command import command_call_arguments
 
@@ -122,6 +123,46 @@ def typed_prompt(record):
     if text is not None and text.strip():
         return text
     return None
+
+
+def is_queued_user_message(record):
+    """Whether a record is a message the user typed while a turn ran, which reaches the session inside that turn."""
+    queued = record.get("attachment")
+    if record.get("type") != "attachment" or record.get("isSidechain") or not isinstance(queued, dict):
+        return False
+    origin = queued.get("origin")
+    is_human = isinstance(origin, dict) and origin.get("kind") == "human"
+    return queued.get("type") == "queued_command" and is_human
+
+
+def is_user_message_with_attachments(record):
+    """Whether a turn starts with a message of several blocks, such as a screenshot with a line of text, that the user
+    sent. typed_prompt reads text alone and gives None for it."""
+    content = (record.get("message") or {}).get("content")
+    origin = record.get("origin")
+    is_human = isinstance(origin, dict) and origin.get("kind") == "human"
+    return is_human and isinstance(content, list) and starts_turn(record)
+
+
+def is_from_user(record):
+    return bool(typed_prompt(record)) or is_queued_user_message(record) or is_user_message_with_attachments(record)
+
+
+def user_wrote_since(transcript_path, moment):
+    """Whether the user typed anything in the session at or after `moment`, a datetime with a zone. OSError when the
+    transcript cannot be read."""
+    with open(transcript_path, encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            record = script_utils.transcript_record(line)
+            if record is None or not is_from_user(record):
+                continue
+            try:
+                written = iso_time.parse_zoned_iso_timestamp(str(record.get("timestamp")))
+            except iso_time.IsoTimestampError:
+                continue
+            if written >= moment:
+                return True
+    return False
 
 
 def latest_prompt(transcript_path):

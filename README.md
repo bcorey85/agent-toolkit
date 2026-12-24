@@ -110,9 +110,9 @@ Each phase runs this sequence:
 
 1. The main session builds the phase and writes its tests. It stays the builder for the next phases.
 2. It reads its own diff against `skills/coder-core/quality-read.md`, then runs the phase check
-   (`scripts/code/code_wait.py check`: lint, types and the changed tests). No agent reviews a phase. `code-reviewer` and `docs-reviewer` (each round), `test-reviewer` (every branch-exit round, with
-   the cull and intent audit) and `smell-reviewer` (round two; Step 2's smell finder covers round one) run in
-   `/close-branch`'s whole-branch review loop. Every reviewer agent is built from one shared core
+   (`scripts/code/code_wait.py check`: lint, types and the changed tests). No agent reviews a phase: `/close-branch`
+   reviews the whole branch with `code-reviewer`, `smell-reviewer` and `plan-verifier`, and with `docs-reviewer` and
+   `domain-language-reviewer` when they apply. Every reviewer agent is built from one shared core
    (`skills/_shared/reviewer/core.md`) and its duty pack (`skills/_shared/reviewer/packs/`) by
    `scripts/tools/build_reviewers.py`: edit those sources and run it, never an agent file. It also writes the
    smell pack's marked definition of a copy into `agents/coder.md`; the rest of that file is edited by hand.
@@ -133,9 +133,9 @@ a push after a `switch` or HEAD-moving `checkout` earlier in the same command an
 
 ### 4. Closing phase — after the last `/code` phase
 
-`/close-branch` runs the whole closing pass once: scripts, two report-only reviewers on the branch diff, one coder
-that fixes the findings `/close-branch` Step 3 sends it, then the review loop in
-`skills/_shared/review-loop.md` over the whole branch (review rounds, full check, credit and plan-verifier verdicts), then the recap sheet.
+`/close-branch` runs the whole closing pass once, in the main session: scripts, the reviewers and the criteria check at
+the same time on one frozen tree, one batch of fixes, a fresh review of those fixes, then the full check, the plan's
+commands and the criteria once on the final tree, credit, and the recap sheet.
 
 Read the residue queue and run the smoke checklist. After approval, `/close-branch` follows the plan's ADR decision (or repo default without a plan), runs guarded deletion of the plan folder, and saves local done. User close does not wait for CI or review credit; push and PR creation are separate. Autonomous lanes still wait for CI and credit and tick before cleanup.
 

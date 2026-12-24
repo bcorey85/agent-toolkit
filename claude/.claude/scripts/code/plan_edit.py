@@ -18,7 +18,6 @@ import code_run_folder
 import code_run_names
 import concentration
 import full_check_receipt
-import iso_time
 import plan_format
 import resume_review_gate
 import review_credit
@@ -159,9 +158,6 @@ def _require_review(plan, phase_id):
             "before tick"
         )
 
-    # Check the live work tree, not HEAD or a previous loop's result. A branch review can cover a narrower phase.
-    if reviewed_tree.tree_fingerprint(repo, base=base) == reviewed_tree.NO_CHANGE_FINGERPRINT:
-        return
     started = phase_file.stat().st_mtime
     evidence = full_check_receipt.current_phase_evidence(repo, plan, phase_id, base, started)
     if evidence:
@@ -169,41 +165,33 @@ def _require_review(plan, phase_id):
         if untested:
             print(f"Phase {phase_id}: no tests ran; changed code files: {', '.join(untested)}")
         return
-    if full_check_receipt.phase_check_attempted(repo, plan, phase_id, base, started):
-        wait_argv = [
-            "python3",
-            str(pathlib.Path(__file__).resolve().parent / code_run_names.WAIT_SCRIPT),
-            code_run_names.WAIT_CHECK_VERB,
-            str(repo),
-        ]
-        rerun_argv = [
-            *wait_argv,
-            code_run_names.CHECK_FLAGS_MARK,
-            "--base",
-            base,
-            "--log",
-            str(phase_file.parent / "check.log"),
-            "--plan",
-            str(plan),
-            "--phase",
-            str(phase_id),
-        ]
-        still_running = code_run_names.CHECK_STILL_RUNNING_EXIT
-        raise ValueError(
-            f"Phase {phase_id} lacks a passing targeted check of the current tree; rerun `{shlex.join(rerun_argv)}`. "
-            f"Exit {still_running} means the check still runs: repeat `{shlex.join(wait_argv)}` until it exits with "
-            f"another code, and never read {still_running} as a pass or a failure. After exit 3, make the first call "
-            f"again once; stop on a second exit 3. After any repair, add "
-            f"{code_run_names.CHECK_RESTART_FLAG} before the `{code_run_names.CHECK_FLAGS_MARK}`."
-        )
-    credit = review_credit.check_credit(repo, target=None).record
-    if credit and isinstance(credit.get("at"), str) and isinstance(credit.get("merge_base"), str):
-        reviewed_at = iso_time.parse_zoned_iso_timestamp(credit["at"])
-        if reviewed_at.timestamp() >= phase_file.stat().st_mtime and script_utils.is_ancestor(
-            repo, credit["merge_base"], base
-        ):
-            return
-    raise ValueError(f"Phase {phase_id} lacks current review credit; run the review loop against {base} before tick")
+
+    wait_argv = [
+        "python3",
+        str(pathlib.Path(__file__).resolve().parent / code_run_names.WAIT_SCRIPT),
+        code_run_names.WAIT_CHECK_VERB,
+        str(repo),
+    ]
+    rerun_argv = [
+        *wait_argv,
+        code_run_names.CHECK_FLAGS_MARK,
+        "--base",
+        base,
+        "--log",
+        str(phase_file.parent / "check.log"),
+        "--plan",
+        str(plan),
+        "--phase",
+        str(phase_id),
+    ]
+    still_running = code_run_names.CHECK_STILL_RUNNING_EXIT
+    raise ValueError(
+        f"Phase {phase_id} lacks a passing targeted check of the current tree; rerun `{shlex.join(rerun_argv)}`. "
+        f"Exit {still_running} means the check still runs: repeat `{shlex.join(wait_argv)}` until it exits with "
+        f"another code, and never read {still_running} as a pass or a failure. After exit 3, make the first call "
+        f"again once; stop on a second exit 3. After any repair, add "
+        f"{code_run_names.CHECK_RESTART_FLAG} before the `{code_run_names.CHECK_FLAGS_MARK}`."
+    )
 
 
 def _edit_tick(plan_path, phase_id):

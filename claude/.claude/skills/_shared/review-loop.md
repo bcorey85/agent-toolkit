@@ -12,7 +12,7 @@ The caller gives you:
 - `<repo>`: the repo's absolute root. `<run folder>` is the path `git -C <repo> rev-parse --path-format=absolute
   --git-path code-phase` prints; make it with `mkdir -p`.
 - `<base>`: the commit the review diffs against.
-- `<scope>`: `phase` (/code phase or `/review plan=<path> phase=<N>`), `branch-exit` (a whole-branch explicit base), `addendum` (an explicit base not proven to cover the whole branch), otherwise `standalone`.
+- `<scope>`: `phase` (`/review plan=<path> phase=<N>`), `branch-exit` (a whole-branch explicit base), `addendum` (an explicit base not proven to cover the whole branch), otherwise `standalone`.
 - `<plan>` and `<N>` when a plan exists (`<N>` only for a phase).
 - Notes: in `phase` scope read `<run folder>/run-notes.txt` when present. This is the run notes file `/code`
   passes, not a second set of caller notes. Keep any separate caller notes.

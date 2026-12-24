@@ -85,6 +85,25 @@ class PhaseStartNotesTest(PhaseStartFixture):
         block = {"type": "tool_use", "name": "Skill", "input": {"skill": "code", "args": args}}
         return {"type": "assistant", "cwd": str(self.repo), "message": {"content": [block]}}
 
+    def test_the_next_phase_waits_until_the_user_answers_the_stop(self):
+        plan = str(self.repo / "docs/plans/p.md")
+        launch = {"type": "user", "timestamp": "2026-01-01T00:00:00.000Z", "message": {"content": "start phase 1"}}
+        self.write_session_transcript([launch])
+        started = self.phase_start_with("--new-run", "--phase", plan, "1")
+        self.assertEqual(0, started.returncode, started.stderr)
+        stop = self.repo / ".git/code-phase/stop.md"
+        stop.write_text("Phase 1 is done.\n", encoding="utf-8")
+
+        unanswered = self.phase_start_with("--resume", "--phase", plan, "2")
+
+        self.assertNotEqual(0, unanswered.returncode)
+        self.assertTrue(stop.is_file())
+
+        reply = {"type": "user", "timestamp": "2099-01-01T00:00:00.000Z", "message": {"content": "go on"}}
+        self.write_session_transcript([launch, reply])
+        answered = self.phase_start_with("--resume", "--phase", plan, "2")
+        self.assertEqual(0, answered.returncode, answered.stderr)
+
     def test_note_from_launch_reads_a_typed_code_launch_newer_than_a_skill_launch(self):
         older = self.skill_launch_record(f"{self.repo}/docs/plans/old.md 1 Older launch note.")
         typed_text = (
@@ -193,6 +212,8 @@ class PhaseStartNotesTest(PhaseStartFixture):
         git(self.repo, "commit", "-q", "-m", "add plan")
 
         note_1 = "Keep  double spaces; “phase-one”"
+        # The user answers the stop of phase 1.
+        go = {"type": "user", "timestamp": "2099-01-01T00:00:00.000Z", "message": {"content": "go"}}
         note_2 = "Carry into phase two."
         launch_1 = self.skill_launch_record(f"{plan} 1 {note_1}")
         self.write_session_transcript([launch_1])
@@ -204,7 +225,7 @@ class PhaseStartNotesTest(PhaseStartFixture):
         git(self.repo, "commit", "-q", "-m", "tick phase 1")
 
         launch_2 = self.skill_launch_record(f"resume {plan} 2 {note_2}")
-        self.write_session_transcript([launch_1, launch_2])
+        self.write_session_transcript([launch_1, go, launch_2])
         resumed = self.phase_start_with("--resume", "--phase", str(plan), "2", "--note-from-launch")
         self.assertEqual(0, resumed.returncode, resumed.stderr)
 
