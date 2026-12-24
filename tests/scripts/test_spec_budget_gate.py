@@ -173,9 +173,10 @@ class SpecBudgetGateTest(unittest.TestCase):
         self.put("skills/_shared/design-decision-format.md", words(9000))
         self.assert_allowed(self.write(path, words(200)))
 
-    def test_templates_and_unrelated_files_do_not_count_toward_total(self):
+    def test_templates_scripts_and_unrelated_files_do_not_count_toward_total(self):
         path = self.put("skills/eng-spec/SKILL.md", words(100))
         self.put("skills/eng-spec/templates/t.md", words(9000))
+        self.put("skills/eng-spec/scripts/s.py", words(9000))
         self.put("agents/coder.md", words(9000))
         self.put("skills/other/SKILL.md", words(9000))
         self.assert_allowed(self.write(path, words(200)))
