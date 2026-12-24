@@ -7,6 +7,7 @@ generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T08:20:00-06:0
 seq: 2
 origin: "user"
 kind: "user-rule"
+breaking: true
 components: ["skill/code", "skill/coder-core", "rule/orchestration"]
 evidence: ["user rule", "bench run"]
 watches: []
