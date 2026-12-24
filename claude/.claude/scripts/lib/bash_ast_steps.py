@@ -33,7 +33,6 @@ def _foreign(parsed, anchor, other):
 
 def _visible(parsed, anchor, low, high):
     """The statement positions in low..high that are no part of a substitution inside another statement."""
-    high = min(high, len(parsed.statements) - 1)
     return [position for position in range(low, high + 1) if not _foreign(parsed, anchor, position)]
 
 

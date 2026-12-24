@@ -12,7 +12,7 @@ from unittest import mock
 
 import toolkit_paths
 
-for folder in (toolkit_paths.GATES_DIR, toolkit_paths.REVIEW_DIR, toolkit_paths.LIB_DIR):
+for folder in (toolkit_paths.REVIEW_DIR, toolkit_paths.LIB_DIR):
     sys.path.insert(0, str(folder))
 import full_check  # noqa: E402
 import review_credit  # noqa: E402
