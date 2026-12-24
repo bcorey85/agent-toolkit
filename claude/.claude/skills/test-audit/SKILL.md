@@ -99,7 +99,7 @@ Only the user starts it: never from another skill, a finding or a red suite. No 
 ## What NOT to do
 
 - **Never edit code or tests** — findings route to `/review findings=`, accepted cull-all cuts to `coder`; this phase dispatches.
-- **Never `git add`, commit, or open a PR** — residue + recap are `/close-branch`'s.
+- **Never `git add`, commit, or open a PR** — the walk and last message are `/close-branch`'s.
 
 ## Arguments
 
