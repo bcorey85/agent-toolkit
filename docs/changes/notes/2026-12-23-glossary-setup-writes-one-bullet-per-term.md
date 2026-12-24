@@ -13,7 +13,7 @@ proof: ["2026-12-23: a fresh agent followed the new setup text on the backend of
 watches: []
 test: ""
 asked: "2026-12-23: the user asked for a glossary layout that wastes less space, and approved one bullet per term"
-unmeasured: "One dry run of four terms, none with two names to avoid. No intake number reads the layout."
+unmeasured: "One dry run of four terms, none with two names to avoid. The sort and path wording was added after that run, which had asked for both. No intake number reads the layout."
 ---
 
 ## Change
@@ -21,6 +21,16 @@ unmeasured: "One dry run of four terms, none with two names to avoid. No intake 
 The template in `claude/.claude/skills/glossary/SKILL.md` gives each term one bullet: the term, its kind, its meaning, the names to
 avoid and the defining symbol. It was a `###` heading with a blank line between each part. A 50-term glossary went from
 over 300 lines to 76 with no text removed. Existing glossaries keep their own format, as the skill already says.
+
+The sort ignores case, and each file is a path from the repo root.
+
+These files cited the dotfiles glossary's removed term headings, and now name the glossary entry:
+
+- `claude/.claude/agents/architect.md`
+- `claude/.claude/agents/complexity-reviewer.md`
+- `claude/.claude/agents/smell-reviewer.md`
+- `claude/.claude/skills/_shared/reviewer/packs/smell.md`
+- `claude/.claude/skills/architect-core/SKILL.md`
 
 ## Evidence
 

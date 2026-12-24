@@ -55,7 +55,7 @@ Otherwise, scan the code for domain words, in this order:
 Use an Explore subagent for the sweep on a large repo. Read the defining code yourself for each kept word.
 
 Write `docs/glossary.md`: one `##` heading per domain area, named for the part of the business it covers, and under it
-one bullet per term, each on one unwrapped line, sorted A to Z. Never a Markdown table or a heading per term:
+one bullet per term, each on one unwrapped line, sorted A to Z ignoring case. Never a Markdown table or a heading per term:
 
 ```
 # Glossary
@@ -71,7 +71,7 @@ one bullet per term, each on one unwrapped line, sorted A to Z. Never a Markdown
 ```
 
 - Kind: noun, verb, adjective, state or event. Give a verb its own entry only if it passes the same test as a noun.
-- Name the defining symbol and its file, never a line number. A term defined in prose names the file and its section
+- Name the defining symbol and its file, as a path from the repo root, never a line number. A term defined in prose names the file and its section
   heading. A term a whole module defines names the file alone.
 - One plain sentence that says what the thing is, read from the code, never guessed from the name. Never say how the
   code computes it, and never copy a list of values, a number or a format the code owns. A meaning you could not
