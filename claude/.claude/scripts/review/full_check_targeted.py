@@ -15,7 +15,6 @@ sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder
 
 import base_failure_run
 import bash_ast
-import check_output
 import check_scope
 import command_runs
 import command_targets
@@ -389,17 +388,9 @@ def _judge_step(context, step, result, tail, details, changes, dirty_files):
         _keep_excused(context, details, judgment)
     _report_step(repo, result, details, left_out, command, judgment)
     if status and not excused:
-        if is_setup_fault_result(result):
-            _report_deselected_tests(context, details["exit_code"])
         print(tail)
         return status
     return _tree_change_status(context, step, changes, dirty_files)
-
-
-def _report_deselected_tests(context, exit_code):
-    step_output = pathlib.Path(context.scratch_path).read_text(errors="replace")
-    if check_output.deselected_every_test(exit_code, step_output):
-        print(f"targeted check: {check_output.ALL_TESTS_DESELECTED_FAULT}")
 
 
 def _run_fresh_step(context, step, state, backup_dir, remaining):
