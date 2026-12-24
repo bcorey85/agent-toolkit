@@ -15,11 +15,11 @@ test: ""
 
 ## Change
 
-- The shared `+deep` option is dropped, because it changed nothing. A typed `+deep` is stripped. `/peer-review` keeps its own.
+- The shared `+deep` option is dropped, because it changed nothing. A typed `+deep` is stripped. `/peer-review` keeps its own. Files: `claude/.claude/skills/_shared/modifiers.md`, `claude/.claude/skills/cc/SKILL.md`, `claude/.claude/skills/pr-comments/SKILL.md` and `claude/.claude/skills/refactor/SKILL.md`.
 - With no bash grammar installed, the session start warning says that every Bash call is blocked and that the user must install the grammar.
-- `/hillclimb` queues a candidate with the `--direction` option that the queue command needs.
-- `/peer-review` passes `stage: pr-human` to `/escape`.
-- `closing-phases.md`, `plan-format.md`, `/code`, `/close-branch` and the `inline_interpreter_hint.py` docstring no longer contradict the step they describe.
+- `/hillclimb` queues a candidate with the `--direction` option that the queue command needs (`claude/.claude/skills/hillclimb/SKILL.md`).
+- `/peer-review` passes `stage: pr-human` to `/escape` (`claude/.claude/skills/peer-review/SKILL.md`).
+- `claude/.claude/skills/_shared/closing-phases.md`, `claude/.claude/skills/_shared/plan-format.md`, `claude/.claude/skills/code/SKILL.md`, `claude/.claude/skills/close-branch/SKILL.md` and the `inline_interpreter_hint.py` docstring no longer contradict the step they describe.
 - The README states the release level by `kind`, and that the security gates always log a block. `docs/agent-evals.md` drops four parts that no longer exist.
 
 ## Evidence

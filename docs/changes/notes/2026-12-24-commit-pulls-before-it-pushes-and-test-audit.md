@@ -15,8 +15,8 @@ proof: ["push_branch.py push of 40debc9a on fix/reflect-audit-findings, 2026-12-
 
 ## Change
 
-- `/commit` pushes through `push_branch.py`. It now pulls first, refuses a protected branch outside a direct-edit repo, and stops when the remote moved while tracked files have uncommitted changes. `+no-push` and the worktree exception stay.
-- `/test-audit` sends a `PINS-BUG` finding to `/review findings=` with the cull and weak findings. Before, no step took it.
+- `/commit` (`claude/.claude/skills/commit/SKILL.md`) pushes through `push_branch.py`. It now pulls first, refuses a protected branch outside a direct-edit repo, and stops when the remote moved while tracked files have uncommitted changes. `+no-push` and the worktree exception stay.
+- `/test-audit` (`claude/.claude/skills/test-audit/SKILL.md`) sends a `PINS-BUG` finding to `/review findings=` with the cull and weak findings. Before, no step took it.
 
 ## Evidence
 
