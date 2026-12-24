@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Append a plan deviation, tick a phase, or look up the base of a committed phase.
+"""Append a plan deviation, or look up the base of a committed phase.
 
 plan_edit.py deviation <plan> "<line>"
-plan_edit.py tick <plan> <phase>
 plan_edit.py review-base <plan> <phase>
 """
 
@@ -28,27 +27,6 @@ def _edit_deviation(plan_path, raw_line):
     resolved = plan_format.plan_file_of(plan_path)
     plan_format.append_deviation(resolved, [entry_line])
     print(f"plan_edit: added deviation to {resolved}")
-
-
-def _edit_tick(plan_path, phase_id):
-    resolved = plan_format.plan_file_of(plan_path)
-    text = resolved.read_text()
-    lines = text.splitlines(keepends=True)
-    matches = [
-        (index, match.group(1))
-        for index, match in plan_format.phase_status_rows(lines)
-        if match and match.group(2) == phase_id
-    ]
-    if not matches:
-        raise ValueError(f"Phase {phase_id} not found under `## Phase Status` in {resolved}")
-    if len(matches) > 1:
-        raise ValueError(f"Phase {phase_id} appears {len(matches)} times under `## Phase Status` in {resolved}")
-    line_index, mark = matches[0]
-    if mark != " ":
-        raise ValueError(f"Phase {phase_id} in {resolved} is already marked [{mark}], not [ ]")
-    lines[line_index] = lines[line_index].replace("[ ]", "[x]", 1)
-    script_utils.write_text_atomically(resolved, "".join(lines))
-    print(f"plan_edit: ticked Phase {phase_id} in {resolved}")
 
 
 def _require_review_section(plan, phase_id):
@@ -103,10 +81,6 @@ def _plan_edit_parser():
     dev.add_argument("plan", help="path to the plan file or task folder")
     dev.add_argument("line", help="single-line deviation text")
 
-    tick = sub.add_parser("tick", help="tick one `- [ ] Phase <id>:` line under `## Phase Status`")
-    tick.add_argument("plan", help="path to the plan file or task folder")
-    tick.add_argument("phase", help="phase id (e.g. 1, 2, 5b)")
-
     review_base = sub.add_parser("review-base", help="print the committed phase's review inputs as JSON")
     review_base.add_argument("plan", help="path to the plan file or task folder")
     review_base.add_argument("phase", help="phase id (e.g. 1, 2, 5b)")
@@ -118,8 +92,6 @@ def main(argv=None):
     try:
         if args.verb == "deviation":
             _edit_deviation(args.plan, args.line)
-        elif args.verb == "tick":
-            _edit_tick(args.plan, args.phase)
         elif args.verb == "review-base":
             _review_base(args.plan, args.phase)
     except (plan_format.PlanFormatError, reviewed_tree.TreeFingerprintError, ValueError, OSError) as error:

@@ -14,7 +14,6 @@ import toolkit_paths
 
 for folder in (toolkit_paths.REVIEW_DIR, toolkit_paths.LIB_DIR):
     sys.path.insert(0, str(folder))
-import full_check  # noqa: E402
 import review_credit  # noqa: E402
 import reviewed_tree  # noqa: E402
 
@@ -49,7 +48,6 @@ class TreeIdentityCallers(unittest.TestCase):
         return {
             "reviewed_tree.fingerprint": reviewed_tree.fingerprint(self.top)[1],
             "review_credit.code_fingerprint": review_credit.code_fingerprint(self.top, "HEAD", target=None).fingerprint,
-            "full_check.checked_tree_fingerprint": full_check.checked_tree_fingerprint(str(self.top), str(self.log)),
         }
 
     def test_untracked_file_change_gives_every_caller_a_new_fingerprint(self):
@@ -67,30 +65,6 @@ class TreeIdentityCallers(unittest.TestCase):
 
         for name, value in values.items():
             self.assertEqual(value, tree_value, f"{name} disagrees with reviewed_tree on the same tree")
-
-    def test_full_check_fingerprints_a_repo_with_no_commit_against_the_empty_tree(self):
-        unborn = pathlib.Path(tempfile.mkdtemp()).resolve()
-        self.addCleanup(shutil.rmtree, unborn, ignore_errors=True)
-        git(unborn, "init", "-q")
-        (unborn / "staged.txt").write_text("staged\n")
-        git(unborn, "add", "staged.txt")
-        log = unborn.parent / (unborn.name + ".log")
-
-        checked = full_check.checked_tree_fingerprint(str(unborn), str(log))
-        empty_tree = git(unborn, "hash-object", "-t", "tree", os.devnull).stdout.decode().strip()
-        expected = reviewed_tree.tree_fingerprint(unborn, base=empty_tree)
-
-        self.assertIsNotNone(checked)
-        self.assertEqual(checked, expected)
-
-    def test_full_check_fingerprint_leaves_its_own_log_out(self):
-        inside_log = self.top / "check.log"
-        before = full_check.checked_tree_fingerprint(str(self.top), str(inside_log))
-
-        inside_log.write_text("output\n")
-        after = full_check.checked_tree_fingerprint(str(self.top), str(inside_log))
-
-        self.assertEqual(after, before)
 
 
 if __name__ == "__main__":

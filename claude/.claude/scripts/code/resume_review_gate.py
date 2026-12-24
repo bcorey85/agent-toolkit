@@ -1,12 +1,12 @@
 """The resume record of a /code run and the check that a resume which changed source was checked again.
 
-phase_start.py --resume writes <run folder>/resume.json: {"repo", "head", "tree", "at", "denied"}, plus `work_tree` (the
+A /code resume record is <run folder>/resume.json: {"repo", "head", "tree", "at", "denied"}, plus `work_tree` (the
 full work-tree fingerprint), `plan` and `plan_digest` (the phase's plan file and its content digest), `notes_length`
 (the run-notes.txt length now) and `feedback_digest` (the digest of the feedback this resume got). The write of
 stop.md through code/write_stop.py asks resume_block_reason first: a resume whose tree moved with no phase check or
 review loop after it is blocked once; then a stop that repeats the previous stop's `To go on:` line with nothing changed
-is blocked once (`repeat_denied`) until it names a `Repeat stop:` step. A later phase_start.py --resume asks
-repeat_stop_unchanged before it moves stop.md aside.
+is blocked once (`repeat_denied`) until it names a `Repeat stop:` step. No script calls `record_resume` or
+`repeat_stop_unchanged` now, so the check passes unless a record exists.
 
 A missing resume.json means the run is not a resume, so the check passes (fail-open). So does a run folder that holds a
 loop-dir file, whatever resume.json holds, or a review state file newer than the record (its `at`, or for a record that

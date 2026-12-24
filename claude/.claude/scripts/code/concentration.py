@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""concentration.py <base-sha>: the concentration gate of the Close pass (`/close-branch` Step 1).
+"""concentration.py <base-sha>: the concentration gate of a branch.
 
 Prints the added source lines of the branch's largest module and of the whole branch (`git diff <base-sha>...HEAD`),
 leaving out the lines git's move detection marks as moved, then either the module to run `/refactor simplify` on and
@@ -53,33 +53,9 @@ class RecapLine:
     clear: str
     flagged: str
 
-    def present(self, text):
-        return (
-            text.startswith(self.label)
-            and all(token in text for token in self.counts)
-            and ADDED_LINES_EVIDENCE in text
-            and (self.clear in text or self.flagged in text)
-        )
-
 
 GATE = RecapLine("Concentration gate:", ("largest module", "branch"), "Not triggered", "TRIGGERED")
 SPLIT = RecapLine("Diff split:", SPLIT_PARTS, "No part over", "OVERSIZED:")
-
-
-def require_recap_lines(recap_file, lines):
-    """Check the evidence in a saved recap, not a new diff that may have changed since the gate ran."""
-    texts = []
-    for line in lines:
-        text = line.strip()
-        if text.startswith(("- ", "* ")):
-            text = text[2:]
-        texts.append(text.replace("*", "").replace("`", "").strip())
-    for required in (GATE, SPLIT):
-        if not any(required.present(text) for text in texts):
-            raise ValueError(
-                f"{recap_file}: `### Concentration` lacks a `{required.label}` line with "
-                f"counts and a verdict (`{required.clear}` or `{required.flagged}`)"
-            )
 
 
 def concentration_gate(repo_dir, base):

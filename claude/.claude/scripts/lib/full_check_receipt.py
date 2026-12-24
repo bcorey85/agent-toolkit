@@ -1,6 +1,5 @@
-"""The full-check receipt: the one record that a full check ran on a tree, written only by review/full_check.py and
-read by every gate that asks whether it did. A gate never matches a command's text or a result line to decide that.
-
+"""The full-check receipt: the one record that a full check ran on a tree, read by every gate that asks whether it
+did. A gate never matches a command's text or a result line to decide that.
 Store: append-only JSON lines at `git rev-parse --git-path full-check/receipts.jsonl`, so each work tree keeps its own.
 Every row carries the `run_id` of one run and a `kind`:
 

@@ -23,7 +23,7 @@ PREVIOUS_NAMES = {
     CLOSE_REVIEW_STOP_FILE: "close-review-stop.prev.md",
     RUN_NOTES_FILE: "run-notes.prev.txt",
 }
-# Where phase_start moves a stale stop.md. Outside STOP_FILES: the relay reads it to exit 1 on a run that wrote no new
+# Where a stale stop.md is moved aside. Outside STOP_FILES: the relay reads it to exit 1 on a run that wrote no new
 # stop, and relays it only once, as a bounced stop.md. A review-stop.md that `write_stop.py --start` moved aside is
 # read the same way.
 PREVIOUS_STOP_FILE = PREVIOUS_NAMES[STOP_FILE]

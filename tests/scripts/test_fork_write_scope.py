@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 
+import receipt_repo
 import toolkit_paths
 
 HOOK = pathlib.Path(os.environ.get("FORK_WRITE_SCOPE") or toolkit_paths.GATES_DIR / "fork_write_scope.py")
@@ -225,9 +226,8 @@ class ResumeReviewTest(unittest.TestCase):
             resume_review_gate.record_resume(self.run_folder, self.repo, plan=str(plan))
             (self.run_folder / "stop.md").unlink(missing_ok=True)
             (self.repo / "app.py").write_text(source)
-            check_args = [str(self.repo), "--targeted", "--base", base, "--log", str(self.run_folder / "check.log")]
-            check_args += ["--plan", str(plan), "--phase", phase]
-            run(toolkit_paths.REVIEW_DIR / "full_check.py", *check_args)
+            log = self.run_folder / "check.log"
+            receipt_repo.plant_targeted_check(self.repo, log, base=base, plan=str(plan), phase=phase)
 
             stop_write = self.write_stop()
             self.assertEqual(decision(stop_write), expected, f"phase {phase}")

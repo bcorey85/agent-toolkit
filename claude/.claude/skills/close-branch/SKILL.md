@@ -63,7 +63,6 @@ When the repo's CLAUDE.md or the lane brief says `merge_gate.py` lands this bran
      messages, admin and history, background jobs, unchanged files included. Say for each route whether the rule
      holds there, with file:line. A route that skips the rule is a finding.
      Also name each changed path whose failure would do real harm and that no test covers, AC or not.
-     After your own list, read <run folder>/quality-read.md when it exists: the builder's claims to test, not proof.
      End with `Not read:` and each changed or high-risk file you did not read in full, or `Not read: none`.
      ```
 
