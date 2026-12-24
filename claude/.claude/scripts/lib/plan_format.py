@@ -55,7 +55,6 @@ from plan_automated_items import (
 from plan_criteria import (
     AC_HEADING,
     AC_HEADING_LOOSE,
-    AC_LINE,
     AC_REFERENCE,
     AC_STOP_WORDS,
     AC_TOKEN,
@@ -504,7 +503,6 @@ __all__ = [
     "ACCEPTANCE_HEADING",
     "AC_HEADING",
     "AC_HEADING_LOOSE",
-    "AC_LINE",
     "AC_REFERENCE",
     "AC_STOP_WORDS",
     "AC_TOKEN",

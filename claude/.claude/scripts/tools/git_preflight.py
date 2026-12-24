@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
-from script_utils import run_git
+from script_utils import current_branch, run_git
 
 TRUNK_BRANCHES = frozenset({"main", "master"})
 
@@ -27,39 +27,71 @@ def check_patch(repo, patch_path):
         return [f"patch: file not found: {patch_path}"]
     done = run_git(repo, "apply", "--check", patch_path)
     if done.returncode != 0:
-        detail = (done.stderr or done.stdout).strip()
-        return [f"patch: git apply --check failed: {detail}"]
+        detail = done.stderr or done.stdout
+        return [_git_failure("patch", "apply --check", detail)]
     return []
 
 
+def _git_failure(check, command, detail):
+    return f"{check}: git {command} failed: {detail.strip()}"
+
+
+def _branch_read_failure(check):
+    return _git_failure(check, "branch --show-current", "no branch was read")
+
+
 def check_no_direct_trunk(repo):
-    branch = run_git(repo, "branch", "--show-current").stdout.strip()
+    branch = current_branch(repo)
+    if branch is None:
+        return [_branch_read_failure("trunk")]
     if branch in TRUNK_BRANCHES:
         return [f"trunk: HEAD is directly on '{branch}'; use a branch or worktree instead"]
     return []
 
 
+def _change_payload(repo):
+    """(payload, problems): the name-status input of change-file-check, and one line for each git call that failed."""
+    # Include tracked changes plus untracked files (as `A\0<path>\0`) so new change notes count before `git add`.
+    problems = []
+    payload = b""
+    diff = subprocess.run(
+        ["git", "-C", str(repo), "diff", "HEAD", "--name-status", "-z", "--no-renames"],
+        capture_output=True,
+        check=False,
+    )
+    if diff.returncode != 0:
+        detail = diff.stderr.decode(errors="replace")
+        problems.append(_git_failure("commit-hook", "diff HEAD", detail))
+    else:
+        payload = diff.stdout
+
+    untracked = subprocess.run(
+        ["git", "-C", str(repo), "ls-files", "--others", "--exclude-standard", "-z"],
+        capture_output=True,
+        check=False,
+    )
+    if untracked.returncode != 0:
+        detail = untracked.stderr.decode(errors="replace")
+        problems.append(_git_failure("commit-hook", "ls-files", detail))
+    else:
+        for item in untracked.stdout.split(b"\0"):
+            if item:
+                payload += b"A\0" + item + b"\0"
+    return payload, problems
+
+
 def check_commit_hooks(repo):
+    # A repo with neither hook below runs no other git call, so a folder that is no repo would pass.
+    probed = run_git(repo, "rev-parse", "--git-dir")
+    if probed.returncode != 0:
+        return [_git_failure("commit-hook", "rev-parse --git-dir", probed.stderr)]
+
     problems = []
     repo_path = pathlib.Path(repo)
     change_check = repo_path / ".githooks" / "change-file-check"
     if change_check.is_file() and os.access(change_check, os.X_OK):
-        # Include tracked changes plus untracked files (as `A\0<path>\0`) so new change notes count before `git add`.
-        diff = subprocess.run(
-            ["git", "-C", str(repo), "diff", "HEAD", "--name-status", "-z", "--no-renames"],
-            capture_output=True,
-            check=False,
-        )
-        untracked = subprocess.run(
-            ["git", "-C", str(repo), "ls-files", "--others", "--exclude-standard", "-z"],
-            capture_output=True,
-            check=False,
-        )
-        payload = diff.stdout if diff.returncode == 0 else b""
-        if untracked.returncode == 0 and untracked.stdout:
-            for item in untracked.stdout.split(b"\0"):
-                if item:
-                    payload += b"A\0" + item + b"\0"
+        payload, failures = _change_payload(repo)
+        problems += failures
         if payload:
             checked = subprocess.run(
                 [str(change_check)],
@@ -91,7 +123,7 @@ def check_commit_hooks(repo):
 def _remote_has_trunk(repo, remote):
     listed = run_git(repo, "ls-remote", "--symref", remote, "HEAD", "refs/heads/main", "refs/heads/master")
     if listed.returncode != 0:
-        return None, f"push: git ls-remote {remote} failed: {listed.stderr.strip()}"
+        return None, _git_failure("push", f"ls-remote {remote}", listed.stderr)
     # A symref-only line (`ref: ...`) carries no commit, so it counts as no trunk.
     for line in listed.stdout.splitlines():
         if "\t" in line and not line.startswith("ref: "):
@@ -114,7 +146,11 @@ def _missing_remote_ref_problem(repo, remote, branch):
 
 
 def check_push_conflicts(repo, remote="origin", remote_branch=None, *, no_fetch=False):
-    branch = remote_branch or run_git(repo, "branch", "--show-current").stdout.strip()
+    branch = remote_branch
+    if not branch:
+        branch = current_branch(repo)
+        if branch is None:
+            return [_branch_read_failure("push")]
     if not branch:
         return ["push: detached HEAD; specify --branch"]
 
@@ -124,12 +160,19 @@ def check_push_conflicts(repo, remote="origin", remote_branch=None, *, no_fetch=
             # First push of a brand-new branch: remote ref does not exist yet -> verify remote has a trunk.
             if "couldn't find remote ref" in fetched.stderr:
                 return _missing_remote_ref_problem(repo, remote, branch)
-            return [f"push: git fetch {remote} {branch} failed: {fetched.stderr.strip()}"]
+            return [_git_failure("push", f"fetch {remote} {branch}", fetched.stderr)]
 
     upstream = f"{remote}/{branch}"
-    if run_git(repo, "rev-parse", "-q", "--verify", upstream).returncode != 0:
+    verified = run_git(repo, "rev-parse", "-q", "--verify", upstream)
+    # Exit 1 is git's answer for a ref that does not exist.
+    if verified.returncode == 1:
         return []
+    if verified.returncode != 0:
+        return [_git_failure("push", f"rev-parse {upstream}", verified.stderr)]
+    return _merge_conflicts(repo, upstream)
 
+
+def _merge_conflicts(repo, upstream):
     merged = run_git(repo, "merge-tree", "--write-tree", "--name-only", "HEAD", upstream)
     if merged.returncode == 0:
         return []
@@ -141,7 +184,7 @@ def check_push_conflicts(repo, remote="origin", remote_branch=None, *, no_fetch=
         ]
         conflict_list = ", ".join(conflicts) if conflicts else "unknown files"
         return [f"push: merge/rebase against {upstream} would conflict in: {conflict_list}"]
-    return [f"push: git merge-tree failed: {merged.stderr.strip()}"]
+    return [_git_failure("push", "merge-tree", merged.stderr)]
 
 
 def main(argv=None):

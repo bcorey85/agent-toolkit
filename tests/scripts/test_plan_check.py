@@ -287,6 +287,11 @@ class SpecAcRowsTest(unittest.TestCase):
     def test_a_reworded_ticket_criterion_gives_no_row_under_a_standing_reword_ruling(self):
         self.assertEqual(self.spec_rows(self.STANDING), [])
 
+    def test_a_parenthetical_beside_the_id_is_not_read_as_a_reword(self):
+        (self.folder / "acceptance-criteria.md").write_text("- **AC1** (manual) — The cache reuses the stored value\n")
+
+        self.assertEqual(self.spec_rows("- none"), [])
+
     def test_the_same_reword_gives_a_drift_row_with_no_standing_ruling(self):
         self.assertEqual(len(self.spec_rows("- none")), 1)
 
