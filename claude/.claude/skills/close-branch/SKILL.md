@@ -68,7 +68,7 @@ While it runs, read the diff yourself for a surprise it is not placed to see (a 
 
 ## Step 3: one fix coder
 
-Merge the smell report, the hygiene and concentration findings and your own findings into one list, deduplicated by file and line. Each item keeps its file, line, source and proposed change. Split it in two:
+Merge the smell report, the hygiene and concentration findings and your own findings into one list. Merge two items only when they are the same defect at the same place. Each item keeps its file, line, source and proposed change. Split it in two:
 
 - **For the coder:** every must-fix and should-fix item, graded by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`, your own findings included. Any test an item asks for must meet the core's impact bar with no existing test catching it; never a private helper or verbatim wording/markdown test.
 - **Deferred:** only nits and out-of-bar test requests. An `OVERSIZED:` or `TEST-FANOUT:` line that no rule grades higher is a nit. Log them as deferred in Step 5 and list them under `Deferred findings` in Step 6; never file a follow-up ticket unasked.

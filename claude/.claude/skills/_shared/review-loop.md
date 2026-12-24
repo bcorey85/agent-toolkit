@@ -205,8 +205,9 @@ Recheck it:
 
 Keep the reviewer, `file:line` and checked labels with each finding.
 
-- A finding on a file that does not exist in the repo is dropped.
-- The same file and nearly the same title as a finding already in `<state>` is one finding: keep the first, unless the
+- A finding on a file that does not exist in the repo is dropped, unless the diff deleted that file and the finding
+  names a definition elsewhere that the deletion strands: then put it at that definition.
+- The same file, the same code and nearly the same title as a finding already in `<state>` is one finding: keep the first, unless the
   earlier one was `fixed` and comes back (the fix did not hold): then it is a new `fix`. Seeded findings never merge
   with each other; a reviewer finding merges with a seeded one only on the same file and line.
 - `fix` → status `fix`, except a fix on `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `settings.json`, which becomes
@@ -330,7 +331,8 @@ For `addendum`, also refuse resume if `git -C '<repo>' rev-parse --verify HEAD` 
 Name the failed command or the two SHAs in the blocker. Keep the saved range and reviewer history.
 
 Rule each open ask yourself, read-only, on its own merits from the code, the diff and the plan: `accept` (fix it),
-`reject` (leave it; never a must-fix because of its cost), or `user` only for a product, scope or acceptance-criteria choice the code and the plan do not
+`reject` (leave it: only when the claim is wrong, or for a contained choice you can defend; never a must-fix because of
+its cost, nor a fix **Tradeoff decisions** holds for the user), or `user` only for a product, scope or acceptance-criteria choice the code and the plan do not
 answer, or a held choice under **Tradeoff decisions**. An ask on a protected file (`CLAUDE.md`, `CLAUDE.local.md`,
 `AGENTS.md`, `settings.json`) is always `user`. Preserve required approvals; a resume applies only the user's
 explicit rulings on user asks (typed by the user or verified via `python3 ~/.claude/scripts/code/phase_rulings.py list <repo> --by user`), after checking `ask_tree`. Leave unanswered asks held; an unrecorded proposal from another session is not a ruling.
