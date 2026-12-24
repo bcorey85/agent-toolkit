@@ -10,13 +10,15 @@ kind: "fix"
 components: ["agent/plan-verifier", "agent/test-reviewer", "script/full-check"]
 evidence: ["user-rule", "unproven"]
 watches: []
-unmeasured: "No rule-meter run: the no-test, testable-promise and human-evidence rules in plan-verifier and the matching lines in test-reviewer have no measured lift. The lane may not run a paid meter."
+unmeasured: "Nothing tested the new text of test-reviewer, spec-criteria, plan-format, closing-phases, packs/test.md and 6-finalize.md. The no-test, testable-promise and human-evidence rules in plan-verifier have no measured lift. No rule-meter run: the lane may not run a paid meter."
 queue: "1015"
 ---
 
 ## Change
 
 The plan-verifier settles an AC that no test can apply to, such as a README typo, by reading the code. Its evidence starts `no test applies: <reason>`. The review loop passes these rows on, and the close recap lists each one with its reason. The file type never decides it. Each testable ticket promise, one in a comment or under `Manual only` included, is missing unless an executed test would fail if it broke. An AC that only a person can check needs the captured evidence of that check. A passing lint or type check is no test. The test-reviewer, plan-format, closing-phases, spec-criteria and the /eng-spec coverage sweep say the same.
+
+The rule files are `claude/.claude/agents/plan-verifier.md`, `claude/.claude/agents/test-reviewer.md`, `claude/.claude/agents/spec-criteria.md`, `claude/.claude/skills/_shared/plan-format.md`, `claude/.claude/skills/_shared/closing-phases.md`, `claude/.claude/skills/_shared/reviewer/packs/test.md`, `claude/.claude/skills/eng-spec/phases/6-finalize.md`.
 
 `full_check.py` prints `passed (lint only; no test result)` when the check exits 0, the full suite does not run in CI, and every step is a known linter, type checker or format check, named directly or through a known launcher, with known options only. An unknown option (`--exit-zero`, `--help`), a script, or a make or npm target stays unverified. `round_cap_coverage.py` accepts the lint-only result.
 

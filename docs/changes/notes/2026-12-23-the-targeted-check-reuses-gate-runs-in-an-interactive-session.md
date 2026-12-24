@@ -10,7 +10,7 @@ kind: "fix"
 components: ["script/command-runs", "script/gate-env"]
 evidence: ["one interactive session: the gate and the targeted check ran the same two commands on the same tree and HEAD and differed only in COLUMNS, LINES and the rm-guard folder on PATH"]
 watches: []
-test: "tests/scripts/test_targeted_review_check.py::CommandRunReuseTest.test_a_hand_back_pass_is_reused_from_the_bash_call_of_an_interactive_session"
+test: "tests/scripts/test_gate_env.py::InteractiveSessionReuseTest.test_a_hand_back_pass_is_reused_from_the_bash_call_of_an_interactive_session"
 queue: "1015"
 ---
 

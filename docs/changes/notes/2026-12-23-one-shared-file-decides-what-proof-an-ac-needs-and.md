@@ -11,7 +11,7 @@ components: ["agent/plan-verifier", "agent/test-reviewer", "agent/spec-criteria"
 evidence: ["user-rule", "unproven"]
 watches: []
 test: ""
-unmeasured: "No rule-meter run: the forbidden-test rule in the review loop and the pointers to the shared proof file in the five prompt files have no measured lift. The lane may not run a paid meter."
+unmeasured: "Nothing tested the new text of test-reviewer, spec-criteria, plan-format, closing-phases, packs/test.md and 6-finalize.md. No rule-meter run: the forbidden-test rule in the review loop and the pointers to the shared proof file in the five prompt files have no measured lift. The lane may not run a paid meter."
 ---
 
 ## Change
@@ -25,6 +25,8 @@ Five /reflect findings:
 - `3eafa14bb18e65ae`: `lib/transcript_time.py` `is_within_call` owns the call-window comparison. `full_check_receipt.targeted_evidence_in_call` and `fork_review_commands.stop_text_written_in_call` call it, and the stop check no longer builds a placeholder `TargetedCallScope`.
 
 `scripts/CLAUDE.md` names the owners of `is_within_call` and `names_differing_from_hand_back`.
+
+The rule files are `claude/.claude/skills/_shared/ac-proof.md`, `claude/.claude/skills/_shared/review-loop.md`, `claude/.claude/agents/plan-verifier.md`, `claude/.claude/agents/test-reviewer.md`, `claude/.claude/agents/spec-criteria.md`, `claude/.claude/skills/_shared/plan-format.md`, `claude/.claude/skills/_shared/closing-phases.md`.
 
 plan-format, closing-phases and spec-criteria lost filler words to stay inside the planning word budget.
 

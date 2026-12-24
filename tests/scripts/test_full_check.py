@@ -9,7 +9,6 @@ import pathlib
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 import unittest
 from unittest import mock
@@ -17,23 +16,23 @@ from unittest import mock
 import fake_gh
 import suites_setting_file
 import toolkit_paths
+from full_check_test_support import SCRIPT, FullCheckCliCase
 
-SCRIPT = pathlib.Path(os.environ.get("FULL_CHECK_SCRIPT") or toolkit_paths.REVIEW_DIR / "full_check.py")
 sys.path.insert(0, str(SCRIPT.parent))
-import full_check  # noqa: E402
+import full_check
 
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 sys.path.insert(0, str(toolkit_paths.CODE_DIR))
-import check_parts  # noqa: E402
-import expected_red  # noqa: E402
-import full_check_base  # noqa: E402
-import full_check_receipt  # noqa: E402
-import github_run  # noqa: E402
-import memory_cap_scope  # noqa: E402
-import process_group  # noqa: E402
-import reviewed_tree  # noqa: E402
-import suites_on_github  # noqa: E402
-from systemd_scope import systemd_scope_works  # noqa: E402
+import check_parts
+import expected_red
+import full_check_base
+import full_check_receipt
+import github_run
+import memory_cap_scope
+import process_group
+import reviewed_tree
+import suites_on_github
+from systemd_scope import systemd_scope_works
 
 PASSING_SUITE = "echo '3 passed in 0.1s'"
 DOTFILES_SUITE_WALL_SECONDS = 870
@@ -74,39 +73,7 @@ def git_commit_all(repo, msg="base", init=False, branch=None, env=None):
     git(repo, "commit", "-q", "-m", msg, env=env)
 
 
-class FullCheckTest(unittest.TestCase):
-    def setUp(self):
-        scratch = tempfile.TemporaryDirectory()
-        self.addCleanup(scratch.cleanup)
-        self.repo = pathlib.Path(scratch.name)
-        self.log = self.repo / "review-gate.log"
-
-    def declare_check(self, command, claude_md=None):
-        claude_md = claude_md or ""
-        if command is not None and "Quality check:" not in claude_md:
-            if "`" in command:
-                (self.repo / "declared-check.sh").write_text(command + "\n")
-                command = "sh declared-check.sh"
-            claude_md += f"\nQuality check: `{command}`\n"
-        (self.repo / "CLAUDE.md").write_text(claude_md)
-
-    def cli(self, *extra, repo=None, env=None):
-        argv = [sys.executable, "-B", str(SCRIPT), str(repo or self.repo), "--log", str(self.log), *extra]
-        return subprocess.run(argv, capture_output=True, text=True, timeout=60, env=env)
-
-    def check(self, command, claude_md=None, timeout=None, env=None):
-        self.declare_check(command, claude_md)
-        extra = ["--timeout", str(timeout)] if timeout is not None else []
-        return self.cli(*extra, env=env)
-
-    def first(self, command, claude_md=None, timeout=None, env=None):
-        return self.check(command, claude_md=claude_md, timeout=timeout, env=env).stdout.splitlines()[0]
-
-    def check_rc(self, command, rc, line, **kwargs):
-        c = self.check(command, **kwargs)
-        self.assertEqual((c.returncode, c.stdout.splitlines()[0]), (rc, line))
-        return c
-
+class FullCheckTest(FullCheckCliCase):
     def run_res(self, command, timeout=60, **kwargs):
         return full_check.run(self.repo, command, self.log, timeout, **kwargs)[0]
 
@@ -168,14 +135,6 @@ class FullCheckTest(unittest.TestCase):
         workflows = self.repo / ".github" / "workflows"
         workflows.mkdir(parents=True, exist_ok=True)
         (workflows / github_run.WORKFLOW).write_text("name: tests\n")
-
-    def env_with_home(self, local_text=None):
-        home = self.repo.parent / (self.repo.name + "-home")
-        (home / ".claude").mkdir(parents=True, exist_ok=True)
-        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
-        if local_text is not None:
-            (home / ".claude" / "CLAUDE.local.md").write_text(local_text)
-        return {**os.environ, "HOME": str(home)}
 
     def test_pyenv_version_pinning_and_worktrees(self):
         pyenv_root = self.repo / "pyenv-root"
@@ -639,27 +598,6 @@ class FullCheckTest(unittest.TestCase):
         self.assertTrue(full_check.is_failure("failed (exit 0, summary reports failures)"))
         for command in EXIT_ZERO_PASS_CASES:
             self.check_rc(command, 0, "full check: passed")
-
-    def test_a_lint_only_check_passes_with_no_ci_and_other_steps_stay_unverified(self):
-        fake_ruff = self.repo / "bin" / "ruff"
-        fake_ruff.parent.mkdir()
-        fake_ruff.write_text("#!/bin/sh\necho 'All checks passed!'\n")
-        fake_ruff.chmod(0o755)
-        (self.repo / "check.sh").write_text("echo checked\n")
-        (self.repo / "lint.sh").write_text("echo linted\n")
-        env = {**self.env_with_home(), "PATH": f"{fake_ruff.parent}{os.pathsep}{os.environ['PATH']}"}
-        lint_only = "full check: passed (lint only; no test result)"
-        unverified = "full check: unverified (exit 0, no test result shown)"
-        cases = (
-            ("ruff check . && ruff format --check .", lint_only),
-            ("ruff check . || true", unverified),
-            ("ruff check . && bash check.sh", unverified),
-            ("ruff check --exit-zero .", unverified),
-            ("bash lint.sh", unverified),
-        )
-        for command, line in cases:
-            with self.subTest(command=command):
-                self.assertEqual(self.first(command, env=env), line)
 
     def test_phase_expected_red_and_default_limit(self):
         qc = f"{PASSING_SUITE} && exit 1"
