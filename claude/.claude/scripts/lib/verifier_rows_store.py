@@ -131,9 +131,15 @@ def criteria_source(task_dir):
     return folder.ticket or folder.criteria
 
 
-def other_task_problem(repo, task_dir):
-    """ "" when the branch's last criteria report is about the criteria of the folder `task_dir`, or the folder has
-    none, else why."""
+def criteria_digest(task_dir):
+    """The digest of the folder's ticket and acceptance-criteria.md as they stand."""
+    folder = plan_format.PlanFolder.of(task_dir)
+    return digest([folder.ticket_text, folder.criteria_text])
+
+
+def other_criteria_problem(repo, task_dir):
+    """ "" when the branch's last criteria report is about the criteria of the folder `task_dir` as they stand, or the
+    folder has none, else why."""
     source = criteria_source(task_dir)
     if source is None:
         return ""
@@ -141,7 +147,9 @@ def other_task_problem(repo, task_dir):
     folder = plan_format.PlanFolder.of(task_dir)
     recorded = (state.get("task") or [None])[0]
     if recorded == task_path(repo, folder.ticket or folder.plan):
-        return ""
+        if state.get("criteria") == criteria_digest(task_dir):
+            return ""
+        return f"the criteria in {task_dir} changed after the last report; rerun plan-verifier and record its report"
     return (
         f"the last criteria report is about {recorded or 'no named task'}, not {source}; run plan-verifier on {source} "
         "and record its report"
@@ -155,7 +163,7 @@ def criteria_report_problem(repo, task_dir, plan):
     source = criteria_source(task_dir)
     if problem or source is None:
         return problem
-    problem = other_task_problem(repo, task_dir)
+    problem = other_criteria_problem(repo, task_dir)
     if problem:
         return problem
     state = script_utils.read_json_object(checkout_state_path(repo, branch_for_rows(repo).name), strict=True)
@@ -448,6 +456,8 @@ def log_rows(repo, branch, base, inputs, rows, result, *, report_id=None, deferr
         state["tree"] = tree[1] if tree else None
         state["work_tree"] = worktree_snapshot.work_tree_tree(repo)
         state["task"] = task
+        criteria_file = pathlib.Path(inputs.ticket or inputs.plan)
+        state["criteria"] = criteria_digest(criteria_file.parent) if criteria_file.is_file() else None
         save_rows_state(path, state, head, rows, result, gaps)
     except (OSError, ValueError) as error:
         raise RowWriteError(f"could not update verifier state {path}: {error}") from error

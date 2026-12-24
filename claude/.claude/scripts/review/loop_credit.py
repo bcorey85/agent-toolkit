@@ -209,7 +209,7 @@ def task_criteria_problem(repo, plan, no_plan, criteria_run):
     if not criteria_run:
         return f"{source} holds the task's criteria; record plan-verifier's report on this code and add --criteria-run"
     try:
-        return verifier_rows.other_task_problem(root, task_dir)
+        return verifier_rows.other_criteria_problem(root, task_dir)
     except (OSError, ValueError) as error:
         return f"cannot read the stored criteria verdict: {error}"
 
