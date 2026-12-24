@@ -43,7 +43,7 @@ Phase <N> complete. Risk: <the phase's tag; high when untagged>. Stopped for you
 
 What changed: <before → after for the user, and the test or command that shows it>
 Read first: <the walk's stops in order, each with its `path:line`; then the files to skip>
-Still uncertain: <what you could not settle or no test covers, and what would settle it; or "nothing">
+Still uncertain: <every problem you found and left open, then what you could not settle or no test covers and what would settle it; or "nothing">
 <only those that exist: plan impacts adopted; AC changes ruled, or awaiting sign-off (assumed → found → what changes); asks, with your recommendation; checks only a person can do; what is left for the close>
 Next: read, stage and commit. `Commit subject: <the phase's `Commit` line, else <ticket id>: Phase <N>: <title>>`. Then say go for Phase <N+1> <its `— gate:`, if any>; after the last phase, go for the close (/close-branch). Changes: say them here.
 ```
