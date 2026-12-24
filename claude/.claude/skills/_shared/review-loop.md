@@ -367,7 +367,7 @@ In `phase` scope no credit command runs.
 
 On either result, combine `HELPER TRIAL:` observations into one line: each distinct effect once, both sites and why,
 including disagreements and incomplete reasons. All `none` gives one `none` (no evidence). On resume omit only
-observations already shown to the user, not those still waiting for the branch recap.
+observations already shown to the user, not those still waiting for the branch close.
 
 For `addendum` only, report `coverage` on either action, separate from `credit`:
 - Use `git -C '<repo>' log --format='%H %s' '<base>..<saved HEAD>'` to name the commits in the pinned range. Show the range itself, exclusive at `<base>` and inclusive at the saved HEAD. If the log is empty, say the commit range is empty; uncommitted changes can still be in the diff. If the log fails, report the error rather than claiming a range was reviewed.

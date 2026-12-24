@@ -10,7 +10,6 @@ import toolkit_paths
 from test_targeted_review_check import SCRIPT, UNITTEST_COMMAND, LivePlanCase
 
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
-import full_check_receipt
 
 BROKEN_TEST = """import unittest
 
