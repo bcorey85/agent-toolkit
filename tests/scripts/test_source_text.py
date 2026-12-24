@@ -330,17 +330,6 @@ class CommentStyleOfTest(unittest.TestCase):
 
 
 class LiteralTest(unittest.TestCase):
-    def test_literals_are_the_numbers_and_unquoted_strings_in_order(self):
-        line = "const x2 = pick('a b', 3.5, \"q\") + 7"
-
-        self.assertEqual(["a b", "3.5", "q", "7"], source_text.literals_of(line))
-
-    def test_masking_makes_lines_that_differ_only_in_literals_equal(self):
-        mask = source_text.mask_literals
-
-        self.assertEqual(mask("export const A = 24"), mask("export const A = 4"))
-        self.assertNotEqual(mask("const A = f(1)"), mask("const A = g(1)"))
-
     def test_string_text_is_removed_and_code_and_trailing_comment_stay(self):
         line = "plan = \"## Build\" + 'x'  # trailing note"
 

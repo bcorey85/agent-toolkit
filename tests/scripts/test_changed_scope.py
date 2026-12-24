@@ -13,7 +13,7 @@ SPEC = importlib.util.spec_from_file_location("changed_scope", SCRIPT)
 changed_scope = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(changed_scope)
 
-SKILL_FILE = "claude/.claude/skills/audit/SKILL.md"
+SKILL_FILE = "claude/.claude/skills/list/SKILL.md"
 AGENT_FILE = "claude/.claude/agents/coder.md"
 
 
@@ -24,8 +24,8 @@ class MarkdownOnlyTest(unittest.TestCase):
     def test_any_other_path_makes_the_change_full(self):
         for other in (
             "claude/.claude/scripts/lib/x.py",
-            "claude/.claude/skills/audit/scripts/run.py",
-            "claude/.claude/skills/audit/notes.txt",
+            "claude/.claude/skills/list/scripts/run.py",
+            "claude/.claude/skills/list/notes.txt",
             "docs/changes/x.md",
             "claude/.claude/CLAUDE.md",
             "tests/run.sh",

@@ -142,8 +142,7 @@ Read the residue queue and run the smoke checklist. After approval, `/close-bran
 
 ### After merge
 
-If a defect got past the gates, log it with `/escape`. `/audit review`
-aggregates the escapes.
+If a defect got past the gates, log it with `/escape`.
 
 ## How the toolkit evolves
 
@@ -176,7 +175,7 @@ change note per behavior change in [docs/changes/notes/](docs/changes/notes/). M
 
 ## Working on the toolkit
 
-- `bash tests/run.sh` runs lint and the full suite. CI runs the same suite in six parts plus macOS CLI checks.
+- `bash tests/run.sh` runs lint and the full suite. CI runs the same suite in six parts.
 - Every behavior change carries a change note in `docs/changes/notes/`; the change-file check
   (`.githooks/change-file-check`, also run by `merge_gate.py`) refuses a toolkit change without one.
 - Script rules: [docs/toolkit-script-rules.md](docs/toolkit-script-rules.md). Anchored prompt files:

@@ -53,7 +53,7 @@
 #   kind=run ONLY
 #     source=round|last-pass|fix-diff   (review-loop run rows) the pass that ran the reviewer: a
 #       review round, the final read of the last fix pass when the round budget ended on it, or the
-#       scoped re-review of the repair passes (gate, lint, class closure, stale prose) that changed
+#       scoped re-review of the repair passes (gate, lint, class closure) that changed
 #       code after the last review round began.
 #     n_findings=<n>              0 for a silent run — the point of the row.
 #       n_findings=null stores JSON null: the dispatch ran and its report
@@ -275,7 +275,7 @@ fold_writer_special_values() {
 # Only desc, result and file are free text. A space in any other value means the caller
 # quoted too much and swallowed the following key=value pairs into this one — which
 # is how repo= ends up holding branch, lane, scope, phase and iter, destroying every
-# join key /audit review needs. Fail loud.
+# join key a reader of these rows needs. Fail loud.
 kv_fold "desc result file" fold_writer_special_values "$@"
 kv_require_whole_numbers "iter line n_findings diff_loc"
 redirected=$kv_out_seen

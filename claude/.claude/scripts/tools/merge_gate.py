@@ -29,9 +29,10 @@ Steps, in order:
                       <remote>/<base> holds
        change-file    a toolkit change adds or edits a docs/changes/notes file (.githooks/change-file-check)
        kind-fields    `build_changes.py --check` passes on docs/changes (passes without running in agent-evals)
-       rule-meter     any rule-prose diff carries rule-meter on/off counts in its change note's Result (or is a
-                      kind: fix wiring edit, names a procedure rule's proof run in `proof`, or records a verified
-                      move), and the note names each repo path, backticked, in its `## Change` section. A verified
+       rule-meter     each rule-prose file the diff edits or adds has rule-meter on/off counts in a change note's
+                      Result (or a kind: fix wiring edit, a procedure rule's proof run in `proof`, or a verified
+                      move), and that note names its repo path, backticked, in its `## Change` section. A deleted
+                      file needs none. A verified
                       move is the only change under claude/.claude: a byte-identical 100644 file renamed within the
                       flat rules folder. Its only frontmatter is `paths:` with a two-space-indented list of
                       double-quoted globs. It has a nonempty body and no `@` anywhere. Neither basename is referenced
@@ -123,7 +124,7 @@ NO_CREDIT_DETAIL = f"no branch review is logged for this tree; {RUN_CLOSE_BRANCH
 RULE_METER_DETAIL = (
     "a rule edit needs meter evidence in its change note's Result section (on/off counts), "
     "or a procedure rule's proof run in `proof`, or a verified user-approved scoped rule move. The note must name "
-    "each edited rule file by its exact repo path, in backticks, in its `## Change` section"
+    "each edited or added rule file by its exact repo path, in backticks, in its `## Change` section"
 )
 CHANGE_NOTE_PATTERN = re.compile(r"^docs/changes/notes/20[^/]*\.md$")
 RATIO_PATTERN = re.compile(r"\b(\d+)\s*(?:of|/)\s*(\d+)\b", re.IGNORECASE)
@@ -403,7 +404,8 @@ def check_rule_meter(lane, entries, paths, *, head="HEAD"):
                     move_approved = True
             except (DuplicateChangeNoteFieldError, iso_time.IsoTimestampError) as error:
                 approval_problems.append(f"{entry.path}: invalid move approval ({error})")
-    uncovered = [path for path in prose if path not in covered]
+    deleted = {entry.path for entry in entries if entry.status == "D"}
+    uncovered = [path for path in prose if path not in covered and path not in deleted]
     if not uncovered:
         return CheckResult(RULE_METER, [])
     if pair is not None and move_approved:

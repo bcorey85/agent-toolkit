@@ -4,7 +4,6 @@ and which tests failed."""
 import pathlib
 import re
 
-import hook_input
 import script_utils
 from ansi_text import strip_ansi
 from check_scope import is_readable, prints_own_runner_summary, runs_tests
@@ -142,21 +141,6 @@ MISSING_PATH_LINES = (
     re.compile(r"^ERROR: file or directory not found: (?P<path>\S+)"),
     re.compile(r"^\S*[Pp]ython[\d.]*: can't open file '(?P<path>[^']+)': \[Errno 2\] No such file or directory"),
 )
-# A lint or type check that stopped on a path it was given that does not exist: ruff's E902 (with the path on the
-# same line or on the `-->` line after it) and mypy's `can't read file`.
-CHECK_MISSING_PATH = re.compile(
-    r"\bE902 No such file or directory|^mypy: can't read file '[^']*': No such file", re.MULTILINE
-)
-
-
-# A shell's parse error: the shell stopped before it ran any step. Only zsh `eval` parses the whole string first;
-# a script runs line by line, so `zsh:` and `bash:` prefixes count only on line 1. `no matches found` and
-# `bad substitution` are left out: they are runtime errors, the steps before them ran. The `[[` form of
-# `condition expected` is already a `parse error`.
-SHELL_PARSE_ERROR = re.compile(
-    r"(?:\(eval\):\d+|zsh:1|bash: (?:-c: )?line 1): "
-    r"(?:unmatched [\"'`]|parse error|unexpected EOF|syntax error near unexpected token)"
-)
 
 
 def is_repo_module(module_name, repo_root):
@@ -269,30 +253,6 @@ def missing_path(lines):
     return None
 
 
-def stopped_on_missing_path(output):
-    """True when a failed check's output says it stopped on a path that does not exist (a file list passed as one
-    word, a typo): the check never ran on the files."""
-    plain = strip_ansi(output)
-    if CHECK_MISSING_PATH.search(plain):
-        return True
-    return missing_path(plain.splitlines()) is not None
-
-
-def shell_parse_error_line(output):
-    """The first line of the output, after one optional `Exit code N` line, when it is a shell's parse error (the
-    command failed to parse, so no step of it ran), else None."""
-    lines = strip_ansi(output).splitlines()
-    if lines and hook_input.exit_code_in_error_text(lines[0].strip()) is not None:
-        lines = lines[1:]
-    if not lines:
-        return None
-
-    first_line = lines[0].strip()
-    if SHELL_PARSE_ERROR.match(first_line):
-        return first_line
-    return None
-
-
 def is_setup_fault(code, output, repo_root, include_missing_modules=True):
     """A failure that says the environment cannot run the check, not that a check failed: the program is missing, the
     runner cannot start it, no package manifest is where it ran, a run found no test to run, a package-manager or
@@ -332,16 +292,6 @@ def is_setup_fault(code, output, repo_root, include_missing_modules=True):
     if not include_missing_modules or not missing_modules:
         return False
     return not any(is_repo_module(name, repo_root) for name in missing_modules)
-
-
-def failed_without_a_result(code, output, repo_root):
-    """True when a failed run's output holds no runner summary and shows the check never produced a result: the runner
-    or tool could not start, or an environment fault stopped it (a missing outside module, no test found)."""
-    if runner_summaries(output, limit=1):
-        return False
-    if cannot_start_line(code, output):
-        return True
-    return is_setup_fault(code, output, repo_root)
 
 
 def unittest_failure_blocks(plain):
