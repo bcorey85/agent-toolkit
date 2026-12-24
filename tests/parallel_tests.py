@@ -54,7 +54,6 @@ HEAVY_FIRST = [
     "test_gate_commands.py",
     "test_herdr_lane_resume.py",
     "test_herdr_worktree_prune.py",
-    "test_quality_check_cap.py",
     "test_refactor_flow.py",
 ]
 # The error of a temp folder cleanup that failed. A relative path does not match: the runner cannot tell where it is.

@@ -15,7 +15,6 @@ import toolkit_paths
 for folder in (toolkit_paths.GATES_DIR, toolkit_paths.REVIEW_DIR, toolkit_paths.LIB_DIR):
     sys.path.insert(0, str(folder))
 import full_check  # noqa: E402
-import quality_check_cap  # noqa: E402
 import review_credit  # noqa: E402
 import reviewed_tree  # noqa: E402
 
@@ -23,7 +22,7 @@ UNTRACKED_NAME = "scratch.txt"
 
 
 def git(top, *args):
-    subprocess.run(
+    return subprocess.run(
         ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=top, check=True, capture_output=True
     )
 
@@ -49,7 +48,6 @@ class TreeIdentityCallers(unittest.TestCase):
         """Each caller's name and its value for the tree as it stands."""
         return {
             "reviewed_tree.fingerprint": reviewed_tree.fingerprint(self.top)[1],
-            "quality_check_cap.git_state_hash": quality_check_cap.git_state_hash(str(self.top)),
             "review_credit.code_fingerprint": review_credit.code_fingerprint(self.top, "HEAD", target=None).fingerprint,
             "full_check.checked_tree_fingerprint": full_check.checked_tree_fingerprint(str(self.top), str(self.log)),
         }
@@ -66,12 +64,11 @@ class TreeIdentityCallers(unittest.TestCase):
     def test_unchanged_tree_gives_every_caller_the_one_tree_value(self):
         values = self.callers()
         tree_value = values.pop("reviewed_tree.fingerprint")
-        values["quality_check_cap.git_state_hash"] = values["quality_check_cap.git_state_hash"].split(":", 1)[1]
 
         for name, value in values.items():
             self.assertEqual(value, tree_value, f"{name} disagrees with reviewed_tree on the same tree")
 
-    def test_full_check_fingerprints_a_repo_with_no_commit_as_the_cap_does(self):
+    def test_full_check_fingerprints_a_repo_with_no_commit_against_the_empty_tree(self):
         unborn = pathlib.Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, unborn, ignore_errors=True)
         git(unborn, "init", "-q")
@@ -80,11 +77,11 @@ class TreeIdentityCallers(unittest.TestCase):
         log = unborn.parent / (unborn.name + ".log")
 
         checked = full_check.checked_tree_fingerprint(str(unborn), str(log))
-        state = quality_check_cap.git_state_hash(str(unborn))
+        empty_tree = git(unborn, "hash-object", "-t", "tree", os.devnull).stdout.decode().strip()
+        expected = reviewed_tree.tree_fingerprint(unborn, base=empty_tree)
 
         self.assertIsNotNone(checked)
-        self.assertTrue(state.startswith("unborn:"))
-        self.assertEqual(checked, state.removeprefix("unborn:"))
+        self.assertEqual(checked, expected)
 
     def test_full_check_fingerprint_leaves_its_own_log_out(self):
         inside_log = self.top / "check.log"
