@@ -16,7 +16,7 @@ queue: ["1055", "1034"]
 
 ## Change
 
-The `audit` skill is deleted: its usage, skills and review lanes. The README no longer names it. The writers of the logs it read and `ccusage-breakdown` stay.
+The `audit` skill is deleted, with its usage, skills and review lanes: `claude/.claude/skills/audit/SKILL.md`, `claude/.claude/skills/audit/usage.md`, `claude/.claude/skills/audit/skills.md` and `claude/.claude/skills/audit/review.md`. Its `skillOverrides` line in `settings.json` goes too, and the README no longer names it. The writers of the logs it read stay. `ccusage-breakdown`, which lives outside this repo, is not touched.
 
 ## Evidence
 
