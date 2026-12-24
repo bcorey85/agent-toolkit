@@ -81,6 +81,15 @@ else
     echo "skip: Pi security tests, no Pi install at $piVersionFile"
 fi
 
+# The checkpoint test needs no Pi install, only a node that loads TypeScript.
+typeScriptProbe="$runTmp/load-probe.ts"
+echo 'const loaded: boolean = true;' >"$typeScriptProbe"
+if node "$typeScriptProbe" >/dev/null 2>&1; then
+    TMPDIR="$runTmp" node --test "$repoRoot/tests/pi-git-checkpoint.test.mjs" || testStatus=1
+else
+    echo "skip: Pi checkpoint test, no node that loads TypeScript"
+fi
+
 if [ "$gateStatus" -eq 0 ]; then
     python3 "$repoRoot/tests/review_gate_unchanged.py" compare "$runTmp" <<<"$gateKeys" || gateStatus=1
 fi

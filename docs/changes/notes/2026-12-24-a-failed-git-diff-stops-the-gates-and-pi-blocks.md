@@ -25,7 +25,7 @@ test: "tests/scripts/test_script_utils.py::ChangedFilesTest.test_changed_files_w
 - Pi lets the env templates through that the Claude hooks let through, such as `.env.example`. The folder above the file and the real file behind a link must still pass every protected path rule.
 - Pi keeps a checkpoint for each prompt, so a fork can offer to restore it, and reports a restore that fails. The restore applies the saved changes on top of later edits.
 - The opencode reviewer does the checks it left to agents that opencode does not have.
-- `tests/run.sh` runs the two Pi security tests when Pi is installed, and prints a skip line when it is not.
+- `tests/run.sh` runs the two Pi security tests when Pi is installed, and the Pi checkpoint test wherever `node` loads TypeScript. It prints a skip line for each that it does not run.
 
 ## Evidence
 
@@ -33,7 +33,7 @@ A whole-repo `/reflect` audit.
 
 ## Result
 
-With `git diff` forced to fail, no hook path allowed a write or lost a failure. The two Pi tests pass. The Pi restore was not run in a live session.
+With `git diff` forced to fail, no hook path allowed a write or lost a failure. The two Pi security tests and the Pi checkpoint test pass. The Pi restore was not run in a live session.
 
 ## Watch
 
