@@ -41,6 +41,22 @@ def failure_comparison_problem(repo, base, command, env):
 
 def comparison_problem(repo, base, command, env):
     """Why no run of `command` on the base commit can stand for the base, or "". A git failure raises ValueError."""
+    problem = reaches_checkout(repo, command, env)
+    if problem:
+        return problem
+
+    changed = _changed_dependencies(repo, base)
+    if changed:
+        names = ", ".join(f"`{path}`" for path in changed)
+        return (
+            f"the branch changed {names}, so a base run would not use the base's packages; "
+            "a person has to decide whether this failure is old"
+        )
+    return ""
+
+
+def reaches_checkout(repo, command, env):
+    """Why a run of `command` on a copy of another commit would still use the checkout, or ""."""
     repo = pathlib.Path(repo).resolve()
     if _runs_in_container(command):
         return "the command runs in a container, so a base run could test the checkout"
@@ -52,14 +68,6 @@ def comparison_problem(repo, base, command, env):
     shim = _unknown_python_shim(repo, command, env)
     if shim:
         return f"{shim} is a version manager's shim, so an editable install of the repo behind it cannot be seen"
-
-    changed = _changed_dependencies(repo, base)
-    if changed:
-        names = ", ".join(f"`{path}`" for path in changed)
-        return (
-            f"the branch changed {names}, so a base run would not use the base's packages; "
-            "a person has to decide whether this failure is old"
-        )
 
     word = _checkout_word(repo, command)
     if word:

@@ -158,6 +158,16 @@ def uses_harness_difference(command):
     return HARNESS_DIFFERENCE_USE.search(command) is not None
 
 
+def comparable_env_hashes(command, env):
+    """`env_hashes` without what only the harness changes between two calls, unless the command names one of them."""
+    if uses_harness_difference(command):
+        return env_hashes(env)
+
+    unguarded = _without_guard_folder(env)
+    kept = {name: value for name, value in unguarded.items() if name not in TERMINAL_SIZE_NAMES}
+    return env_hashes(kept)
+
+
 def uses_excluded_variable(command):
     """Whether the command text names a variable `env_digest` leaves out, so equal digests say nothing about it."""
     return VOLATILE_NAME_USE.search(command) is not None

@@ -5,7 +5,7 @@
                                  [--on-base] [--timeout SECONDS]
     close_commands.py show <repo> --plan <path>
     close_commands.py verdict <repo> --plan <path> --item <n> (--pass | --fail) --line <log line> [--reason <text>]
-                                 [--base-line <line>]
+                                 [--run-of <item number or command>] [--base-line <line> | --accepted-by <who>]
 
 `run` works detached and waits up to 540 s, then exits 4; the same call joins the live run, or prints the run that
 ended since. Exit 0 when every command it names has a record with exit 0, 1 otherwise or on a stop, 3 when a command
@@ -13,7 +13,6 @@ ended with no record. `show` exits 1 while lib/close_proof.py `problem` finds so
 
 import argparse
 import json
-import os
 import pathlib
 import shutil
 import sys
@@ -34,7 +33,6 @@ import full_check_receipt
 import gate_commands
 import gate_env
 import github_run
-import local_check
 import plan_format
 import process_group
 import script_utils
@@ -69,6 +67,7 @@ class Ran(NamedTuple):
     exit_code: int | None
     timed_out: bool = False
     note: str = ""
+    from_receipt: bool = False
 
 
 class Recorder:
@@ -77,13 +76,16 @@ class Recorder:
         self.plan = plan
         self.base = base
         self.timeout = timeout
-        plan_rel = os.path.relpath(plan, repo) if plan else None
-        self.env = gate_env.repo_check_env(repo, plan_rel)
+        self.env = close_proof.check_env(repo, plan)
         self.log_folder = script_utils.required_git_path(repo, LOG_FOLDER_GIT_PATH)
         self.log_folder.mkdir(parents=True, exist_ok=True)
 
     def record(self, command, place, again):
         """Run `command` in `place` and store its started and ended rows."""
+        if place == close_proof.BASE:
+            refusal = comparison_guards.reaches_checkout(self.repo, command, self.env)
+            if refusal:
+                raise NoResultError(f"not run on the base: {refusal}")
         tree = close_proof.work_tree_id(self.repo)
         run_id = uuid.uuid4().hex
         log = self.log_folder / f"{run_id}.log"
@@ -93,7 +95,8 @@ class Recorder:
 
         ran = self.run(command, place, tree, log, again)
         _name_silence(log, ran)
-        ended = {"run_id": run_id, "exit": ran.exit_code, "timed_out": ran.timed_out, "note": ran.note}
+        env = None if ran.from_receipt else gate_env.comparable_env_hashes(command, self.env)
+        ended = {"run_id": run_id, "exit": ran.exit_code, "timed_out": ran.timed_out, "note": ran.note, "env": env}
         close_proof.append_record(self.repo, close_proof.ENDED, **ended)
 
     def run(self, command, place, tree, log, again):
@@ -106,7 +109,7 @@ class Recorder:
         if receipt:
             source, exit_code = receipt
             shutil.copyfile(source, log)
-            return Ran(exit_code, note=f"taken from the full-check receipt, log {source}")
+            return Ran(exit_code, note=f"taken from the full-check receipt, log {source}", from_receipt=True)
         return self.run_in_checkout(command, tree, log)
 
     def kept_off(self, command):
@@ -227,12 +230,14 @@ def _name_silence(log, ran):
 
 
 def _passed_full_check(repo, command):
-    """(log, exit code) of the passed full check of this tree when it ran this same command, else None."""
-    declared = local_check.declared_quality_check(repo)
-    if declared is None or declared.command != command:
-        return None
+    """(log, exit code) of the newest full check when it passed on this tree and ran all of this command, else
+    None."""
     problem, finished = full_check_receipt.check_latest_receipt(repo)
-    if problem or finished.get("result") != full_check_base.PASSED:
+    passed = (full_check_base.PASSED, full_check_base.CHECK_ONLY_PASSED)
+    if problem or finished.get("result") not in passed:
+        return None
+    started, _rows = full_check_receipt.latest_run(repo)
+    if started["run_id"] != finished["run_id"] or started.get("command") != command or started.get("left_out"):
         return None
     log = pathlib.Path(finished.get("log") or "")
     return (log, finished["exit"]) if log.is_file() else None
@@ -251,7 +256,7 @@ def asked_item(items, number):
 
 def commands_to_run(repo, plan, args, place):
     """(commands, unreadable items): the named items then the handed commands, or with neither every plan item that
-    has no finished record. Each command is listed once."""
+    has no finished record and no verdict that counts. Each command is listed once."""
     items = close_proof.plan_items(repo, plan) if plan else []
     if args.item or args.command:
         named = [asked_item(items, number).command for number in args.item]
@@ -262,10 +267,14 @@ def commands_to_run(repo, plan, args, place):
     asked = [item for item in items if not item.left_out]
     unreadable = [item for item in asked if not item.command]
     records = close_proof.Records(repo, plan)
-    missing = [
-        item.command for item in asked if item.command and (args.again or not records.finished(item.command, place))
-    ]
+    missing = [item.command for item in asked if item.command and (args.again or _owes_run(records, item, place))]
     return list(dict.fromkeys(missing)), unreadable
+
+
+def _owes_run(records, item, place):
+    if not close_proof.item_problem(records, item):
+        return False
+    return records.finished(item.command, place) is None
 
 
 def record_commands(args, repo, plan, base):
@@ -275,7 +284,7 @@ def record_commands(args, repo, plan, base):
     for item in unreadable:
         print(f"close run: item {item.number}: its command cannot be read ({item.problem})")
     if not commands:
-        print("close run: nothing to run, `show` lists the results: each command has a finished record on this code")
+        print("close run: nothing to run, `show` lists the results: no item owes a run on this code")
     code = EXIT_FAILED if unreadable else EXIT_GREEN
 
     recorder = Recorder(repo, plan, base, args.timeout)
@@ -298,7 +307,7 @@ def record_commands(args, repo, plan, base):
 
 
 def _record_text(record):
-    return f"{record.outcome}, {record.seconds:.0f} s, log {record.log}"
+    return f"{record.outcome}, {record.seconds:.0f} s, run {record.run_id}, log {record.log}"
 
 
 def run_worker(args, repo, plan, base):
@@ -376,17 +385,25 @@ def _show_record(records, item):
     if base:
         _show_run("base run", base)
 
-    verdict = records.verdict(item, record) if record else None
+    verdict = records.verdict(item)
     if verdict is None:
         print("  no verdict")
         return
     print(f"  verdict: {verdict['verdict']}, cited line: {verdict['line']}")
+    cited = records.finished(verdict["run_of"]) if verdict["run_of"] else None
+    if cited:
+        _show_run(f"cited run of `{verdict['run_of']}`", cited)
     if verdict["base_line"]:
         print(f"  cited base line: {verdict['base_line']}")
+    if verdict["accepted_by"]:
+        when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(verdict["at"]))
+        print(f"  accepted by: {verdict['accepted_by']}, recorded {when}")
+    refusal = close_proof.verdict_problem(records, item, verdict)
+    if refusal:
+        print(f"  does not count: {refusal}")
     if verdict["reason"]:
-        failed = record.ended["exit"] != 0 or verdict["verdict"] == close_proof.FAIL
-        label = "EXCEPTION" if failed else "reason"
-        print(f"  {label}: {verdict['reason']}")
+        exception = verdict["verdict"] == close_proof.FAIL and not refusal
+        print(f"  {'EXCEPTION' if exception else 'reason'}: {verdict['reason']}")
 
 
 def _show_run(label, record):
@@ -396,25 +413,37 @@ def _show_run(label, record):
 
 
 def take_verdict(repo, plan, args):
+    """Store the verdict. A `pass` that does not count is refused; a `fail` is stored either way, so that no earlier
+    pass outlives it."""
     items = close_proof.plan_items(repo, plan)
     item = asked_item(items, args.item)
-    records = close_proof.Records(repo, plan)
-    record = records.finished(item.command)
-    if record is None:
-        raise CloseStopError(f"item {item.number} has no finished record on this code")
-    if not record.holds_line(args.line):
-        raise CloseStopError(f"--line is not a whole line of {record.log}")
+    run_of = args.run_of
+    if run_of.isdigit():
+        run_of = asked_item(items, int(run_of)).command
+    if run_of == item.command:
+        run_of = ""
+    passes = args.verdict == close_proof.PASS
+    if passes and (args.base_line or args.accepted_by):
+        raise CloseStopError("--base-line and --accepted-by go with --fail")
+    if run_of and not passes:
+        raise CloseStopError("--run-of goes with --pass")
 
-    base_run_id = ""
-    if args.base_line:
-        base = records.finished(item.command, close_proof.BASE)
-        if base is None or not base.holds_line(args.base_line):
-            raise CloseStopError("--base-line is not a whole line of a finished base log of this command")
-        base_run_id = base.run_id
-    row = {"item": item.text, "run_id": record.run_id, "verdict": args.verdict, "line": args.line}
-    row |= {"reason": args.reason.strip(), "base_run_id": base_run_id, "base_line": args.base_line}
+    records = close_proof.Records(repo, plan)
+    record = records.finished(run_of or item.command)
+    base = records.finished(item.command, close_proof.BASE) if args.base_line else None
+    row = {"item": item.text, "run_id": record.run_id if record else "", "run_of": run_of}
+    row |= {"verdict": args.verdict, "line": args.line, "reason": args.reason.strip()}
+    row |= {"accepted_by": args.accepted_by.strip(), "base_line": args.base_line}
+    row |= {"base_run_id": base.run_id if base else "", "at": time.time()}
+    refusal = close_proof.verdict_problem(records, item, row)
+    if refusal and (passes or record is None):
+        raise CloseStopError(f"item {item.number}: {refusal}")
+
     close_proof.append_record(repo, close_proof.VERDICT, **row)
     print(f"verdict recorded: item {item.number} {args.verdict}")
+    if refusal:
+        print(f"close run: item {item.number} stays open: {refusal}")
+        return EXIT_FAILED
     return EXIT_GREEN
 
 
@@ -443,7 +472,10 @@ def command_arguments(argv):
     result.add_argument("--fail", dest="verdict", action="store_const", const=close_proof.FAIL)
     verdict.add_argument("--line", required=True)
     verdict.add_argument("--reason", default="")
-    verdict.add_argument("--base-line", default="")
+    verdict.add_argument("--run-of", default="", help="an item number or the exact text of a command that ran")
+    way_out = verdict.add_mutually_exclusive_group()
+    way_out.add_argument("--base-line", default="")
+    way_out.add_argument("--accepted-by", default="", help="who accepted the failure, only after the user said so")
     return parser.parse_args(argv)
 
 

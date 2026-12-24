@@ -136,19 +136,22 @@ class CloseCommandsTest(unittest.TestCase):
         self.assert_exit(changed, 1)
         self.assertIn("no finished record on this code", changed.stdout)
 
-    def test_a_failed_command_counts_only_with_a_reason_and_shows_it_as_an_exception(self):
+    def test_a_failed_item_does_not_pass_on_a_written_reason_alone(self):
         self.commit({"test_app.py": PASSING.replace("pass\n", "self.fail('broken')\n")})
         self.start_branch()
         self.commit({PLAN: self.plan("python3 -m unittest test_app")})
         self.assert_exit(self.close_run(), 1)
 
-        for result in ("--pass", "--fail"):
-            self.assert_exit(self.verdict(1, "FAILED (failures=1)", result), 0)
-            refused = self.close("show")
-            self.assert_exit(refused, 1)
-            self.assertIn("no reason", refused.stdout)
+        self.assert_exit(self.verdict(1, "FAILED (failures=1)"), 1)
+        # A search that must find nothing exits nonzero and passes with a reason.
+        self.assert_exit(self.verdict(1, "FAILED (failures=1)", "--pass", "--reason", "expected"), 0)
+        self.assert_exit(self.verdict(1, "FAILED (failures=1)", "--fail", "--reason", "broken before"), 1)
+        refused = self.close("show")
+        self.assert_exit(refused, 1)
+        self.assertIn("with --base-line or --accepted-by", refused.stdout)
 
-        self.assert_exit(self.verdict(1, "FAILED (failures=1)", "--fail", "--reason", "broken before"), 0)
+        accepted = ("--fail", "--reason", "broken before", "--accepted-by", "the user")
+        self.assert_exit(self.verdict(1, "FAILED (failures=1)", *accepted), 0)
         explained = self.close("show")
         self.assert_exit(explained, 0)
         self.assertIn("EXCEPTION: broken before", explained.stdout)

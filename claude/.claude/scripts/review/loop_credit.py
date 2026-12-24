@@ -155,7 +155,7 @@ def write_verified_credit(repo, base_ref, by, criteria_run, review, plan=None, n
         if refusal:
             return refusal
     if review and review["scope"] == review_row_vocab.SCOPE_BRANCH_EXIT:
-        refusal = close_run_problem(repo, plan, no_plan)
+        refusal = verifier_rows.waiting_problem(repo) or close_run_problem(repo, plan, no_plan)
         if refusal:
             return refusal
     written = review_credit.write_credit(repo, base_ref=base_ref, by=by, target=None, review=review)

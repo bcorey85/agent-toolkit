@@ -18,9 +18,9 @@ queue: "1015"
 
 `close_commands.py run` runs each distinct command of a plan's Automated Verification items, or one it is handed, once per code state. It stores the command, exit code, log, tree, base, times, and whether it finished or timed out. It no longer decides what a command is or what its output means. A plan tick, a note or a commit of the same content keeps the records. Starting a command again voids its old record.
 
-The plan-verifier runs none of these commands. It reads each log and records a verdict per item with `close_commands.py verdict`, on exit 0 too, with the log line that shows it. An AC whose proof has not run yet is `waiting`: no gap and no pass.
+The plan-verifier runs none of these commands. It reads each log and records a verdict per item with `close_commands.py verdict`, on exit 0 too, with the log line that shows it. An AC whose proof has not run yet is `waiting`: no gap and no pass. It stays waiting until a later report gives it `done` with evidence or a signed override. An item may cite the run of a wider command, or a recorded read of a GitHub job, when that log names its tests.
 
-Credit and cleanup are refused on facts only: an item has no finished record on this code, no verdict on its newest run or a cited line that is not in that log, or its command failed, timed out or was judged `fail` with no written reason. `close_commands.py show` lists what is missing, and each written reason as an exception.
+Credit and cleanup are refused on facts only: an item has no finished record on this code, no verdict on its newest run or a cited line that is not in that log, or it failed. A failure stops blocking only when the newest base run at the same base commit shows the same one, or when a named person accepts it. Neither proves an AC, and `close_commands.py show` lists both as exceptions. A close that lacks only CI proof ends as `waiting_for_ci` and still hands back what the caller needs to publish.
 
 The review loop settles known problems and the quick items before the full suite and the long items. That is a rule in the prompt, not a gate.
 
@@ -30,7 +30,7 @@ Gone from the close: the automatic comparison with the base and the rerun of fai
 
 The user ruled on 2026-12-23 (issue #1015) that scripts record facts and the model judges meaning, and dropped the first version of this change, which had grown a rule for each command shape.
 
-In scratch repos, a plan with a shared unittest run, eight linters called by path and a Playwright wrapper needed ten runs for eleven items. A second run started nothing. Credit and cleanup were refused with no record, with exit 0 and no verdict, with a line that was not in the log, after a restart, after a code change, and for a failure with no reason.
+In scratch repos, a plan with a shared unittest run, eight linters called by path and a Playwright wrapper needed ten runs for eleven items. A second run started nothing. Credit and cleanup were refused with no record, with exit 0 and no verdict, with a line that was not in the log, after a restart, after a code change, for a failure with a written reason alone, and while an AC waited. A plan with one wide test command and three narrow ones inside it started one command.
 
 ## Result
 

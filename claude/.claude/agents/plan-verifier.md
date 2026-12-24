@@ -37,7 +37,8 @@ Verdict every ticket AC from the ticket's own words, never from the plan's or `a
 
 - A ticket AC the plan or the plan folder's `03-decisions.md` cuts (`What We're NOT Doing`), moves out of the lane, narrows, rewords, or hands to another repo or team is **`overridden`**. It passes when the plan or `03-decisions.md` records the user's explicit sign-off: who and when; quote that line in `signoff`. When the dispatch's `criteria owner:` is `session`, a recorded session ruling (who and when) also passes; when it is `plan`, a recorded session ruling passes only while the ticket's own words, or with no ticket the user's own request, stay met. Without one it is **`missing`**: quote the AC and the plan line that dropped it.
 - An AC about what a user sees (an answer, a screen, a message) is never `done` from the code or prose meant to cause it: it takes an executed test, or a captured run when no test can check it.
-- Before you verdict any AC, read `~/.claude/skills/_shared/ac-proof.md`: it decides which proof each ticket AC needs. Without that proof:
+- Before you verdict any AC, read `~/.claude/skills/_shared/ac-proof.md`: it decides which proof each ticket AC needs. Without that proof, take the first that fits:
+  - its test exists and a run of it is still to come: **`waiting`**;
   - a testable promise is **`missing`**, never **`needs-manual`**;
   - an AC only a person can check is **`needs-manual`**.
 - An AC that no test can apply to is **`done`** with `evidence` that starts `no test applies: <reason>`, then the `file:line`.
@@ -71,6 +72,7 @@ Read that file. For **every** id in it, verdict:
 - **manual** — listed under `## Manual only`, and only a person can check it.
 - **bar-exempt** — a non-ticket AC (such as under `## Damage-path additions`) whose failure is not likely and costly in normal use; verified by diff evidence (`file:line`), not a required test.
 - **no-test** — no test can apply to it.
+- **waiting** — its test exists and a run of it is still to come, as under § Every item.
 - **MISSING** — no test asserts a testable ticket AC (or a non-ticket AC whose failure is reached in normal use, likely, and costly). Quote the AC verbatim. This is a `missing` item on
   the report, never a note.
 
@@ -101,13 +103,21 @@ python3 ~/.claude/scripts/review/close_commands.py verdict <repo> --plan <plan> 
   pipe, `|| true`).
 - `--line` is the whole log line that shows it, such as the line that counts the passed tests.
 - Two items can share one command. Give each its own verdict.
-- A run that exits non-zero, times out or never started needs `--reason` too. Write one only when the item still holds,
-  such as a search that must find nothing and exits 1, or when the failure is not this branch's. A failure is
-  pre-existing only with `--base-line '<line>'` from the item's base log that shows the same failure.
+- `--pass` on a nonzero exit needs `--reason` too, only when the item still holds, such as a search that must find
+  nothing and exits 1. A run that timed out or never ran cannot pass.
+- `--fail` blocks the close. When the item's base log shows the same failure, add `--reason` and `--base-line '<line>'`
+  from that log. Use `--accepted-by '<who, when>'` only when the dispatch quotes the user's ruling on that failure.
+- An item with no run of its own can cite a wider run: `--run-of <item or command>`, with a line of that run's log. The
+  log must name the item's own tests, or show that each label it asks for ran. A log that shows other tags, or only a
+  count, does not cover it. When the item is about that exact command, it needs its own run.
 - A second command in the item's text that no record covers makes the item a `failed-check` row.
 - An item with no finished run gets no verdict, and an AC that needs only that result is **`waiting`**: no gap. When you
   are asked again after the run, settle it from the log.
-- A failure excused by a reason proves no AC.
+- A run whose command is `gh run view` is a CI read. Its exit 0 proves only that the log was fetched. Before you cite it,
+  check in the log that the job belongs to the latest attempt, that run and job completed with `success`, and that the
+  needed tests passed. Check with `git diff <headSha>` and `git status --porcelain` in the repo that `headSha` holds the
+  code under review, untracked files included; plan ticks and notes do not count.
+- A failure excused by a base line or an acceptance proves no AC.
 
 An item tagged N/A or none is not a check. One tagged CI-verified or human-only is not run and gets a `needs-manual`
 row. Run each Agent-run item yourself, as its text says,
@@ -137,10 +147,10 @@ Run what the terminal can drive, including browser checks, and record the result
 Return one JSON object matching the dispatch's schema:
 
 - one row per verdicted item: `item` starts with its label (`Ticket #n`, `ACn`); `verdict`; `file`; `line`; `evidence`; `signoff` for `overridden`; `level` and `rule_id` on a gap row only when you grade it by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`, else omit both.
-- one `failed-check` row per failed check: `item` is the plan item or command, `evidence` the log line or output that shows it, with the log path. An item you gave a reason is no `failed-check` row.
+- one `failed-check` row per failed check: `item` is the plan item or command, `evidence` the log line or output that shows it, with the log path. An item whose failure `show` lists as an exception is no `failed-check` row.
 - one `missing` row per MISSING id.
 - `not_applicable: true` with no rows when no criteria are in scope.
-- criteria-id grades map to verdicts: covered, bar-exempt or no-test -> `done`, manual -> `done` with its captured evidence, else `needs-manual`, MISSING -> `missing`.
+- criteria-id grades map to verdicts: covered, bar-exempt or no-test -> `done`, manual -> `done` with its captured evidence, else `needs-manual`, waiting -> `waiting`, MISSING -> `missing`.
 
 ## What this is not
 

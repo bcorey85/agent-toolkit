@@ -4,10 +4,12 @@ command is and what its output means is for the model that reads the log. A plan
 problem, never a pass."""
 
 import json
+import os
 import pathlib
 import time
 from typing import NamedTuple
 
+import gate_env
 import notes_paths
 import plan_format
 import review_credit
@@ -21,8 +23,8 @@ CHECKOUT, BASE = "checkout", "base"
 PASS, FAIL = "pass", "fail"
 ROW_KEYS = {
     STARTED: ("run_id", "command", "place", "tree", "base", "log", "at"),
-    ENDED: ("run_id", "exit", "timed_out", "note", "at"),
-    VERDICT: ("item", "run_id", "verdict", "line", "reason", "base_line"),
+    ENDED: ("run_id", "exit", "timed_out", "note", "env", "at"),
+    VERDICT: ("item", "run_id", "run_of", "verdict", "line", "reason", "accepted_by", "base_line", "base_run_id", "at"),
 }
 PROBLEM_HEADER = "the close run does not cover every plan check (review/close_commands.py run, show, verdict):"
 
@@ -67,6 +69,10 @@ class Record(NamedTuple):
         if self.ended["exit"] is None:
             return "not run"
         return f"exit {self.ended['exit']}"
+
+    @property
+    def kept_off(self):
+        return self.ended is not None and self.outcome == "not run"
 
     def holds_line(self, line):
         """Whether `line` is a whole, non-blank line of the log, colors and outer spaces left out."""
@@ -167,58 +173,116 @@ def _same_work(repo, saved_tree, tree, plan):
     )
 
 
+def check_env(repo, plan):
+    """The environment the plan's commands run in."""
+    plan_rel = os.path.relpath(plan, repo) if plan else None
+    return gate_env.repo_check_env(repo, plan_rel)
+
+
 class Records:
-    """The stored rows, read once, against the code as it stands now."""
+    """The stored rows, read once, against the code and the environment as they stand now."""
 
     def __init__(self, repo, plan):
         self.repo = repo
         self.plan = plan
+        self.env = check_env(repo, plan)
         self.tree = work_tree_id(repo)
         self.rows = read_records(repo)
 
-    def finished(self, command, place=CHECKOUT):
-        """The Record of the newest start of `command` in `place` on this code, or None when there is none or it has
-        not ended."""
+    def starts(self, command, place=CHECKOUT):
+        """The Record of each start of `command` in `place` on this code, newest first."""
         for row in reversed(self.rows):
             if row["kind"] != STARTED or (row["command"], row["place"]) != (command, place):
                 continue
             if not _same_work(self.repo, row["tree"], self.tree, self.plan):
                 continue
             ends = (end for end in self.rows if end["kind"] == ENDED and end["run_id"] == row["run_id"])
-            ended = next(ends, None)
-            return Record(row, ended) if ended else None
-        return None
+            yield Record(row, next(ends, None))
 
-    def verdict(self, item, record):
-        """The newest verdict row of `item` on the run of `record`, or None."""
-        for row in reversed(self.rows):
-            if row["kind"] == VERDICT and (row["item"], row["run_id"]) == (item.text, record.run_id):
-                return row
-        return None
+    def changed_env_names(self, record):
+        """The variables that differ from the run's. A run taken from a full-check receipt stored none."""
+        if record.ended["env"] is None:
+            return []
+        current = gate_env.comparable_env_hashes(record.started["command"], self.env)
+        return gate_env.differing_env_names(record.ended["env"], current)
+
+    def finished(self, command, place=CHECKOUT):
+        """The Record of the newest start, or None when there is none, it has not ended or its environment differs."""
+        record = next(self.starts(command, place), None)
+        if record is None or record.ended is None or self.changed_env_names(record):
+            return None
+        return record
+
+    def started_here(self, command):
+        return any(not record.kept_off for record in self.starts(command))
+
+    def verdict(self, item):
+        """The newest verdict row of `item`, or None."""
+        rows = reversed(self.rows)
+        return next((row for row in rows if row["kind"] == VERDICT and row["item"] == item.text), None)
 
 
-def _item_problem(records, item):
-    if not item.command:
-        return f"its command cannot be read ({item.problem})"
+def _missing_record(records, command):
+    record = next(records.starts(command), None)
+    names = records.changed_env_names(record) if record and record.ended else []
+    if names:
+        return f"its newest record on this code ran with other values of {', '.join(names)}"
+    return "no finished record on this code"
 
-    record = records.finished(item.command)
+
+def _pass_problem(record, verdict):
+    if record.ended["exit"] is None:
+        return f"{record.outcome}: a `pass` verdict needs a run that ended with an exit code"
+    if record.ended["exit"] != 0 and not verdict["reason"]:
+        return f"{record.outcome} with a `pass` verdict and no reason"
+    return ""
+
+
+def _fail_problem(records, item, record, verdict):
+    """A failure stays open unless the base fails the same way or a person accepted it."""
+    if not verdict["reason"] or not (verdict["accepted_by"] or verdict["base_line"]):
+        return "a `fail` verdict needs --reason, with --base-line or --accepted-by"
+    if verdict["accepted_by"]:
+        return ""
+
+    base = records.finished(item.command, BASE)
+    if base is None or base.run_id != verdict["base_run_id"]:
+        return "the cited base run is not the newest finished base run on this code"
+    if base.started["base"] != record.started["base"]:
+        return "the cited base run is of another base commit"
+    if record.ended["exit"] is None or base.ended["exit"] is None:
+        return "a base comparison needs both runs to have ended with an exit code"
+    if not base.holds_line(verdict["base_line"]):
+        return "the cited base line is not a whole line of the base log"
+    return ""
+
+
+def verdict_problem(records, item, verdict):
+    """Why the verdict row does not count for `item`, or "". Recording and reading a verdict both ask here."""
+    command = verdict["run_of"] or item.command
+    if verdict["run_of"] and records.started_here(item.command):
+        return "the item's own command was started on this code, so only its own run can be cited"
+    record = records.finished(command)
     if record is None:
-        return "no finished record on this code"
-    verdict = records.verdict(item, record)
-    if verdict is None:
+        return _missing_record(records, command)
+    if record.run_id != verdict["run_id"]:
         return "no verdict on the newest finished run"
     if not record.holds_line(verdict["line"]):
         return "the cited line is not a whole line of the newest log"
+    if verdict["verdict"] == PASS:
+        return _pass_problem(record, verdict)
+    return _fail_problem(records, item, record, verdict)
 
-    if verdict["base_line"]:
-        base = records.finished(item.command, BASE)
-        if base is None or not base.holds_line(verdict["base_line"]):
-            return "the cited base line is not in the newest finished base log"
 
-    failed = record.ended["exit"] != 0 or verdict["verdict"] == FAIL
-    if failed and not verdict["reason"].strip():
-        return f"{record.outcome} with a `{verdict['verdict']}` verdict and no reason"
-    return ""
+def item_problem(records, item):
+    if not item.command:
+        return f"its command cannot be read ({item.problem})"
+    verdict = records.verdict(item)
+    if verdict:
+        return verdict_problem(records, item, verdict)
+    if records.finished(item.command) is None:
+        return _missing_record(records, item.command)
+    return "no verdict on the newest finished run"
 
 
 def problem(repo, plan):
@@ -229,7 +293,7 @@ def problem(repo, plan):
         records = Records(repo, plan)
         lines = []
         for item in plan_items(repo, plan):
-            why = "" if item.left_out else _item_problem(records, item)
+            why = "" if item.left_out else item_problem(records, item)
             if why:
                 lines.append(f"item {item.number}: {why}: {item.text}")
     except (
