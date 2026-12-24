@@ -396,12 +396,12 @@ class ClosingPhaseTest(unittest.TestCase):
         output_lines = finished.stdout.splitlines()
         command_lines = [line for line in output_lines if line.startswith("CHECK 2.2 ")]
         self.assertEqual(len(command_lines), 1, finished.stdout)
-        self.assertTrue(command_lines[0].startswith("CHECK 2.2 CLOSING /refactor +deep "), command_lines[0])
+        self.assertTrue(command_lines[0].startswith("CHECK 2.2 CLOSING /refactor "), command_lines[0])
         self.assertIn("git diff --name-only", command_lines[0])
         self.assertNotIn("rc=", command_lines[0])
         prose_lines = [line for line in output_lines if line.startswith("CHECK 2.3 ")]
         self.assertEqual(len(prose_lines), 1, finished.stdout)
-        self.assertTrue(prose_lines[0].startswith("CHECK 2.3 CLOSING /refactor +deep "), prose_lines[0])
+        self.assertTrue(prose_lines[0].startswith("CHECK 2.3 CLOSING /refactor "), prose_lines[0])
         self.assertIn("N/A", prose_lines[0])
         self.assertNotIn("rc=", prose_lines[0])
         self.assertNotIn("UNPARSED", finished.stdout)

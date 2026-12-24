@@ -237,7 +237,7 @@ def agreed_gate_env(root, plan_rel):
 CLOSE_PASS_SKILL = "/close-branch"
 CLOSING_TITLE_END = r"\b(?!\s*\w)"
 CLOSING_PHASES = [
-    (re.compile(r"^Refactor pass" + CLOSING_TITLE_END, re.I), "/refactor +deep"),
+    (re.compile(r"^Refactor pass" + CLOSING_TITLE_END, re.I), "/refactor"),
     (re.compile(r"^Test audit" + CLOSING_TITLE_END, re.I), "/test-audit"),
     (re.compile(r"^Verify pass" + CLOSING_TITLE_END, re.I), "/close-branch verify"),
     (re.compile(r"^Recap" + CLOSING_TITLE_END, re.I), CLOSE_PASS_SKILL),

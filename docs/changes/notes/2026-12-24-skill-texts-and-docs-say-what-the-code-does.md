@@ -1,0 +1,39 @@
+---
+type: "Change"
+change_type: "fixed"
+title: "Skill texts and docs say what the code does"
+description: "Skill texts, docs and two hook messages say what the code does, and the shared +deep option is gone."
+generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T08:48:34-06:00"}
+seq: 4
+origin: "user"
+kind: "fix"
+components: ["skill/code", "skill/close-branch", "skill/hillclimb", "script/calibration-guard"]
+evidence: ["judgment"]
+watches: []
+test: ""
+---
+
+## Change
+
+- The shared `+deep` option is dropped, because it changed nothing. A typed `+deep` is stripped. `/peer-review` keeps its own.
+- With no bash grammar installed, the session start warning says that every Bash call is blocked and that the user must install the grammar.
+- `/hillclimb` queues a candidate with the `--direction` option that the queue command needs.
+- `/peer-review` passes `stage: pr-human` to `/escape`.
+- `closing-phases.md`, `plan-format.md`, `/code`, `/close-branch` and the `inline_interpreter_hint.py` docstring no longer contradict the step they describe.
+- The README states the release level by `kind`, and that the security gates always log a block. `docs/agent-evals.md` drops four parts that no longer exist.
+
+## Evidence
+
+A whole-repo `/reflect` audit. Each text was checked against the code it names.
+
+## Result
+
+Lint, the rule anchors check and the four affected test files pass.
+
+## Watch
+
+-
+
+## Back-out
+
+Revert the commit.

@@ -4,7 +4,7 @@ Every `/eng-spec` plan ends with ONE closing phase after the last feature phase 
 
 ## The phase
 
-**Close pass** (risk: high) — `/close-branch`: scripts first, then two report-only reviewers in parallel on the whole branch diff (structure, test intent), ONE `coder` fixing what Step 3 sends, then the review loop over the whole branch (review rounds and fix passes, plan-verifier verdicts on the ticket's and plan's criteria, full check, close run, review credit), then the recap sheet. **Root-cause rule:** a cast/`?? default` papering a fixable wide type or loose structure is a finding; fix the source.
+**Close pass** (risk: high) — `/close-branch`, which owns the pass's steps. **Root-cause rule:** a cast/`?? default` papering a fixable wide type or loose structure is a finding; fix the source.
 
 Success Criteria: quality checks green; every reviewer finding fixed, shown wrong, ruled to stay, deferred by Step 3, or held for the user; the review loop ended done with no blocker, open finding or failing check; every AC mapped to a test or explicitly retired; concentration counts stated; recap and smoke-test checklist delivered. Autonomous close requires recorded credit. Interactive close reports the credit outcome without waiting.
 

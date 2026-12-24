@@ -1336,7 +1336,7 @@ class ClosingPhaseHelpersTest(unittest.TestCase):
         return plan["entries"]
 
     def test_a_closing_title_names_its_skill_and_any_other_title_names_none(self):
-        self.assertEqual("/refactor +deep", plan_format.closing_skill("Refactor pass"))
+        self.assertEqual("/refactor", plan_format.closing_skill("Refactor pass"))
         self.assertEqual("/test-audit", plan_format.closing_skill("test audit"))
         self.assertEqual("/close-branch verify", plan_format.closing_skill("Verify pass"))
         self.assertEqual("/close-branch", plan_format.closing_skill("Recap"))
@@ -1351,7 +1351,7 @@ class ClosingPhaseHelpersTest(unittest.TestCase):
     def test_the_closing_phases_are_recognised_by_their_titles(self):
         closing = [(entry["number"], entry["closing"]) for entry in self.entries()]
         self.assertEqual(
-            [("1", None), ("2", None), ("3", "/refactor +deep"), ("4", "/close-branch verify"), ("5", None)], closing
+            [("1", None), ("2", None), ("3", "/refactor"), ("4", "/close-branch verify"), ("5", None)], closing
         )
 
     def test_closing_phases_with_sections_have_no_failures(self):
