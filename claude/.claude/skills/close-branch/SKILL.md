@@ -16,7 +16,7 @@ Run `python3 ~/.claude/scripts/lib/close_state.py status .` in the branch checko
 - `addendum`: run `/review base=<base>` on the committed delta. Report it as an addendum, without a close check or credit requirement. Stop after its result; the original done commit stays the base.
 - `close`: continue below.
 
-`<run folder>` is `git rev-parse --path-format=absolute --git-path code-phase` (create with `mkdir -p` before writing).
+`<repo>` is the branch checkout's absolute root. `<run folder>` is `git -C '<repo>' rev-parse --path-format=absolute --git-path code-phase` (create with `mkdir -p` before writing).
 
 When `$ARGUMENTS` starts with `resume`: if Step 4 stopped on `action: ask` (`<run folder>/close-review-loop.md` holds pending asks), skip Steps 1–3 and resume Step 4 directly with the rulings; if Step 3 held on a decision, skip Steps 1–2 and resume Step 3 directly.
 
@@ -83,14 +83,14 @@ If decisions remain, stop before Step 4 with each open finding, completed work a
 
 ## Step 4: the review loop over the whole branch
 
-`<repo>` is the repo root, and `<criteria>` is the ticket, task dir or plan resolved in Step 1 or supplied by the caller. Make no repo edit until the loop ends.
+`<criteria>` is the ticket, task dir or plan resolved in Step 1 or supplied by the caller. Make no repo edit until the loop ends.
 
 - **Outside a `code-fork`:** never delegate to a general-purpose agent. Write any caller notes (such as unresolved Step 3 check failures) to `<run folder>/close-review-notes.txt`, then invoke the Skill tool with skill `review-run` and one `key=value` per line: `repo=<repo>`, `base=<base>`, `scope=branch-exit`, `close_check=true`, `lane=verify`, `state=<run folder>/close-review-loop.md`, and when set `plan=<plan>`, `criteria=<criteria>`, `ci_gate=<run>`, `notes=<run folder>/close-review-notes.txt`, plus any `HELPER TRIAL:` lines from the finder and coders (caller observations, never notes).
 - **Inside a `code-fork` (a `/code` Close pass):** follow `~/.claude/skills/_shared/fork-runner.md` § Moving an earlier run's files aside with `close-review-loop.md`, and name each file it moved in the recap. Then run `~/.claude/skills/_shared/review-loop.md` inline with those same inputs.
 
 Read the loop's result and act. Outside a `code-fork`, when the Skill result is a `Stop written: <path>` line, read that file. With any other reply, the reply is the result: never read an older `close-review-stop.md`. Inside a `code-fork` it is the loop's own result block.
 
-- `action: ask`: stop before Step 5, put the asks, blockers and failed checks to the user, and outside a `code-fork` end with `To go on: /close-branch resume <your ruling>`. On resume, outside a `code-fork` invoke the Skill tool with skill `review-run` and args `resume state=<run folder>/close-review-loop.md <rulings>`; inside a `code-fork` go inline to `~/.claude/skills/_shared/review-loop.md` Step 6 with the rulings. Leave the saved state untouched until Step 6 checks the tree. With a plan, record the rulings in `03-decisions.md` or `## Plan Deviations` after resuming that tree.
+- `action: ask`: stop before Step 5, put the asks, blockers and failed checks to the user, and outside a `code-fork` end with `To go on: /close-branch resume <your ruling>`. On resume, outside a `code-fork` invoke the Skill tool with skill `review-run` and args `resume repo=<repo> state=<run folder>/close-review-loop.md <rulings>`; inside a `code-fork` go inline to `~/.claude/skills/_shared/review-loop.md` Step 6 with the rulings. Leave the saved state untouched until Step 6 checks the tree. With a plan, record the rulings in `03-decisions.md` or `## Plan Deviations` after resuming that tree.
 - A blocker, a failing check, an open finding or a criteria gap: put it under Open items and stop before cleanup.
 - Keep `reviewed_tree`, `credit` and the exact `credit_command` from **The result** for Step 7. For a user close, a credit refusal is not an open item or a reason to stop.
 - `strays` other than `none`: list each line in the recap.
@@ -129,7 +129,7 @@ Run the deferred queue read:
 
 Companion branches: report each companion branch the spec names with its PR URL or `none`. Do not turn publication status into a next step.
 
-Write the recap below to `<run folder>/close-recap.md` (`git rev-parse --path-format=absolute --git-path code-phase`) with the Write tool, then print it. Assemble it from what you already hold; never dispatch an agent for it and never re-read code for it:
+Write the recap below to `<run folder>/close-recap.md` with the Write tool, then print it. Assemble it from what you already hold; never dispatch an agent for it and never re-read code for it:
 
 ```
 ## Branch recap — <repo> @ <branch>

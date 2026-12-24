@@ -2,14 +2,14 @@
 """Print the last stop of a /code, /review (review-run) or /review findings= code-fork for the main session to say
 word for word.
 
-    python3 ~/.claude/scripts/code/code_relay.py
+    python3 ~/.claude/scripts/code/code_relay.py [--repo <path>]
 
-Run from the directory the Skill call ran in, after it returns. The fork writes every stop to a stop file in the run
-folder (code_wait.phase_dir) before it hands back: /code to stop.md, /review (review-run) and
-/review findings= to review-stop.md. This prints the newer one
-between USER TEXT markers. When stop.prev.md (the stop.md that phase_start moved aside) or
-review-stop.prev.md (the review-stop.md that `write_stop.py --start` moved aside) is newer than both stop files, the
-run wrote no new stop: it exits 1 and writes nothing, unless that stop is a bounced stop not yet relayed (below).
+Run after the Skill call returns. It reads the run folder of <path>, by default the current directory's. The fork writes
+every stop to a stop file in the run folder (code_wait.phase_dir) before it hands back: /code to stop.md, /review
+(review-run) and /review findings= to review-stop.md. This prints the newer one between USER TEXT markers.
+When stop.prev.md (the stop.md that phase_start moved aside) or review-stop.prev.md (the review-stop.md that
+`write_stop.py --start` moved aside) is newer than both stop files, the run wrote no new stop: it exits 1 and
+writes nothing, unless that stop is a bounced stop not yet relayed (below).
 A stop with a `To go on:` line waits on the user: the rule says to make no other tool call. A stop without one is a
 finished run: the rule says to go on with the invoking skill's next step when a skill the main session is running
 invoked it, otherwise to make no other tool call. The relayed stop's name and mtime go in
@@ -27,6 +27,7 @@ after the converged review. A bounced stop that phase_start has since moved to s
 to review-stop.prev.md, relays the same way, from the moved file.
 """
 
+import argparse
 import os
 import pathlib
 import sys
@@ -227,9 +228,11 @@ def relay(repo):
 
 
 def main(argv):
-    if len(argv) != 1:
-        sys.exit("usage: python3 ~/.claude/scripts/code/code_relay.py")
-    code, text = relay(os.getcwd())
+    parser = argparse.ArgumentParser(usage="python3 ~/.claude/scripts/code/code_relay.py [--repo <path>]")
+    parser.add_argument("--repo", metavar="PATH")
+    args = parser.parse_args(argv[1:])
+    repo = os.getcwd() if args.repo is None else args.repo
+    code, text = relay(repo)
     print(text, file=sys.stdout if code == 0 else sys.stderr)
     return code
 

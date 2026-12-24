@@ -43,13 +43,13 @@ class RelayTest(unittest.TestCase):
         self.run_folder.mkdir(exist_ok=True)
         (self.run_folder / "stop.md").write_text(text)
 
-    def relay(self, session=SESSION):
+    def relay(self, session=SESSION, args=()):
         env = {**os.environ, "HOME": str(self.home)}
         env.pop("CLAUDE_CODE_SESSION_ID", None)
         if session:
             env["CLAUDE_CODE_SESSION_ID"] = session
         return subprocess.run(
-            [sys.executable, str(SCRIPT)], cwd=self.repo, capture_output=True, text=True, check=False, env=env
+            [sys.executable, str(SCRIPT), *args], cwd=self.repo, capture_output=True, text=True, check=False, env=env
         )
 
     def recorded_stop(self, session=SESSION):
@@ -65,6 +65,24 @@ class RelayTest(unittest.TestCase):
         rule, body = result.stdout.split("-----BEGIN USER TEXT-----\n")
         self.assertIn("Make no other tool call", rule)
         self.assertEqual(body, stop_with_top(self.repo) + "\n-----END USER TEXT-----\n")
+
+    def test_repo_relays_the_stop_of_that_worktree_and_leaves_the_current_one(self):
+        identity = ["-c", "user.name=t", "-c", "user.email=t@t"]
+        git = ["git", "-C", str(self.repo)]
+        subprocess.run([*git, *identity, "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+        reviewed = self.repo / "reviewed"
+        subprocess.run([*git, "worktree", "add", "-q", "-b", "reviewed", str(reviewed)], check=True)
+        reviewed_folder = self.repo / ".git" / "worktrees" / "reviewed" / "code-phase"
+        reviewed_folder.mkdir()
+        (reviewed_folder / "stop.md").write_text("Reviewed run finished.")
+        self.write_stop("Current run finished.")
+
+        result = self.relay(args=("--repo", str(reviewed)))
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("\nReviewed run finished.\n-----END", result.stdout)
+        self.assertTrue((reviewed_folder / "relayed").exists())
+        self.assertFalse((self.run_folder / "relayed").exists())
 
     def test_a_relayed_stop_is_recorded_for_the_session(self):
         self.write_stop(STOP)

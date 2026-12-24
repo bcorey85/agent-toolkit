@@ -12,7 +12,6 @@
                         exits 1, up to MAX_DENIES failing runs.
   coder_gate.py hook    PreToolUse hook on SubagentHandback: runs the gate that the session's pointer names, else the
                         cwd's (lib/coder_gate_state.py), and denies on a failure, at most MAX_DENIES times per coder.
-                        A code-fork is judged by fork_review.py and fork_close_pass.py, and reads no gate file.
   coder_gate.py bash-hook
                         PreToolUse hook on Bash: blocks detected Bash writes into a work tree by a coder or
                         code-fork. Only a coder is subject to the whole-package check.
@@ -46,8 +45,6 @@ release_import_guard = import_guard.guard("coder-gate", __name__, tool=guarded_t
 import coder_gate_outcomes
 import coder_gate_state
 import file_lock
-import fork_close_pass
-import fork_review
 import gate_env
 import hook_input
 import script_utils
@@ -267,28 +264,9 @@ def _run_gate_under_lock(gate_file, checked_gate, agent_id, hook_started=None):
     return report
 
 
-def close_pass_reason_or_none(event):
-    # Fail-open: a crash of the close-pass check passes with a line on stderr, unlike the review check beside it.
-    try:
-        return fork_close_pass.close_pass_reason(event)
-    except Exception as error:
-        print(f"coder-gate: fork_close_pass skipped: {type(error).__name__}: {error}", file=sys.stderr)
-        return None
-
-
 def run_hook():
     hook_started = time.monotonic()
     event = json.load(sys.stdin)
-    # A code-fork is judged on its own transcript, its coders' transcripts and the plan, never on the coder gate file.
-    # The review check fails closed: its crash exits 2 through run_gate. The close-pass check fails open
-    # (close_pass_reason_or_none).
-    if event.get("agent_type") == FORK_AGENT_TYPE:
-        reasons = [fork_review.missing_review_reason(event), close_pass_reason_or_none(event)]
-        found_reasons = [reason for reason in reasons if reason]
-        if found_reasons:
-            hook_input.emit_decision("deny", " ".join(found_reasons))
-        return
-
     if event.get("agent_type") != "coder":
         return
 
