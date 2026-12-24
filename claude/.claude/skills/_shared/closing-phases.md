@@ -8,7 +8,7 @@ Every `/eng-spec` plan ends with ONE closing phase — **never omitted**. A real
 
 Before writing or ticking the ticket AC criterion, read `~/.claude/skills/_shared/ac-proof.md` for the proof each AC needs. Never copy that path into the plan.
 
-Success Criteria: quality checks green; every reviewer finding fixed, shown wrong, ruled to stay, deferred by Step 3, or held for the user; the close ended with no blocker, open finding or failing check; every ticket AC covered by a test, settled from the code with the reason no test applies, proven by a person's captured evidence, overridden with its sign-off, or listed as not checked yet by the person who must; recap and smoke-test checklist delivered. Autonomous close requires recorded credit. Interactive close reports the credit outcome without waiting.
+Success Criteria: quality checks green; every reviewer finding fixed, shown wrong, ruled to stay, deferred by Step 3, or held for the user; the close ended with no blocker, open finding or failing check; every ticket AC covered by a test, settled from the code with the reason no test applies, proven by a person's captured evidence, overridden with its sign-off, or listed as not checked yet by the person who must; walk and last message delivered. Autonomous close requires recorded credit. Interactive close reports the credit outcome without waiting.
 
 A scope box diffs two recorded commit ids, never a branch name (`main...HEAD` is empty once the branch merges), and fails on an empty diff: `test -n "$(git diff --name-only <base-sha>..<head-sha>)"`. `plan check` fails a box that diffs a branch name.
 
@@ -16,10 +16,10 @@ When the skill reports no open finding, the session ticks each open box of the p
 
 A plan with the older four closing phases (Refactor pass, Test audit, Verify pass, Recap) runs them as written, except its Recap phase runs `/close-branch`, which also covers the Verify pass: tick that with the evidence line `covered by the Recap phase's /close-branch`.
 
-No phase follows. After the recap, follow `/close-branch` Step 7 for guarded cleanup and saved done. An autonomous Close pass goes on to `prepare-cleanup` after its tick.
+No phase follows. After the last message, follow `/close-branch` Step 7 for guarded cleanup and saved done. An autonomous Close pass goes on to `prepare-cleanup` after its tick.
 
 ## Phase Status line (copy verbatim, renumbering)
 
 ```markdown
-- [ ] Phase N: Close pass — /close-branch review, fixes, criteria, checks, recap (risk: high)
+- [ ] Phase N: Close pass — /close-branch review, fixes, criteria, checks, walk (risk: high)
 ```
