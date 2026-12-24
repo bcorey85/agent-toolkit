@@ -59,7 +59,6 @@ SIGNAL_BUT_NO_PROMPT_READ = {
     "test_merge_gate_checks.py": "exercises rule anchors on fixture markdown only",
     "test_prod_escape.py": "runs a skill's Python script",
     "test_pyright_config.py": "lists the skill script folders, reads no markdown",
-    "test_review_scope.py": "runs a review skill's script",
     "test_shape_clones.py": "runs a skill's Python script",
     "test_launched_command.py": "links a skill folder to test script trust, reads no markdown",
     "test_stage_run.py": "runs a skill's script",

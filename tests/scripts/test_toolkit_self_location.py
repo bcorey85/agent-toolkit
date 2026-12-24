@@ -98,7 +98,6 @@ ALLOWED_HITS = [
     ("scripts/tools/merge_gate.py", "python3 ~/.claude/scripts/tools/land_lane.py", PRINTED),
     ("scripts/tools/rule-anchors.sh", 'rel="${rel#"$HOME"/.claude/}"', "strips the home prefix to print a path"),
     ("skills/cc/claude-comments-consume", "REVIEW_FILE=", DATA_FILE + " (claude-comments.md)"),
-    ("skills/review/log-perf-finding", "out=", DATA_FILE + " (backend-perf-findings.md)"),
 ]
 
 

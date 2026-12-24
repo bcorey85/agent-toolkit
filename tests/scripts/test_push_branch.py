@@ -420,25 +420,22 @@ class SuitesOnGithubLaneTest(PushBranchBase):
     def judge(self, folder, branch):
         return push_branch.judge_push(folder, "origin", branch, suites_source=self.source)
 
-    def test_a_linked_worktree_whose_lane_entry_names_its_branch_may_push(self):
+    def test_a_linked_worktree_whose_lane_entry_names_its_branch_gets_the_lane_label(self):
         worktree = self.lane_worktree("lane/a")
-        decision = self.judge(worktree, "lane/a")
-        self.assertTrue(decision.allowed)
-        self.assertEqual(decision.reason, "suites-on-github-lane")
+        label = self.judge(worktree, "lane/a")
+        self.assertEqual(label, "suites-on-github-lane")
 
-    def test_the_main_checkout_may_not_push_on_the_lane_exemption(self):
+    def test_the_main_checkout_gets_no_lane_exemption_on_the_lane_entry(self):
         self.run_git(self.repo, "checkout", "-q", "-b", "lane/a")
         self.commit_stale_credit(self.repo, "main")
         lane_entries.add_entry("lane-a", str(self.repo), str(self.repo), "lane/a", "brief", "")
-        decision = self.judge(self.repo, "lane/a")
-        self.assertTrue(decision.allowed)
-        self.assertEqual(decision.reason, "branch")
+        label = self.judge(self.repo, "lane/a")
+        self.assertEqual(label, "branch")
 
     def test_a_lane_entry_that_names_another_branch_does_not_exempt_the_push(self):
         worktree = self.lane_worktree("lane/other")
-        decision = self.judge(worktree, "lane/a")
-        self.assertTrue(decision.allowed)
-        self.assertEqual(decision.reason, "branch")
+        label = self.judge(worktree, "lane/a")
+        self.assertEqual(label, "branch")
 
 
 class BranchRowRefreshTest(unittest.TestCase):

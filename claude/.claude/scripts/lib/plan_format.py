@@ -187,14 +187,6 @@ from plan_sections import (
 )
 
 
-def gate_env_words_in(prompt_text):
-    """The `NAME=value` words of the prompt's `gate-env:` line, as written, or []."""
-    match = re.search(r"^gate-env:[ \t]*(.+)$", prompt_text, re.M)
-    if not match:
-        return []
-    return [word.group(0) for word in script_utils.ENV_ASSIGNMENT.finditer(match.group(1))]
-
-
 def plan_gate_env(root, plan_rel):
     """What `gate_env` reads from the plans under docs/plans/*/spec.md. A run whose own plan `plan_rel` (a path
     under root) is readable gets only that plan's names. A run with no readable plan takes a name the other plans set

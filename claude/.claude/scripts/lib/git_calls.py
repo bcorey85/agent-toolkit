@@ -143,18 +143,6 @@ def option_path(options, name, directory):
     return os.path.join(directory, os.path.expanduser(values[-1]))
 
 
-def git_dir_holder(git_dir):
-    """The folder a `--git-dir` value names; a `--git-dir` ending in `.git` stands for the folder that holds it.
-    None when there is no `--git-dir`."""
-    if git_dir is None:
-        return None
-    folder = os.path.normpath(git_dir)
-    if os.path.basename(folder) == ".git":
-        # A relative `.git` has an empty parent: the folder is the current one.
-        folder = os.path.dirname(folder) or "."
-    return folder
-
-
 def joined_directory(directory, target):
     """The directory `cd <target>` or `git -C <target>` moves to from `directory`; `directory` when the target is empty.
     A target the gate cannot read, or that starts with `-`, adds the UNREAD_DIRECTORY component, which
