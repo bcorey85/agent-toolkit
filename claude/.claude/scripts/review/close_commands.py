@@ -440,7 +440,7 @@ def take_verdict(repo, plan, args):
     row |= {"accepted_by": args.accepted_by.strip(), "base_line": args.base_line}
     row |= {"base_run_id": base.run_id if base else ""}
     refusal = close_proof.verdict_problem(records, item, row)
-    if refusal and (passes or record is None):
+    if refusal and passes:
         raise CloseStopError(f"item {item.number}: {refusal}")
 
     close_proof.append_record(repo, close_proof.VERDICT, **row)

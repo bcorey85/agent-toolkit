@@ -10,6 +10,7 @@ import tempfile
 import time
 import unittest
 
+import suites_setting_file
 import toolkit_paths
 
 SCRIPT = pathlib.Path(os.environ.get("CLOSE_COMMANDS_SCRIPT") or toolkit_paths.REVIEW_DIR / "close_commands.py")
@@ -74,6 +75,26 @@ class CloseCommandsTest(unittest.TestCase):
     def start_branch(self):
         self.git("checkout", "-q", "-b", "feature/task")
 
+    def credit(self):
+        return self.run_script(
+            toolkit_paths.REVIEW_DIR / "loop_credit.py",
+            *("record", str(self.repo), "--base", "main", "--reason", "no_actionable_findings"),
+            *("--scope", "branch-exit", "--reviewers", "none", "--plan", PLAN),
+        )
+
+    def cleanup(self, *options):
+        tree = self.git("rev-parse", "HEAD^{tree}")
+        return self.run_script(
+            toolkit_paths.LIB_DIR / "close_state.py",
+            *("prepare-cleanup", str(self.repo), "--task-dir", "docs/plans/task", "--reviewed-tree", tree),
+            *options,
+        )
+
+    def full_check(self):
+        log = str(self.tmp / "full.log")
+        full = self.run_script(toolkit_paths.REVIEW_DIR / "full_check.py", str(self.repo), "--log", log)
+        self.assert_exit(full, 0)
+
     def test_credit_and_cleanup_wait_for_every_plan_command(self):
         command = "python3 -m unittest test_app"
         self.commit(
@@ -93,26 +114,10 @@ class CloseCommandsTest(unittest.TestCase):
             "\n## Phase 2: Close pass\n\n- [ ] it closes — `python3 -m unittest test_closing`\n"
         )
         self.commit({PLAN: plan, "app.py": "x = 1\n"})
-        log = str(self.tmp / "full.log")
-        full = self.run_script(toolkit_paths.REVIEW_DIR / "full_check.py", str(self.repo), "--log", log)
-        self.assertEqual(full.returncode, 0, full.stdout + full.stderr)
-
-        def credit():
-            return self.run_script(
-                toolkit_paths.REVIEW_DIR / "loop_credit.py",
-                *("record", str(self.repo), "--base", "main", "--reason", "no_actionable_findings"),
-                *("--scope", "branch-exit", "--reviewers", "none", "--plan", PLAN),
-            )
-
-        def cleanup():
-            tree = self.git("rev-parse", "HEAD^{tree}")
-            return self.run_script(
-                toolkit_paths.LIB_DIR / "close_state.py",
-                *("prepare-cleanup", str(self.repo), "--task-dir", "docs/plans/task", "--reviewed-tree", tree),
-            )
+        self.full_check()
 
         def assert_refused(owed):
-            for refused in (credit(), cleanup()):
+            for refused in (self.credit(), self.cleanup()):
                 self.assertEqual(refused.returncode, 1, refused.stdout)
                 self.assertIn(owed, refused.stdout)
 
@@ -123,22 +128,30 @@ class CloseCommandsTest(unittest.TestCase):
         self.assert_exit(self.verdict(1, "OK"), 0)
         assert_refused("python3 built.py")
         self.assert_exit(self.verdict(2, "built"), 0)
-        for allowed in (credit(), cleanup()):
+        for allowed in (self.credit(), self.cleanup()):
             self.assert_exit(allowed, 0)
         ticked = plan.replace("- [ ] Phase 1: Work\n", "- [x] Phase 1: Work\n")
         (self.repo / PLAN).write_text(ticked)
         self.assert_exit(self.close("show"), 0)
 
     def test_a_full_check_receipt_of_another_environment_is_not_taken_for_the_run(self):
-        body = PASSING.replace("pass\n", "self.assertEqual(os.environ['MODE'], 'pass')\n")
+        starts = self.tmp / "starts"
+        check = f"open({str(starts)!r}, 'a').write('x'); self.assertEqual(os.environ['MODE'], 'pass')\n"
+        body = PASSING.replace("pass\n", check)
         declared = "Quality check: `python3 -m unittest discover`\n"
         self.commit({"test_app.py": f"import os\n{body}", "CLAUDE.md": declared})
         self.start_branch()
         self.commit({PLAN: self.plan("python3 -m unittest discover")})
         self.env["MODE"] = "pass"
-        log = str(self.tmp / "full.log")
-        full = self.run_script(toolkit_paths.REVIEW_DIR / "full_check.py", str(self.repo), "--log", log)
-        self.assert_exit(full, 0)
+        self.env.pop("CLAUDE_CONFIG_DIR", None)
+        self.full_check()
+
+        guard = self.tmp / "home/.claude/rm-guard" / ("0" * 32)
+        guard.mkdir(parents=True)
+        self.env.update(COLUMNS="91", LINES="17", PATH=f"{guard}{os.pathsep}{self.env['PATH']}")
+        self.assert_exit(self.close_run(), 0)
+        self.assertIn("run note: taken from the full-check receipt", self.close("show").stdout)
+        self.assertEqual(starts.read_text(), "x")
 
         self.env["MODE"] = "fail"
         self.assert_exit(self.close_run(), 1)
@@ -184,7 +197,8 @@ class CloseCommandsTest(unittest.TestCase):
         self.assertIn("EXCEPTION: broken before", explained.stdout)
 
     def test_a_failure_the_base_shows_too_is_an_exception_not_a_pass(self):
-        self.commit({"test_app.py": PASSING})
+        declared = "Quality check: `python3 -m unittest discover -s checks`\n"
+        self.commit({"test_app.py": PASSING, "checks/test_ok.py": PASSING, "CLAUDE.md": declared})
         passing_base = self.git("rev-parse", "HEAD")
         self.commit({"test_app.py": PASSING.replace("pass\n", "self.fail('broken')\n")})
         self.start_branch()
@@ -198,6 +212,12 @@ class CloseCommandsTest(unittest.TestCase):
         shown = self.close("show", "--base", "main")
         self.assert_exit(shown, 0)
         self.assertIn("EXCEPTION: broken before", shown.stdout)
+        other = self.close("show", "--base", passing_base)
+        self.assert_exit(other, 1)
+        self.assertIn("not the newest finished run of this base commit", other.stdout)
+        self.full_check()
+        self.assert_exit(self.credit(), 0)
+        self.assert_exit(self.cleanup("--base", "main"), 0)
 
         inside = f"cat {self.repo}/test_app.py"
         refused = self.close("run", "--base", passing_base, "--on-base", "--command", inside)
@@ -216,10 +236,49 @@ class CloseCommandsTest(unittest.TestCase):
         self.assert_exit(self.verdict(1, "OK", "--pass", "--run-of", wider), 0)
         self.assert_exit(self.close("show"), 0)
 
+        self.assert_exit(self.verdict(1, "OK", "--fail", "--reason", "withdrawn"), 1)
+        withdrawn = self.close("show")
+        self.assert_exit(withdrawn, 1)
+        self.assertIn("does not count: no finished record", withdrawn.stdout)
+
+        silent = "test -f test_app.py"
+        self.assert_exit(self.close_run("--command", silent), 0)
+        self.assert_exit(self.verdict(1, "close run: no output, exit 0", "--pass", "--run-of", silent), 0)
+
         self.assert_exit(self.close_run("--command", command), 0)
         shown = self.close("show")
         self.assert_exit(shown, 1)
         self.assertIn("only its own run can be cited", shown.stdout)
+
+    def test_a_command_the_suites_setting_keeps_off_takes_no_pass_of_its_own_but_may_cite_a_run(self):
+        command = "python3 -m unittest test_app"
+        wider = "python3 -m unittest discover"
+        self.commit({"test_app.py": PASSING, ".github/workflows/script-tests.yml": "name: tests\n"})
+        self.start_branch()
+        self.commit({PLAN: self.plan(command)})
+        self.env.pop("SUITES_ON_GITHUB_OFF", None)
+        source = suites_setting_file.setting_source(self, "on\n")
+        launcher = self.tmp / "close_with_setting.py"
+        launcher.write_text(
+            f"import sys\nsys.path.insert(0, {str(SCRIPT.parent)!r})\nimport close_commands\n"
+            "import suites_on_github\n"
+            f"suites_on_github.DEFAULT_SOURCE = suites_on_github.Source(*{tuple(source)!r})\n"
+            "raise SystemExit(close_commands.main(sys.argv[1:]))\n"
+        )
+        # `--worker` runs in this process; the detached worker would not see the replaced setting file.
+        run = ("run", str(self.repo), "--plan", PLAN, "--base", "main", "--worker")
+
+        kept = self.run_script(launcher, *run)
+        self.assert_exit(kept, 1)
+        self.assertIn("not run", kept.stdout)
+        refused = self.verdict(1, "close run: not run on this machine: the suites-on-GitHub setting keeps it off")
+        self.assert_exit(refused, 1)
+        self.assertIn("needs a run that ended with an exit code", refused.stdout)
+
+        pathlib.Path(source.path).write_text("off\n")
+        self.assert_exit(self.run_script(launcher, *run, "--command", wider), 0)
+        self.assert_exit(self.verdict(1, "OK", "--pass", "--run-of", wider), 0)
+        self.assert_exit(self.close("show"), 0)
 
     def test_a_timeout_needs_a_person_even_when_the_base_times_out_too(self):
         body = PASSING.replace("pass\n", "print('started', flush=True)\n        __import__('time').sleep(60)\n")
@@ -289,8 +348,10 @@ class CloseCommandsTest(unittest.TestCase):
 
     def test_a_stopped_command_gets_its_deleted_file_back(self):
         waiting = self.tmp / "waiting"
+        hold = self.tmp / "hold"
         body = (
             "import os\nimport time\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_waits(self):\n"
+            f"        if not os.path.exists({str(hold)!r}):\n            return\n"
             f"        os.remove('gone.txt')\n        open({str(waiting)!r}, 'w').close()\n        time.sleep(90)\n"
         )
         self.commit({"test_one.py": PASSING, "test_two.py": body, "gone.txt": "tracked"})
@@ -298,7 +359,11 @@ class CloseCommandsTest(unittest.TestCase):
         plan = self.plan("python3 -m unittest test_one")
         self.commit({PLAN: plan + "- [ ] **Waits**: it passes — `python3 -m unittest test_two`\n"})
 
-        argv = [sys.executable, str(SCRIPT), "run", str(self.repo), "--plan", PLAN, "--base", "main"]
+        self.assert_exit(self.close_run(), 0)
+        self.assert_exit(self.verdict(2, "OK"), 0)
+        hold.touch()
+
+        argv = [sys.executable, str(SCRIPT), "run", str(self.repo), "--plan", PLAN, "--base", "main", "--again"]
         with subprocess.Popen(argv, cwd=self.repo, env=self.env, stdout=subprocess.PIPE, text=True) as caller:
             deadline = time.monotonic() + 60
             while not waiting.exists():
@@ -314,6 +379,7 @@ class CloseCommandsTest(unittest.TestCase):
         first, second = shown.stdout.split("item 2:", 1)
         self.assertIn("run: exit 0", first)
         self.assertIn("no finished record", second)
+        self.assertIn("does not count: no finished record", second)
 
 
 if __name__ == "__main__":
