@@ -127,7 +127,7 @@ Apply the structure rules below exactly as written. Where a rule in this pack sa
 
 ### Structure rules
 
-1. **Accretion: duplication** (`~/dotfiles/docs/glossary.md` § Accretion):
+1. **Accretion: duplication** (`~/dotfiles/docs/glossary.md`, the **accretion** entry):
    - The same logic appearing twice within the diff, when smell:S1 or smell:S2 fits.
    - **The diff re-implementing something an existing helper/util/hook/component already provides.** For EVERY new named artifact (helper, util, hook, component, type, constant) and every substantive inline block in the diff, search the codebase for prior art (LSP workspace symbols; `rg` by distinctive fragment, domain vocabulary, and likely names).
    - A copied block or a shared decision, as smell:S1 defines it. Name the extraction that collapses it, and say whether the copies agree today.

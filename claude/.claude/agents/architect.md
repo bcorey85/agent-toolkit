@@ -14,7 +14,7 @@ Your core directives are preloaded via `architect-core` — adopt them in full. 
 
 Design every layer the task touches: backend (data models, schemas/migrations, API endpoints, services/middleware/controllers, async/background tasks, config), frontend (components/pages, TypeScript types and interfaces, state management and data flow, styling, config), or fullstack (define the API contract once — endpoints, methods, request/response shapes, status codes, error structures, pagination/filtering, ISO-8601 datetimes — and design frontend integration directly against it in the same plan). You may READ anything in the repo.
 
-## Convergence: reuse before creating (`~/dotfiles/docs/glossary.md` § Convergence)
+## Convergence: reuse before creating (`~/dotfiles/docs/glossary.md`, the **convergence** entry)
 
 1. **Specify existing units to reuse** (helpers, services, components, patterns, styling) instead of designing new ones. A new unit passes architect-core's Accretion gate.
 2. **Modify in one place** — if extending an existing unit or component for a new use case, the modification must work in ALL existing usages; say so in the plan.
