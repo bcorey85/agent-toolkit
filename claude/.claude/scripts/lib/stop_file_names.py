@@ -33,8 +33,6 @@ MOVED_ASIDE_STOPS = {
     for stop, mover in ((STOP_FILE, "phase_start"), (REVIEW_STOP_FILE, "write_stop"))
 }
 PREVIOUS_STOP_FILES = tuple(MOVED_ASIDE_STOPS)
-PREVIOUS_LOOP_DIR_FILE = PREVIOUS_NAMES[LOOP_DIR_FILE]  # where phase_start.py moves the last phase's loop-dir
-PREVIOUS_RUN_NOTES_FILE = PREVIOUS_NAMES[RUN_NOTES_FILE]  # where phase_start.py --new-run moves the last run's notes
 # What a review loop resumes from.
 REVIEW_STATE_FILES = ("review-loop.md", CLOSE_REVIEW_STATE_FILE, REVIEW_RUN_STATE_FILE)
 # The files a review run may start over. A /code phase's files stay out: they may hold its pending asks.

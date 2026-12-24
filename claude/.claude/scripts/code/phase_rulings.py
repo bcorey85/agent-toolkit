@@ -24,7 +24,6 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / folder) for folder in ("lib", "code")]
 import code_run_folder
 import code_run_names
-import run_notes_owner
 import script_utils
 
 CALLER = "phase_rulings"
@@ -33,7 +32,7 @@ REQUIRED_STR_FIELDS = ("id", "scope", "ruling", "recorded_at")
 
 
 class RulingFormatError(ValueError):
-    """A malformed rulings.jsonl row, start.json or review-run.id."""
+    """A malformed rulings.jsonl row or review-run.id."""
 
 
 def _single_line(value, label):
@@ -59,22 +58,6 @@ def _review_run_id(run_folder):
     run_id = id_path.read_text(encoding="utf-8").strip()
     if not run_id:
         raise RulingFormatError(f"{id_path}: expected a run id, got an empty file")
-    return run_id
-
-
-def _current_run_id(run_folder):
-    start_path = run_folder / run_notes_owner.START_FILE
-    if not start_path.is_file():
-        return _review_run_id(run_folder)
-    try:
-        record = json.loads(start_path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as error:
-        raise RulingFormatError(f"{start_path}: invalid JSON: {error.msg}") from error
-    if not isinstance(record, dict):
-        raise RulingFormatError(f"{start_path}: expected a JSON object")
-    run_id = record.get("run_id")
-    if run_id is not None and (not isinstance(run_id, str) or not run_id.strip()):
-        raise RulingFormatError(f"{start_path}: `run_id` must be a non-empty string")
     return run_id
 
 
@@ -117,12 +100,14 @@ def _filter_current(rows, current_run_id, actor=None):
 
 def _record(repo, actor, scope, ruling):
     run_folder = _run_folder_or_raise(repo)
+    if _review_run_id(run_folder) is None:
+        code_run_folder.renew_review_run_id(repo)
     entry = {
         "id": uuid.uuid4().hex[:12],
         "by": actor,
         "scope": _single_line(scope, "--scope"),
         "ruling": _single_line(ruling, "--ruling"),
-        "run_id": _current_run_id(run_folder),
+        "run_id": _review_run_id(run_folder),
         "session_id": os.environ.get("CLAUDE_CODE_SESSION_ID") or None,
         "recorded_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
     }
@@ -133,7 +118,7 @@ def _record(repo, actor, scope, ruling):
 
 def _list(repo, actor):
     run_folder = _run_folder_or_raise(repo)
-    current_run_id = _current_run_id(run_folder)
+    current_run_id = _review_run_id(run_folder)
     rows = _read_rulings(run_folder / code_run_names.RULINGS_FILE)
     matched = _filter_current(rows, current_run_id, actor=actor)
     print(json.dumps(matched))
@@ -142,7 +127,7 @@ def _list(repo, actor):
 
 def _verify(repo, actor, ruling_id):
     run_folder = _run_folder_or_raise(repo)
-    current_run_id = _current_run_id(run_folder)
+    current_run_id = _review_run_id(run_folder)
     rows = _read_rulings(run_folder / code_run_names.RULINGS_FILE)
     matched = _filter_current(rows, current_run_id, actor=actor)
     if ruling_id is not None:

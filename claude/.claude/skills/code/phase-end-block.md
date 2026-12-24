@@ -29,9 +29,6 @@ Check yourself (answer each in your head; open the file only for one you cannot)
 Left for the close: <each command the plan lists in this phase that you did not run, each test under `Suspected older:`, and each thing no test covers yet>
 No tests ran: <each changed code file no test ran over> — <why no test applies>
 
-Files no phase names:
-- <path> — <why it changed>
-
 Plan impacts adopted (no AC changed):
 - <deviation line>
 

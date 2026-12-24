@@ -7,7 +7,6 @@ hook itself."""
 
 import re
 
-import iso_time
 import loop_transcript
 import script_utils
 from launched_command import command_call_arguments
@@ -141,23 +140,6 @@ def starts_user_turn(record):
     if loop_transcript.is_interrupt(record):
         return False
     return bool(typed_prompt(record)) or is_user_message_with_attachments(record)
-
-
-def user_turn_since(transcript_path, moment):
-    """Whether the user began a turn in the session at or after `moment`, a datetime with a zone. OSError when the
-    transcript cannot be read."""
-    with open(transcript_path, encoding="utf-8", errors="replace") as handle:
-        for line in handle:
-            record = script_utils.transcript_record(line)
-            if record is None or not starts_user_turn(record):
-                continue
-            try:
-                written = iso_time.parse_zoned_iso_timestamp(str(record.get("timestamp")))
-            except iso_time.IsoTimestampError:
-                continue
-            if written >= moment:
-                return True
-    return False
 
 
 def latest_prompt(transcript_path):

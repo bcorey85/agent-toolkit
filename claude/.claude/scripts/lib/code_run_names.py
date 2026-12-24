@@ -8,13 +8,10 @@ PHASE_BASE_FILE = "phase-base"
 # The plan, phase and base phase_start.py bound to the current phase.
 PHASE_BINDING_FILE = "phase.json"
 HANDOFF_FILE = "handoff.txt"
-PREVIOUS_HANDOFF_FILE = "handoff.prev.txt"
 SCOPE_FILE = "review-scope.json"
-PREVIOUS_SCOPE_FILE = "review-scope.prev.json"
 CLOSE_RECAP_FILE = "close-recap.md"
 RULINGS_FILE = "rulings.jsonl"
-PREVIOUS_RULINGS_FILE = "rulings.prev.jsonl"
-# The id of the newest /review or /close-branch run, which identifies its rulings when there is no start.json.
+# The id of the newest /review or /close-branch run, which identifies its rulings.
 REVIEW_RUN_ID_FILE = "review-run.id"
 PHASE_START_SCRIPT = "phase_start.py"
 # The prose loop's end of a phase: its targeted check, the change-file check and the plan tick.

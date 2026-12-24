@@ -29,8 +29,7 @@ def phase_dir(repo, caller="code_run_folder"):
 
 
 def renew_review_run_id(repo):
-    """Mark the start of a new /review or /close-branch run. Rulings recorded before it are no longer confirmed, unless
-    the run folder holds a start.json from /code: phase_rulings.py then uses that file's run id."""
+    """Mark the start of a new /review or /close-branch run. Rulings recorded before it are no longer confirmed."""
     folder = phase_dir(repo)
     folder.mkdir(parents=True, exist_ok=True)
     script_utils.write_text_atomically(folder / code_run_names.REVIEW_RUN_ID_FILE, uuid.uuid4().hex + "\n")

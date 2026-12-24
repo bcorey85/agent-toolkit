@@ -210,10 +210,20 @@ class ResumeReviewTest(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
             return done.stdout.strip()
 
+        def run_git_head():
+            command = ["git", "rev-parse", "HEAD"]
+            return subprocess.run(command, cwd=self.repo, text=True, capture_output=True, check=True).stdout.strip()
+
+        import resume_review_gate
+
         for phase, source, expected in (("1", "x = 2\n", "allow"), ("2", "x = 3\n", "deny")):
             if phase == "2":
                 (self.run_folder / "stop.md").write_text("Phase 1 is done.\n")
-            base = run(toolkit_paths.CODE_DIR / "phase_start.py", "--resume", "--phase", str(plan), phase)
+            base = run_git_head()
+            binding = {"plan": str(plan), "phase": phase, "base": base}
+            (self.run_folder / "phase.json").write_text(json.dumps(binding))
+            resume_review_gate.record_resume(self.run_folder, self.repo, plan=str(plan))
+            (self.run_folder / "stop.md").unlink(missing_ok=True)
             (self.repo / "app.py").write_text(source)
             check_args = [str(self.repo), "--targeted", "--base", base, "--log", str(self.run_folder / "check.log")]
             check_args += ["--plan", str(plan), "--phase", phase]

@@ -5,7 +5,7 @@ stylesheet), which simplify slicing leaves out of its counts. It also owns the c
 `is_package_path` (JS/TS/CSS/HTML/JSON), `is_shared_path` (HTML and JSON, which both kinds of code read) and
 `is_python_path` (.py and Python project config), which check discovery narrows the full check by, and
 `is_code_path` (code, not prose or data/config), which the concentration gate, fix churn and the collapse check read.
-`is_dependency_file` (a dependency manifest or lockfile at any depth) is read by the phase scope check."""
+`is_dependency_file` (a dependency manifest or lockfile at any depth) is part of `is_unlocked_dependency_file`."""
 
 import pathlib
 
@@ -90,7 +90,7 @@ def is_dependency_file(path):
 
 def is_unlocked_dependency_file(path):
     """What counts as a dependency file when the repo tracks no lockfile: `is_dependency_file`, a file in a
-    `requirements` folder, and the Python and conda manifests the phase scope check leaves out."""
+    `requirements` folder, and the Python and conda manifests `is_dependency_file` leaves out."""
     if is_dependency_file(path) or is_in_requirements_folder(path):
         return True
     return path.rsplit("/", 1)[-1] in UNLOCKED_MANIFEST_NAMES

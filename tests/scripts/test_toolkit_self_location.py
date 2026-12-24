@@ -79,8 +79,6 @@ ALLOWED_HITS = [
     ("scripts/gates/emit_orchestration.py", "WARNING: ~/.claude/orchestration.md is missing or unreadable.", PRINTED),
     ("scripts/gates/emit_orchestration.py", "os.path.join(os.environ.get", "injects the user's own rules file"),
     ("scripts/lib/script_utils.py", "Installed as ~/.claude/scripts/lib/script_utils.py", "docstring text"),
-    ("scripts/code/phase_start.py", "python3 ~/.claude/scripts/code/phase_start.py", PRINTED),
-    ("scripts/code/phase_start.py", "python3 ~/.claude/scripts/tools/lanes.py set-orchestrator", PRINTED),
     ("scripts/code/code_wait.py", "code_wait.py agent <agent id>", PRINTED),
     ("scripts/code/code_relay.py", "python3 ~/.claude/scripts/code/code_relay.py", PRINTED),
     ("scripts/code/resume_review_gate.py", "phase check (~/.claude/skills/code/SKILL.md", PRINTED),
