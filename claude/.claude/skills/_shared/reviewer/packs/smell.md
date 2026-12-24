@@ -27,7 +27,7 @@ Owned rules: core:S4 (a written rule on naming, layout, structure or comments), 
 - code:S3 A new file that no phase or AC asks for, or a new doc that repeats a sibling doc or the code.
 - smell:N Naming that hides nothing, and a consolidation that would change a public contract (route it as `ask`).
 
-Evidence: a reference count from LSP or `rg` for every dead-code claim. The `file:line` of the existing helper or sibling copy for every duplication claim. No count and no citation means no finding.
+Evidence: for every dead-weight claim, the proof smell:M3 or smell:S3 names for its shape. For every duplication claim, the `file:line` of the existing helper or sibling copy. Without it there is no finding.
 
 Never graded: code that only looks similar; a smell in code outside the dispatched bound (except in an audit of existing code); an extraction asked for in a short script (smell:M1 and smell:M2 still count there) or in test setup.
 
@@ -50,13 +50,13 @@ Apply the structure rules below exactly as written: duplication in its forms, la
 ### Structure rules
 
 1. **Accretion: duplication in four forms** (`~/dotfiles/docs/glossary.md` § Accretion):
-   - The same logic appearing twice within the diff.
+   - The same logic appearing twice within the diff, when smell:M1 or smell:M2 fits.
    - **The diff re-implementing something an existing helper/util/hook/component already provides.** For EVERY new named artifact (helper, util, hook, component, type, constant) and every substantive inline block in the diff, search the codebase for prior art (LSP workspace symbols; `rg` by distinctive fragment, domain vocabulary, and likely names).
    - A copied block, as smell:M1 defines it. Name the extraction that collapses it.
    - **A shared decision copied at any size.** Flag it at the site counts smell:M1 sets. State the decision and whether the copies currently agree. This covers ONLY sites that must stay identical to be correct.
 2. **Layer placement** — business logic in a route/handler/component that belongs in a service/store; data shaping at the call site that belongs at the boundary.
 3. **Naming** — a new name that doesn't describe its role or diverges from the sibling code's vocabulary.
-4. **Dead weight** — unused params, imports, branches; speculative flexibility nothing uses. **Defensive scaffolding**: a try/catch, null guard, or fallback default wrapping a path that cannot produce the failure it handles. Name why it can't arrive — no throw site in the callee, a non-nullable type, validation upstream — or it stays. **Dead exports need a reference search, not an eyeball:** for each export the diff adds, and each symbol whose in-diff caller(s) the diff removed, run LSP find-references (fall back to `rg` by name) across the workspace — zero consumers outside its own definition is a dead-export finding, stating the reference count. No search, no dead-export verdict.
+4. **Dead weight** — the shapes smell:S3 lists, and speculative flexibility nothing uses. **Defensive scaffolding**: a try/catch, null guard, or fallback default wrapping a path that cannot produce the failure it handles. Look for the reason in the callee, the type and upstream validation. **Dead exports**: for each export the diff adds, and each symbol whose in-diff caller(s) the diff removed, run LSP find-references (fall back to `rg` by name) across the workspace. smell:M3 and smell:S3 say what counts as a use and what the finding must cite.
 5. **Cohesion** — a new function doing three jobs; three new fragments that are one idea.
 6. **Helper placement** — Flag logic in a feature module whose inputs and output are plain values (strings, numbers, dates, arrays, records) and that reads no module type, table or rule. Check each new helper and each new inline block of more than two lines, whatever its caller count; a one- or two-line expression stays inline until a second caller needs it. The fix moves it to a **domain-named** module in the repo's shared utility directory (e.g. `utils/date.ts`, `utils/sql.py`) — never append to a catch-all `util`/`utils`/`helpers` file that already exceeds ~400 lines or mixes unrelated domains (split a cohesive sibling module instead). If a helper mixes such steps with a module rule, flag only those steps, and keep the rule, its error codes and its limits in the module. Disposition: `fix`.
 7. **One-function module folders** — When the repo's conventions say a module is a concept, flag each new folder in a `utils/`, `hooks/` or `api/` directory that holds one exported function, and name the existing or new concept module it belongs in. Disposition: `fix`.
