@@ -39,7 +39,7 @@ SKIPPED = "skipped"
 FAILURE = "failure"
 CANCELLED = "cancelled"
 # The first step of the summary job of script-tests.yml. It exits before the job's own later check runs.
-SUMMARY_GATE_STEP = "Fail unless every part and the macOS job succeeded"
+SUMMARY_GATE_STEP = "Fail unless every part succeeded"
 # A finished run with one of these conclusions says nothing about the branch.
 NO_VERDICT_CONCLUSIONS = (CANCELLED, "neutral", "stale")
 RUN_LIMIT = 20
