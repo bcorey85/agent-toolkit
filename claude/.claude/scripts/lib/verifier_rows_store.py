@@ -33,6 +33,7 @@ STATE_FOLDER = "verifier-rows"
 PENDING_RECORD = "pending_record"
 OWED = "owed"
 RESULT_NA = "NA"
+FAILED_CHECK = "failed-check"
 LEADING_MARKS = r"[\s*_`]*"
 OPEN_FINDINGS = "open_findings"
 
@@ -54,13 +55,15 @@ class BranchChoice(typing.NamedTuple):
 
 class VerdictRecord(typing.NamedTuple):
     """What `record_verdict` logged: the kept rows, the deferred close-pass rows, the gap rows among the kept ones, the
-    result word, and whether the verifier found no criteria in scope."""
+    result word, whether the verifier found no criteria in scope, and the items of an earlier report that this one left
+    out."""
 
     rows: list
     deferred: list
     gaps: list
     result: str
     not_applicable: bool
+    left_out: list
 
 
 def branch_for_rows(repo):
@@ -78,7 +81,7 @@ def log_text(text, limit=200):
 
 def is_gap(row):
     """True for a row that is a plan gap: partial, missing, failed-check, or overridden with no sign-off."""
-    if row["verdict"] in ("partial", "missing", "failed-check"):
+    if row["verdict"] in ("partial", "missing", FAILED_CHECK):
         return True
     return row["verdict"] == "overridden" and not has_signoff(row)
 
@@ -111,10 +114,13 @@ def owed_items(repo, branch):
     return script_utils.read_json_object(path, strict=True).get(OWED, [])
 
 
-def open_gaps(repo, branch, task):
-    """The gap rows the last report left for the same `task` (`task_key`)."""
+def open_requirements(repo, branch, task):
+    """The items of the last report's gap rows for the same `task` (`task_key`), less its failed checks: those are
+    results of one run, which the next run replaces."""
     state = script_utils.read_json_object(checkout_state_path(repo, branch), strict=True)
-    return state.get("gaps", []) if state.get("task") == task else []
+    if state.get("task") != task:
+        return []
+    return [gap["item"] for gap in state.get("gaps", []) if gap["verdict"] != FAILED_CHECK]
 
 
 def criteria_source(task_dir):
@@ -125,12 +131,32 @@ def criteria_source(task_dir):
     return folder.ticket or folder.criteria
 
 
+def other_task_problem(repo, task_dir):
+    """ "" when the branch's last criteria report is about the criteria of the folder `task_dir`, or the folder has
+    none, else why."""
+    source = criteria_source(task_dir)
+    if source is None:
+        return ""
+    state = script_utils.read_json_object(checkout_state_path(repo, branch_for_rows(repo).name), strict=True)
+    folder = plan_format.PlanFolder.of(task_dir)
+    recorded = (state.get("task") or [None])[0]
+    if recorded == task_path(repo, folder.ticket or folder.plan):
+        return ""
+    return (
+        f"the last criteria report is about {recorded or 'no named task'}, not {source}; run plan-verifier on {source} "
+        "and record its report"
+    )
+
+
 def criteria_report_problem(repo, task_dir, plan):
     """ "" when nothing of the criteria is open and, for a task with criteria, the last report passed on the code there
     is now, else why. A commit, a note or an edit of the plan file keeps a report."""
     problem = open_criteria_problem(repo)
     source = criteria_source(task_dir)
     if problem or source is None:
+        return problem
+    problem = other_task_problem(repo, task_dir)
+    if problem:
         return problem
     state = script_utils.read_json_object(checkout_state_path(repo, branch_for_rows(repo).name), strict=True)
     if state.get("result") not in (RESULT_PASS, RESULT_NA):
@@ -391,10 +417,13 @@ class VerdictLog(typing.NamedTuple):
     counts: collections.Counter
 
 
+def task_path(repo, source):
+    """The ticket, or the plan of a task with no ticket, as a stored report names it."""
+    return script_utils.repo_relative(pathlib.Path(repo).resolve(), source) or str(source)
+
+
 def task_key(repo, inputs):
-    task_path = inputs.ticket or inputs.plan
-    task_rel = script_utils.repo_relative(pathlib.Path(repo).resolve(), task_path)
-    return [task_rel or task_path, inputs.owner["source"]]
+    return [task_path(repo, inputs.ticket or inputs.plan), inputs.owner["source"]]
 
 
 def log_rows(repo, branch, base, inputs, rows, result, *, report_id=None, deferred=(), owed=()):

@@ -32,6 +32,7 @@ import close_proof
 import close_state
 import full_check_receipt
 import notes_paths
+import plan_format
 import review_credit
 import review_row_vocab
 import round_cap_coverage
@@ -192,26 +193,33 @@ def resolved_sources(root, no_plan):
     return close_state.close_sources(root, args)
 
 
-def unread_criteria_problem(repo, plan, no_plan):
-    """ "" unless the branch's task has criteria that the credit call leaves out. A task folder that cannot be resolved
-    is refused later, by close_run_problem."""
+def task_criteria_problem(repo, plan, no_plan, criteria_run):
+    """ "" unless the branch's task has criteria that the credit call leaves out, or that the last report is not about.
+    A task folder that cannot be resolved is refused later, by close_run_problem."""
     root = pathlib.Path(script_utils.repo_root(repo) or repo).resolve()
     try:
         task_dir = (root / plan).parent if plan else resolved_sources(root, no_plan)["task_dir"]
         source = verifier_rows.criteria_source(task_dir)
+    except plan_format.PlanFormatError as error:
+        return f"cannot tell which criteria the task has: {error}"
     except (close_state.CloseError, OSError, ValueError):
         return ""
     if source is None:
         return ""
-    return f"{source} holds the task's criteria; record plan-verifier's report on this code and add --criteria-run"
+    if not criteria_run:
+        return f"{source} holds the task's criteria; record plan-verifier's report on this code and add --criteria-run"
+    try:
+        return verifier_rows.other_task_problem(root, task_dir)
+    except (OSError, ValueError) as error:
+        return f"cannot read the stored criteria verdict: {error}"
 
 
 def record_credit(repo, base_ref, reason, by, criteria_run=False, review=None, plan=None, no_plan=False):
     """'recorded', or why no credit was recorded."""
     if is_branch_exit(review):
         refusal = branch_review_refusal(repo, reason, review, plan)
-        if not refusal and not criteria_run:
-            refusal = unread_criteria_problem(repo, plan, no_plan)
+        if not refusal:
+            refusal = task_criteria_problem(repo, plan, no_plan, criteria_run)
         if refusal:
             return refusal
     refusal = reason_refusal(repo, reason, criteria_run, base_ref, review)

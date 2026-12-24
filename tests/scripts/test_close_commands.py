@@ -158,6 +158,35 @@ class CloseCommandsTest(unittest.TestCase):
         record("done")
         self.assert_exit(cleanup(), 0)
 
+    def test_a_report_on_one_task_does_not_clean_up_another(self):
+        self.commit({"app.py": "x = 1\n"})
+        self.start_branch()
+        files = {}
+        for task in ("one", "two"):
+            files[f"docs/plans/{task}/spec.md"] = "# Task\n\nADR: no\n"
+            files[f"docs/plans/{task}/00-ticket.md"] = "# Ticket\n\n## Acceptance Criteria\n\n- It adds\n"
+        self.commit(files)
+        report = self.tmp / "report.json"
+        row = {"item": "Ticket #1", "verdict": "done", "file": "app.py", "line": 1, "evidence": "read app.py"}
+        report.write_text(json.dumps({"rows": [row]}))
+        sources = ("--base", "main", "--criteria", str(self.repo / "docs/plans/one"), "--report", str(report))
+        recorded = self.run_script(
+            toolkit_paths.LIB_DIR / "verifier_rows.py", "record", "--repo", str(self.repo), *sources
+        )
+        self.assert_exit(recorded, 0)
+
+        def cleanup(task):
+            tree = self.git("rev-parse", "HEAD^{tree}")
+            return self.run_script(
+                toolkit_paths.LIB_DIR / "close_state.py",
+                *("prepare-cleanup", str(self.repo), "--task-dir", f"docs/plans/{task}", "--reviewed-tree", tree),
+            )
+
+        refused = cleanup("two")
+        self.assert_exit(refused, 1)
+        self.assertIn("docs/plans/one/00-ticket.md", refused.stdout)
+        self.assert_exit(cleanup("one"), 0)
+
     def test_a_full_check_receipt_of_another_environment_is_not_taken_for_the_run(self):
         body = PASSING.replace("pass\n", "self.assertEqual(os.environ['MODE'], 'pass')\n")
         declared = "Quality check: `python3 -m unittest discover`\n"

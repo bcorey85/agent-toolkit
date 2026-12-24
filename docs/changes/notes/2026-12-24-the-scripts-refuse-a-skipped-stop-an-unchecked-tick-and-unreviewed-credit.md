@@ -20,6 +20,7 @@ queue: "6"
 - `loop_credit.py` for a whole branch needs `--reviewed-tree` and a named reviewer, and refuses a loop that ended on its round budget or on skipped fixes.
 - `close_state.py prepare-cleanup` and branch credit refuse while the last criteria report has a gap, is missing or is older than the code, when the task has criteria. A requirement found only in ticket comments stays open until a report settles it by name.
 - `plan_edit.py tick` refuses a close pass with an open criteria box.
+- Credit and cleanup refuse a criteria report about another task on the same branch. A failed check that was repaired is not carried into the next report, and each carried requirement is named.
 - Texts that named a step /code or /close-branch no longer has now name the present one.
 
 ## Evidence
