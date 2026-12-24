@@ -79,6 +79,9 @@ function resolveNewTarget(target: string): string {
 
 type HashlineTargetRole = "content-source" | "entry-source" | "move-destination";
 
+// The env templates the Claude credential hooks let through: the suffix must end the name.
+const ENV_TEMPLATE_NAME = /(?:^|\/)\.env\.(?:[^/]*\.)?(?:example|sample|template|dist|defaults|schema|test)$/i;
+
 function compileProtectedPattern(pattern: string, home: string): (filePath: string) => boolean {
 	const recursive = pattern.startsWith("**/");
 	const atHome = pattern.startsWith("~/");
@@ -103,7 +106,7 @@ function compileProtectedPattern(pattern: string, home: string): (filePath: stri
 }
 
 export default function (pi: ExtensionAPI) {
-	const protectedPatterns: { pattern: string; label: string }[] = [
+	const protectedPatterns: { pattern: string; label: string; exempt?: RegExp }[] = [
 		// === SSH & TLS ===
 		{ pattern: "**/.ssh/*", label: "SSH" },
 		{ pattern: "**/*.pem", label: "TLS key" },
@@ -138,9 +141,9 @@ export default function (pi: ExtensionAPI) {
 		{ pattern: "**/.gnupg/*", label: "GPG keyring" },
 
 		// === Environment / secrets ===
-		{ pattern: "**/.env", label: ".env file" },
+		{ pattern: "**/.env", label: ".env file", exempt: ENV_TEMPLATE_NAME },
 		{ pattern: "**/.envrc", label: ".envrc file" },
-		{ pattern: "**/.env.*", label: ".env file" },
+		{ pattern: "**/.env.*", label: ".env file", exempt: ENV_TEMPLATE_NAME },
 		{ pattern: "*.env", label: ".env file" },
 
 		// === Misc credentials ===
@@ -219,11 +222,13 @@ export default function (pi: ExtensionAPI) {
 				throw new Error("Protected path rules require an existing home directory");
 			}
 			if (!Array.isArray(protectedPatterns) || !protectedPatterns.length) throw new Error("No protected path rules available");
-			const rules = Array.from(protectedPatterns, ({ pattern, label }) => {
+			const rules = Array.from(protectedPatterns, ({ pattern, label, exempt }) => {
 				if (typeof pattern !== "string" || typeof label !== "string" || !label.trim()) {
 					throw new Error("Invalid protected path rule");
 				}
-				return { matcher: compileProtectedPattern(pattern, home), label };
+				const protects = compileProtectedPattern(pattern, home);
+				const matcher = (filePath: string) => !exempt?.test(filePath) && protects(filePath);
+				return { matcher, label };
 			});
 
 			const checkProtected = (filePath: string): void => {

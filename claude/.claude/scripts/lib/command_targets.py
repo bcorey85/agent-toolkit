@@ -150,9 +150,15 @@ def runner_statement(parsed):
 
 def _cut_span(text, node):
     """The byte span that cuts the word of `node` out of `text`, with the blanks before it, so a person can type the
-    command back as printed. A newline stays: a backslash before it joins two lines."""
+    command back as printed. A newline stays: a backslash before it joins two lines. An escaped blank stays, and one
+    blank stays when the word touches what follows (`2 gone.py>out` must not become `2>out`)."""
     encoded = text.encode()
-    return len(encoded[: node.start].rstrip(b" \t")), node.end
+    start = len(encoded[: node.start].rstrip(b" \t"))
+    backslashes = start - len(encoded[:start].rstrip(b"\\"))
+    start += backslashes % 2
+    if encoded[node.end : node.end + 1] not in (b"", b" ", b"\t", b"\n"):
+        start = min(start + 1, node.start)
+    return start, node.end
 
 
 def _spliced(text, spans, replacement):

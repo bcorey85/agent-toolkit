@@ -27,6 +27,7 @@ class RunCommandsTests(unittest.TestCase):
         temp_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temp_directory.cleanup)
         self.repo = pathlib.Path(temp_directory.name)
+        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
 
     def run_gate_commands(self, *commands, env=None):
         gate = {"repoRoot": str(self.repo), "commands": list(commands), "env": env or {}}

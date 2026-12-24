@@ -86,6 +86,16 @@ class TsDeadWeightTest(unittest.TestCase):
         self.assertIn(("single-caller-forwarder", "loadCache"), names)
         self.assertNotIn(("single-caller-forwarder", "loadShared"), names)
 
+    def test_flags_a_forwarder_whose_one_caller_imports_it_from_another_file(self):
+        self.write("src/cache.ts", "export function loadCache(p: string) {\n  return readJsonOrNull(p);\n}\n")
+        self.write("src/app.ts", "import {\n  loadCache,\n} from './cache';\nconsole.log(loadCache('x'));\n")
+
+        done = self.run_cli()
+        self.assertEqual(done.returncode, 1, done.stderr)
+        entries = json.loads(done.stdout)["entries"]
+        names = [(entry["kind"], entry["name"]) for entry in entries]
+        self.assertIn(("single-caller-forwarder", "loadCache"), names)
+
     def test_clean_diff_exits_zero(self):
         self.write("src/a.ts", "export function used(x: number) { const y = x + 1; return y; }\n")
         self.write("src/b.ts", "import { used } from './a';\nconsole.log(used(1));\n")

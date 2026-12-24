@@ -1482,6 +1482,10 @@ class ChangedFilesTest(unittest.TestCase):
         self.assertEqual(script_utils.changed_files(self.repo), [])
         self.assertEqual(script_utils.changed_files(self.repo, base), ["edited.py"])
 
+    def test_changed_files_with_a_mistyped_base_raises_instead_of_listing_nothing(self):
+        with self.assertRaises(script_utils.GitCallError):
+            script_utils.changed_files(self.repo, "mian")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -43,6 +43,13 @@ ARROW_FORWARDER = re.compile(
     r"|(?:await\s+)?[A-Za-z_$][\w$.]*\s*\([^;{}]*\)\s*;?)",
     re.MULTILINE,
 )
+# An import or re-export names a function without using it, so it is no reference to a forwarder.
+IMPORT_OR_REEXPORT = re.compile(
+    r"^[ \t]*(?:import\b(?!\s*[.(])[^;'\"]*['\"][^'\"\n]*['\"]"
+    r"|export\s+(?:type\s+)?(?:\*(?:\s+as\s+[A-Za-z_$][\w$]*)?|\{[^}]*\})(?:\s*from\s*['\"][^'\"\n]*['\"])?)"
+    r"[ \t]*;?",
+    re.MULTILINE,
+)
 
 
 class DeadWeightError(Exception):
@@ -127,6 +134,7 @@ def _ts_forwarder_entries(texts, added):
                 for other_path, other_text in texts.items():
                     stripped = other_text[: match.start()] + other_text[match.end() :]
                     source = stripped if other_path == path else other_text
+                    source = IMPORT_OR_REEXPORT.sub("", source)
                     total_calls += len(call_re.findall(source))
                     total_words += len(word_re.findall(source))
                 if total_calls == 1 and total_words == 1:

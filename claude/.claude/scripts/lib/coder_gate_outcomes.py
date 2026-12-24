@@ -1,6 +1,7 @@
 """Outcome classification, failure sorting, and hand-back/block formatting for coder_gate.py."""
 
 import pathlib
+import sys
 from collections import namedtuple
 
 import check_output
@@ -159,7 +160,12 @@ def classify_failures(failures, repo_root):
     real_failures = []
     setup_faults = []
     command_errors = []
-    changed_file_list = changed_files(repo_root) if failures else []
+    try:
+        changed_file_list = changed_files(repo_root) if failures else []
+    except script_utils.GitCallError as error:
+        # Every failure is kept as a failure on purpose when git cannot list the changed files.
+        print(f"coder-gate: {error}; every failed check stays a failure", file=sys.stderr)
+        return SortedFailures(list(failures), [], [])
     for command, outcome, output in failures:
         code = int(outcome.removeprefix("exit "))
         error_line = missing_path_line(command, output, repo_root)
