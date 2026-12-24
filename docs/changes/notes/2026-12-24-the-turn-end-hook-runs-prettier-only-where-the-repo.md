@@ -6,7 +6,7 @@ description: "A .prettierrc alone no longer makes format_changed.py reformat cha
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T15:10:00-06:00"}
 seq: 8
 origin: "session"
-kind: "defect"
+kind: "fix"
 components: ["hook/format_changed"]
 evidence: ["user ruling 2026-12-24", "stopped run"]
 watches: []

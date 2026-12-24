@@ -6,7 +6,7 @@ description: "phase_start.py waits for the user's reply before the next phase, p
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T08:20:00-06:00"}
 seq: 4
 origin: "session"
-kind: "defect"
+kind: "fix"
 components: ["skill/code", "skill/close-branch", "agent/plan-verifier"]
 evidence: ["review by three sessions", "dry run"]
 watches: []

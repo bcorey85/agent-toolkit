@@ -6,7 +6,7 @@ description: "The phase check and the close no longer run `tsc --noEmit` because
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T14:25:00-06:00"}
 seq: 7
 origin: "session"
-kind: "defect"
+kind: "fix"
 components: ["skill/code", "skill/close-branch"]
 evidence: ["stopped run"]
 watches: []

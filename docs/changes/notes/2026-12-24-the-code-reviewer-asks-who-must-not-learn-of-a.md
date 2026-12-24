@@ -6,7 +6,7 @@ description: "One access question makes the reviewer follow every path to a chan
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T17:20:00-06:00"}
 seq: 21
 origin: "bench"
-kind: "behavior"
+kind: "structured"
 components: ["agent/code-reviewer"]
 evidence: ["bench"]
 watches: []

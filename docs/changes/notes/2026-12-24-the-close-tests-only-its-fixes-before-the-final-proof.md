@@ -6,7 +6,7 @@ description: "After a fix batch /close-branch runs that batch's named tests besi
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T09:05:00-06:00"}
 seq: 5
 origin: "session"
-kind: "speed"
+kind: "structured"
 components: ["skill/close-branch"]
 evidence: ["one paid close test"]
 watches: []
