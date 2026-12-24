@@ -15,7 +15,6 @@ WHY_LEADING_STAR = (
 )
 
 EXPECTED_FILTERS = {
-    "review/deferred_push_check.py": ["Bash(*git*)", "Bash(*gh*)"],
     "gates/rg_path_gate.py": ["Bash(*rg*)"],
 }
 
@@ -43,11 +42,11 @@ ALWAYS_FIRING = {
 
 # command -> scripts behind an `if` filter that fire for it (the always-firing ones are added in the test).
 FILTERED_FIRES_BY_COMMAND = {
-    "git commit -m x": {"review/deferred_push_check.py"},
+    "git commit -m x": set(),
     # A git alias: both git gates fire, because they run on every Bash command.
     "g commit -m x": set(),
-    "env git push": {"review/deferred_push_check.py"},
-    "gh pr create": {"review/deferred_push_check.py"},
+    "env git push": set(),
+    "gh pr create": set(),
     "review-gate-mark clean": set(),
     "rg foo": {"gates/rg_path_gate.py"},
     "ls -la": set(),

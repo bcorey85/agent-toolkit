@@ -109,7 +109,6 @@ jobs:
             test_rg_path_gate.py \
             test_pipe_shell_check.py \
             test_memory_cap_scope.py \
-            test_deferred_push_check.py \
             test_comment_bloat_gate.py \
             test_coder_gate.py
 
