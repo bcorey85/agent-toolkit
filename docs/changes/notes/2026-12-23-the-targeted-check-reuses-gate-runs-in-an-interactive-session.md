@@ -16,7 +16,7 @@ queue: "1015"
 
 ## Change
 
-The targeted check counts a hand-back gate run as made in the same environment when the two differ only in `COLUMNS` and `LINES`, which the gate had and the check does not, and in the harness's rm-guard folder on `PATH`. The guard folder is a folder named by 32 lowercase hex digits directly inside `rm-guard` of the Claude config folder. A command whose text names one of these still needs an identical environment, and so does a row the targeted check wrote. The close and the base proof compare environments as before.
+The targeted check counts a hand-back gate run as made in the same environment when the two differ only in `COLUMNS` and `LINES`, which the gate had and the check does not, and in the harness's rm-guard folder on `PATH`. The guard folder is a folder named by 32 lowercase hex digits directly inside `rm-guard` of the Claude config folder. A command whose text names one of these still needs an identical environment, and so does a row the targeted check wrote. The full check and the targeted check compare environments as before when they reuse a base run.
 
 ## Evidence
 

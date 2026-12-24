@@ -84,7 +84,7 @@ class Recorder:
     def record(self, command, place, again):
         """Run `command` in `place` and store its started and ended rows."""
         if place == close_proof.BASE:
-            refusal = comparison_guards.reaches_checkout(self.repo, command, self.env)
+            refusal = comparison_guards.checkout_problem(self.repo, command, self.env)
             if refusal:
                 raise NoResultError(f"not run on the base: {refusal}")
         tree = close_proof.work_tree_id(self.repo)

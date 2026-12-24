@@ -74,17 +74,25 @@ class CloseCommandsTest(unittest.TestCase):
     def start_branch(self):
         self.git("checkout", "-q", "-b", "feature/task")
 
-    def test_credit_and_cleanup_wait_for_every_plan_test_command(self):
+    def test_credit_and_cleanup_wait_for_every_plan_command(self):
         command = "python3 -m unittest test_app"
         self.commit(
             {
                 "test_app.py": PASSING,
                 "test_other.py": PASSING,
+                "built.py": "print('built')\n",
                 "CLAUDE.md": "Quality check: `python3 -m unittest discover`\n",
             }
         )
         self.start_branch()
-        self.commit({PLAN: self.plan(command), "app.py": "x = 1\n"})
+        # A command that runs no test is owed too; a CI-verified item and a closing phase's item are not.
+        plan = self.plan(command).replace("- [ ] Phase 1: Work\n", "- [ ] Phase 1: Work\n- [ ] Phase 2: Close pass\n")
+        plan += (
+            "- [ ] **Built**: it builds — `python3 built.py`\n"
+            "- [ ] **CI-verified**: the pipeline passes — `python3 -m unittest test_ci`\n"
+            "\n## Phase 2: Close pass\n\n- [ ] it closes — `python3 -m unittest test_closing`\n"
+        )
+        self.commit({PLAN: plan, "app.py": "x = 1\n"})
         log = str(self.tmp / "full.log")
         full = self.run_script(toolkit_paths.REVIEW_DIR / "full_check.py", str(self.repo), "--log", log)
         self.assertEqual(full.returncode, 0, full.stdout + full.stderr)
@@ -103,18 +111,23 @@ class CloseCommandsTest(unittest.TestCase):
                 *("prepare-cleanup", str(self.repo), "--task-dir", "docs/plans/task", "--reviewed-tree", tree),
             )
 
-        def assert_refused():
+        def assert_refused(owed):
             for refused in (credit(), cleanup()):
                 self.assertEqual(refused.returncode, 1, refused.stdout)
-                self.assertIn(command, refused.stdout)
+                self.assertIn(owed, refused.stdout)
 
-        assert_refused()
+        assert_refused(command)
         self.assert_exit(self.close_run(), 0)
         # A finished record is not enough: the item still has no verdict.
-        assert_refused()
+        assert_refused(command)
         self.assert_exit(self.verdict(1, "OK"), 0)
+        assert_refused("python3 built.py")
+        self.assert_exit(self.verdict(2, "built"), 0)
         for allowed in (credit(), cleanup()):
             self.assert_exit(allowed, 0)
+        ticked = plan.replace("- [ ] Phase 1: Work\n", "- [x] Phase 1: Work\n")
+        (self.repo / PLAN).write_text(ticked)
+        self.assert_exit(self.close("show"), 0)
 
     def test_a_full_check_receipt_of_another_environment_is_not_taken_for_the_run(self):
         body = PASSING.replace("pass\n", "self.assertEqual(os.environ['MODE'], 'pass')\n")
@@ -170,6 +183,56 @@ class CloseCommandsTest(unittest.TestCase):
         self.assert_exit(explained, 0)
         self.assertIn("EXCEPTION: broken before", explained.stdout)
 
+    def test_a_failure_the_base_shows_too_is_an_exception_not_a_pass(self):
+        self.commit({"test_app.py": PASSING})
+        passing_base = self.git("rev-parse", "HEAD")
+        self.commit({"test_app.py": PASSING.replace("pass\n", "self.fail('broken')\n")})
+        self.start_branch()
+        self.commit({PLAN: self.plan("python3 -m unittest test_app")})
+        self.assert_exit(self.close_run(), 1)
+        self.assert_exit(self.close("run", "--base", passing_base, "--on-base"), 0)
+        self.assert_exit(self.close_run("--on-base"), 1)
+
+        failure = ("--fail", "--reason", "broken before", "--base-line", "FAILED (failures=1)", "--base", "main")
+        self.assert_exit(self.verdict(1, "FAILED (failures=1)", *failure), 0)
+        shown = self.close("show", "--base", "main")
+        self.assert_exit(shown, 0)
+        self.assertIn("EXCEPTION: broken before", shown.stdout)
+
+        inside = f"cat {self.repo}/test_app.py"
+        refused = self.close("run", "--base", passing_base, "--on-base", "--command", inside)
+        self.assert_exit(refused, 3)
+        self.assertIn("not run on the base", refused.stdout)
+        records = (self.repo / ".git/full-check/close-records.jsonl").read_text()
+        self.assertNotIn(inside, records)
+
+    def test_an_item_cites_a_wider_commands_run_until_its_own_command_starts(self):
+        self.commit({"test_app.py": PASSING})
+        self.start_branch()
+        command = "python3 -m unittest test_app"
+        wider = "python3 -m unittest discover"
+        self.commit({PLAN: self.plan(command)})
+        self.assert_exit(self.close_run("--command", wider), 0)
+        self.assert_exit(self.verdict(1, "OK", "--pass", "--run-of", wider), 0)
+        self.assert_exit(self.close("show"), 0)
+
+        self.assert_exit(self.close_run("--command", command), 0)
+        shown = self.close("show")
+        self.assert_exit(shown, 1)
+        self.assertIn("only its own run can be cited", shown.stdout)
+
+    def test_a_timeout_needs_a_person_even_when_the_base_times_out_too(self):
+        body = PASSING.replace("pass\n", "print('started', flush=True)\n        __import__('time').sleep(60)\n")
+        self.commit({"test_app.py": body})
+        self.start_branch()
+        self.commit({PLAN: self.plan("python3 -m unittest test_app")})
+        self.assert_exit(self.close_run("--timeout", "3"), 1)
+        self.assert_exit(self.close_run("--timeout", "3", "--on-base"), 1)
+
+        failure = ("--fail", "--reason", "hangs", "--base", "main")
+        self.assert_exit(self.verdict(1, "started", *failure, "--base-line", "started"), 1)
+        self.assert_exit(self.verdict(1, "started", *failure, "--accepted-by", "the user"), 0)
+
     def test_a_command_two_items_list_runs_once_and_each_takes_its_own_verdict(self):
         self.commit({"test_app.py": PASSING})
         self.start_branch()
@@ -184,6 +247,10 @@ class CloseCommandsTest(unittest.TestCase):
         shown = self.close("show")
         self.assert_exit(shown, 1)
         self.assertIn("item 2: no verdict", shown.stdout)
+
+        repeated = self.close_run("--command", command)
+        self.assert_exit(repeated, 0)
+        self.assertNotIn(f"running `{command}`", repeated.stdout)
 
     def test_files_the_command_deletes_or_rewrites_come_back(self):
         body = (

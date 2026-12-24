@@ -469,7 +469,7 @@ def read_source(path, what):
 # ---------- the logged rows ----------
 
 
-def keep_waiting(rows, owed, inputs):
+def keep_waiting(rows, deferred, owed, inputs):
     """(rows, items still owed). An item once `waiting` is owed until a row gives it `done` or a signed `overridden`;
     a report that leaves it out or says `needs-manual` leaves it `waiting`."""
     labels = dict.fromkeys([*inputs.ids, *inputs.labels])
@@ -478,7 +478,10 @@ def keep_waiting(rows, owed, inputs):
         matched = row_labels(item, labels)
         return next(iter(matched), item)
 
-    proven = {name_of(row["item"]) for row in rows if row["verdict"] in ("done", "overridden") and not is_gap(row)}
+    reported_rows = [*rows, *deferred]
+    proven = {
+        name_of(row["item"]) for row in reported_rows if row["verdict"] in ("done", "overridden") and not is_gap(row)
+    }
     still = {name_of(item): item for item in owed if name_of(item) not in proven}
     still.update({name_of(row["item"]): row["item"] for row in rows if row["verdict"] == verifier_report.WAITING})
 
@@ -504,7 +507,7 @@ def record_verdict(repo, branch, base, inputs, reply, *, report_id=None):
         owed_before = owed_items(repo, branch)
     except (OSError, ValueError) as error:
         raise RowWriteError(f"cannot read the stored criteria verdict: {error}") from error
-    rows, owed = keep_waiting(rows, owed_before, inputs)
+    rows, owed = keep_waiting(rows, deferred, owed_before, inputs)
     not_applicable = not rows and not deferred
     result = verdict_result(rows, not_applicable)
     log_rows(repo, branch, base, inputs, rows, result, report_id=report_id, deferred=deferred, owed=owed)

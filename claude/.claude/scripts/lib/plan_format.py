@@ -29,7 +29,6 @@ import re
 import message_text
 import script_utils
 from plan_automated_items import (
-    AGENT_RUN_TAG,
     AUTOMATED_HEADING,
     AUTOMATED_HEADING_LINE,
     AUTOMATED_ITEM_BOX,
@@ -508,7 +507,6 @@ __all__ = [
     "AC_REFERENCE",
     "AC_STOP_WORDS",
     "AC_TOKEN",
-    "AGENT_RUN_TAG",
     "AGENT_VERIFIED_MARK",
     "AUTOMATED_HEADING",
     "AUTOMATED_HEADING_LINE",
