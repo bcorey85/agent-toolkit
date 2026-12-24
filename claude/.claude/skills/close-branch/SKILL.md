@@ -133,12 +133,9 @@ python3 ~/.claude/scripts/telemetry/log_branch_row.py --repo <repo> --base <base
 
 On exit 4 a source or write failed. Put stderr under Open items and continue. Claim the recap row was written only when the output confirms the append.
 
-Run, in one response, from the repo root:
+**Walk the change.** Pick 5 to 8 stops yourself: start where the change starts and follow it through the code. Each stop says what it does, why, and what to question. Post them in order in one `hunk-notes` call per `~/.claude/skills/_shared/nvim-jump.md`, then one line naming the files to skip.
 
-```bash
-node ~/.claude/skills/stage/scripts/stage.mjs --run
-git diff --stat <base>
-```
+Run `git diff --stat <base>` from the repo root.
 
 Run `rg -n -i 'sign-?off' <files>` on the decision log and plan file when they exist.
 
@@ -171,7 +168,6 @@ Write the recap below to `<run folder>/close-recap.md` with the Write tool, afte
 ### Companion branches            (<repo>@<branch> — <PR url, or "no PR", or "not pushed">; or "none")
 ### Smoke-test checklist          (concrete verification steps from the verifier's checklist and every human-only item — no empty section or <model> placeholders)
 ### Open items                    (asks and blockers only)
-### Still unstaged                (from stage.mjs, blast-radius order)
 
 Next: <the local completion action from Step 7>
 ```
