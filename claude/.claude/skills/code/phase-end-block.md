@@ -26,7 +26,7 @@ Staged mechanically (<n>) — invariant-verified, skip.
 Check yourself (answer each in your head; open the file only for one you cannot):
 - <question about this phase's code>? `<path>:<line>`
 
-Left for the close: <each command the plan lists in this phase that you did not run, each test under `Suspected older:`, and each thing no test covers yet>
+Left for the close: <each command the plan lists in this phase that you did not run, each older-looking failure, and each thing no test covers yet>
 No tests ran: <each changed code file no test ran over> — <why no test applies>
 
 Plan impacts adopted (no AC changed):

@@ -23,18 +23,4 @@ Print the whole phase diff and read it as the next maintainer, fix what fails, t
 10. **Tests.** The riskiest path has one: the failure you would least like to explain. Each asserts a result a user or caller gets, not how the code got there; name the realistic regression it would catch. Existing tests keep what they covered: never make one pass by asking less of the code. Shared setup comes from the suite's factories.
 11. **Docs.** The user docs, API notes and changelog the repo keeps for changes like this one say what the code now does, and no more than it does.
 
-## Record
-
-Write to `<run folder>/quality-read.md`, one block per phase; work on feedback replaces that phase's block, and carries over each `Suspected older:` name that no base run has settled. A carried test that covers code the branch changed since then is no longer older: it holds the tick.
-
-```
-## Phase <N>
-Owners: <rule or value -> its one home, path:line>
-Paths: <new field or rule -> each path found, covered or why not>
-Cost: <size; what was offered to the human, or "in proportion">
-Found by the read: <path:line, what was wrong, the fix, or "nothing">
-Open: <a risk you could not settle, and what would settle it>
-Suspected older: <each failing test left to the close, and why it covers no code this branch changed; or "none">
-```
-
-Settle what you can; carry each `Open` line to the stop. The close tests these claims.
+Settle what you can; carry what stays open to the stop.
