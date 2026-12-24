@@ -4,7 +4,6 @@ and which tests failed."""
 import pathlib
 import re
 
-import hook_input
 import script_utils
 from ansi_text import strip_ansi
 from check_scope import is_readable, prints_own_runner_summary, runs_tests
@@ -101,6 +100,14 @@ MISSING_MODULE = re.compile(r"No module named '?([A-Za-z_][\w.]*)")
 TESTS_FAILED = re.compile(r"\b\d+ failed\b")
 # A run that found no test to run: pytest exit 5, vitest and jest exiting non-zero, unittest and Django output.
 PYTEST_NO_TESTS_CODE = 5
+PYTEST_DESELECTED = re.compile(r"\b[1-9]\d* deselected\b")
+# What a caller that prints the command reports when pytest left out every test it collected. `env` keeps the option to
+# the phase that lists it.
+ALL_TESTS_DESELECTED_FAULT = (
+    "no test ran: pytest deselected every test it collected. When a `-m` filter in the repo's pytest settings leaves "
+    "them out, list this command as the first pytest command of the phase's Automated Verification, with "
+    "`env PYTEST_ADDOPTS=\"-m ''\"` in front of it to clear the filter, and run the check again"
+)
 NO_TESTS_RAN_OUTPUT = re.compile(
     r"No test(?: file)?s found, exiting with code [1-9]|(?i:\bno tests ran\b)"
     r"|(?m:^Ran 0 tests\b)"
@@ -141,21 +148,6 @@ MISSING_PATH_LINES = (
     re.compile(r"^\S*sh: \d+: cd: can't cd to (?P<path>\S+)"),
     re.compile(r"^ERROR: file or directory not found: (?P<path>\S+)"),
     re.compile(r"^\S*[Pp]ython[\d.]*: can't open file '(?P<path>[^']+)': \[Errno 2\] No such file or directory"),
-)
-# A lint or type check that stopped on a path it was given that does not exist: ruff's E902 (with the path on the
-# same line or on the `-->` line after it) and mypy's `can't read file`.
-CHECK_MISSING_PATH = re.compile(
-    r"\bE902 No such file or directory|^mypy: can't read file '[^']*': No such file", re.MULTILINE
-)
-
-
-# A shell's parse error: the shell stopped before it ran any step. Only zsh `eval` parses the whole string first;
-# a script runs line by line, so `zsh:` and `bash:` prefixes count only on line 1. `no matches found` and
-# `bad substitution` are left out: they are runtime errors, the steps before them ran. The `[[` form of
-# `condition expected` is already a `parse error`.
-SHELL_PARSE_ERROR = re.compile(
-    r"(?:\(eval\):\d+|zsh:1|bash: (?:-c: )?line 1): "
-    r"(?:unmatched [\"'`]|parse error|unexpected EOF|syntax error near unexpected token)"
 )
 
 
@@ -269,28 +261,13 @@ def missing_path(lines):
     return None
 
 
-def stopped_on_missing_path(output):
-    """True when a failed check's output says it stopped on a path that does not exist (a file list passed as one
-    word, a typo): the check never ran on the files."""
+def deselected_every_test(code, output):
+    """True when pytest collected tests and its options left all of them out, so none ran."""
     plain = strip_ansi(output)
-    if CHECK_MISSING_PATH.search(plain):
-        return True
-    return missing_path(plain.splitlines()) is not None
-
-
-def shell_parse_error_line(output):
-    """The first line of the output, after one optional `Exit code N` line, when it is a shell's parse error (the
-    command failed to parse, so no step of it ran), else None."""
-    lines = strip_ansi(output).splitlines()
-    if lines and hook_input.exit_code_in_error_text(lines[0].strip()) is not None:
-        lines = lines[1:]
-    if not lines:
-        return None
-
-    first_line = lines[0].strip()
-    if SHELL_PARSE_ERROR.match(first_line):
-        return first_line
-    return None
+    # A summary line comes from another step of the command, which did run tests.
+    if code != PYTEST_NO_TESTS_CODE or runner_summaries(plain, limit=1):
+        return False
+    return PYTEST_DESELECTED.search(plain) is not None
 
 
 def is_setup_fault(code, output, repo_root, include_missing_modules=True):
@@ -332,16 +309,6 @@ def is_setup_fault(code, output, repo_root, include_missing_modules=True):
     if not include_missing_modules or not missing_modules:
         return False
     return not any(is_repo_module(name, repo_root) for name in missing_modules)
-
-
-def failed_without_a_result(code, output, repo_root):
-    """True when a failed run's output holds no runner summary and shows the check never produced a result: the runner
-    or tool could not start, or an environment fault stopped it (a missing outside module, no test found)."""
-    if runner_summaries(output, limit=1):
-        return False
-    if cannot_start_line(code, output):
-        return True
-    return is_setup_fault(code, output, repo_root)
 
 
 def unittest_failure_blocks(plain):
