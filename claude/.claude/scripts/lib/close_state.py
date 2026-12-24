@@ -180,7 +180,7 @@ def prepare_cleanup(repo, path, args):
         excluded = f":(exclude,literal){plan.relative_to(repo)}"
         if require_git_output(repo, "diff", "--name-only", args.reviewed_tree, current, "--", ".", excluded):
             raise CloseError("work outside the ticked plan changed after review; review it before cleanup")
-    uncovered = close_proof.problem(repo, plan) or verifier_rows_store.waiting_problem(repo)
+    uncovered = close_proof.problem(repo, plan, args.base) or verifier_rows_store.waiting_problem(repo)
     if uncovered:
         raise CloseError(uncovered)
     write_state(path, state)
@@ -290,6 +290,7 @@ def arguments(argv):
                 command.add_argument("--reviewed-tree", required=True)
                 command.add_argument("--after-tick", action="store_true")
                 command.add_argument("--reviewed-adr", choices=(ADR_YES, ADR_NO))
+                command.add_argument("--base", help="the close's base, for a verdict that cites a base run")
         elif verb == "check-plan":
             command.add_argument("--plan", required=True)
         elif verb == "done":

@@ -88,9 +88,9 @@ but do NOT execute the Manual Verification items.**
 
 ### Automated Verification — judge every item
 
-Run `python3 ~/.claude/scripts/review/close_commands.py show <repo> --plan <plan>`, where `<plan>` is the dispatch's
-`plan:` path. It runs nothing. It lists each item with its number, its command and the record of its last run: exit code,
-log path and your earlier verdict. Never run a listed command yourself.
+Run `python3 ~/.claude/scripts/review/close_commands.py show <repo> --plan <plan> --base <base>`, with the
+dispatch's `plan:` path and the base its `diff scope:` names. It runs nothing. It lists each item with its
+number, its command and the record of its last run: exit code, log path and your earlier verdict. Never run a listed command yourself.
 
 For each item with a finished run, open the log and record what it shows:
 
@@ -105,8 +105,9 @@ python3 ~/.claude/scripts/review/close_commands.py verdict <repo> --plan <plan> 
 - Two items can share one command. Give each its own verdict.
 - `--pass` on a nonzero exit needs `--reason` too, only when the item still holds, such as a search that must find
   nothing and exits 1. A run that timed out or never ran cannot pass.
-- `--fail` blocks the close. When the item's base log shows the same failure, add `--reason` and `--base-line '<line>'`
-  from that log. Use `--accepted-by '<who, when>'` only when the dispatch quotes the user's ruling on that failure.
+- `--fail` blocks the close. When the item's base log shows the same failure, add `--reason`, `--base <base>` and
+  `--base-line '<line>'` from that log. Use `--accepted-by '<who, when>'` only when the dispatch quotes the user's ruling
+  on that failure.
 - An item with no run of its own can cite a wider run: `--run-of <item or command>`, with a line of that run's log. The
   log must name the item's own tests, or show that each label it asks for ran. A log that shows other tags, or only a
   count, does not cover it. When the item is about that exact command, it needs its own run.

@@ -116,6 +116,20 @@ class CloseCommandsTest(unittest.TestCase):
         for allowed in (credit(), cleanup()):
             self.assert_exit(allowed, 0)
 
+    def test_a_full_check_receipt_of_another_environment_is_not_taken_for_the_run(self):
+        body = PASSING.replace("pass\n", "self.assertEqual(os.environ['MODE'], 'pass')\n")
+        declared = "Quality check: `python3 -m unittest discover`\n"
+        self.commit({"test_app.py": f"import os\n{body}", "CLAUDE.md": declared})
+        self.start_branch()
+        self.commit({PLAN: self.plan("python3 -m unittest discover")})
+        self.env["MODE"] = "pass"
+        log = str(self.tmp / "full.log")
+        full = self.run_script(toolkit_paths.REVIEW_DIR / "full_check.py", str(self.repo), "--log", log)
+        self.assert_exit(full, 0)
+
+        self.env["MODE"] = "fail"
+        self.assert_exit(self.close_run(), 1)
+
     def test_a_verdict_stops_counting_when_the_command_starts_again_or_the_code_changes(self):
         self.commit({"test_app.py": PASSING})
         self.start_branch()

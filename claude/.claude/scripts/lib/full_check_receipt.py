@@ -29,7 +29,8 @@ Every row carries the `run_id` of one run and a `kind`:
             notes_tree (the same tree's fingerprint against notes_base with the log and the notes paths of
             lib/notes_paths.py left out; null when it cannot be taken), base_failure (present only on a failed whole
             check whose every failed part fails the same way on the base commit: {"commit", "runs": [{"command",
-            "run_id" (the base result's), "exit", "tests": {test: hash}}]}).
+            "run_id" (the base result's), "exit", "tests": {test: hash}}]}), env (lib/gate_env.py
+            comparable_env_hashes of the command and the environment it ran in; absent when no command ran).
 
 A receipt is valid for the current tree when the latest started run has a finished row that is satisfied, none of its
 test steps has scope "targeted" unless the started row's source is `overridden` or `local` (`repo` and `discovered`
@@ -191,6 +192,7 @@ def write_finished_row(
     skipped_by="",
     ci_gate=False,
     base_failure=None,
+    env=None,
 ):
     """Write the finished row. `tree` is the fingerprint of the work tree after the check and its rewrites; `head` is
     the commit HEAD names when the row is written, which the fingerprint does not cover; `skipped` marks a run the
@@ -221,6 +223,8 @@ def write_finished_row(
         row["ci_gate"] = True
     if base_failure:
         row["base_failure"] = base_failure
+    if env:
+        row["env"] = env
     append(repo, row)
 
 

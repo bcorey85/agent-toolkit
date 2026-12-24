@@ -341,7 +341,7 @@ Do this once the loop ends done with no blocker and no open finding, and again a
 1. Go through every coder and reviewer report of this close, prose included, and every fix, ask and failed check. A
    problem a report mentions, that can change code and that nobody fixed or ruled, is a finding: add it to `<state>`
    and take it through Step 5 or Step 6 before you go on.
-2. With a plan, run `python3 ~/.claude/scripts/review/close_commands.py show '<repo>' --plan <plan>`. It lists each
+2. With a plan, run `python3 ~/.claude/scripts/review/close_commands.py show '<repo>' --plan <plan> --base <base>`. It lists each
    item with its number and command, and exits 1 while something is missing. Then run the items that take seconds (lint, types, searches):
    `python3 ~/.claude/scripts/review/close_commands.py run '<repo>' --plan <plan> --base <base> --item <n> --item <n>`.
    On exit 4 repeat the same call. Read each log. Send what is really broken through one Step 5 pass and start again at 1.
@@ -409,9 +409,10 @@ With a plan, also after a `pre-existing failure:` line:
    - When a wide log will not name its tests, run that command once with named output through `--command` instead.
    - With criteria, have the verifier cite those runs for the narrower items their logs cover.
    - With suites-on-GitHub on, cite CI (§ Proof from CI) for a whole-suite wrapper before the bare `run` below. With no CI
-     proof yet, leave it waiting and do not start it here: name each other open item with `--item` instead.
+     proof yet, leave it waiting, name each other open item with `--item`, and skip the bare call below: it would start
+     the wrapper here.
 
-   Then run the same call without `--item`. It runs each item that has no finished run and no verdict that counts. Exit 1
+   Else run the same call without `--item`. It runs each item that has no finished run and no verdict that counts. Exit 1
    only says that a command failed: its log is judged below. On exit 4 repeat the same call. After exit 3 run it once
    more: a command ended with no record. After a timeout run that item again with `--item <n> --again --timeout <seconds>`.
 2. When a failure looks older than this branch, run that item with `--on-base --item <n>`. A failure is pre-existing only
@@ -424,7 +425,7 @@ Then settle what waited:
    base logs. It judges every item from its log, settles each `waiting` row and checks every other row on this code again.
    Save and record it as in Step 7. Without criteria, judge the items yourself by
    `~/.claude/agents/plan-verifier.md` § Automated Verification.
-2. With a plan, run `close_commands.py show '<repo>' --plan <plan>`. Each line it still names is `failed_check`, except an
+2. With a plan, run `close_commands.py show '<repo>' --plan <plan> --base <base>`. Each line it still names is `failed_check`, except an
    item that waits for CI proof. Name each `EXCEPTION` it prints in the result, with its reason, never as a pass.
 3. When only CI proof is still missing, end `action: done` with each waiting row and item, and the job it needs, in
    `waiting_for_ci`: never in `open`, never as passed. Take the snapshot and run the credit command as § The result says,
@@ -435,10 +436,11 @@ Then settle what waited:
 
 The caller of the close does this, not the verifier, once the job has ended on a commit that holds the reviewed code:
 
-1. Record the read as a run, on one line:
+1. Record the read as a run, on one line. With no plan leave out `--plan <plan>`:
    `python3 ~/.claude/scripts/review/close_commands.py run '<repo>' --plan <plan> --base <base> --again --command "gh run view <run> -R <owner/repo> --json databaseId,url,headSha,attempt,status,conclusion,jobs && gh run view --job <job> -R <owner/repo> --log"`
-2. Have the verifier judge that log and return its complete report again. It cites the run with `--run-of`. Save and record
-   the report as in Step 7, then run `credit_command`.
+2. Have the verifier judge that log and return its complete report again. It settles each waiting AC from the log. For a
+   waiting plan item it also records a verdict that cites the run with `--run-of`. Save and record the report as in
+   Step 7, then run `credit_command`.
 
 ## Rows
 

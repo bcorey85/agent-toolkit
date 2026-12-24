@@ -3,9 +3,10 @@
 
     close_commands.py run <repo> --base <rev> [--plan <path>] [--item <n>]... [--command <text>]... [--again]
                                  [--on-base] [--timeout SECONDS]
-    close_commands.py show <repo> --plan <path>
+    close_commands.py show <repo> --plan <path> [--base <rev>]
     close_commands.py verdict <repo> --plan <path> --item <n> (--pass | --fail) --line <log line> [--reason <text>]
                                  [--run-of <item number or command>] [--base-line <line> | --accepted-by <who>]
+                                 [--base <rev>]
 
 `run` works detached and waits up to 540 s, then exits 4; the same call joins the live run, or prints the run that
 ended since. Exit 0 when every command it names has a record with exit 0, 1 otherwise or on a stop, 3 when a command
@@ -67,7 +68,7 @@ class Ran(NamedTuple):
     exit_code: int | None
     timed_out: bool = False
     note: str = ""
-    from_receipt: bool = False
+    env: dict | None = None  # A receipt's own; None for a run of this call.
 
 
 class Recorder:
@@ -95,7 +96,7 @@ class Recorder:
 
         ran = self.run(command, place, tree, log, again)
         _name_silence(log, ran)
-        env = None if ran.from_receipt else gate_env.comparable_env_hashes(command, self.env)
+        env = ran.env or gate_env.comparable_env_hashes(command, self.env)
         ended = {"run_id": run_id, "exit": ran.exit_code, "timed_out": ran.timed_out, "note": ran.note, "env": env}
         close_proof.append_record(self.repo, close_proof.ENDED, **ended)
 
@@ -105,11 +106,11 @@ class Recorder:
             return Ran(None)
         if place == close_proof.BASE:
             return self.run_on_base(command, log)
-        receipt = None if again else _passed_full_check(self.repo, command)
+        receipt = None if again else _passed_full_check(self.repo, command, self.env)
         if receipt:
-            source, exit_code = receipt
+            source, exit_code, env = receipt
             shutil.copyfile(source, log)
-            return Ran(exit_code, note=f"taken from the full-check receipt, log {source}", from_receipt=True)
+            return Ran(exit_code, note=f"taken from the full-check receipt, log {source}", env=env)
         return self.run_in_checkout(command, tree, log)
 
     def kept_off(self, command):
@@ -229,18 +230,21 @@ def _name_silence(log, ran):
         handle.write(f"close run: no output, {ending}\n")
 
 
-def _passed_full_check(repo, command):
-    """(log, exit code) of the newest full check when it passed on this tree and ran all of this command, else
-    None."""
+def _passed_full_check(repo, command, env):
+    """(log, exit code, environment hashes) of the newest full check when it passed on this tree and ran all of this
+    command in this environment, else None."""
     problem, finished = full_check_receipt.check_latest_receipt(repo)
-    passed = (full_check_base.PASSED, full_check_base.CHECK_ONLY_PASSED)
+    passed = (full_check_base.PASSED, full_check_base.CHECK_ONLY_PASSED, full_check_base.LINT_ONLY_PASSED)
     if problem or finished.get("result") not in passed:
         return None
     started, _rows = full_check_receipt.latest_run(repo)
     if started["run_id"] != finished["run_id"] or started.get("command") != command or started.get("left_out"):
         return None
+    hashes = gate_env.comparable_env_hashes(command, env)
     log = pathlib.Path(finished.get("log") or "")
-    return (log, finished["exit"]) if log.is_file() else None
+    if finished.get("env") != hashes or not log.is_file():
+        return None
+    return log, finished["exit"], hashes
 
 
 def asked_item(items, number):
@@ -254,7 +258,7 @@ def asked_item(items, number):
     return item
 
 
-def commands_to_run(repo, plan, args, place):
+def commands_to_run(repo, plan, base, args, place):
     """(commands, unreadable items): the named items then the handed commands, or with neither every plan item that
     has no finished record and no verdict that counts. Each command is listed once."""
     items = close_proof.plan_items(repo, plan) if plan else []
@@ -266,7 +270,7 @@ def commands_to_run(repo, plan, args, place):
 
     asked = [item for item in items if not item.left_out]
     unreadable = [item for item in asked if not item.command]
-    records = close_proof.Records(repo, plan)
+    records = close_proof.Records(repo, plan, base)
     missing = [item.command for item in asked if item.command and (args.again or _owes_run(records, item, place))]
     return list(dict.fromkeys(missing)), unreadable
 
@@ -280,7 +284,7 @@ def _owes_run(records, item, place):
 def record_commands(args, repo, plan, base):
     """The worker's run of `run`."""
     place = close_proof.BASE if args.on_base else close_proof.CHECKOUT
-    commands, unreadable = commands_to_run(repo, plan, args, place)
+    commands, unreadable = commands_to_run(repo, plan, base, args, place)
     for item in unreadable:
         print(f"close run: item {item.number}: its command cannot be read ({item.problem})")
     if not commands:
@@ -291,13 +295,13 @@ def record_commands(args, repo, plan, base):
     step_changes.name_left_backups(repo)
     for command in commands:
         try:
-            if args.again or not close_proof.Records(repo, plan).finished(command, place):
+            if args.again or not close_proof.Records(repo, plan, base).finished(command, place):
                 recorder.record(command, place, args.again)
         except NoResultError as error:
             print(f"close run: no result: `{command}` ({error})", flush=True)
             code = EXIT_NO_RESULT
             continue
-        record = close_proof.Records(repo, plan).finished(command, place)
+        record = close_proof.Records(repo, plan, base).finished(command, place)
         if record is None:
             raise CloseStopError(f"the code changed while `{command}` ran")
         print(f"{_record_text(record)}: `{command}`", flush=True)
@@ -357,8 +361,8 @@ def start_or_join(repo, argv):
     return code if code in (EXIT_GREEN, EXIT_FAILED) else EXIT_NO_RESULT
 
 
-def show(repo, plan):
-    records = close_proof.Records(repo, plan)
+def show(repo, plan, base):
+    records = close_proof.Records(repo, plan, base)
     for item in close_proof.plan_items(repo, plan):
         print(f"item {item.number}: {item.text}")
         if item.left_out:
@@ -367,7 +371,7 @@ def show(repo, plan):
             print(f"  its command cannot be read: {item.problem}")
         else:
             _show_record(records, item)
-    problem = close_proof.problem(repo, plan)
+    problem = close_proof.problem(repo, plan, base)
     if problem:
         print(problem)
         return EXIT_FAILED
@@ -428,7 +432,7 @@ def take_verdict(repo, plan, args):
     if run_of and not passes:
         raise CloseStopError("--run-of goes with --pass")
 
-    records = close_proof.Records(repo, plan)
+    records = close_proof.Records(repo, plan, args.base)
     record = records.finished(run_of or item.command)
     base = records.finished(item.command, close_proof.BASE) if args.base_line else None
     row = {"item": item.text, "run_id": record.run_id if record else "", "run_of": run_of}
@@ -466,6 +470,8 @@ def command_arguments(argv):
     verdict = verbs.add_parser("verdict")
     verdict.add_argument("repo")
     verdict.add_argument("--plan", required=True)
+    for read in (shown, verdict):
+        read.add_argument("--base", help="the close's base, for a verdict that cites a base run")
     verdict.add_argument("--item", type=int, required=True)
     result = verdict.add_mutually_exclusive_group(required=True)
     result.add_argument("--pass", dest="verdict", action="store_const", const=close_proof.PASS)
@@ -490,7 +496,7 @@ def run_verb(args, argv):
         if not plan.is_file():
             raise CloseStopError(f"no plan file at {plan}")
     if args.verb == "show":
-        return show(repo, plan)
+        return show(repo, plan, args.base)
     if args.verb == "verdict":
         return take_verdict(repo, plan, args)
 

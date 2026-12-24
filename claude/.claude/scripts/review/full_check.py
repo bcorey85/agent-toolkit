@@ -301,6 +301,7 @@ def run(
                 skipped_by,
                 ci_gate=gate is not None,
                 base_failure=details.get("base_failure"),
+                env=details.get("env_hashes"),
             )
         return result, tail, details
 
@@ -321,6 +322,7 @@ def run(
 
     env = env if targeted else gate_env.repo_check_env(repo, env=env)
     if recorded is None:
+        details["env_hashes"] = gate_env.comparable_env_hashes(check_command, env) if run_id else None
         before = take(repo)
         exit_code = run_check_command_retrying_collision(repo, check_command, log, timeout, env, on_start)
         record_changes(details, before, log)

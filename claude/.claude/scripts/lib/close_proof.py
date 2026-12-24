@@ -9,6 +9,7 @@ import pathlib
 import time
 from typing import NamedTuple
 
+import full_check_receipt
 import gate_env
 import notes_paths
 import plan_format
@@ -180,11 +181,15 @@ def check_env(repo, plan):
 
 
 class Records:
-    """The stored rows, read once, against the code and the environment as they stand now."""
+    """The stored rows, read once, against the code and the environment as they stand now. A base run is read only for
+    the commit `base` names."""
 
-    def __init__(self, repo, plan):
+    def __init__(self, repo, plan, base=None):
         self.repo = repo
         self.plan = plan
+        self.base = full_check_receipt.resolve_check_base(repo, base)
+        if base and not self.base:
+            raise ValueError(f"--base names no commit: {base}")
         self.env = check_env(repo, plan)
         self.tree = work_tree_id(repo)
         self.rows = read_records(repo)
@@ -194,15 +199,17 @@ class Records:
         for row in reversed(self.rows):
             if row["kind"] != STARTED or (row["command"], row["place"]) != (command, place):
                 continue
+            if place == BASE and row["base"] != self.base:
+                continue
             if not _same_work(self.repo, row["tree"], self.tree, self.plan):
                 continue
             ends = (end for end in self.rows if end["kind"] == ENDED and end["run_id"] == row["run_id"])
             yield Record(row, next(ends, None))
 
     def changed_env_names(self, record):
-        """The variables that differ from the run's. A run taken from a full-check receipt stored none."""
-        if record.ended["env"] is None:
-            return []
+        """The variables that differ from the run's. A run that stored no environment never matches."""
+        if not record.ended["env"]:
+            return ["the whole environment, which was not recorded"]
         current = gate_env.comparable_env_hashes(record.started["command"], self.env)
         return gate_env.differing_env_names(record.ended["env"], current)
 
@@ -245,11 +252,11 @@ def _fail_problem(records, item, record, verdict):
     if verdict["accepted_by"]:
         return ""
 
+    if not records.base:
+        return "a verdict that cites a base line counts only for a named base commit; pass --base <the close's base>"
     base = records.finished(item.command, BASE)
     if base is None or base.run_id != verdict["base_run_id"]:
-        return "the cited base run is not the newest finished base run on this code"
-    if base.started["base"] != record.started["base"]:
-        return "the cited base run is of another base commit"
+        return "the cited base run is not the newest finished run of this base commit on this code"
     if record.ended["exit"] is None or base.ended["exit"] is None:
         return "a base comparison needs both runs to have ended with an exit code"
     if not base.holds_line(verdict["base_line"]):
@@ -285,12 +292,13 @@ def item_problem(records, item):
     return "no verdict on the newest finished run"
 
 
-def problem(repo, plan):
-    """ "" when the close may rest on the records of every item the plan asks for, else one line each."""
+def problem(repo, plan, base=None):
+    """ "" when the close may rest on the records of every item the plan asks for, else one line each. `base` is the
+    close's base revision."""
     if plan is None:
         return ""
     try:
-        records = Records(repo, plan)
+        records = Records(repo, plan, base)
         lines = []
         for item in plan_items(repo, plan):
             why = "" if item.left_out else item_problem(records, item)
