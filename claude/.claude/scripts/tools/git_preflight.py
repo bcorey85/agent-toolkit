@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
-from script_utils import current_branch, run_git
+from script_utils import GitCallError, current_branch, head_commit_or_unborn, run_git
 
 TRUNK_BRANCHES = frozenset({"main", "master"})
 
@@ -49,6 +49,16 @@ def check_no_direct_trunk(repo):
     return []
 
 
+def _tracked_diff_problems(repo, detail):
+    """The problems of a failed `git diff HEAD`: none in a repo with no commit yet, which has no HEAD to diff."""
+    try:
+        if head_commit_or_unborn(repo) is None:
+            return []
+    except GitCallError as error:
+        detail = f"{detail.strip()}; {error}"
+    return [_git_failure("commit-hook", "diff HEAD", detail)]
+
+
 def _change_payload(repo):
     """(payload, problems): the name-status input of change-file-check, and one line for each git call that failed."""
     # Include tracked changes plus untracked files (as `A\0<path>\0`) so new change notes count before `git add`.
@@ -61,7 +71,7 @@ def _change_payload(repo):
     )
     if diff.returncode != 0:
         detail = diff.stderr.decode(errors="replace")
-        problems.append(_git_failure("commit-hook", "diff HEAD", detail))
+        problems += _tracked_diff_problems(repo, detail)
     else:
         payload = diff.stdout
 

@@ -322,6 +322,17 @@ class PlanCheckVerdictTest(unittest.TestCase):
             check=False,
         )
 
+    def test_every_id_of_a_criteria_line_naming_several_can_be_cited(self):
+        (self.repo / "acceptance-criteria.md").write_text("- **AC1, AC2** — The cache reuses the stored value\n")
+
+        done = self.check(
+            "## Phase Status\n\n- [ ] Phase 1: A\n\n"
+            "## Phase 1: A\n\nAC2: the cache reuses the stored value.\n\n"
+            "#### Automated Verification:\n\n- [ ] N/A — test\n"
+        )
+
+        self.assertEqual((0, ""), (done.returncode, done.stdout), done.stderr)
+
     def test_a_clean_plan_with_any_heading_level_and_indented_notes_passes(self):
         done = self.check(
             "## Phase Status\n\n- [ ] Phase 1: A\n  - [ ] note under one\n- [ ] Phase 2: B\n"

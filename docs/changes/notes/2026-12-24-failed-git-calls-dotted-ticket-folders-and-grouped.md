@@ -16,7 +16,7 @@ test: "tests/scripts/test_goal_blind_research.py::TestGoalBlindResearch.test_a_s
 ## Change
 
 - `git_preflight.py` prints a FAIL line for a git call that fails. Before, a folder that is no repo printed `PREFLIGHT OK`.
-- One reader parses `acceptance-criteria.md`, so a line that names AC1 and AC2 gives both ids to the drift check. Plain `plan_check.py check` now reports a criteria file with unbolded `- AC1: text` lines, as `--final` did before.
+- One reader parses `acceptance-criteria.md`, so a line that names AC1 and AC2 gives both ids to the drift check. A criteria line that is not in the `- **AC1** — text` form now fails `plan_check.py check`, with and without `--final`: a bold id with a colon always, and an id that is not bold when the spec cites it. Both passed before.
 - Goal-blind research leaves out a ticket folder whose name starts with a dot.
 - The steering-file map finds agent files through the folder `~/.claude` links to, so hillclimb lists them again.
 - `claude-doctor.sh` runs shellcheck on the top-level scripts too.

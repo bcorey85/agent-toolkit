@@ -351,6 +351,19 @@ class AppendJsonlRowTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.logged_rows("review-escapes.jsonl")[-1]["schema_version"], 3)
 
+    def test_a_review_scope_row_keeps_the_skill_usage_shape(self):
+        done = self.run_script(APPEND_JSONL_ROW, ["review_scope"], stdin='{"skill":"peer-review","caller":"teammate"}')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        appended_row = self.logged_rows("skill-usage.jsonl")[-1]
+        written = {key: appended_row.get(key) for key in ("skill", "caller", "repo", "session", "via")}
+        self.assertEqual(
+            written,
+            {"skill": "peer-review", "caller": "teammate", "repo": REPO_NAME, "session": SESSION, "via": "agent"},
+        )
+        self.assertTrue(appended_row["ts"].endswith("Z"), appended_row["ts"])
+        self.assertNotIn("date", appended_row)
+        self.assertNotIn("schema_version", appended_row)
+
     def test_numbers_inside_object_values_are_typed_and_dirty_and_a_dash_stay_strings(self):
         row_text = json.dumps(
             {
