@@ -16,8 +16,6 @@ import script_utils
 from gate_refusal import GATE_TAG, decision_line, emit_decision, hook_name, tagged_block_reason  # noqa: F401  (re-exported)
 
 JQ_WHITESPACE = " \t\r\n"
-# The parsed payload of an empty stdin: jq prints nothing for it, so every field of it is empty.
-EMPTY_INPUT = object()
 STATE_MAX_AGE_DAYS = 2
 
 
@@ -132,17 +130,6 @@ def jq_str(value):
     if value is None or value is False:
         return ""
     return raw_text(value).rstrip("\n")
-
-
-def jq_field(root, *keys, default=None):
-    """jq -r '.a.b // default'. EMPTY_INPUT makes jq print nothing, so the field is empty even with a default.
-    Only a missing, null or false value takes the default; an empty string stays empty."""
-    if root is EMPTY_INPUT:
-        return ""
-    value = jq_get(root, *keys)
-    if default is not None and not truthy(value):
-        return default
-    return jq_str(value)
 
 
 def tool_input_of(payload):
