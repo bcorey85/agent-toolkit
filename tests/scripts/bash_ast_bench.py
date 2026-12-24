@@ -110,13 +110,11 @@ def load_side_module(name):
 
 
 class Side:
-    def __init__(self, scripts_dir, workdir, state_dir):
+    def __init__(self, scripts_dir, workdir):
         scripts_dir = pathlib.Path(scripts_dir)
         for subfolder in SIDE_SUBFOLDERS:
             sys.path.insert(0, str(scripts_dir / subfolder))
         self.workdir = str(workdir)
-        self.home = str(pathlib.Path(workdir) / "home")
-        self.state_dir = str(state_dir)
         self.bash_ast = load_side_module("bash_ast")
         self.is_new = hasattr(self.bash_ast, "read_command")
         self.modules = {}
@@ -154,17 +152,6 @@ class Side:
             for words in shell_command.step_words(step):
                 steps.append([operator, list(words)])
         return steps
-
-    def quality_steps_probe(self, command):
-        quality_check_cap = self.module("quality_check_cap")
-        if hasattr(quality_check_cap, "split_command_steps"):
-            steps = quality_check_cap.split_command_steps(quality_check_cap.shell_code(command))
-        else:
-            steps = self.bash_ast.read_command(command)
-        checks, _format_indexes = quality_check_cap.collect_command_steps(
-            steps, self.workdir, self.home, self.state_dir, "bench"
-        )
-        return [check.norm for check in checks]
 
     def call_arguments(self, kind, command):
         if kind == "command":
@@ -206,7 +193,6 @@ class Side:
         reductions = {}
         if not reader_only:
             reductions = self.reductions(command)
-            probes["quality_check_cap.collect_command_steps"] = self.guarded(lambda: self.quality_steps_probe(command))
             for module_name, function_name, kind in DECISION_PROBES:
                 name = f"{module_name}.{function_name}"
                 probes[name] = self.run_probe(module_name, function_name, kind, command)
@@ -215,8 +201,6 @@ class Side:
             if self.is_new:
                 for name, read_tags in self.read_tags(command, probes).items():
                     probe_tags.setdefault(name, []).extend(read_tags)
-            if self.is_new and self.quality_segment_error_tree(command):
-                probe_tags["quality_check_cap.collect_command_steps"] = ["cli-error-tree"]
         if self.cli_error_tree(command):
             tags.append("cli-error-tree")
         return {
@@ -289,17 +273,6 @@ class Side:
         last_child = root.children[-1]
         return last_child.kind == "ERROR" and last_child.start == last_child.end == root.end
 
-    def quality_segment_error_tree(self, command):
-        """True when quality_check_cap still cuts the command into steps by text and one step's tree carries the
-        #169 marker: the old side now reads that cut step as a tree, the new side falls back to its word splitter."""
-        quality_check_cap = self.module("quality_check_cap")
-        if not hasattr(quality_check_cap, "split_command_steps"):
-            return False
-        steps = self.guarded(lambda: quality_check_cap.split_command_steps(quality_check_cap.shell_code(command)))
-        if not isinstance(steps, list):
-            return False
-        return any(self.cli_error_tree(segment.strip()) for _operator, segment in steps)
-
 
 def has_node_kind(node, kind):
     return node.kind == kind or any(has_node_kind(child, kind) for child in node.children)
@@ -341,26 +314,25 @@ def substitution_body(node):
 
 def side_main(arguments):
     signal.signal(signal.SIGALRM, _raise_timeout)
-    with tempfile.TemporaryDirectory(prefix="bash-ast-side-") as state_dir:
-        side = Side(arguments.scripts, arguments.workdir, state_dir)
-        commands = [json.loads(line) for line in pathlib.Path(arguments.commands).read_text().splitlines()]
-        with open(arguments.out, "w", encoding="utf-8") as out_file:
-            for entry in commands:
-                signal.alarm(COMMAND_SECONDS)
-                try:
-                    row = side.row(entry["command"], arguments.reader_only)
-                except Exception as error:
-                    row = {
-                        "readable": False,
-                        "reason": f"bench-error {type(error).__name__}",
-                        "tags": [],
-                        "probe_tags": {},
-                        "probes": {},
-                    }
-                finally:
-                    signal.alarm(0)
-                row["id"] = entry["id"]
-                out_file.write(json.dumps(row) + "\n")
+    side = Side(arguments.scripts, arguments.workdir)
+    commands = [json.loads(line) for line in pathlib.Path(arguments.commands).read_text().splitlines()]
+    with open(arguments.out, "w", encoding="utf-8") as out_file:
+        for entry in commands:
+            signal.alarm(COMMAND_SECONDS)
+            try:
+                row = side.row(entry["command"], arguments.reader_only)
+            except Exception as error:
+                row = {
+                    "readable": False,
+                    "reason": f"bench-error {type(error).__name__}",
+                    "tags": [],
+                    "probe_tags": {},
+                    "probes": {},
+                }
+            finally:
+                signal.alarm(0)
+            row["id"] = entry["id"]
+            out_file.write(json.dumps(row) + "\n")
     return 0
 
 
