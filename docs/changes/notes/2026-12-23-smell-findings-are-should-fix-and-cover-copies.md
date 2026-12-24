@@ -1,0 +1,47 @@
+---
+type: "Change"
+change_type: "changed"
+title: "Smell findings are should-fix and cover copies, names and roundabout code"
+description: "Smell findings are should-fix: two agreeing copies count, a second word for a named concept and roundabout code are findings, and unused code has one rule."
+generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-23T20:12:37-06:00"}
+seq: 16
+origin: "user"
+kind: "user-rule"
+components: ["agent/smell-reviewer", "agent/domain-language-reviewer", "skill/peer-review"]
+evidence: ["user rule"]
+watches: []
+asked: "2026-12-23: the user ruled that two copies of one fact count even when they agree, that the kinds of violation /reflect finds and a second word for a concept the code already names are findings, and that matching copies and unused code are should-fix, with must-fix kept for critical defects"
+queue: ["1036", "1039"]
+---
+
+## Change
+
+- `claude/.claude/skills/_shared/reviewer/packs/smell.md` has no must-fix rule. The rules keep their old S numbers where the meaning is the same:
+  - smell:S1 replaces smell:M1. Two or more sites count, agreeing or not; before, agreeing copies counted from three. The finding names the change that would have to hit every site. Values that only happen to match and are free to change apart are not one fact.
+  - A test's expected value is not a site. This limit is a ruling by the orchestrating session, 2026-12-23, not by the user.
+  - smell:S2 replaces smell:M2: a rewritten helper.
+  - smell:S3 takes in smell:M3, so what dead weight is and what proves it have one home.
+  - smell:S4: logic in the wrong module, or one new function doing several jobs. The finding names the module that owns each job.
+  - smell:S5: a name that misleads, or a second word for a concept the code already names. The finding cites both sites and shows that they mean the same. A lookalike, a public or persisted name, a word another program owns and an audience label are not second words.
+  - smell:S7 is new: a longer route where a plain one does the same job. The finding names the plain version and the cost to a reader.
+- Copies that disagree and give a wrong result still go to the code seat as core:M3.
+- `claude/.claude/skills/_shared/reviewer/packs/domain-language.md`: one concept named two ways without a written rule belongs to the smell seat, in repos with and without a glossary.
+- `claude/.claude/skills/peer-review/comment-bar.md`: copies, rewritten helpers and unused code still pass the bar with their proof, now by rule ID. Every other smell finding faces the bar's questions, as before.
+- Cut to pay for the new rules: the repeated lists of the reviewer's duties, and text that the smell rules or the core already state.
+- `claude/.claude/agents/smell-reviewer.md` and `claude/.claude/agents/domain-language-reviewer.md` are rebuilt from their packs.
+
+## Evidence
+
+User rulings, 2026-12-23.
+
+## Result
+
+Not tested yet. Rule meter scenarios SM05 and SM06 score copies and unused code as must-fix, and the SM05 control is one value at two agreeing sites, so both need a new score before they can test this text.
+
+## Watch
+
+-
+
+## Back-out
+
+Revert this change and rebuild the agents with `build_reviewers.py`.

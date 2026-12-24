@@ -38,7 +38,7 @@ Check inflections under the same term. Skip ordinary English, genuinely differen
 labels and keys another program owns.
 
 - Written violation: quote the glossary or plan line. Grade `core:S4`, should-fix.
-- One concept named two ways without a written rule: the smell seat owns it in every repo (smell:M5). Never file it;
+- One concept named two ways without a written rule: the smell seat owns it in every repo (smell:S5). Never file it;
   name both `file:line` locations in your summary for that seat.
 
 Class: `smell`. Report each word once per file, with every affected added line.
