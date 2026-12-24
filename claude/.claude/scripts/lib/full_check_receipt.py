@@ -20,7 +20,7 @@ Every row carries the `run_id` of one run and a `kind`:
             voids an exit 0),
             ci_gate (present, true, only on a run where a caller's CI gate stood: full_check.standing_gate),
             skipped (present, true, only on a run the caller or the setting turned off; only a reader that
-            passes accepts_skipped (loop_credit, round_cap_coverage, log_branch_row) accepts such a receipt, so every
+            passes accepts_skipped (log_branch_row) accepts such a receipt, so every
             other reader treats it as not run: SKIPPED_PROBLEM), skipped_by (`setting` on a
             skipped run the suites-on-GitHub setting turned off, absent on a caller's skip: SETTING_SKIPPED_PROBLEM),
             tree (the tree fingerprint after the check and its rewrites: the `tree:` line full_check prints), head (the

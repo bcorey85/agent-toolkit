@@ -16,7 +16,7 @@ unmeasured: "No full close has run on the new text; real runs before and after a
 
 ## Change
 
-`loop_credit.py record` takes the repo, the base, the scope and the reviewers, and writes the row. Gone: the loop-end reason, the full-check receipt, the reviewed-tree comparison, the criteria and close-run checks, the CI handoff and `round_cap_coverage.py`. A close with open findings writes the row too, so a later defect still counts as a review escape.
+`loop_credit.py record` takes the repo, the base, the scope and the reviewers, and writes the row. Gone: the loop-end reason, the full-check receipt, the reviewed-tree comparison, the criteria and close-run checks, the CI handoff and `round_cap_coverage.py`. When the close writes the row is the close skill's own rule.
 
 ## Evidence
 

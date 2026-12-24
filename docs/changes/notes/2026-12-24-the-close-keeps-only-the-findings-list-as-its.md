@@ -16,7 +16,7 @@ unmeasured: "No full close has run on the new text; real runs before and after a
 
 ## Change
 
-Gone from the close: the branch row (`log_branch_row.py`), the deferred queue read and `deferred_findings.py`, the recap file and its change map, helper search, criteria-change grep, concentration, companion branches and smoke checklist sections. Review finding rows stay, because escape accounting reads them.
+Gone from the close: the branch row (`log_branch_row.py`), the deferred queue read and `deferred_findings.py`, the recap file and its change map, helper search, criteria-change grep, concentration, companion branches and smoke checklist sections. Review finding rows stay, because escape accounting reads them. Lost as a measure: branch cost rows are no longer written, since a push only reruns a row that exists.
 
 ## Evidence
 
