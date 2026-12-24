@@ -635,7 +635,7 @@ def _run_locked(args, parser, repo, base, run_fn):
         commands = _drop_deleted_targets(repo, base, derived.commands)
         commands, left_out = targeted_phase_steps(repo, commands, args.plan, args.phase)
         pre_commit = pre_commit_plan(repo, base, env)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, script_utils.GitCallError) as error:
         return parser.error(f"targeted check configuration ({args.plan or repo}): {error}")
     for line in derived.notes(commands):
         print(f"targeted check: {line}")

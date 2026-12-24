@@ -37,8 +37,8 @@ PYTHON_RUNNERS = (
 NO_INPUT_OPTIONS = {"--noinput", "--no-input"}
 
 
-def is_owed(command, repo):
-    """Whether `command` runs tests, so a phase gate leaves it to the close."""
+def is_test_command(command, repo):
+    """Whether `command` runs tests or a whole test suite; a phase gate leaves such a command to the close."""
     return check_scope.runs_tests(command) or whole_suite_steps.whole_verification_command(command, str(repo))
 
 
@@ -69,7 +69,8 @@ def package_script_command(manager, package_rel, arguments):
     # `<manager> [<folder flag> <dir>] <arguments>`: one simple command, with no `cd` before it.
     if not package_rel:
         return f"{manager} {arguments}"
-    return f"{manager} {check_scope.PACKAGE_FOLDER_FLAGS[manager]} {shlex.quote(package_rel)} {arguments}"
+    folder_flag = check_scope.PACKAGE_FOLDER_FLAGS[manager][0]
+    return f"{manager} {folder_flag} {shlex.quote(package_rel)} {arguments}"
 
 
 def launched_binary(manager, binary_command):
@@ -358,7 +359,9 @@ def derive_gate_commands_for(repo_dir, paths, listed, env=None):
     for package_dir, package_paths in by_package.items():
         commands += script_package_commands(repo_dir, package_dir, package_paths)
     commands += cargo_commands(repo_dir, paths, derives_tests=True)
-    commands += [command for command in listed if check_scope.runs_cargo(command) and not is_owed(command, repo_dir)]
+    commands += [
+        command for command in listed if check_scope.runs_cargo(command) and not is_test_command(command, repo_dir)
+    ]
     listed_lint, derives_python_lint = lint_commands.listed_lint_commands(repo_dir, listed)
     phase_lists_pytest, listed_runner = check_scope.listed_pytest(listed)
     read_django = functools.partial(django_manage.repo_django_invocation, repo_dir)
@@ -455,6 +458,6 @@ def changed_gate_commands(repo_dir, base, plan=NO_PLAN, phase=None, env=None):
         else:
             commands.append(command)
 
-    left_for_close = [command for command in listed if is_owed(command, repo_dir)]
+    left_for_close = [command for command in listed if is_test_command(command, repo_dir)]
     changed_code = sorted(path for path in changed if is_code_path(path))
     return GateCommands(commands, dropped, left_for_close, changed_code, lint_notes)

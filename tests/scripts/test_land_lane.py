@@ -160,7 +160,9 @@ class LandLaneTest(LandLaneFixture):
         self.assertTrue(self.marker.exists())
         self.assertTrue((self.main / "lane.txt").exists())
         short_hash = self.git(self.lane, "rev-parse", "--short", "HEAD")
-        self.assertIn(f"land_lane: merged, suite ran; pushed {short_hash} to origin/master", finished.stdout)
+        summary = finished.stdout.splitlines()[0]
+        self.assertTrue(summary.startswith("land_lane: merged, suite ran; master CI watch skipped ("), summary)
+        self.assertTrue(summary.endswith(f"; pushed {short_hash} to origin/master"), summary)
 
     def test_merge_leaving_the_tree_unchanged_runs_the_suite_without_a_receipt(self):
         self.lane_commit("lane.txt", "lane\n")

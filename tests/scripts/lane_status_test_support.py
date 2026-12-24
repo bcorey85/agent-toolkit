@@ -11,6 +11,7 @@ import unittest
 from unittest import mock
 
 import toolkit_paths
+from isolated_state import GIT_ENV
 from stubs import write_stub
 
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
@@ -170,10 +171,7 @@ class LaneStatusFixture(unittest.TestCase):
     def git(self, folder, *arguments, commit_date=None):
         env = {
             **os.environ,
-            "GIT_AUTHOR_NAME": "t",
-            "GIT_AUTHOR_EMAIL": "t@t",
-            "GIT_COMMITTER_NAME": "t",
-            "GIT_COMMITTER_EMAIL": "t@t",
+            **GIT_ENV,
         }
         if commit_date:
             env["GIT_COMMITTER_DATE"] = commit_date

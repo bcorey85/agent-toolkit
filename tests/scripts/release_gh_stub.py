@@ -15,7 +15,7 @@ import tempfile
 import textwrap
 from typing import NamedTuple
 
-from gh_stub import GIT_ENV
+from isolated_state import GIT_ENV
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 WORKFLOW = REPO / ".github" / "workflows" / "toolkit-release.yml"

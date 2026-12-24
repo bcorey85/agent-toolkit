@@ -41,7 +41,7 @@ def failure_comparison_problem(repo, base, command, env):
 
 def comparison_problem(repo, base, command, env):
     """Why no run of `command` on the base commit can stand for the base, or "". A git failure raises ValueError."""
-    problem = reaches_checkout(repo, command, env)
+    problem = checkout_problem(repo, command, env)
     if problem:
         return problem
 
@@ -55,7 +55,7 @@ def comparison_problem(repo, base, command, env):
     return ""
 
 
-def reaches_checkout(repo, command, env):
+def checkout_problem(repo, command, env):
     """Why a run of `command` on a copy of another commit would still use the checkout, or ""."""
     repo = pathlib.Path(repo).resolve()
     if _runs_in_container(command):

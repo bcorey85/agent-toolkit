@@ -49,7 +49,6 @@ EMPTY_RESULTS = ("", "(Bash completed with no output)", "No matches found", "No 
 MISSING_WORDS = ("No such file or directory", "cannot access", "command not found", "not found in")
 QUIET_HOOK_ATTACHMENTS = ("hook_success", "hook_additional_context")
 AGY_DELEGATION_WORDS = ("subagent", "message")
-AGY_WRITE_WORDS = ("write", "replace", "edit")
 
 MECHANICAL = "mechanical"
 FAILED = "failed result"
@@ -260,5 +259,5 @@ class _Scanner:
             name = str(call.get("name", "")).lower()
             if any(word in name for word in AGY_DELEGATION_WORDS):
                 self.add(number, DELEGATION)
-            if any(word in name for word in AGY_WRITE_WORDS):
+            if name in agy_transcripts.WRITE_TOOL_NAMES:
                 self.add(number, WRITE)

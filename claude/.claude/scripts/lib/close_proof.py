@@ -13,6 +13,7 @@ import full_check_receipt
 import gate_env
 import notes_paths
 import plan_format
+import process_group
 import review_credit
 import script_utils
 import worktree_snapshot
@@ -31,7 +32,7 @@ PROBLEM_HEADER = "the close run does not cover every plan check (review/close_co
 
 
 class RecordError(Exception):
-    """The store cannot be read."""
+    """The close's record cannot be read, or its base names no commit."""
 
 
 class Item(NamedTuple):
@@ -72,8 +73,13 @@ class Record(NamedTuple):
         return f"exit {self.ended['exit']}"
 
     @property
+    def killed(self):
+        exit_code = self.ended["exit"]
+        return exit_code is not None and process_group.is_stop_exit(exit_code)
+
+    @property
     def kept_off(self):
-        return self.ended is not None and self.outcome == "not run"
+        return self.ended is not None and self.ended["exit"] is None and not self.ended["timed_out"]
 
     def holds_line(self, line):
         """Whether `line` is a whole, non-blank line of the log, colors and outer spaces left out."""
@@ -180,6 +186,14 @@ def check_env(repo, plan):
     return gate_env.repo_check_env(repo, plan_rel)
 
 
+def named_base_commit(repo, base, *, required=False):
+    """The commit `base` names, or None when no base is given and none is `required`."""
+    commit = full_check_receipt.resolve_check_base(repo, base)
+    if not commit and (base or required):
+        raise RecordError(f"--base names no commit: {base}")
+    return commit
+
+
 class Records:
     """The stored rows, read once, against the code and the environment as they stand now. A base run is read only for
     the commit `base` names."""
@@ -187,9 +201,7 @@ class Records:
     def __init__(self, repo, plan, base=None):
         self.repo = repo
         self.plan = plan
-        self.base = full_check_receipt.resolve_check_base(repo, base)
-        if base and not self.base:
-            raise ValueError(f"--base names no commit: {base}")
+        self.base = named_base_commit(repo, base)
         self.env = check_env(repo, plan)
         self.tree = work_tree_id(repo)
         self.rows = read_records(repo)
@@ -240,6 +252,8 @@ def _missing_record(records, command):
 def _pass_problem(record, verdict):
     if record.ended["exit"] is None:
         return f"{record.outcome}: a `pass` verdict needs a run that ended with an exit code"
+    if record.killed:
+        return f"{record.outcome}: a stop signal killed the command, so a `pass` verdict does not count"
     if record.ended["exit"] != 0 and not verdict["reason"]:
         return f"{record.outcome} with a `pass` verdict and no reason"
     return ""
@@ -251,6 +265,8 @@ def _fail_problem(records, item, record, verdict):
         return "a `fail` verdict needs --reason, with --base-line or --accepted-by"
     if verdict["accepted_by"]:
         return ""
+    if record.killed:
+        return f"{record.outcome}: a stop signal killed the command, so it needs --accepted-by"
 
     if not records.base:
         return "a verdict that cites a base line counts only for a named base commit; pass --base <the close's base>"
@@ -264,9 +280,14 @@ def _fail_problem(records, item, record, verdict):
     return ""
 
 
+def cited_command(item, run_of):
+    """The command whose run a verdict on `item` cites."""
+    return run_of or item.command
+
+
 def verdict_problem(records, item, verdict):
     """Why the verdict row does not count for `item`, or "". Recording and reading a verdict both ask here."""
-    command = verdict["run_of"] or item.command
+    command = cited_command(item, verdict["run_of"])
     if verdict["run_of"] and records.started_here(item.command):
         return "the item's own command was started on this code, so only its own run can be cited"
     record = records.finished(command)

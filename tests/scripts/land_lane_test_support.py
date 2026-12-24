@@ -11,7 +11,7 @@ import unittest
 import unittest.mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from gh_stub import GIT_ENV
+from isolated_state import GIT_ENV
 from toolkit_paths import LAND_LANE_SCRIPT, LIB_DIR, TOOLS_DIR
 
 if str(LIB_DIR) not in sys.path:

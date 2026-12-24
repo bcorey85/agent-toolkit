@@ -28,9 +28,7 @@ from typing import NamedTuple
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent)]
 import file_lock
-import git_calls
 import iso_time
-import local_check
 import merge_free_base
 import notes_paths
 import reviewed_tree
@@ -49,7 +47,6 @@ NO_REVIEW_BASE = "no merge base with the default branch in {repo_dir}"
 CREDIT_NO_RECORD = "no-record"
 CREDIT_MATCHED = "matched"
 CREDIT_CHANGED = "changed"
-LISTED_UNREVIEWED_BRANCH = "listed-unreviewed-branch"
 
 
 class ReviewCreditError(Exception):
@@ -63,21 +60,6 @@ class CreditFingerprint(NamedTuple):
     base_ref: str
     merge_base: str
     fingerprint: str
-
-
-# The step whose review loop records branch credit; a push reminder names it.
-BRANCH_CREDIT_STEP = "/close-branch"
-
-
-class UnreviewedPush(NamedTuple):
-    """Whether a push from a repo with no credit row may go: `problem` is None when no code check flags the push,
-    else the reason it is flagged for review; `readable` is False when no base ref resolves or the tree cannot be
-    fingerprinted; `allowed_by` names the setting that let it go without a code check, such as
-    LISTED_UNREVIEWED_BRANCH."""
-
-    problem: str | None
-    readable: bool
-    allowed_by: str | None = None
 
 
 class CreditCheck(NamedTuple):
@@ -164,23 +146,6 @@ def _code_tree_hash(top, base, target, timeout, exclude_prefixes=DEFAULT_EXCLUDE
         return None
 
 
-def changes_code(repo_dir, *, base_ref=None, target="HEAD", timeout=GIT_TIMEOUT_SECONDS):
-    """True when `target` (None: the work tree) changes a code path against its merge base with `base_ref` (None:
-    the default base ref), False when it changes none, None when no base ref resolves or the tree cannot be
-    fingerprinted."""
-    top = script_utils.repo_root(repo_dir, timeout=timeout)
-    if top is None:
-        return None
-    top = top.resolve()
-    resolved_base = base_ref or default_base_ref(top, timeout=timeout)
-    if not resolved_base:
-        return None
-    computed = code_fingerprint(top, resolved_base, target=target, timeout=timeout)
-    if computed is None:
-        return None
-    return computed.fingerprint != reviewed_tree.NO_CHANGE_FINGERPRINT
-
-
 def adds_own_code(top, start, base_ref, *, target="HEAD", timeout=GIT_TIMEOUT_SECONDS):
     """True when `target` (None: the work tree) changes a code path against `start` with the newest `base_ref`
     commit that `target` holds merged in, so commits reachable from `base_ref` never count; a conflicted merge leaves
@@ -225,47 +190,6 @@ def pushes_default_branch(top, remote, branch, timeout=GIT_TIMEOUT_SECONDS):
     """True when `branch` is the default base ref's own branch: it has no branch diff for a review to credit."""
     default_ref = default_base_ref(top, timeout=timeout)
     return bool(default_ref) and default_ref.removeprefix(f"{remote}/") == branch
-
-
-def unreviewed_push(
-    repo_dir, *, remote="origin", base_ref=None, target="HEAD", over_upstream=True, timeout=GIT_TIMEOUT_SECONDS
-):
-    """The UnreviewedPush decision for a push from a repo with no review credit row. The default branch with no
-    `base_ref`, and a push that adds no code, may go. A branch with a `<remote>/<branch>` tracking ref is judged on
-    what the push adds over it, leaving out commits reachable from `base_ref` (None: the default base ref); one
-    without, or any branch with `over_upstream` False (a pull request), is judged against `base_ref`. A branch the
-    repo's `Push without review` entry in the machine-local CLAUDE.local.md lists (lib/local_check.py) may push too,
-    but not with `over_upstream` False."""
-    top = script_utils.repo_root(repo_dir, timeout=timeout)
-    if top is None:
-        return UnreviewedPush("no review is recorded and the folder is not a git repository", False)
-    top = top.resolve()
-    branch = script_utils.current_branch(top, timeout=timeout)
-    if branch and not base_ref and pushes_default_branch(top, remote, branch, timeout=timeout):
-        return UnreviewedPush(None, True)
-    listed_branches = local_check.local_unreviewed_push_branches(top)
-    if over_upstream and branch and branch in listed_branches:
-        return UnreviewedPush(None, True, LISTED_UNREVIEWED_BRANCH)
-    has_upstream = over_upstream and bool(branch) and git_calls.has_tracking_ref(top, remote, branch, timeout=timeout)
-    if has_upstream:
-        tracking_ref = git_calls.tracking_ref_name(remote, branch)
-        landed_ref = base_ref or default_base_ref(top, timeout=timeout)
-        adds_code = adds_own_code(top, tracking_ref, landed_ref, target=target, timeout=timeout)
-    else:
-        adds_code = changes_code(top, base_ref=base_ref, target=target, timeout=timeout)
-    if adds_code is None:
-        return UnreviewedPush(
-            "no review is recorded for this branch and its code change cannot be read: no base ref "
-            "resolves, or the tree cannot be fingerprinted; rerun with --base <ref>",
-            False,
-        )
-    if adds_code:
-        return UnreviewedPush(
-            "no review is recorded for this branch and it changes code against its base: run "
-            f"{BRANCH_CREDIT_STEP} before merge",
-            True,
-        )
-    return UnreviewedPush(None, True)
 
 
 def review_base(repo_dir, timeout=GIT_TIMEOUT_SECONDS):

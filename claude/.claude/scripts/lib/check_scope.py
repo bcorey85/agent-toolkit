@@ -2,10 +2,10 @@
 runner script (runs_test_runner_script), whether the command's only real step runs `-m unittest` or `manage.py test`
 (runs_only_unittest_format_step), whether a step can print a runner summary of its own (prints_own_runner_summary),
 which runner families it runs (runner_family), whether it is a test, lint, typecheck or build run (is_check), whether it
-names a test filter (names_test_filter) or a cargo test target (names_cargo_test_target), and how wide a check one
-unwrapped step runs (direct_check_scope). A whole run of a runner in RUNNER_VALUE_FLAGS reads none, not whole. Runner
-wrappers (poetry, pdm, pipenv or uv run, env, timeout and the like) are peeled first, so the command they run is the one
-judged. lib/check_scan.py reads a whole command line."""
+names a test filter (names_test_filter), and how wide a check one unwrapped step runs (direct_check_scope). A whole run
+of a runner in RUNNER_VALUE_FLAGS reads none, not whole. Runner wrappers (poetry, pdm, pipenv or uv run, env, timeout
+and the like) are peeled first, so the command they run is the one judged. lib/check_scan.py reads a whole command
+line."""
 
 import os
 from collections import namedtuple
@@ -13,7 +13,6 @@ from collections import namedtuple
 import bash_ast
 from check_runners import (  # noqa: F401  (re-exported: callers import these from check_scope)
     BUILD_PREFIXES,
-    CARGO_WHOLE_TREE_FLAGS,
     CHANGED_FILES_FLAGS,
     CHECK_PROGRAMS,
     CHECK_RUN_LEAVES_OUT_FLAGS,
@@ -54,7 +53,6 @@ from check_runners import (  # noqa: F401  (re-exported: callers import these fr
     step_installs_or_looks_up,
     step_runs_tests,
     step_runs_unittest_format,
-    without_crate_wide_flags,
 )
 from command_words import (
     command_options,
@@ -95,7 +93,7 @@ def direct_check_scope(words, cwd=None):
     # After a pytest prefix, path words that name every test root of cwd between them are no scope; naming only some
     # is a scope.
     # The caller has peeled the runner wrappers. A python program is judged by its basename.
-    _, words = package_folder_split(words)
+    words = without_folder_flag(words)
     exec_runner = package_exec_runner(words)
     if exec_runner:
         # A package manager's exec step runs the binary as `npx` would.
@@ -172,14 +170,31 @@ def names_unittest_module(words):
     return len(discover_positionals) > 1
 
 
+def without_folder_flag(words):
+    # The words without a package manager's leading folder flag in any spelling: `--dir pkg`, `--dir=pkg`, `-Cpkg`.
+    program = os.path.basename(words[0]) if words else ""
+    flags = PACKAGE_FOLDER_FLAGS.get(program)
+    if flags is None or len(words) < 2:
+        return words
+
+    flag_word = words[1]
+    if flag_word in flags:
+        return [words[0], *words[3:]] if len(words) > 2 else words
+    for flag in flags:
+        joined_start = flag if len(flag) == 2 else f"{flag}="
+        if flag_word.startswith(joined_start):
+            return [words[0], *words[2:]]
+    return words
+
+
 def package_folder_split(words):
-    # (the folder a package manager's own folder flag names, the words without that flag): `pnpm -C pkg exec x` gives
+    # (the folder a package manager's first folder flag names, the words without that flag): `pnpm -C pkg exec x` gives
     # ("pkg", ["pnpm", "exec", "x"]). (None, words) when the command has no such leading flag.
     program = os.path.basename(words[0]) if words else ""
-    folder_flag = PACKAGE_FOLDER_FLAGS.get(program)
-    if folder_flag is None or words[1:2] != [folder_flag] or len(words) < 3:
+    flags = PACKAGE_FOLDER_FLAGS.get(program)
+    if flags is None or words[1:2] != [flags[0]] or len(words) < 3:
         return None, words
-    return words[2], [words[0], *words[3:]]
+    return words[2], without_folder_flag(words)
 
 
 def package_command_folder(words):
@@ -463,7 +478,7 @@ def names_test_filter(command):
 def words_run_a_check(words):
     # True when the step is a test, lint, typecheck or build run: a program of CHECK_PROGRAMS, a subcommand of
     # CHECK_SUBCOMMANDS, a package script of CHECK_SCRIPTS, or anything direct_check_scope reads as a check.
-    _, words = package_folder_split(words)
+    words = without_folder_flag(words)
     words = launched_runner(words)
     if not words:
         return False
@@ -492,17 +507,3 @@ def is_check(command):
         not step_installs_or_looks_up(words) and (words_run_a_check(words) or step_runs_tests(words))
         for words in step_words_after_wrappers(command)
     )
-
-
-def names_cargo_test_target(command):
-    # True when a `cargo test` in the command names a test target for the repeat cap: --lib, --doc, --test, --bin,
-    # --example or --bench with a name, or a test-name filter. A run of a whole workspace, of every target kind, of a
-    # chosen crate (-p) or with no scope is a full suite. Words after `--` are the test binary's, not a target.
-    for _arguments, option_words in cargo_test_runs(command):
-        if CARGO_WHOLE_TREE_FLAGS & set(option_words):
-            continue
-
-        target_words = without_crate_wide_flags(option_words)
-        if runner_names_part_of_suite(["cargo", "test", *target_words]):
-            return True
-    return False

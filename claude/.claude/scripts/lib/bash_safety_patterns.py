@@ -3,6 +3,8 @@ folders, and the programs each rule family names."""
 
 import re
 
+from bash_calls import SHELLS
+
 FLAGS = re.IGNORECASE
 
 PROTECTED = re.compile(
@@ -149,13 +151,8 @@ DB_CLIENTS = frozenset(
 )
 CONTAINER_RUNNERS = frozenset({"docker", "podman", "kubectl"})
 DECLARATIONS = frozenset(["export", "declare", "typeset", "local", "readonly"])
-RUNNERS_OF_HANDED_COMMANDS = frozenset(
+RUNNERS_OF_HANDED_COMMANDS = SHELLS | frozenset(
     [
-        "sh",
-        "bash",
-        "zsh",
-        "dash",
-        "ksh",
         "eval",
         "env",
         "exec",
@@ -169,9 +166,6 @@ RUNNERS_OF_HANDED_COMMANDS = frozenset(
         "parallel",
         "xargs",
         "find",
-        "fish",
-        "csh",
-        "tcsh",
         "coproc",
     ]
 )

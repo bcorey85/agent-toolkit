@@ -54,7 +54,6 @@ CAPPED_UNIT_PREFIX = "capped"
 CAPPED_SHELL = "/bin/sh"
 # systemd-run's switch for expanding `${name}` and `$$` in the words it is given, before the program sees them.
 EXPANSION_SWITCH = "--expand-environment"
-SHELLS = {"bash", "sh", "zsh"}
 # Assigning either name changes where the shell looks up systemd-run: zsh ties lowercase `path` to PATH.
 LOOKUP_PATH_NAMES = {"PATH", "path"}
 RUN_SCRIPT_NAME = "run.sh"
@@ -170,7 +169,7 @@ def run_script_word(words):
     """The word that would be tests/run.sh: the program word, or the word after a shell. None when there is none."""
     if not words:
         return None
-    if os.path.basename(words[0]) in SHELLS:
+    if os.path.basename(words[0]) in launched_command.SHELL_INTERPRETERS:
         return words[1] if len(words) > 1 else None
     return words[0]
 

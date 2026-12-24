@@ -9,8 +9,9 @@
                                  [--base <rev>]
 
 `run` works detached and waits up to 540 s, then exits 4; the same call joins the live run, or prints the run that
-ended since. Exit 0 when every command it names has a record with exit 0, 1 otherwise or on a stop, 3 when a command
-ended with no record. `show` exits 1 while lib/close_proof.py `problem` finds something."""
+ended since. Exit 0 when every command it names has a record with exit 0; 1 when one does not or the call cannot go
+on; 3 when a command ended with no record or a stop signal ended the run. `show` exits 1 while lib/close_proof.py
+`problem` finds something."""
 
 import argparse
 import json
@@ -83,10 +84,13 @@ class Recorder:
 
     def record(self, command, place, again):
         """Run `command` in `place` and store its started and ended rows."""
+        ignored = None  # The IgnoredCopy a base run gets; None for a run in the checkout.
         if place == close_proof.BASE:
-            refusal = comparison_guards.reaches_checkout(self.repo, command, self.env)
+            refusal = comparison_guards.checkout_problem(self.repo, command, self.env)
             if refusal:
                 raise NoResultError(f"not run on the base: {refusal}")
+            # Before the started row, which would void an older base record.
+            ignored = self.survey_for_base(command)
         tree = close_proof.work_tree_id(self.repo)
         run_id = uuid.uuid4().hex
         log = self.log_folder / f"{run_id}.log"
@@ -94,18 +98,18 @@ class Recorder:
         close_proof.append_record(self.repo, close_proof.STARTED, **row)
         print(f"close run: running `{command}`", flush=True)
 
-        ran = self.run(command, place, tree, log, again)
+        ran = self.run(command, tree, log, again, ignored)
         _name_silence(log, ran)
         env = ran.env or gate_env.comparable_env_hashes(command, self.env)
         ended = {"run_id": run_id, "exit": ran.exit_code, "timed_out": ran.timed_out, "note": ran.note, "env": env}
         close_proof.append_record(self.repo, close_proof.ENDED, **ended)
 
-    def run(self, command, place, tree, log, again):
+    def run(self, command, tree, log, again, ignored):
         if self.kept_off(command):
             script_utils.write_text_atomically(log, KEPT_OFF_LINE)
             return Ran(None)
-        if place == close_proof.BASE:
-            return self.run_on_base(command, log)
+        if ignored is not None:
+            return self.run_on_base(command, log, ignored)
         receipt = None if again else _passed_full_check(self.repo, command, self.env)
         if receipt:
             source, exit_code, env = receipt
@@ -115,18 +119,23 @@ class Recorder:
 
     def kept_off(self, command):
         """Whether the suites-on-GitHub setting keeps this test command off this machine."""
-        if not gate_commands.is_owed(command, self.repo):
+        if not gate_commands.is_test_command(command, self.repo):
             return False
         setting = suites_on_github.read_setting(suites_on_github.DEFAULT_SOURCE)
         workflow = self.repo / github_run.WORKFLOW_DIR / github_run.workflow_for(self.repo)
         in_ci = full_check_base.full_suite_runs_in_ci(self.repo)
         return suites_on_github.skips_check(setting, in_ci, command, self.repo, workflow.is_file())
 
-    def run_on_base(self, command, log):
+    def survey_for_base(self, command):
+        try:
+            linked = base_environment.env_dirs(self.repo, command)
+            return base_environment.survey_ignored(self.repo, linked)
+        except OSError as error:
+            raise NoResultError(f"not run on the base: an ignored file cannot be read: {error}") from error
+
+    def run_on_base(self, command, log, ignored):
         repo = self.repo
         note = comparison_guards.failure_comparison_problem(repo, self.base, command, self.env)
-        linked = base_environment.env_dirs(repo, command)
-        ignored = base_environment.survey_ignored(repo, linked)
         if ignored.refusal:
             note = "; ".join(filter(None, [note, ignored.refusal]))
 
@@ -173,7 +182,7 @@ class Recorder:
         if exit_code is None:
             return Ran(None, timed_out=True, note=note)
         if process_group.is_stop_exit(exit_code):
-            raise NoResultError("a stop signal killed the command")
+            note = "; ".join(filter(None, ["a stop signal killed the command", note]))
         return Ran(exit_code, note=note)
 
     def changes_since(self, before):
@@ -363,7 +372,8 @@ def start_or_join(repo, argv):
 
 def show(repo, plan, base):
     records = close_proof.Records(repo, plan, base)
-    for item in close_proof.plan_items(repo, plan):
+    items = close_proof.plan_items(repo, plan)
+    for item in items:
         print(f"item {item.number}: {item.text}")
         if item.left_out:
             print(f"  not asked for: {item.left_out}")
@@ -371,6 +381,7 @@ def show(repo, plan, base):
             print(f"  its command cannot be read: {item.problem}")
         else:
             _show_record(records, item)
+    _show_nonzero_passes(records, items)
     problem = close_proof.problem(repo, plan, base)
     if problem:
         print(problem)
@@ -410,6 +421,31 @@ def _show_record(records, item):
         print(f"  {'EXCEPTION' if exception else 'reason'}: {verdict['reason']}")
 
 
+def _show_nonzero_passes(records, items):
+    """List, by run, each `pass` that counts on a nonzero exit. Such a pass can be real, so none is judged here."""
+    runs = {}
+    for item in items:
+        if item.left_out or not item.command:
+            continue
+        verdict = records.verdict(item)
+        if verdict is None or verdict["verdict"] != close_proof.PASS:
+            continue
+        if close_proof.verdict_problem(records, item, verdict):
+            continue
+        command = close_proof.cited_command(item, verdict["run_of"])
+        record = records.finished(command)
+        if record.ended["exit"] != 0:
+            _, passes = runs.setdefault(record.run_id, (record, []))
+            passes.append((item, verdict))
+
+    for record, passes in runs.values():
+        command = record.started["command"]
+        print(f"PASS ON A NONZERO EXIT: {record.outcome}: `{command}`, run {record.run_id}")
+        for item, verdict in passes:
+            cited = f"cited line: {verdict['line']}, reason: {verdict['reason']}"
+            print(f"  item {item.number}: {item.text}, {cited}")
+
+
 def _show_run(label, record):
     print(f"  {label}: {_record_text(record)}")
     if record.ended["note"]:
@@ -433,14 +469,15 @@ def take_verdict(repo, plan, args):
         raise CloseStopError("--run-of goes with --pass")
 
     records = close_proof.Records(repo, plan, args.base)
-    record = records.finished(run_of or item.command)
+    command = close_proof.cited_command(item, run_of)
+    record = records.finished(command)
     base = records.finished(item.command, close_proof.BASE) if args.base_line else None
     row = {"item": item.text, "run_id": record.run_id if record else "", "run_of": run_of}
     row |= {"verdict": args.verdict, "line": args.line, "reason": args.reason.strip()}
     row |= {"accepted_by": args.accepted_by.strip(), "base_line": args.base_line}
-    row |= {"base_run_id": base.run_id if base else "", "at": time.time()}
+    row |= {"base_run_id": base.run_id if base else ""}
     refusal = close_proof.verdict_problem(records, item, row)
-    if refusal and (passes or record is None):
+    if refusal and passes:
         raise CloseStopError(f"item {item.number}: {refusal}")
 
     close_proof.append_record(repo, close_proof.VERDICT, **row)
@@ -500,9 +537,7 @@ def run_verb(args, argv):
     if args.verb == "verdict":
         return take_verdict(repo, plan, args)
 
-    base = script_utils.git_output(repo, "rev-parse", "--verify", "--end-of-options", f"{args.base}^{{commit}}")
-    if not base:
-        raise CloseStopError(f"--base names no commit: {args.base}")
+    base = close_proof.named_base_commit(repo, args.base, required=True)
     if args.worker:
         return run_worker(args, repo, plan, base)
     return start_or_join(repo, argv)

@@ -10,13 +10,13 @@ kind: "fix"
 components: ["script/command-runs", "script/gate-env"]
 evidence: ["one interactive session: the gate and the targeted check ran the same two commands on the same tree and HEAD and differed only in COLUMNS, LINES and the rm-guard folder on PATH"]
 watches: []
-test: "tests/scripts/test_targeted_review_check.py::CommandRunReuseTest.test_a_hand_back_pass_is_reused_from_the_bash_call_of_an_interactive_session"
+test: "tests/scripts/test_gate_env.py::InteractiveSessionReuseTest.test_a_hand_back_pass_is_reused_from_the_bash_call_of_an_interactive_session"
 queue: "1015"
 ---
 
 ## Change
 
-The targeted check counts a hand-back gate run as made in the same environment when the two differ only in `COLUMNS` and `LINES`, which the gate had and the check does not, and in the harness's rm-guard folder on `PATH`. The guard folder is a folder named by 32 lowercase hex digits directly inside `rm-guard` of the Claude config folder. A command whose text names one of these still needs an identical environment, and so does a row the targeted check wrote. The close and the base proof compare environments as before.
+The targeted check counts a hand-back gate run as made in the same environment when the two differ only in `COLUMNS` and `LINES`, which the gate had and the check does not, and in the harness's rm-guard folder on `PATH`. The guard folder is a folder named by 32 lowercase hex digits directly inside `rm-guard` of the Claude config folder. A command whose text names one of these still needs an identical environment, and so does a row the targeted check wrote. The full check and the targeted check compare environments as before when they reuse a base run.
 
 ## Evidence
 

@@ -63,15 +63,6 @@ class ForkWriteScopeTest(unittest.TestCase):
         reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
         self.assertTrue(reason.startswith("[fork-write-scope] "), reason)
 
-    def test_a_review_fix_folder_outside_a_git_dir_is_denied_without_the_also_fix_route(self):
-        result = run_hook(str(self.repo / "review-fix" / "x.md"))
-        self.assertEqual(decision(result), "deny")
-        self.assertNotIn("--also-fix", result.stdout)
-
-    def test_a_repo_file_denial_does_not_name_the_also_fix_route(self):
-        result = run_hook(str(self.repo / "src" / "app.py"))
-        self.assertNotIn("--also-fix", result.stdout)
-
     def test_code_phase_folder_outside_a_git_dir_is_denied(self):
         result = run_hook(str(self.repo / "code-phase" / "stop.md"))
         self.assertEqual(decision(result), "deny")

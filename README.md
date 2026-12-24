@@ -50,8 +50,8 @@ The gates need Python 3.12, `ripgrep`, `jq`, `git` and the `gh` CLI. The bash sa
 `master` moves often. Releases are semver tags, `vMAJOR.MINOR.PATCH`, cut on demand from a `master` commit whose full
 suite passed, each with a GitHub Release. The release reads the change files added under `docs/changes/notes` since the
 newest `v*` tag and picks the level from them: any new change file with `breaking: true` is a major release; otherwise any
-added, changed, deprecated or removed note is a minor release; only fixed or security notes make a patch release. The
-`bump` input defaults to `auto`; a level you give can only raise the computed one, and a lower one is refused. A tip
+added, changed, deprecated or removed note, or a note whose `kind` is not `fix` or `procedure-rule`, is a minor release;
+otherwise it is a patch release. The `bump` input defaults to `auto`; a level you give can only raise the computed one, and a lower one is refused. A tip
 with no new change file is not released. The Release notes list the note titles under Added, Changed, Deprecated,
 Removed, Fixed and Security, in that order. Set `breaking: true` for a removed or renamed skill, command or agent, or a
 new required install or config step. dotfiles pins a release, so `git pull` in `~/dotfiles` moves you to the pinned
@@ -60,12 +60,12 @@ Old `toolkit-YYYY-Www` tags stay but are no longer releases.
 
 ## Telemetry: off by default
 
-Nothing in this toolkit records anything until you opt in:
+Except for the security gates' block log and the workflow rows named below, nothing in this toolkit records anything until you opt in:
 
 - **Toolkit logs:** agent use, skill use, escapes, finding text, scans, gate blocks, `spec_run`, `review_metrics` and `review_scope` rows in `~/.claude/*.jsonl`. They are written only when `CLAUDE_TOOLKIT_TELEMETRY=1` is set and never leave your machine.
 
 Off, the toolkit works the same: gates, reviews and their output still run.
-The deferred-findings queue (`review_finding` and `review_run` rows in `~/.claude/review-findings.jsonl`) is workflow state, not telemetry, so it is always written. The `reflect_run`, `reflect_finding` and `reflect_class` rows that `/reflect` adds to the same file are always written too; their finding text, the reason for a violation's failure class and a proposed class name are stored only with the switch on. The three generated security gates have their own logging opt-in and ignore this switch.
+The deferred-findings queue (`review_finding` and `review_run` rows in `~/.claude/review-findings.jsonl`) is workflow state, not telemetry, so it is always written. The `reflect_run`, `reflect_finding` and `reflect_class` rows that `/reflect` adds to the same file are always written too; their finding text, the reason for a violation's failure class and a proposed class name are stored only with the switch on. The security gates ignore this switch and always log their blocks.
 
 To opt in on your own machine: add `export CLAUDE_TOOLKIT_TELEMETRY=1` to `~/.zshrc.local`, which stays out of git. Remove it to opt out.
 
@@ -114,8 +114,9 @@ Each phase runs this sequence:
    reviews the whole branch with `code-reviewer`, `smell-reviewer` and `plan-verifier`, and with `docs-reviewer` and
    `domain-language-reviewer` when they apply. Every reviewer agent is built from one shared core
    (`skills/_shared/reviewer/core.md`) and its duty pack (`skills/_shared/reviewer/packs/`) by
-   `scripts/tools/build_reviewers.py`: edit those sources and run it, never an agent file. It also writes the
-   smell pack's marked definition of a copy into `agents/coder.md`; the rest of that file is edited by hand.
+   `scripts/tools/build_prompts.py`. The script first fills each shared rule, `skills/_shared/rules/<name>.md`, into
+   every prompt that marks it with `<!-- name -->...<!-- /name -->`. Edit the core, the pack or the shared rule and run
+   the script, never a reviewer agent or a filled passage. The rest of `agents/coder.md` is edited by hand.
 3. Phase gates: the scope and change-file checks.
 4. The phase line in `## Phase Status` is checked off.
 5. `/stage` stages the mechanical SAFE tier and orders the rest as a read queue.

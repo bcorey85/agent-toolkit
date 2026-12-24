@@ -69,44 +69,6 @@ class HookRunTest(unittest.TestCase):
         return json.loads(finished.stdout.decode("utf-8"))["hookSpecificOutput"]
 
 
-class QualityCheckCapFindingsTest(HookRunTest):
-    def fire(self, event, command, session="s1"):
-        payload = {
-            "hook_event_name": event,
-            "tool_name": "Bash",
-            "session_id": session,
-            "cwd": str(self.work),
-            "tool_input": {"command": command},
-        }
-        return self.run_hook("quality-check-cap", json.dumps(payload))
-
-    def test_unicode_letter_assignment_prefix_is_still_capped(self):
-        # finding 2
-        self.assertEqual(self.fire("PostToolUse", "é=1 pytest").returncode, 0)
-        decision = self.decision(self.fire("PreToolUse", "é=1 pytest"))
-        self.assertEqual(decision["permissionDecision"], "deny")
-        self.assertIn("[quality-check-cap]", decision["permissionDecisionReason"])
-
-    def test_empty_session_id_stays_empty_and_missing_becomes_unknown(self):
-        # finding 4
-        root = self.home / ".claude" / "state" / "quality-check"
-        self.fire("PostToolUse", "pytest", session="")
-        self.assertEqual([path.name for path in root.glob("run-*")].__len__(), 1)
-        self.assertFalse((root / "unknown").exists())
-        payload = {
-            "hook_event_name": "PostToolUse",
-            "tool_name": "Bash",
-            "cwd": str(self.work),
-            "tool_input": {"command": "pytest"},
-        }
-        self.run_hook("quality-check-cap", json.dumps(payload))
-        self.assertEqual(len(list((root / "unknown").glob("run-*"))), 1)
-        for blank in (None, False):
-            payload["session_id"] = blank
-            self.run_hook("quality-check-cap", json.dumps(payload))
-        self.assertEqual(len(list((root / "unknown").glob("run-*"))), 1)
-
-
 class CalibrationGuardFindingsTest(HookRunTest):
     @unittest.skipIf(os.geteuid() == 0, "root reads any file")
     def test_unreadable_lock_prints_question_marks(self):
@@ -213,10 +175,9 @@ class RunGateTest(HookRunTest):
         "format-changed",
         "git-discipline-gate",
         "log-agent-usage",
-        "quality-check-cap",
         "spec-budget-gate",
     )
-    GATES = ("quality-check-cap", "git-discipline-gate", "comment-bloat-gate", "spec-budget-gate")
+    GATES = ("git-discipline-gate", "comment-bloat-gate", "spec-budget-gate")
 
     def copy_hook_input_lib(self):
         for name in toolkit_paths.HOOK_INPUT_LIB_MODULES:

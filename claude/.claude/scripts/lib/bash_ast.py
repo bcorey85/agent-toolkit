@@ -62,10 +62,8 @@ from bash_ast_steps import (  # noqa: F401  (re-exported: callers import the ste
     next_in_pipeline,
     outer_steps,
     pipeline_of,
-    runs_only_after_success,
     step_may_be_skipped,
     step_runs_in_background,
-    step_surely_ran,
 )
 from bash_ast_walk import has_error, has_substitution, walk_scoped, walk_simple_commands  # noqa: F401
 from bash_ast_words import (  # noqa: F401  (decode_ansi_c is re-exported)

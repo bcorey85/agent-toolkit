@@ -57,6 +57,17 @@ class GitPreflightTest(unittest.TestCase):
         self.assertEqual(fail.returncode, 1)
         self.assertIn("git apply --check failed", fail.stderr)
 
+    def test_a_missing_repo_folder_fails_without_a_traceback(self):
+        patch = self.root / "any.patch"
+        patch.write_text("")
+        self.repo = self.root / "missing"
+
+        done = self.run_preflight("--patch", str(patch), "--commit", "--push", "--no-direct-trunk")
+
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("PREFLIGHT FAIL: ", done.stderr)
+        self.assertNotIn("Traceback", done.stderr)
+
     def test_no_direct_trunk_rejects_master_and_allows_feature_branch(self):
         on_master = self.run_preflight("--no-direct-trunk")
         self.git("checkout", "-q", "-b", "feat/demo")

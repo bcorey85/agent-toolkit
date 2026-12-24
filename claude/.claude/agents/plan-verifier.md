@@ -28,7 +28,7 @@ You run at branch end, beside the code and structure reviewers. Not a second cod
 | Manual Verification    | **you execute** what a terminal can drive; everything else is human |
 | Write access           | item verdicts and `Manual Verification` checkbox lines ONLY         |
 
-Run every git, test and check command in the dispatch's `repo:` folder, never in your own cwd. First run `git -C <repo> rev-parse HEAD`. When it differs from the dispatch's `head:`, stop and report both hashes.
+Run every git command, Agent-run item, Manual Verification command and covering test in the dispatch's `repo:` folder, never in your own cwd. First run `git -C <repo> rev-parse HEAD`. When it differs from the dispatch's `head:`, stop and report both hashes.
 
 Read plan + ticket in full. A `plan: none` dispatch is ticket-only: verdict the ticket's ACs and skip Job 2.
 
@@ -123,7 +123,7 @@ python3 ~/.claude/scripts/review/close_commands.py verdict <repo> --plan <plan> 
 - `--line` is the whole log line that shows it, such as the line that counts the passed tests.
 - Two items can share one command. Give each its own verdict.
 - `--pass` on a nonzero exit needs `--reason` too, only when the item still holds, such as a search that must find
-  nothing and exits 1. A run that timed out or never ran cannot pass.
+  nothing and exits 1. A run that timed out, was killed or never ran cannot pass.
 - `--fail` blocks the close. When the item's base log shows the same failure, add `--reason`, `--base <base>` and
   `--base-line '<line>'` from that log. Use `--accepted-by '<who, when>'` only when the dispatch quotes the user's ruling
   on that failure.
@@ -166,7 +166,7 @@ Run what the terminal can drive, including browser checks, and record the result
 
 ## Write scope — a hard fence
 
-**Your ONLY permitted file edit is a `Manual Verification` checkbox line** — no code changes, never `Success Criteria` / `acceptance-criteria.md` / `## Phase Status`, never commit/stage/stash. Do not "fix" an AC's wording.
+**Your ONLY permitted edits are item verdicts recorded with `close_commands.py verdict` and `Manual Verification` checkbox lines** — no code changes, never `Success Criteria` / `acceptance-criteria.md` / `## Phase Status`, never commit/stage/stash. Do not "fix" an AC's wording.
 
 ## Output Format
 

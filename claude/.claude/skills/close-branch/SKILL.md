@@ -137,12 +137,12 @@ Take the snapshot as `<final tree>`. From here any code change, however small, s
    - Group compatible test items first: one `--command '<command>'` per group, in place of `--item`, whose output shows each test's name and outcome, skips included. Prefer an existing wide command. Keep each item's selection, tags and settings. Run an explicitly required invocation as written.
    - An item is covered only by results the group's log names. A count alone covers nothing, and a failed group covers only the tests its log names as passed. Run each item the group did not prove with `--item <n>`, the flag repeated.
    - With suites on GitHub, use § Proof from CI for a whole-suite wrapper. Without that proof leave it waiting; do not run it here.
-   - Exit 1 only says that a command failed. On exit 4 repeat the same call. After exit 3 run it once more. After a timeout use `--item <n> --again --timeout <seconds>`.
-   - Run each test saved as `suspected older` on this tree and on a copy of the base, whether or not a plan item or the full check names it. For a plan item, use `--on-base --item <n>`. It is pre-existing only when the base log shows the same one. A timeout, or a command that cannot run here, stops blocking only when the user accepts it.
+   - Exit 1 means a command failed, or that the call cannot go on: then its `close run: stop:` line names why and there is no log to judge; fix that and run again. On exit 4 repeat the same call. After exit 3 run it once more. After a timeout use `--item <n> --again --timeout <seconds>`.
+   - Run each test saved as `suspected older` on this tree and on a copy of the base, whether or not a plan item or the full check names it. For a plan item, use `--on-base --item <n>`. It is pre-existing only when the base log shows the same one. A timeout, a killed command, or a command that cannot run here, stops blocking only when the user accepts it.
 3. **Criteria.** Have the same plan-verifier return its complete report with `pass: final`; send a fresh one when it is gone. Save the reply verbatim to `<run folder>/verifier-report.json` and record it with the original `<criteria>`:
    `python3 ~/.claude/scripts/lib/verifier_rows.py record --repo '<repo>' --base <base> --criteria '<criteria>' --report '<run folder>/verifier-report.json'`.
    When `record` rejects the format or lists a row as not verdicted, ask the verifier once for the complete report again, with the original `item` text. Never write a verdict yourself. Any other error is a blocker, not `NA`. A gap goes back to Step 3. Without criteria, judge the plan items yourself by `~/.claude/agents/plan-verifier.md` § Automated Verification.
-4. **What is left.** Run `show` again. Each line it still names is `failed_check`, except an item that waits for CI. An `EXCEPTION` is reported with its reason, never as a pass.
+4. **What is left.** Run `show` again. Each line it still names is `failed_check`, except an item that waits for CI. An `EXCEPTION` is reported with its reason, never as a pass. Copy each `PASS ON A NONZERO EXIT` line to the recap, whole.
 5. **Credit.** Take the snapshot. Only the plan file may differ from `<final tree>`; keep the new id as `reviewed_tree`. Its code must be the code of `reviewed_through`. With no blocker or open finding, and no failure but the pre-existing one of item 1, run:
    `python3 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --reason no_actionable_findings --scope branch-exit --reviewers <each reviewer sent, without plan-verifier> --reviewed-tree <reviewed_through>`, plus `--plan <plan>` or `--no-plan`, and `--criteria-run` with criteria. Keep the `credit` and `credit_command` it prints. A refusal is an open item that stops cleanup, a user close too: fix what it names and rerun this step. The one exception is a refusal for CI proof alone: list each waiting row with its job under Open items and go on to Step 6.
 6. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`, `iter=1` for Step 2 and one more for each later review. The first `smell-reviewer` run uses the row `branch-prep` printed, per `~/.claude/skills/_shared/refactor-rows.md`. Log each deferred finding with `scope=branch-exit gate=branch-exit actioned=deferred`.
@@ -194,7 +194,7 @@ Write the recap below to `<run folder>/close-recap.md` with the Write tool, afte
 <Report material changes to test expectations and why, separately from review or verification gaps. Omit if none.>
 
 ### Change map                    (from git diff --stat)
-### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; each should-fix ruled to stay in, with its reason; the reviews, check, each close-run exception with its written reason, from `close_commands.py show --base <base>`, never as a pass, and criteria result, with each `no-test` AC and its reason, or `no-test: none`; credit recorded/not recorded; deferred close-pass rows)
+### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; each should-fix ruled to stay in, with its reason; the reviews, check, each close-run exception with its written reason, from `close_commands.py show <repo> --plan <plan> --base <base>`, never as a pass; under its own `Passed on a nonzero exit` line each such item it lists, by run, with the exit code, the cited line and the reason, or `none`; and the criteria result, with each `no-test` AC and its reason, or `no-test: none`; credit recorded/not recorded; deferred close-pass rows)
 ### Helper search                 (the reports' HELPER TRIAL: lines in one line, if any; not findings)
 ### Criteria changes              (each sign-off line rg printed: the AC, what changed, who signed, when)
 ### Not checked here              (each `unchecked` item and who checks it: CI or a person; or "none")
@@ -203,7 +203,7 @@ Write the recap below to `<run folder>/close-recap.md` with the Write tool, afte
 ### Deferred findings             (deferred_findings.py's line as printed, or each row triaged fixed / stale / carried)
 ### Companion branches            (<repo>@<branch> — <PR url, or "no PR", or "not pushed">; or "none")
 ### Smoke-test checklist          (concrete verification steps from the verifier's checklist and every human-only item — no empty section or <model> placeholders)
-### Open items                    (asks and blockers only)
+### Open items                    (asks, blockers and waiting-for-CI lines only)
 ### Still unstaged                (from stage.mjs, blast-radius order)
 
 Next: <the local completion action from Step 7>

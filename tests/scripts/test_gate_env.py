@@ -11,6 +11,7 @@ import unittest
 from unittest import mock
 
 import toolkit_paths
+from test_targeted_review_check import UNITTEST_COMMAND, LivePlanCase
 
 LIB_DIR = pathlib.Path(os.environ.get("GATE_ENV_SCRIPT") or toolkit_paths.LIB_DIR / "gate_env.py").parent
 sys.path.insert(0, str(LIB_DIR))
@@ -327,6 +328,23 @@ class CheckEnvTest(unittest.TestCase):
         result = gate_env.toolchain_env(self.linked, caller_env)
 
         self.assertEqual(f"{self.shims}{os.pathsep}/usr/bin{os.pathsep}{pnpm_dir}", result["PATH"])
+
+
+class InteractiveSessionReuseTest(LivePlanCase):
+    def test_a_hand_back_pass_is_reused_from_the_bash_call_of_an_interactive_session(self):
+        guard_folder = self.home / ".claude/rm-guard" / ("0" * 32)
+        guard_folder.mkdir(parents=True)
+        self.env.pop("CLAUDE_CONFIG_DIR", None)
+        self.env.update(COLUMNS="200", LINES="50")
+        self.hand_back()
+        del self.env["COLUMNS"], self.env["LINES"]
+
+        completed = self.targeted(PATH=f"{guard_folder}{os.pathsep}{self.env['PATH']}")
+
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertEqual(self.run_count(), 1, completed.stdout)
+        reused = self.last_evidence()["reused"]
+        self.assertEqual([entry["command"] for entry in reused], [UNITTEST_COMMAND])
 
 
 if __name__ == "__main__":

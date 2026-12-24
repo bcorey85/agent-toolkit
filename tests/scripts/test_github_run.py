@@ -10,7 +10,8 @@ import unittest
 import unittest.mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from gh_stub import FAILED, GIT_ENV, GREEN, PENDING, GhStub, listing, run_entry
+from gh_stub import FAILED, GREEN, PENDING, GhStub, listing, run_entry
+from isolated_state import GIT_ENV
 from toolkit_paths import LIB_DIR
 
 if str(LIB_DIR) not in sys.path:

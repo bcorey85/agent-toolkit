@@ -3,8 +3,16 @@
  * Extracted for testability.
  */
 
+// The words of one command up to a flag: quoted text and escapes pass, a pipe or command separator ends it.
+const UP_TO_FLAG = String.raw`(?:\\[\s\S]|'[^']*'|"(?:\\.|[^"\\])*"|[^|;&\n'"\\])*\s['"]?`;
+const FIND_ACTIONS = String.raw`-(?:delete|exec|execdir|ok|okdir|fprint|fprintf|fprint0|fls)\b`;
+// -o or -O, alone or after curl's short flags that take no value (-sO, but not -XPOST).
+const CURL_OUTPUT = String.raw`(?:-[0-9aBfgGiIjJklLMnNpqRsSvVZ#:]*[oO]|--(?:output|remote-name))`;
+
 // Destructive commands blocked in plan mode
 const DESTRUCTIVE_PATTERNS = [
+	new RegExp(String.raw`\bfind\b${UP_TO_FLAG}${FIND_ACTIONS}`),
+	new RegExp(String.raw`\bcurl\b${UP_TO_FLAG}${CURL_OUTPUT}`),
 	/\brm\b/i,
 	/\brmdir\b/i,
 	/\bmv\b/i,

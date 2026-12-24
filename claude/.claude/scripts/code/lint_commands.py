@@ -18,10 +18,17 @@ import check_scope
 import command_targets
 import command_words
 import makefile_text
-import script_utils
 import whole_suite_steps
 from coder_gate_commands import FILES_PLACEHOLDER
-from launched_command import SHELL_INTERPRETERS, interpreter_family, resolved_command_words, script_operand_index
+from launched_command import (
+    SHELL_INTERPRETERS,
+    command_after_wrappers,
+    interpreter_family,
+    resolved_command_words,
+    script_operand_index,
+    wrapper_chain,
+)
+from launcher_options import NEXT_WORD_LAUNCHERS
 from source_paths import SCRIPT_SUFFIXES
 
 REPO_LINT_SCRIPTS = ("tests/lint.sh", "scripts/lint.sh")
@@ -32,17 +39,6 @@ PYTHON_LINT_IN_SCRIPT = re.compile(r"\b(?:ruff|flake8|pylint)\b")
 SCRIPT_ACCEPTS_ARGS = re.compile(r"\$(?:@|\*|#|1\b|\{@|\{\*|\{1\b)")
 LINT_SCRIPT_SUFFIXES = (".sh", ".py")
 TYPE_CHECKERS = {"tsc", "mypy", "pyright"}
-LINT_LAUNCHERS = (
-    ("npx",),
-    ("bunx",),
-    ("pnpm", "exec"),
-    ("uv", "run"),
-    ("poetry", "run"),
-    ("pipenv", "run"),
-    ("pdm", "run"),
-    ("python", "-m"),
-    ("python3", "-m"),
-)
 # The options under which each command's exit code still says whether the code passed.
 LINT_OPTIONS = {
     ("ruff", "check"): frozenset(
@@ -196,8 +192,9 @@ def ruff_check_command(repo_dir, runner):
     if not has_ruff_toml and not (pyproject.is_file() and "ruff" in pyproject.read_text()):
         return None
 
-    program_words = [word for word in runner if not script_utils.ENV_ASSIGNMENT_NAME.match(word)]
-    runs_system_python = program_words[:1] in (["python"], ["python3"])
+    wrappers = wrapper_chain(runner)[:-1]
+    program_words = command_after_wrappers(runner)
+    runs_system_python = wrappers in ([], ["env"]) and program_words[:1] in (["python"], ["python3"])
     ruff_runner = [] if runs_system_python else runner
     return shlex.join([*ruff_runner, "ruff", "check"])
 
@@ -281,7 +278,7 @@ def listed_lint_commands(repo_dir, listed):
 
 
 def _past_launchers(words):
-    for launcher in LINT_LAUNCHERS:
+    for launcher in NEXT_WORD_LAUNCHERS:
         if words[: len(launcher)] == launcher:
             return _past_launchers(words[len(launcher) :])
     return words

@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import unittest
 
-from gh_stub import GIT_ENV
+from isolated_state import GIT_ENV
 from release_gh_stub import ReleaseGhStub
 
 

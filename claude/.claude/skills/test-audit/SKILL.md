@@ -6,7 +6,7 @@ allowed-tools: [Bash, Read, Glob, Grep, Agent, Skill]
 
 # Test audit — the cross-phase test gate
 
-The one test question no phase answers locally: do the branch's tests, taken whole, pin intent without spam or loose oracles? Bug-pinning is not run here. Cull + weak only.
+The one test question no phase answers locally: do the branch's tests, taken whole, pin intent without spam or loose oracles?
 
 If `$ARGUMENTS` starts with `review`, run **Review mode** below and skip the rest. If it starts with `cull-all`, run **Cull-all mode** below and skip the rest. Otherwise run the audit, which never deletes a test the branch did not add.
 
@@ -14,9 +14,9 @@ Output: findings to `/review findings=`, a flywheel log row, a receipt line in i
 
 ## The audit
 
-Dispatch `test-reviewer` (pinned; omit `model`) — **cull + weak scope** (`scope: cull` in its contract).
+Dispatch `test-reviewer` (pinned; omit `model`) — `scope: cull` in its contract.
 
-Hand it branch diff + oracle (spec + AC). Cull and WEAK findings → `/review`, with args that start with `findings=` and hold `lane: test-audit` after the findings. Then run the execution gate once, after the last change, unless that change came through `/review`: its loop already ran the gate.
+Hand it branch diff + oracle (spec + AC). Cull, WEAK and PINS-BUG findings → `/review`, with args that start with `findings=` and hold `lane: test-audit` after the findings. Then run the execution gate once, after the last change, unless that change came through `/review`: its loop already ran the gate.
 
 **`REQUIRES-MUTATION` → `mutation-tester`, not `/review`.** Dispatch with the named mutation (pinned; omit `model`); resolve the cull only after. Never resolve by judgement — unrouted stays open and reported open. Several → dispatch SEQUENTIALLY (global lock; concurrent runs abort).
 
@@ -100,7 +100,6 @@ Only the user starts it: never from another skill, a finding or a red suite. No 
 
 - **Never edit code or tests** — findings route to `/review findings=`, accepted cull-all cuts to `coder`; this phase dispatches.
 - **Never `git add`, commit, or open a PR** — residue + recap are `/close-branch`'s.
-- **No bug-pinning half** — `scope: cull`, or `scope: cull-all` in that mode.
 
 ## Arguments
 

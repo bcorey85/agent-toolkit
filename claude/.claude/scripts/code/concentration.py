@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""concentration.py <base-sha>: the concentration gate of the refactor closing phase.
+"""concentration.py <base-sha>: the concentration gate of the Close pass (`/close-branch` Step 1).
 
 Prints the added source lines of the branch's largest module and of the whole branch (`git diff <base-sha>...HEAD`),
 leaving out the lines git's move detection marks as moved, then either the module to run `/refactor simplify` on and

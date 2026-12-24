@@ -11,14 +11,14 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
 
 ## Modifiers
 
-- `+fast` / `+deep` — per `~/.claude/skills/_shared/modifiers.md`; pass through to `/review` unchanged.
+- `+fast` — per `~/.claude/skills/_shared/modifiers.md` (read it when `+fast` or `+deep` is present); pass through to `/review` unchanged.
 - `+show` — read and present the comments, then stop (step 4).
 
 ## Instructions
 
 **End the turn only where a step below says stop.** Everywhere else, take the next reversible step that follows from the comments (a hand-off to `/review findings=`, a re-run, a read, an edit in scope) and report it afterward. Never end the turn to ask leave for such a step or only to report progress. Ask only before a step that cannot be undone or that leaves this machine, or when two readings of a comment are both defensible.
 
-1. **Parse modifiers** (`+fast` / `+deep` / `+show`). Strip them from the prompt; hold `+fast`/`+deep` to pass through to `/review` in step 5.
+1. **Parse modifiers** per **Handling rules** in `~/.claude/skills/_shared/modifiers.md` and strip them from the prompt; hold `+fast` to pass through to `/review` in step 5.
 
 2. **Resolve the repo root.** Run `git rev-parse --show-toplevel`. **If it fails (not inside a git repo)**, tell the user `/cc` must be run from within a git repo (comments are scoped per-repo) and stop. Hold the root for the script calls below.
 
@@ -72,7 +72,7 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
 5. **Hand off the `change` entries to `/review findings=`.** Skip when the bucket is empty — an all-questions queue never invokes `/review`. Call the Skill tool with skill `review-findings` and `args` that start with `findings=`, then:
    - The `change` entries — each with `path`, `line`, `body`, and its `id`. When a comment names a violation id, or `catch` printed one for it, pass it as `reflect_id`. Never pass a `question` entry to `/review`; a coder handed a question will answer it with a diff.
    - Note these are **user-authored review comments** (explicit requests, not suggestions). Never pass source to `/review` or let it rank work. Mark each `change` entry user-reported, except a new requirement or change of direction.
-   - Any `+fast` / `+deep` modifier parsed in step 1.
+   - Any `+fast` modifier parsed in step 1.
 
    Let it run its full pipeline. When it hands back, run `python3 ~/.claude/scripts/code/code_relay.py` in the same directory and do what it prints. When the user replies to its stop, run the stop's `To go on:` line with their reply.
 

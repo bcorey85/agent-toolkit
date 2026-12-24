@@ -14,6 +14,7 @@ import time
 import unittest
 
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 SCRIPT = pathlib.Path(os.environ.get("HOOK_SCRIPTS_DIR") or toolkit_paths.GATES_DIR) / "format_changed.py"
 
@@ -43,12 +44,7 @@ class Repo:
             "HOME": str(self.home),
             "TMPDIR": str(root),
             "FAKE_LOG": str(self.log),
-            "GIT_AUTHOR_NAME": "t",
-            "GIT_AUTHOR_EMAIL": "t@t",
-            "GIT_COMMITTER_NAME": "t",
-            "GIT_COMMITTER_EMAIL": "t@t",
-            "GIT_CONFIG_GLOBAL": "/dev/null",
-            "GIT_CONFIG_SYSTEM": "/dev/null",
+            **GIT_ENV,
             "PWD": str(self.repo),
         }
         for key in ("LANG", "LC_ALL"):
@@ -443,10 +439,11 @@ class FormatChangedTest(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         fresh = pathlib.Path(scratch.name)
         subprocess.run(["git", "init", "-q", "-b", "main"], cwd=str(fresh), env=self.repo.environment)
-        (fresh / "n.ts").write_text("1")
+        (fresh / ".prettierrc").write_text("{}")
         self.repo.hook("UserPromptSubmit", cwd=str(fresh))
+        (fresh / "n.ts").write_text("1")
         self.repo.hook("Stop", cwd=str(fresh))
-        self.assertEqual(self.repo.calls(), [])
+        self.assertEqual(self.repo.calls(), [("npx", ["--yes", "prettier", "--write", "n.ts"])])
 
     def test_unfinished_operation_markers_block_formatting(self):
         markers = (

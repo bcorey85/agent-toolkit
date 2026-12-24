@@ -117,6 +117,10 @@ class CriteriaInputs(typing.NamedTuple):
     ids: list
     ac_texts: dict[str, list[str]]
 
+    @property
+    def known_labels(self):
+        return dict.fromkeys([*self.ids, *self.labels])
+
 
 run = functools.partial(script_utils.run_or_raise, error_type=CriteriaError)
 
@@ -449,8 +453,7 @@ def checked_rows(reply, inputs, plan_lines):
         for row in rows:
             row["item"] = canonical_fallback_item(row["item"], fallback_ids)
     deferred = open_close_pass_rows(rows, plan_lines, inputs.plan_rel)
-    labels = dict.fromkeys([*inputs.ids, *inputs.labels])
-    for absent in labels_without_verdict_row(rows, labels):
+    for absent in labels_without_verdict_row(rows, inputs.known_labels):
         rows.append(
             {"item": absent, "verdict": "missing", "file": inputs.plan_rel, "line": 0, "evidence": NOT_VERDICTED}
         )
@@ -475,15 +478,19 @@ def read_source(path, what):
 # ---------- the logged rows ----------
 
 
-def keep_waiting(rows, owed, inputs):
+def keep_waiting(rows, deferred, owed, inputs):
     """(rows, items still owed). An item once `waiting` is owed until a row gives it `done` or a signed `overridden`;
     a report that leaves it out or says `needs-manual` leaves it `waiting`."""
-    labels = dict.fromkeys([*inputs.ids, *inputs.labels])
+    labels = inputs.known_labels
 
     def name_of(item):
-        return next(iter(row_labels(item, labels)), item)
+        matched = row_labels(item, labels)
+        return next(iter(matched), item)
 
-    proven = {name_of(row["item"]) for row in rows if row["verdict"] in ("done", "overridden") and not is_gap(row)}
+    reported_rows = [*rows, *deferred]
+    proven = {
+        name_of(row["item"]) for row in reported_rows if row["verdict"] in ("done", "overridden") and not is_gap(row)
+    }
     still = {name_of(item): item for item in owed if name_of(item) not in proven}
     still.update({name_of(row["item"]): row["item"] for row in rows if row["verdict"] == verifier_report.WAITING})
 
@@ -518,7 +525,7 @@ def record_verdict(repo, branch, base, inputs, reply, *, report_id=None):
         open_before = open_requirements(repo, branch, task_key(repo, inputs))
     except (OSError, ValueError) as error:
         raise RowWriteError(f"cannot read the stored criteria verdict: {error}") from error
-    rows, owed = keep_waiting(rows, owed_before, inputs)
+    rows, owed = keep_waiting(rows, deferred, owed_before, inputs)
     left_out = left_out_requirements(rows, deferred, open_before, inputs)
     still_missing = {"verdict": "missing", "file": inputs.plan_rel, "line": 0, "evidence": NOT_VERDICTED}
     rows += [{"item": item, **still_missing} for item in left_out]

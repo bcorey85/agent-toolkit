@@ -13,6 +13,8 @@ import time
 import unittest
 import unittest.mock
 
+from isolated_state import GIT_ENV
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = pathlib.Path(
     os.environ.get("SCRIPT_UTILS_SCRIPT") or REPO_ROOT / "claude" / ".claude" / "scripts" / "lib" / "script_utils.py"
@@ -1170,16 +1172,6 @@ class SharedHelpersTest(unittest.TestCase):
             self.assertFalse(script_utils.is_ancestor(repo, "no-such-ref", "HEAD"))
 
 
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
-
-
 class ReadJsonObjectTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -1481,6 +1473,10 @@ class ChangedFilesTest(unittest.TestCase):
         self.git("commit", "-q", "-am", "edit")
         self.assertEqual(script_utils.changed_files(self.repo), [])
         self.assertEqual(script_utils.changed_files(self.repo, base), ["edited.py"])
+
+    def test_changed_files_with_a_mistyped_base_raises_instead_of_listing_nothing(self):
+        with self.assertRaises(script_utils.GitCallError):
+            script_utils.changed_files(self.repo, "mian")
 
 
 if __name__ == "__main__":

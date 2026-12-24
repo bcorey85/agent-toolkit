@@ -20,6 +20,9 @@ LANDING_SCRIPTS = (
     f"{SCRIPTS_RELATIVE}/tools/land_lane.py",
     f"{SCRIPTS_RELATIVE}/tools/push_branch.py",
     f"{SCRIPTS_RELATIVE}/lib/land_lane_calls.py",
+    f"{SCRIPTS_RELATIVE}/lib/merge_gate_paths.py",
+    f"{SCRIPTS_RELATIVE}/lib/merge_gate_state.py",
+    f"{SCRIPTS_RELATIVE}/lib/owner_lines.py",
     f"{SCRIPTS_RELATIVE}/tools/rule-anchors.sh",
     f"{SCRIPTS_RELATIVE}/tools/repo-name",
 )

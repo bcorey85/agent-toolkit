@@ -7,21 +7,13 @@ import tempfile
 import unittest
 
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 CODE_DIR = pathlib.Path(os.environ.get("CODE_SCRIPT_DIR") or toolkit_paths.CODE_DIR)
 PHASE_RULINGS = CODE_DIR / "phase_rulings.py"
 PHASE_START = CODE_DIR / "phase_start.py"
 WRITE_STOP = CODE_DIR / "write_stop.py"
 CLOSE_STATE = toolkit_paths.LIB_DIR / "close_state.py"
-
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 
 
 class PhaseRulingsTests(unittest.TestCase):

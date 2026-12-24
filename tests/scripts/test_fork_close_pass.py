@@ -17,6 +17,7 @@ from unittest import mock
 
 import fork_transcript as ft
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 STOP_GATE = toolkit_paths.GATES_DIR / "turn_end_gate.py"
 FORK_ID = "a2e579eef90fbd9e9"
@@ -465,16 +466,7 @@ class ForkClosePassTests(unittest.TestCase):
         import review_credit
 
         gate_dir = self.home / "gate"
-        git_env = {
-            **self.env,
-            "REVIEW_GATE_DIR": str(gate_dir),
-            "GIT_AUTHOR_NAME": "t",
-            "GIT_AUTHOR_EMAIL": "t@example.com",
-            "GIT_COMMITTER_NAME": "t",
-            "GIT_COMMITTER_EMAIL": "t@example.com",
-            "GIT_CONFIG_GLOBAL": os.devnull,
-            "GIT_CONFIG_SYSTEM": os.devnull,
-        }
+        git_env = {**self.env, "REVIEW_GATE_DIR": str(gate_dir), **GIT_ENV}
         self.env["REVIEW_GATE_DIR"] = str(gate_dir)
         (self.root / ".gitignore").write_text("home/\nsubagents/\n")
         (self.root / "app.py").write_text("value = 0\n")
@@ -523,15 +515,7 @@ class ForkClosePassTests(unittest.TestCase):
         credit_copy.write_text(credit_copy.read_text(encoding="utf-8") + broken_credit, encoding="utf-8")
         self.stop_gate = scripts / "gates" / "turn_end_gate.py"
 
-        git_env = {
-            **self.env,
-            "GIT_AUTHOR_NAME": "t",
-            "GIT_AUTHOR_EMAIL": "t@example.com",
-            "GIT_COMMITTER_NAME": "t",
-            "GIT_COMMITTER_EMAIL": "t@example.com",
-            "GIT_CONFIG_GLOBAL": os.devnull,
-            "GIT_CONFIG_SYSTEM": os.devnull,
-        }
+        git_env = {**self.env, **GIT_ENV}
         (self.root / ".gitignore").write_text("home/\nsubagents/\nscripts/\n")
         for args in (("init", "-q", "-b", "master"), ("add", ".gitignore"), ("commit", "-qm", "base")):
             subprocess.run(["git", *args], cwd=self.root, env=git_env, check=True, capture_output=True)

@@ -1,4 +1,5 @@
-"""Tests for concentration.py: the added-line counts of the concentration gate of the refactor closing phase."""
+"""Tests for concentration.py: the added-line counts of the concentration gate of the Close pass
+(`/close-branch` Step 1)."""
 
 import os
 import pathlib

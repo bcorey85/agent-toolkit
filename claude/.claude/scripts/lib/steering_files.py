@@ -1,6 +1,6 @@
 """steering_files.py: the toolkit steering files a transcript loaded, named by its rows and agent types, and where each
 sits in the main checkout. No folder is listed or walked. Owner of that map. Standard library, `loop_transcript`,
-`run_transcripts`, `script_utils` and `steering_limit`."""
+`one_script_change`, `run_transcripts`, `script_utils` and `steering_limit`."""
 
 import os
 import pathlib
@@ -9,6 +9,7 @@ from typing import NamedTuple
 
 import agy_transcripts
 import loop_transcript
+import one_script_change
 import run_transcripts
 import script_utils
 import steering_limit
@@ -19,7 +20,8 @@ AGY_STEERING_NAMES = frozenset(
     ("AGENTS.md", "TAO.md", "METHOD.md", "INTAKE.md", "HOUSEKEEPING.md", "toolkit-script-rules.md")
 )
 AGENT_NAME = re.compile(r"[\w.-]+")
-WORKTREE_ROOTS = ("dotfiles", "agent-toolkit", "agent-evals")
+TOOLKIT_ROOT = "agent-toolkit"
+WORKTREE_ROOTS = ("dotfiles", TOOLKIT_ROOT, "agent-evals")
 CLAUDE_MD_NAME = re.compile(r"CLAUDE[^/]*\.md")
 MISSING = "missing"
 UNTRACKED_CLAUDE_FOLDERS = (
@@ -116,17 +118,28 @@ def _text_values(values):
     return [value for value in values if isinstance(value, str) and value]
 
 
+def _installed_claude_folder():
+    return (pathlib.Path.home() / ".claude").resolve()
+
+
 def agent_file(agent_type):
-    """The path (text) of the dotfiles agent file of an agent type; None when the type has no such file."""
+    """The path (text) of the toolkit agent file of an agent type; None when the type has no such file."""
     name = run_transcripts.agent_name(agent_type)
     if not AGENT_NAME.fullmatch(name):
         return None
-    candidate = pathlib.Path.home() / "dotfiles" / "claude" / ".claude" / "agents" / f"{name}.md"
+    candidate = _installed_claude_folder() / "agents" / f"{name}.md"
     return str(candidate) if candidate.is_file() else None
 
 
+def _toolkit_checkout(home):
+    checkout = _installed_claude_folder().parent.parent
+    if one_script_change.is_toolkit_checkout(checkout):
+        return checkout
+    return home / TOOLKIT_ROOT
+
+
 def _unworktree(candidate, home):
-    """`candidate` with a leading `~/dotfiles-<x>` or `~/agent-evals-<x>` folder renamed to the main one, as text."""
+    """`candidate` with a leading `~/<root>-<x>` worktree folder replaced by the main checkout of that root."""
     try:
         parts = candidate.relative_to(home).parts
     except ValueError:
@@ -134,17 +147,19 @@ def _unworktree(candidate, home):
     if not parts:
         return candidate
     for root in WORKTREE_ROOTS:
-        if parts[0].startswith(f"{root}-"):
-            return home.joinpath(root, *parts[1:])
+        if not parts[0].startswith(f"{root}-"):
+            continue
+        main_checkout = home / root
+        if root == TOOLKIT_ROOT:
+            main_checkout = _toolkit_checkout(home)
+        return main_checkout.joinpath(*parts[1:])
     return candidate
 
 
-def _is_untracked_claude_folder(resolved, real_home):
+def _is_untracked_claude_folder(resolved):
     """Whether `resolved` sits in one of the UNTRACKED_CLAUDE_FOLDERS."""
-    for folder in UNTRACKED_CLAUDE_FOLDERS:
-        if resolved.is_relative_to(real_home / "dotfiles" / "claude" / ".claude" / folder):
-            return True
-    return False
+    claude_folder = _installed_claude_folder()
+    return any(resolved.is_relative_to(claude_folder / folder) for folder in UNTRACKED_CLAUDE_FOLDERS)
 
 
 class SteeringListing(NamedTuple):
@@ -170,9 +185,10 @@ def map_name(name):
     resolved = _unworktree(resolved, real_home)
     if resolved.suffix != ".md":
         return None
-    for root in WORKTREE_ROOTS:
-        if resolved.is_relative_to(real_home / root):
-            return resolved
+    main_checkouts = [real_home / root for root in WORKTREE_ROOTS]
+    main_checkouts.append(_toolkit_checkout(real_home))
+    if any(resolved.is_relative_to(checkout) for checkout in main_checkouts):
+        return resolved
     if resolved.parent == real_home / ".claude" and CLAUDE_MD_NAME.fullmatch(resolved.name):
         return resolved
     return None
@@ -199,8 +215,7 @@ class SteeringFacts:
     def listing(self):
         """The sorted main-root paths of the files named, and the count of distinct files left out."""
         mapped = {map_name(name) for name in self.names} - {None}
-        real_home = pathlib.Path.home().resolve()
-        left_out = {found for found in mapped if _is_untracked_claude_folder(found, real_home)}
+        left_out = {found for found in mapped if _is_untracked_claude_folder(found)}
         files = sorted(str(found) for found in mapped - left_out)
         return SteeringListing(files, len(left_out))
 

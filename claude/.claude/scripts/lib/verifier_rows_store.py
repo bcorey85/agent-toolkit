@@ -101,7 +101,8 @@ def state_path(repo_name, branch):
 
 def checkout_state_path(repo, branch):
     """The state file of a branch of the checkout, or of the checkout itself when `branch` is None."""
-    path = state_path(script_utils.repo_name(pathlib.Path(repo)), branch)
+    repo_name = script_utils.repo_name(pathlib.Path(repo))
+    path = state_path(repo_name, branch)
     if branch is not None:
         return path
     checkout_id = hashlib.sha256(str(pathlib.Path(repo).resolve()).encode()).hexdigest()
@@ -449,7 +450,8 @@ def log_rows(repo, branch, base, inputs, rows, result, *, report_id=None, deferr
     try:
         state, resuming = begin_record(path, identity)
         # Every checkpoint of this recording keeps what was owed and what it adds, so a stop loses neither.
-        state[OWED] = list(dict.fromkeys([*state.get(OWED, []), *owed]))
+        owed_before = state.get(OWED, [])
+        state[OWED] = list(dict.fromkeys([*owed_before, *owed]))
         write_verdict(repo, path, state, [repo_name, branch], verdict, resuming=resuming)
         gaps = [row for row in rows if is_gap(row)]
         state[OWED] = list(owed)

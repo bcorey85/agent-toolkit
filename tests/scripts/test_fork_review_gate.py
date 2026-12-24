@@ -17,6 +17,7 @@ from unittest import mock
 
 import fork_transcript as ft
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 import code_run_names
@@ -24,12 +25,6 @@ import fork_review
 
 GATE = toolkit_paths.GATES_DIR / "turn_end_gate.py"
 AGENT_ID = "af3a946da2498ee41"
-GIT_IDENTITY = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-}
 
 
 class ForkReviewGateTests(unittest.TestCase):
@@ -440,7 +435,7 @@ class ForkReviewGateTests(unittest.TestCase):
             ["git", "-C", str(self.repo), *arguments],
             check=True,
             capture_output=True,
-            env={**os.environ, **GIT_IDENTITY},
+            env={**os.environ, **GIT_ENV},
         )
 
     def make_repo(self, phase_done, phases=1):

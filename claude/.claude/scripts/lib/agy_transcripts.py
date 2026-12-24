@@ -16,6 +16,9 @@ AGY_RECORD_TYPES = ("USER_INPUT", "PLANNER_RESPONSE", "GENERIC", "SYSTEM_MESSAGE
 AGY_SUBAGENT_MARKER = "Created the following subagent:"
 AGY_TRANSCRIPT_REL = pathlib.Path(".system_generated") / "logs" / "transcript.jsonl"
 AGY_DEFAULT_AGENT_TYPE = "agy-subagent"
+WRITE_TOOL_NAMES = frozenset(
+    {"write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content"}
+)
 CONVERSATION_ID_RE = re.compile(r'"conversationId"\s*:\s*"([A-Za-z0-9_-]+)"')
 EXIT_CODE_RE = re.compile(r"Command exited with code (\d+)\.")
 

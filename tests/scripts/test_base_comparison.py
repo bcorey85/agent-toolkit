@@ -129,7 +129,7 @@ def jest_report(received):
     return json.dumps({"numRuntimeErrorTestSuites": 0, "testResults": [suite]})
 
 
-class CloseRunCase(LivePlanCase):
+class BaseComparisonCase(LivePlanCase):
     def stand_in(self, name, source, folder="bin"):
         programs = self.home / folder
         programs.mkdir()
@@ -169,7 +169,7 @@ class CloseRunCase(LivePlanCase):
         self.assertIn(test_name, completed.stdout)
 
 
-class GuardedBaseRunTest(CloseRunCase):
+class GuardedBaseRunTest(BaseComparisonCase):
     def commit_submodule(self, content):
         folder = self.repo / "vendor"
         folder.mkdir(exist_ok=True)
@@ -329,7 +329,7 @@ class GuardedBaseRunTest(CloseRunCase):
         self.assertIn("a person has to decide", completed.stdout)
 
 
-class ShimGuardTest(CloseRunCase):
+class ShimGuardTest(BaseComparisonCase):
     def test_a_phase_failure_is_refused_when_an_interpreter_behind_a_shim_imports_the_checkout(self):
         self.stand_in("pytest", STAND_IN_PYTEST, folder="shims")
         site_packages = self.home / "versions/3.12.0/lib/python3.12/site-packages"
@@ -346,7 +346,7 @@ class ShimGuardTest(CloseRunCase):
         self.assertNotIn("tree", self.last_evidence())
 
 
-class WholeCheckCreditTest(CloseRunCase):
+class WholeCheckCreditTest(BaseComparisonCase):
     def test_review_credit_requires_the_same_failure_not_just_the_same_test_on_base(self):
         # An ignored interpreter and the repo given as `.`: the base worktree has to link to the interpreter.
         command = ".venv/bin/python -m unittest discover"
@@ -423,7 +423,7 @@ class WholeCheckCreditTest(CloseRunCase):
         self.assertEqual(refused.returncode, 1, refused.stdout + refused.stderr)
 
 
-class PytestPhaseCheckTest(CloseRunCase):
+class PytestPhaseCheckTest(BaseComparisonCase):
     def test_a_phase_passes_on_a_failure_that_is_on_the_base_and_names_it(self):
         self.stand_in("pytest", STAND_IN_PYTEST)
         (self.repo / "report.xml").write_text(SUM_REPORT.format(line=6, received=3))
@@ -437,7 +437,7 @@ class PytestPhaseCheckTest(CloseRunCase):
         self.assertIn("tree", self.last_evidence())
 
 
-class PytestReportWholeCheckTest(CloseRunCase):
+class PytestReportWholeCheckTest(BaseComparisonCase):
     """A stand-in `pytest` on PATH writes the report each side committed."""
 
     def setUp(self):
@@ -451,7 +451,7 @@ class PytestReportWholeCheckTest(CloseRunCase):
         (self.repo / "test_app.py").write_text("# added on the branch\n" + SUM_TEST)
         (self.repo / "report.xml").write_text(SUM_REPORT.format(line=7, received=received))
 
-    def test_the_same_failure_on_a_moved_line_passes_and_is_named(self):
+    def test_the_same_failure_on_a_moved_line_is_excused_and_named(self):
         self.move_the_test_down(received=3)
 
         completed = self.whole_check()
@@ -515,7 +515,7 @@ class PytestReportWholeCheckTest(CloseRunCase):
 
         self.assert_refused_on_base(completed, "pytest stopped before running every test")
 
-    def test_an_old_failure_passes_when_the_command_also_names_a_new_test_file(self):
+    def test_an_old_failure_is_excused_when_the_command_also_names_a_new_test_file(self):
         command = "pytest test_app.py test_added.py"
         self.commit_check(command)
         (self.repo / "test_added.py").write_text("def test_added():\n    pass\n")
@@ -525,7 +525,7 @@ class PytestReportWholeCheckTest(CloseRunCase):
         self.assert_excused_on_base(completed, "test_app::test_sums_the_items")
 
 
-class JsReportWholeCheckTest(CloseRunCase):
+class JsReportWholeCheckTest(BaseComparisonCase):
     """A stand-in `npm` on PATH writes the report each side committed."""
 
     def setUp(self):
@@ -543,7 +543,7 @@ class JsReportWholeCheckTest(CloseRunCase):
             ignore.write("node_modules/\n")
         self.commit_check("npm test")
 
-    def assert_passes_and_names_the_test(self):
+    def assert_is_excused_and_names_the_test(self):
         completed = self.whole_check()
 
         self.assert_excused_on_base(completed, "sums the items")
@@ -553,10 +553,10 @@ class JsReportWholeCheckTest(CloseRunCase):
 
         self.assert_refused_on_base(completed, "fails differently on the base: src/cart.test.js::cart")
 
-    def test_the_same_vitest_failure_passes_and_is_named(self):
+    def test_the_same_vitest_failure_is_excused_and_named(self):
         self.commit_js_repo("vitest run", VITEST_REPORT.format(received=2), VITEST_SUMMARY)
 
-        self.assert_passes_and_names_the_test()
+        self.assert_is_excused_and_names_the_test()
 
     def test_another_vitest_received_value_in_the_diff_stays_red(self):
         self.commit_js_repo("vitest run", VITEST_REPORT.format(received=2), VITEST_SUMMARY)
@@ -564,10 +564,10 @@ class JsReportWholeCheckTest(CloseRunCase):
 
         self.assert_stays_red_as_different()
 
-    def test_the_same_jest_failure_passes_and_is_named(self):
+    def test_the_same_jest_failure_is_excused_and_named(self):
         self.commit_js_repo("jest", jest_report(2), JEST_SUMMARY)
 
-        self.assert_passes_and_names_the_test()
+        self.assert_is_excused_and_names_the_test()
 
     def test_another_jest_received_value_stays_red(self):
         self.commit_js_repo("jest", jest_report(2), JEST_SUMMARY)

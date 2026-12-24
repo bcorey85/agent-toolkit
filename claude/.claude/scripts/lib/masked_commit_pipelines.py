@@ -12,14 +12,13 @@ import bash_ast_words
 import command_words
 from git_commit_calls import git_call_starts
 from git_subcommand_options import git_subcommand
-from launched_command import command_after_wrappers, nested_code_text, nested_pipefail_start
+from launched_command import SHELL_INTERPRETERS, command_after_wrappers, nested_code_text, nested_pipefail_start
 
 OUTPUT_CUTTERS = frozenset({"tail", "head"})
 NESTED_CODE_DEPTH = 3
 UNCLOSED_GIT_COMMIT = re.compile(r"\bgit\b[^\n;&|]*\bcommit\b(?!-)")
 ERROR_PIPE_CUTTER = re.compile(r"\|&?\s*(?:tail|head)\b")
 LOOP_KINDS = frozenset({"for_statement", "c_style_for_statement", "while_statement", "until_statement"})
-SHELL_NAMES = frozenset({"bash", "sh", "zsh", "dash", "ksh"})
 
 
 class _Reading(typing.NamedTuple):
@@ -186,7 +185,7 @@ def _check_nested_code(node, reading, depth):
         return (
             heredoc is not None
             and bool(words)
-            and os.path.basename(words[0]) in SHELL_NAMES
+            and os.path.basename(words[0]) in SHELL_INTERPRETERS
             and masked_commit_answer(heredoc, pipefail, depth - 1) is True
         )
     return any(_check_nested_code(child, reading, depth) for child in core.children)

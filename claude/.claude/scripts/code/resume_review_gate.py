@@ -302,6 +302,6 @@ def review_block_reason(stop_path):
     if phase_check_covers_tree(record["repo"], record["at"]):
         return None
 
-    write_resume(run_folder, {**record, "denied": True})
     paths = changed_source_paths(record["repo"], record["head"])
+    write_resume(run_folder, {**record, "denied": True})
     return BLOCK_TEXT.format(count=len(paths), shown=", ".join(paths[:SHOWN_PATHS]))

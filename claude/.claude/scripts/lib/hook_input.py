@@ -16,8 +16,6 @@ import script_utils
 from gate_refusal import GATE_TAG, decision_line, emit_decision, hook_name, tagged_block_reason  # noqa: F401  (re-exported)
 
 JQ_WHITESPACE = " \t\r\n"
-# The parsed payload of an empty stdin: jq prints nothing for it, so every field of it is empty.
-EMPTY_INPUT = object()
 STATE_MAX_AGE_DAYS = 2
 
 
@@ -134,17 +132,6 @@ def jq_str(value):
     return raw_text(value).rstrip("\n")
 
 
-def jq_field(root, *keys, default=None):
-    """jq -r '.a.b // default'. EMPTY_INPUT makes jq print nothing, so the field is empty even with a default.
-    Only a missing, null or false value takes the default; an empty string stays empty."""
-    if root is EMPTY_INPUT:
-        return ""
-    value = jq_get(root, *keys)
-    if default is not None and not truthy(value):
-        return default
-    return jq_str(value)
-
-
 def tool_input_of(payload):
     """The payload's tool_input object, or None when it has none."""
     tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
@@ -231,16 +218,6 @@ def bash_basename(path):
     return stripped.rsplit("/", 1)[-1]
 
 
-def bash_dirname(path):
-    stripped = path.rstrip("/")
-    if not stripped:
-        return "/" if path else "."
-    if "/" not in stripped:
-        return "."
-    head = stripped.rsplit("/", 1)[0].rstrip("/")
-    return head or "/"
-
-
 def current_directory():
     """`$PWD` as bash sees it: the inherited value when it still names the current directory."""
     inherited = os.environ.get("PWD", "")
@@ -265,51 +242,11 @@ def claude_temp_folder():
     return f"claude-{os.getuid()}"
 
 
-def fixed_claude_temp_root():
-    """The real path of the session temp root, /tmp/claude-<uid>, where Claude Code keeps its scratchpads."""
-    return os.path.realpath(os.path.join("/tmp", claude_temp_folder()))
-
-
 def claude_code_temp_root():
     """The folder that holds the per-project session folders: $CLAUDE_CODE_TMPDIR, else the system temp dir, then
     claude-<uid>."""
     base = os.environ.get("CLAUDE_CODE_TMPDIR") or tempfile.gettempdir()
     return os.path.join(base, claude_temp_folder())
-
-
-# The forms session_temp_roots covers, as text for a message.
-SESSION_TEMP_ROOT_FORMS = "/tmp/claude-<uid>/, $TMPDIR/claude-<uid>/ or $CLAUDE_CODE_TMPDIR/claude-<uid>/"
-
-
-def session_temp_roots():
-    """The real paths of the session temp roots, where Claude Code keeps its scratchpads: /tmp/claude-<uid>, the
-    claude-<uid> folder of the system temp dir or CLAUDE_CODE_TMPDIR, and $TMPDIR/claude-<uid> when TMPDIR is set."""
-    roots = [fixed_claude_temp_root(), os.path.realpath(claude_code_temp_root())]
-    if os.environ.get("TMPDIR"):
-        roots.append(os.path.realpath(os.path.join(os.environ["TMPDIR"], claude_temp_folder())))
-    return list(dict.fromkeys(roots))
-
-
-def is_under_session_temp_root(path):
-    """True when the path, once symlinks and `..` are resolved, lies inside one of the session temp roots."""
-    real = os.path.realpath(path)
-    return any(script_utils.path_is_under(real, root) for root in session_temp_roots())
-
-
-# A session scratchpad sits at <root>/<project slug>/<session>/: the root, a slug folder, then the session folder.
-SCRATCHPAD_DEPTH_BELOW_ROOT = 2
-
-
-def is_in_session_scratchpad(path, session):
-    """True when the path, once symlinks and `..` are resolved, lies below `<session temp root>/<slug>/<session>/`."""
-    real = os.path.realpath(path)
-    for root in session_temp_roots():
-        if not script_utils.path_is_under(real, root):
-            continue
-        below_root = os.path.relpath(real, root).split(os.sep)
-        if len(below_root) > SCRATCHPAD_DEPTH_BELOW_ROOT and below_root[1] == session:
-            return True
-    return False
 
 
 def existing_session_scratchpad(transcript_path, session_id):
@@ -327,17 +264,6 @@ def existing_session_scratchpad(transcript_path, session_id):
 def is_under_temp_dir(path):
     real = os.path.realpath(path)
     return any(script_utils.path_is_under(real, root) for root in temp_roots())
-
-
-def expand_env_names(text, names):
-    """The text with `$NAME` and `${NAME}` replaced by the environment value, for each NAME in names that is set.
-    Other variables stay as written."""
-    for name in names:
-        value = os.environ.get(name)
-        if value is None:
-            continue
-        text = re.sub(r"\$\{" + name + r"\}|\$" + name + r"(?!\w)", lambda _found, value=value: value, text)
-    return text
 
 
 def _crc_table():

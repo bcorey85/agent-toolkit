@@ -10,7 +10,7 @@ kind: "fix"
 components: ["skill/close-branch", "shared/review-loop"]
 evidence: ["reproduction"]
 watches: []
-test: "tests/scripts/test_base_comparison.py::PytestReportCloseTest.test_the_same_failure_on_a_moved_line_passes_and_is_named"
+test: "tests/scripts/test_base_comparison.py::PytestReportWholeCheckTest.test_the_same_failure_on_a_moved_line_is_excused_and_named"
 asked: "2026-12-22T19:09:34-06:00: the user said to work through every open non-bench queue item"
 unmeasured: "How often a pytest failure on the base stopped a close is not counted."
 ---

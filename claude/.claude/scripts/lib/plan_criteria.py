@@ -13,8 +13,6 @@ from plan_sections import (
     PlanFormatError,
 )
 
-AC_LINE = re.compile(r"^\s*[-*]\s+\**(AC\d+[a-z]?)\**\s*[:.—–-]*\s*(.*)$")
-
 CONTENT_WORD = re.compile(r"[a-z]{4,}")
 
 AC_STOP_WORDS = frozenset(
@@ -55,17 +53,14 @@ PLAN_ONLY_PLAN_NAME = "plan.md"
 
 
 def criteria_by_id(criteria_text, name=CRITERIA_FILE_NAME):
-    """{"AC<n>": criterion text} for each `- **AC<n>** — text` line of the criteria file. A duplicate id raises
+    """{"AC<n>": criterion text} for each id of the criteria file, as criterion_lines reads it. A duplicate id raises
     PlanFormatError (`name:line:`)."""
     criteria = {}
-    for number, line in enumerate(criteria_text.splitlines(), start=1):
-        match = AC_LINE.match(line)
-        if not match:
-            continue
-        ac_id = match.group(1)
-        if ac_id in criteria:
-            raise PlanFormatError(f"{name}:{number}: {ac_id} is defined twice; give each AC its own id")
-        criteria[ac_id] = match.group(2)
+    for row in criterion_lines(criteria_text, name):
+        for ac_id in row.ac_ids:
+            if ac_id in criteria:
+                raise PlanFormatError(f"{name}:{row.number}: {ac_id} is defined twice; give each AC its own id")
+            criteria[ac_id] = row.text
     return criteria
 
 
@@ -185,14 +180,21 @@ ID_START = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s+)?\*\*AC\d+[
 ID_SPAN = re.compile(r"\*\*AC\d+[a-z]?(?:\s*\([^)]*\))?(?:,\s*AC\d+[a-z]?(?:\s*\([^)]*\))?)*\*\*")
 
 
-def parse_criteria_file(text, name=CRITERIA_FILE_NAME):
-    """(entries, manual_entries) from acceptance-criteria.md, one {id, text} per id.
+@dataclasses.dataclass(frozen=True)
+class CriterionLine:
+    number: int
+    line: str
+    ac_ids: list
+    text: str
+    is_manual: bool
+
+
+def criterion_lines(text, name=CRITERIA_FILE_NAME):
+    """Each criterion line of acceptance-criteria.md, in file order.
 
     Lines are `- **ACn** — text`; the id span may carry a parenthetical or several ids. Any line that starts
     with a `**ACn` bold span (after indent and an optional list marker), or holds a closed bold id span anywhere,
     but does not match raises PlanFormatError; an unclosed `**ACn's ...` later in a line is prose and is skipped."""
-    entries = []
-    manual_entries = []
     in_manual = False
     for number, line in enumerate(text.splitlines(), 1):
         if heading_level(line):
@@ -206,7 +208,6 @@ def parse_criteria_file(text, name=CRITERIA_FILE_NAME):
                 f"{name}:{number}: line names an acceptance id but does not match "
                 f"`- **ACn** — text`: {line.strip()[:80]}"
             )
-        target = manual_entries if in_manual else entries
         ac_ids = ac_ids_in(match.group(1))
         unread = unread_ac_tokens(match.group(1))
         if unread:
@@ -218,8 +219,17 @@ def parse_criteria_file(text, name=CRITERIA_FILE_NAME):
             raise PlanFormatError(
                 f"{name}:{number}: id span names no readable AC id (expected `**ACn**`): {line.strip()[:80]}"
             )
-        for ac_id in ac_ids:
-            target.append({"id": ac_id, "text": match.group(2).strip()})
+        yield CriterionLine(number, line, ac_ids, match.group(2).strip(), in_manual)
+
+
+def parse_criteria_file(text, name=CRITERIA_FILE_NAME):
+    """(entries, manual_entries) from acceptance-criteria.md, one {id, text} per id, as criterion_lines reads it."""
+    entries = []
+    manual_entries = []
+    for row in criterion_lines(text, name):
+        target = manual_entries if row.is_manual else entries
+        for ac_id in row.ac_ids:
+            target.append({"id": ac_id, "text": row.text})
     return entries, manual_entries
 
 
@@ -669,8 +679,10 @@ def ac_drift_failures(
 def drift_from_entries(ticket_entries, criteria_text, spec_text, criteria_name, owner, rewords_ruled):
     if not ticket_entries:
         return []
-    ac_texts = list(criteria_by_id(criteria_text, criteria_name).values())
-    criteria_texts = {normalized_words(text) for text in ac_texts}
+    criteria = criteria_by_id(criteria_text, criteria_name)
+    criteria_texts = {normalized_words(text) for text in criteria.values()}
+    # Whole lines: `(Ticket #n)` may stand in the id's parenthetical, which the criterion text leaves out.
+    ac_lines = [row.line for row in criterion_lines(criteria_text, criteria_name)]
     spec_lines = spec_text.splitlines()
     deviation_lines = [
         spec_lines[index] for index in script_utils.heading_section_indexes(spec_lines, DEVIATIONS_HEADING)
@@ -682,7 +694,7 @@ def drift_from_entries(ticket_entries, criteria_text, spec_text, criteria_name, 
     for entry in ticket_entries:
         if normalized_words(entry["text"]) in criteria_texts or sign_off_names(sign_off_lines, entry, mark):
             continue
-        if rewords_ruled and names_ticket_ac(ac_texts, entry):
+        if rewords_ruled and names_ticket_ac(ac_lines, entry):
             continue
         if session_owned:
             failures.append(

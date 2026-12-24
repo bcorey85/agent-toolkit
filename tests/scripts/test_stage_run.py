@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 import row_files
+from isolated_state import GIT_ENV
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 REAL_CLAUDE = REPO_ROOT / "claude" / ".claude"
@@ -13,15 +14,6 @@ SCRIPT = pathlib.Path(os.environ.get("STAGE_SCRIPT") or REAL_CLAUDE / "skills" /
 LOG_SCRIPT = pathlib.Path(
     os.environ.get("STAGE_LOG_SCRIPT") or REAL_CLAUDE / "skills" / "review" / "log-review-metrics"
 )
-
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 
 
 class StageRunTest(unittest.TestCase):

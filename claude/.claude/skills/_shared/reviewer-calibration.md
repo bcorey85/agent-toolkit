@@ -1,6 +1,6 @@
 # Reviewer Calibration
 
-`complexity-reviewer` adopts all four sections below, and the opencode `code-reviewer` port adopts Verify the Premise Before Flagging. The reviewers built by `build_reviewers.py` never read this file: their own shorter rules are in `reviewer/core.md`. **Load-bearing headings**: the four `##` headings below are referenced BY NAME from both adopting agents. Renaming one requires updating both.
+`complexity-reviewer` adopts all four sections below, and the opencode `code-reviewer` port adopts Verify the Premise Before Flagging. The reviewers built by `build_prompts.py` never read this file: their own shorter rules are in `reviewer/core.md`. **Load-bearing headings**: the four `##` headings below are referenced BY NAME from both adopting agents. Renaming one requires updating both.
 
 ## Calibration Anchor
 

@@ -87,8 +87,7 @@ fi
 print_info "Expected hook registrations"
 reg_blob=$(cat "$SETTINGS" "$CLAUDE_DIR/settings.local.json" 2>/dev/null)
 for pair in \
-  "gates/emit_orchestration.py:orchestration context injection" \
-  "gates/quality_check_cap.py:quality-check repeat-run cap"; do
+  "gates/emit_orchestration.py:orchestration context injection"; do
   script="${pair%%:*}"; label="${pair#*:}"
   [[ -f "$CLAUDE_DIR/scripts/$script" ]] || continue
   if grep -q "$script" <<<"$reg_blob"; then
@@ -265,12 +264,17 @@ fi
 # --- 7. shellcheck (optional) -----------------------------------------------
 print_info "shellcheck"
 if command -v shellcheck &>/dev/null; then
-  sc_out=$(shellcheck -S warning "$CLAUDE_DIR"/scripts/*/*.sh "$CLAUDE_DIR"/hooks/*.sh 2>/dev/null)
+  sc_globs=('scripts/*.sh' 'scripts/*/*.sh' 'hooks/*.sh')
+  sc_files=()
+  for sc_glob in "${sc_globs[@]}"; do
+    sc_files+=("$CLAUDE_DIR"/$sc_glob)
+  done
+  sc_out=$(shellcheck -S warning "${sc_files[@]}" 2>/dev/null)
   if [[ -z "$sc_out" ]]; then
     print_success "shellcheck clean (warning level)"
   else
     count=$(grep -c '^In ' <<<"$sc_out")
-    print_warn "shellcheck reported issues in $count location(s) — run: shellcheck -S warning ~/.claude/scripts/*/*.sh ~/.claude/hooks/*.sh"
+    print_warn "shellcheck reported issues in $count location(s) — run: shellcheck -S warning$(printf ' ~/.claude/%s' "${sc_globs[@]}")"
   fi
 else
   print_info "shellcheck not installed — skipping"

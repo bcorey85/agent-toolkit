@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 
 import toolkit_paths
+from full_check_test_support import FullCheckCliCase
 
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 sys.path.insert(0, str(toolkit_paths.REVIEW_DIR))
@@ -176,18 +177,6 @@ NOT_CHECKS = (
     "npm search jest\nyarn upgrade test-x\nnpm up jest\nnpm un jest\nnpm why jest\nnpm outdated jest\n"
     'yarn global add jest\nyarn workspace api add jest\npytest "a'
 )
-CARGO_NAMED = (
-    "cargo test --lib\ncargo test --doc\ncargo test --test integration\ncargo test --bin=app\n"
-    "cargo test --example demo\ncargo test --bench parse\ncargo test empty_input\n"
-    "cargo test --release --features a empty_input\ncargo +nightly test empty_input\ncargo test -p core empty_input"
-)
-CARGO_FULL = (
-    "cargo test\ncargo test -p core\ncargo test --package=core\ncargo test --workspace\n"
-    "cargo test --all-targets empty_input\ncargo test --workspace --lib\ncargo test --tests\ncargo test --exclude x\n"
-    "cargo test -- empty_input\ncargo test -- --ignored\ncargo test --features a --color always\n"
-    "cargo test --retries 2\ncargo test --test-threads 4\ncargo nextest run empty_input\npytest tests/a.py"
-)
-
 VITEST_ENV_GUARD = (
     "Error: Refusing to run the test suite — the environment does not look disposable:\n"
     "  - DATABASE_URL is not set\n\n Test Files  1 failed (1)\n      Tests  no tests\n"
@@ -390,7 +379,6 @@ class CheckOutputTest(unittest.TestCase):
             check_output.is_django_settings_fault("pytest", "ImproperlyConfigured: x\n\x1b[1m2\x1b[22m failed\n", [])
         )
         line = "\x1b[31mfatal: ambiguous argument 'x': unknown revision or path not in the working tree\x1b[0m"
-        self.assertTrue(check_output.stopped_on_missing_path(line + "\n"))
         self.assertEqual(
             ("fatal: ambiguous argument 'x': unknown revision or path not in the working tree", "x"),
             check_output.missing_path([line]),
@@ -567,7 +555,7 @@ class CommandClassificationTest(unittest.TestCase):
             with self.subTest(prints=command):
                 self.assertEqual(command in prints, check_scope.prints_own_runner_summary(command))
 
-    def test_filtered_runs_cargo_clippy_checks_and_targets(self):
+    def test_filtered_runs_cargo_clippy_and_checks(self):
         no_pass = "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out"
         filtered = (
             "cargo test fault_codes",
@@ -624,16 +612,10 @@ class CommandClassificationTest(unittest.TestCase):
         for command in NOT_CHECKS.splitlines():
             with self.subTest(not_check=command):
                 self.assertFalse(check_scope.is_check(command))
-        for command in CARGO_NAMED.splitlines():
-            with self.subTest(named=command):
-                self.assertTrue(check_scope.names_cargo_test_target(command))
-        for command in CARGO_FULL.splitlines():
-            with self.subTest(full=command):
-                self.assertFalse(check_scope.names_cargo_test_target(command))
 
 
 class CheckOutputMissingToolTest(unittest.TestCase):
-    def test_missing_tool_and_failed_without_result(self):
+    def test_missing_tool(self):
         found = (
             ("bash", "bash: pipenv: command not found", "pipenv"),
             ("sh", "/bin/sh: line 1: uv: command not found", "uv"),
@@ -659,21 +641,6 @@ class CheckOutputMissingToolTest(unittest.TestCase):
         for output in none_cases:
             with self.subTest(output=output):
                 self.assertIsNone(check_output.missing_tool(127, output))
-        for msg, code, output, wanted in (
-            ("summary present", 1, "bash: ruff: command not found\n1 failed, 2 passed in 0.1s", False),
-            ("missing tool", 127, "bash: ruff: command not found", True),
-            ("setup fault", 5, "collected 0 items", True),
-            ("plain failure", 1, "AssertionError: x != y", False),
-        ):
-            with self.subTest(msg):
-                self.assertEqual(wanted, check_output.failed_without_a_result(code, output, pathlib.Path(".")), msg)
-        repo = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
-        (repo / "localpkg").mkdir()
-        for module, wanted in (("localpkg.core", False), ("absentpkg.core", True)):
-            self.assertEqual(
-                wanted,
-                check_output.failed_without_a_result(2, f"ModuleNotFoundError: No module named '{module}'", repo),
-            )
         self.assertIsNone(check_output.missing_tool(1, "bash: pipenv: command not found"))
         self.assertEqual(
             "pipenv not found on PATH", check_output.missing_tool_text(127, "bash: pipenv: command not found")
@@ -685,39 +652,30 @@ class CheckOutputMissingToolTest(unittest.TestCase):
         )
 
 
-class ShellParseErrorAndDbCollisionTest(unittest.TestCase):
-    def test_shell_parse_error_lines(self):
-        matches = (
-            ('(eval):1: unmatched "', '(eval):1: unmatched "'),
-            ('Exit code 1\n(eval):1: unmatched "', '(eval):1: unmatched "'),
-            ("(eval):1: unmatched '", "(eval):1: unmatched '"),
-            ("zsh:1: parse error near `)'", "zsh:1: parse error near `)'"),
-            ("(eval):1: parse error: condition expected: -f", "(eval):1: parse error: condition expected: -f"),
-            (
-                "bash: line 1: unexpected EOF while looking for matching `\"'",
-                "bash: line 1: unexpected EOF while looking for matching `\"'",
-            ),
-            (
-                "Exit code 2\nbash: -c: line 1: syntax error near unexpected token `)'",
-                "bash: -c: line 1: syntax error near unexpected token `)'",
-            ),
+class LintOnlyCheckTest(FullCheckCliCase):
+    def test_a_lint_only_check_passes_with_no_ci_and_other_steps_stay_unverified(self):
+        fake_ruff = self.repo / "bin" / "ruff"
+        fake_ruff.parent.mkdir()
+        fake_ruff.write_text("#!/bin/sh\necho 'All checks passed!'\n")
+        fake_ruff.chmod(0o755)
+        (self.repo / "check.sh").write_text("echo checked\n")
+        (self.repo / "lint.sh").write_text("echo linted\n")
+        env = {**self.env_with_home(), "PATH": f"{fake_ruff.parent}{os.pathsep}{os.environ['PATH']}"}
+        lint_only = "full check: passed (lint only; no test result)"
+        unverified = "full check: unverified (exit 0, no test result shown)"
+        cases = (
+            ("ruff check . && ruff format --check .", lint_only),
+            ("ruff check . || true", unverified),
+            ("ruff check . && bash check.sh", unverified),
+            ("ruff check --exit-zero .", unverified),
+            ("bash lint.sh", unverified),
         )
-        for output, wanted in matches:
-            with self.subTest(output=output):
-                self.assertEqual(wanted, check_output.shell_parse_error_line(output))
-        non_matches = (
-            "Exit code 1\nzsh:1: no matches found: tests/*.nope",
-            "(eval):1: bad substitution",
-            "Exit code 1\nSyntaxError: invalid syntax",
-            'FAILED t.py::test_a\n(eval):1: unmatched "',
-            "bash: line 2: unexpected EOF while looking for matching `\"'",
-            'zsh:3: unmatched "',
-            "",
-        )
-        for output in non_matches:
-            with self.subTest(output=output):
-                self.assertIsNone(check_output.shell_parse_error_line(output))
+        for command, line in cases:
+            with self.subTest(command=command):
+                self.assertEqual(self.first(command, env=env), line)
 
+
+class DbCollisionTest(unittest.TestCase):
     def test_db_collision_detection_and_lazy_import(self):
         collisions = (
             'Got an error recreating the test database: database "test_app" already exists',

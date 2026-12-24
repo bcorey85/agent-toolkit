@@ -90,10 +90,12 @@ class PlanCheckAcTest(unittest.TestCase):
 
     def test_matching_reference_passes_the_check(self):
         done = self.plan_check("spec_match.md")
+        self.assertEqual((done.returncode, done.stderr), (0, ""), done.stdout)
         self.assertNotIn("AC", done.stdout)
 
     def test_a_file_not_named_spec_is_not_read_against_the_criteria(self):
         done = self.plan_check("spec_mismatch.md", "check.md")
+        self.assertEqual((done.returncode, done.stderr), (0, ""), done.stdout)
         self.assertNotIn("shares no wording", done.stdout)
 
 
