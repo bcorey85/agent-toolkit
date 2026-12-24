@@ -2,7 +2,7 @@
 type: "Change"
 change_type: "changed"
 title: "The smell reviewer covers function names, drilled props, copied state and forwarding wrappers"
-description: "The smell reviewer files verb and question names, props drilled through UI components, copied server state and forwarding wrappers as should-fix, and gives file:line for both words of a second-word finding."
+description: "The smell reviewer files verb and question names, props drilled through UI components, copied server state and forwarding wrappers as should-fix."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-23T22:57:41-06:00"}
 seq: 17
 origin: "user"
@@ -12,13 +12,13 @@ evidence: ["rule meter", "user rule"]
 watches: []
 asked: "2026-12-23: the user ruled that a break of any principle in their engineering philosophy has to be fixed, and then that should-fix means fixed before the merge unless a ruling leaves it in"
 unmeasured: "Three reviews a text, under the 8-run floor of a structured proof. No intake number reads these findings."
-queue: ["1042", "1043"]
+queue: ["1042"]
 ---
 
 ## Change
 
 - `claude/.claude/skills/_shared/reviewer/packs/smell.md`:
-  - smell:S5 also takes a function whose name is not a verb phrase and a yes/no function whose name does not read as a question. The framework's or the repo's own convention, shown by neighbours in the module, exempts a name. A second-word finding gives the `file:line` of the new word and of the existing one.
+  - smell:S5 also takes a function whose name is not a verb phrase and a yes/no function whose name does not read as a question. The framework's or the repo's own convention, shown by neighbours in the module, exempts a name. A second-word finding is asked for the `file:line` of the new word and of the existing one, where it was asked for "both sites" (#1043).
   - smell:S8 is new: a prop, event or callback forwarded through more than two UI components that do not use it. Depth alone is no finding; it says why another owner is better.
   - smell:S9 is new: server data copied into a store to share it, or a derived value kept in sync by a watcher or effect. A store that is the data's only home, component-local state that takes other writes and a real side effect are not findings.
   - smell:S10 is new: a wrapper that only forwards each method of a library. One added policy exempts it.
@@ -44,7 +44,10 @@ Rule meter, claude-opus-5-6, the InvenTree repo, one review per prompt level, th
 
 - The gain over master is the two names and the drilled prop. Master already filed the other three.
 - The only text change between 874da404 and c5242a79 is the restored sentence. With three reviews each, it is the likely cause of the crash going from 1 to 3 of 3, not a proven one.
+- #1043 failed its Done-when, `file:line` for both words in 3 of 3 SM07 reviews: 1 of 3 gave it for the existing word. The competing prompt did, the neutral one named the file only and the supportive one the names only. It was 1 of 3 before the change too, so the new wording had no effect. All three filed the second word and listed every site of the new one. The orchestrating session ruled on 2026-12-23 that the item is dropped and the wording stays, since taking it out would leave an untested text.
 - The meter printed one VIOLATED for SM07: it read a real permission finding on the lookalike's view as a structure finding.
+
+Deferred by the same session, 2026-12-23: the helper-placement rule is kept by hand in the pack (structure rule 6) and in `coder.md`. The copy predates this change and is queued as #1052.
 
 ## Watch
 
