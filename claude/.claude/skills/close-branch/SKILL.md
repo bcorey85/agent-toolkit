@@ -6,7 +6,7 @@ allowed-tools: [Bash, Read, Write, Glob, Grep, Agent, AskUserQuestion, Skill]
 
 # Close branch
 
-One pass over the finished branch: the structure reviewer reads the tree, one coder fixes its blocking findings, and the review loop reviews the whole branch, has plan-verifier check the criteria, then runs the full check once. Reviewers never edit.
+One pass over the finished branch: the structure reviewer reads the tree, one coder fixes its must-fix and should-fix findings, and the review loop reviews the whole branch, has plan-verifier check the criteria, then runs the full check once. Reviewers never edit.
 
 ## Step 1: scripts first
 
@@ -66,18 +66,18 @@ Send one `Agent` call. Omit `model`. It reports and does not edit. The test revi
 
 While it runs, read the diff yourself for a surprise it is not placed to see (a behavior change, a dropped case, a cross-file break) and note each as a finding.
 
-## Step 3: one fix coder (blocking items only)
+## Step 3: one fix coder
 
-Merge the smell report, the hygiene and concentration findings and your own findings into one list, deduplicated by file and line. Each item keeps its file, line, source and proposed change. Split it into **blocking** (for the coder) and **non-blocking** (deferred):
+Merge the smell report, the hygiene and concentration findings and your own findings into one list. Merge two items only when they are the same defect at the same place. Each item keeps its file, line, source and proposed change. Split it in two:
 
-- **Blocking (goes to the coder):** items that grade must-fix by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/` (a reviewer's `[blocker]`, or your own finding by the same ladder), plus confirmed duplicate implementations of the same behavior that can be consolidated without changing a public contract or resolving a design ask (cite both sites and reuse one implementation, even when the copies agree). Any test an item asks for must meet the core's impact bar with no existing test catching it; never a private helper or verbatim wording/markdown test.
-- **Non-blocking (deferred, not dispatched to the coder):** every remaining should-fix and nit item, out-of-bar test requests, feature creep, `OVERSIZED`/`TEST-FANOUT` cleanups, and `REQUIRES-MUTATION` culls. Log them as deferred in Step 5 and list them under `Deferred findings` in Step 6; never file a follow-up ticket unasked.
+- **For the coder:** every must-fix and should-fix item, graded by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`, your own findings included. Any test an item asks for must meet the core's impact bar with no existing test catching it; never a private helper or verbatim wording/markdown test.
+- **Deferred:** only nits and out-of-bar test requests. An `OVERSIZED:` or `TEST-FANOUT:` line that no rule grades higher is a nit. Log them as deferred in Step 5 and list them under `Deferred findings` in Step 6; never file a follow-up ticket unasked.
 
-Before dispatch and on each reply, apply **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` to the findings, `OPEN QUESTIONS` and plan impacts. Reserve ticket AC changes and required approvals for the user. Take other authorized blocking proposals; defer non-blocking asks.
+Before dispatch and on each reply, apply **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` to the findings, `OPEN QUESTIONS` and plan impacts. Reserve ticket AC changes and required approvals for the user. Take each other authorized proposal. Rule each remaining must-fix or should-fix `ask` or show it to the user; never defer it.
 
 Give each coder the Step 5 tradeoff instruction and, with a plan, its terms per `~/.claude/skills/_shared/review-loop.md`. On error stop before dispatch.
 
-Dispatch `coder` once for authorized blocking fixes, skipping an empty list. Split into two sequential dispatches only above **12 items** or **8 files**. Each coder tests its changed files. Exclude work dependent on a pending decision from both dispatches.
+Dispatch `coder` once for the authorized fixes, skipping an empty list. Split into two sequential dispatches only above **12 items** or **8 files**. Each coder tests its changed files. Exclude work dependent on a pending decision from both dispatches.
 
 If decisions remain, stop before Step 4 with each open finding, completed work and failing checks. On resume recheck the current diff; dispatch only authorized outstanding work. Leave unanswered findings open. Pass outstanding check failures, including those from before a ruling, to Step 4 as caller notes.
 
@@ -141,7 +141,7 @@ Write the recap below to `<run folder>/close-recap.md` with the Write tool, then
 <Report material changes to test expectations and why, separately from review or verification gaps. Omit if none.>
 
 ### Change map                    (from git diff --stat)
-### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; the loop's rounds, check, close run with each answered command and each excused failure by test name, from `close_commands.py problem`, and criteria result; credit recorded/not recorded; deferred close-pass rows)
+### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; each should-fix ruled to stay in, with its reason; the loop's rounds, check, close run with each answered command and each excused failure by test name, from `close_commands.py problem`, and criteria result; credit recorded/not recorded; deferred close-pass rows)
 ### Helper search                 (the loop’s combined HELPER TRIAL: line, if any; not findings)
 ### Criteria changes              (each sign-off line rg printed: the AC, what changed, who signed, when)
 ### Not checked here              (each `unchecked` item and who checks it: CI or a person; or "none")
@@ -150,7 +150,7 @@ Write the recap below to `<run folder>/close-recap.md` with the Write tool, then
 ### Deferred findings             (deferred_findings.py's line as printed, or each row triaged fixed / stale / carried)
 ### Companion branches            (<repo>@<branch> — <PR url, or "no PR", or "not pushed">; or "none")
 ### Smoke-test checklist          (concrete verification steps from the loop's criteria checklist and every human-only item — no empty section or <model> placeholders)
-### Open items                    (asks and blockers only; when should-fix items were deferred, add one line offering "fix now" or "file follow-up" — never file unasked)
+### Open items                    (asks and blockers only)
 ### Still unstaged                (from stage.mjs, blast-radius order)
 
 Next: <the local completion action from Step 7>
