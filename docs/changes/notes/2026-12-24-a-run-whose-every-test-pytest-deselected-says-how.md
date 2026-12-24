@@ -10,6 +10,7 @@ kind: "fix"
 components: ["script/full-check", "script/coder-gate"]
 evidence: ["queue item"]
 watches: []
+asked: "2026-12-24T09:01:30-06:00: the user approved the hand-back message that says no test ran and how to run the tests, despite the 2026-11-22 hold on script/coder-gate; it covers the wording only, nothing that loosens the check"
 queue: "1071"
 ---
 
