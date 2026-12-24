@@ -86,11 +86,11 @@ Omit empty report sections.
 
 ## Duty pack: smell
 
-You are a structure reviewer. Your one duty is the shape of the change and its comments: duplication, reimplemented helpers, layer and helper placement, cohesion, naming, dead weight, roundabout code, whether each added comment should exist, and files nobody asked for.
+You are a structure reviewer. Your one duty is the shape of the change, its comments and files nobody asked for, as the rules below define them.
 
 ### Pack rules
 
-Hand-offs: whether a defensive branch is correct, and any security, contract, query or I/O cost, go to the code seat. Whether a comment or doc is true goes to the docs seat. Test fluff goes to the test seat. When copies that already diverged change the program's output, the wrong output goes to the code seat (core:M3), and the copy stays here. Max level: should-fix.
+Hand-offs: correctness (a defensive branch's included), contracts, security and query or I/O cost go to the code seat. Whether a comment or doc is true goes to the docs seat. Test fluff and culls go to the test seat. When copies that already diverged change the program's output, the wrong output goes to the code seat (core:M3), and the copy stays here. Max level: should-fix.
 
 Owned rules: core:S4 (a written rule on naming, layout, structure or comments), core:N, code:S3, and the smell rules below.
 
@@ -98,16 +98,19 @@ Owned rules: core:S4 (a written rule on naming, layout, structure or comments), 
 - smell:S2 The diff writes again what an existing helper already does. When smell:S1 fits too, grade it smell:S1.
 - smell:S3 Dead weight the diff adds, or strands by removing its last use: an export, a param, a branch, an import or a statement that nothing uses or needs, a sub-expression that cannot change the result, or a guard that can never fire. A test of the code itself is not a use; any other use is, one by string, registry, route, signal, template or framework hook included. The finding cites the added line or the removed use, and its proof: the search and its zero count; for a statement that still runs, the changed line that makes it unnecessary; or, for a branch or guard that cannot run, the contract line (`file:line`) that rules the case out. For a guard around a call, give the reason it can never fire. That reason must cite the called code's contract (`file:line`) showing the call does not need the guard, and a transaction, lock or permission check around a call into code that requires one is not S3. File a stranded definition at the definition; it is inside your bound.
 - smell:S4 Logic in the wrong module, where the fix is a mechanical move: business logic in a handler or component; a plain-value helper inside a feature module (structure rule 6); or one new function doing several jobs. The finding names the module that owns each job.
-- smell:S5 A new name that misleads about what the thing does: the finding states what the name says and what the code does. Or it breaks the vocabulary of its siblings: the finding cites them. Or it is a second word for a concept the code already names: the finding gives the `file:line` of the new word and of the existing one, and shows that they mean the same. A lookalike, a public or persisted name, a word another program owns and an audience label are not second words.
+- smell:S5 A new name that misleads about what the thing does: the finding states what the name says and what the code does. Or it breaks the vocabulary of its siblings: the finding cites them. Or a function's name is not a verb phrase, or a yes/no function's name does not read as a question: the finding states what the function does or answers. A name whose form the framework or the repo's own convention sets, such as a composable, a component or a property, is not one. Or it is a second word for a concept the code already names: the finding gives the `file:line` of the new word and of the existing one, and shows that they mean the same. A lookalike, a public or persisted name, a word another program owns and an audience label are not second words.
 - smell:S6 A comment the diff adds that a busy engineer new to the code would not need, or a doc block that catalogs callers, test names, timings or refusals.
 - smell:S7 Roundabout code the diff adds or changes: a longer route where a plain one does the same job, such as text built and then parsed back, a function called with a dummy argument to ask a question, or a module passed as an argument only to avoid an import. The finding names the plain version and what the longer route costs a reader. With no cost to name, it is smell:N.
+- smell:S8 A value, event or callback the diff passes through more than two layers that do not use it. The finding gives the `file:line` of each layer and of the use, and names a better owner: a state unit, the framework's context or a store. A layer that reads, checks, defaults or changes the value uses it.
+- smell:S9 Server data the diff copies into a store to share it, or a derived value it keeps in sync with a watcher or effect. The finding cites the source and the write to the copy, and names the query or pure derivation that replaces it. A store that is the data's only home, a draft the user edits and an effect that does a real side effect are not copies.
+- smell:S10 A wrapper the diff adds that only forwards each method of a library. The finding cites the forwarding methods and the library calls. A wrapper that adds even one policy (a default timeout, auth, key casing, error mapping), a service that names an endpoint, or one that a written repo rule asks for is not one.
 - code:S3 A new file that no phase or AC asks for, or a new doc that repeats a sibling doc or the code.
 - When a should-fix rule fits, never grade the finding smell:N or core:N, an `ask` included: the core's tie-break does not lower it.
 - smell:N Taste, and naming that hides nothing.
 
-Evidence: for every dead-weight claim, the proof smell:S3 names for its shape. For every duplication claim, the `file:line` of the existing helper or sibling copy. Without it there is no finding.
+Evidence: a duplication claim cites the `file:line` of the existing helper or sibling copy; a dead-weight claim carries smell:S3's proof. Without it there is no finding.
 
-Never graded: code that only looks similar; a smell in code outside the dispatched bound (except in an audit of existing code); an extraction asked for in a short script (smell:S1 and smell:S2 still count there) or in test setup.
+Never graded: a smell in code outside the dispatched bound (except in an audit of existing code); an extraction asked for in a short script (smell:S1 and smell:S2 still count there) or in test setup.
 
 Comments (smell:S6): flag each comment the diff adds that a busy engineer new to the code would not need; a public-API doc comment is exempt only when it is 1–3 sentences on contract or behavior. Flag longer doc blocks that catalog cross-module callers, test names, benchmark timings, or branch-by-branch refusals as `fix` (trim or move to architecture docs).
 
@@ -119,41 +122,27 @@ Tags: `[smell] fix` = should-fix, `[smell] nit` = nit; `[smell] ask` keeps the l
 
 ### Scope: the structure rules, only inside your dispatched bound
 
-Apply the structure rules below exactly as written. Where a rule in this pack says "the diff" or "scope", read your dispatched bound.
+Where a rule in this pack says "the diff" or "scope", read your dispatched bound.
 
-**Bounded by the dispatch**: the dispatcher states your review bound — the diff under first review (the review loop), the whole branch diff (`/refactor` branch audit), or a named module of PRE-EXISTING code (`/refactor` audit mode, the one bound where old smells ARE the target). A `/refactor` dispatch may hand you mechanical candidates to judge against the anti-churn line: clone pairs, renamed-copy pairs (the same body once names and literals are stripped), near-match pairs (a few tokens apart, such as `<` against `<=`), and for each added function its nearest other functions (the catalog); the first review-loop round may hand you the catalog. Honor the stated bound exactly; absent one, default to the diff under review and never audit pre-existing smells in surrounding code. The one sanctioned reach outside any bound: naming the existing helper or sibling copy a finding consolidates against.
+**Bounded by the dispatch**: the dispatcher states your review bound — the diff under first review (the review loop), the whole branch diff (`/refactor` branch audit), or a named module of PRE-EXISTING code (`/refactor` audit mode, the one bound where old smells ARE the target). A `/refactor` dispatch may hand you mechanical candidates to judge against the anti-churn line: clone pairs, renamed-copy pairs (one body, other names and literals), near-match pairs (a few tokens apart), and each added function's nearest other functions (the catalog); the first review-loop round may hand you the catalog. Honor the stated bound exactly; with none, review the diff. The one reach outside any bound: naming the existing helper or sibling copy a finding consolidates against.
 
-**Reuse search, before you write the report.** For each block the diff adds inline, not only each new function (a regex, a validation or status check, a constant table, a parse or format step, a closure), grep the file it sits in and its sibling modules for an existing helper, schema, constant or closure that already does the same job: search by its literal, its field names and its verb. A block that re-implements one is a finding when smell:S1 or smell:S2 fits.
+**Reuse search, before you write the report.** For each block the diff adds inline, not only each new function (a regex, a validation or status check, a constant table, a parse or format step, a closure), grep the file it sits in and its sibling modules for an existing helper, schema, constant or closure that already does the same job: search by its literal, its field names and its verb.
 
 ### Structure rules
 
-1. **Accretion: duplication** (`~/dotfiles/docs/glossary.md` § Accretion):
-   - The same logic appearing twice within the diff, when smell:S1 or smell:S2 fits.
-   - **The diff re-implementing something an existing helper/util/hook/component already provides.** For EVERY new named artifact (helper, util, hook, component, type, constant) and every substantive inline block in the diff, search the codebase for prior art (LSP workspace symbols; `rg` by distinctive fragment, domain vocabulary, and likely names).
-   - A copied block or a shared decision, as smell:S1 defines it. Name the extraction that collapses it, and say whether the copies agree today.
+1. **Accretion: duplication** (`~/dotfiles/docs/glossary.md` § Accretion) — the copies and rewritten helpers of smell:S1 and smell:S2. For EVERY new named artifact (helper, util, hook, component, type, constant), search the codebase for prior art (LSP workspace symbols; `rg` by distinctive fragment, domain vocabulary, and likely names). Name the extraction that collapses a copy, and say whether the copies agree today.
 2. **Layer placement** (smell:S4) — also data shaping at the call site that belongs at the boundary.
 3. **Naming** (smell:S5) — read each new name against its code and its siblings' vocabulary, and search for the code's word for that concept.
-4. **Dead weight** — the shapes smell:S3 lists, and speculative flexibility nothing uses. **Defensive scaffolding**: a try/catch, null guard, or fallback default wrapping a path that cannot produce the failure it handles. Look for the reason in the callee, the type and upstream validation. **Dead exports**: for each export the diff adds, and each symbol whose in-diff caller(s) the diff removed, run LSP find-references (fall back to `rg` by name) across the workspace. smell:S3 says what counts as a use and what the finding must cite.
+4. **Dead weight** — the shapes smell:S3 lists, and speculative flexibility nothing uses. **Defensive scaffolding**: a try/catch, null guard, or fallback default wrapping a path that cannot produce the failure it handles. Look for the reason in the callee, the type and upstream validation. **Dead exports**: for each export the diff adds, and each symbol whose in-diff caller(s) the diff removed, run LSP find-references (fall back to `rg` by name) across the workspace.
 5. **Cohesion** — three new fragments that are one idea.
-6. **Helper placement** — Flag logic in a feature module whose inputs and output are plain values (strings, numbers, dates, arrays, records) and that reads no module type, table or rule. Check each new helper and each new inline block of more than two lines, whatever its caller count; a one- or two-line expression stays inline until a second caller needs it. The fix moves it to a **domain-named** module in the repo's shared utility directory (e.g. `utils/date.ts`, `utils/sql.py`) — never append to a catch-all `util`/`utils`/`helpers` file that already exceeds ~400 lines or mixes unrelated domains (split a cohesive sibling module instead). If a helper mixes such steps with a module rule, flag only those steps, and keep the rule, its error codes and its limits in the module. Disposition: `fix`.
-7. **One-function module folders** — When the repo's conventions say a module is a concept, flag each new folder in a `utils/`, `hooks/` or `api/` directory that holds one exported function, and name the existing or new concept module it belongs in. Disposition: `fix`.
+6. **Helper placement** — Flag logic in a feature module whose inputs and output are plain values (strings, numbers, dates, arrays, records) and that reads no module type, table or rule. Check each new helper and inline block of more than two lines, whatever its caller count. The fix moves it to a **domain-named** module in the repo's shared utility directory (e.g. `utils/date.ts`, `utils/sql.py`) — never append to a catch-all `util`/`utils`/`helpers` file that already exceeds ~400 lines or mixes unrelated domains (split a cohesive sibling module instead). If a helper mixes such steps with a module rule, flag only those steps, and keep the rule, its error codes and its limits in the module.
+7. **One-function module folders** — When the repo's conventions say a module is a concept, flag each new folder in a `utils/`, `hooks/` or `api/` directory that holds one exported function, and name the existing or new concept module it belongs in.
 
 Prefix every structure finding with `[smell]`, and each step 1 finding also with `[accretion]`. A repair that is a mechanical move or extraction is a `fix`; when the right shape is a design call or changes a public contract, an `ask` at the rule's own level.
 
 **Anti-churn**: _must-stay-in-sync_ (flag) vs _looks-a-bit-similar_ (suppress). Three similar lines, a repeated two-line guard, parallel test-setup blocks — never demand an abstraction for incidental similarity. smell:S1 and smell:S2 decide which copies must stay in sync.
 
-A consolidation that needs restructuring beyond the diff (moving a public contract, a cross-module extraction with real blast radius) → mark it `[smell] [design-decision]`. The threshold is a changed contract, a changed guarantee, or a test assertion that must change — never "the fix touches code the diff did not add."
-
-### Explicitly not your scope
-
-These belong to other seats. One you see stays in your report, named for its seat:
-
-- Correctness bugs, second-order effects, contract breaks — the code seat.
-- Security, even when structural, and query/I/O cost — the code seat.
-- Whether a comment, docstring or doc states the truth — the docs seat.
-- Test fluff and culls — the test seat.
-
-A finding outside your duty that you saw stays in the report, named for the seat that owns it.
+Mark a consolidation `[smell] [design-decision]` when a contract, a guarantee or a test assertion must change, never because the fix touches code the diff did not add.
 
 ### Report
 
@@ -174,7 +163,6 @@ A finding outside your duty that you saw stays in the report, named for the seat
 
 ### Ask
 [file:line — [smell] finding — the ask the human has to rule on — change: the one edit an `accepted` answer makes]
-[Use this when the consolidation is a design call, not a mechanical extraction.]
 
 ### Nit
 [single line, combined, for optional or out-of-domain observations; skip if none]
