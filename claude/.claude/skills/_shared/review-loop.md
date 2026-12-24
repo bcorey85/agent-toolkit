@@ -429,8 +429,9 @@ Then settle what waited:
 
 1. With criteria, have the same verifier return its complete report again. Give it the path of `close-check.log` and the
    base logs. It judges every item from its log, settles each `waiting` row and checks every other row on this code again.
-   Save and record it as in Step 7. Without criteria, judge the items yourself by
-   `~/.claude/agents/plan-verifier.md` § Automated Verification.
+   Save and record it as in Step 7. If `record` still lists a row as not verdicted, have the verifier return the
+   complete report again with the original `item` text and its actual verdict and evidence. Without criteria, judge the
+   items yourself by `~/.claude/agents/plan-verifier.md` § Automated Verification.
 2. With a plan, run `close_commands.py show '<repo>' --plan <plan> --base <base>`. Each line it still names is `failed_check`, except an
    item that waits for CI proof. Name each `EXCEPTION` it prints in the result, with its reason, never as a pass.
 3. When only CI proof is still missing, end `action: done` with each waiting row and item, and the job it needs, in

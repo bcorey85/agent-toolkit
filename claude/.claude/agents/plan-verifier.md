@@ -57,7 +57,8 @@ Verdict **every** item in scope:
 
 - **`waiting`** — the test that proves it exists, and a plan command, the close's full check or a named CI job has yet to
   run it on this code. `evidence` names which. It becomes `done` only when that run's log shows that this test ran and
-  passed. A green workflow or an exit 0 alone does not settle it.
+  passed. A green workflow or an exit 0 alone does not settle it. Keep the `item` of each `waiting` row verbatim in
+  every later report.
 
 **Skip plan items under `What We're NOT Doing`** — never a ticket AC.
 
