@@ -19,9 +19,11 @@ has_full_suite_step names a command with a full-suite step (tests/run.sh, `unitt
 capped or not: a main session's tool call must run it with run_in_background so the conversation stays open. A run
 of one or a few named test files is not one."""
 
+import functools
 import os
 import re
 import shutil
+import subprocess
 import sys
 import uuid
 
@@ -50,6 +52,8 @@ CAPPED_PREFIX = " ".join(CAPPED_PREFIX_WORDS)
 CAPPED_UNIT_PREFIX = "capped"
 # The shell a capped command runs in: the one subprocess's shell=True uses.
 CAPPED_SHELL = "/bin/sh"
+# systemd-run's switch for expanding `${name}` and `$$` in the words it is given, before the program sees them.
+EXPANSION_SWITCH = "--expand-environment"
 SHELLS = {"bash", "sh", "zsh"}
 # Assigning either name changes where the shell looks up systemd-run: zsh ties lowercase `path` to PATH.
 LOOKUP_PATH_NAMES = {"PATH", "path"}
@@ -115,13 +119,27 @@ def background_block_text():
     )
 
 
+@functools.cache
+def knows_expansion_switch(program):
+    """True when the systemd-run at `program` lists EXPANSION_SWITCH: before systemd 254 it is an unknown option."""
+    try:
+        help_run = subprocess.run([program, "--help"], capture_output=True, text=True)
+    except OSError as error:
+        print(f"memory_cap_scope: cannot start {program} --help: {error}", file=sys.stderr)
+        return False
+    return EXPANSION_SWITCH in help_run.stdout
+
+
 def capped_shell_argv(program, command):
     """The argv that runs a shell command text inside the capped scope, in the shared slice.
 
     `program` is systemd-run's absolute path, so a PATH in the env a caller passes to Popen cannot hide it. Each call
-    names a unit of its own."""
+    names a unit of its own. The command text reaches the shell as written."""
     unit_name = f"{CAPPED_UNIT_PREFIX}-{os.getpid()}-{uuid.uuid4().hex}"
-    return [program, *CAPPED_PREFIX_WORDS[1:], f"--unit={unit_name}", CAPPED_SHELL, "-c", command]
+    options = [*CAPPED_PREFIX_WORDS[1:], f"--unit={unit_name}"]
+    if "$" in command and knows_expansion_switch(program):
+        options.append(f"{EXPANSION_SWITCH}=no")
+    return [program, *options, CAPPED_SHELL, "-c", command]
 
 
 def shell_popen_args(command):

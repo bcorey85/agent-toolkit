@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from systemd_scope import systemd_scope_works
 from toolkit_paths import TOOLS_DIR
 
 sys.path.insert(0, str(TOOLS_DIR))
@@ -247,6 +248,33 @@ class CappedRunTest(unittest.TestCase):
 
     def test_a_machine_without_a_scope_runs_the_plain_shell_command(self):
         self.assertEqual("echo hi", self.started_command(False))
+
+    @unittest.skipUnless(systemd_scope_works(), "systemd-run --user --scope is not available on this machine")
+    def test_a_capped_command_gives_the_same_result_as_in_a_plain_shell(self):
+        # `read` is a shell builtin, so /proc/self names the shell that runs the command.
+        command = (
+            "test -d . && name=kept && read -r own_pid rest < /proc/self/stat; "
+            'echo "[${name}] $(test "$$" = "$own_pid" && echo own-pid)" > result.txt'
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            repo = pathlib.Path(temp)
+            result_file = repo / "result.txt"
+            subprocess.run(["/bin/sh", "-c", command], cwd=repo, check=True)
+            plain_result = result_file.read_text()
+            result_file.unlink()
+            plan = repo / "plan.md"
+            plan.write_text(
+                f"# Plan\n\n## Phase 1: Tool\n\n#### Automated Verification:\n\n- [ ] `{command}` exits 0\n"
+            )
+
+            finished = subprocess.run(
+                [sys.executable, str(SCRIPT), str(plan), "--repo", temp], capture_output=True, text=True
+            )
+
+            self.assertIn("CHECK 1.1 GREEN rc=0", finished.stdout)
+            capped_result = result_file.read_text()
+        self.assertEqual("[kept] own-pid\n", plain_result)
+        self.assertEqual(plain_result, capped_result)
 
 
 class DryRunMissingToolTest(unittest.TestCase):
