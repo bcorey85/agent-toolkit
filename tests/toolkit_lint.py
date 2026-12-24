@@ -24,7 +24,6 @@ FILE_LOCK_PATH = "claude/.claude/scripts/lib/file_lock.py"
 ISO_TIME_PATH = "claude/.claude/scripts/lib/iso_time.py"
 SCRIPT_CORE_PATH = "claude/.claude/scripts/lib/script_core.py"
 
-HOOK_EXTRA_PATHS = frozenset({"claude/.claude/scripts/review/deferred_push_check.py"})
 SCRIPT_SUBDIRS = ("lib", "code", "review", "gates", "telemetry", "tools")
 PATH_REF_RE = re.compile(r"`((?:lib|code|review|gates|telemetry|tools)/[A-Za-z0-9_.-]+)`")
 IMPORTS_NOTHING_RE = re.compile(
@@ -38,7 +37,7 @@ STDLIB_ONLY_RE = re.compile(
 
 
 def _is_hook_script(rel_path):
-    return rel_path.startswith("claude/.claude/scripts/gates/") or rel_path in HOOK_EXTRA_PATHS
+    return rel_path.startswith("claude/.claude/scripts/gates/")
 
 
 def _open_write_mode(call_node):

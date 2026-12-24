@@ -141,8 +141,7 @@ Read the residue queue and run the smoke checklist. After approval, `/close-bran
 
 ### After merge
 
-If a defect got past the gates, log it with `/escape`. `/audit review`
-aggregates the escapes.
+If a defect got past the gates, log it with `/escape`.
 
 ## How the toolkit evolves
 
