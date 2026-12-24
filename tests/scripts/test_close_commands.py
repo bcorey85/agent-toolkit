@@ -185,69 +185,6 @@ class CloseCommandsTest(unittest.TestCase):
         for allowed in (self.close("show"), self.credit()):
             self.assert_exit(allowed, 0)
 
-    def test_cleanup_waits_for_a_passing_criteria_report_on_the_code(self):
-        self.commit({"app.py": "x = 1\n"})
-        self.start_branch()
-        ticket = "# Ticket\n\n## Acceptance Criteria\n\n- It adds two numbers\n"
-        self.commit({PLAN: "# Task\n\nADR: no\n", "docs/plans/task/00-ticket.md": ticket})
-        report = self.tmp / "report.json"
-
-        def record(verdict):
-            row = {"item": "Ticket #1", "verdict": verdict, "file": "app.py", "line": 1, "evidence": "read app.py"}
-            report.write_text(json.dumps({"rows": [row]}))
-            sources = ("--base", "main", "--criteria", str(self.repo / "docs/plans/task"), "--report", str(report))
-            recorded = self.run_script(
-                toolkit_paths.LIB_DIR / "verifier_rows.py", "record", "--repo", str(self.repo), *sources
-            )
-            self.assert_exit(recorded, 0)
-
-        unread = self.cleanup()
-        self.assert_exit(unread, 1)
-        self.assertIn("00-ticket.md", unread.stdout)
-
-        record("missing")
-        refused = self.cleanup()
-        self.assert_exit(refused, 1)
-        self.assertIn("Ticket #1", refused.stdout)
-
-        record("done")
-        self.commit({"app.py": "x = 2\n"})
-        stale = self.cleanup()
-        self.assert_exit(stale, 1)
-        self.assertIn("older than the code", stale.stdout)
-
-        record("done")
-        self.assert_exit(self.cleanup(), 0)
-
-    def test_a_report_on_one_task_does_not_clean_up_another(self):
-        self.commit({"app.py": "x = 1\n"})
-        self.start_branch()
-        files = {}
-        for task in ("one", "two"):
-            files[f"docs/plans/{task}/spec.md"] = "# Task\n\nADR: no\n"
-            files[f"docs/plans/{task}/00-ticket.md"] = "# Ticket\n\n## Acceptance Criteria\n\n- It adds\n"
-        self.commit(files)
-        report = self.tmp / "report.json"
-        row = {"item": "Ticket #1", "verdict": "done", "file": "app.py", "line": 1, "evidence": "read app.py"}
-        report.write_text(json.dumps({"rows": [row]}))
-        sources = ("--base", "main", "--criteria", str(self.repo / "docs/plans/one"), "--report", str(report))
-        recorded = self.run_script(
-            toolkit_paths.LIB_DIR / "verifier_rows.py", "record", "--repo", str(self.repo), *sources
-        )
-        self.assert_exit(recorded, 0)
-
-        def cleanup(task):
-            tree = self.git("rev-parse", "HEAD^{tree}")
-            return self.run_script(
-                toolkit_paths.LIB_DIR / "close_state.py",
-                *("prepare-cleanup", str(self.repo), "--task-dir", f"docs/plans/{task}", "--reviewed-tree", tree),
-            )
-
-        refused = cleanup("two")
-        self.assert_exit(refused, 1)
-        self.assertIn("docs/plans/one/00-ticket.md", refused.stdout)
-        self.assert_exit(cleanup("one"), 0)
-
     def test_a_full_check_receipt_survives_a_terminal_size_or_rm_guard_change_but_no_other(self):
         starts = self.tmp / "starts"
         check = f"open({str(starts)!r}, 'a').write('x'); self.assertEqual(os.environ['MODE'], 'pass')\n"

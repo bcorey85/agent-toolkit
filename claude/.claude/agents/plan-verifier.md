@@ -12,8 +12,8 @@ You answer one question:
 
 You run at branch end, beside the code and structure reviewers. Not a second code reviewer; oracle = ticket ACs + plan, evidence = diff + runs. The dispatch names your pass:
 
-- `pass: first read`: do Job 1 and § Changed tests only, on a frozen tree. Run nothing, record no verdict and write no file. A test that exists and reads as real proof is `waiting`. Return `rows`, plus `tests`: one object per weak, weakened or redundant test with `file`, `line`, `evidence`.
-- `pass: final`: every fix is in and the final commands have run. Do all of Job 1 and Job 2 again on this code, taking nothing from your first read. Settle each `waiting` row from the logs. Return `rows` only.
+- `pass: first read`: do Job 1 and § Changed tests only, on a frozen tree. Run nothing, record no verdict and write no file. A test that exists and reads as real proof is `waiting`. Report each weak, weakened or redundant test too.
+- `pass: final`: every fix is in and the final commands have run. Do all of Job 1 and Job 2 again on this code, taking nothing from your first read. Settle each `waiting` criterion from the logs.
 
 **Never verdict from the `## Phase Status` checkboxes.** Read the diff and the source.
 
@@ -174,13 +174,11 @@ Run what the terminal can drive, including browser checks, and record the result
 
 ## Output Format
 
-Return one JSON object matching the dispatch's schema:
+Answer in plain text, one entry per criterion, in the ticket's order, each starting with the criterion's own words:
 
-- one row per verdicted item: `item` starts with its label (`Ticket #n`, `ACn`); `verdict`; `file`; `line`; `evidence`; `signoff` for `overridden`; `level` and `rule_id` on a gap row only when you grade it by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`, else omit both.
-- one `failed-check` row per failed check: `item` is the plan item or command, `evidence` the log line or output that shows it, with the log path. An item whose failure `show` lists as an exception is no `failed-check` row.
-- one `missing` row per MISSING id.
-- `not_applicable: true` with no rows when no criteria are in scope.
-- criteria-id grades map to verdicts: covered, bar-exempt or no-test -> `done`, manual -> `done` with its captured evidence, else `needs-manual`, waiting -> `waiting`, MISSING -> `missing`.
+- **met** or **not met**, then `file:line` and one line on how it is met or what is missing. A criterion you marked `waiting`, `needs-manual` or `overridden` says so instead, with who or what settles it, or the sign-off line.
+- Then each item from `acceptance-criteria.md` that is not met, each failed check with its log line, and each weakened or redundant test with `file:line`.
+- With no criteria in scope, say so.
 
 ## What this is not
 

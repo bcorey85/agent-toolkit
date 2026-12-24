@@ -4,7 +4,7 @@
 usage: log_branch_row.py --repo <root> --base <sha> [--task-dir <dir>] [--check]
 
 Sources: the per-branch facts file (and the files of the branch's earlier names), the review-findings rows of the
-branch, the verifier state, the full-check receipt, the plan folder's ticket and plan, and git. No transcript is read.
+branch, the full-check receipt, the plan folder's ticket and plan, and git. No transcript is read.
 A fact whose source failed is named in the row's `failed`; the row is still written with everything else.
 
 --check prints the row and writes nothing, whatever the telemetry switch says. Otherwise stdout reports
@@ -40,7 +40,6 @@ import review_scope_names
 import script_utils
 import source_paths
 import telemetry_stream
-import verifier_rows
 import worktree_snapshot
 
 EXIT_FAILED = 4
@@ -61,7 +60,6 @@ RENAME_SUBJECT = re.compile(r"^Branch: renamed refs/heads/(.+) to refs/heads/(.+
 JIRA_TYPE_LINE = re.compile(r"^(?:[-*]\s+)?(?:\*\*)?issue ?type(?:\*\*)?:?\s*(\w+)", re.IGNORECASE)
 OPEN_ACTIONED = ("none", "ask")
 OPEN_DISPOSITIONS = ("fix", "ask")
-NO_CRITERIA = "none"
 
 
 class SourceProblemError(Exception):
@@ -359,28 +357,7 @@ def review_fields(repo, names, failures):
     return fields
 
 
-# ---- criteria, plan and ticket
-
-
-def criteria_fields(repo, branch, plan_folder, failures):
-    """The verifier verdict when the recorded head is HEAD or its ancestor."""
-    path = verifier_rows.state_path(script_utils.repo_name(repo), branch)
-    try:
-        state = script_utils.read_json_object(path, strict=True)
-        head = state.get("head")
-        if state.get(verifier_rows.PENDING_RECORD):
-            raise SourceProblemError("the latest verifier recording did not finish")
-        if head and script_utils.is_ancestor(repo, head, "HEAD"):
-            return {
-                "criteria": state.get("result") or NO_CRITERIA,
-                "criteria_gaps": len(state.get("gaps") or []),
-                "criteria_head": head,
-            }
-        if plan_folder is not None and plan_folder.criteria:
-            failures.append(Failure(f"criteria: no verdict for the current ancestry in {path}", ("criteria_state",)))
-    except (SourceProblemError, OSError, ValueError) as error:
-        failures.append(Failure(f"criteria: {path}: {error}", ("criteria_state",)))
-    return {"criteria": NO_CRITERIA, "criteria_gaps": 0, "criteria_head": None}
+# ---- plan and ticket
 
 
 def phase_fields(plan_folder):
@@ -470,7 +447,6 @@ def branch_fields(repo, branch, base, plan_folder, failures):
     names = earlier_names(repo, branch)
     fields = session_and_commit_fields(repo, names, base, failures)
     fields.update(review_fields(repo, names, failures))
-    fields.update(criteria_fields(repo, branch, plan_folder, failures))
     if plan_folder is None:
         prior_fields = attempt("prior_recap", failures, plan_fields_of_prior_row, repo, branch, fields, failures)
         fields.update(prior_fields)
@@ -487,10 +463,7 @@ def branch_fields(repo, branch, base, plan_folder, failures):
 def plan_fields_of_prior_row(repo, branch, fields, failures):
     """Carry plan facts from the branch's newest row when a refresh did not pass --task-dir."""
     prior = branch_row_store.newest_row(repo, branch) or {}
-    missing_criteria = fields.get("criteria_head") is None and "criteria_state" not in failed_sources(failures)
     prior_failures = prior.get("failed") or []
-    if missing_criteria and "criteria_state" in prior_failures:
-        failures.append(Failure("criteria: the previous recap had no current verifier verdict", ("criteria_state",)))
     for source in ("plan", "ticket"):
         if source in prior_failures:
             failures.append(

@@ -110,7 +110,7 @@ def _ac_reference_failure(ac_id, where, criteria, criteria_name, nearby):
     )
 
 
-# The ticket's acceptance criteria. The plan check and lib/verifier_rows.py read them through ticket_criteria.
+# The ticket's acceptance criteria. The plan check reads them through ticket_criteria.
 # `Done when` is the heading a queue item writes its criteria under, as bullets or as prose paragraphs.
 DONE_WHEN = r"done\s+when"
 # The criteria headings as the errors name them; keep in step with AC_HEADING.
@@ -248,7 +248,7 @@ def no_criteria_message(name):
 
 def criteria_file_failure(text, name=CRITERIA_FILE_NAME):
     """Why acceptance-criteria.md text does not parse, or None when parse_criteria_file reads at least one id from
-    it. The check the plan check and lib/verifier_rows.py both stand on: a numbered or unbolded list holds no id."""
+    it. The check the plan check stands on: a numbered or unbolded list holds no id."""
     try:
         entries, manual_entries = parse_criteria_file(text, name)
     except PlanFormatError as error:

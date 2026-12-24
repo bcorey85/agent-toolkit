@@ -79,7 +79,7 @@ When the repo's CLAUDE.md or the lane brief says `merge_gate.py` lands this bran
    - `docs-reviewer`, only when the branch changes an API, a config, a command or a doc: the same review-loop prompt.
    - `domain-language-reviewer`, only when the repo tracks a glossary: the same review-loop prompt.
 5. While they run, read the diff yourself for a behavior change, a dropped case or a cross-file break. With a plan, run `python3 ~/.claude/scripts/review/close_commands.py show '<repo>' --plan <plan> --base <base>`, then the items that take seconds (lint, types, searches) with `run ... --item <n>`. Run nothing that rewrites files.
-6. Wait for every report. Then take the snapshot again. When it is not `<first tree>`, name the changed files from `git diff --name-only <first tree> <new tree>` and stop. With criteria, save plan-verifier's reply verbatim and record it now with the `record` command of Step 5 item 3, before any fix: its `waiting` rows then stay owed, and block credit, even if the session is lost.
+6. Wait for every report. Then take the snapshot again. When it is not `<first tree>`, name the changed files from `git diff --name-only <first tree> <new tree>` and stop.
 
 Never check the criteria yourself in place of plan-verifier. Its prompt, for both passes:
 
@@ -92,8 +92,7 @@ ticket: <criteria label>
 plan: <plan or none>
 decision log: <task dir>/03-decisions.md (when present; read for sign-offs)
 diff scope: base <base>; `git diff <base>` covers committed and uncommitted changes
-ticket labels: <Ticket #n per ticket criterion, ACn instead when the ticket lacks a criteria section; omit without a ticket>
-criteria file ids: <each remaining id in acceptance-criteria.md>; one row per label or id, starting `item` with it
+criteria file: <acceptance-criteria.md, when present>
 <final only:> logs: <run folder>/close-check.log, and each command and log path the close run printed, base logs included
 <final only:> rulings: <each user ruling that accepts a failure, with who and when>
 ```
@@ -141,9 +140,7 @@ Take the snapshot as `<final tree>`. From here any code change, however small, s
    - With suites on GitHub, use § Proof from CI for a whole-suite wrapper. Without that proof leave it waiting; do not run it here.
    - Exit 1 means a command failed, or that the call cannot go on: then its `close run: stop:` line names why and there is no log to judge; fix that and run again. On exit 4 repeat the same call. After exit 3 run it once more. After a timeout use `--item <n> --again --timeout <seconds>`.
    - Run each test saved as `suspected older` on this tree and on a copy of the base, whether or not a plan item or the full check names it. For a plan item, use `--on-base --item <n>`. It is pre-existing only when the base log shows the same one. A timeout, a killed command, or a command that cannot run here, stops blocking only when the user accepts it.
-3. **Criteria.** Have the same plan-verifier return its complete report with `pass: final`; send a fresh one when it is gone. Save the reply verbatim to `<run folder>/verifier-report.json` and record it with the original `<criteria>`:
-   `python3 ~/.claude/scripts/lib/verifier_rows.py record --repo '<repo>' --base <base> --criteria '<criteria>' --report '<run folder>/verifier-report.json'`.
-   When `record` rejects the format or lists a row as not verdicted, ask the verifier once for the complete report again, with the original `item` text. Never write a verdict yourself. Any other error is a blocker, not `NA`. A gap goes back to Step 3. Without criteria, judge the plan items yourself by `~/.claude/agents/plan-verifier.md` § Automated Verification.
+3. **Criteria.** Have the same plan-verifier return its complete answer with `pass: final`; send a fresh one when it is gone. When its answer skips a criterion you sent, ask once more for the whole answer. A criterion not met goes back to Step 3. Without criteria, judge the plan items yourself by `~/.claude/agents/plan-verifier.md` § Automated Verification.
 4. **What is left.** Take the snapshot again as `reviewed_tree`: only the plan file may differ from `<final tree>`. Run `show` again. Each line it still names is `failed_check`, except an item that waits for CI. An `EXCEPTION` is reported with its reason, never as a pass. Copy each `PASS ON A NONZERO EXIT` and `SETTLED WITH NO COMMAND` line to the recap, whole.
 5. **Credit.** Once the checks have run, write the credit row. A later defect counts as a review escape only when this row exists, so a close with open findings or a failed check writes it too:
    `python3 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --scope branch-exit --reviewers <each reviewer sent, without plan-verifier>`.
@@ -155,7 +152,7 @@ Do this yourself once the job has ended on a commit that holds the reviewed code
 
 1. Record the read as a run, on one line. With no plan leave out `--plan <plan>`:
    `python3 ~/.claude/scripts/review/close_commands.py run '<repo>' --plan <plan> --base <base> --again --command "gh run view <run> -R <owner/repo> --json databaseId,url,headSha,attempt,status,conclusion,jobs && gh run view --job <job> -R <owner/repo> --log"`
-2. Have the verifier judge that log and return its complete report again. For a waiting plan item it records a verdict that cites the run with `--run-of`. Save and record the report as in item 3.
+2. Have the verifier judge that log and answer again. For a waiting plan item it records a verdict that cites the run with `--run-of`.
 
 ## Step 6: recap
 
@@ -218,9 +215,9 @@ A user close writes no evidence and ticks nothing in the plan. Only an autonomou
 ## Step 7: commit and guarded cleanup
 
 - **User close:** Obtain the existing approval after the recap, before any local commit or deletion. Read CI status for the reviewed commit with `gh run list --branch <branch> --json headSha,status,conclusion`. Report it as information, without asking the user to wait, push, or open a PR. Do not delay local completion for CI alone.
-- **Autonomous lane:** Before publishing, confirm the commit's `git rev-parse <commit>^{tree}` equals `reviewed_tree`. Publish that commit if CI needs it under existing authority; do not integrate remote changes. If the verifier recorded its reply before the work was committed, re-record the saved reply with Step 5's `record` command while its criteria sources still exist. Wait for green CI covering that commit. Stop without cleanup if CI fails. Before writing closing evidence and ticking, take the snapshot again and stop unless it still matches `reviewed_tree`.
+- **Autonomous lane:** Before publishing, confirm the commit's `git rev-parse <commit>^{tree}` equals `reviewed_tree`. Publish that commit if CI needs it under existing authority; do not integrate remote changes. Wait for green CI covering that commit. Stop without cleanup if CI fails. Before writing closing evidence and ticking, take the snapshot again and stop unless it still matches `reviewed_tree`.
 
-When a row or item waits for CI, settle it by § Proof from CI before `prepare-cleanup`: it refuses while a row or item waits. An autonomous lane publishes the reviewed commit first, under its existing authority. In a user close with no push authority, first settle each line whose job has already run on the reviewed code. If a needed job has not run yet, say that the close is waiting for CI and what it waits for, and stop. Never call it passed.
+When an item waits for CI, settle it by § Proof from CI before `prepare-cleanup`: it refuses while one waits. An autonomous lane publishes the reviewed commit first, under its existing authority. In a user close with no push authority, first settle each line whose job has already run on the reviewed code. If a needed job has not run yet, say that the close is waiting for CI and what it waits for, and stop. Never call it passed.
 
 For an autonomous tick, first read and keep the ADR decision with `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <plan>`. Stop on refusal. Then, with credit recorded and before `prepare-cleanup`, tick each open Success Criteria box of the Close pass whose check passed, with one evidence line under it, and run `python3 ~/.claude/scripts/code/plan_edit.py tick <plan> <N>` once. Go on only after it succeeds. Write only evidence and tick marks in the selected plan before deletion.
 
