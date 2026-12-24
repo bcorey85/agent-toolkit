@@ -509,7 +509,7 @@ def is_check(command):
     )
 
 
-def keeps_folder_flag(command):
+def has_unread_folder_flag(command):
     # True when a step, or the runner it launches, holds a folder flag that package_folder_split does not read. A caller
     # for which an is_check yes is the permissive answer discounts it then.
     for step in step_words_after_wrappers(command):

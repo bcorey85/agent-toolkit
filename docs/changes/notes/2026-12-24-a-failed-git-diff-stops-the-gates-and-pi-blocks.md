@@ -10,6 +10,7 @@ kind: "fix"
 components: ["script/script-utils", "script/coder-gate", "script/full-check", "script/land-lane", "script/pi-extensions"]
 evidence: ["reproduction"]
 watches: []
+asked: "2026-12-24T10:19-06:00: the user ruled, relayed by the sessions Pulled intake and zeri, that this branch may land over the HOLD on script/coder-gate (finding of 2026-11-22) once its close and CI pass"
 test: "tests/scripts/test_script_utils.py::ChangedFilesTest.test_changed_files_with_a_mistyped_base_raises_instead_of_listing_nothing"
 ---
 

@@ -78,7 +78,7 @@ def _target_path(word, mode, target_dir):
     return target_dir / word.partition("::")[0]
 
 
-def strip_deleted_from_statement(repo, cwd, words, deleted):
+def find_deleted_targets(repo, cwd, words, deleted):
     """(the positions in `words` of the targets in `deleted`, whether the whole command must be dropped)."""
     context = _target_arg_context(words, repo, cwd)
     if context is None:
@@ -114,7 +114,7 @@ def without_files(command, repo, files):
 
     cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
     words = list(statement.all_words)
-    removed, drop = strip_deleted_from_statement(repo, cwd, words, files)
+    removed, drop = find_deleted_targets(repo, cwd, words, files)
     if drop:
         return None
     if not removed:

@@ -23,7 +23,6 @@ _CONDITIONAL_KINDS = frozenset(
 )
 _STDOUT_FDS = frozenset({"", "1", "&"})
 _VARIABLE_WORD = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
-_REDIRECT_START = re.compile(r"^\s*(?:\d+|&)?(<<<|<<-?|&>>|&>|>>|>\||>&|<&|<>|<|>)")
 _HEREDOC_TOKEN = re.compile(r"\\([$\\`\n])|\$(?:\{(\w+)\}|(\w+))")
 
 
@@ -204,17 +203,11 @@ def redirect_write_targets(root):
     """The destination of every write redirect in the tree, on any statement or compound, unquoted."""
     targets = []
     for node in _walk(root):
-        if node.kind not in ("redirect", "file_redirect"):
+        if node.kind != "redirect":
             continue
-        destination = next((child for child in node.children if child.field == "destination"), None)
-        if destination is None:
-            continue
-        prefix = node.text[: max(0, len(node.text) - len(destination.text))]
-        redirect = _REDIRECT_START.match(prefix + destination.text)
-        if redirect is None or prefix.rstrip().endswith("<"):
-            continue
-        if command_words.redirection_writes_file(redirect.group(1), destination.text):
-            targets.append(unquote_word(destination))
+        write = _redirect_write(node, "")
+        if write is not None:
+            targets.append(write.target)
     return targets
 
 

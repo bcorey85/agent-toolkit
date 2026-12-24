@@ -57,7 +57,8 @@ async function withGuardSession(exercise) {
 test('ordinary Pi write blocks a nested PEM path before creating it', async () => {
   await withGuardSession(async ({ cwd, write }) => {
     const path = 'some/dir/key.pem';
-    mkdirSync(join(cwd, dirname(path)), { recursive: true });
+    const folder = dirname(path);
+    mkdirSync(join(cwd, folder), { recursive: true });
     const { isError, reply } = await write(path);
     assert.deepEqual(
       { denied: isError && reply.includes('TLS key'), created: existsSync(join(cwd, path)) },
@@ -78,14 +79,17 @@ test('an env template name is exempt only when its folder and real path pass the
   ];
   await withGuardSession(async ({ cwd, write }) => {
     for (const [index, { path, linkTo, dangling, absent, blocked }] of cases.entries()) {
-      const folder = join(String(index), dirname(path));
-      const file = join(folder, basename(path));
+      const parent = dirname(path);
+      const name = basename(path);
+      const folder = join(String(index), parent);
+      const file = join(folder, name);
       mkdirSync(join(cwd, folder), { recursive: true });
       if (linkTo) {
         symlinkSync(linkTo, join(cwd, file));
       }
       if (!dangling && !absent) {
-        writeFileSync(join(cwd, folder, linkTo ?? basename(path)), 'dummy\n');
+        const target = join(cwd, folder, linkTo ?? name);
+        writeFileSync(target, 'dummy\n');
       }
 
       const { isError, reply } = await write(file);

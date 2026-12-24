@@ -10,6 +10,7 @@ kind: "fix"
 components: ["skill/code", "skill/close-branch", "skill/hillclimb", "skill/test-audit", "script/calibration-guard"]
 evidence: ["judgment"]
 watches: []
+asked: "2026-12-24T10:19-06:00: the user ruled, relayed by the sessions Pulled intake and zeri, that this branch may land over the HOLD on skill/close-branch (finding 2026-12-24-the-thin-close-settles-more-acs-on-a-real-branch) once its close and CI pass"
 test: ""
 ---
 

@@ -414,7 +414,7 @@ class SuitesOnGithubLaneTest(PushBranchBase):
         return worktree
 
     def judge(self, folder, branch):
-        return push_branch.judge_push(folder, "origin", branch, suites_source=self.source)
+        return push_branch.push_label(folder, "origin", branch, suites_source=self.source)
 
     def test_a_linked_worktree_whose_lane_entry_names_its_branch_gets_the_lane_label(self):
         worktree = self.lane_worktree("lane/a")

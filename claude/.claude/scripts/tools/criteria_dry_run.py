@@ -46,7 +46,6 @@ PGREP_WORD = re.compile(r"\bpgrep\b([^|;&]*)")
 BRACKET_CLASS = re.compile(r"\[[^\]]+\]")
 SEARCH_PROGRAMS = {"rg", "grep", "egrep"}
 SEARCH_VALUE_FLAGS = {
-    "-e",
     "-g",
     "--glob",
     "--iglob",
@@ -186,9 +185,8 @@ def count_mismatch(command, item_text, code_lines):
     return stated, from_code
 
 
-def phase_code_lines(lines, section):
+def phase_code_lines(section_lines):
     """The lines inside fenced code blocks of one phase section, fence lines left out."""
-    section_lines = lines[section["start"] : section["end"]]
     fenced = script_utils.fenced_line_indexes(section_lines)
     return [line for index, line in enumerate(section_lines) if index in fenced and not FENCE_LINE.match(line)]
 
@@ -204,7 +202,7 @@ def automated_items_in_plan(lines, repo_dir, plan_name="plan"):
     for phase_id, section in spans:
         skill = plan_format.closing_skill(section["title"])
         section_lines = lines[section["start"] : section["end"]]
-        code_lines = phase_code_lines(lines, section)
+        code_lines = phase_code_lines(section_lines)
         rows = plan_format.automated_verification_rows(
             section_lines, plan_name, section["start"] + 1, strict=True, phase=phase_id
         )

@@ -88,8 +88,8 @@ def _is_suites_on_github_lane(top, remote, branch, suites_source):
         return False
 
 
-def judge_push(top, remote, branch, *, base_ref=None, suites_source=suites_on_github.DEFAULT_SOURCE):
-    """The label of the kind of push `top` on `branch` makes to `remote`."""
+def push_label(top, remote, branch, *, base_ref=None, suites_source=suites_on_github.DEFAULT_SOURCE):
+    """Only labels the kind of push `top` on `branch` makes to `remote`; it never decides whether the push may go."""
     if _is_suites_on_github_lane(top, remote, branch, suites_source):
         return "suites-on-github-lane"
     if not base_ref and review_credit.pushes_default_branch(top, remote, branch):
@@ -188,7 +188,7 @@ def push_branch(
     if not no_pull and not dry_run:
         _integrate_remote_branch(top, remote, branch)
 
-    label = judge_push(top, remote, branch, base_ref=base_ref, suites_source=suites_source)
+    label = push_label(top, remote, branch, base_ref=base_ref, suites_source=suites_source)
     head = script_utils.head_commit(top, timeout=GIT_TIMEOUT_SECONDS)
     payload = {
         "allowed": True,
