@@ -43,7 +43,7 @@ ALWAYS_FIRING = {
 # command -> scripts behind an `if` filter that fire for it (the always-firing ones are added in the test).
 FILTERED_FIRES_BY_COMMAND = {
     "git commit -m x": set(),
-    # A git alias: both git gates fire, because they run on every Bash command.
+    # A git alias: the git gate fires, because it runs on every Bash command.
     "g commit -m x": set(),
     "env git push": set(),
     "gh pr create": set(),
