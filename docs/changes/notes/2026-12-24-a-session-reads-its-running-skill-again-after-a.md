@@ -6,7 +6,7 @@ description: "The SessionStart hook that loads the orchestration rules now also 
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T13:20:00-06:00"}
 seq: 6
 origin: "session"
-kind: "reliability"
+kind: "fix"
 components: ["skill/code", "skill/close-branch"]
 evidence: ["one build transcript"]
 watches: []
