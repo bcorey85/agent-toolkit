@@ -17,7 +17,7 @@ queue: "1036"
 ## Change
 
 - `claude/.claude/skills/_shared/reviewer/core.md`: the two level headings say what each level means for the merge. A must-fix holds the merge whatever the fix costs. A should-fix is fixed before the merge and never left in without a ruling. All five built reviewers carry the text.
-- `claude/.claude/skills/code/SKILL.md`, Tradeoff decisions: the one home for a fix that reaches beyond the branch. Contained and safe: do it and list the extra files. Large, behavior-changing or hard to undo: ask, with the wider fix, the smaller fix and a recommendation.
+- `claude/.claude/skills/code/SKILL.md`, Tradeoff decisions: the one home for a fix that reaches beyond the branch. Contained and safe: do it and list the extra files. Large, behavior-changing or hard to undo: the choice is held for the user, who gets the wider fix, the smaller fix and a recommendation; no session rules it.
 - `claude/.claude/skills/coder-core/SKILL.md`: a coder skips a finding only when it is wrong. A fix that costs too much goes in `OPEN QUESTIONS`.
 - `claude/.claude/skills/_shared/review-loop.md`: the session checks a claimed cost in the code before the finding becomes an ask, never rejects a must-fix for its cost, and names each should-fix left in with its reason.
 - `claude/.claude/skills/close-branch/SKILL.md` Step 3: must-fix and should-fix findings both go to the coder. Only nits and out-of-bar test requests are deferred. The separate line for confirmed duplicates is gone, since they are should-fix.
@@ -29,7 +29,9 @@ User ruling, 2026-12-23. It replaces the decision in finding 2026-12-06-close-br
 
 ## Result
 
-Not tested yet. Expected cost, from the smell-reviewer rows logged at branch exit from 2026-12-08 to 2026-12-16 (4 branches, 65 findings): the coder fixed 0, 2, 7 and 12 of them; with this change it would get 2, 4, 22 and 23. Two of the four closes would pass the 12-item split and need a second coder dispatch.
+Not tested yet. Expected cost, from the smell-reviewer rows logged at branch exit from 2026-12-08 to 2026-12-16 (4 branches, 65 findings): the coder fixed 0, 2, 7 and 12 of them; with this change it would get 2, 4, 22 and 23, so 51 in place of 21. Two of the four closes would pass the 12-item split and need a second coder dispatch.
+
+Side effect: at branch exit no smell-reviewer rereads the Step 3 fixes when the review loop ends in round 1, and Step 3 now makes more of them.
 
 ## Watch
 
