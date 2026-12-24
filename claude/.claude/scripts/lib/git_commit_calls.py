@@ -57,12 +57,6 @@ COMMIT_FLAGS = ("--commit", "--no-commit")
 SQUASH_FLAGS = ("--commit", "--squash", "--no-squash")
 # The flags that choose whether a merge fast-forwards; the last one among the arguments wins.
 FF_FLAGS = ("--ff", "--no-ff", "--ff-only")
-# For each stopping flag, the later flags of its group that undo it: git takes the last flag of a group.
-OVERRIDING_FLAGS = {
-    ("merge", "--no-commit"): ("--commit",),
-    ("merge", "--squash"): ("--commit", "--no-squash"),
-    ("merge", "--ff-only"): ("--ff", "--no-ff"),
-}
 
 
 def commit_takes_next_word(argument):

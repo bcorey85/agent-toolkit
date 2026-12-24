@@ -6,6 +6,7 @@ import re
 from bash_call_operands import short_clusters, values_of_options
 from bash_calls import split_cluster
 from bash_safety_patterns import LOCAL_URL, PROTECTED_DOWNLOAD
+from launched_command import SHELL_INTERPRETERS
 
 CURL_VALUE_LETTERS = "oduHFTxAbceEKrwXYyzCmQtU"
 WGET_VALUE_LETTERS = "OoaePtTwQUlADIXRBY"
@@ -74,7 +75,7 @@ def download_then_execute(_call, reading):
     )
     if not downloads:
         return False
-    return any(call.name in ("bash", "sh", "dash", "zsh", "ksh") and call.args for call in reading.calls)
+    return any(call.name in SHELL_INTERPRETERS and call.args for call in reading.calls)
 
 
 def curl_upload(call, _reading):

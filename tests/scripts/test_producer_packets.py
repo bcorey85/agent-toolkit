@@ -1,8 +1,7 @@
 """Checks that the readers of producer packets run on packets a real producer wrote.
 
-The fixtures under fixtures/packets are captured by tools/capture_packets.py: review-loop hand-backs (with the
-full-check fields they carry) from the hand-back store, and coder reports from a bench run tree. A producer that changes
-its format breaks a test here, where a hand-written input would still pass.
+The fixtures under fixtures/packets are coder reports from a bench run tree, captured by tools/capture_packets.py.
+A producer that changes its format breaks a test here, where a hand-written input would still pass.
 
 run: python3 tests/scripts/test_producer_packets.py
 """

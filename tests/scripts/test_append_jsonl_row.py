@@ -18,6 +18,7 @@ import unittest
 
 import credit_seed
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 DEFAULT_SCRIPT = toolkit_paths.TELEMETRY_DIR / "append-jsonl-row"
 APPEND_JSONL_ROW = pathlib.Path(os.environ.get("APPEND_JSONL_ROW_SCRIPT") or DEFAULT_SCRIPT)
@@ -25,15 +26,6 @@ REVIEW_SKILL_DIR = toolkit_paths.CLAUDE_DIR / "skills" / "review"
 SESSION = "session-under-test"
 REPO_NAME = "planted-repo"
 BRANCH = "planted-branch"
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
-
 # One case per row type: the writer, its arguments, the file and the fields the appended row must hold.
 CASES = {
     "review_finding": (
@@ -247,17 +239,6 @@ class AppendJsonlRowTest(unittest.TestCase):
                 self.assertEqual(len(override_path.read_text().splitlines()), 1)
                 self.assertFalse((self.home / ".claude").exists(), "the row also reached $HOME/.claude")
 
-    def test_review_scope_skill_usage_override_receives_the_row(self):
-        override_path = self.temp_root / "skill-usage-override.jsonl"
-        done = self.run_script(
-            REVIEW_SKILL_DIR / "review-scope",
-            ["caller=code", "skill=review"],
-            extra_env={"SKILL_USAGE_FILE": str(override_path)},
-        )
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(len(override_path.read_text().splitlines()), 1)
-        self.assertFalse((self.home / ".claude").exists(), "the row also reached $HOME/.claude")
-
     def test_an_unset_home_drops_the_row_with_one_stderr_line_and_exits_0(self):
         done = self.run_script(APPEND_JSONL_ROW, ["review_escape"], stdin='{"class":"bug"}', home_set=False)
         self.assertEqual(done.returncode, 0, done.stderr)
@@ -370,6 +351,19 @@ class AppendJsonlRowTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.logged_rows("review-escapes.jsonl")[-1]["schema_version"], 3)
 
+    def test_a_review_scope_row_keeps_the_skill_usage_shape(self):
+        done = self.run_script(APPEND_JSONL_ROW, ["review_scope"], stdin='{"skill":"peer-review","caller":"teammate"}')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        appended_row = self.logged_rows("skill-usage.jsonl")[-1]
+        written = {key: appended_row.get(key) for key in ("skill", "caller", "repo", "session", "via")}
+        self.assertEqual(
+            written,
+            {"skill": "peer-review", "caller": "teammate", "repo": REPO_NAME, "session": SESSION, "via": "agent"},
+        )
+        self.assertTrue(appended_row["ts"].endswith("Z"), appended_row["ts"])
+        self.assertNotIn("date", appended_row)
+        self.assertNotIn("schema_version", appended_row)
+
     def test_numbers_inside_object_values_are_typed_and_dirty_and_a_dash_stay_strings(self):
         row_text = json.dumps(
             {
@@ -398,19 +392,6 @@ class AppendJsonlRowTest(unittest.TestCase):
                 done = self.run_script(APPEND_JSONL_ROW, ["review_metrics"], stdin=json.dumps({"result": sent}))
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertEqual(self.logged_rows("review-metrics.jsonl")[-1]["result"], stored)
-
-    def test_review_scope_writes_the_skill_usage_file_in_the_shape_it_always_held(self):
-        done = self.run_script(REVIEW_SKILL_DIR / "review-scope", ["caller=code", "skill=review"])
-        self.assertEqual(done.returncode, 0, done.stderr)
-        appended_row = self.logged_rows("skill-usage.jsonl")[-1]
-        self.assertEqual((appended_row["skill"], appended_row["caller"]), ("review", "code"))
-        self.assertEqual((appended_row["repo"], appended_row["session"]), (REPO_NAME, SESSION))
-        self.assertEqual(appended_row["via"], "agent")
-        self.assertTrue(appended_row["ts"].endswith("Z"), appended_row["ts"])
-        self.assertNotIn("date", appended_row)
-        self.assertNotIn("schema_version", appended_row)
-        writer_lines = [line for line in done.stderr.splitlines() if line.startswith("append-jsonl-row:")]
-        self.assertEqual(len(writer_lines), 1, done.stderr)
 
     def test_help_prints_usage_and_writes_nothing(self):
         for flag in ("--help", "-h"):

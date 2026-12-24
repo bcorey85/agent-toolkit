@@ -12,18 +12,11 @@ import tempfile
 import unittest
 
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 BRANCH_IDENTITY = pathlib.Path(
     os.environ.get("BRANCH_IDENTITY_SCRIPT") or toolkit_paths.CLAUDE_DIR / "scripts" / "lib" / "branch_identity.py"
 )
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 UNRESOLVED_EXIT = 4
 
 

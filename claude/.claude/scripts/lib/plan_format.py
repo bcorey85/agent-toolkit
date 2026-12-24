@@ -55,7 +55,6 @@ from plan_automated_items import (
 from plan_criteria import (
     AC_HEADING,
     AC_HEADING_LOOSE,
-    AC_LINE,
     AC_REFERENCE,
     AC_STOP_WORDS,
     AC_TOKEN,
@@ -188,14 +187,6 @@ from plan_sections import (
 )
 
 
-def gate_env_words_in(prompt_text):
-    """The `NAME=value` words of the prompt's `gate-env:` line, as written, or []."""
-    match = re.search(r"^gate-env:[ \t]*(.+)$", prompt_text, re.M)
-    if not match:
-        return []
-    return [word.group(0) for word in script_utils.ENV_ASSIGNMENT.finditer(match.group(1))]
-
-
 def plan_gate_env(root, plan_rel):
     """What `gate_env` reads from the plans under docs/plans/*/spec.md. A run whose own plan `plan_rel` (a path
     under root) is readable gets only that plan's names. A run with no readable plan takes a name the other plans set
@@ -238,7 +229,7 @@ def agreed_gate_env(root, plan_rel):
 CLOSE_PASS_SKILL = "/close-branch"
 CLOSING_TITLE_END = r"\b(?!\s*\w)"
 CLOSING_PHASES = [
-    (re.compile(r"^Refactor pass" + CLOSING_TITLE_END, re.I), "/refactor +deep"),
+    (re.compile(r"^Refactor pass" + CLOSING_TITLE_END, re.I), "/refactor"),
     (re.compile(r"^Test audit" + CLOSING_TITLE_END, re.I), "/test-audit"),
     (re.compile(r"^Verify pass" + CLOSING_TITLE_END, re.I), "/close-branch verify"),
     (re.compile(r"^Recap" + CLOSING_TITLE_END, re.I), CLOSE_PASS_SKILL),
@@ -504,7 +495,6 @@ __all__ = [
     "ACCEPTANCE_HEADING",
     "AC_HEADING",
     "AC_HEADING_LOOSE",
-    "AC_LINE",
     "AC_REFERENCE",
     "AC_STOP_WORDS",
     "AC_TOKEN",

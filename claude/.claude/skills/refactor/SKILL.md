@@ -19,7 +19,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
 ## Modifiers
 
-- `+fast` / `+deep` — semantics defined in `~/.claude/skills/_shared/modifiers.md` (read it when either is present). `+fast` applies to the finder dispatch too (`model: "haiku"`). Never `+fast` in simplify.
+- `+fast` — semantics defined in `~/.claude/skills/_shared/modifiers.md` (read it when `+fast` or `+deep` is present). `+fast` applies to the finder dispatch too (`model: "haiku"`). Never `+fast` in simplify.
 
 ## Script
 

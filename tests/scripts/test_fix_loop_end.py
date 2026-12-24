@@ -12,20 +12,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import credit_seed
 import row_files
+from isolated_state import GIT_ENV
 from toolkit_paths import REVIEW_DIR, TELEMETRY_DIR
 
 SCRIPT = os.environ.get("FIX_LOOP_END_SCRIPT", str(REVIEW_DIR / "fix_loop_end.py"))
 REFLECT_ROWS = str(TELEMETRY_DIR / "reflect_rows.py")
 LOG_ESCAPE = os.environ.get("LOG_ESCAPE_SCRIPT", str(TELEMETRY_DIR / "log_escape.py"))
 
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 BRANCH = "planted-branch-zq"
 SESSION = "session-credited"
 CREDIT_AT = "2026-01-01T10:00:20.000Z"

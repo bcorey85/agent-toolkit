@@ -9,16 +9,11 @@ import sys
 import tempfile
 import unittest
 
+from isolated_state import GIT_ENV
+
 HERE = pathlib.Path(__file__).resolve().parent
 REAL_CLAUDE = pathlib.Path(os.environ.get("CODE_STEP_REAL_CLAUDE") or HERE.parent.parent / "claude" / ".claude")
 GATE_SCRIPT = pathlib.Path(os.environ.get("HOOK_SCRIPTS_DIR") or REAL_CLAUDE / "scripts" / "code") / "coder_gate.py"
-GIT_IDENTITY = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-}
-
 if str(GATE_SCRIPT.parent.parent / "lib") not in sys.path:
     sys.path.insert(0, str(GATE_SCRIPT.parent.parent / "lib"))
 
@@ -48,7 +43,7 @@ class CoderGateRepoCase(unittest.TestCase):
         self.repo.mkdir()
         self.home = pathlib.Path(temp_directory.name) / "home"
         self.home.mkdir()
-        self.env = {**os.environ, **GIT_IDENTITY, "HOME": str(self.home), "CLAUDE_TOOLKIT_TELEMETRY": "0"}
+        self.env = {**os.environ, **GIT_ENV, "HOME": str(self.home), "CLAUDE_TOOLKIT_TELEMETRY": "0"}
         self.env.pop("GATE_PROBE", None)
         subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True, env=self.env)
 

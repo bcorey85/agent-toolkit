@@ -364,6 +364,17 @@ class SkipTest(unittest.TestCase):
         self.assertIn("SKIPPED", finished.stdout)
         self.assertEqual(finished.returncode, 0)
 
+    def test_skip_takes_the_check_number_under_a_dotted_phase_id(self):
+        with tempfile.TemporaryDirectory() as temp:
+            plan = pathlib.Path(temp) / "plan.md"
+            plan.write_text(
+                "# Plan\n\n## Phase 2.5: Added\n\n#### Automated Verification:\n\n- [ ] `test -e not-there` exits 0\n"
+            )
+            finished = subprocess.run(
+                [sys.executable, str(SCRIPT), str(plan), "--repo", temp, "--skip", "1"], capture_output=True, text=True
+            )
+        self.assertIn("CHECK 2.5.1 SKIPPED", finished.stdout)
+
 
 class ClosingPhaseTest(unittest.TestCase):
     def test_a_closing_phase_item_is_listed_as_closing_and_not_run(self):
@@ -385,12 +396,12 @@ class ClosingPhaseTest(unittest.TestCase):
         output_lines = finished.stdout.splitlines()
         command_lines = [line for line in output_lines if line.startswith("CHECK 2.2 ")]
         self.assertEqual(len(command_lines), 1, finished.stdout)
-        self.assertTrue(command_lines[0].startswith("CHECK 2.2 CLOSING /refactor +deep "), command_lines[0])
+        self.assertTrue(command_lines[0].startswith("CHECK 2.2 CLOSING /refactor "), command_lines[0])
         self.assertIn("git diff --name-only", command_lines[0])
         self.assertNotIn("rc=", command_lines[0])
         prose_lines = [line for line in output_lines if line.startswith("CHECK 2.3 ")]
         self.assertEqual(len(prose_lines), 1, finished.stdout)
-        self.assertTrue(prose_lines[0].startswith("CHECK 2.3 CLOSING /refactor +deep "), prose_lines[0])
+        self.assertTrue(prose_lines[0].startswith("CHECK 2.3 CLOSING /refactor "), prose_lines[0])
         self.assertIn("N/A", prose_lines[0])
         self.assertNotIn("rc=", prose_lines[0])
         self.assertNotIn("UNPARSED", finished.stdout)

@@ -1,7 +1,7 @@
-"""agent-script-cap.zsh, read through zsh/.zshenv, moves a Claude Bash call's shell into a capped systemd scope.
+"""agent-script-cap.zsh, read through a .zshenv, moves a Claude Bash call's shell into a capped systemd scope.
 
-The fake Bash call is `zsh -c <script>` with ZDOTDIR at the repo's zsh folder, a temp HOME that holds the script under
-.local/lib, CLAUDECODE=1 and CLAUDE_PID at this test's pid. Stub busctl tests run wherever zsh is; the real-scope
+The fake Bash call is `zsh -c <script>` with a temp HOME, also its ZDOTDIR, that holds that .zshenv and the script
+under .local/lib, CLAUDECODE=1 and CLAUDE_PID at this test's pid. Stub busctl tests run wherever zsh is; the real-scope
 tests need a systemd user manager that can start a capped scope, so CI skips them.
 """
 
@@ -30,6 +30,11 @@ DEFAULT_CAP_BYTES = 6 * 1024**3
 RUN_SECONDS = 60
 # Pages are touched by the repeat, so the bytes count against the cap. Below the 400 MB ceiling for any test.
 ALLOCATE_BYTES = 390 * 10**6
+ZSHENV = textwrap.dedent("""\
+    if [[ -r $HOME/.local/lib/agent-script-cap.zsh ]]; then
+        source "$HOME/.local/lib/agent-script-cap.zsh"
+    fi
+    """)
 
 
 class CallCase(unittest.TestCase):
@@ -41,9 +46,10 @@ class CallCase(unittest.TestCase):
         lib = self.home / ".local" / "lib"
         lib.mkdir(parents=True)
         (lib / "agent-script-cap.zsh").symlink_to(CAP_ZSH)
+        (self.home / ".zshenv").write_text(ZSHENV)
         self.plain_home = self.root / "plain-home"
         self.plain_home.mkdir()
-        (self.plain_home / ".zshenv").symlink_to(toolkit_paths.ZSHENV_DIR / ".zshenv")
+        (self.plain_home / ".zshenv").write_text(ZSHENV)
         self.bus_dir = self.root / "run"
         self.bus_dir.mkdir()
         (self.bus_dir / "bus").write_text("")
@@ -70,8 +76,8 @@ class CallCase(unittest.TestCase):
         )
 
     def call(self, script, **overrides):
-        """Runs the script as a Bash call would, with the repo's .zshenv."""
-        return self.run_zsh(toolkit_paths.ZSHENV_DIR, script, **overrides)
+        """Runs the script as a Bash call would, from the home that has the memory cap script."""
+        return self.run_zsh(self.home, script, **overrides)
 
     def plain_call(self, script, zsh_args=("-c",), **overrides):
         """Read the same startup file, but from a home without the memory cap script installed."""
@@ -143,12 +149,9 @@ class StubBusctlTest(CallCase):
         self.assert_plain_zsh_result(PATH=str(empty_path))
 
     def test_interactive_shell_returns_early(self):
-        zdotdir = self.root / "interactive-zdotdir"
-        zdotdir.mkdir()
-        (zdotdir / ".zshenv").write_text(f"source {toolkit_paths.ZSHENV_DIR / '.zshenv'}\n")
         self.install_stub()
         env = self.stub_env()
-        capped = self.run_zsh(zdotdir, self.COMMAND, zsh_args=("-i", "-c"), **env)
+        capped = self.run_zsh(self.home, self.COMMAND, zsh_args=("-i", "-c"), **env)
         plain = self.plain_call(self.COMMAND, zsh_args=("-i", "-c"), **env)
         self.assertFalse(self.args_file.exists(), "busctl was called")
         self.assertEqual(
@@ -249,7 +252,7 @@ class StubBusctlTest(CallCase):
         claude = launcher / "claude"
         shutil.copy(os.path.realpath("/bin/sh"), claude)
         self.install_stub()
-        env = self.environment(toolkit_paths.ZSHENV_DIR, **self.stub_env(), CLAUDE_PID="1")
+        env = self.environment(self.home, **self.stub_env(), CLAUDE_PID="1")
         subprocess.run(
             [str(claude), "-c", '"$1" -c "$2"; exit $?', "launcher", str(ZSH), self.COMMAND],
             env=env,

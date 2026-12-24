@@ -15,7 +15,7 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
 - Every Phase Status line carries a `(risk: low|high)` tag.
 - A phase that cannot start until an outside event (another branch merged, a flag turned on) appends `— gate: <condition>` to its Phase Status line. At a gated phase `/code`:
   - stops before it and names the condition;
-  - unless the task text already holds the release (who sent it, when, and their words verbatim): then the phase starts in one step and the coder prompt carries that evidence.
+  - unless the task text already holds the release, as `/code` defines it: then the phase starts in one step and the coder prompt carries that evidence.
 - A phase moved to another ticket is marked `- [-] Phase N: <title> — moved to <KEY>`. A `## Plan Deviations` line names `Phase N` and `<KEY>` with the user's sign-off (who and when). `/code` never runs it, and `/close-branch` does not check it.
 - Each ticket AC that a unit test can practically check gets at least one test in the plan. An AC that only an integration or end-to-end test can check gets that test. One that no test can check is listed under `## Manual only` in `acceptance-criteria.md` with the reason, and its phase's Manual Verification holds the scenario. Non-ticket criteria in `acceptance-criteria.md` (such as damage-path additions) follow the likely-and-costly bar below. A phase with no behavior keeps its checks in Automated Verification.
 - A plan names any other test only for a failure that a person reaches through normal use or a normal state, that is likely, and that costs something real: data loss, a security exposure, a crash, a wrong result or a blocked flow.

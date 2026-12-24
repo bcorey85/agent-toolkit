@@ -11,6 +11,7 @@ import command_words
 import inline_python_writes
 import launched_command
 from bash_ast import parse_bash, unquote_word, walk_scoped
+from bash_ast_nodes import _walk
 from bash_ast_walk import UNREAD_DIRECTORY
 from bash_ast_words import command_words as ast_command_words
 
@@ -196,6 +197,18 @@ def _redirect_write(node, directory):
     if not command_words.redirection_writes_file(operator, target):
         return None
     return FileWrite(target, raw_target, directory)
+
+
+def redirect_write_targets(root):
+    """The destination of every write redirect in the tree, on any statement or compound, unquoted."""
+    targets = []
+    for node in _walk(root):
+        if node.kind != "redirect":
+            continue
+        write = _redirect_write(node, "")
+        if write is not None:
+            targets.append(write.target)
+    return targets
 
 
 def _heredoc_from_node(redirect):

@@ -46,7 +46,6 @@ PGREP_WORD = re.compile(r"\bpgrep\b([^|;&]*)")
 BRACKET_CLASS = re.compile(r"\[[^\]]+\]")
 SEARCH_PROGRAMS = {"rg", "grep", "egrep"}
 SEARCH_VALUE_FLAGS = {
-    "-e",
     "-g",
     "--glob",
     "--iglob",
@@ -83,6 +82,7 @@ class AutomatedItem(NamedTuple):
     command: str | None
     code_lines: list
     closing_skill: str | None
+    number: int
 
 
 def self_matching_pgrep(command):
@@ -185,9 +185,8 @@ def count_mismatch(command, item_text, code_lines):
     return stated, from_code
 
 
-def phase_code_lines(lines, section):
+def phase_code_lines(section_lines):
     """The lines inside fenced code blocks of one phase section, fence lines left out."""
-    section_lines = lines[section["start"] : section["end"]]
     fenced = script_utils.fenced_line_indexes(section_lines)
     return [line for index, line in enumerate(section_lines) if index in fenced and not FENCE_LINE.match(line)]
 
@@ -203,16 +202,17 @@ def automated_items_in_plan(lines, repo_dir, plan_name="plan"):
     for phase_id, section in spans:
         skill = plan_format.closing_skill(section["title"])
         section_lines = lines[section["start"] : section["end"]]
-        code_lines = phase_code_lines(lines, section)
+        code_lines = phase_code_lines(section_lines)
         rows = plan_format.automated_verification_rows(
             section_lines, plan_name, section["start"] + 1, strict=True, phase=phase_id
         )
         for _, line in rows:
-            label = f"{phase_id}.{len(items) + 1}"
+            number = len(items) + 1
+            label = f"{phase_id}.{number}"
             if not skill and plan_format.runs_no_command(line):
                 continue
             command = plan_verification.verification_command(line, repo_dir)
-            items.append(AutomatedItem(label, line, command, code_lines, skill))
+            items.append(AutomatedItem(label, line, command, code_lines, skill, number))
     return items
 
 
@@ -271,10 +271,10 @@ def dry_run(plan_path, repo_dir, skipped, timeout, *, scoped_only=False):
         print(error)
         return 1
     deadline = time.monotonic() + timeout
-    for label, line, command, code_lines, closing_skill in items:
+    for label, line, command, code_lines, closing_skill, number in items:
         item_text = plan_format.automated_item_text(line)
         owed = scoped_only and command is not None and close_proof.is_owed(command, repo_dir)
-        if owed and int(label.split(".")[1]) not in skipped:
+        if owed and number not in skipped:
             needs_answer = report_close_verdict(label, command, plan_path, repo_dir) or needs_answer
             continue
         if closing_skill:
@@ -284,7 +284,7 @@ def dry_run(plan_path, repo_dir, skipped, timeout, *, scoped_only=False):
             print(f"CHECK {label} UNPARSED {item_text[:120]}")
             needs_answer = True
             continue
-        if int(label.split(".")[1]) in skipped:
+        if number in skipped:
             print(f"CHECK {label} SKIPPED {command}")
             continue
 

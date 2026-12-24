@@ -127,6 +127,9 @@ def fill_files(command, repo_root, *, base="HEAD", paths=None):
         return command
 
     directory = command_directory(command, repo_root)
+    if paths is None and not os.path.isdir(directory):
+        return None
+
     changed_file_list = (
         [name for name in script_utils.changed_files(directory, base) if (pathlib.Path(directory) / name).is_file()]
         if paths is None

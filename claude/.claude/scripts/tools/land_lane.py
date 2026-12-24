@@ -597,8 +597,9 @@ def land(
             phrase, action = watch_after_landing(main, remote, base, landed)
             if action in ("reverted", "revert-failed"):
                 raise LandError(phrase)
-            if phrase and action != "skipped":
-                landed = landed._replace(outcome=f"{landed.outcome}; {phrase}")
+            if phrase:
+                watch_note = script_utils.one_line(phrase, limit=None)
+                landed = landed._replace(outcome=f"{landed.outcome}; {watch_note}")
             return landed
     raise LandError(f"{remote}/{base} moved during all {MAX_ATTEMPTS} attempts ({last_cause})")
 

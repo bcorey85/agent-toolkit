@@ -27,14 +27,6 @@ Suppress these unless you have a specific, evidence-backed reason to override:
 - **Style preferences or "consider"-style suggestions.** If it's not wrong, don't surface it.
 - **Theoretical edge cases that require contrived inputs.** Don't flag without tracing whether the bad input can actually arrive.
 - **Missing documentation/comments** unless the project explicitly requires them (check AGENTS.md).
-- **Anything a specialist owns — out of your scope entirely.** Each runs as a post-convergence pass (`review-loop` Step 6b).
-  - Query/I/O cost — N+1, unbounded queries, missing indexes, over-fetch, serial awaits, per-item round-trips, big-O → `perf-reviewer`.
-  - Structure — duplication, re-implementing an existing helper, layer placement, naming drift, dead weight, cohesion → `smell-reviewer`.
-  - Security depth — exploit paths, authz/IDOR, tenant isolation, injection, crypto/session/CORS → `security-reviewer`. The two blatant cases that stay yours are in Do Flag.
-  - Low-value-test culling → `test-intent-reviewer` at branch exit.
-
-  `[comment-noise]` stays yours — a diff-hygiene rule, not structure.
-
 - **Pattern-matched anti-patterns without evidence the anti-pattern applies.** "God object" complaints about a class that's intentionally cohesive. Trace the actual harm before flagging.
 - **Missing tests for behaviors that aren't reachable or aren't worth covering.** Test gaps matter when the behavior could regress silently. They don't matter for code paths that are exercised by integration tests, are trivially correct, or are intentionally out of scope.
 - **Error-handling that "looks missing" but propagates intentionally.** Many codebases let errors bubble to a top-level handler. Don't flag missing try/catch unless you've verified the project pattern requires it locally.
@@ -45,7 +37,10 @@ Suppress these unless you have a specific, evidence-backed reason to override:
 Flag these:
 
 - **Bugs that will manifest in normal use.** Not contrived inputs — actual paths a real caller will hit.
-- **Blatant security red flags only** — a hardcoded/committed secret, or a new externally-reachable endpoint with literally no auth check. Everything deeper is `security-reviewer`'s (see Do NOT Flag) — do not attempt exploit-path analysis here.
+- **Security issues** — a hardcoded/committed secret, a new externally-reachable endpoint with no auth check, exploit paths, authz/IDOR, tenant isolation, injection, crypto/session/CORS.
+- **Query/I/O cost** — N+1, unbounded queries, missing indexes, over-fetch, serial awaits, per-item round-trips, big-O.
+- **Structure** — duplication, re-implementing an existing helper, layer placement, naming drift, dead weight, cohesion.
+- **Low-value tests** — tests to cull.
 - **Test gaps for behaviors that could regress silently.** New behavior with no test that would catch a regression. Existing test that no longer asserts what it claims to. Tautological assertions (`expect(x).toBe(x)`).
 - **Narration comments introduced by this diff (`[comment-noise]`).** A comment ADDED in the change that a busy engineer new to the code would not need: restating the next line, section banners, label comments, or JSDoc tags restating types. disposition `fix` (never `blocker`), prefix `[comment-noise]`; the fix is deletion. **Tightly bounded**: only comments this diff added, never pre-existing ones, and never a public-API JSDoc _description_ sentence (it's redundant tags that go, not the purpose line).
 - **Architectural violations of stated project conventions.** Check AGENTS.md and similar docs. Violations of _stated_ conventions matter; deviations from your personal preferences don't.

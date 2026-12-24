@@ -148,7 +148,9 @@ def _must_be_readable(spans, closing):
     also lists checks in prose."""
     if any(check_scope.runs_tests(span) for span in spans):
         return True
-    return not closing and not any(check_scope.is_check(span) for span in spans)
+    return not closing and not any(
+        check_scope.is_check(span) and not check_scope.has_unread_folder_flag(span) for span in spans
+    )
 
 
 def shape_refusal(command):

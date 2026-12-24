@@ -12,10 +12,12 @@ from typing import NamedTuple
 
 import bash_ast
 import bash_known_values
+from bash_ast_file_writes import redirect_write_targets
 from bash_ast_nodes import _offset_converter, _walk
 from bash_ast_words import decode_ansi_c
+from launched_command import SHELL_INTERPRETERS
 
-SHELLS = frozenset({"bash", "sh", "dash", "zsh", "ksh", "csh", "tcsh", "fish"})
+SHELLS = frozenset(SHELL_INTERPRETERS | {"csh", "tcsh", "fish"})
 STDIN_OPERANDS = frozenset({"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"})
 MAX_DEPTH = 4
 UNREADABLE_DEPTH = "nested-too-deep"
@@ -27,9 +29,6 @@ CALL_NODE_KINDS = frozenset({"command", "declaration_command", "test_command", "
 DECLARATION_NAMES = frozenset({"export", "local", "declare", "typeset", "readonly"})
 # A backslash-newline inside a word: the shell drops both, joining the two halves into one word.
 MIDWORD_CONTINUATION = re.compile(r"(?<=[^\s\\])\\\r?\n(?=\S)")
-
-WRITE_REDIRECT = re.compile(r"^\s*(?:\d+|&)?(>>|>\||>(?!&)|&>>|&>)|^\s*(?:\d+)?(>&)\s*(?!\d+\s*$|-\s*$)")
-REDIRECT_OPERATOR = re.compile(r"^\s*(?:\d+|&)?(<<<|<<-?|&>>|&>|>>|>\||>&|<&|<>|<|>)")
 
 
 # tree-sitter-bash reads `cmd <<'EOF' 2>&1 | head` as a syntax error, though bash runs it; it reads the same command
@@ -241,7 +240,7 @@ class _CallReader:
             self.unreadable = self.unreadable or UNREADABLE_SKIPPED
             return
         self.read_statements(parsed, depth, handed_by)
-        self.write_targets.extend(_write_targets(parsed.root))
+        self.write_targets.extend(redirect_write_targets(parsed.root))
         for script in unread_scripts:
             self.read_text(script, depth + 1, handed_by="")
 
@@ -550,21 +549,6 @@ def _substitution_kind(parsed, statement):
             start = parsed.compounds[number].span.start
             return ">(" if parsed.text[start : start + 1] == ">" else "<("
     return ""
-
-
-def _write_targets(root):
-    """The destination of every write redirect in the tree, on any statement or compound, unquoted."""
-    targets = []
-    for node in bash_ast._walk(root):
-        if node.kind not in ("redirect", "file_redirect"):
-            continue
-        destination = next((child for child in node.children if child.field == "destination"), None)
-        if destination is None:
-            continue
-        prefix = node.text[: max(0, len(node.text) - len(destination.text))]
-        if WRITE_REDIRECT.match(prefix + destination.text) and not prefix.rstrip().endswith("<"):
-            targets.append(bash_ast.unquote_word(destination))
-    return targets
 
 
 def _inner(call, argv, handed_by=None, keep_stdin=True):

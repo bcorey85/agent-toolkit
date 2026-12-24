@@ -36,6 +36,7 @@ import shebang
 import source_paths
 import source_text
 from hook_input import emit_stderr
+from launched_command import SHELL_INTERPRETERS
 
 GIT_PROBE_TIMEOUT_SECONDS = 2
 MAX_FREE_BLOCK_LINES = 3
@@ -83,7 +84,6 @@ EVAL_DOMAIN_MARKERS = [
 ]
 AGENT_EVALS_CHECKOUT = re.compile(r"(^|/)agent-evals(-[^/]+)?/")
 SHELL_FILE = re.compile(r"\.(sh|bash|zsh)$")
-SHELL_INTERPRETERS = {"sh", "bash", "zsh"}
 PYTHON_INTERPRETER = re.compile(r"^python[0-9.]*$")
 CASE_SENSITIVE_MARKERS = [
     re.compile(pattern)

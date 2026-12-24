@@ -10,6 +10,7 @@ import unittest
 
 import row_files
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 sys.path[:0] = [str(toolkit_paths.LIB_DIR)]
 import branch_facts  # noqa: E402
@@ -18,14 +19,6 @@ SCRIPT = pathlib.Path(os.environ.get("BRANCH_FACTS_SCRIPT") or toolkit_paths.TEL
 LOG_BRANCH_ROW = pathlib.Path(
     os.environ.get("LOG_BRANCH_ROW_SCRIPT") or toolkit_paths.TELEMETRY_DIR / "log_branch_row.py"
 )
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 MODEL = "claude-opus-test"
 
 

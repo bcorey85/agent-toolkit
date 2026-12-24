@@ -59,7 +59,7 @@ def _target_arg_context(words, repo, cwd):
     if len(runner) >= 3 and is_python and runner[1] == "-m":
         skip = 4 if runner[2:4] == ["ruff", "check"] else 3
         return runner_start + skip, "path", cwd
-    if len(runner) >= 2 and program in ("bash", "sh"):
+    if len(runner) >= 2 and program in launched_command.SHELL_INTERPRETERS:
         return runner_start + 2, "path", cwd
     if [program, *runner[1:2]] in (["vitest", "run"], ["ruff", "check"]):
         return runner_start + 2, "path", cwd
@@ -78,38 +78,30 @@ def _target_path(word, mode, target_dir):
     return target_dir / word.partition("::")[0]
 
 
-def strip_deleted_from_statement(repo, cwd, words, deleted):
-    """(kept words or None, whether any word was removed, whether the whole command must be dropped)."""
+def find_deleted_targets(repo, cwd, words, deleted):
+    """(the positions in `words` of the targets in `deleted`, whether the whole command must be dropped)."""
     context = _target_arg_context(words, repo, cwd)
     if context is None:
-        return words, False, False
+        return [], False
     arg_start, mode, target_dir = context
     value_options = _value_options(mode)
-    kept = list(words[:arg_start])
-    removed = 0
+    removed = []
     remaining_targets = 0
     skip_value = False
-    for word in words[arg_start:]:
+    for position, word in enumerate(words[arg_start:], arg_start):
         if skip_value:
-            kept.append(word)
             skip_value = False
             continue
         if word.startswith("-"):
-            kept.append(word)
             skip_value = word in value_options
             continue
         candidate = _target_path(word, mode, target_dir)
         if candidate.resolve() in deleted:
-            removed += 1
+            removed.append(position)
             continue
         if candidate.is_file() or candidate.is_dir():
             remaining_targets += 1
-        kept.append(word)
-    if removed == 0:
-        return words, False, False
-    if remaining_targets == 0:
-        return None, True, True
-    return kept, True, False
+    return removed, bool(removed) and remaining_targets == 0
 
 
 def without_files(command, repo, files):
@@ -122,17 +114,15 @@ def without_files(command, repo, files):
 
     cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
     words = list(statement.all_words)
-    kept, removed_any, drop = strip_deleted_from_statement(repo, cwd, words, files)
+    removed, drop = find_deleted_targets(repo, cwd, words, files)
     if drop:
         return None
-    if not removed_any:
+    if not removed:
         return command
 
-    rebuilt = shlex.join(kept)
-    if statement is not parsed.statements[0]:
-        cd_step = shlex.join(parsed.statements[0].all_words)
-        rebuilt = f"{cd_step} {statement.operator} {rebuilt}"
-    return rebuilt
+    nodes = [statement.word_nodes[position - len(statement.assignments)] for position in removed]
+    spans = [_cut_span(parsed.text, node) for node in nodes]
+    return _spliced(parsed.text, spans, "")
 
 
 def _names_existing_target(word, target_dir):
@@ -156,6 +146,19 @@ def runner_statement(parsed):
     if len(statements) != 1 or statements[0].compound:
         return None
     return statements[0]
+
+
+def _cut_span(text, node):
+    """The byte span that cuts the word of `node` out of `text`, with the blanks before it, so a person can type the
+    command back as printed. A newline stays: a backslash before it joins two lines. An escaped blank stays, and one
+    blank stays when the word touches what follows (`2 gone.py>out` must not become `2>out`)."""
+    encoded = text.encode()
+    start = len(encoded[: node.start].rstrip(b" \t"))
+    backslashes = start - len(encoded[:start].rstrip(b"\\"))
+    start += backslashes % 2
+    if encoded[node.end : node.end + 1] not in (b"", b" ", b"\t", b"\n"):
+        start = min(start + 1, node.start)
+    return start, node.end
 
 
 def _spliced(text, spans, replacement):
@@ -252,10 +255,8 @@ def with_django_labels(command, repo, labels):
     statement = step.statement
     first = step.arg_start - len(statement.assignments)
     nodes = [statement.word_nodes[first + position] for position in positions]
-    encoded = step.text.encode()
-    # A label that is cut takes the blanks before it, so a person can type the command back as printed.
     spans = [(nodes[0].start, nodes[0].end)]
-    spans += [(len(encoded[: node.start].rstrip()), node.end) for node in nodes[1:]]
+    spans += [_cut_span(step.text, node) for node in nodes[1:]]
     return _spliced(step.text, spans, shlex.join(labels))
 
 

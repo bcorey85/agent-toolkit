@@ -57,13 +57,8 @@ ALLOWED_HITS = [
     ),
     (
         "scripts/lib/steering_files.py",
-        'candidate = pathlib.Path.home() / "dotfiles"',
-        "names the main checkout's agent file, whose lines a hillclimb run lists; no code is loaded from it",
-    ),
-    (
-        "scripts/lib/steering_files.py",
-        'resolved.is_relative_to(real_home / "dotfiles"',
-        "judges a loaded file's path against the main checkout's git-ignored folders",
+        'return (pathlib.Path.home() / ".claude").resolve()',
+        "finds the main checkout, to list its agent files and judge its git-ignored folders; no code is loaded from it",
     ),
     (
         "scripts/lib/steering_files.py",
@@ -103,7 +98,6 @@ ALLOWED_HITS = [
     ("scripts/tools/merge_gate.py", "python3 ~/.claude/scripts/tools/land_lane.py", PRINTED),
     ("scripts/tools/rule-anchors.sh", 'rel="${rel#"$HOME"/.claude/}"', "strips the home prefix to print a path"),
     ("skills/cc/claude-comments-consume", "REVIEW_FILE=", DATA_FILE + " (claude-comments.md)"),
-    ("skills/review/log-perf-finding", "out=", DATA_FILE + " (backend-perf-findings.md)"),
 ]
 
 

@@ -214,8 +214,9 @@ FOLDER_VALUE_FLAGS = {
 NODE_TEST_FLAG = "--test"
 PLAYWRIGHT_TEST_WORD = "test"
 RUNNER_LAUNCHERS = (["npx"], ["bunx"], ["bundle", "exec"])
-# The flag with which each package manager runs a command in another folder.
-PACKAGE_FOLDER_FLAGS = {"npm": "--prefix", "pnpm": "-C", "yarn": "--cwd"}
+# The flags with which each package manager runs a command in another folder. A command the toolkit writes uses the
+# first, and check_scope.package_folder_split names the folder for the first alone.
+PACKAGE_FOLDER_FLAGS = {"npm": ("--prefix",), "pnpm": ("-C", "--dir"), "yarn": ("--cwd",)}
 # The words with which each package manager runs a dependency's binary as the next word.
 PACKAGE_BINARY_LAUNCHERS = {"npm": ["exec", "--"], "pnpm": ["exec"], "yarn": ["run"]}
 WHOLE_GO_MODULE = "./..."
@@ -286,7 +287,7 @@ PACKAGE_MANAGERS = word_set("pip pip3 uv npm pnpm yarn bun poetry pipenv pdm car
 PACKAGE_VERBS_AND_LOOKUPS = PACKAGE_VERBS | word_set("show list ls info view download search why outdated")
 # The package-manager flags that take a value word, which is no verb. `-w` takes one in npm only; elsewhere it is a
 # switch (pnpm `--workspace-root`).
-PACKAGE_VALUE_FLAGS = {"--prefix", "--filter", "-F", "--dir", "-w", "--workspace", "--cwd", "-C"}
+PACKAGE_VALUE_FLAGS = {"--filter", "-F", "-w", "--workspace"}.union(*PACKAGE_FOLDER_FLAGS.values())
 LOOKUP_PROGRAMS = {"which", "whereis", "type"}
 # The words besides the PACKAGE_BINARY_LAUNCHERS word with which a package manager runs the next word as a program
 # (`bun x vitest`, `pnpm dlx vitest`).

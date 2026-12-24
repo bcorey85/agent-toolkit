@@ -11,7 +11,8 @@ import unittest
 import unittest.mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from gh_stub import GIT_ENV, GREEN, GhStub, listing, run_entry
+from gh_stub import GREEN, GhStub, listing, run_entry
+from isolated_state import GIT_ENV
 from toolkit_paths import LIB_DIR, MERGE_GATE_SCRIPT, REPO_ROOT, TOOLS_DIR
 
 SCRIPTS_SOURCE = MERGE_GATE_SCRIPT.resolve().parents[1]

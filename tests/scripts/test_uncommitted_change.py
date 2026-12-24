@@ -10,6 +10,7 @@ import tempfile
 import unittest
 
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 MODULE = pathlib.Path(os.environ.get("UNCOMMITTED_CHANGE_MODULE") or toolkit_paths.LIB_DIR / "uncommitted_change.py")
 sys.path.insert(0, str(MODULE.parent))
@@ -17,13 +18,7 @@ module_spec = importlib.util.spec_from_file_location("uncommitted_change", MODUL
 uncommitted_change = importlib.util.module_from_spec(module_spec)
 module_spec.loader.exec_module(uncommitted_change)
 
-GIT_ENV = {
-    **os.environ,
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@t",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@t",
-}
+ENVIRONMENT = {**os.environ, **GIT_ENV}
 
 
 class UncommittedChangeTest(unittest.TestCase):
@@ -38,7 +33,7 @@ class UncommittedChangeTest(unittest.TestCase):
         self.git("commit", "-q", "-m", "init")
 
     def git(self, *args):
-        subprocess.run(["git", *args], cwd=self.repo, env=GIT_ENV, check=True, capture_output=True)
+        subprocess.run(["git", *args], cwd=self.repo, env=ENVIRONMENT, check=True, capture_output=True)
 
     def test_a_clean_tree_prints_one_line(self):
         self.assertEqual(uncommitted_change.hunk_lines(self.repo), ["no uncommitted change"])
@@ -108,15 +103,21 @@ class UncommittedChangeTest(unittest.TestCase):
         sub_source = self.repo.parent / (self.repo.name + "-sub-source")
         sub_source.mkdir()
         self.addCleanup(shutil.rmtree, sub_source, True)
-        subprocess.run(["git", "init", "-q"], cwd=sub_source, env=GIT_ENV, check=True, capture_output=True)
+        subprocess.run(["git", "init", "-q"], cwd=sub_source, env=ENVIRONMENT, check=True, capture_output=True)
         (sub_source / "f.txt").write_text("1\n")
-        subprocess.run(["git", "add", "."], cwd=sub_source, env=GIT_ENV, check=True, capture_output=True)
-        subprocess.run(["git", "commit", "-q", "-m", "s"], cwd=sub_source, env=GIT_ENV, check=True, capture_output=True)
+        subprocess.run(["git", "add", "."], cwd=sub_source, env=ENVIRONMENT, check=True, capture_output=True)
+        subprocess.run(
+            ["git", "commit", "-q", "-m", "s"], cwd=sub_source, env=ENVIRONMENT, check=True, capture_output=True
+        )
         self.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", str(sub_source), "sub")
         self.git("commit", "-q", "-m", "add sub")
         (self.repo / "sub" / "f.txt").write_text("2\n")
         subprocess.run(
-            ["git", "commit", "-q", "-am", "move"], cwd=self.repo / "sub", env=GIT_ENV, check=True, capture_output=True
+            ["git", "commit", "-q", "-am", "move"],
+            cwd=self.repo / "sub",
+            env=ENVIRONMENT,
+            check=True,
+            capture_output=True,
         )
 
         self.assertEqual(uncommitted_change.hunk_lines(self.repo), ["sub (changed)"])

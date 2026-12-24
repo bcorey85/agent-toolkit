@@ -9,6 +9,7 @@ from unittest import mock
 
 import row_files
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 import verifier_rows
@@ -22,15 +23,6 @@ FINDER = pathlib.Path(
     os.environ.get("LOG_REVIEW_FINDING_SCRIPT") or REAL_CLAUDE / "skills" / "review" / "log-review-finding"
 )
 REPO_NAMER = pathlib.Path(os.environ.get("REPO_NAME_SCRIPT") or REAL_CLAUDE / "scripts" / "tools" / "repo-name")
-
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 
 TICKET = """# LED-9: Thing
 

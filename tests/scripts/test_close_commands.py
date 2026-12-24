@@ -13,16 +13,9 @@ import unittest
 import fake_gh
 import suites_setting_file
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 SCRIPT = pathlib.Path(os.environ.get("CLOSE_COMMANDS_SCRIPT") or toolkit_paths.REVIEW_DIR / "close_commands.py")
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 PLAN = "docs/plans/task/spec.md"
 # `manage.py test` as Django loads it: a directory label is discovered, another is loaded by name, a test runs once.
 MANAGE = """import os

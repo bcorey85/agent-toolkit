@@ -65,7 +65,8 @@ def package_script_command(manager, package_rel, arguments):
     # `<manager> [<folder flag> <dir>] <arguments>`: one simple command, with no `cd` before it.
     if not package_rel:
         return f"{manager} {arguments}"
-    return f"{manager} {check_scope.PACKAGE_FOLDER_FLAGS[manager]} {shlex.quote(package_rel)} {arguments}"
+    folder_flag = check_scope.PACKAGE_FOLDER_FLAGS[manager][0]
+    return f"{manager} {folder_flag} {shlex.quote(package_rel)} {arguments}"
 
 
 def launched_binary(manager, binary_command):

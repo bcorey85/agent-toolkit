@@ -10,14 +10,14 @@ import unittest
 from unittest import mock
 
 import toolkit_paths
-from coder_gate_test_support import GIT_IDENTITY, CommandCheckScopeCase, load_check_scope
+from coder_gate_test_support import CommandCheckScopeCase, load_check_scope
+from isolated_state import GIT_ENV
 
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 import coder_gate_commands
 
 check_scope = load_check_scope()
 check_scan = importlib.import_module("check_scan")
-pytest_config = importlib.import_module("pytest_config")
 
 
 class CommandCheckScopeTests(CommandCheckScopeCase):
@@ -119,32 +119,6 @@ class CommandCheckScopeTests(CommandCheckScopeCase):
         self.assertEqual(["pnpm", "exec", "vitest", "run", "a.test.ts"], flagged.words)
         self.assertEqual(changed_directory.words, flagged.words)
         self.assertEqual(pathlib.Path(changed_directory.cwd), pathlib.Path(flagged.cwd))
-
-    def test_a_flagged_command_naming_every_test_root_of_its_flag_folder_reads_as_whole(self):
-        package = self.project / "pkg"
-        (package / "spec").mkdir(parents=True)
-        (package / "integration").mkdir()
-        (package / "pytest.ini").write_text("[pytest]\ntestpaths = spec integration\n")
-        # Only a pytest run reads test roots, and no folder-flag package manager runs pytest, so the scope is read at
-        # the scan: the flagged form hands the scope reader the same folder and words as the `cd` form, and
-        # that folder holds the test roots the words name.
-        scanned = []
-        for path_words in ("spec integration", "spec"):
-            scanned.clear()
-            scan = check_scan.CheckScan()
-            with mock.patch.object(check_scan, "scan_words", side_effect=lambda command, *_: scanned.append(command)):
-                check_scan.scan_command(f"pnpm -C pkg exec pytest {path_words}", str(self.project), scan)
-                check_scan.scan_command(f"cd pkg && pnpm exec pytest {path_words}", str(self.project), scan)
-
-            flagged, changed_directory = scanned
-            self.assertEqual(changed_directory.words, flagged.words, path_words)
-            self.assertEqual(pathlib.Path(changed_directory.cwd), pathlib.Path(flagged.cwd), path_words)
-            self.assertEqual({"spec", "integration"}, pytest_config.configured_test_roots(flagged.cwd), path_words)
-            self.assertEqual(
-                check_scope.direct_check_scope(changed_directory.words, changed_directory.cwd),
-                check_scope.direct_check_scope(flagged.words, flagged.cwd),
-                path_words,
-            )
 
     def test_a_tests_folder_beside_the_testpaths_is_not_a_test_root(self):
         (self.project / "tests").mkdir()
@@ -445,7 +419,7 @@ class PackageFolderFlagTests(unittest.TestCase):
         temp_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temp_directory.cleanup)
         self.repo = pathlib.Path(temp_directory.name).resolve()
-        self.env = {**os.environ, **GIT_IDENTITY}
+        self.env = {**os.environ, **GIT_ENV}
         subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True, env=self.env)
         (self.repo / "pkg" / "src").mkdir(parents=True)
         (self.repo / "pkg" / "src" / "a.ts").write_text("export {}\n")
