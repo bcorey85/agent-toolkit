@@ -253,7 +253,7 @@ If a listed finding turns out to be a false positive on inspection, skip it and 
 For each finding you skip, write one line in your report in the form `SKIPPED <n>: <reason>`, where n is the finding's number. For a hold, use `OPEN QUESTIONS` to name each affected finding and decision; it is not a skip.
 For a test request skipped under coder-core's scope rule, cite the limiting criterion or repo rule and the count if capped.
 
-Run only tests for the files you changed. The loop runs targeted checks after your pass.
+Run only tests for the files you changed. The loop runs the checks after the last fix.
 
 Files in scope: <the round's files plus the files the findings name>
 
@@ -283,19 +283,13 @@ Then verify, in this order:
    `.begin()`, `for update`, `savepoint`, `atomic`, a name ending in `lock` or `mutex`), and did not write it elsewhere,
    put every file of the pass back from `<pre-pass tree>`, drop only the `strays` entries this pass added (those with this round's `round<r>-strays.diff`), and end the loop: reason `fix_removed_guard`. When the diff at the loop's start added lines
    and the passes together removed half or more of them, end the loop: reason `fix_gutted_change`.
-4. **Targeted check.** Run `python3 ~/.claude/scripts/code/code_wait.py check '<repo>' -- --base <base>
-   --log '<run folder>/check.log'`, plus `--plan '<plan>' --phase <N>` when both exist. Exit 4 means the check still
-   runs: repeat `python3 ~/.claude/scripts/code/code_wait.py check '<repo>'` until it exits with another code, and
-   never read 4 as a pass or a failure. After any repair, the flagged call takes `--restart` before the `--`. Exit 2
-   ends the loop: reason `check_setup_fault`. Exit 3 means no result: make the flagged call again once, end the loop
-   on a second exit 3 with reason `check_no_result`, and never record it as `failed_check`. Exit 0 with a `pre-existing failure: <commit>` line means that step's failures all
-   fail the same way on the base commit: report it in the result as a pre-existing failure, never as `failed_check`,
-   and send no repair packet. Record any other failure as `failed_check` in `<state>` until a later check covers it.
-   If its repair is held, do not retry; finish the ticket checks and dispositions below before returning to the caller.
-   Otherwise on a nonzero exit, use the Step 5 packet with the same scope, criteria, notes and approval rules.
-   Add `The check command fails. Fix the cause. Its whole output is in <log>.` and the result lines. Triage the
-   reply before retrying or verifying again. End after two failing targeted checks unless the repair is held;
-   reason `check_still_failing`.
+4. **Checks, once, after the last fix.** When no further fix pass is coming, run the tests, lint and type checks of
+   the parts the diff changes, with the commands the repo documents (CLAUDE.md, README, package scripts, CI
+   workflow). Never run a whole suite: the repo's CI runs it. A command answered from a cache counts as run. A failure
+   the diff caused goes to one coder, with the Step 5 packet, the same scope, criteria, notes and approval rules, and
+   the output; then rerun only what failed. Record a failure that stays as `failed_check` in `<state>` (reason
+   `check_still_failing` when it ends the loop). Report each command with its result, and when the repo has no CI,
+   that the whole suite was not run.
    After each fix pass check the final files against each affected `Ticket criteria` item in `<state>`.
    Include any `Branch test cap` from the notes in this check, even when it came only from the brief.
    For an absence criterion, search its full scope, including tests and new files in scope. Record the criterion
@@ -308,7 +302,7 @@ Then verify, in this order:
    `<round budget>`, end the loop: reason `max_rounds_reached` (its fix is checked, never reviewed again). Else start
    round 2 at Step 1.
 
-When no `fix` is open after a review: run Step 5.4 on the tree, then go to Step 6. With no ask
+When no `fix` is open after a review: run Step 5.4, then go to Step 6. With no ask
 open either, end the loop: reason `no_actionable_findings`.
 
 ## Step 6: asks
@@ -366,7 +360,7 @@ On every early exit, include pending decisions with their evidence in `open`. Pr
 for fresh review if the tree changed or no valid snapshot exists. Carry each failed check from the caller
 or loop until a covering pass. No credit while a decision or failure remains.
 
-In `phase` scope no credit command runs: `plan_edit.py tick` accepts the phase from the targeted check's evidence on the current tree.
+In `phase` scope no credit command runs.
 
 `credit` on a clean ending is `reserved for /close-branch`; on a blocked ending, the reason the loop stopped.
 

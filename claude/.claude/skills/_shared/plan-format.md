@@ -91,7 +91,7 @@ Header links: whichever upstream artifacts exist. Do not invent links.
 - [ ] Phase 1: Walking skeleton — thinnest path through every Phase 0 contract (risk: low|high)
 - [ ] Phase 2: [name] (risk: low|high)
 
-- [ ] Phase N: Close pass — /close-branch review, fixes, full check and criteria, recap (risk: high)
+- [ ] Phase N: Close pass — /close-branch review, fixes, criteria, checks, recap (risk: high)
 
 ## What We're NOT Doing
 
