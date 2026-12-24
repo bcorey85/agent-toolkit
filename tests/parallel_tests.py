@@ -231,14 +231,16 @@ def describe_path(path):
 
 def leftover_report(output):
     # Returns the lines that say what is still in each folder `output` reports as not empty, or "" when it reports none.
-    folders = list(dict.fromkeys(NOT_EMPTY_ERROR.findall(output)))
+    reported_folders = NOT_EMPTY_ERROR.findall(output)
+    folders = list(dict.fromkeys(reported_folders))
     lines = []
     for folder in folders[:LEFTOVER_FOLDER_LIMIT]:
         unlisted = []
-        paths = list(itertools.islice(walk_paths(folder, unlisted), LEFTOVER_PATH_LIMIT + 1))
+        found_paths = walk_paths(folder, unlisted)
+        paths = list(itertools.islice(found_paths, LEFTOVER_PATH_LIMIT + 1))
         lines.append(f"left in {folder!r} after the run:")
         lines.extend(describe_path(path) for path in paths[:LEFTOVER_PATH_LIMIT])
-        lines.extend(f"  not listed: {error}" for error in unlisted[:LEFTOVER_PATH_LIMIT])
+        lines.extend(f"  not listed: {error}" for error in unlisted)
         if len(paths) > LEFTOVER_PATH_LIMIT:
             lines.append(f"  more paths not shown (limit {LEFTOVER_PATH_LIMIT})")
     if len(folders) > LEFTOVER_FOLDER_LIMIT:
