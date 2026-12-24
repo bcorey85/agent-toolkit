@@ -8,8 +8,7 @@ too. A shell-expanded base comes from the verified targeted receipt of the call,
 It fails open on the transcript: one that is missing, unreadable or another agent's is never judged. It fails closed
 on a call of phase_start.py, plan_edit.py, full_check.py or `code_wait.py check` that cannot be read as bash: the
 phase is not reviewed.
-gates/turn_end_gate.py (SubagentStop) and code/coder_gate.py `hook` (SubagentHandback) call it, and neither checks
-the event name here."""
+gates/turn_end_gate.py (SubagentStop) calls it. This module checks no event name."""
 
 import os
 import pathlib

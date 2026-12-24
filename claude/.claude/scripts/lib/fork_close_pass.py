@@ -11,8 +11,8 @@ live work tree (still checking open criteria boxes). A tick made by an earlier r
 so it is not judged. Keeps no state file.
 
 Fails open: an unreadable transcript, meta file or plan, and a plan that does not parse, pass with a line on stderr
-that names this check. Two callers, each beside fork_review.missing_review_reason: gates/turn_end_gate.py
-(SubagentStop) and code/coder_gate.py `hook` (PreToolUse SubagentHandback). This module checks no event name."""
+that names this check. gates/turn_end_gate.py (SubagentStop) calls it, beside fork_review.missing_review_reason.
+This module checks no event name."""
 
 import os
 import pathlib

@@ -28,13 +28,13 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
 2. **Write the stop** from the loop's result block when it ends:
    - `action: done`: `reason`, `round`, each `fixed`, `skipped`, `advisory` and `rejected` finding in one line, each `open` finding, any `blocker` and `failed_check`, `credit`, and when `close_check=true`, the `reviewed_tree`, exact `credit_command` and `criteria` (result, gaps, deferred, checklist), when present.
    - Either action: `coverage` verbatim when present, on its own line outside credit; each `strays` line that is not `none`; and the combined `HELPER TRIAL:` line if present.
-   - `action: ask`: each ask (id, file:line, title, detail), blocker and failing check. Never rule a user-handed ask yourself. End with `To go on: /close-branch resume <your ruling>` when `close_check=true`, else `To go on: /review resume <your ruling>`.
+   - `action: ask`: each ask (id, file:line, title, detail), blocker and failing check. Never rule a user-handed ask yourself. End with `To go on: /close-branch resume <your ruling>` when `close_check=true`, else `To go on: /review resume --repo <repo> <your ruling>`.
 
    A finished run with nothing waiting on the user has no `To go on:` line. End the run per `fork-runner.md` § Ending the run hands back.
 
-3. **Resume** (the args start with `resume`):
-   - When the text after `resume` starts with `state=<path>`, use that `<state>` and pass the rest as the user's ruling.
-   - Otherwise use `<run folder>/review-run-loop.md` as `<state>` (`<run folder>/review-loop.md` when neither it nor `review-run-loop.prev.md` exists; with only the `.prev.md`, end with one line: a /code phase started since and moved the state there, so run /review again), and pass all text after `resume` as the user's ruling.
+3. **Resume** (the args start with `resume`, then `repo=<repo>`):
+   - When `state=<path>` comes next, use that `<state>` and pass the rest as the user's ruling.
+   - Otherwise use `<run folder>/review-run-loop.md` as `<state>` (`<run folder>/review-loop.md` when neither it nor `review-run-loop.prev.md` exists; with only the `.prev.md`, end with one line: a /code phase started since and moved the state there, so run /review again), and pass the rest as the user's ruling.
    - Read `<state>` and restore all saved inputs (`repo`, `base`, `scope`, `plan`, `phase`, `notes`, `model`, `close_check`, `ci_gate`, `criteria`, `lane`) and the saved addendum HEAD if present. Pick the stop file by the stop-file rule above step 1 and read it. Go to `~/.claude/skills/_shared/review-loop.md` Step 6 with the rulings, then step 2. Leave the saved state untouched until Step 6 checks the tree.
 
 ## Arguments
