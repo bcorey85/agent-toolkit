@@ -34,7 +34,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md`,
 1. Make moves 1 to 3 of the quality read. Check the plan against the code it names. Settle **Tradeoff decisions** and **Plan impacts** before you build on them.
 2. Write the code and its tests. Do only this phase. Edit repo files with the edit tools, so that the write checks see them. For a mechanical sweep, run one script and check its diff.
 3. Test the behavior the change can affect: the tests you wrote, the tests of the code you changed, and the tests of its unchanged callers. Name them by module or test. Run groups that share no database, port or file at the same time; put a long one in the background and work on. Never run a whole app, the whole suite, the base, or the plan's test commands for reassurance: the close proves those once on the final code. When a failure looks older than your change, say why from the code and leave the proof to the close.
-4. Make moves 4 to 11 over this phase's part of `git diff <base>` and the untracked files. Fix what they show, test it, and write the phase's record.
+4. Read this phase's part of `git diff <base>` and its new files in full, in chunks if the output is cut, and make moves 4 to 11 on them. Fix what they show, test it, and write the phase's record. After any later code edit, read the changed hunks and update the record before the tick.
 5. Look at `git status --short`: no scratch files, and no path that is staged but gone from disk.
 
 **Commits.** Never commit or stage beyond `/stage` by yourself, unless the user has said so.
