@@ -31,7 +31,7 @@ PROBLEM_HEADER = "the close run does not cover every plan check (review/close_co
 
 
 class RecordError(Exception):
-    """The store cannot be read."""
+    """The close's record cannot be read, or its base names no commit."""
 
 
 class Item(NamedTuple):
@@ -73,7 +73,7 @@ class Record(NamedTuple):
 
     @property
     def kept_off(self):
-        return self.ended is not None and self.outcome == "not run"
+        return self.ended is not None and self.ended["exit"] is None and not self.ended["timed_out"]
 
     def holds_line(self, line):
         """Whether `line` is a whole, non-blank line of the log, colors and outer spaces left out."""
@@ -180,6 +180,14 @@ def check_env(repo, plan):
     return gate_env.repo_check_env(repo, plan_rel)
 
 
+def named_base_commit(repo, base, *, required=False):
+    """The commit `base` names, or None when no base is given and none is `required`."""
+    commit = full_check_receipt.resolve_check_base(repo, base)
+    if not commit and (base or required):
+        raise RecordError(f"--base names no commit: {base}")
+    return commit
+
+
 class Records:
     """The stored rows, read once, against the code and the environment as they stand now. A base run is read only for
     the commit `base` names."""
@@ -187,9 +195,7 @@ class Records:
     def __init__(self, repo, plan, base=None):
         self.repo = repo
         self.plan = plan
-        self.base = full_check_receipt.resolve_check_base(repo, base)
-        if base and not self.base:
-            raise ValueError(f"--base names no commit: {base}")
+        self.base = named_base_commit(repo, base)
         self.env = check_env(repo, plan)
         self.tree = work_tree_id(repo)
         self.rows = read_records(repo)

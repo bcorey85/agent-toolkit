@@ -81,6 +81,18 @@ WRAPPER_VALUE_OPTIONS = {
 # The wrappers whose first word after their options is a value, not the command: timeout's duration, taskset's CPU
 # mask or list.
 WRAPPERS_WITH_A_LEADING_VALUE = {"timeout", "taskset"}
+# Launchers read only in the form where the program is their very next word, with no options.
+NEXT_WORD_LAUNCHERS = (
+    ("npx",),
+    ("bunx",),
+    ("pnpm", "exec"),
+    ("uv", "run"),
+    ("poetry", "run"),
+    ("pipenv", "run"),
+    ("pdm", "run"),
+    ("python", "-m"),
+    ("python3", "-m"),
+)
 # `uv run`, `poetry run`, `pdm run` and `pipenv run` run the command after their options.
 RUNNER_WRAPPERS = {
     "uv": command_words.word_set(

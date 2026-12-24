@@ -475,7 +475,8 @@ def keep_waiting(rows, owed, inputs):
     labels = dict.fromkeys([*inputs.ids, *inputs.labels])
 
     def name_of(item):
-        return next(iter(row_labels(item, labels)), item)
+        matched = row_labels(item, labels)
+        return next(iter(matched), item)
 
     proven = {name_of(row["item"]) for row in rows if row["verdict"] in ("done", "overridden") and not is_gap(row)}
     still = {name_of(item): item for item in owed if name_of(item) not in proven}

@@ -21,6 +21,7 @@ import makefile_text
 import whole_suite_steps
 from coder_gate_commands import FILES_PLACEHOLDER
 from launched_command import (
+    NEXT_WORD_LAUNCHERS,
     SHELL_INTERPRETERS,
     command_after_wrappers,
     interpreter_family,
@@ -38,17 +39,6 @@ PYTHON_LINT_IN_SCRIPT = re.compile(r"\b(?:ruff|flake8|pylint)\b")
 SCRIPT_ACCEPTS_ARGS = re.compile(r"\$(?:@|\*|#|1\b|\{@|\{\*|\{1\b)")
 LINT_SCRIPT_SUFFIXES = (".sh", ".py")
 TYPE_CHECKERS = {"tsc", "mypy", "pyright"}
-LINT_LAUNCHERS = (
-    ("npx",),
-    ("bunx",),
-    ("pnpm", "exec"),
-    ("uv", "run"),
-    ("poetry", "run"),
-    ("pipenv", "run"),
-    ("pdm", "run"),
-    ("python", "-m"),
-    ("python3", "-m"),
-)
 # The options under which each command's exit code still says whether the code passed.
 LINT_OPTIONS = {
     ("ruff", "check"): frozenset(
@@ -288,7 +278,7 @@ def listed_lint_commands(repo_dir, listed):
 
 
 def _past_launchers(words):
-    for launcher in LINT_LAUNCHERS:
+    for launcher in NEXT_WORD_LAUNCHERS:
         if words[: len(launcher)] == launcher:
             return _past_launchers(words[len(launcher) :])
     return words

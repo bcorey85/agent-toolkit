@@ -109,8 +109,8 @@ def reason_refusal(repo, reason, criteria_run=False, base_ref=None, review=None)
 
 
 def close_run_problem(repo, base_ref, plan, no_plan):
-    """ "" when the branch's plan owes no test command without a result on this tree, else why. With no `plan` named,
-    the plan close_state.py resolves for the branch; `no_plan` is refused when it resolves one."""
+    """ "" when every plan item the close asks for has a finished run and a verdict that counts, else why. With no
+    `plan` named, the plan close_state.py resolves for the branch; `no_plan` is refused when it resolves one."""
     root = script_utils.repo_root(repo)
     if root is None:
         return ""

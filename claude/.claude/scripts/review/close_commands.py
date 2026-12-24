@@ -438,7 +438,7 @@ def take_verdict(repo, plan, args):
     row = {"item": item.text, "run_id": record.run_id if record else "", "run_of": run_of}
     row |= {"verdict": args.verdict, "line": args.line, "reason": args.reason.strip()}
     row |= {"accepted_by": args.accepted_by.strip(), "base_line": args.base_line}
-    row |= {"base_run_id": base.run_id if base else "", "at": time.time()}
+    row |= {"base_run_id": base.run_id if base else ""}
     refusal = close_proof.verdict_problem(records, item, row)
     if refusal and (passes or record is None):
         raise CloseStopError(f"item {item.number}: {refusal}")
@@ -500,9 +500,7 @@ def run_verb(args, argv):
     if args.verb == "verdict":
         return take_verdict(repo, plan, args)
 
-    base = script_utils.git_output(repo, "rev-parse", "--verify", "--end-of-options", f"{args.base}^{{commit}}")
-    if not base:
-        raise CloseStopError(f"--base names no commit: {args.base}")
+    base = close_proof.named_base_commit(repo, args.base, required=True)
     if args.worker:
         return run_worker(args, repo, plan, base)
     return start_or_join(repo, argv)
