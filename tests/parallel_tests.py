@@ -8,14 +8,17 @@
 A file listed in SHARDS runs as several processes, each taking every Nth test, so one huge file cannot bound the
 wall-clock. Each process writes how many tests the file holds; the file fails when the tests its processes ran do
 not add up to that number, or when one of several processes ran none. Expected failures and skips follow unittest:
-they do not fail the file.
+they do not fail the file. A failing process whose output holds "Directory not empty: '<folder>'" also gets the paths
+still in that folder added to its output.
 
 With SUITE_SUMMARY_FILE set, the run also writes its test count, file count and failed files there as JSON."""
 
 import concurrent.futures
+import datetime
 import fcntl
 import functools
 import importlib
+import itertools
 import json
 import os
 import pathlib
@@ -54,6 +57,11 @@ HEAVY_FIRST = [
     "test_quality_check_cap.py",
     "test_refactor_flow.py",
 ]
+# The error of a temp folder cleanup that failed. A relative path does not match: the runner cannot tell where it is.
+NOT_EMPTY_ERROR = re.compile(r"Directory not empty: '(/[^'\n]+)'")
+# The most folders, and paths per folder, that the list of leftovers names.
+LEFTOVER_FOLDER_LIMIT = 5
+LEFTOVER_PATH_LIMIT = 20
 
 
 def flatten(suite):
@@ -201,6 +209,43 @@ def count_problems(test_file, shard_runs):
     return problems
 
 
+def walk_paths(folder, unlisted):
+    # Yields the folder, then each path under it; a folder that cannot be listed adds its OSError to `unlisted`.
+    yield folder
+    for parent, folder_names, file_names in os.walk(folder, onerror=unlisted.append):
+        folder_names.sort()
+        for name in sorted(folder_names + file_names):
+            yield os.path.join(parent, name)
+
+
+def describe_path(path):
+    # One line with the path's size and modified time. The path prints as repr, so an undecodable name cannot break
+    # the print.
+    try:
+        status = os.lstat(path)
+        modified = datetime.datetime.fromtimestamp(status.st_mtime, datetime.timezone.utc)
+    except (OSError, ValueError, OverflowError) as error:
+        return f"  {path!r} not read: {error!r}"
+    return f"  {path!r} {status.st_size} bytes, modified {modified.isoformat(timespec='milliseconds')}"
+
+
+def leftover_report(output):
+    # Returns the lines that say what is still in each folder `output` reports as not empty, or "" when it reports none.
+    folders = list(dict.fromkeys(NOT_EMPTY_ERROR.findall(output)))
+    lines = []
+    for folder in folders[:LEFTOVER_FOLDER_LIMIT]:
+        unlisted = []
+        paths = list(itertools.islice(walk_paths(folder, unlisted), LEFTOVER_PATH_LIMIT + 1))
+        lines.append(f"left in {folder!r} after the run:")
+        lines.extend(describe_path(path) for path in paths[:LEFTOVER_PATH_LIMIT])
+        lines.extend(f"  not listed: {error}" for error in unlisted[:LEFTOVER_PATH_LIMIT])
+        if len(paths) > LEFTOVER_PATH_LIMIT:
+            lines.append(f"  more paths not shown (limit {LEFTOVER_PATH_LIMIT})")
+    if len(folders) > LEFTOVER_FOLDER_LIMIT:
+        lines.append(f"more folders not shown (limit {LEFTOVER_FOLDER_LIMIT})")
+    return "".join(f"\n{line}" for line in lines)
+
+
 def run_job_in_slot(job, environment, report_folder):
     test_file, shard_index, shard_count = job
     report_path = pathlib.Path(report_folder) / f"{test_file}.{shard_index}.json"
@@ -244,6 +289,8 @@ def run_job_in_slot(job, environment, report_folder):
     ran = re.search(r"^Ran (\d+) tests?", output, re.MULTILINE)
     test_count = int(ran.group(1)) if ran else 0
     passed = not timed_out and process.returncode == 0 and ran is not None
+    if not passed:
+        output += leftover_report(output)
     return test_file, test_count, seconds, passed, output, read_shard_report(report_path)
 
 
