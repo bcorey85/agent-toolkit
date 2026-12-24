@@ -9,6 +9,7 @@ origin: "session-report"
 kind: "fix"
 components: ["agent/review-loop"]
 evidence: ["session-report"]
+asked: "2026-12-23T22:47:06-06:00: the user ruled that the change lands once review and tests pass, despite the HOLD of finding 2026-12-23-rawkit-v1-15-0-on-5-6-gets-no-verdict-the-rig on agent/review-loop, which is unrelated (relayed by the orchestrating session)"
 watches: []
 test: "tests/scripts/test_phase_rulings.py::PhaseRulingsTests.test_review_run_without_code_run_confirms_only_its_own_rulings"
 queue: "1049"

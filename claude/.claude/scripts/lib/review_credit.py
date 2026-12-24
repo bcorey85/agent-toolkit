@@ -14,6 +14,7 @@ State: `~/.claude/state/review-gate/credits.json` (`reviewed_tree.review_gate_di
 
 CLI (no command writes credit records):
   review_credit.py check  <repo> [--base REF] [--worktree]
+  review_credit.py review-base <repo>       -> {"base": "<commit>"}
   review_credit.py standalone-base <repo>   -> {"base": "<commit>", "reason": "..."}
   review_credit.py explicit-base <repo> <ref> -> {"base": "<commit>", "scope": "..."}
 """
@@ -42,6 +43,8 @@ GIT_TIMEOUT_SECONDS = reviewed_tree.GIT_TIMEOUT_SECONDS
 LOCK_TIMEOUT_SECONDS = 5
 DEFAULT_EXCLUDE_PREFIXES = ("docs/changes/",)
 FALLBACK_BASE_REFS = ("origin/master", "origin/main", "master", "main")
+
+NO_REVIEW_BASE = "no merge base with the default branch in {repo_dir}"
 
 CREDIT_NO_RECORD = "no-record"
 CREDIT_MATCHED = "matched"
@@ -310,7 +313,7 @@ def standalone_base(repo_dir):
     A conflict folding the reviewed commit widens the review to the whole branch. Other fold failures propagate."""
     branch_base = review_base(repo_dir)
     if branch_base is None:
-        return None, f"no merge base with the default branch in {repo_dir}"
+        return None, NO_REVIEW_BASE.format(repo_dir=repo_dir)
 
     reviewed = last_reviewed_commit(repo_dir, branch_base=branch_base)
     fallback = ""
@@ -548,6 +551,8 @@ def _build_parser():
     chk.add_argument("repo", help="Path inside the git repository.")
     chk.add_argument("--base", default=None, help="Override base ref to measure merge-base from.")
     chk.add_argument("--worktree", action="store_true", help="Fingerprint the working tree instead of HEAD.")
+    plain = sub.add_parser("review-base", help="Print the merge base with the default branch as JSON.")
+    plain.add_argument("repo", help="Path inside the git repository.")
     base = sub.add_parser("standalone-base", help="Print the diff base for a new standalone review as JSON.")
     base.add_argument("repo", help="Path inside the git repository.")
     explicit = sub.add_parser("explicit-base", help="Print the effective diff base and scope for an explicit ref.")
@@ -559,10 +564,16 @@ def _build_parser():
 def _base_payload(args):
     if args.command == "explicit-base":
         return explicit_base(args.repo, args.ref)
-    base, reason = standalone_base(args.repo)
+    if args.command == "review-base":
+        base = review_base(args.repo)
+        reason = NO_REVIEW_BASE.format(repo_dir=args.repo)
+        payload = {"base": base}
+    else:
+        base, reason = standalone_base(args.repo)
+        payload = {"base": base, "reason": reason}
     if base is None:
         raise ReviewCreditError(f"{reason}; pass an explicit base=<ref> to /review")
-    return {"base": base, "reason": reason}
+    return payload
 
 
 def main(argv=None):

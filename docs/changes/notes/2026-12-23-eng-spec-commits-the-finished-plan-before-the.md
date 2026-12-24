@@ -9,6 +9,7 @@ origin: "user"
 kind: "procedure-rule"
 components: ["skill/eng-spec"]
 evidence: ["user-rule"]
+asked: "2026-12-23T22:47:06-06:00: the user ruled that the plan commit lands once review and tests pass, despite the HOLD of finding 2026-12-23-one-planning-session-matches-the-agents-on-gaps-at on skill/eng-spec, which is unrelated, knowing that it was not tried in a full /eng-spec session (relayed by the orchestrating session)"
 watches: []
 proof: ["2026-12-23 scratch-repo script run of the step 18 commands: on a branch the commit held only the plan file and an unrelated staged file stayed staged; on master the step's trunk rule applies and nothing was run; an ignored folder and an unchanged folder each gave empty git status output, where the skipped commit would have exited 1; a refusing pre-commit hook exited 1 with its message and left no commit"]
 queue: "1047"
