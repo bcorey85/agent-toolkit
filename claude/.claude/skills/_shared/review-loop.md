@@ -404,17 +404,23 @@ declared CI deferral; the credit command verifies any required CI.
 
 With a plan, also after a `pre-existing failure:` line:
 
-1. Run the widest test commands first, by item:
+1. Run only the checks that `show` asks for and that still need a run. Always name the items or the command:
    `python3 ~/.claude/scripts/review/close_commands.py run '<repo>' --plan <plan> --base <base> --item <n>`.
-   - When a wide log will not name its tests, run that command once with named output through `--command` instead.
-   - With criteria, have the verifier cite those runs for the narrower items their logs cover.
-   - With suites-on-GitHub on, cite CI (§ Proof from CI) for a whole-suite wrapper before the bare `run` below. With no CI
-     proof yet, leave it waiting, name each other open item with `--item`, and skip the bare call below: it would start
-     the wrapper here.
+   - With suites-on-GitHub on, use § Proof from CI for a whole-suite wrapper. Without that proof leave it waiting; do
+     not run it here.
+   - Group compatible test items before running them separately: one `--command '<command>'` per group, in place of
+     `--item`, with output that shows each test's name and outcome, skips included. Prefer an existing wide command.
+     Preserve each item's selection, tags and settings. Run an explicitly required invocation as written.
+   - Before you run any grouped item by itself, give the verifier the exact command and the log path `run` printed. It
+     records `--pass --run-of '<command>'` only for the items that the named results and the assertions prove. Without
+     criteria, judge them yourself by `~/.claude/agents/plan-verifier.md` § Automated Verification. Keep any unexplained
+     failure in the group open.
+   - Run every remaining local item with `--item <n>`, the flag repeated. That includes each item the group did not
+     prove or could not be cited for. Judge it from its own log when you settle below.
 
-   Else run the same call without `--item`. It runs each item that has no finished run and no verdict that counts. Exit 1
-   only says that a command failed: its log is judged below. On exit 4 repeat the same call. After exit 3 run it once
-   more: a command ended with no record. After a timeout run that item again with `--item <n> --again --timeout <seconds>`.
+   Exit 1 only says that a command failed: its log is judged below. On exit 4 repeat the same call. After exit 3 run it
+   once more: a command ended with no record. After a timeout run that item again with `--item <n> --again --timeout
+   <seconds>`.
 2. When a failure looks older than this branch, run that item with `--on-base --item <n>`. A failure is pre-existing only
    when the base log shows the same one. A timeout, or a command that cannot run here, stops
    blocking only when the user accepts it: put that ask to the user, and quote the ruling to the verifier.
