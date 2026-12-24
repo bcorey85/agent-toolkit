@@ -22,6 +22,7 @@ import tempfile
 import unittest
 
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 REAL_CLAUDE = toolkit_paths.CLAUDE_DIR
 DRAFT_DIR = os.environ.get("TELEMETRY_SWITCH_DRAFT_DIR")
@@ -43,18 +44,10 @@ SCRIPT_FOLDERS = {
     **dict.fromkeys(toolkit_paths.CODER_GATE_LIB_MODULES, "lib"),
 }
 SCRIPTS = list(SCRIPT_FOLDERS)
-REVIEW = ["log-review-metrics", "log-perf-finding", "log-review-finding", "review-scope"]
+REVIEW = ["log-review-metrics", "log-review-finding"]
 # hook_input.py, gate_refusal.py and repo-name are not part of this change: they always come from the tree's copy.
 INSTALLED_ONLY = {"hook_input.py", "gate_refusal.py", "repo-name"}
 
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 
 HOOK_POST = {
     "hook_event_name": "PostToolUse",
@@ -68,21 +61,6 @@ CODER_BASH = {
     "cwd": "/work/repo",
     "tool_input": {"command": "npm test"},
 }
-
-
-# The two edits the install makes to the branch-base review-scope (see INSTALL.md): define script_dir, and gate the
-# caller= line on the helper run as a command.
-REVIEW_SCOPE_SWITCH_LINES = [
-    (
-        'helper_dir=$(dirname -- "${BASH_SOURCE[0]}")\n'
-        'source "$helper_dir/../../scripts/telemetry_enabled.sh" 2>/dev/null || telemetry_enabled() { return 1; }\n',
-        'script_dir=$(dirname -- "${BASH_SOURCE[0]}")\n',
-    ),
-    (
-        'if [ -n "$caller" ] && telemetry_enabled; then',
-        'if [ -n "$caller" ] && "$script_dir/../../scripts/telemetry_enabled.sh" 2>/dev/null; then',
-    ),
-]
 
 
 def source_file(name, subdir):
@@ -116,8 +94,6 @@ class SwitchTest(unittest.TestCase):
             shutil.copy2(source_file(name, "scripts/" + SCRIPT_FOLDERS[name]), target)
         for name in REVIEW:
             shutil.copy2(source_file(name, "skills/review"), self.review / name)
-        if DRAFT_DIR:
-            self.add_review_scope_switch_lines()
         self.work = self.root / "work"
         self.work.mkdir()
         # A checkout on a branch: the writers resolve the branch through lib/branch_identity.py.
@@ -126,16 +102,6 @@ class SwitchTest(unittest.TestCase):
             subprocess.run(["git", *git_args], cwd=self.work, env=git_env, check=True, capture_output=True)
         self.switch = self.home / ".claude" / "toolkit-telemetry"
         self.switch_is_on = False
-
-    def add_review_scope_switch_lines(self):
-        """The draft review-scope predates the switch helper's command form. The install adds the switch lines to
-        the branch-base review-scope instead; this applies those same lines to the temp copy."""
-        scope_path = self.review / "review-scope"
-        scope_text = scope_path.read_text()
-        for old_text, new_text in REVIEW_SCOPE_SWITCH_LINES:
-            self.assertEqual(scope_text.count(old_text), 1, old_text)
-            scope_text = scope_text.replace(old_text, new_text)
-        scope_path.write_text(scope_text)
 
     def turn(self, state):
         self.switch_is_on = state == "on"
@@ -336,26 +302,6 @@ class SwitchTest(unittest.TestCase):
             lambda: self.run_command([script, f"out={target}", "reviewer=sonnet", "result=caught"]),
         )
 
-    def test_log_perf_finding(self):
-        script = str(self.review / "log-perf-finding")
-        args = [script, "repo=r", "file_line=a.py:1", "finding=slow", "principle=n-plus-one"]
-        self.turn("off")
-        finished = self.run_command(args)
-        self.assertEqual((finished.returncode, finished.stdout, finished.stderr), (0, "", ""))
-        self.assertFalse(self.home_file("backend-perf-findings.md").exists())
-        self.turn("on")
-        finished = self.run_command(args)
-        self.assertEqual(finished.returncode, 0, finished.stderr)
-        text = self.home_file("backend-perf-findings.md").read_text()
-        self.assertTrue(text.startswith("# Backend Perf"))
-        self.assertIn("`a.py:1` — slow", text)
-
-    def test_log_perf_finding_validation_still_runs_when_off(self):
-        self.turn("off")
-        finished = self.run_command([str(self.review / "log-perf-finding"), "repo=r"])
-        self.assertEqual(finished.returncode, 1)
-        self.assertIn("missing required arg", finished.stderr)
-
     def test_log_escape_check_on_a_bad_file_exits_2_when_off(self):
         self.turn("off")
         finished = self.run_command(self.with_check(self.escape_check_args(valid=False)))
@@ -484,20 +430,7 @@ class SwitchTest(unittest.TestCase):
         row = json.loads(self.lines("spec-runs.jsonl")[0])
         self.assertEqual((row["slug"], row["verdict"], row["criteria"]), ("my-plan", "finalized", 3))
 
-    # ---- review-scope and log-review-finding
-
-    def test_review_scope_skill_usage_line_only(self):
-        script = str(self.review / "review-scope")
-        self.turn("off")
-        finished = self.run_command([script, "caller=review"])
-        self.assertEqual(finished.returncode, 0, finished.stderr)
-        self.assertIn("ROOT=", finished.stdout)
-        self.assertFalse(self.home_file("skill-usage.jsonl").exists())
-        self.turn("on")
-        finished = self.run_command([script, "caller=review"])
-        self.assertIn("ROOT=", finished.stdout)
-        (row,) = [json.loads(line) for line in self.lines("skill-usage.jsonl")]
-        self.assertEqual((row["skill"], row["caller"]), ("review-loop", "review"))
+    # ---- log-review-finding
 
     def finding_args(self, *extra):
         return [str(self.review / "log-review-finding"), "kind=run", "gate=code-reviewer", "n_findings=0", *extra]

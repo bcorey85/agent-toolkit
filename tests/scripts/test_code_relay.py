@@ -9,6 +9,7 @@ import unittest
 import unittest.mock
 
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 sys.path[:0] = [str(toolkit_paths.REVIEW_DIR), str(toolkit_paths.LIB_DIR), str(toolkit_paths.CODE_DIR)]
 import code_relay  # noqa: E402
@@ -348,10 +349,7 @@ class ReviewedTreeRelayTest(unittest.TestCase):
     def git(self, *args, **extra_env):
         env = {
             **os.environ,
-            "GIT_AUTHOR_NAME": "t",
-            "GIT_AUTHOR_EMAIL": "t@t",
-            "GIT_COMMITTER_NAME": "t",
-            "GIT_COMMITTER_EMAIL": "t@t",
+            **GIT_ENV,
             **extra_env,
         }
         subprocess.run(["git", "-C", str(self.repo), *args], check=True, env=env, capture_output=True)

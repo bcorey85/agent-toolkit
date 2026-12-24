@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
-"""PreToolUse hook on Bash: block the inline interpreter runs that bash-safety-gate.sh blocks, with the way around.
+"""PreToolUse hook on Bash: block inline interpreter runs, and say the way around.
 
-The safety gate is generated and must not be edited, and its own block text names no other path, so agents retry
-another inline form. This hook runs the gate's own interpreter-inline patterns through the system grep, as the gate
-does, so it blocks what the gate blocks on each platform: macOS grep matches the rule across `|`, `;` and `&&` where
-GNU grep stops at them. It matches them on the command with its quoted text blanked, as the gate does on a
-command it judges read-only; on other commands the gate matches the raw text. So a quoted argument that names a
-`-c` flag blocks nothing. It also blocks code fed on stdin to a bare interpreter (`python3 -`, a heredoc or
-here-string, a pipe in, also into `manage.py shell`), which the gate also blocks. It blocks with text that says
-what to do instead. An error while reading the input or judging the command exits 0 with no output; an error in
-the scoped-run check is reported on stderr and the call goes on to the later answers.
+bash_safety_gate.py blocks inline and stdin interpreter runs too, but its block text names no other path, so agents
+retry another inline form; this hook's text says what to do instead. It matches inline flags through the system grep
+on the command with its quoted text blanked, so a quoted argument that names a `-c` flag blocks nothing. It also
+blocks code fed on stdin to a bare interpreter (`python3 -`, a heredoc or here-string, a pipe in, also into
+`manage.py shell`). An error while reading the input or judging the command exits 0 with no output; an error in the
+scoped-run check is reported on stderr and the call goes on to the later answers.
 
 The same hook also handles a test run that is not inside a memory-capped systemd scope (lib/memory_cap_scope.py) on
 a machine that can run one: a command whose uncapped test steps are each a plain step whose program word is a test
@@ -162,7 +159,8 @@ def runs_inline_code(command):
 
 
 def blocked(command):
-    # Stdin code gets no ALLOWED excuse: the gate does not block it, and `import pathlib` is on that list.
+    # Stdin code gets no ALLOWED excuse: bash_safety_gate.py blocks it too (its interpreter_stdin rule), and
+    # `import pathlib` is on that list.
     if runs_stdin_code(command):
         return True
     return bool(INTERPRETER.search(command)) and runs_inline_code(command) and not grep(ALLOWED, command)

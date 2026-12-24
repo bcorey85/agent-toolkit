@@ -4,7 +4,7 @@ Every `/eng-spec` plan ends with ONE closing phase — **never omitted**. A real
 
 ## The phase
 
-**Close pass** (risk: high) — `/close-branch`: scripts first, then two report-only reviewers in parallel on the whole branch diff (structure, test intent), ONE `coder` fixing what Step 3 sends, then the review loop over the whole branch (review rounds and fix passes, plan-verifier verdicts on the ticket's and plan's criteria, full check, close run, review credit), then the recap sheet. **Root-cause rule:** a cast/`?? default` papering a fixable wide type or loose structure is a finding; fix the source.
+**Close pass** (risk: high) — `/close-branch`, which owns the pass's steps. **Root-cause rule:** a cast/`?? default` papering a fixable wide type or loose structure is a finding; fix the source.
 
 Before writing or ticking the ticket AC criterion, read `~/.claude/skills/_shared/ac-proof.md` for the proof each AC needs. Never copy that path into the plan.
 

@@ -66,7 +66,7 @@ emit() {
   exit 0
 }
 
-# stop: no base found for the head; the wording is relied on by review-scope
+# stop: no base found for the head
 stop() {
   echo "STOP: no base found for ${head:-detached HEAD}; ask the user for a base branch" >&2
   exit 1

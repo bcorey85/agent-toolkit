@@ -1,8 +1,6 @@
 """Option facts for git: git's own options before the subcommand (`git_options`, `git_subcommand`,
 `git_c_directory`), false config values, the protected branch names, how `checkout`, `switch` and `restore` options
-take their values, and `--pathspec-from-file` (shared by checkout, restore and commit), and the
-`refspecs_without_tag_pairs` push helper. The git discipline gate (which imports the refspec helper) and
-git_destructive_calls.py import them from here. Imports command_words only."""
+take their values, and `--pathspec-from-file` (shared by checkout, restore and commit). Imports command_words only."""
 
 import os
 import posixpath
@@ -14,9 +12,7 @@ from command_words import (
     flags_before_value,
     is_long_prefix,
     is_short_cluster,
-    option_values,
     path_word,
-    path_word_is_absolute,
 )
 
 # A remote or branch name with no mark a shell, a glob or a refspec reads: no `+`, `*`, `$`, `:` or `{`.
@@ -79,19 +75,6 @@ def takes_separate_value(argument):
     if is_long_prefix(argument, "--inter-hunk-context", "--in"):
         return True
     return "=" not in argument and is_pathspec_from_file(argument)
-
-
-def refspecs_without_tag_pairs(refspecs):
-    """The refspecs with each `tag` word and the tag name after it dropped, so `tag tag HEAD` keeps HEAD."""
-    kept = []
-    index = 0
-    while index < len(refspecs):
-        if refspecs[index] == "tag":
-            index += 2
-            continue
-        kept.append(refspecs[index])
-        index += 1
-    return kept
 
 
 def is_plain_name(name):
@@ -188,10 +171,3 @@ def git_c_directory(words, directory):
         if not is_known_git_global_option(option) or option.startswith(("--git-dir", "--work-tree", "--config-env")):
             return None
     return directory
-
-
-def git_c_is_absolute(words):
-    """True when a `-C` value of the git call in `words` is an absolute path once quotes are dropped and `~`
-    is expanded (see `command_words.path_word_is_absolute`)."""
-    options, _index = git_options(words)
-    return any(path_word_is_absolute(value) for value in option_values(options, "-C"))

@@ -9,6 +9,7 @@ import unittest
 
 import row_files
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 import tree_sitter_xml
@@ -17,14 +18,6 @@ SCRIPT = pathlib.Path(
     os.environ.get("REFACTOR_FLOW_PATH")
     or toolkit_paths.CLAUDE_DIR / "skills" / "refactor" / "scripts" / "refactor_flow.py"
 )
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 HELPER_TS = (
     "export const SEPARATOR = `${'a'}\0${'b'}`;\n\n"
     "export function findByKey(items: Item[], wanted: string): Item | undefined {\n"

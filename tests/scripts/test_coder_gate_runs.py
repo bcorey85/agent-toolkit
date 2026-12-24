@@ -11,7 +11,8 @@ import unittest
 from unittest import mock
 
 import toolkit_paths
-from coder_gate_test_support import GATE_SCRIPT, GIT_IDENTITY, CoderGateRepoCase
+from coder_gate_test_support import GATE_SCRIPT, CoderGateRepoCase
+from isolated_state import GIT_ENV
 
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 sys.path.insert(0, str(toolkit_paths.CODE_DIR))
@@ -27,6 +28,7 @@ class RunCommandsTests(unittest.TestCase):
         temp_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temp_directory.cleanup)
         self.repo = pathlib.Path(temp_directory.name)
+        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
 
     def run_gate_commands(self, *commands, env=None):
         gate = {"repoRoot": str(self.repo), "commands": list(commands), "env": env or {}}
@@ -233,7 +235,7 @@ class SessionPointerTests(unittest.TestCase):
         self.home.mkdir()
         self.repo_a = root / "repo_a"
         self.repo_b = root / "repo_b"
-        self.env = {**os.environ, **GIT_IDENTITY, "HOME": str(self.home), "CLAUDE_TOOLKIT_TELEMETRY": "0"}
+        self.env = {**os.environ, **GIT_ENV, "HOME": str(self.home), "CLAUDE_TOOLKIT_TELEMETRY": "0"}
         self.env.pop("CLAUDE_CODE_SESSION_ID", None)
         for repo in (self.repo_a, self.repo_b):
             repo.mkdir()

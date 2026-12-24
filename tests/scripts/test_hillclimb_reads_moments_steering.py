@@ -189,6 +189,48 @@ class HillclimbReadsMomentsSteeringTests(HillclimbReadsCase):
         self.assertEqual(edited.returncode, 1, edited.stdout)
         self.assertIn("0 of 1 marked files answered", edited.stdout)
 
+    def test_check_lists_the_agent_file_of_a_subagent_from_the_linked_claude_folder(self):
+        home = pathlib.Path(self.tmp.name) / "home"
+        claude_folder = home / "dotfiles" / "agent-toolkit" / "claude" / ".claude"
+        (claude_folder / "agents").mkdir(parents=True)
+        (claude_folder / "agents" / "demo.md").write_text("line\n" * 3)
+        (home / ".claude").symlink_to(claude_folder)
+        env = {**self.env, "HOME": str(home)}
+        self.write(f"{SESSION}/subagents/agent-a1.jsonl", [user_row("sub"), assistant_row(SUB_LINE)])
+        meta = self.project / SESSION / "subagents" / "agent-a1.meta.json"
+        meta.write_text('{"agentType": "demo"}')
+        run, _ = self.start()
+        for group, quote in (("t1", LONG_LINE), ("s1", SUB_LINE)):
+            self.run_script("next", run, group, env=env)
+            self.run_script("next", run, group, "--quote", quote, env=env)
+        self.save_done(run, "t1", "s1", env=env)
+        checked = self.run_script("check", run, env=env)
+        self.assertEqual(checked.returncode, 0, checked.stdout)
+        self.assertIn(f"{claude_folder.resolve() / 'agents' / 'demo.md'}: 3 lines", checked.stdout)
+
+    def test_check_counts_a_toolkit_worktree_file_in_the_checkout_the_claude_folder_links_to(self):
+        home = pathlib.Path(self.tmp.name) / "home"
+        checkout = home / "dotfiles" / "agent-toolkit"
+        (checkout / "claude" / ".claude" / "scripts").mkdir(parents=True)
+        (checkout / "tests").mkdir()
+        for name in ("run.sh", "parallel_tests.py", "lint.sh"):
+            (checkout / "tests" / name).write_text("")
+        (checkout / "CLAUDE.md").write_text("line\n" * 3)
+        (home / ".claude").symlink_to(checkout / "claude" / ".claude")
+        row = {
+            "type": "attachment",
+            "timestamp": "2026-11-29T10:00:00.000Z",
+            "attachment": {"type": "nested_memory", "path": str(home / "agent-toolkit-x" / "CLAUDE.md")},
+        }
+        env = {**self.env, "HOME": str(home)}
+        run, _ = self.start([row, user_row(LONG_LINE)])
+        self.run_script("next", run, "t1", env=env)
+        self.run_script("next", run, "t1", "--quote", LONG_LINE, env=env)
+        self.save_done(run, env=env)
+        checked = self.run_script("check", run, env=env)
+        self.assertEqual(checked.returncode, 0, checked.stdout)
+        self.assertIn(f"{checkout.resolve() / 'CLAUDE.md'}: 3 lines", checked.stdout)
+
     def test_steering_refuses_a_partial_or_malformed_answer_and_saves_nothing(self):
         home = pathlib.Path(self.tmp.name) / "home"
         (home / "dotfiles").mkdir(parents=True)

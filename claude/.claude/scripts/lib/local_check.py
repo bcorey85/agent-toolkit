@@ -1,12 +1,11 @@
-"""A repo's quality check, whether CI runs its full suite, and the branches that push without review, named in the
-machine-local `CLAUDE.local.md`. The one exception is the quality check, which falls back to the repo's own
-CLAUDE.md `Quality check:` line when the local file has no entry.
+"""A repo's quality check, whether CI runs its full suite, and its ADR default, named in the machine-local
+`CLAUDE.local.md`. The one exception is the quality check, which falls back to the repo's own CLAUDE.md
+`Quality check:` line when the local file has no entry.
 
 One entry per line: ``Quality check (<repo name>): `<command>` ``, `Full suite (<repo name>): CI` or
-`Push without review (<repo name>): <branch>[, <branch>]`, or `ADR default (<repo name>): no`, as a bare
-line or a list item. The repo name is the folder
-name of the repo's main checkout, found through the git common dir, so a linked worktree with another folder
-name matches the same entry. HOME comes from the environment."""
+`ADR default (<repo name>): no`, as a bare line or a list item. The repo name is the folder name of the repo's main
+checkout, found through the git common dir, so a linked worktree with another folder name matches the same entry.
+HOME comes from the environment."""
 
 import collections
 import os
@@ -23,8 +22,6 @@ LOCAL_FILE = pathlib.Path(".claude") / "CLAUDE.local.md"
 LOCAL_CHECK_LINE = re.compile(r"^\s*[-*]?\s*Quality check \(([^)]+)\):\s*`([^`]+)`", re.I | re.M)
 # group 1 is the repo name.
 LOCAL_SUITE_IN_CI_LINE = re.compile(r"^\s*[-*]?\s*Full suite \(([^)]+)\):\s*`?CI`?\s*$", re.I | re.M)
-# group 1 is the repo name, group 2 the comma-separated branch names.
-LOCAL_UNREVIEWED_PUSH_LINE = re.compile(r"^\s*[-*]?\s*Push without review \(([^)]+)\):[ \t]*(.*)$", re.I | re.M)
 
 # The CLAUDE.md line that names the repo's full check; group 1 is the command.
 QUALITY_CHECK_LINE = re.compile(r"^\s*[-*]?\s*Quality check:\s*`([^`]+)`", re.I | re.M)
@@ -102,13 +99,3 @@ def declared_quality_check(repo):
 def local_full_suite_in_ci(repo):
     """True when the home folder's CLAUDE.local.md holds the repo's `Full suite (<repo name>): CI` entry."""
     return any(_local_entries(repo, LOCAL_SUITE_IN_CI_LINE))
-
-
-def local_unreviewed_push_branches(repo):
-    """The branch names the repo's `Push without review (<repo name>): <branch>[, <branch>]` entries in the home
-    folder's CLAUDE.local.md list; empty when the file or the entry is missing."""
-    branches = set()
-    for match in _local_entries(repo, LOCAL_UNREVIEWED_PUSH_LINE):
-        names = (name.strip().strip("`") for name in match.group(2).split(","))
-        branches.update(name for name in names if name)
-    return frozenset(branches)

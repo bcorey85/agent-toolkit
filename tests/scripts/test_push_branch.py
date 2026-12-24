@@ -15,6 +15,7 @@ import unittest.mock
 
 import row_files
 import toolkit_paths
+from isolated_state import GIT_ENV
 from suites_setting_file import setting_source
 
 PUSH_SCRIPT = pathlib.Path(os.environ.get("PUSH_BRANCH_SCRIPT") or toolkit_paths.TOOLS_DIR / "push_branch.py")
@@ -43,12 +44,7 @@ class PushBranchBase(unittest.TestCase):
             "HOME": str(self.home),
             "REVIEW_GATE_DIR": str(self.state_dir),
             "SUITES_ON_GITHUB_OFF": "1",
-            "GIT_CONFIG_GLOBAL": os.devnull,
-            "GIT_CONFIG_SYSTEM": os.devnull,
-            "GIT_AUTHOR_NAME": "t",
-            "GIT_AUTHOR_EMAIL": "t@example.com",
-            "GIT_COMMITTER_NAME": "t",
-            "GIT_COMMITTER_EMAIL": "t@example.com",
+            **GIT_ENV,
         }
 
         self.run_git(self.directory, "init", "--bare", "-q", str(self.remote))
@@ -418,27 +414,24 @@ class SuitesOnGithubLaneTest(PushBranchBase):
         return worktree
 
     def judge(self, folder, branch):
-        return push_branch.judge_push(folder, "origin", branch, suites_source=self.source)
+        return push_branch.push_label(folder, "origin", branch, suites_source=self.source)
 
-    def test_a_linked_worktree_whose_lane_entry_names_its_branch_may_push(self):
+    def test_a_linked_worktree_whose_lane_entry_names_its_branch_gets_the_lane_label(self):
         worktree = self.lane_worktree("lane/a")
-        decision = self.judge(worktree, "lane/a")
-        self.assertTrue(decision.allowed)
-        self.assertEqual(decision.reason, "suites-on-github-lane")
+        label = self.judge(worktree, "lane/a")
+        self.assertEqual(label, "suites-on-github-lane")
 
-    def test_the_main_checkout_may_not_push_on_the_lane_exemption(self):
+    def test_the_main_checkout_gets_no_lane_exemption_on_the_lane_entry(self):
         self.run_git(self.repo, "checkout", "-q", "-b", "lane/a")
         self.commit_stale_credit(self.repo, "main")
         lane_entries.add_entry("lane-a", str(self.repo), str(self.repo), "lane/a", "brief", "")
-        decision = self.judge(self.repo, "lane/a")
-        self.assertTrue(decision.allowed)
-        self.assertEqual(decision.reason, "branch")
+        label = self.judge(self.repo, "lane/a")
+        self.assertEqual(label, "branch")
 
     def test_a_lane_entry_that_names_another_branch_does_not_exempt_the_push(self):
         worktree = self.lane_worktree("lane/other")
-        decision = self.judge(worktree, "lane/a")
-        self.assertTrue(decision.allowed)
-        self.assertEqual(decision.reason, "branch")
+        label = self.judge(worktree, "lane/a")
+        self.assertEqual(label, "branch")
 
 
 class BranchRowRefreshTest(unittest.TestCase):

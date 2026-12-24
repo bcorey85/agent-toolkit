@@ -670,8 +670,15 @@ def main(argv, source=suites_on_github.DEFAULT_SOURCE):
             parser.error("--targeted does not take a CI gate or a handed command")
         return full_check_targeted.run_targeted(args, parser, run_fn=run)
 
+    try:
+        return run_whole(args, parser, argv[separator + 1 :], source)
+    except script_utils.GitCallError as error:
+        return parser.error(str(error))
+
+
+def run_whole(args, parser, command_words, source):
+    """The run without --targeted: the repo's whole check. Returns the exit code."""
     declared = resolved_check_command(args.repo, args.base)
-    command_words = argv[separator + 1 :]
     handed_command = shlex.join(command_words) if len(command_words) > 1 else "".join(command_words)
     if handed_command and handed_command != declared:
         note = f"full check: the handed command is not run; the declared check is: {declared or 'none'}"

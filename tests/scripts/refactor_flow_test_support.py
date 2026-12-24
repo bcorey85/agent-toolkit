@@ -12,6 +12,7 @@ import unittest
 import fake_jscpd
 import row_files
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 SCRIPT = pathlib.Path(
     os.environ.get("REFACTOR_FLOW_PATH")
@@ -21,15 +22,6 @@ REAL_CLAUDE_DIR = os.environ.get("REFACTOR_CLAUDE_DIR") or str(toolkit_paths.CLA
 REAL_SCRIPTS_DIR = pathlib.Path(REAL_CLAUDE_DIR) / "scripts"
 BRANCH_BASE = os.environ.get("BRANCH_BASE_SCRIPT") or str(REAL_SCRIPTS_DIR / "tools" / "branch-base")
 LOG_REVIEW_FINDING = pathlib.Path(REAL_CLAUDE_DIR) / "skills" / "review" / "log-review-finding"
-
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 
 # The duplicate a real jscpd 5.4.3 JSON report holds for src/a.js and "src/sub dir/b copy.js": names are
 # relative to the target, and one name has a space.

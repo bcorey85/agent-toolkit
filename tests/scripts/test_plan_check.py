@@ -287,6 +287,11 @@ class SpecAcRowsTest(unittest.TestCase):
     def test_a_reworded_ticket_criterion_gives_no_row_under_a_standing_reword_ruling(self):
         self.assertEqual(self.spec_rows(self.STANDING), [])
 
+    def test_a_parenthetical_beside_the_id_is_not_read_as_a_reword(self):
+        (self.folder / "acceptance-criteria.md").write_text("- **AC1** (manual) — The cache reuses the stored value\n")
+
+        self.assertEqual(self.spec_rows("- none"), [])
+
     def test_the_same_reword_gives_a_drift_row_with_no_standing_ruling(self):
         self.assertEqual(len(self.spec_rows("- none")), 1)
 
@@ -316,6 +321,17 @@ class PlanCheckVerdictTest(unittest.TestCase):
             text=True,
             check=False,
         )
+
+    def test_every_id_of_a_criteria_line_naming_several_can_be_cited(self):
+        (self.repo / "acceptance-criteria.md").write_text("- **AC1, AC2** — The cache reuses the stored value\n")
+
+        done = self.check(
+            "## Phase Status\n\n- [ ] Phase 1: A\n\n"
+            "## Phase 1: A\n\nAC2: the cache reuses the stored value.\n\n"
+            "#### Automated Verification:\n\n- [ ] N/A — test\n"
+        )
+
+        self.assertEqual((0, ""), (done.returncode, done.stdout), done.stderr)
 
     def test_a_clean_plan_with_any_heading_level_and_indented_notes_passes(self):
         done = self.check(

@@ -179,18 +179,7 @@ To add a change, in the same session as the toolkit edit, write and rebuild the 
 
 ### Load-bearing — do not "improve" these
 
-1. **`smell-reviewer`'s size trigger.** Not path- or content-matched. Structure
-   smells have no keyword signature; volume is the risk proxy. Every attempt to
-   make it smarter turns it into a judgment call — the exact failure mode it
-   exists to avoid.
-2. **Post-convergence specialist timing.** Specialists review the _settled_
-   diff. Moving them earlier spends their findings on code about to change.
-3. **Per-channel iteration budgets.** A late structure finding must never
-   consume a round that correctness still needs.
-4. **Union eligibility for specialists** (`plan-declared ∪ force-flag ∪
-diff-trigger`). Each signal is a floor, none is a ceiling. The moment one can
-   _suppress_ a domain, narrow triggers become silent clearances.
-5. **`/eng-spec`'s goal-blind research order.** Facts land before a goal can
+1. **`/eng-spec`'s goal-blind research order.** Facts land before a goal can
    shape which facts get looked for.
 
 ---

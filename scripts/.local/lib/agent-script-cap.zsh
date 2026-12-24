@@ -1,4 +1,4 @@
-# Sourced by zsh/.zshenv. Moves the shell of each Claude Code Bash call into its own capped systemd scope.
+# Sourced by ~/.zshenv, which the dotfiles repo owns. Moves the shell of each Claude Code Bash call into its own capped systemd scope.
 # A script whose own memory passes the cap is killed (exit 137) and the shell goes on. Writes to tmpfs (/dev/shm, and
 # /tmp where it is tmpfs) count against the call's cap (6G default); then the call's own shell can be the one killed, and its later
 # steps do not run. claude and herdr are outside the scope.

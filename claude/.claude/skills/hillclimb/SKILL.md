@@ -112,7 +112,7 @@ export file `python3 ~/.claude/scripts/tools/moment_price.py price <file> <first
 One command for each candidate you queue; a cut passes `--work-evidence` (put the price line and how many times the moment happened in the session in the body):
 
 ```bash
-python3 ~/agent-evals/bin/gh_queue.py new "<title, no backticks or $>" --origin hillclimb --kind <chore|method|live-edit> --source <repo-relative path the fix touches, such as claude/.claude/scripts/review/x.py> [--work-evidence "<data-ingest file>: <row count>"] --body - <<'EOF'
+python3 ~/agent-evals/bin/gh_queue.py new "<title, no backticks or $>" --origin hillclimb --kind <chore|method|live-edit> --direction <convergent|accretive> --source <repo-relative path the fix touches, such as claude/.claude/scripts/review/x.py> [--work-evidence "<data-ingest file>: <row count>"] --body - <<'EOF'
 <one sentence naming the gain>
 Session cost: <price line or unpriced: reason>
 Session count: <N>

@@ -15,6 +15,7 @@ import re
 import bash_ast
 import launched_command
 import notes_paths
+from check_runners import PACKAGE_FOLDER_FLAGS
 from command_words import path_word
 from script_utils import COMMAND_NOT_FOUND_EXIT_CODE
 
@@ -28,9 +29,7 @@ PART_COMMAND = re.compile(
     re.MULTILINE | re.DOTALL,
 )
 STEP_DIRECTORY_FLAGS = {
-    "npm": ("--prefix",),
-    "pnpm": ("-C", "--dir"),
-    "yarn": ("--cwd",),
+    **PACKAGE_FOLDER_FLAGS,
     "make": ("-C", "--directory"),
     "gmake": ("-C", "--directory"),
     "uv": ("--directory", "--project"),

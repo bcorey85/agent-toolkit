@@ -74,6 +74,22 @@ else
     TMPDIR="$runTmp" SUITE_SLOT_DIR="$slotDir" SUITE_SUMMARY_FILE="$runTmp/suite-summary.json" python3 "$repoRoot/tests/parallel_tests.py" ${testFiles[@]+"${testFiles[@]}"} || testStatus=1
 fi
 
+piVersionFile="${HOME:-}/.pi/agent/install/current-version"
+if [ -f "$piVersionFile" ]; then
+    TMPDIR="$runTmp" node --test "$repoRoot/tests/pi-bash-safety-gate.test.mjs" "$repoRoot/tests/pi-protected-paths.test.mjs" || testStatus=1
+else
+    echo "skip: Pi security tests, no Pi install at $piVersionFile"
+fi
+
+# The checkpoint test needs no Pi install, only a node that loads TypeScript.
+typeScriptProbe="$runTmp/load-probe.ts"
+echo 'const loaded: boolean = true;' >"$typeScriptProbe"
+if node "$typeScriptProbe" >/dev/null 2>&1; then
+    TMPDIR="$runTmp" node --test "$repoRoot/tests/pi-git-checkpoint.test.mjs" || testStatus=1
+else
+    echo "skip: Pi checkpoint test, no node that loads TypeScript"
+fi
+
 if [ "$gateStatus" -eq 0 ]; then
     python3 "$repoRoot/tests/review_gate_unchanged.py" compare "$runTmp" <<<"$gateKeys" || gateStatus=1
 fi

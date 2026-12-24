@@ -25,7 +25,8 @@ sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__
 import calibration_lock
 
 GRAMMAR_WARNING = (
-    "bash grammar missing: run install/tree-sitter-bash — git-discipline-gate rules are off until it is installed."
+    "bash grammar missing: every Bash call is blocked until it is installed. The user must run "
+    "install/tree-sitter-bash in their own terminal, because this session cannot."
 )
 
 

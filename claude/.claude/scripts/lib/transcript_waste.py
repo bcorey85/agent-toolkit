@@ -351,7 +351,7 @@ class WasteReader:
                 continue
             name = str(tool_call.get("name", ""))
             tool_input = agy_transcripts.decode_tool_args(tool_call.get("args"))
-            is_write = name in ("edit_file", "write_file")
+            is_write = name in agy_transcripts.WRITE_TOOL_NAMES
             input_chars = len(script_utils.canonical_json(tool_input))
             call = _Call(
                 len(self.calls),

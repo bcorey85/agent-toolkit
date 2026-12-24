@@ -167,12 +167,20 @@ def read_text_lines(path):
 
 def changed_files(directory, base="HEAD", with_deleted=False):
     """Sorted paths git shows changed against base, relative to directory: tracked changes (deletions excluded unless
-    `with_deleted`) plus untracked files that .gitignore does not hide."""
+    `with_deleted`) plus untracked files that .gitignore does not hide. Raises GitCallError when git fails; a repo
+    with no commit has no HEAD to diff, so only its untracked files are listed."""
     diff_args = ["diff", "--name-only", "--relative", "-z"]
     if not with_deleted:
         diff_args.append("--diff-filter=d")
-    tracked_files = git_output(directory, *diff_args, base) or ""
-    untracked = untracked_paths(directory) or []
+    tracked_files = git_output(directory, *diff_args, base)
+    if tracked_files is None:
+        if base != "HEAD" or head_commit_or_unborn(directory) is not None:
+            raise GitCallError(f"`git diff --name-only {base}` failed in {directory}")
+        tracked_files = ""
+
+    untracked = untracked_paths(directory)
+    if untracked is None:
+        raise GitCallError(f"`git ls-files --others` failed in {directory}")
     names = [name for name in tracked_files.split("\0") if name]
     return sorted(set(names + untracked))
 

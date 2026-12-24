@@ -327,7 +327,14 @@ def run(args):
 def main(argv=None):
     try:
         result = run(arguments(argv))
-    except (CloseError, OSError, ValueError, plan_format.PlanFormatError, worktree_snapshot.WorkTreeTreeError) as error:
+    except (
+        CloseError,
+        OSError,
+        ValueError,
+        plan_format.PlanFormatError,
+        worktree_snapshot.WorkTreeTreeError,
+        script_utils.GitCallError,
+    ) as error:
         print(json.dumps({"stop": str(error)}))
         return 1
     print(json.dumps(result))

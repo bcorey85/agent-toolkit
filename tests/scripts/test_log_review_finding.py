@@ -17,6 +17,7 @@ import unittest
 
 import row_files
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 LOG_REVIEW_FINDING = pathlib.Path(
     os.environ.get("LOG_REVIEW_FINDING_SCRIPT") or toolkit_paths.CLAUDE_DIR / "skills" / "review" / "log-review-finding"
@@ -24,14 +25,6 @@ LOG_REVIEW_FINDING = pathlib.Path(
 REVIEW_CREDIT = pathlib.Path(os.environ.get("REVIEW_CREDIT_SCRIPT") or toolkit_paths.LIB_DIR / "review_credit.py")
 TEST_AUDIT_SKILL = toolkit_paths.CLAUDE_DIR / "skills" / "test-audit" / "SKILL.md"
 CODE_SKILL = toolkit_paths.CLAUDE_DIR / "skills" / "code" / "SKILL.md"
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 RUN_ARGS = ["kind=run", "gate=code-reviewer", "n_findings=1", "lane=none"]
 FINDING_ARGS = ["kind=finding", "gate=code-reviewer", "disposition=ask", "class=bug", "lane=none", "actioned=ask"]
 

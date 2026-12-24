@@ -11,6 +11,7 @@ A key is the top level of a repo, as review_credit stores it in credits.json. Fi
 only keys outside RUN_TMP pass.
 
 REVIEW_GATE_CHECK_DIR overrides the folder (default: the folder reviewed_tree.review_gate_dir() names)."""
+
 import json
 import os
 import pathlib
@@ -44,8 +45,11 @@ def new_keys_under(before, after, run_tmp):
     found = []
     for name, keys in sorted(after.items()):
         earlier = set(before.get(name, []))
-        found.extend((name, key) for key in keys
-                     if key not in earlier and any(script_utils.path_is_under(key, root) for root in roots))
+        found.extend(
+            (name, key)
+            for key in keys
+            if key not in earlier and any(script_utils.path_is_under(key, root) for root in roots)
+        )
     return found
 
 

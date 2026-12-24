@@ -102,6 +102,11 @@ class TestGoalBlindResearch(unittest.TestCase):
         self.assertIn("exclude: !{docs/plans/demo/**,tickets/foo/**}", calls[2]["prompt"])
         self.assertIn("docs/plans/demo/02-research.md", proc.stdout)
 
+    def test_a_source_ticket_in_a_dot_folder_is_excluded_from_research(self):
+        proc, calls = self._run(source_ticket="./.scratch/t.md")
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+        self.assertIn("exclude: !{docs/plans/demo/**,.scratch/**}", calls[2]["prompt"])
+
     def test_the_headless_claude_gets_no_herdr_variables(self):
         herdr_names = ["HERDR_ENV", "HERDR_PANE_ID", "HERDR_TAB_ID", "HERDR_WORKSPACE_ID", "HERDR_SOCKET_PATH"]
         with unittest.mock.patch.dict(os.environ, dict.fromkeys(herdr_names, "from-the-caller-pane")):

@@ -1,5 +1,6 @@
-"""Keeps a test out of the real ~/.claude/state: the review-gate records and the hand-back
-store live under it, and a test that reaches them with the real HOME adds its own rows to the live push check."""
+"""Keeps a test away from the machine's own state: the real ~/.claude/state, where a test that reaches the review-gate
+records or the hand-back store with the real HOME adds its own rows to the live push check, and the machine's git
+identity and config."""
 
 import os
 import pathlib
@@ -9,6 +10,16 @@ import unittest.mock
 # The variables that name a state folder on their own, ahead of HOME. A value set outside the test could point at the
 # real folder, so the test drops it and the scripts fall back to the HOME folder.
 STATE_FOLDER_VARIABLES = ("HANDBACK_STORE_DIR",)
+
+# Laid over a child's environment, so its git commits as a test identity and reads no global or system config.
+GIT_ENV = {
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@example.com",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@example.com",
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_SYSTEM": os.devnull,
+}
 
 
 def isolate_state_root(test_case):

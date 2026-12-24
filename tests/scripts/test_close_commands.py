@@ -12,16 +12,9 @@ import unittest
 
 import suites_setting_file
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 SCRIPT = pathlib.Path(os.environ.get("CLOSE_COMMANDS_SCRIPT") or toolkit_paths.REVIEW_DIR / "close_commands.py")
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 PLAN = "docs/plans/task/spec.md"
 PASSING = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n"
 
@@ -71,6 +64,7 @@ class CloseCommandsTest(unittest.TestCase):
 
     def assert_exit(self, done, code):
         self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        self.assertNotIn("Traceback", done.stderr)
 
     def start_branch(self):
         self.git("checkout", "-q", "-b", "feature/task")

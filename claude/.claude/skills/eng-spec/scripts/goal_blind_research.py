@@ -38,7 +38,7 @@ def exclude_glob(task_dir, source_ticket=None):
     norm_task = task_dir.strip().rstrip("/")
     folders = [norm_task]
     if source_ticket:
-        parent = pathlib.PurePosixPath(source_ticket.strip().lstrip("./")).parent.as_posix()
+        parent = pathlib.PurePosixPath(source_ticket.strip()).parent.as_posix()
         if parent and parent != "." and parent != norm_task:
             folders.append(parent)
     return "exclude: !{" + ",".join(f"{folder}/**" for folder in folders) + "}"

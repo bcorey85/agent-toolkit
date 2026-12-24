@@ -1,17 +1,13 @@
-# Dispatch Modifiers (+fast / +deep)
+# Dispatch Modifiers (+fast)
 
-Semantics for `+fast` / `+deep` (dispatching skills reference this). Skills add only when-to-use + skill-specific modifiers.
+Semantics for `+fast` (dispatching skills reference this). Skills add only when-to-use + skill-specific modifiers.
 
 ## `+fast`
 
 Pass `model: "haiku"` on every dispatch (deliberate downgrade; the agent-model-guard hook allows it). Trivial work only.
 
-## `+deep`
-
-Dispatch every agent as is and **omit `model`** (call-site `opus` is hook-blocked). Complex work only.
-
 ## Handling rules (all skills)
 
-1. Parse modifiers from args first; at most one of `+fast`/`+deep` applies (if both appear, `+deep` wins — say so).
+1. Parse modifiers from args first. A typed `+deep` is retired (`/peer-review` defines its own): strip it too; it changes nothing.
 2. **Strip modifiers from the prompt** passed to subagents — they are dispatch instructions, not task content.
 3. When chaining skills, pass the modifier through so the pipeline runs at one depth.

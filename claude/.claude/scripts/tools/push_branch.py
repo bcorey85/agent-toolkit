@@ -14,7 +14,6 @@ import json
 import pathlib
 import subprocess
 import sys
-from typing import NamedTuple
 
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(TOOLS_DIR.parent / "lib"), str(TOOLS_DIR.parent / "review"), str(TOOLS_DIR)]
@@ -36,13 +35,6 @@ DEFAULT_REMOTE = "origin"
 
 class PushBranchError(Exception):
     """Expected refusal or git failure during push_branch."""
-
-
-class PushDecision(NamedTuple):
-    """Eligibility result for pushing a branch."""
-
-    allowed: bool
-    reason: str
 
 
 def _refresh_remote_head(top, remote):
@@ -96,13 +88,13 @@ def _is_suites_on_github_lane(top, remote, branch, suites_source):
         return False
 
 
-def judge_push(top, remote, branch, *, base_ref=None, suites_source=suites_on_github.DEFAULT_SOURCE):
-    """Determine whether `top` on `branch` may push to `remote`."""
+def push_label(top, remote, branch, *, base_ref=None, suites_source=suites_on_github.DEFAULT_SOURCE):
+    """Only labels the kind of push `top` on `branch` makes to `remote`; it never decides whether the push may go."""
     if _is_suites_on_github_lane(top, remote, branch, suites_source):
-        return PushDecision(True, "suites-on-github-lane")
+        return "suites-on-github-lane"
     if not base_ref and review_credit.pushes_default_branch(top, remote, branch):
-        return PushDecision(True, "default-branch")
-    return PushDecision(True, "branch")
+        return "default-branch"
+    return "branch"
 
 
 def _integrate_remote_branch(top, remote, branch):
@@ -179,8 +171,7 @@ def push_branch(
     suites_source=suites_on_github.DEFAULT_SOURCE,
     expected_branch=None,
 ):
-    """Run the protected-branch check, optional integrate, eligibility judgment, and push. Returns a
-    JSON-serializable dict."""
+    """Run the protected-branch check, optional integrate, and push. Returns a JSON-serializable dict."""
     top = script_utils.repo_root(repo_dir, timeout=GIT_TIMEOUT_SECONDS)
     if top is None:
         raise PushBranchError(f"not a git repository: {repo_dir}")
@@ -197,14 +188,14 @@ def push_branch(
     if not no_pull and not dry_run:
         _integrate_remote_branch(top, remote, branch)
 
-    decision = judge_push(top, remote, branch, base_ref=base_ref, suites_source=suites_source)
+    label = push_label(top, remote, branch, base_ref=base_ref, suites_source=suites_source)
     head = script_utils.head_commit(top, timeout=GIT_TIMEOUT_SECONDS)
     payload = {
-        "allowed": decision.allowed,
+        "allowed": True,
         "branch": branch,
         "head": head,
         "pushed": False,
-        "reason": decision.reason,
+        "reason": label,
         "remote": remote,
     }
     if dry_run:
@@ -227,7 +218,8 @@ def _push_branch_parser():
     parser.add_argument("--base", default=None, help=argparse.SUPPRESS)
     parser.add_argument("--no-pull", action="store_true", help="Skip the pull before push.")
     parser.add_argument("--expected-branch", help="Refuse to push unless this branch is checked out.")
-    parser.add_argument("--dry-run", action="store_true", help="Check eligibility without pulling or pushing.")
+    dry_run_help = "Run the protected-branch check and report the push label without pulling or pushing."
+    parser.add_argument("--dry-run", action="store_true", help=dry_run_help)
     return parser
 
 

@@ -289,11 +289,6 @@ def path_word(word):
     return os.path.expanduser(word)
 
 
-def path_word_is_absolute(raw):
-    """True when the path a shell word names (see path_word) starts with `/`, outer blanks ignored."""
-    return path_word(raw.strip(" \t\n\r\f\v")).startswith("/")
-
-
 def cd_folder(words):
     """The folder a `cd` or `pushd` call names (`~` for a bare `cd`), or None for a `popd`, a bare `pushd`, `cd -`,
     zsh's two-word `cd old new`, a directory-stack index, or a folder the shell expands."""
