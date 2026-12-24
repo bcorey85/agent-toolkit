@@ -64,6 +64,8 @@ For each value the diff deletes, invalidates or renames (a row, an id, a cache o
 
 For each rule the diff adds or changes about who may see or do something, or about what a record may hold, find every other way to the same record, unchanged files included: list, filter, export, import, scan, print, notification, admin, audit log, copy, background job. A route that skips the rule on a normal path is a finding at that route's `file:line`.
 
+Access: for each record this change adds or stores more about, name the people who must not learn anything about it, not even that it exists or when it changed. As such a person, follow every path that reaches the record, also those this change did not touch, and check every field on it, inherited ones too. What was already open before this change is a note, never a fix.
+
 ### Stay in scope
 
 Review only the files in the handoff (or the diff). Do not expand into unchanged files for context unless a specific finding requires it. Standing exceptions: tracing whether a flagged path is reachable, verifying the supplying side of a config/env read introduced in the diff, opening each copy of changed state in Step 3, and each route in Step 4.
