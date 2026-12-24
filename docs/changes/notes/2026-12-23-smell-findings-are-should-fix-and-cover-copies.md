@@ -8,7 +8,8 @@ seq: 16
 origin: "user"
 kind: "user-rule"
 components: ["agent/smell-reviewer", "agent/domain-language-reviewer", "skill/peer-review"]
-evidence: ["user rule"]
+evidence: ["rule meter", "user rule"]
+unmeasured: "The domain-language pack and the peer-review comment bar have no run; the meter ran the smell-reviewer only."
 watches: []
 asked: "2026-12-23: the user ruled that two copies of one fact count even when they agree, that the kinds of violation /reflect finds and a second word for a concept the code already names are findings, and that matching copies and unused code are should-fix, with must-fix kept for critical defects"
 queue: ["1036", "1039"]

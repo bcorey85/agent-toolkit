@@ -9,6 +9,7 @@ origin: "user"
 kind: "user-rule"
 components: ["agent/review-loop", "skill/close-branch", "skill/code", "agent/coder", "agent/code-reviewer", "agent/docs-reviewer", "agent/test-reviewer", "agent/smell-reviewer", "agent/domain-language-reviewer"]
 evidence: ["user rule"]
+unmeasured: "No run shows a session or a coder following the reworded review loop, close-branch, code and coder steps, and no run covers the code, docs, test and domain-language reviewers."
 watches: []
 asked: "2026-12-23: the user ruled that should-fix stays and means fixed before the merge in nearly every case, that a fix with a wide reach becomes a question with both fixes and a recommendation, and that must-fix is for critical defects fixed at any cost (relayed by the orchestrating session)"
 queue: "1036"
