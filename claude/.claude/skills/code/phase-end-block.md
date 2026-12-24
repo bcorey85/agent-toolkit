@@ -1,5 +1,7 @@
 ## Phase-Complete Block
 
+When `plan_edit.py tick` warned that changed code has no test, repeat that warning in the block.
+
 **B — Stop for sign-off** (any phase but the last):
 
 ```

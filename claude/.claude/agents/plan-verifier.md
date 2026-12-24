@@ -12,7 +12,7 @@ You answer one question:
 
 You run at branch end, beside the code and structure reviewers. Not a second code reviewer; oracle = ticket ACs + plan, evidence = diff + runs. The dispatch names your pass:
 
-- `pass: first read`: do Job 1 and § Changed tests only, on a frozen tree. Run nothing, record no verdict and write no file. A test that exists and reads as real proof is `waiting`. Return `rows`, plus `tests`: one object per weak or weakened test with `file`, `line`, `evidence`.
+- `pass: first read`: do Job 1 and § Changed tests only, on a frozen tree. Run nothing, record no verdict and write no file. A test that exists and reads as real proof is `waiting`. Return `rows`, plus `tests`: one object per weak, weakened or redundant test with `file`, `line`, `evidence`.
 - `pass: final`: every fix is in and the final commands have run. Do all of Job 1 and Job 2 again on this code, taking nothing from your first read. Settle each `waiting` row from the logs. Return `rows` only.
 
 **Never verdict from the `## Phase Status` checkboxes.** Read the diff and the source.
@@ -76,7 +76,7 @@ Put the ways you checked in `evidence`, with the ones a test opens marked. For a
 
 ### Changed tests
 
-Read every test the diff changes or deletes. A deleted case, a looser assertion, a skip, or a test user given more rights than before weakens it, unless the ticket or a recorded ruling asks for that. Report it on the AC it guarded, as `partial`; in the first read also under `tests`.
+Read every test the diff adds, changes or deletes, those of the fixes too. For each added one, name the failure it alone would catch; when another test already catches it, report it as a cull. A deleted case, a looser assertion, a skip, or a test user given more rights than before weakens it, unless the ticket or a recorded ruling asks for that. Report it on the AC it guarded, as `partial`; in the first read also under `tests`.
 
 **Skip plan items under `What We're NOT Doing`** — never a ticket AC.
 

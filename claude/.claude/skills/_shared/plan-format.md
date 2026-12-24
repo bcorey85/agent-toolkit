@@ -7,7 +7,7 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
 - `high`: touches migrations or data mutation, auth/security surface, public
   API contracts, irreversible operations, or cross-service boundaries.
 - `low`: internal logic, UI, tests, easily-reverted config.
-- When in doubt, `high`; untagged = high. `low` resumes mechanically, `high` needs human sign-off.
+- When in doubt, `high`; untagged = high. The tag says how closely to read; `/code` stops for the human after every phase.
 
 ## Format rules (hard)
 
