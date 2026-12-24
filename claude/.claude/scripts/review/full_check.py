@@ -349,8 +349,16 @@ def run(
         return finish(result, result_tail, 0, satisfied=satisfied)
 
     result, failure_lines = failed_run_result(repo, base or DEFAULT_DIFF_BASE, exit_code, output, tail)
+    failure_lines = with_deselected_fault(targeted, result, exit_code, output, failure_lines)
     compare_failed_check(repo, check_command, log, base, start, result, output, details, env, timeout)
     return finish(result, failure_lines, exit_code)
+
+
+def with_deselected_fault(targeted, result, exit_code, output, failure_lines):
+    """`failure_lines`, under the all-deselected fault when a targeted run hit it: its advice is about a plan phase."""
+    if targeted and is_setup_fault_result(result) and check_output.deselected_every_test(exit_code, output):
+        return f"{check_output.ALL_TESTS_DESELECTED_FAULT}\n{failure_lines}"
+    return failure_lines
 
 
 def unfinished_result(verdict, exit_code, targeted):

@@ -15,10 +15,16 @@ import check_scan
 import check_scope
 import command_targets
 import makefile_text
-import script_utils
 import whole_suite_steps
 from coder_gate_commands import FILES_PLACEHOLDER
-from launched_command import SHELL_INTERPRETERS, interpreter_family, resolved_command_words, script_operand_index
+from launched_command import (
+    SHELL_INTERPRETERS,
+    command_after_wrappers,
+    interpreter_family,
+    resolved_command_words,
+    script_operand_index,
+    wrapper_chain,
+)
 from source_paths import SCRIPT_SUFFIXES
 
 REPO_LINT_SCRIPTS = ("tests/lint.sh", "scripts/lint.sh")
@@ -162,8 +168,9 @@ def ruff_check_command(repo_dir, runner):
     if not has_ruff_toml and not (pyproject.is_file() and "ruff" in pyproject.read_text()):
         return None
 
-    program_words = [word for word in runner if not script_utils.ENV_ASSIGNMENT_NAME.match(word)]
-    runs_system_python = program_words[:1] in (["python"], ["python3"])
+    wrappers = wrapper_chain(runner)[:-1]
+    program_words = command_after_wrappers(runner)
+    runs_system_python = wrappers in ([], ["env"]) and program_words[:1] in (["python"], ["python3"])
     ruff_runner = [] if runs_system_python else runner
     return shlex.join([*ruff_runner, "ruff", "check"])
 
