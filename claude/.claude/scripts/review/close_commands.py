@@ -387,6 +387,7 @@ def show(repo, plan, base):
             _show_command(records, item)
             _show_verdict(records, item)
     _show_nonzero_passes(records, items)
+    _show_no_command_items(records, items)
     problem = close_proof.problem(repo, plan, base)
     if problem:
         print(problem)
@@ -455,6 +456,16 @@ def _show_nonzero_passes(records, items):
         for item, verdict in passes:
             cited = f"cited line: {verdict['line']}, reason: {verdict['reason']}"
             print(f"  item {item.number}: {item.text}, {cited}")
+
+
+def _show_no_command_items(records, items):
+    """List each item settled with a `--no-command` verdict that counts, for the recap. None is judged here."""
+    for item in items:
+        verdict = None if item.left_out else records.verdict(item)
+        if verdict is None or verdict["verdict"] != close_proof.NO_COMMAND:
+            continue
+        if not close_proof.verdict_problem(records, item, verdict):
+            print(f"SETTLED WITH NO COMMAND: item {item.number}: {item.text}, reason: {verdict['reason']}")
 
 
 def _show_run(label, record):
