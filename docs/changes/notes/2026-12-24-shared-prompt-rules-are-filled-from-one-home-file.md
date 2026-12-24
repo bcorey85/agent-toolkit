@@ -10,7 +10,7 @@ kind: "fix"
 components: ["agent/coder", "agent/smell-reviewer"]
 evidence: ["tests"]
 watches: []
-test: "tests/scripts/test_build_prompts.py::CheckTest.test_check_refuses_an_agent_edited_apart_from_its_core"
+test: "tests/scripts/test_build_prompts.py::CheckTest.test_check_refuses_a_prompt_out_of_date_with_its_shared_rule"
 queue: "1052"
 ---
 
@@ -18,7 +18,7 @@ queue: "1052"
 
 - `claude/.claude/scripts/tools/build_prompts.py`, renamed from `claude/.claude/scripts/tools/build_reviewers.py`: it fills every marker pair in the prompts under `agents/`, `skills/` and `rules/` from its home file, then builds the reviewers.
 - `claude/.claude/skills/_shared/rules/copies.md`: the home of the definition of a copy. The text is the one the smell pack held, so no agent or pack changes.
-- `tests/scripts/test_build_prompts.py`, renamed from `tests/scripts/test_build_reviewers.py`: the fixture copies every scanned folder.
+- `tests/scripts/test_build_prompts.py`, renamed from `tests/scripts/test_build_reviewers.py`: the fixture copies every scanned folder, and a second test changes the shared rule and expects both prompts to be named.
 - `tests/changed_scope.py`, `README.md`, `claude/.claude/skills/_shared/reviewer-calibration.md` and `docs/rule-anchors.md` name the new script.
 
 ## Evidence

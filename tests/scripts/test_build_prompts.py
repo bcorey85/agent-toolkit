@@ -18,21 +18,32 @@ def run_check(claude_dir):
 
 
 class CheckTest(unittest.TestCase):
-    def test_check_refuses_an_agent_edited_apart_from_its_core(self):
+    def setUp(self):
         source = SCRIPT.resolve().parents[2]
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        claude_dir = pathlib.Path(temp.name) / ".claude"
+        self.claude_dir = pathlib.Path(temp.name) / ".claude"
         for part in ("agents", "rules", "skills", "scripts/lib"):
-            shutil.copytree(source / part, claude_dir / part)
-        (claude_dir / "scripts" / "tools").mkdir(parents=True)
-        shutil.copy(SCRIPT, claude_dir / "scripts" / "tools" / "build_prompts.py")
-        self.assertEqual(run_check(claude_dir).returncode, 0, "the shipped agents must match their core and packs")
-        agent = claude_dir / "agents" / "code-reviewer.md"
+            shutil.copytree(source / part, self.claude_dir / part)
+        (self.claude_dir / "scripts" / "tools").mkdir(parents=True)
+        shutil.copy(SCRIPT, self.claude_dir / "scripts" / "tools" / "build_prompts.py")
+        self.assertEqual(run_check(self.claude_dir).returncode, 0, "the shipped agents must match their core and packs")
+
+    def test_check_refuses_an_agent_edited_apart_from_its_core(self):
+        agent = self.claude_dir / "agents" / "code-reviewer.md"
         agent.write_text(agent.read_text() + "A line edited into one copy.\n")
-        finished = run_check(claude_dir)
+        finished = run_check(self.claude_dir)
         self.assertEqual(finished.returncode, 1)
         self.assertIn("code-reviewer.md", finished.stderr)
+
+    def test_check_refuses_a_prompt_out_of_date_with_its_shared_rule(self):
+        rule = self.claude_dir / "skills" / "_shared" / "rules" / "copies.md"
+        rule.write_text(rule.read_text() + "A line edited into the shared rule.\n")
+        finished = run_check(self.claude_dir)
+        self.assertEqual(finished.returncode, 1)
+        self.assertEqual(
+            [name for name in ("agents/coder.md", "agents/smell-reviewer.md") if name not in finished.stderr], []
+        )
 
 
 if __name__ == "__main__":
