@@ -145,9 +145,12 @@ def missing_path_line(command, output, repo_root):
 
 def setup_fault_note(fault):
     # " (<tool> not found on PATH)" when the setup-fault is an exit 127 that names a missing program, else "".
-    # A test-database collision names the collision and the fix instead.
+    # A test-database collision and a run whose every test was deselected name the fault and the fix instead.
     if check_output.is_test_db_collision(fault.output):
         return f" ({check_output.TEST_DB_COLLISION_FAULT})"
+
+    if check_output.deselected_every_test(fault.code, fault.output):
+        return f" ({check_output.ALL_TESTS_DESELECTED_FAULT})"
 
     text = check_output.missing_tool_text(fault.code, fault.output)
     if text is None:
