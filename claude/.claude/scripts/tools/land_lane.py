@@ -598,7 +598,8 @@ def land(
             if action in ("reverted", "revert-failed"):
                 raise LandError(phrase)
             if phrase:
-                landed = landed._replace(outcome=f"{landed.outcome}; {phrase}")
+                watch_note = script_utils.one_line(phrase, limit=None)
+                landed = landed._replace(outcome=f"{landed.outcome}; {watch_note}")
             return landed
     raise LandError(f"{remote}/{base} moved during all {MAX_ATTEMPTS} attempts ({last_cause})")
 
