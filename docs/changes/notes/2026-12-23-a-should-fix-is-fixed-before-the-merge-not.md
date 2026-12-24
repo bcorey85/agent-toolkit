@@ -12,7 +12,7 @@ evidence: ["user rule", "procedure run"]
 proof: ["2026-12-23: six Sonnet 5.6 subagents followed master's text (15f29fef) and the new text (f308c28e) in throwaway repos, one run per case and side. New text: the close sent the must-fix and both should-fix findings to the coder and deferred the nit and the private-helper test, and the review loop sent a should-fix skipped as small and old back to a fresh coder. Master's text deferred both should-fix findings and accepted the skip. Three more cases came out the same on both sides."]
 unmeasured: "The catch rate of the core text and of the code, docs and test reviewers, the time a close takes, and the close step on Opus. The domain-language pack and the peer-review comment bar have no run either."
 watches: []
-asked: "2026-12-23: the user ruled that should-fix stays and means fixed before the merge in nearly every case, that a fix with a wide reach becomes a question with both fixes and a recommendation, and that must-fix is for critical defects fixed at any cost (relayed by the orchestrating session)"
+asked: "2026-12-23T21:07:21-06:00: the user ruled that this change merges despite the HOLD on the review loop, close-branch and code from finding 2026-12-23-rawkit-v1-15-0-on-5-6-gets-no-verdict-the-rig. Earlier that day the user ruled that should-fix stays and means fixed before the merge in nearly every case, that a fix with a wide reach becomes a question with both fixes and a recommendation, and that must-fix is for critical defects fixed at any cost (relayed by the orchestrating session)"
 queue: "1036"
 ---
 
