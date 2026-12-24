@@ -114,8 +114,9 @@ Each phase runs this sequence:
    the cull and intent audit) and `smell-reviewer` (round two; Step 2's smell finder covers round one) run in
    `/close-branch`'s whole-branch review loop. Every reviewer agent is built from one shared core
    (`skills/_shared/reviewer/core.md`) and its duty pack (`skills/_shared/reviewer/packs/`) by
-   `scripts/tools/build_reviewers.py`: edit those sources and run it, never an agent file. It also writes the
-   smell pack's marked definition of a copy into `agents/coder.md`; the rest of that file is edited by hand.
+   `scripts/tools/build_prompts.py`. The script first fills each shared rule, `skills/_shared/rules/<name>.md`, into
+   every prompt that marks it with `<!-- name -->...<!-- /name -->`. Edit the core, the pack or the shared rule and run
+   the script, never a reviewer agent or a filled passage. The rest of `agents/coder.md` is edited by hand.
 3. Phase gates: drift gate.
 4. The phase line in `## Phase Status` is checked off.
 5. `/stage` stages the mechanical SAFE tier and orders the rest as a read queue.
