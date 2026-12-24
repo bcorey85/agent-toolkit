@@ -11,6 +11,9 @@ moves a review run's old files to their .prev.md names (stop_file_names.REVIEW_R
 each name is new. It reads no stdin. Any other name exits 2 and nothing moves; a failed move exits 1. --repo moves the
 files of the run folder of <path> in place of the current directory's. A write takes no --repo (exit 2): the review
 check (lib/fork_review_commands.py) recognizes only the bare write form.
+
+--start also renews the review run id (code_run_folder.renew_review_run_id), except for a close review, whose run
+starts at `close_state.py preflight`.
 """
 
 import argparse
@@ -56,6 +59,8 @@ def move_review_run_files_aside(names, repo):
             return 2
 
     folder = code_run_folder.phase_dir(repo, caller="write_stop")
+    if stop_file_names.CLOSE_REVIEW_STATE_FILE not in names:
+        code_run_folder.renew_review_run_id(repo)
     exit_code = 0
     for name in names:
         current_file = folder / name

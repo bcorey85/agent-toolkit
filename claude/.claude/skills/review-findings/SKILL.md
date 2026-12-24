@@ -19,7 +19,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
 1. **Start the loop**, unless the text after `findings=` starts with `resume`. With no findings: end the run at once with one line asking for the findings, and start no loop. If `~/.claude/claude-comments.md` may hold inline comments, that line points the user at `/cc` rather than parsing that file here.
 
    With `base=<ref>`, run `python3 ~/.claude/scripts/lib/review_credit.py explicit-base '<repo>' '<ref>'` once. Stop on error before seeding or starting the loop. Use the JSON `base` and `scope` as `<base>` and `<scope>`.
-   Otherwise use `standalone` scope and the merge base with the default branch: `git merge-base HEAD <ref>`, with `<ref>` the remote's default branch, else the first that exists of `origin/master`, `origin/main`, `master`, `main`.
+   Otherwise use `standalone` scope and the merge base with the default branch: `git -C '<repo>' merge-base HEAD <ref>`, with `<ref>` the default branch of `<repo>`'s remote, else the first that exists in `<repo>` of `origin/master`, `origin/main`, `master`, `main`.
 
    `<stamp>` is this run's `date -u +%Y%m%dT%H%M%SZ`; the findings and loop-end files carry it, so a second run never overwrites them. Before you write `<state>`, follow `fork-runner.md` § Moving an earlier run's files aside with `seeded-loop.md review-stop.md`. Put its `moved` line about `seeded-loop.md` in the stop. Write a fresh `<state>` whose first lines hold `<stamp>`, `<base>`, `<scope>`, the lane, the PR number the findings came with, each seeded finding's `comment_id`, and whether the args say the user reported the findings; a resume reads them from there. Write the findings to `<run folder>/seeded-findings-<stamp>.json`:
 
