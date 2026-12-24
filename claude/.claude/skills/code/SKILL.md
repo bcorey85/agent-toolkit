@@ -42,13 +42,13 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md`,
 Phase <N> complete. Risk: <the phase's tag; high when untagged>. Stopped for your review.
 
 What changed: <before → after for the user, and the test or command that shows it>
-Read first: <the walk's stops in order, each with its `path:line`; then the files to skip>
+Read first: the walk, in hunk. No stop: <the paths without one, or "none">
 Still uncertain: <every problem you found and left open, then what you could not settle or no test covers and what would settle it; or "nothing">
 <only those that exist: plan impacts adopted; AC changes ruled, or awaiting sign-off (assumed → found → what changes); asks, with your recommendation; checks only a person can do; what is left for the close>
 Next: read, stage and commit. `Commit subject: <the phase's `Commit` line, else <ticket id>: Phase <N>: <title>>`. Then say go for Phase <N+1> <its `— gate:`, if any>; after the last phase, go for the close (/close-branch). Changes: say them here.
 ```
 
-**Walk the change.** Pick 3 to 6 stops yourself: start where the change starts and follow it through the code. Each stop says what it does, why, and what to question. Post them in order in one `hunk-notes` call per `~/.claude/skills/_shared/nvim-jump.md`.
+**Walk the change** as `~/.claude/skills/_shared/walk.md` says.
 
 An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too. It says what is done, what is left, what failed, and each ask with its context: what the code does now, what would change and why, the effect on behavior or the plan, and your recommendation with its reason. End it with `To go on: /code resume <absolute plan path> <your feedback>`. If a write to the run folder is refused in a bare-layout worktree, pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
 

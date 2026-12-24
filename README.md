@@ -119,7 +119,7 @@ Each phase runs this sequence:
    the script, never a reviewer agent or a filled passage. The rest of `agents/coder.md` is edited by hand.
 3. The repo's change-file check, when it has one.
 4. The phase line in `## Phase Status` is checked off.
-5. It walks the change in 3 to 6 stops, each with what, why and what to question.
+5. It walks the change in 3 to 6 stops, each a place in the code and what happens there.
 
 Then the run stops after every phase, whatever its risk: read the stops, run the
 human-only checks, `git add` what you read, then `/commit`. Say go in the same session to start the next phase, or

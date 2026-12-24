@@ -124,7 +124,7 @@ Before Step 5, go through every report of this close once more, prose included, 
 
 ## Step 6: walk and last message
 
-**Walk the change.** Pick 5 to 8 stops yourself: start where the change starts and follow it through the code. Each stop says what it does, why, and what to question. Post them in order in one `hunk-notes` call per `~/.claude/skills/_shared/nvim-jump.md`, then one line naming the files to skip.
+**Walk the change** as `~/.claude/skills/_shared/walk.md` says.
 
 Then print the last message from what you already hold, without dispatching an agent or re-reading code:
 
