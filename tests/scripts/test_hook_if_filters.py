@@ -33,7 +33,6 @@ def bash_pretooluse_handlers():
 ALWAYS_FIRING = {
     "bash-safety-gate.sh",
     "gates/inline_interpreter_hint.py",
-    "gates/quality_check_cap.py",
     "code/coder_gate.py",
     "gates/wait_loop_gate.py",
     "gates/git_discipline_gate.py",
