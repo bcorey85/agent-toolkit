@@ -52,7 +52,7 @@ Before proposing costly machinery for a common path, check how often it works un
 
 Speculative infrastructure needs explicit user approval. Mark the proposal ⚠ in the exploration brief or as a ⚠ `DESIGN GAP` if it first arises in Stage 2.
 
-## Reuse Map: the Accretion gate (`~/dotfiles/docs/glossary.md` § Accretion)
+## Reuse Map: the Accretion gate (`~/dotfiles/docs/glossary.md`, the **accretion** entry)
 
 Seed the plan's `## Reuse Map` from `02-research.md`'s `## Reuse Inventory` when the research doc has one, THEN add what your own search found.
 
