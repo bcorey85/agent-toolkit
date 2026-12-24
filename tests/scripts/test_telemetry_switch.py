@@ -22,6 +22,7 @@ import tempfile
 import unittest
 
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 REAL_CLAUDE = toolkit_paths.CLAUDE_DIR
 DRAFT_DIR = os.environ.get("TELEMETRY_SWITCH_DRAFT_DIR")
@@ -47,14 +48,6 @@ REVIEW = ["log-review-metrics", "log-review-finding"]
 # hook_input.py, gate_refusal.py and repo-name are not part of this change: they always come from the tree's copy.
 INSTALLED_ONLY = {"hook_input.py", "gate_refusal.py", "repo-name"}
 
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 
 HOOK_POST = {
     "hook_event_name": "PostToolUse",

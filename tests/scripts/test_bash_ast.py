@@ -74,13 +74,15 @@ class BashAstBypassTest(unittest.TestCase):
         self.assertTrue(git_destructive_calls.is_forced_clean(calls[0]))
 
     def test_flock_dash_c_and_sh_dash_o_detect_land_lane(self):
-        self.assertTrue(
-            land_lane_calls.script_run_answer('flock -c "python3 land_lane.py" /tmp/lock', land_lane_calls.SCRIPT_NAME)
+        self.assertIs(
+            land_lane_calls.script_run_answer('flock -c "python3 land_lane.py" /tmp/lock', land_lane_calls.SCRIPT_NAME),
+            True,
         )
-        self.assertTrue(
+        self.assertIs(
             land_lane_calls.script_run_answer(
                 "sh -o errexit ~/.claude/scripts/tools/hook-python land_lane.py", land_lane_calls.SCRIPT_NAME
-            )
+            ),
+            True,
         )
 
     def test_parse_bash_returns_typed_nodes(self):

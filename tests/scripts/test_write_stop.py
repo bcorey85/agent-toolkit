@@ -14,21 +14,13 @@ import unittest
 from unittest import mock
 
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 sys.path.insert(0, str(toolkit_paths.CODE_DIR))
 import resume_review_gate
 import write_stop
 
 WRITE_STOP = pathlib.Path(os.environ.get("WRITE_STOP") or toolkit_paths.CODE_DIR / "write_stop.py")
-
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 
 
 class WriteStopTests(unittest.TestCase):

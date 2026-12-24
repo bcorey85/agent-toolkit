@@ -97,12 +97,7 @@ finish() {
 }
 
 if [ "$#" -eq 0 ]; then
-    ruffTargets=(claude/.claude/scripts claude/.claude/skills scripts/.local/lib tests/scripts tests/duplicate_code.py)
-    for extra in tests/test_quality.py tests/toolkit_lint.py; do
-        if [ -f "$repoRoot/$extra" ]; then
-            ruffTargets+=("$extra")
-        fi
-    done
+    ruffTargets=(claude/.claude/scripts claude/.claude/skills scripts/.local/lib tests/scripts tests/*.py)
     runStep "ruff rules" "${ruffTargets[@]}"
     runFormatStep "ruff format" "${ruffTargets[@]}"
     runStep "complexity gate" --select C901 claude/.claude/scripts claude/.claude/skills

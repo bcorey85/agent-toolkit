@@ -40,14 +40,25 @@ GATE = load_gate()
 BLOCKED_RUN_LENGTH = GATE.MAX_FREE_BLOCK_LINES + 1
 
 DOC_ALLOWED = (
-    ("a.py", 'import os\n\n\ndef load(path):\n    """Read the file."""\n    return os.path.exists(path)\n'),
-    ("b.py", '"""The module does one thing."""\nimport os\n'),
-    ("c.py", 'class Loader:\n    """Reads files."""\n\n    def read(self):\n        """Read it."""\n'),
+    (
+        "a.py",
+        'import os\n\n\ndef load(path):\n    """Read the file.\n    more\n    more\n    again."""\n'
+        "    return os.path.exists(path)\n",
+    ),
+    ("b.py", '"""The module does one thing.\nmore\nmore\nagain."""\nimport os\n'),
+    (
+        "c.py",
+        'class Loader:\n    """Reads files.\n    more\n    more\n    again."""\n\n'
+        '    def read(self):\n        """Read it.\n        more\n        more\n        again."""\n',
+    ),
     ("d.py", "x = 1\n\n# Read the file.\ndef load():\n    pass\n"),
-    ("e.ts", "const a = 1;\n/**\n * Reads the file.\n */\nexport function load() {}\n"),
+    ("e.ts", "const a = 1;\n/**\n * Reads the file.\n * more\n * more\n */\nexport function load() {}\n"),
     ("f.go", "package a\n\n// Load reads the file.\nfunc Load() {}\n"),
     ("g.rs", "// Reads the file.\npub fn load() {}\n"),
-    ("h.java", "class A {\n    /** Reads the file. */\n    public void load() {}\n}\n"),
+    (
+        "h.java",
+        "class A {\n    /**\n     * Reads the file.\n     * more\n     * more\n     */\n    public void load() {}\n}\n",
+    ),
     ("i.kt", "// Reads the file.\nfun load() {}\n"),
     ("j.swift", "// Reads the file.\npublic func load() {}\n"),
     ("k.php", "<?php\n// Reads the file.\npublic function load() {}\n"),
@@ -68,12 +79,23 @@ DOC_ALLOWED = (
     ("m.js", "const a = 1;\n// Reads.\nexport const b = 2;\n"),
     ("n.tsx", "const a = 1;\n// Reads.\nexport default function A() {}\n"),
     ("o.py", "class Loader:\n    # Builds it.\n    def __init__(self):\n        pass\n"),
-    ("p.py", 'class Loader:\n    def __call__(self):\n        """Call it."""\n'),
-    ("q.py", 'class Loader(\n    Base,\n):\n    """Reads."""\n'),
+    (
+        "p.py",
+        'class Loader:\n    def __call__(self):\n        """Call it.\n        more\n        more\n        again."""\n',
+    ),
+    ("q.py", 'class Loader(\n    Base,\n):\n    """Reads.\n    more\n    more\n    again."""\n'),
     ("r.py", "class Loader:\n    x = 1\n\n    # Reads.\n    def read(self):\n        pass\n"),
     ("s.mjs", "const a = 1;\n// Reads.\nexport { a };\n"),
-    ("t.py", 'class Loader(\n    Base,\n):\n    def read(self):\n        """Read it."""\n'),
-    ("u.py", 'class Loader:\n    x = """\nraw\n"""\n\n    def read(self):\n        """Read it."""\n'),
+    (
+        "t.py",
+        'class Loader(\n    Base,\n):\n    def read(self):\n        """Read it.\n        more\n        more\n'
+        '        again."""\n',
+    ),
+    (
+        "u.py",
+        'class Loader:\n    x = """\nraw\n"""\n\n    def read(self):\n        """Read it.\n        more\n'
+        '        more\n        again."""\n',
+    ),
     ("v.py", 'class Pub:\n    x = """\ntext\n"""\n    # Reads.\n    def m(self):\n        pass\n'),
     ("w.java", "// Reads.\n@Override public void load() {}\n"),
     ("code.py", 'x = 1  # trailing\nprint(2 *\n      3)\nsql = """\nselect 1\n"""\nargs = f(*args, **kw)\n'),
@@ -81,10 +103,13 @@ DOC_ALLOWED = (
     ("code.json", '{\n  "a": "# not a comment",\n  "b": 1\n}\n'),
     ("a.py", "#!/usr/bin/env python3\n# SPDX-License-Identifier: MIT\nx = 1\n"),
     ("b.ts", "// Copyright 2026 Example Corp\nexport const x = 1;\n"),
-    ("c.go", "/*\n * Licensed under the Apache License, Version 2.0.\n * Unless required.\n */\npackage a\n"),
+    (
+        "c.go",
+        "/*\n * Licensed under the Apache License, Version 2.0.\n * Unless required.\n"
+        " * more\n * more\n */\n\npackage a\n",
+    ),
     ("d.sh", "#!/bin/sh\n# This file is released under the MIT License.\n# Do what you want.\nx=1\n"),
-    ("a.ts", "const a = 1;\n/** explains a */\nconst b = 2;\n"),
-    ("q.sql", "SELECT\n    *\nFROM users\n;\n"),
+    ("q.sql", "SELECT\n    *\n    *\n    *\n    *\nFROM users\n;\n"),
     ("q.lua", "local n = f\n  #t\n"),
     ("s.sh", "cat > conf <<CONF\n# setting for foo\nfoo=1\nCONF\n"),
     ("a.go", "// Package a does a thing.\npackage a\n"),
@@ -103,7 +128,7 @@ DOC_ALLOWED = (
     ("b.ts", "export interface O {\n  // Timeout in ms.\n  timeout: number;\n}\n"),
     ("g.ts", "export class A<\n  T,\n> {\n  // Doc of run.\n  run() {}\n}\n"),
     ("h.ts", "export declare class A {\n  // Doc of run.\n  run(): void;\n}\n"),
-    ("a.cjs", "/** Adds two. */\nmodule.exports.add = () => 1;\n"),
+    ("a.cjs", "/**\n * Adds two.\n * more\n * more\n */\nmodule.exports.add = () => 1;\n"),
     ("b.js", "// Subtracts.\nexports.sub = () => 1;\n"),
     ("k.kt", "class A {\n    // Reads.\n    fun load() {}\n}\n"),
     ("d.kt", "data class Foo(\n    val a: Int,\n) {\n    // Doc of bar.\n    fun bar() {}\n}\n"),
@@ -371,7 +396,7 @@ class CommentBloatGateTest(unittest.TestCase):
     def assert_written_cases(self, allowed=(), blocked=()):
         for name, content in allowed:
             with self.subTest(allowed=name, sample=content[:30]):
-                self.assert_allowed(self.written(name, content))
+                self.assert_allowed(self.written_block(name, content))
         for name, content in blocked:
             with self.subTest(blocked=name, sample=content[:30]):
                 self.assert_blocked(self.written_block(name, content))

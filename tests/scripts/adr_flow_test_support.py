@@ -10,6 +10,7 @@ import time
 import unittest
 
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 CLAUDE_DIR = toolkit_paths.CLAUDE_DIR
 SCRIPT = pathlib.Path(os.environ.get("ADR_FLOW_PATH") or CLAUDE_DIR / "skills" / "adr" / "scripts" / "adr_flow.py")
@@ -39,15 +40,6 @@ def install_into_home(home):
         shutil.copy(source, target)
     return installed
 
-
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 
 GOOD_ADR = """# LED-5: Yield view
 

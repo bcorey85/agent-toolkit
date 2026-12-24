@@ -8,6 +8,7 @@ import unittest
 from unittest import mock
 
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 CODE_DIR = pathlib.Path(os.environ.get("CODE_SCRIPT_DIR") or toolkit_paths.CODE_DIR)
 PLAN_EDIT = CODE_DIR / "plan_edit.py"
@@ -18,15 +19,6 @@ import ci_run  # noqa: E402
 import full_check_base  # noqa: E402
 import full_check_receipt  # noqa: E402
 import review_credit  # noqa: E402
-
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 
 SAMPLE_PLAN = """# Plan
 

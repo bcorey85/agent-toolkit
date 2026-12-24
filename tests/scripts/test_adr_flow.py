@@ -631,6 +631,7 @@ class AdrFlowTest(AdrFlowTestCase):
         result = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir))
 
         self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertFalse((self.repo / task_dir).exists())
 
     def test_draft_is_current_never_skips_the_dirty_task_dir_check(self):
         task_dir, adr = self.make_task_dir_and_draft()
@@ -786,6 +787,7 @@ class AdrFlowTest(AdrFlowTestCase):
         result = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir))
 
         self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertFalse((self.repo / task_dir).exists())
 
     def test_deletes_when_the_committed_draft_has_new_edits(self):
         task_dir, adr = self.make_task_dir_and_draft()
@@ -795,6 +797,7 @@ class AdrFlowTest(AdrFlowTestCase):
         result = self.run_flow("finish", str(adr), "--task-dir", self.absolute(task_dir))
 
         self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertFalse((self.repo / task_dir).exists())
 
     def test_refusal_for_a_missing_dir_does_not_claim_it_was_kept(self):
         adr = self.write(f"{DECISIONS}/a.md", GOOD_ADR)

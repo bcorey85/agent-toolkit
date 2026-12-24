@@ -18,6 +18,7 @@ import unittest
 
 import credit_seed
 import toolkit_paths
+from isolated_state import GIT_ENV
 
 DEFAULT_SCRIPT = toolkit_paths.TELEMETRY_DIR / "append-jsonl-row"
 APPEND_JSONL_ROW = pathlib.Path(os.environ.get("APPEND_JSONL_ROW_SCRIPT") or DEFAULT_SCRIPT)
@@ -25,15 +26,6 @@ REVIEW_SKILL_DIR = toolkit_paths.CLAUDE_DIR / "skills" / "review"
 SESSION = "session-under-test"
 REPO_NAME = "planted-repo"
 BRANCH = "planted-branch"
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
-
 # One case per row type: the writer, its arguments, the file and the fields the appended row must hold.
 CASES = {
     "review_finding": (

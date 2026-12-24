@@ -25,7 +25,6 @@ PLAIN_REFUSED = (
     "a 2>&1|tail -n 3&&git commit",
     "a |& tail && <C>",
     "(a) |& tail && <C>",
-    "((a) |& tail) && <C>",
     "(cd x && make) |& tail -5 && <C>",
     "(a && b) |& tail -5 && <C>",
     "(a | tail) |& cat | tail && <C>",
@@ -75,7 +74,6 @@ COMPOUND_REFUSED = (
     "a | tail && (for f in x; do y; done; <C>)",
     "a | tail && (for f in x; do y; done > log; <C>)",
     "a | tail && (if x; then y; fi; <C>)",
-    "a | tail && ((for f in x; do y; done); z; <C>)",
     "a | tail && for f in x; do y; done && <C>",
     "a | tail && while x; do y; done && <C>",
     "a | tail && until x; do y; done && <C>",
@@ -115,7 +113,6 @@ COMPOUND_REWRITE_REFUSED = (
     "(for f in x; do a | tail; done) && <C>",
     "a | tail && for f in x; do echo ${f} done; y; done && <C>",
     "a | tail && for f in x; do echo {a,b} done; y; done && <C>",
-    "a | tail && for f in x; do echo *(N) done; y; done && <C>",
     "a | tail && for f in x; do (echo ${f} done); y; done && <C>",
     "a | tail && for f in ${a} done; do y; z; done && <C>",
     "for f in x; do echo ${f} done; a | tail; done && <C>",
@@ -125,9 +122,6 @@ COMPOUND_REWRITE_REFUSED = (
     "a | tail && { for f in x; do y; done 2>${log}; z; } && <C>",
     "a | tail && for f in x; do for g in y; do z; done > ${log}; w; done && <C>",
     "a | tail && for g in x; do for f in x; do y; done < ${g}; z; done && <C>",
-    "a | tail && { for f in x; do y; done > *(N); z; } && <C>",
-    "a | tail && for g in l; do if [[ x ]] { y }; done && <C>",
-    "a | tail && for g in l; do if (y) then (z) fi; w; done && <C>",
     "a | tail && for((i=0;i<3;i++)); do y; done && <C>",
     "a | tail && if((x)); then y; fi && <C>",
     "a | tail && while(x); do y; done && <C>",
@@ -247,7 +241,6 @@ NO_CHAIN_PASSED = (
     "a | tail && for f in x; do y & done; wait; <C>",
     "a | tail && if x; then y & fi; <C>",
     "a | tail && while x; do y & done\nwait\n<C>",
-    "a | tail && { if x; then y & fi }; <C>",
     "a | tail && { y & }; <C>",
     "for f in x; do a | tail & done && <C>",
     "a | tail && (for f in x; do y; done); <C>",
@@ -261,7 +254,6 @@ NO_CHAIN_PASSED = (
     "a | tail && for f in a; do if x; then y; fi; done > log; <C>",
     "a | tail && for f in a; do if x; then y; fi\ndone 2>/dev/null\n<C>",
     "a | tail && while read l; do if x; then y; fi; done < f; <C>",
-    "a | tail && for f in x; do for g in z; do y; done; done <<< z; <C>",
     "a | tail && for f in x; do [ x ] && { y; }; done < f; <C>",
 )
 OR_AFTER_PASSED = (
@@ -301,6 +293,21 @@ PROCESS_SUBSTITUTION_PASSED = (
     "while read l; do y; done < <(a | head -3) && <C>",
     "tee >(a | tail) < log && <C>",
 )
+UNREADABLE_COMMANDS = (
+    "((a) |& tail) && <C>",
+    "a | tail && ((for f in x; do y; done); z; <C>)",
+    "a | tail && for f in x; do echo *(N) done; y; done && <C>",
+    "a | tail && { for f in x; do y; done > *(N); z; } && <C>",
+    "a | tail && for g in l; do if [[ x ]] { y }; done && <C>",
+    "a | tail && for g in l; do if (y) then (z) fi; w; done && <C>",
+    "a | tail && { if x; then y & fi }; <C>",
+    "a | tail && for f in x; do for g in z; do y; done; done <<< z; <C>",
+    "echo 'x",
+    ")",
+    "a | tail &&",
+    "a | tail && git commit -m 'x",
+    'a | tail && git commit -m "x',
+)
 
 
 def with_commit(cases):
@@ -312,11 +319,14 @@ def with_prefixes(prefixes):
 
 
 class MaskedCommitPipelinesTest(unittest.TestCase):
+    def setUp(self):
+        if bash_ast.parse_bash("true") is None:
+            self.skipTest("tree-sitter CLI or bash.so not installed")
+
     def assert_all(self, cases, expected):
         for command in cases:
             with self.subTest(command=command):
-                want = bash_ast.UNREADABLE if not bash_ast.read_command(command).readable else expected
-                self.assertIs(masked_commit_pipelines.masked_commit_answer(command), want)
+                self.assertIs(masked_commit_pipelines.masked_commit_answer(command), expected)
 
     def test_a_commit_that_hangs_on_a_pipeline_into_tail_or_head_is_refused(self):
         groups = (
@@ -353,17 +363,17 @@ class MaskedCommitPipelinesTest(unittest.TestCase):
         self.assert_all(with_commit(PROCESS_SUBSTITUTION_PASSED), False)
 
     def test_text_the_readers_cannot_split_does_not_raise(self):
-        self.assert_all(["echo 'x", ")", "} && " + COMMIT, "", "a | tail &&"], False)
+        self.assert_all(["} && " + COMMIT, ""], False)
 
-    def test_an_unclosed_quote_after_a_piped_check_is_refused(self):
-        self.assert_all(["a | tail && git commit -m 'x", 'a | tail && git commit -m "x'], True)
+    def test_a_command_the_parser_cannot_read_answers_unreadable(self):
+        self.assert_all(with_commit(UNREADABLE_COMMANDS), bash_ast.UNREADABLE)
 
     def test_nested_code_is_read_to_the_depth_limit_only(self):
         command = "a | tail && " + COMMIT
         for level in range(1, 4):
             command = "bash -c " + shlex.quote(command)
             with self.subTest(level=level):
-                self.assertTrue(masked_commit_pipelines.masked_commit_answer(command))
+                self.assertIs(masked_commit_pipelines.masked_commit_answer(command), True)
         command = "bash -c " + shlex.quote(command)
         self.assertFalse(masked_commit_pipelines.masked_commit_answer(command))
 
@@ -372,7 +382,7 @@ class MaskedCommitPipelinesTest(unittest.TestCase):
         for level in range(1, 4):
             commit = "bash -c " + shlex.quote(commit)
             with self.subTest(level=level):
-                self.assertTrue(masked_commit_pipelines.masked_commit_answer("a | tail && " + commit))
+                self.assertIs(masked_commit_pipelines.masked_commit_answer("a | tail && " + commit), True)
         too_deep = "bash -c " + shlex.quote(commit)
         self.assertFalse(masked_commit_pipelines.masked_commit_answer("a | tail && " + too_deep))
 

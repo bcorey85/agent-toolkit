@@ -24,7 +24,7 @@ test: ""
 
 ## Evidence
 
-A whole-repo `/reflect` audit, then a search for each name over the toolkit, dotfiles and agent-evals. `hook_input.existing_session_scratchpad` stays, because a gate calls it.
+A whole-repo `/reflect` audit, then a search for each name over the toolkit, dotfiles and agent-evals. Three retired agent-evals rigs still name a deleted or changed file and would need an update before a rerun: `oneagent/rig/pins.json`, `loopcap/inputs/fixture.py` and `loopresp/inputs/control.py`. `hook_input.existing_session_scratchpad` stays, because a gate calls it.
 
 ## Result
 

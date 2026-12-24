@@ -15,6 +15,7 @@ import unittest.mock
 
 import row_files
 import toolkit_paths
+from isolated_state import GIT_ENV
 from suites_setting_file import setting_source
 
 PUSH_SCRIPT = pathlib.Path(os.environ.get("PUSH_BRANCH_SCRIPT") or toolkit_paths.TOOLS_DIR / "push_branch.py")
@@ -43,12 +44,7 @@ class PushBranchBase(unittest.TestCase):
             "HOME": str(self.home),
             "REVIEW_GATE_DIR": str(self.state_dir),
             "SUITES_ON_GITHUB_OFF": "1",
-            "GIT_CONFIG_GLOBAL": os.devnull,
-            "GIT_CONFIG_SYSTEM": os.devnull,
-            "GIT_AUTHOR_NAME": "t",
-            "GIT_AUTHOR_EMAIL": "t@example.com",
-            "GIT_COMMITTER_NAME": "t",
-            "GIT_COMMITTER_EMAIL": "t@example.com",
+            **GIT_ENV,
         }
 
         self.run_git(self.directory, "init", "--bare", "-q", str(self.remote))

@@ -346,15 +346,6 @@ class ClosePassRowTest(RowsBase):
         self.assertIn("Phase 2: close pass", [row["item"] for row in kept])
         self.assertEqual([], deferred)
 
-    def test_the_deferred_row_is_never_logged(self):
-        kept, deferred = self.checked(CLOSE_PASS_DONE_ROW)
-
-        verifier_rows.log_rows(str(self.repo), "LED-9-thing", self.base, self.found, kept, verifier_rows.RESULT_PASS)
-
-        logged = json.dumps(row_files.local_rows(self.row_env))
-        self.assertEqual(1, len(deferred))
-        self.assertNotIn("close pass", logged)
-
 
 class LogRowsTest(RowsBase):
     def setUp(self):

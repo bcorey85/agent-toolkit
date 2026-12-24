@@ -13,6 +13,8 @@ import time
 import unittest
 import unittest.mock
 
+from isolated_state import GIT_ENV
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = pathlib.Path(
     os.environ.get("SCRIPT_UTILS_SCRIPT") or REPO_ROOT / "claude" / ".claude" / "scripts" / "lib" / "script_utils.py"
@@ -1168,16 +1170,6 @@ class SharedHelpersTest(unittest.TestCase):
             self.assertTrue(script_utils.is_ancestor(repo, "HEAD~1", "HEAD"))
             self.assertFalse(script_utils.is_ancestor(repo, "HEAD", "HEAD~1"))
             self.assertFalse(script_utils.is_ancestor(repo, "no-such-ref", "HEAD"))
-
-
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
-}
 
 
 class ReadJsonObjectTest(unittest.TestCase):

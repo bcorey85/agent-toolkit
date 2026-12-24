@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Runs the unit suite in parts, and checks that the parts together ran every test once.
 
-  suite_parts.py run I/N REPORT   run part I of N, write REPORT as one line of JSON
-  suite_parts.py check            read the JSON object of part reports on stdin; one line per problem, exit 1"""
+suite_parts.py run I/N REPORT   run part I of N, write REPORT as one line of JSON
+suite_parts.py check            read the JSON object of part reports on stdin; one line per problem, exit 1"""
 
 import collections
 import json

@@ -20,7 +20,8 @@ for _folder in (_TESTS_DIR, _SCRIPTS_DIR / "lib", _SCRIPTS_DIR / "tools", _SCRIP
 import merge_gate_revert
 import merge_gate_state
 import merge_gate_test_support as fixtures
-from gh_stub import FAILED, GIT_ENV, GREEN, GhStub, listing, run_entry
+from gh_stub import FAILED, GREEN, GhStub, listing, run_entry
+from isolated_state import GIT_ENV
 
 REVERT_RELATIVE = f"{fixtures.SCRIPTS_RELATIVE}/tools/merge_gate_revert.py"
 NO_MACHINE_JOB = {"name": "part (2)", "status": "completed", "conclusion": "cancelled", "steps": []}
