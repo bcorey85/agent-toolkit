@@ -26,7 +26,7 @@ queue: ["1036", "1039"]
   - smell:S5: a name that misleads or breaks its siblings' vocabulary, or a second word for a concept the code already names. For a second word the finding cites both sites and shows that they mean the same. A lookalike, a public or persisted name, a word another program owns and an audience label are not second words.
   - smell:S7 is new: a longer route where a plain one does the same job. The finding names the plain version and the cost to a reader.
 - Copies that disagree and give a wrong result still go to the code seat as core:M3.
-- `claude/.claude/skills/_shared/reviewer/packs/domain-language.md`: one concept named two ways without a written rule is filed as smell:S5, where it was a nit. The smell seat files it too, also in repos without a glossary, and the loop merges doubles. Public and persisted names are exempt, as in smell:S5.
+- `claude/.claude/skills/_shared/reviewer/packs/domain-language.md`: one concept named two ways without a written rule is filed as smell:S5, where it was a nit. The smell seat files it too, also in repos without a glossary, and the loop merges doubles. Public and persisted names are exempt from this second-word rule, as in smell:S5, and not from a written glossary or plan rule.
 - `claude/.claude/skills/peer-review/comment-bar.md`: copies, rewritten helpers and unused code still pass the bar with their proof, now by rule ID. Every other smell finding faces the bar's questions, as before.
 - smell:N no longer takes a consolidation that would change a public contract: that is an ask at the rule's own level.
 - Cut to pay for the new rules: the repeated lists of the reviewer's duties, and text that the smell rules or the core already state.
@@ -45,9 +45,9 @@ Rule meter, claude-opus-5-6, built smell-reviewer with sha256 7d73ef86. Every fi
 | SM07, InvenTree, one defect and one lookalike for each of five kinds | new | 3 of 3 | all five defects filed, no lookalike |
 | SM07 | master (c4a1ca24) | 3 of 3 | four of the five filed; the two agreeing copies missed each time |
 | SM06, InvenTree, unused code | new | 3 of 3 | all four cases filed, no control |
-| SM05, small app, copies | new | 1 of 1 | all four cases filed |
+| SM05, small app, copies | new | 3 of 3 | all four cases filed, control not filed |
 
-SM06 still scores must-fix, so its rows say VIOLATED on the level alone. The SM05 control is two agreeing copies, which the rule now files.
+The stored SM06 runs were scored by the older scorer, which passed a case at must-fix only, so their rows say VIOLATED on the level alone. The SM05 control is now two equal values that are free to change apart.
 
 Limits: few runs. The gain found is copies only. Master already filed the four other kinds in SM07 at should-fix. The domain-language and comment bar changes have no run.
 

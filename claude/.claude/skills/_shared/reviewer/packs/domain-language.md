@@ -35,10 +35,10 @@ Tags: `fix` = should-fix, `nit` = nit.
 Flag an added word when the glossary or the plan says to use another word for that thing: a retired word, an alias,
 the wrong casing of a named term (`firm admin` where the glossary names `Firm Admin`), or an internal word in text a person reads (output, error messages, UI, docs).
 Check inflections under the same term. Skip ordinary English, genuinely different concepts, agreed audience
-labels, public or persisted names and keys another program owns.
+labels and keys another program owns.
 
 - Written violation: quote the glossary or plan line. Grade `core:S4`, should-fix.
 - One concept named two ways without a written rule: cite both `file:line` locations and show they mean the
-  same. One may predate the diff. Grade `smell:S5`, should-fix.
+  same. One may predate the diff. Grade `smell:S5`, should-fix. Skip a public or persisted name.
 
 Class: `smell`. Report each word once per file, with every affected added line.
