@@ -33,7 +33,7 @@ The landing of this branch was blocked on 2026-12-23 because GitHub had no macOS
 A landing waits only for the Linux parts. What is lost:
 
 - Twelve test files no longer run on macOS: `test_bash_ast.py`, `test_git_discipline_gate.py`, `test_git_discipline_mutations.py`, `test_quality_check_cap.py`, `test_inline_interpreter_hint.py`, `test_wait_loop_gate.py`, `test_rg_path_gate.py`, `test_pipe_shell_check.py`, `test_memory_cap_scope.py`, `test_deferred_push_check.py`, `test_comment_bloat_gate.py` and `test_coder_gate.py`. They still run on Linux.
-- That job installed no Python tree-sitter package, so it was the only CI run of those files on the tree-sitter CLI path of `lib/bash_ast.py`. On Linux one test in `test_bash_ast.py` still covers that path.
+- That job installed no Python tree-sitter package, so it was the only CI run of those files on the tree-sitter CLI path of `lib/bash_ast.py`. On Linux two tests in `test_bash_ast.py` still cover that path.
 
 The scripts keep their macOS support, and `install/tree-sitter-bash mac` stays.
 

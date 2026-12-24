@@ -75,6 +75,7 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
+      # lib/github_run.py SUMMARY_GATE_STEP holds this name; change both.
       - name: Fail unless every part succeeded
         env:
           PART_RESULT: ${{ needs.part.result }}
