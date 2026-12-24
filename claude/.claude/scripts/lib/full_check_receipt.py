@@ -58,6 +58,7 @@ import local_check
 import notes_paths
 import reviewed_tree
 import script_utils
+import transcript_time
 
 RECEIPTS_GIT_PATH = "full-check/receipts.jsonl"
 TARGETED_EVIDENCE_GIT_PATH = "full-check/targeted-evidence.jsonl"
@@ -405,12 +406,7 @@ def base_from_targeted_call(repo, scope):
 
 
 def targeted_evidence_in_call(scope, started, finished):
-    if not isinstance(started, (int, float)) or not isinstance(finished, (int, float)) or not started <= finished:
-        return False
-    if scope.started is None or scope.finished is None:
-        return False
-    # Claude truncates transcript timestamps to milliseconds; receipts have finer precision.
-    return scope.started <= started and finished < scope.finished + 0.001
+    return transcript_time.is_within_call(started, finished, scope.started, scope.finished)
 
 
 def current_phase_evidence(repo, plan, phase, base, started=0):

@@ -92,12 +92,33 @@ def state_path(repo_name, branch):
     return script_utils.state_file_path(folder, f"{repo_name}-{branch}", ".json")
 
 
+def checkout_state_path(repo, branch):
+    return state_path(script_utils.repo_name(pathlib.Path(repo)), branch)
+
+
+def waiting_problem(repo):
+    """ "" unless the branch's stored verdict has a waiting row, else one line that names each waiting item."""
+    branch = branch_for_rows(repo)
+    if not branch.name:
+        return ""
+    path = checkout_state_path(repo, branch.name)
+    try:
+        state = script_utils.read_json_object(path, strict=True)
+    except (OSError, ValueError) as error:
+        return f"cannot read the criteria verdict in {path}: {error}"
+
+    waiting = [log_text(row["item"]) for row in state.get("lastRows", []) if row["verdict"] == WAITING]
+    if not waiting:
+        return ""
+    return f"criteria still waiting for their proof: {'; '.join(waiting)}; prove them and rerun plan-verifier"
+
+
 def credit_problem(repo):
     """Only a completed verifier record for this branch and tree covers a criteria run."""
     branch = branch_for_rows(repo)
     if not branch.name:
         return f"cannot verify criteria: {branch.problem}"
-    path = state_path(script_utils.repo_name(pathlib.Path(repo)), branch.name)
+    path = checkout_state_path(repo, branch.name)
     state = script_utils.read_json_object(path)
     if PENDING_RECORD in state or not state.get("result"):
         return "no completed criteria verdict; rerun plan-verifier"

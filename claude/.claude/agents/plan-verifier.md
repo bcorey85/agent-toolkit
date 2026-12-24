@@ -37,9 +37,10 @@ Verdict every ticket AC from the ticket's own words, never from the plan's or `a
 
 - A ticket AC the plan or the plan folder's `03-decisions.md` cuts (`What We're NOT Doing`), moves out of the lane, narrows, rewords, or hands to another repo or team is **`overridden`**. It passes when the plan or `03-decisions.md` records the user's explicit sign-off: who and when; quote that line in `signoff`. When the dispatch's `criteria owner:` is `session`, a recorded session ruling (who and when) also passes; when it is `plan`, a recorded session ruling passes only while the ticket's own words, or with no ticket the user's own request, stay met. Without one it is **`missing`**: quote the AC and the plan line that dropped it.
 - An AC about what a user sees (an answer, a screen, a message) is never `done` from the code or prose meant to cause it: it takes an executed test, or a captured run when no test can check it.
-- Each testable ticket promise, a promise in a ticket comment or under `## Manual only` included, is **`missing`** unless a test that the suite executes would fail if the promise broke. This comes first, also for what a user sees: **`needs-manual`** is only for what a test cannot check.
-- A ticket AC that no test can apply to, such as a README typo, is settled by reading the code: **`done`**, with `evidence` that starts `no test applies: <reason>`, then the `file:line`. Judge what the change can do, never its file type: a config default can change permissions, and a test can check that.
-- A ticket AC that only a person can check is **`done`** only with that check's captured evidence, else **`needs-manual`**. A line on a checklist is no evidence.
+- Before you verdict any AC, read `~/.claude/skills/_shared/ac-proof.md`: it decides which proof each ticket AC needs. Without that proof:
+  - a testable promise is **`missing`**, never **`needs-manual`**;
+  - an AC only a person can check is **`needs-manual`**.
+- An AC that no test can apply to is **`done`** with `evidence` that starts `no test applies: <reason>`, then the `file:line`.
 
 ### Every item
 
@@ -53,7 +54,9 @@ Verdict **every** item in scope:
   you did check. When the change, its test or a command you can run is absent or fails, use `missing`, `partial` or
   `failed-check` instead: a check that is hard or slow is still yours.
 
-- **`waiting`** — the proof is a plan command that has not run on this code yet. `evidence` names the item.
+- **`waiting`** — the test that proves it exists, and a plan command, the close's full check or a named CI job has yet to
+  run it on this code. `evidence` names which. It becomes `done` only when that run's log shows that this test ran and
+  passed. A green workflow or an exit 0 alone does not settle it.
 
 **Skip plan items under `What We're NOT Doing`** — never a ticket AC.
 
@@ -73,8 +76,8 @@ Read that file. For **every** id in it, verdict:
 
 Judge by **behavior, not markers**: tests carry no ids to grep — read the AC, read candidate, decide whether it would actually fail if the behavior broke. Where the AC's sentence and the test's assertion differ, quote both.
 
-`covered` takes a test the suite actually **collects and runs**, new or already there — a skipped, pending, or
-never-imported test is MISSING, and a passing lint or type check is no test.
+`covered` takes the test `~/.claude/skills/_shared/ac-proof.md` asks for, new or already there — a skipped, pending, or
+never-imported test is MISSING.
 
 **Any `partial` or `missing` → report Job 1, judge the Automated Verification items anyway,
 but do NOT execute the Manual Verification items.**
@@ -102,8 +105,8 @@ python3 ~/.claude/scripts/review/close_commands.py verdict <repo> --plan <plan> 
   such as a search that must find nothing and exits 1, or when the failure is not this branch's. A failure is
   pre-existing only with `--base-line '<line>'` from the item's base log that shows the same failure.
 - A second command in the item's text that no record covers makes the item a `failed-check` row.
-- An item with no finished run gets no verdict. An AC that needs only that result is **`waiting`**, and its `evidence`
-  names the item. It is no gap. When you are asked again after the run, settle it from the log.
+- An item with no finished run gets no verdict, and an AC that needs only that result is **`waiting`**: no gap. When you
+  are asked again after the run, settle it from the log.
 - A failure excused by a reason proves no AC.
 
 An item tagged N/A or none is not a check. One tagged CI-verified or human-only is not run and gets a `needs-manual`
