@@ -199,7 +199,6 @@
     "artifact-capabilities": "user-invocable-only",
     "artifact-design": "user-invocable-only",
     "artifact-diagramming": "user-invocable-only",
-    "audit": "user-invocable-only",
     "commit": "user-invocable-only",
     "peer-review": "user-invocable-only",
     "pr-comments": "user-invocable-only",
