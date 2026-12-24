@@ -15,6 +15,8 @@ Specialist agents find; coders fix; `/review` gates. Two finders:
 
 **Never edit, weaken, or delete a test to pass.** Blocked without a test change → **stop and alert the user**. Verbatim test moves (no assertion changes) are safe.
 
+One exception: delete a test when the only thing it tests is unused code that the same change deletes, and the reviewer's finding proves that code unused (the search with its zero count, or the contract line that rules the case out). Every other test stays protected. When a test also covers live code, leave both the test and the unused code it covers as they are, then stop and report them, naming the part of the test that would have to go. The report lists each deleted test by name with the code it tested.
+
 ## Modifiers
 
 - `+fast` / `+deep` — semantics defined in `~/.claude/skills/_shared/modifiers.md` (read it when either is present). `+fast` applies to the finder dispatch too (`model: "haiku"`). Never `+fast` in simplify.
@@ -58,16 +60,16 @@ Specialist agents find; coders fix; `/review` gates. Two finders:
 
    For the coder:
    - Pass the work list (with file paths per finding) or the targeted refactoring description, plus any context you gathered
-   - **Pass the test rule verbatim** (never modify/weaken/delete a test; blocked → stop and report; verbatim moves fine)
+   - **Pass the test rule verbatim**: the whole body of § Never modify a test to make a refactor pass, its exception included
    - Needs redesign → report back, recommend `/eng-spec`
 
-   **After coders complete**, summarize: what, why, structural changes, concerns. Save any `HELPER TRIAL:` lines with the finder’s. On an earlier stop, relay the distinct observations once yourself.
+   **After coders complete**, summarize: what, why, structural changes, each deleted test with the code it tested, concerns. Save any `HELPER TRIAL:` lines with the finder’s. On an earlier stop, relay the distinct observations once yourself.
 
-   **Test audit (conditional)**: dispatch `test-reviewer` (pinned; omit `model`) when the refactor could change test guarantees (moved/split/merged logic, behavior-adjacent paths, touched test files, coder uncertainty). SKIP for purely mechanical refactors with green checks. Weakened/altered tests flagged → test-rule violation: stop, alert the user.
+   **Test audit (conditional)**: dispatch `test-reviewer` (pinned; omit `model`) when the refactor could change test guarantees (moved/split/merged logic, behavior-adjacent paths, touched test files, coder uncertainty). SKIP for purely mechanical refactors with green checks. Weakened/altered tests flagged, outside the test rule's exception → test-rule violation: stop, alert the user.
 
    **Log.** Read `~/.claude/skills/_shared/refactor-rows.md`. Run the run row the prep printed and one finding row per finder finding; `lane` from conversation or planning artifacts; targeted mode has no finder and logs nothing.
 
-   **Auto-dispatch review**: tell the user you're auto-dispatching `/review`, then Skill-invoke `/review` with the saved `HELPER TRIAL:` lines before a separate `handoff:` block holding `tests-run:` (the test command and result from the coder report) and `flagged:` (the coder's concerns, or `none`).
+   **Auto-dispatch review**: tell the user you're auto-dispatching `/review`, then Skill-invoke `/review` with the saved `HELPER TRIAL:` lines before a separate `handoff:` block holding `tests-run:` (the test command and result from the coder report) and `flagged:` (the coder's concerns, or `none`), and, when the coder deleted a test under the test rule's exception, `prior findings:` (each deleted test, the code it tested, and the finding that proved that code unused).
 
 6. **Audit mode — global DRY / pattern sweep of pre-existing code. Report-only: no coders, no `/review`, no code changes.**
 

@@ -6,7 +6,7 @@ allowed-tools: [Bash, Read, Write, Glob, Grep, Agent, AskUserQuestion, Skill]
 
 # Close branch
 
-One pass over the finished branch: the structure reviewer reads the tree, one coder fixes its blocking findings, and the review loop reviews the whole branch, has plan-verifier check the criteria, then runs the full check once. Reviewers never edit.
+One pass over the finished branch: the structure reviewer reads the tree, one coder fixes its must-fix and should-fix findings, and the review loop reviews the whole branch, has plan-verifier check the criteria, then runs the full check once. Reviewers never edit.
 
 ## Step 1: scripts first
 
@@ -16,7 +16,7 @@ Run `python3 ~/.claude/scripts/lib/close_state.py status .` in the branch checko
 - `addendum`: run `/review base=<base>` on the committed delta. Report it as an addendum, without a close check or credit requirement. Stop after its result; the original done commit stays the base.
 - `close`: continue below.
 
-`<run folder>` is `git rev-parse --path-format=absolute --git-path code-phase` (create with `mkdir -p` before writing).
+`<repo>` is the branch checkout's absolute root. `<run folder>` is `git -C '<repo>' rev-parse --path-format=absolute --git-path code-phase` (create with `mkdir -p` before writing).
 
 When `$ARGUMENTS` starts with `resume`: if Step 4 stopped on `action: ask` (`<run folder>/close-review-loop.md` holds pending asks), skip Steps 1–3 and resume Step 4 directly with the rulings; if Step 3 held on a decision, skip Steps 1–2 and resume Step 3 directly.
 
@@ -66,31 +66,31 @@ Send one `Agent` call. Omit `model`. It reports and does not edit. The test revi
 
 While it runs, read the diff yourself for a surprise it is not placed to see (a behavior change, a dropped case, a cross-file break) and note each as a finding.
 
-## Step 3: one fix coder (blocking items only)
+## Step 3: one fix coder
 
-Merge the smell report, the hygiene and concentration findings and your own findings into one list, deduplicated by file and line. Each item keeps its file, line, source and proposed change. Split it into **blocking** (for the coder) and **non-blocking** (deferred):
+Merge the smell report, the hygiene and concentration findings and your own findings into one list. Merge two items only when they are the same defect at the same place. Each item keeps its file, line, source and proposed change. Split it in two:
 
-- **Blocking (goes to the coder):** items that grade must-fix by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/` (a reviewer's `[blocker]`, or your own finding by the same ladder), plus confirmed duplicate implementations of the same behavior that can be consolidated without changing a public contract or resolving a design ask (cite both sites and reuse one implementation, even when the copies agree). Any test an item asks for must meet the core's impact bar with no existing test catching it; never a private helper or verbatim wording/markdown test.
-- **Non-blocking (deferred, not dispatched to the coder):** every remaining should-fix and nit item, out-of-bar test requests, feature creep, `OVERSIZED`/`TEST-FANOUT` cleanups, and `REQUIRES-MUTATION` culls. Log them as deferred in Step 5 and list them under `Deferred findings` in Step 6; never file a follow-up ticket unasked.
+- **For the coder:** every must-fix and should-fix item, graded by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`, your own findings included. Any test an item asks for must meet the core's impact bar with no existing test catching it; never a private helper or verbatim wording/markdown test.
+- **Deferred:** only nits and out-of-bar test requests. An `OVERSIZED:` or `TEST-FANOUT:` line that no rule grades higher is a nit. Log them as deferred in Step 5 and list them under `Deferred findings` in Step 6; never file a follow-up ticket unasked.
 
-Before dispatch and on each reply, apply **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` to the findings, `OPEN QUESTIONS` and plan impacts. Reserve ticket AC changes and required approvals for the user. Take other authorized blocking proposals; defer non-blocking asks.
+Before dispatch and on each reply, apply **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` to the findings, `OPEN QUESTIONS` and plan impacts. Reserve ticket AC changes and required approvals for the user. Take each other authorized proposal. Rule each remaining must-fix or should-fix `ask` or show it to the user; never defer it.
 
 Give each coder the Step 5 tradeoff instruction and, with a plan, its terms per `~/.claude/skills/_shared/review-loop.md`. On error stop before dispatch.
 
-Dispatch `coder` once for authorized blocking fixes, skipping an empty list. Split into two sequential dispatches only above **12 items** or **8 files**. Each coder tests its changed files. Exclude work dependent on a pending decision from both dispatches.
+Dispatch `coder` once for the authorized fixes, skipping an empty list. Split into two sequential dispatches only above **12 items** or **8 files**. Each coder tests its changed files. Exclude work dependent on a pending decision from both dispatches.
 
 If decisions remain, stop before Step 4 with each open finding, completed work and failing checks. On resume recheck the current diff; dispatch only authorized outstanding work. Leave unanswered findings open. Pass outstanding check failures, including those from before a ruling, to Step 4 as caller notes.
 
 ## Step 4: the review loop over the whole branch
 
-`<repo>` is the repo root, and `<criteria>` is the ticket, task dir or plan resolved in Step 1 or supplied by the caller. Make no repo edit until the loop ends.
+`<criteria>` is the ticket, task dir or plan resolved in Step 1 or supplied by the caller. Make no repo edit until the loop ends.
 
 - **Outside a `code-fork`:** never delegate to a general-purpose agent. Write any caller notes (such as unresolved Step 3 check failures) to `<run folder>/close-review-notes.txt`, then invoke the Skill tool with skill `review-run` and one `key=value` per line: `repo=<repo>`, `base=<base>`, `scope=branch-exit`, `close_check=true`, `lane=verify`, `state=<run folder>/close-review-loop.md`, and when set `plan=<plan>`, `criteria=<criteria>`, `ci_gate=<run>`, `notes=<run folder>/close-review-notes.txt`, plus any `HELPER TRIAL:` lines from the finder and coders (caller observations, never notes).
 - **Inside a `code-fork` (a `/code` Close pass):** follow `~/.claude/skills/_shared/fork-runner.md` § Moving an earlier run's files aside with `close-review-loop.md`, and name each file it moved in the recap. Then run `~/.claude/skills/_shared/review-loop.md` inline with those same inputs.
 
 Read the loop's result and act. Outside a `code-fork`, when the Skill result is a `Stop written: <path>` line, read that file. With any other reply, the reply is the result: never read an older `close-review-stop.md`. Inside a `code-fork` it is the loop's own result block.
 
-- `action: ask`: stop before Step 5, put the asks, blockers and failed checks to the user, and outside a `code-fork` end with `To go on: /close-branch resume <your ruling>`. On resume, outside a `code-fork` invoke the Skill tool with skill `review-run` and args `resume state=<run folder>/close-review-loop.md <rulings>`; inside a `code-fork` go inline to `~/.claude/skills/_shared/review-loop.md` Step 6 with the rulings. Leave the saved state untouched until Step 6 checks the tree. With a plan, record the rulings in `03-decisions.md` or `## Plan Deviations` after resuming that tree.
+- `action: ask`: stop before Step 5, put the asks, blockers and failed checks to the user, and outside a `code-fork` end with `To go on: /close-branch resume <your ruling>`. On resume, outside a `code-fork` invoke the Skill tool with skill `review-run` and args `resume repo=<repo> state=<run folder>/close-review-loop.md <rulings>`; inside a `code-fork` go inline to `~/.claude/skills/_shared/review-loop.md` Step 6 with the rulings. Leave the saved state untouched until Step 6 checks the tree. With a plan, record the rulings in `03-decisions.md` or `## Plan Deviations` after resuming that tree.
 - A blocker, a failing check, an open finding or a criteria gap: put it under Open items and stop before cleanup.
 - Keep `reviewed_tree`, `credit` and the exact `credit_command` from **The result** for Step 7. For a user close, a credit refusal is not an open item or a reason to stop.
 - `waiting_for_ci` other than `none`: list each line under Open items as waiting for CI, and go on to Step 7.
@@ -130,7 +130,7 @@ Run the deferred queue read:
 
 Companion branches: report each companion branch the spec names with its PR URL or `none`. Do not turn publication status into a next step.
 
-Write the recap below to `<run folder>/close-recap.md` (`git rev-parse --path-format=absolute --git-path code-phase`) with the Write tool, then print it. Assemble it from what you already hold; never dispatch an agent for it and never re-read code for it:
+Write the recap below to `<run folder>/close-recap.md` with the Write tool, then print it. Assemble it from what you already hold; never dispatch an agent for it and never re-read code for it:
 
 ```
 ## Branch recap — <repo> @ <branch>
@@ -142,7 +142,7 @@ Write the recap below to `<run folder>/close-recap.md` (`git rev-parse --path-fo
 <Report material changes to test expectations and why, separately from review or verification gaps. Omit if none.>
 
 ### Change map                    (from git diff --stat)
-### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; the loop's rounds, check, each close-run exception with its written reason, from `close_commands.py show --base <base>`, never as a pass, and criteria result, with each `no-test` AC and its reason, or `no-test: none`; credit recorded/not recorded; deferred close-pass rows)
+### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; each should-fix ruled to stay in, with its reason; the loop's rounds, check, each close-run exception with its written reason, from `close_commands.py show --base <base>`, never as a pass, and criteria result, with each `no-test` AC and its reason, or `no-test: none`; credit recorded/not recorded; deferred close-pass rows)
 ### Helper search                 (the loop’s combined HELPER TRIAL: line, if any; not findings)
 ### Criteria changes              (each sign-off line rg printed: the AC, what changed, who signed, when)
 ### Not checked here              (each `unchecked` item and who checks it: CI or a person; or "none")
@@ -151,7 +151,7 @@ Write the recap below to `<run folder>/close-recap.md` (`git rev-parse --path-fo
 ### Deferred findings             (deferred_findings.py's line as printed, or each row triaged fixed / stale / carried)
 ### Companion branches            (<repo>@<branch> — <PR url, or "no PR", or "not pushed">; or "none")
 ### Smoke-test checklist          (concrete verification steps from the loop's criteria checklist and every human-only item — no empty section or <model> placeholders)
-### Open items                    (asks and blockers only; when should-fix items were deferred, add one line offering "fix now" or "file follow-up" — never file unasked)
+### Open items                    (asks and blockers only)
 ### Still unstaged                (from stage.mjs, blast-radius order)
 
 Next: <the local completion action from Step 7>

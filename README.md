@@ -114,7 +114,8 @@ Each phase runs this sequence:
    the cull and intent audit) and `smell-reviewer` (round two; Step 2's smell finder covers round one) run in
    `/close-branch`'s whole-branch review loop. Every reviewer agent is built from one shared core
    (`skills/_shared/reviewer/core.md`) and its duty pack (`skills/_shared/reviewer/packs/`) by
-   `scripts/tools/build_reviewers.py`: edit those sources and run it, never an agent file.
+   `scripts/tools/build_reviewers.py`: edit those sources and run it, never an agent file. It also writes the
+   smell pack's marked definition of a copy into `agents/coder.md`; the rest of that file is edited by hand.
 3. Phase gates: drift gate.
 4. The phase line in `## Phase Status` is checked off.
 5. `/stage` stages the mechanical SAFE tier and orders the rest as a read queue.
@@ -133,15 +134,14 @@ a push after a `switch` or HEAD-moving `checkout` earlier in the same command an
 ### 4. Closing phase — after the last `/code` phase
 
 `/close-branch` runs the whole closing pass once: scripts, two report-only reviewers on the branch diff, one coder
-that fixes their blocking findings, then the review loop in `skills/_shared/review-loop.md` over the whole branch
-(review rounds, full check, credit and plan-verifier verdicts), then the recap sheet.
+that fixes the findings `/close-branch` Step 3 sends it, then the review loop in
+`skills/_shared/review-loop.md` over the whole branch (review rounds, full check, credit and plan-verifier verdicts), then the recap sheet.
 
 Read the residue queue and run the smoke checklist. After approval, `/close-branch` follows the plan's ADR decision (or repo default without a plan), runs guarded deletion of the plan folder, and saves local done. User close does not wait for CI or review credit; push and PR creation are separate. Autonomous lanes still wait for CI and credit and tick before cleanup.
 
 ### After merge
 
-If a defect got past the gates, log it with `/escape`. `/audit review`
-aggregates the escapes.
+If a defect got past the gates, log it with `/escape`.
 
 ## How the toolkit evolves
 
@@ -174,7 +174,7 @@ change note per behavior change in [docs/changes/notes/](docs/changes/notes/). M
 
 ## Working on the toolkit
 
-- `bash tests/run.sh` runs lint and the full suite. CI runs the same suite in six parts plus macOS CLI checks.
+- `bash tests/run.sh` runs lint and the full suite. CI runs the same suite in six parts.
 - Every behavior change carries a change note in `docs/changes/notes/`; the change-file check
   (`.githooks/change-file-check`, also run by `merge_gate.py`) refuses a toolkit change without one.
 - Script rules: [docs/toolkit-script-rules.md](docs/toolkit-script-rules.md). Anchored prompt files:

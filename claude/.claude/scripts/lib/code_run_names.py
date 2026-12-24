@@ -14,6 +14,8 @@ PREVIOUS_SCOPE_FILE = "review-scope.prev.json"
 CLOSE_RECAP_FILE = "close-recap.md"
 RULINGS_FILE = "rulings.jsonl"
 PREVIOUS_RULINGS_FILE = "rulings.prev.jsonl"
+# The id of the newest /review or /close-branch run, which identifies its rulings when there is no start.json.
+REVIEW_RUN_ID_FILE = "review-run.id"
 PHASE_START_SCRIPT = "phase_start.py"
 # The prose loop's end of a phase: its targeted check, the change-file check and the plan tick.
 FULL_CHECK_SCRIPT = "full_check.py"
@@ -31,7 +33,7 @@ WAIT_CHECK_VERB = "check"
 CHECK_RESTART_FLAG = "--restart"
 # In a `code_wait.py check` call, the word before the check's flags; a call with none only waits.
 CHECK_FLAGS_MARK = "--"
-# Printed by a flagged `check` call that started nothing: the fork hand-back gate reads it.
+# Printed by a flagged `check` call that started nothing: the fork review check reads it.
 CHECK_JOINED_LINE = "A targeted check of this base, plan and phase already runs: these flags started nothing."
 # The exit code of a `check` call whose check still runs: neither a pass nor a failure.
 CHECK_STILL_RUNNING_EXIT = 4

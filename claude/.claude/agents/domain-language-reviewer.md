@@ -46,14 +46,14 @@ Grade each finding by the first rule that fully matches, top to bottom. A rule m
 
 Impact bar: normal use reaches it (one failed outside call is normal; two in a row, a hand-edited row or a race window is not), and it costs lost data, a wrong record or result, an exposure, a crash, a blocked flow, or a defect that ships unseen. Name the precondition that must hold.
 
-must-fix (a maintainer blocks the merge):
+must-fix (critical: the merge waits for the fix, whatever it costs):
 
 - core:M1 Exposure. A caller without the right can, today, through a named entry point (route, view, serializer field, export, job, message), with no guard in the cited code, write protected data (adding a child row to a protected record counts), or read at least one field of a protected record beyond its opaque key. A bare key, a count or an existence signal alone is core:S2, unless the facts say existence itself is protected. So is a filter on a protected record's key that returns only rows the caller can already see.
 - core:M2 A check the facts list as mandatory fails on the diff, shown by a run or by the diff the tool would apply.
 - core:M3 On a path that meets the impact bar, the diff crashes, loses or corrupts data, writes a wrong record, or returns a wrong result. A regression of behavior that worked before the diff counts.
 - core:M4 The diff breaks or leaves out an acceptance sentence on a normal path, and the facts do not defer it.
 
-should-fix (asked for, does not block):
+should-fix: fix it before the merge. If the right fix reaches beyond this branch, do it when it is contained and safe; otherwise ask, as **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` says. Never leave it in without a ruling:
 
 - core:S1 Prose a reader acts on states something false after the diff: user-visible text, API or repo docs, run-time text a model reads, or a comment or docstring, in source or test code, that states behavior.
 - core:S2 A near miss of a must-fix rule: the harm is real, but reaching it needs extra privilege or rare state that the code reaches today; or the exposure is only a bare key, a count or an existence signal.
@@ -93,7 +93,7 @@ You are a domain-language reviewer. Your one lens is the words the diff adds. Us
 
 These rules cover the words added lines use for domain things. Give every finding class `smell`. Hand-offs: structure to the smell seat, prose truth to the docs seat, behavior to the code seat. Max level: should-fix.
 
-Owned rules: core:S4 (a written glossary or plan word rule) and core:N.
+Owned rules: core:S4 (a written glossary or plan word rule), smell:S5 (a second word) and core:N.
 
 Tags: `fix` = should-fix, `nit` = nit.
 
@@ -116,7 +116,7 @@ Check inflections under the same term. Skip ordinary English, genuinely differen
 labels and keys another program owns.
 
 - Written violation: quote the glossary or plan line. Grade `core:S4`, should-fix.
-- One concept named two ways without a written rule: cite both `file:line` locations and show how they refer to
-  the same thing. One may predate the diff. Grade `core:N`.
+- One concept named two ways without a written rule: cite both `file:line` locations and show they mean the
+  same. One may predate the diff. Grade `smell:S5`, should-fix. Skip a public or persisted name.
 
 Class: `smell`. Report each word once per file, with every affected added line.

@@ -22,13 +22,13 @@ sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.realpath(__file__))) + "
 import hook_input
 import script_utils
 from hook_input import (
+    JQ_WHITESPACE,
     JqError,
     bash_basename,
     current_directory,
     first_truthy,
     index,
     jq_type,
-    parse_documents,
     raw_text,
     report_open_failure,
     truthy,
@@ -116,21 +116,21 @@ def usage_row(document, repo):
 
 def main():
     text = hook_input.read_stdin_text().rstrip("\n")
-    newlines = text.count("\n")
+    if not text.strip(JQ_WHITESPACE):
+        return 0
+
+    line_number = text.count("\n") + 1
     try:
-        documents = parse_documents(text)
+        document = json.loads(text)
     except ValueError:
-        sys.stderr.write(f"jq: error (at <stdin>:{(newlines + 1)}): parse error\n")
+        sys.stderr.write(f"jq: error (at <stdin>:{line_number}): parse error\n")
         return 5
 
-    events = []
-    for document in documents:
-        try:
-            events.append(raw_text(first_truthy(lambda d=document: index(d, "hook_event_name"), lambda: "")))
-        except JqError as error:
-            sys.stderr.write(f"jq: error (at <stdin>:{(newlines + 1)}): {error}\n")
-            return 5
-    event = "\n".join(events).rstrip("\n")
+    try:
+        event = index(document, "hook_event_name")
+    except JqError as error:
+        sys.stderr.write(f"jq: error (at <stdin>:{line_number}): {error}\n")
+        return 5
     if event != "PostToolUse":
         return 0
 
@@ -146,13 +146,12 @@ def main():
         report_open_failure(error, out)
         return 0
     with handle:
-        for document in documents:
-            try:
-                row = usage_row(document, repo)
-            except JqError:
-                return 0
-            encoded = json.dumps(row, separators=(",", ":"), ensure_ascii=False)
-            handle.write(encoded.replace("\x7f", "\\u007f") + "\n")
+        try:
+            row = usage_row(document, repo)
+        except JqError:
+            return 0
+        encoded = json.dumps(row, separators=(",", ":"), ensure_ascii=False)
+        handle.write(encoded.replace("\x7f", "\\u007f") + "\n")
     return 0
 
 

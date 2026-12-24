@@ -5,10 +5,15 @@ Fallback when the harness's worktree-isolation check refuses Write to a bare-lay
 Accepts only a file name from ALLOWED_FILES (never a path), enforces the same resume_review_gate check as
 gates/fork_write_scope.py for stop.md, and writes atomically from stdin.
 
-    write_stop.py --start <file> [<file>]
+    write_stop.py --start <file> [<file>] [--repo <path>]
 
 moves a review run's old files to their .prev.md names (stop_file_names.REVIEW_RUN_FILES), so the run's next Write of
-each name is new. It reads no stdin. Any other name exits 2 and nothing moves; a failed move exits 1.
+each name is new. It reads no stdin. Any other name exits 2 and nothing moves; a failed move exits 1. --repo moves the
+files of the run folder of <path> in place of the current directory's. A write takes no --repo (exit 2): the review
+check (lib/fork_review_commands.py) recognizes only the bare write form.
+
+--start also renews the review run id (code_run_folder.renew_review_run_id), except for a close review, whose run
+starts at `close_state.py preflight`.
 """
 
 import argparse
@@ -41,7 +46,7 @@ ALLOWED_FILES = frozenset(
 )
 
 
-def move_review_run_files_aside(names):
+def move_review_run_files_aside(names, repo):
     """The --start mode: the exit code of moving each named file that exists to its moved-aside name."""
     for name in names:
         if name not in stop_file_names.REVIEW_RUN_FILES:
@@ -53,7 +58,9 @@ def move_review_run_files_aside(names):
             )
             return 2
 
-    folder = code_run_folder.phase_dir(os.getcwd(), caller="write_stop")
+    folder = code_run_folder.phase_dir(repo, caller="write_stop")
+    if stop_file_names.CLOSE_REVIEW_STATE_FILE not in names:
+        code_run_folder.renew_review_run_id(repo)
     exit_code = 0
     for name in names:
         current_file = folder / name
@@ -77,9 +84,13 @@ def main(argv=None):
         help=f"run-folder file name to write (default: {stop_file_names.STOP_FILE})",
     )
     parser.add_argument("--start", nargs="+", metavar="FILE", help="move a review run's old files aside")
+    parser.add_argument("--repo", metavar="PATH", help="with --start: the reviewed repo (default: the current one)")
     args = parser.parse_args(argv)
+    if args.repo is not None and not args.start:
+        parser.error("--repo is valid only with --start")
     if args.start:
-        return move_review_run_files_aside(args.start)
+        repo = os.getcwd() if args.repo is None else args.repo
+        return move_review_run_files_aside(args.start, repo)
     if args.name not in ALLOWED_FILES:
         allowed = ", ".join(sorted(ALLOWED_FILES))
         print(f"write_stop: {args.name!r} is not an allowed run-folder file name (allowed: {allowed})", file=sys.stderr)

@@ -124,6 +124,27 @@ class WriteStopTests(unittest.TestCase):
         for name, text in phase_files.items():
             self.assertEqual((self.run_folder / name).read_text(), text)
 
+    def test_start_with_repo_moves_the_files_of_that_worktrees_run_folder(self):
+        reviewed = self.root / "reviewed"
+        subprocess.run(
+            ["git", "worktree", "add", "-q", "-b", "reviewed", str(reviewed)],
+            cwd=self.worktree,
+            env=self.env,
+            check=True,
+        )
+        reviewed_folder = self.root / ".bare" / "worktrees" / "reviewed" / "code-phase"
+        for folder in (self.run_folder, reviewed_folder):
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "review-stop.md").write_text("old stop\n")
+
+        moved = self._run("--start", "review-stop.md", "--repo", str(reviewed))
+
+        self.assertEqual(moved.returncode, 0, moved.stderr)
+        self.assertFalse((reviewed_folder / "review-stop.md").exists())
+        self.assertEqual((reviewed_folder / "review-stop.prev.md").read_text(), "old stop\n")
+        self.assertEqual((self.run_folder / "review-stop.md").read_text(), "old stop\n")
+        self.assertFalse((self.run_folder / "review-stop.prev.md").exists())
+
     def test_enforces_resume_review_gate_on_stop_md(self):
 
         self.run_folder.mkdir(parents=True, exist_ok=True)

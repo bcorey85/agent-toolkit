@@ -23,7 +23,7 @@ import merge_gate_test_support as fixtures
 from gh_stub import FAILED, GIT_ENV, GREEN, GhStub, listing, run_entry
 
 REVERT_RELATIVE = f"{fixtures.SCRIPTS_RELATIVE}/tools/merge_gate_revert.py"
-NO_MACHINE_JOB = {"name": "macos", "status": "completed", "conclusion": "cancelled", "steps": []}
+NO_MACHINE_JOB = {"name": "part (2)", "status": "completed", "conclusion": "cancelled", "steps": []}
 FAILED_PART_JOB = {
     "name": "part (1)",
     "status": "completed",
@@ -36,7 +36,7 @@ SUMMARY_JOB = {
     "conclusion": "failure",
     "steps": [
         {"name": "Set up job", "conclusion": "success"},
-        {"name": "Fail unless every part and the macOS job succeeded", "conclusion": "failure"},
+        {"name": "Fail unless every part succeeded", "conclusion": "failure"},
         {"name": "Check that the parts ran every test once", "conclusion": "skipped"},
     ],
 }
@@ -387,7 +387,7 @@ class MergeGateRevertTest(unittest.TestCase):
         ):
             phrase, action = self.watch_failing_twice([NO_MACHINE_JOB, SUMMARY_JOB])
         self.assertEqual(action, "skipped", phrase)
-        self.assertIn("macos", phrase)
+        self.assertIn("part (2)", phrase)
         self.assertIn("https://example.invalid/runs/1", phrase)
         self.assertIsNone(merge_gate_state.pause_reason())
         rollback.assert_not_called()

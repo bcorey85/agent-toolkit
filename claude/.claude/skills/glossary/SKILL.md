@@ -55,28 +55,15 @@ Otherwise, scan the code for domain words, in this order:
 Use an Explore subagent for the sweep on a large repo. Read the defining code yourself for each kept word.
 
 Write `docs/glossary.md`: one `##` heading per domain area, named for the part of the business it covers, and under it
-one `###` heading per term, sorted A to Z. Never a Markdown table:
+one bullet per term, each on one unwrapped line, sorted A to Z ignoring case. Never a Markdown table or a heading per term:
 
 ```
 # Glossary
 
 ## Billing
 
-### Settlement
-
-*noun* · `Settlement` in `billing/models.py`
-
-The payout of a closed auction to the seller, net of fees.
-
-Avoid: "payout" (also the refund flow), "disbursement" (the bank's word)
-
-### settle
-
-*verb* · `settle_auction` in `billing/service.py`
-
-Create the settlement for a closed auction.
-
-Avoid: "pay out" (also the refund flow)
+- **settle** (verb): Create the settlement for a closed auction. Avoid: "pay out" (also the refund flow). `settle_auction` in `billing/service.py`
+- **Settlement** (noun): The payout of a closed auction to the seller, net of fees. Avoid: "payout" (also the refund flow), "disbursement" (the bank's word). `Settlement` in `billing/models.py`
 
 ## Open naming questions
 
@@ -84,14 +71,14 @@ Avoid: "pay out" (also the refund flow)
 ```
 
 - Kind: noun, verb, adjective, state or event. Give a verb its own entry only if it passes the same test as a noun.
-- Name the defining symbol and its file, never a line number. A term defined in prose names the file and its section
+- Name the defining symbol and its file, as a path from the repo root, never a line number. A term defined in prose names the file and its section
   heading. A term a whole module defines names the file alone.
 - One plain sentence that says what the thing is, read from the code, never guessed from the name. Never say how the
   code computes it, and never copy a list of values, a number or a format the code owns. A meaning you could not
   confirm gets `(unconfirmed)` and goes in your report.
 - `Avoid:` lists only names the repo uses for this same concept, each with its reason in brackets. Never list a name
   you did not find, or a word that is common in the repo for other things (`step`, `result`, `log`). Never list a
-  spelling variant. Leave the line out when there are none.
+  spelling variant. Leave it out when there are none.
 - Put each term in exactly one area. A term two areas share goes in the area whose code defines it.
 - Put every drift item that has no clear winner under a closing `## Open naming questions` heading, not in an area,
   with each name's use count. Verbs that compete for one action go here too.

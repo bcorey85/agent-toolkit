@@ -3,7 +3,8 @@
 
 Two ceilings. RESIDENT is SKILL.md plus the single largest file in phases/ (what is in context during a run and has
 to survive compaction). TOTAL is every guarded file at once (eng-spec, its spec-* agents, the _shared files it
-consumes). An edit that grows past a ceiling is blocked; growth only by displacement. Ceiling changes need the
+consumes). eng-spec's templates/ and scripts/ folders are left out: an edit there is not gated and their words are
+not counted. An edit that grows past a ceiling is blocked; growth only by displacement. Ceiling changes need the
 user's explicit sign-off: never raise one to make an edit fit. CLAUDE_SKIP_HOOKS skips the gate. Any error allows.
 """
 
@@ -22,15 +23,19 @@ AGENT_FILES = (
     "spec-leak-check.md",
     "spec-research.md",
     "spec-criteria.md",
-    "goal-blind-researcher.md",
 )
 SHARED_FILES = ("plan-format.md", "closing-phases.md")
 SHARED_PREFIX = "/skills/_shared/"
+UNCOUNTED_FOLDERS = ("/skills/eng-spec/templates/", "/skills/eng-spec/scripts/")
+
+
+def is_uncounted(file_path):
+    return any(folder in file_path for folder in UNCOUNTED_FOLDERS)
 
 
 def is_guarded_target(file_path):
     """True when the edited file is one of the files the budget covers."""
-    if "/skills/eng-spec/templates/" in file_path:
+    if is_uncounted(file_path):
         return False
     if "/skills/eng-spec/" in file_path:
         return True
@@ -84,7 +89,7 @@ def edited_words(tool_input, key):
 
 
 def eng_spec_files(base):
-    """Regular files under skills/eng-spec outside any templates/ path, like `find -type f -not -path`."""
+    """Regular files under skills/eng-spec outside UNCOUNTED_FOLDERS, like `find -type f -not -path`."""
     top = base + "/skills/eng-spec"
     if os.path.islink(top) or not os.path.isdir(top):
         return []
@@ -92,7 +97,7 @@ def eng_spec_files(base):
     for directory, _, names in os.walk(top):
         for name in names:
             path = os.path.join(directory, name)
-            if "/templates/" in path or os.path.islink(path) or not os.path.isfile(path):
+            if is_uncounted(path) or os.path.islink(path) or not os.path.isfile(path):
                 continue
             found.append(path)
     return found
