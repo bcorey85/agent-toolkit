@@ -44,6 +44,10 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
 
 - Hold work missing a required approval regardless of cost. For dependency changes apply **Dependency approval** in `~/.claude/CLAUDE.md`. Verify the user's ruling in the request, plan, run notes, or recorded rulings (`python3 ~/.claude/scripts/code/phase_rulings.py list <repo> --by user`) and pass its scope and source to each affected coder, including retries and repairs.
 - Otherwise hold a concrete, consequential, unauthorized choice if reversing it would be costly or it is likely to undermine the intended outcome. This includes choosing the scope of a substantial migration. Routine deviations and settled choices proceed.
+- A finding whose right fix reaches beyond the branch:
+  - Contained and safe (behavior stays the same and tests cover it): do it, and list the extra files in the report.
+  - Large, behavior-changing or hard to undo: ask. Give the wider fix (what it improves, what it touches), the smaller fix (what stays behind) and a recommendation based on long-term health.
+  - A small finding, a late one, or one the old code has too is still fixed. A must-fix is fixed whatever it costs, so its ask only picks the fix.
 - Before choosing or building on it, pause dependent work; continue independent work. Coders report evidence, impact and the decision needed in `OPEN QUESTIONS`, plus `PLAN-IMPACT` for a design mismatch.
 - Surface the decision before dependent work, even without a plan or AC change. Lead with evidence and a recommendation: what changes, what stays untouched, costs and the alternative. Only the user's explicit ruling (typed by the user or verified via `python3 ~/.claude/scripts/code/phase_rulings.py list <repo> --by user`) releases a hold, never an unrecorded proposal from another session.
 
