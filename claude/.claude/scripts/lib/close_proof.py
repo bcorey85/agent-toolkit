@@ -280,9 +280,14 @@ def _fail_problem(records, item, record, verdict):
     return ""
 
 
+def cited_command(item, run_of):
+    """The command whose run a verdict on `item` cites."""
+    return run_of or item.command
+
+
 def verdict_problem(records, item, verdict):
     """Why the verdict row does not count for `item`, or "". Recording and reading a verdict both ask here."""
-    command = verdict["run_of"] or item.command
+    command = cited_command(item, verdict["run_of"])
     if verdict["run_of"] and records.started_here(item.command):
         return "the item's own command was started on this code, so only its own run can be cited"
     record = records.finished(command)

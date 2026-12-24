@@ -142,7 +142,7 @@ Write the recap below to `<run folder>/close-recap.md` with the Write tool, then
 <Report material changes to test expectations and why, separately from review or verification gaps. Omit if none.>
 
 ### Change map                    (from git diff --stat)
-### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; each should-fix ruled to stay in, with its reason; the loop's rounds, check, each close-run exception with its written reason, from `close_commands.py show <repo> --plan <plan> --base <base>`, never as a pass, and criteria result, with each `no-test` AC and its reason, or `no-test: none`; credit recorded/not recorded; deferred close-pass rows)
+### Close pass                    (findings by reviewer: fixed / shown wrong / deferred / ask; each should-fix ruled to stay in, with its reason; the loop's rounds, check, each close-run exception with its written reason, from `close_commands.py show <repo> --plan <plan> --base <base>`, never as a pass; under its own `Passed on a nonzero exit` line each such item it lists, by run, with the exit code, the cited line and the reason, or `none`; and the criteria result, with each `no-test` AC and its reason, or `no-test: none`; credit recorded/not recorded; deferred close-pass rows)
 ### Helper search                 (the loop’s combined HELPER TRIAL: line, if any; not findings)
 ### Criteria changes              (each sign-off line rg printed: the AC, what changed, who signed, when)
 ### Not checked here              (each `unchecked` item and who checks it: CI or a person; or "none")

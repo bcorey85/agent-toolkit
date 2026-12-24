@@ -372,7 +372,8 @@ def start_or_join(repo, argv):
 
 def show(repo, plan, base):
     records = close_proof.Records(repo, plan, base)
-    for item in close_proof.plan_items(repo, plan):
+    items = close_proof.plan_items(repo, plan)
+    for item in items:
         print(f"item {item.number}: {item.text}")
         if item.left_out:
             print(f"  not asked for: {item.left_out}")
@@ -380,6 +381,7 @@ def show(repo, plan, base):
             print(f"  its command cannot be read: {item.problem}")
         else:
             _show_record(records, item)
+    _show_nonzero_passes(records, items)
     problem = close_proof.problem(repo, plan, base)
     if problem:
         print(problem)
@@ -419,6 +421,31 @@ def _show_record(records, item):
         print(f"  {'EXCEPTION' if exception else 'reason'}: {verdict['reason']}")
 
 
+def _show_nonzero_passes(records, items):
+    """List, by run, each `pass` that counts on a nonzero exit. Such a pass can be real, so none is judged here."""
+    runs = {}
+    for item in items:
+        if item.left_out or not item.command:
+            continue
+        verdict = records.verdict(item)
+        if verdict is None or verdict["verdict"] != close_proof.PASS:
+            continue
+        if close_proof.verdict_problem(records, item, verdict):
+            continue
+        command = close_proof.cited_command(item, verdict["run_of"])
+        record = records.finished(command)
+        if record.ended["exit"] != 0:
+            _, passes = runs.setdefault(record.run_id, (record, []))
+            passes.append((item, verdict))
+
+    for record, passes in runs.values():
+        command = record.started["command"]
+        print(f"PASS ON A NONZERO EXIT: {record.outcome}: `{command}`, run {record.run_id}")
+        for item, verdict in passes:
+            cited = f"cited line: {verdict['line']}, reason: {verdict['reason']}"
+            print(f"  item {item.number}: {item.text}, {cited}")
+
+
 def _show_run(label, record):
     print(f"  {label}: {_record_text(record)}")
     if record.ended["note"]:
@@ -442,7 +469,8 @@ def take_verdict(repo, plan, args):
         raise CloseStopError("--run-of goes with --pass")
 
     records = close_proof.Records(repo, plan, args.base)
-    record = records.finished(run_of or item.command)
+    command = close_proof.cited_command(item, run_of)
+    record = records.finished(command)
     base = records.finished(item.command, close_proof.BASE) if args.base_line else None
     row = {"item": item.text, "run_id": record.run_id if record else "", "run_of": run_of}
     row |= {"verdict": args.verdict, "line": args.line, "reason": args.reason.strip()}

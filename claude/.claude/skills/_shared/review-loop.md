@@ -443,6 +443,7 @@ Then settle what waited:
    items yourself by `~/.claude/agents/plan-verifier.md` § Automated Verification.
 2. With a plan, run `close_commands.py show '<repo>' --plan <plan> --base <base>`. Each line it still names is `failed_check`, except an
    item that waits for CI proof. Name each `EXCEPTION` it prints in the result, with its reason, never as a pass.
+   Copy its `PASS ON A NONZERO EXIT` lines into `passes_on_nonzero_exit`, whole.
 3. When only CI proof is still missing, end `action: done` with each waiting row and item, and the job it needs, in
    `waiting_for_ci`: never in `open`, never as passed. Take the snapshot and run the credit command as § The result says,
    so `reviewed_tree` and `credit_command` are handed back. Credit and cleanup refuse until the caller settles each one by
@@ -526,6 +527,7 @@ open: <unresolved fixes and, on action done, outstanding asks with id, file:line
 blocker: <the guard or setup text, or none>
 failed_check: <the last failing check line, or none>
 waiting_for_ci: <each waiting row or item and the job it needs, or none; close only>
+passes_on_nonzero_exit: <per run: exit code and command; per item: number, cited line and reason; or none; close with a plan only>
 credit: <recorded, or why not>
 credit_command: <exact record command, only when invoked for close>
 reviewed_tree: <tree ID, only on a clean close>

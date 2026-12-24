@@ -185,6 +185,9 @@ class CloseCommandsTest(unittest.TestCase):
         self.assert_exit(self.verdict(1, "FAILED (failures=1)"), 1)
         # A search that must find nothing exits nonzero and passes with a reason.
         self.assert_exit(self.verdict(1, "FAILED (failures=1)", "--pass", "--reason", "expected"), 0)
+        listed = self.close("show").stdout
+        self.assertIn("PASS ON A NONZERO EXIT: exit 1: `python3 -m unittest test_app`", listed)
+        self.assertIn("cited line: FAILED (failures=1), reason: expected", listed)
         self.assert_exit(self.verdict(1, "FAILED (failures=1)", "--fail", "--reason", "broken before"), 1)
         refused = self.close("show")
         self.assert_exit(refused, 1)
@@ -195,6 +198,7 @@ class CloseCommandsTest(unittest.TestCase):
         explained = self.close("show")
         self.assert_exit(explained, 0)
         self.assertIn("EXCEPTION: broken before", explained.stdout)
+        self.assertNotIn("PASS ON A NONZERO EXIT", explained.stdout)
 
     def test_a_failure_the_base_shows_too_is_an_exception_not_a_pass(self):
         declared = "Quality check: `python3 -m unittest discover -s checks`\n"
