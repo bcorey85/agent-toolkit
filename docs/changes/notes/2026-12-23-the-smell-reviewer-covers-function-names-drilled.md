@@ -42,6 +42,7 @@ Rule meter, claude-opus-5-6, the InvenTree repo, one review per prompt level, th
 | SM07 | c5242a79 | all five defects 3 of 3 |
 | SM06 | c5242a79 | all four cases 3 of 3, no control |
 
+- The landed smell-reviewer has sha256 0d461367. It differs from the tested f736ac5e by one phrase, taken from master (#1053): the glossary pointer in structure rule 1 names the **accretion** entry. The orchestrating session ruled on 2026-12-23 that this is no change to a tested rule.
 - The gain over master is the two names and the drilled prop. Master already filed the other three.
 - The only text change between 874da404 and c5242a79 is the restored sentence. With three reviews each, it is the likely cause of the crash going from 1 to 3 of 3, not a proven one.
 - #1043 failed its Done-when, `file:line` for both words in 3 of 3 SM07 reviews: 1 of 3 gave it for the existing word. The competing prompt did, the neutral one named the file only and the supportive one the names only. It was 1 of 3 before the change too, so the new wording had no effect. All three filed the second word and listed every site of the new one. The orchestrating session ruled on 2026-12-23 that the item is dropped and the wording stays, since taking it out would leave an untested text.

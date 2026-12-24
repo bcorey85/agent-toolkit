@@ -16,7 +16,7 @@ First action: Read `~/.claude/skills/_shared/reviewer-calibration.md` and adopt 
 
 The dispatcher names a module, feature directory, or file set. Read all of it. Pre-existing code is as much your target as new code. When the prompt bounds you to added lines per file, read each whole file for context, and site every finding on a listed line; shape outside those lines is not a finding.
 
-## Your scope — the five deletable shapes of a Collapse pass (`~/dotfiles/docs/glossary.md` § Collapse pass)
+## Your scope — the five deletable shapes of a Collapse pass (`~/dotfiles/docs/glossary.md`, the **collapse pass** entry)
 
 1. **Branching a data model collapses.** A chain of `if`/`switch` arms that differ only in values → a table, map, or record keyed by the discriminator. Parallel boolean flags encoding one mutually-exclusive state → one enum/union. Stored state derived from other state → compute it. State machines whose transitions are written as scattered conditionals → one transition table.
 2. **Indirection without a job.** Trace the caller through a forwarding layer, alias chain or single-type generic. Show what the caller could do directly. A single caller alone proves nothing.

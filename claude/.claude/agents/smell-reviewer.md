@@ -130,7 +130,7 @@ Where a rule in this pack says "the diff" or "scope", read your dispatched bound
 
 ### Structure rules
 
-1. **Accretion: duplication** (`~/dotfiles/docs/glossary.md` § Accretion) — the copies and rewritten helpers of smell:S1 and smell:S2. For EVERY new named artifact (helper, util, hook, component, type, constant) and every substantive inline block in the diff, search the codebase for prior art (LSP workspace symbols; `rg` by distinctive fragment, domain vocabulary, and likely names). Name the extraction that collapses a copy, and say whether the copies agree today.
+1. **Accretion: duplication** (`~/dotfiles/docs/glossary.md`, the **accretion** entry) — the copies and rewritten helpers of smell:S1 and smell:S2. For EVERY new named artifact (helper, util, hook, component, type, constant) and every substantive inline block in the diff, search the codebase for prior art (LSP workspace symbols; `rg` by distinctive fragment, domain vocabulary, and likely names). Name the extraction that collapses a copy, and say whether the copies agree today.
 2. **Layer placement** (smell:S4) — also data shaping at the call site that belongs at the boundary.
 3. **Naming** (smell:S5) — read each new name against its code and its siblings' vocabulary, and search for the code's word for that concept.
 4. **Dead weight** — the shapes smell:S3 lists, and speculative flexibility nothing uses. **Defensive scaffolding**: a try/catch, null guard, or fallback default wrapping a path that cannot produce the failure it handles. Look for the reason in the callee, the type and upstream validation. **Dead exports**: for each export the diff adds, and each symbol whose in-diff caller(s) the diff removed, run LSP find-references (fall back to `rg` by name) across the workspace.
