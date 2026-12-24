@@ -98,6 +98,7 @@ import worktree_snapshot
 START_FILE = run_notes_owner.START_FILE
 COMMAND = "python3 ~/.claude/scripts/code/phase_start.py"
 CALLER = "phase_start"
+LANE_RULES = "_shared/lane-brief.md"
 REPEAT_STOP_EXIT = 3
 
 
@@ -680,43 +681,64 @@ def same_session_fork_refusal(repo, session_id):
 
 
 def unread_phase_refusal(repo, phase_args, session_id):
-    """Refusal text when a start would leave the bound phase before the user answered its stop, else None."""
+    """Refusal text when a start would leave the bound phase before it stopped and the user answered, else None."""
     binding = code_run_folder.phase_binding(repo)
-    if not binding or _same_phase(binding, phase_args) or runs_in_a_lane(repo):
+    if not binding or _same_phase(binding, phase_args) or runs_every_phase_through(repo):
         return None
+
+    run_folder = code_run_folder.phase_dir(repo, CALLER)
+    phase = binding.get("phase")
+    started = last_phase_start(run_folder)
+    stopped = own_stop_time(run_folder, started)
+    if stopped is None and not leaves_the_plan(repo, binding, phase_args):
+        return (
+            f"{CALLER}: phase {phase} has written no stop since it last started. Write it to "
+            f"{run_folder / stop_file_names.STOP_FILE}, give it to the user and end your turn. Nothing was written."
+        )
 
     transcript = session_registry.session_transcript(session_id) if session_id else None
     if transcript is None:
         print(f"{CALLER}: no session transcript, so no check that the user answered the last stop", file=sys.stderr)
         return None
-    run_folder = code_run_folder.phase_dir(repo, CALLER)
-    if user_prompts.user_wrote_since(transcript, last_phase_event(run_folder)):
+    waits_since = datetime.datetime.fromtimestamp(stopped or started, datetime.timezone.utc)
+    if user_prompts.user_turn_since(transcript, waits_since):
         return None
     return (
-        f"{CALLER}: the user has not answered since phase {binding.get('phase')} started or stopped. Write its stop to "
-        f"{run_folder / stop_file_names.STOP_FILE} when it has none, give it to them and end your turn. "
-        "Nothing was written."
+        f"{CALLER}: the user has not answered since phase {phase} started or stopped. Give them its stop and end your "
+        "turn. Nothing was written."
     )
 
 
-def last_phase_event(run_folder):
-    """When the bound phase started or last stopped, whichever is later. A resume moves stop.md aside with its time."""
-    names = (
-        code_run_names.PHASE_BINDING_FILE,
-        stop_file_names.STOP_FILE,
-        stop_file_names.PREVIOUS_STOP_FILE,
-    )
-    present = [run_folder / name for name in names if (run_folder / name).is_file()]
-    latest = max(file.stat().st_mtime for file in present)
-    return datetime.datetime.fromtimestamp(latest, datetime.timezone.utc)
+def last_phase_start(run_folder):
+    """When the bound phase was started or last resumed: a resume keeps phase.json and writes a new resume record."""
+    names = (code_run_names.PHASE_BINDING_FILE, resume_review_gate.RESUME_FILE)
+    return max((run_folder / name).stat().st_mtime for name in names if (run_folder / name).is_file())
 
 
-def runs_in_a_lane(repo):
+def own_stop_time(run_folder, started):
+    """When the bound phase last wrote its stop, or None when it wrote none since `started`. A closing phase ends on
+    the close recap."""
+    written = [run_folder / name for name in (stop_file_names.STOP_FILE, code_run_names.CLOSE_RECAP_FILE)]
+    times = [file.stat().st_mtime for file in written if file.is_file()]
+    return max((time for time in times if time >= started), default=None)
+
+
+def leaves_the_plan(repo, binding, phase_args):
+    """Whether the start is for other work than the bound plan: another plan, or no plan once the bound one is gone."""
+    if phase_args:
+        return _canonical_plan_path(binding["plan"]) != _canonical_plan_path(phase_args[0])
+    return not (repo / binding["plan"]).is_file()
+
+
+def runs_every_phase_through(repo):
+    """Whether the checkout is a lane whose saved brief points to the shared lane rules, which tell a lane to run every
+    phase through. It cannot see a brief that takes that rule back in its own words."""
     try:
-        return lane_entries.entry_containing(repo) is not None
+        lane = lane_entries.entry_containing(repo)
     except (lane_entries.LaneFileError, OSError) as error:
         print(f"{CALLER}: the lane files cannot be read, so this counts as no lane: {error}", file=sys.stderr)
         return False
+    return lane is not None and LANE_RULES in lane["brief"]
 
 
 def main():

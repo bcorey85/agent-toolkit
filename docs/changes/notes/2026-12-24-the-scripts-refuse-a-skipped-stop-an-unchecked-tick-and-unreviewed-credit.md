@@ -15,10 +15,11 @@ queue: "6"
 
 ## Change
 
-- `phase_start.py` refuses to leave a phase until the user has typed something after its last stop. A lane worktree goes through; with no transcript it prints a note and goes on.
+- `phase_start.py` refuses to leave a phase until that phase has its own stop and the user has started a turn after it. A lane whose brief names `_shared/lane-brief.md` goes through; with no transcript it prints a note and goes on.
 - `plan_edit.py tick` needs a passing phase check on the current tree. "No change" and review credit no longer count.
 - `loop_credit.py` for a whole branch needs `--reviewed-tree` and a named reviewer, and refuses a loop that ended on its round budget or on skipped fixes.
-- `close_state.py prepare-cleanup` and branch credit refuse while the last criteria report has a gap.
+- `close_state.py prepare-cleanup` and branch credit refuse while the last criteria report has a gap, is missing or is older than the code, when the task has criteria. A requirement found only in ticket comments stays open until a report settles it by name.
+- `plan_edit.py tick` refuses a close pass with an open criteria box.
 - Texts that named a step /code or /close-branch no longer has now name the present one.
 
 ## Evidence

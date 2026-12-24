@@ -117,7 +117,7 @@ class CloseCommandsTest(unittest.TestCase):
         for allowed in (credit(), cleanup()):
             self.assert_exit(allowed, 0)
 
-    def test_cleanup_waits_for_a_criterion_the_verifier_found_missing(self):
+    def test_cleanup_waits_for_a_passing_criteria_report_on_the_code(self):
         self.commit({"app.py": "x = 1\n"})
         self.start_branch()
         ticket = "# Ticket\n\n## Acceptance Criteria\n\n- It adds two numbers\n"
@@ -140,10 +140,20 @@ class CloseCommandsTest(unittest.TestCase):
                 *("prepare-cleanup", str(self.repo), "--task-dir", "docs/plans/task", "--reviewed-tree", tree),
             )
 
+        unread = cleanup()
+        self.assert_exit(unread, 1)
+        self.assertIn("00-ticket.md", unread.stdout)
+
         record("missing")
         refused = cleanup()
         self.assert_exit(refused, 1)
         self.assertIn("Ticket #1", refused.stdout)
+
+        record("done")
+        self.commit({"app.py": "x = 2\n"})
+        stale = cleanup()
+        self.assert_exit(stale, 1)
+        self.assertIn("older than the code", stale.stdout)
 
         record("done")
         self.assert_exit(cleanup(), 0)

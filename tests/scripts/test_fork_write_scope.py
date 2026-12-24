@@ -220,6 +220,8 @@ class ResumeReviewTest(unittest.TestCase):
             return done.stdout.strip()
 
         for phase, source, expected in (("1", "x = 2\n", "allow"), ("2", "x = 3\n", "deny")):
+            if phase == "2":
+                (self.run_folder / "stop.md").write_text("Phase 1 is done.\n")
             base = run(toolkit_paths.CODE_DIR / "phase_start.py", "--resume", "--phase", str(plan), phase)
             (self.repo / "app.py").write_text(source)
             check_args = [str(self.repo), "--targeted", "--base", base, "--log", str(self.run_folder / "check.log")]

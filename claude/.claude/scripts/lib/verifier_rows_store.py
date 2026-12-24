@@ -14,12 +14,15 @@ import uuid
 LIB_DIR = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(LIB_DIR), str(LIB_DIR.parent / "telemetry")]
 import branch_identity
+import close_proof
 import iso_time
 import markdown_spans
+import plan_format
 import review_findings_file
 import review_row_logger
 import reviewed_tree
 import script_utils
+import worktree_snapshot
 from ask_outcome_words import REJECTED
 from review_row_vocab import LEVEL_KEY, RESULT_NEEDS_CHANGES, RESULT_PASS, RULE_ID_KEY
 from review_scope_names import SCOPE_BRANCH_EXIT
@@ -104,10 +107,38 @@ def checkout_state_path(repo, branch):
 
 def owed_items(repo, branch):
     """The items once reported `waiting` that no report has proven or overridden since."""
-    if branch is None:
-        return []
     path = checkout_state_path(repo, branch)
     return script_utils.read_json_object(path, strict=True).get(OWED, [])
+
+
+def open_gaps(repo, branch, task):
+    """The gap rows the last report left for the same `task` (`task_key`)."""
+    state = script_utils.read_json_object(checkout_state_path(repo, branch), strict=True)
+    return state.get("gaps", []) if state.get("task") == task else []
+
+
+def criteria_source(task_dir):
+    """The file that gives the task folder its criteria, its ticket or its acceptance-criteria.md, or None."""
+    if task_dir is None:
+        return None
+    folder = plan_format.PlanFolder.of(task_dir)
+    return folder.ticket or folder.criteria
+
+
+def criteria_report_problem(repo, task_dir, plan):
+    """ "" when nothing of the criteria is open and, for a task with criteria, the last report passed on the code there
+    is now, else why. A commit, a note or an edit of the plan file keeps a report."""
+    problem = open_criteria_problem(repo)
+    source = criteria_source(task_dir)
+    if problem or source is None:
+        return problem
+    state = script_utils.read_json_object(checkout_state_path(repo, branch_for_rows(repo).name), strict=True)
+    if state.get("result") not in (RESULT_PASS, RESULT_NA):
+        return f"no passing criteria report for {source}; run plan-verifier and record its report"
+    current = worktree_snapshot.work_tree_tree(repo)
+    if not state.get("work_tree") or not close_proof.same_work(repo, state["work_tree"], current, plan):
+        return f"the criteria report for {source} is older than the code; run plan-verifier again and record its report"
+    return ""
 
 
 def open_criteria_problem(repo):
@@ -386,6 +417,8 @@ def log_rows(repo, branch, base, inputs, rows, result, *, report_id=None, deferr
         gaps = [row for row in rows if is_gap(row)]
         state[OWED] = list(owed)
         state["tree"] = tree[1] if tree else None
+        state["work_tree"] = worktree_snapshot.work_tree_tree(repo)
+        state["task"] = task
         save_rows_state(path, state, head, rows, result, gaps)
     except (OSError, ValueError) as error:
         raise RowWriteError(f"could not update verifier state {path}: {error}") from error

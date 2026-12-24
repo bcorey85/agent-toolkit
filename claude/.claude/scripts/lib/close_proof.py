@@ -158,7 +158,7 @@ def work_tree_id(repo):
     return tree
 
 
-def _same_work(repo, saved_tree, tree, plan):
+def same_work(repo, saved_tree, tree, plan):
     """Whether two trees differ only in the plan file and in paths that never move review credit."""
     if saved_tree == tree:
         return True
@@ -201,7 +201,7 @@ class Records:
                 continue
             if place == BASE and row["base"] != self.base:
                 continue
-            if not _same_work(self.repo, row["tree"], self.tree, self.plan):
+            if not same_work(self.repo, row["tree"], self.tree, self.plan):
                 continue
             ends = (end for end in self.rows if end["kind"] == ENDED and end["run_id"] == row["run_id"])
             yield Record(row, next(ends, None))

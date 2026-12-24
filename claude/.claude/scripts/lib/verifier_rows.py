@@ -47,17 +47,20 @@ from verifier_rows_store import (
     branch_for_rows,
     check_all,
     credit_problem,
+    criteria_source,
     finding_prefix,
     grade_args,
     is_gap,
     log_rows,
     log_text,
     open_criteria_problem,
+    open_gaps,
     owed_items,
     row_labels,
     save_rows_state,
     state_path,
     state_rows,
+    task_key,
     verdict_result,
     write_all,
 )
@@ -77,6 +80,7 @@ __all__ = [
     "branch_for_rows",
     "check_all",
     "credit_problem",
+    "criteria_source",
     "finding_prefix",
     "grade_args",
     "is_gap",
@@ -495,15 +499,27 @@ def keep_waiting(rows, owed, inputs):
     return kept, list(still.values())
 
 
+def keep_gaps(rows, deferred, gaps, inputs):
+    """`rows` plus a `missing` row for each earlier gap that this report does not name. Known labels always get a row,
+    so this holds what only the verifier's own words name, such as a requirement in a ticket comment."""
+    labels = dict.fromkeys([*inputs.ids, *inputs.labels])
+    named = {row["item"] for row in [*rows, *deferred]}
+    left_out = [gap for gap in gaps if not row_labels(gap["item"], labels) and gap["item"] not in named]
+    carried = {"verdict": "missing", "file": inputs.plan_rel, "line": 0, "evidence": NOT_VERDICTED}
+    return [*rows, *({"item": gap["item"], **carried} for gap in left_out)]
+
+
 def record_verdict(repo, branch, base, inputs, reply, *, report_id=None):
     """Check a plan-verifier reply, log its rows and store the verdict. `branch` is None when none resolves: the rows
     are then written with failed=["branch"]. Raises CriteriaError."""
     rows, deferred = checked_rows(reply, inputs, plan_lines_of(inputs))
     try:
         owed_before = owed_items(repo, branch)
+        gaps_before = open_gaps(repo, branch, task_key(repo, inputs))
     except (OSError, ValueError) as error:
         raise RowWriteError(f"cannot read the stored criteria verdict: {error}") from error
     rows, owed = keep_waiting(rows, owed_before, inputs)
+    rows = keep_gaps(rows, deferred, gaps_before, inputs)
     not_applicable = not rows and not deferred
     result = verdict_result(rows, not_applicable)
     log_rows(repo, branch, base, inputs, rows, result, report_id=report_id, deferred=deferred, owed=owed)

@@ -104,6 +104,24 @@ class PhaseStartNotesTest(PhaseStartFixture):
         answered = self.phase_start_with("--resume", "--phase", plan, "2")
         self.assertEqual(0, answered.returncode, answered.stderr)
 
+    def test_the_next_phase_waits_for_the_stop_of_the_phase_before_it(self):
+        plan = str(self.repo / "docs/plans/p.md")
+        question = {
+            "type": "user",
+            "timestamp": "2099-01-01T00:00:00.000Z",
+            "message": {"content": "how is it going?"},
+        }
+        self.write_session_transcript([question])
+        started = self.phase_start_with("--new-run", "--phase", plan, "1")
+        self.assertEqual(0, started.returncode, started.stderr)
+
+        unstopped = self.phase_start_with("--phase", plan, "2")
+
+        self.assertNotEqual(0, unstopped.returncode)
+        (self.repo / ".git/code-phase/stop.md").write_text("Phase 1 is done.\n", encoding="utf-8")
+        stopped = self.phase_start_with("--phase", plan, "2")
+        self.assertEqual(0, stopped.returncode, stopped.stderr)
+
     def test_note_from_launch_reads_a_typed_code_launch_newer_than_a_skill_launch(self):
         older = self.skill_launch_record(f"{self.repo}/docs/plans/old.md 1 Older launch note.")
         typed_text = (
@@ -224,6 +242,7 @@ class PhaseStartNotesTest(PhaseStartFixture):
         git(self.repo, "add", "docs")
         git(self.repo, "commit", "-q", "-m", "tick phase 1")
 
+        (self.repo / ".git/code-phase/stop.md").write_text("Phase 1 is done.\n", encoding="utf-8")
         launch_2 = self.skill_launch_record(f"resume {plan} 2 {note_2}")
         self.write_session_transcript([launch_1, go, launch_2])
         resumed = self.phase_start_with("--resume", "--phase", str(plan), "2", "--note-from-launch")
@@ -265,6 +284,7 @@ class PhaseStartNotesTest(PhaseStartFixture):
         self.assertEqual(0, resumed_file.returncode, resumed_file.stderr)
         self.assertEqual("Dir note\nFile note\n", (run_folder / "run-notes.txt").read_text(encoding="utf-8"))
 
+        (run_folder / "stop.md").write_text("Phase 1 is done.\n", encoding="utf-8")
         # New run without --phase, then --resume binds planA, then --resume on planB sets planA's notes aside.
         no_phase_start = self.phase_start_with("--new-run", "--note", "Initial note")
         self.assertEqual(0, no_phase_start.returncode, no_phase_start.stderr)

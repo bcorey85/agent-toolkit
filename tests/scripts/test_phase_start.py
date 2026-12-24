@@ -302,12 +302,14 @@ class PhaseStartTest(PhaseStartFixture):
 
         self.assertEqual((run_folder / "review-loop.md").read_text(), "phase 1 asks\n")
 
+        (run_folder / "stop.md").write_text("Phase 1 is done.\n")
         done = self.phase_start_with("--resume", "--phase", plan, "2")
 
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertFalse((run_folder / "review-loop.md").exists())
         self.assertEqual((run_folder / "review-loop.prev.md").read_text(), "phase 1 asks\n")
 
+        (run_folder / "stop.md").write_text("Phase 2 is done.\n")
         self.phase_start_with("--new-run")
         (run_folder / "review-loop.md").write_text("planless asks\n")
 

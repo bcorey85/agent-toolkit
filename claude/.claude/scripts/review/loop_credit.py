@@ -171,7 +171,7 @@ def close_run_problem(repo, base_ref, plan, no_plan):
             return f"no plan file at {root / plan}"
         return close_proof.problem(root, root / plan, base_ref)
     try:
-        found = resolved_plan(root, no_plan)
+        found = resolved_sources(root, no_plan)["plan"]
     except (close_state.CloseError, OSError, ValueError) as error:
         return f"the branch's plan cannot be resolved: {error}; pass --plan <path> or --no-plan"
     if found and no_plan:
@@ -179,22 +179,39 @@ def close_run_problem(repo, base_ref, plan, no_plan):
     return close_proof.problem(root, found, base_ref)
 
 
-def resolved_plan(root, no_plan):
-    """The plan close_state.py resolves for the branch, or None. With `no_plan`, unrelated plans are not an error."""
+def resolved_sources(root, no_plan):
+    """The plan and task folder close_state.py resolves for the branch. With `no_plan`, unrelated plans are not an
+    error."""
     args = types.SimpleNamespace(plan=None, task_dir=None, no_task=False)
     try:
-        return close_state.close_sources(root, args)["plan"]
+        return close_state.close_sources(root, args)
     except close_state.CloseError:
         if not no_plan:
             raise
     args.no_task = True
-    return close_state.close_sources(root, args)["plan"]
+    return close_state.close_sources(root, args)
+
+
+def unread_criteria_problem(repo, plan, no_plan):
+    """ "" unless the branch's task has criteria that the credit call leaves out. A task folder that cannot be resolved
+    is refused later, by close_run_problem."""
+    root = pathlib.Path(script_utils.repo_root(repo) or repo).resolve()
+    try:
+        task_dir = (root / plan).parent if plan else resolved_sources(root, no_plan)["task_dir"]
+        source = verifier_rows.criteria_source(task_dir)
+    except (close_state.CloseError, OSError, ValueError):
+        return ""
+    if source is None:
+        return ""
+    return f"{source} holds the task's criteria; record plan-verifier's report on this code and add --criteria-run"
 
 
 def record_credit(repo, base_ref, reason, by, criteria_run=False, review=None, plan=None, no_plan=False):
     """'recorded', or why no credit was recorded."""
     if is_branch_exit(review):
         refusal = branch_review_refusal(repo, reason, review, plan)
+        if not refusal and not criteria_run:
+            refusal = unread_criteria_problem(repo, plan, no_plan)
         if refusal:
             return refusal
     refusal = reason_refusal(repo, reason, criteria_run, base_ref, review)
@@ -204,13 +221,18 @@ def record_credit(repo, base_ref, reason, by, criteria_run=False, review=None, p
 
 
 def write_verified_credit(repo, base_ref, by, criteria_run, review, plan=None, no_plan=False):
-    """Check the verifier record even when a base failure or round cap covered the suite."""
+    """Check the verifier record even when a base failure or round cap covered the suite. What is open comes first: its
+    refusal names each criterion."""
+    if is_branch_exit(review):
+        refusal = verifier_rows.open_criteria_problem(repo)
+        if refusal:
+            return refusal
     if criteria_run:
         refusal = verifier_rows.credit_problem(repo)
         if refusal:
             return refusal
     if is_branch_exit(review):
-        refusal = verifier_rows.open_criteria_problem(repo) or close_run_problem(repo, base_ref, plan, no_plan)
+        refusal = close_run_problem(repo, base_ref, plan, no_plan)
         if refusal:
             return refusal
     written = review_credit.write_credit(repo, base_ref=base_ref, by=by, target=None, review=review)
