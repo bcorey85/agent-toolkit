@@ -4,7 +4,7 @@ For `/peer-review`, decide what warrants a comment after grading, including the 
 ## max_level
 Inherited. Keep the original level; a structural concern alone never blocks the merge unless its pack rule grades it must-fix.
 ## evidence_gate
-Keep a finding only if it answers one of these questions:
+Keep a finding its pack rule grades must-fix, with the proof that rule asks for. Keep any other finding only if it answers one of these questions:
 - Which requirement is missing or cannot be verified? Cite the AC or the promised behavior.
 - What routine change now requires substantial extra work or risks inconsistent behavior? Show the affected sites.
 - What serious failure did the PR introduce or leave unhandled? Trace a supported input, a real caller or a normal failure to the harm.

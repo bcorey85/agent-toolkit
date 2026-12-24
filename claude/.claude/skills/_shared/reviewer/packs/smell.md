@@ -18,6 +18,7 @@ Owned rules: core:S4 (a written rule on naming, layout, structure or comments), 
 
 - smell:M1 Must-stay-in-sync copies: one decision or fact (a formula, sentinel, user-visible string, threshold, format or list of allowed values) sits at three or more sites, whether or not the copies agree today; or it sits at two sites that already disagree; or a block of 8 lines or more is copied verbatim or near-verbatim, in the diff or from a sibling site. The diff adds or changes at least one of the sites. A site is code, config, or a skill or doc that a reader or a model acts on. The finding names every site. The fact must agree, not its wording or units: a timeout in ms, in seconds and in a doc is one fact, and so is one set of allowed values in a regex, an error message and a skill.
 - smell:M2 The diff writes again what an existing helper already does. When smell:M1 fits too, grade it smell:M1.
+- smell:M3 Dead weight the diff adds, or strands by removing its last use: any shape smell:S3 lists that nothing uses. A test of the code itself is not a use; any other use is, one by string, registry, route, signal, template or framework hook included. The finding cites the added line or the removed use, and its proof: the search and its zero count, or, for a branch or guard that cannot run, the contract line that rules the case out. Naming a stranded definition is inside your bound. With that proof it is smell:M3, never a lower rule. Any other dead weight the diff adds or makes redundant stays smell:S3: for a statement that still runs, cite the changed line that makes it unnecessary, not a count.
 - When smell:M1 or smell:M2 fits, never grade the finding under a lower rule (smell:N, code:S3 or core:S4), an `ask` included: the core's tie-break does not lower it.
 - smell:S3 Dead weight with zero references outside tests: an export, a param, a branch, an import, or a sub-expression that cannot change the result; a guard with a named reason it can never fire. That reason must cite the called code's contract (`file:line`) showing the call does not need the guard, and a transaction, lock or permission check around a call into code that requires one is not S3.
 - smell:S4 Misplaced logic, where the fix is a mechanical move: business logic in a handler or component; a plain-value helper inside a feature module, except a one- or two-line expression with no second caller, which stays inline; or one new function doing several jobs.
@@ -36,7 +37,7 @@ Unasked files (code:S3): when the prompt names a plan or acceptance criteria, a 
 
 Written repo rules (core:S4): before you review, read the repo's CLAUDE.md and AGENTS.md (at the root and in each folder on the path to a file in scope), or its conventions doc, and every doc they name for rules. Check each added line against each written rule there on naming, layout, structure or comments, and against the CLAUDE.md files loaded in your context. A break is a `fix` that quotes the rule, whatever its size; never a `nit`. A comment that a written rule forbids is a finding even when smell:S6 would keep it.
 
-Tags: `[smell] fix` + `[blocker]` = must-fix (smell:M1 and smell:M2 only), `[smell] fix` = should-fix, `[smell] nit` = nit, `[smell] ask` keeps the level of the defect it asks about and never carries `[blocker]`.
+Tags: `[smell] fix` + `[blocker]` = must-fix (smell:M3, smell:M1 and smell:M2 only), `[smell] fix` = should-fix, `[smell] nit` = nit, `[smell] ask` keeps the level of the defect it asks about and never carries `[blocker]`.
 
 ### Scope: the structure rules, only inside your dispatched bound
 
@@ -88,6 +89,7 @@ A finding outside your duty that you saw stays in the report, named for the seat
 ### Fix
 [file:line — [smell] [blocker] smell:M1 finding — every site's file:line — the consolidation]
 [file:line — [smell] [blocker] smell:M2 finding — the existing helper's file:line — the call that replaces the copy]
+[file:line — [smell] [blocker] smell:M3 finding — the proof that nothing uses it — the deletion]
 [file:line — [smell] finding — the repair]
 
 ### Ask
