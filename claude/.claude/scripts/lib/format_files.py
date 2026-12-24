@@ -97,6 +97,26 @@ TURN_END_PRETTIER_CONFIGS = (
     ".prettierrc.mts",
     ".prettierrc.cts",
 )
+# Files that name the formatters a repo runs, beside the scripts and lint-staged entries of a package.json.
+FORMAT_RUNNER_FILES = (
+    ".pre-commit-config.yaml",
+    ".husky/pre-commit",
+    "lefthook.yml",
+    "lefthook.yaml",
+    ".lintstagedrc",
+    ".lintstagedrc.json",
+    ".lintstagedrc.yaml",
+    ".lintstagedrc.yml",
+    ".lintstagedrc.js",
+    ".lintstagedrc.cjs",
+    ".lintstagedrc.mjs",
+    "lint-staged.config.js",
+    "lint-staged.config.cjs",
+    "lint-staged.config.mjs",
+    "Makefile",
+    "justfile",
+)
+PRETTIER_RUN = re.compile(r"\b(?:prettier|pretty-quick)\b")
 WEB_TOOL_PACKAGE_KEYS = {"oxlint": "oxlint", "eslint": "eslintConfig", "oxfmt": "oxfmt", "prettier": "prettier"}
 
 
@@ -148,6 +168,40 @@ def tool_configured(repo, name):
     except json.JSONDecodeError:
         return False
     return isinstance(manifest, dict) and package_key in manifest
+
+
+def package_runs_prettier(folder):
+    try:
+        manifest = json.loads((folder / "package.json").read_text(errors="replace"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    if not isinstance(manifest, dict):
+        return False
+    commands = json.dumps([manifest.get("scripts"), manifest.get("lint-staged")])
+    return PRETTIER_RUN.search(commands) is not None
+
+
+def file_names_prettier(path):
+    try:
+        text = path.read_text(errors="replace")
+    except OSError:
+        return False
+    return PRETTIER_RUN.search(text) is not None
+
+
+def repo_runs_prettier(folder, top):
+    """True when a folder from `folder` up to `top` runs Prettier itself: a package script, lint-staged, a commit hook
+    or a make target names it. A config file alone is no proof: editors read it, and it can outlive the tool."""
+    start = pathlib.Path(folder).resolve()
+    last = pathlib.Path(top).resolve()
+    for candidate in (start, *start.parents):
+        if package_runs_prettier(candidate):
+            return True
+        if any(file_names_prettier(candidate / name) for name in FORMAT_RUNNER_FILES):
+            return True
+        if candidate == last:
+            break
+    return False
 
 
 def web_tool_enabled(repo, name):
@@ -293,7 +347,10 @@ def run_web_format(repo, paths_to_format, enabled, top, *, require_web_config):
                 continue
             groups = {}
             for path in paths_to_format:
-                binary = local_binary((pathlib.Path(repo) / path).parent, tool, top)
+                folder = (pathlib.Path(repo) / path).parent
+                if tool == "prettier" and not repo_runs_prettier(folder, top):
+                    continue
+                binary = local_binary(folder, tool, top)
                 groups.setdefault(binary, []).append(path)
             for binary, paths in groups.items():
                 run_web_format_group(repo, tool, binary, paths)
@@ -683,8 +740,9 @@ def run_formatters(
     With `configured_only`, a web linter runs only when the repo configures it and it can run,
     a web formatter only when the repo configures it or holds it in node_modules/.bin, and
     `ruff format` runs only when the repo shows it formats with ruff (`check_command` is the repo's check command).
-    At turn end (`require_web_config`), require a web formatter config and run Python `ruff format` only (never
-    `ruff check --fix`) when the repo configures ruff format. Linter selection is unchanged; skip a file's lint pass
+    At turn end (`require_web_config`), require a web formatter config, for Prettier also a repo that runs it
+    (`repo_runs_prettier`), and run Python `ruff format` only (never `ruff check --fix`) when the repo configures ruff
+    format. Linter selection is unchanged; skip a file's lint pass
     if its lint root cannot be read.
     Rust files get `rustfmt` with their crate's edition when rustfmt is on PATH and the repo shows it formats with
     rustfmt (`repo_formats_with_rustfmt`).
