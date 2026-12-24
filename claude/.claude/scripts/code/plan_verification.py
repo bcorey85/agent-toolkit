@@ -60,13 +60,12 @@ def _phase_verification_problems(plan_lines, plan_name, repo_dir, entry):
             "at least one check (or `- [ ] N/A — <reason>`)"
         ]
 
-    automated = dict(plan_format.automated_verification_rows(plan_lines[section["start"] : section["end"]]))
     problems = []
     for index, line in rows:
         problem = None
         if plan_format.moving_base_diff(line):
             problem = plan_format.MOVING_BASE_DIFF_FIX
-        elif not entry["closing"] or (index in automated and plan_format.names_a_command(line)):
+        elif not entry["closing"]:
             problem = verification_item_problem(line, repo_dir)
         if problem:
             problems.append(
@@ -76,9 +75,9 @@ def _phase_verification_problems(plan_lines, plan_name, repo_dir, entry):
 
 
 def verification_format_failure(plan_lines, plan_name, repo_dir, entries):
-    # The write-time message for open phases whose Automated Verification items cannot run, or None when all can. In a
-    # closing phase, only a box that diffs a moving branch name and an Automated Verification item that names a command
-    # are checked: its skill judges the rest.
+    # The write-time message for open phases whose Automated Verification items cannot run, or None when all can. A
+    # closing phase is checked by its skill, which runs no verification command, so only its boxes that diff a moving
+    # branch name are reported.
     problems = []
     for entry in entries:
         if entry["open"]:

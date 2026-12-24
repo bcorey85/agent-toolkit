@@ -130,6 +130,10 @@ python3 ~/.claude/scripts/review/close_commands.py verdict <repo> --plan <plan> 
 - An item with no run of its own can cite a wider run: `--run-of <item or command>`, with a line of that run's log. The
   log must name the item's own tests, or show that each label it asks for ran. A log that shows other tags, or only a
   count, does not cover it. When the item is about that exact command, it needs its own run.
+- An item whose command `show` cannot read still needs a verdict. When a run in the close covers it, cite that run:
+  `--pass --run-of '<the command that ran>' --line '<log line>'`. When no command applies, such as a statement about
+  the review, check the statement yourself and record `verdict ... --item <n> --no-command --reason '<why no command
+  applies, and what shows the statement holds>'`. A check that could not run is neither: leave it open and name it.
 - A second command in the item's text that no record covers makes the item a `failed-check` row.
 - An item with no finished run gets no verdict, and an AC that needs only that result is **`waiting`**: no gap. When you
   are asked again after the run, settle it from the log.

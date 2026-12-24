@@ -7,6 +7,7 @@
     close_commands.py verdict <repo> --plan <path> --item <n> (--pass | --fail) --line <log line> [--reason <text>]
                                  [--run-of <item number or command>] [--base-line <line> | --accepted-by <who>]
                                  [--base <rev>]
+    close_commands.py verdict <repo> --plan <path> --item <n> --no-command --reason <text>
 
 `run` works detached and waits up to 540 s, then exits 4; the same call joins the live run, or prints the run that
 ended since. Exit 0 when every command it names has a record with exit 0; 1 when one does not or the call cannot go
@@ -262,24 +263,29 @@ def asked_item(items, number):
         raise CloseStopError(f"the plan has no item {number}")
     if item.left_out:
         raise CloseStopError(f"item {number} is not asked for: {item.left_out}")
-    if not item.command:
-        raise CloseStopError(f"the command of item {number} cannot be read: {item.problem}")
     return item
 
 
+def asked_command(items, number):
+    item = asked_item(items, number)
+    if not item.command:
+        raise CloseStopError(f"item {number}: {close_proof.unread_command_text(item)}")
+    return item.command
+
+
 def commands_to_run(repo, plan, base, args, place):
-    """(commands, unreadable items): the named items then the handed commands, or with neither every plan item that
-    has no finished record and no verdict that counts. Each command is listed once."""
+    """(commands, unsettled items with no command): the named items then the handed commands, or with neither every
+    plan item that has no finished record and no verdict that counts. Each command is listed once."""
     items = close_proof.plan_items(repo, plan) if plan else []
     if args.item or args.command:
-        named = [asked_item(items, number).command for number in args.item]
+        named = [asked_command(items, number) for number in args.item]
         return list(dict.fromkeys([*named, *args.command])), []
     if not plan:
         raise CloseStopError("with no --plan, name the commands with --command")
 
     asked = [item for item in items if not item.left_out]
-    unreadable = [item for item in asked if not item.command]
     records = close_proof.Records(repo, plan, base)
+    unreadable = [item for item in asked if not item.command and close_proof.item_problem(records, item)]
     missing = [item.command for item in asked if item.command and (args.again or _owes_run(records, item, place))]
     return list(dict.fromkeys(missing)), unreadable
 
@@ -295,7 +301,7 @@ def record_commands(args, repo, plan, base):
     place = close_proof.BASE if args.on_base else close_proof.CHECKOUT
     commands, unreadable = commands_to_run(repo, plan, base, args, place)
     for item in unreadable:
-        print(f"close run: item {item.number}: its command cannot be read ({item.problem})")
+        print(f"close run: item {item.number}: {close_proof.unread_command_text(item)}")
     if not commands:
         print("close run: nothing to run, `show` lists the results: no item owes a run on this code")
     code = EXIT_FAILED if unreadable else EXIT_GREEN
@@ -377,10 +383,9 @@ def show(repo, plan, base):
         print(f"item {item.number}: {item.text}")
         if item.left_out:
             print(f"  not asked for: {item.left_out}")
-        elif not item.command:
-            print(f"  its command cannot be read: {item.problem}")
         else:
-            _show_record(records, item)
+            _show_command(records, item)
+            _show_verdict(records, item)
     _show_nonzero_passes(records, items)
     problem = close_proof.problem(repo, plan, base)
     if problem:
@@ -389,7 +394,10 @@ def show(repo, plan, base):
     return EXIT_GREEN
 
 
-def _show_record(records, item):
+def _show_command(records, item):
+    if not item.command:
+        print(f"  its command cannot be read: {item.problem}")
+        return
     print(f"  command: {item.command}")
     record = records.finished(item.command)
     if record is None:
@@ -400,11 +408,14 @@ def _show_record(records, item):
     if base:
         _show_run("base run", base)
 
+
+def _show_verdict(records, item):
     verdict = records.verdict(item)
     if verdict is None:
         print("  no verdict")
         return
-    print(f"  verdict: {verdict['verdict']}, cited line: {verdict['line']}")
+    cited_line = f", cited line: {verdict['line']}" if verdict["line"] else ""
+    print(f"  verdict: {verdict['verdict']}{cited_line}")
     cited = records.finished(verdict["run_of"]) if verdict["run_of"] else None
     if cited:
         _show_run(f"cited run of `{verdict['run_of']}`", cited)
@@ -425,7 +436,7 @@ def _show_nonzero_passes(records, items):
     """List, by run, each `pass` that counts on a nonzero exit. Such a pass can be real, so none is judged here."""
     runs = {}
     for item in items:
-        if item.left_out or not item.command:
+        if item.left_out:
             continue
         verdict = records.verdict(item)
         if verdict is None or verdict["verdict"] != close_proof.PASS:
@@ -459,25 +470,30 @@ def take_verdict(repo, plan, args):
     item = asked_item(items, args.item)
     run_of = args.run_of
     if run_of.isdigit():
-        run_of = asked_item(items, int(run_of)).command
+        run_of = asked_command(items, int(run_of))
     if run_of == item.command:
         run_of = ""
     passes = args.verdict == close_proof.PASS
+    no_command = args.verdict == close_proof.NO_COMMAND
+    if no_command and (args.line or run_of or args.base_line or args.accepted_by):
+        raise CloseStopError("--no-command takes only --reason")
+    if not no_command and not args.line:
+        raise CloseStopError("--pass and --fail need --line")
     if passes and (args.base_line or args.accepted_by):
         raise CloseStopError("--base-line and --accepted-by go with --fail")
-    if run_of and not passes:
-        raise CloseStopError("--run-of goes with --pass")
+    if run_of and not passes and item.command:
+        raise CloseStopError("--run-of goes with --pass when the item names its own command")
 
     records = close_proof.Records(repo, plan, args.base)
     command = close_proof.cited_command(item, run_of)
     record = records.finished(command)
-    base = records.finished(item.command, close_proof.BASE) if args.base_line else None
+    base = records.finished(command, close_proof.BASE) if args.base_line else None
     row = {"item": item.text, "run_id": record.run_id if record else "", "run_of": run_of}
     row |= {"verdict": args.verdict, "line": args.line, "reason": args.reason.strip()}
     row |= {"accepted_by": args.accepted_by.strip(), "base_line": args.base_line}
-    row |= {"base_run_id": base.run_id if base else ""}
+    row |= {"base_run_id": base.run_id if base else "", "tree": records.tree}
     refusal = close_proof.verdict_problem(records, item, row)
-    if refusal and passes:
+    if refusal and (passes or no_command):
         raise CloseStopError(f"item {item.number}: {refusal}")
 
     close_proof.append_record(repo, close_proof.VERDICT, **row)
@@ -513,7 +529,14 @@ def command_arguments(argv):
     result = verdict.add_mutually_exclusive_group(required=True)
     result.add_argument("--pass", dest="verdict", action="store_const", const=close_proof.PASS)
     result.add_argument("--fail", dest="verdict", action="store_const", const=close_proof.FAIL)
-    verdict.add_argument("--line", required=True)
+    result.add_argument(
+        "--no-command",
+        dest="verdict",
+        action="store_const",
+        const=close_proof.NO_COMMAND,
+        help="no command applies to an item whose command cannot be read; --reason says why",
+    )
+    verdict.add_argument("--line", default="", help="the log line that shows it, for --pass and --fail")
     verdict.add_argument("--reason", default="")
     verdict.add_argument("--run-of", default="", help="an item number or the exact text of a command that ran")
     way_out = verdict.add_mutually_exclusive_group()

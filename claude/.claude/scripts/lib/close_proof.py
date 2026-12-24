@@ -22,7 +22,7 @@ from ansi_text import strip_ansi
 STORE_GIT_PATH = "full-check/close-records.jsonl"
 STARTED, ENDED, VERDICT = "started", "ended", "verdict"
 CHECKOUT, BASE = "checkout", "base"
-PASS, FAIL = "pass", "fail"
+PASS, FAIL, NO_COMMAND = "pass", "fail", "no-command"
 ROW_KEYS = {
     STARTED: ("run_id", "command", "place", "tree", "base", "log", "at"),
     ENDED: ("run_id", "exit", "timed_out", "note", "env", "at"),
@@ -89,20 +89,22 @@ class Record(NamedTuple):
 
 
 class ItemRow(NamedTuple):
-    """An item as the plan holds it. In a closing phase, `automated` is False outside an Automated Verification
-    heading."""
+    """An item as the plan holds it. `skill` is the closing skill of its phase, "" in a feature phase. In a closing
+    phase, `automated` is False outside an Automated Verification heading."""
 
     phase_id: str | None
     line: str
-    closing: bool = False
+    skill: str = ""
     automated: bool = True
 
 
 def _closing_rows(lines, phase_id, section):
     section_lines = lines[section["start"] : section["end"]]
     automated = dict(plan_format.automated_verification_rows(section_lines))
-    found = plan_format.phase_verification_rows(lines, section, True, "plan", phase_id)
-    return [ItemRow(phase_id, line, closing=True, automated=index in automated) for index, line in found]
+    boxes = {index: line for index, line in enumerate(section_lines) if plan_format.AUTOMATED_ITEM_BOX.match(line)}
+    found = sorted({**boxes, **automated}.items())
+    skill = plan_format.closing_skill(section["title"])
+    return [ItemRow(phase_id, line, skill, index in automated) for index, line in found]
 
 
 def _item_rows(lines, plan_name):
@@ -129,10 +131,11 @@ def _left_out(row, moved, command):
         return "N/A"
     if moved:
         return "its phase moved"
-    runs_command = command or plan_format.names_a_command(row.line)
-    if row.closing and not (row.automated and runs_command):
-        return "its closing skill checks it"
-    return ""
+    if not row.skill:
+        return ""
+    if row.automated and (command or row.skill == plan_format.CLOSE_PASS_SKILL):
+        return ""
+    return "its closing skill checks it"
 
 
 def plan_items(repo, plan):
@@ -289,7 +292,7 @@ def _fail_problem(records, item, record, verdict):
 
     if not records.base:
         return "a verdict that cites a base line counts only for a named base commit; pass --base <the close's base>"
-    base = records.finished(item.command, BASE)
+    base = records.finished(cited_command(item, verdict["run_of"]), BASE)
     if base is None or base.run_id != verdict["base_run_id"]:
         return "the cited base run is not the newest finished run of this base commit on this code"
     if record.ended["exit"] is None or base.ended["exit"] is None:
@@ -304,8 +307,20 @@ def cited_command(item, run_of):
     return run_of or item.command
 
 
+def _no_command_problem(records, item, verdict):
+    if item.command:
+        return "the item names a command that can run here, so it needs a run"
+    if not verdict["reason"]:
+        return "`--no-command` needs --reason"
+    if not same_work(records.repo, verdict["tree"], records.tree, records.plan):
+        return "the code changed since its `--no-command` verdict"
+    return ""
+
+
 def verdict_problem(records, item, verdict):
     """Why the verdict row does not count for `item`, or "". Recording and reading a verdict both ask here."""
+    if verdict["verdict"] == NO_COMMAND:
+        return _no_command_problem(records, item, verdict)
     command = cited_command(item, verdict["run_of"])
     if verdict["run_of"] and records.started_here(item.command):
         return "the item's own command was started on this code, so only its own run can be cited"
@@ -321,12 +336,19 @@ def verdict_problem(records, item, verdict):
     return _fail_problem(records, item, record, verdict)
 
 
+def unread_command_text(item):
+    return (
+        f"its command cannot be read ({item.problem}); settle it with `verdict --run-of '<the command you ran>'`, "
+        "or with `verdict --no-command --reason '<why no command applies>'`"
+    )
+
+
 def item_problem(records, item):
-    if not item.command:
-        return f"its command cannot be read ({item.problem})"
     verdict = records.verdict(item)
     if verdict:
         return verdict_problem(records, item, verdict)
+    if not item.command:
+        return unread_command_text(item)
     if records.finished(item.command) is None:
         return _missing_record(records, item.command)
     return "no verdict on the newest finished run"

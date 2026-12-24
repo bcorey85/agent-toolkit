@@ -146,8 +146,8 @@ class CloseCommandsTest(unittest.TestCase):
         plan = (
             "# Task\n\nADR: no\n\n## Phase Status\n\n- [x] Phase 1: Work\n- [ ] Phase 2: Close pass\n\n"
             "## Phase 1: Work\n\n#### Automated Verification:\n\n- [x] N/A - no own test\n\n"
-            "## Phase 2: Close pass\n\n#### Automated Verification:\n\n"
-            f"- **Test-verified**: regressions pass — `{regression}`\n- [ ] every finding is fixed\n\n"
+            "## Phase 2: Close pass\n\n- [ ] every finding is fixed\n\n#### Automated Verification:\n\n"
+            f"- **Test-verified**: regressions pass — `{regression}`\n\n"
             "#### Manual Verification:\n\n- [ ] run `python3 -m http.server` and look at the page\n"
         )
         self.commit({"test_regression.py": PASSING})
@@ -159,10 +159,10 @@ class CloseCommandsTest(unittest.TestCase):
         self.assert_exit(shown, 1)
         self.assertIn(regression, shown.stdout)
         self.assert_exit(self.close_run(), 0)
-        self.assert_exit(self.verdict(2, "OK"), 0)
+        self.assert_exit(self.verdict(3, "OK"), 0)
         self.assert_exit(self.close("show"), 0)
 
-    def test_a_close_pass_command_that_cannot_run_here_blocks_the_close(self):
+    def test_a_close_pass_item_with_no_readable_command_is_owed_until_it_is_settled_by_hand(self):
         plan = (
             "# Task\n\nADR: no\n\n## Phase Status\n\n- [ ] Phase 1: Close pass\n\n"
             "## Phase 1: Close pass\n\n#### Automated Verification:\n\n"
@@ -174,12 +174,16 @@ class CloseCommandsTest(unittest.TestCase):
         self.commit({PLAN: plan})
         self.full_check()
 
-        shown, credited = self.close("show"), self.credit()
-
-        for refused in (shown, credited):
+        for refused in (self.close("show"), self.credit()):
             self.assert_exit(refused, 1)
-            self.assertIn("its command cannot be read", refused.stdout)
-        self.assertNotIn("every finding is fixed", credited.stdout)
+            self.assertIn("missing-runner", refused.stdout)
+        ran = "python3 -m unittest test_app"
+        self.assert_exit(self.close_run("--command", ran), 0)
+        self.assert_exit(self.verdict(1, "OK", "--pass", "--run-of", ran), 0)
+        self.assert_exit(self.credit(), 1)
+        self.assert_exit(self.close("verdict", "--item", "2", "--no-command", "--reason", "reviewers judged it"), 0)
+        for allowed in (self.close("show"), self.credit()):
+            self.assert_exit(allowed, 0)
 
     def test_cleanup_waits_for_a_passing_criteria_report_on_the_code(self):
         self.commit({"app.py": "x = 1\n"})
