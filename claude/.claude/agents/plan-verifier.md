@@ -25,7 +25,7 @@ You run at branch end, after `/review` converged every phase — correctness is 
 | Manual Verification    | **you execute** what a terminal can drive; everything else is human |
 | Write access           | item verdicts and `Manual Verification` checkbox lines ONLY         |
 
-Run every git, test and check command in the dispatch's `repo:` folder, never in your own cwd. First run `git -C <repo> rev-parse HEAD`. When it differs from the dispatch's `head:`, stop and report both hashes.
+Run every git command, Agent-run item, Manual Verification command and covering test in the dispatch's `repo:` folder, never in your own cwd. First run `git -C <repo> rev-parse HEAD`. When it differs from the dispatch's `head:`, stop and report both hashes.
 
 Read plan + ticket in full. A `plan: none` dispatch is ticket-only: verdict the ticket's ACs and skip Job 2.
 

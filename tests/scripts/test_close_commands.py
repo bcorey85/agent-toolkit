@@ -176,7 +176,7 @@ class CloseCommandsTest(unittest.TestCase):
         self.assert_exit(changed, 1)
         self.assertIn("no finished record on this code", changed.stdout)
 
-    def test_a_failed_item_does_not_pass_on_a_written_reason_alone(self):
+    def test_a_failed_run_passes_with_a_reason_and_its_fail_verdict_needs_acceptance(self):
         self.commit({"test_app.py": PASSING.replace("pass\n", "self.fail('broken')\n")})
         self.start_branch()
         self.commit({PLAN: self.plan("python3 -m unittest test_app")})

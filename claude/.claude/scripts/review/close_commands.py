@@ -84,10 +84,13 @@ class Recorder:
 
     def record(self, command, place, again):
         """Run `command` in `place` and store its started and ended rows."""
+        ignored = None  # The IgnoredCopy a base run gets; None for a run in the checkout.
         if place == close_proof.BASE:
             refusal = comparison_guards.checkout_problem(self.repo, command, self.env)
             if refusal:
                 raise NoResultError(f"not run on the base: {refusal}")
+            # Before the started row, which would void an older base record.
+            ignored = self.survey_for_base(command)
         tree = close_proof.work_tree_id(self.repo)
         run_id = uuid.uuid4().hex
         log = self.log_folder / f"{run_id}.log"
@@ -95,18 +98,18 @@ class Recorder:
         close_proof.append_record(self.repo, close_proof.STARTED, **row)
         print(f"close run: running `{command}`", flush=True)
 
-        ran = self.run(command, place, tree, log, again)
+        ran = self.run(command, tree, log, again, ignored)
         _name_silence(log, ran)
         env = ran.env or gate_env.comparable_env_hashes(command, self.env)
         ended = {"run_id": run_id, "exit": ran.exit_code, "timed_out": ran.timed_out, "note": ran.note, "env": env}
         close_proof.append_record(self.repo, close_proof.ENDED, **ended)
 
-    def run(self, command, place, tree, log, again):
+    def run(self, command, tree, log, again, ignored):
         if self.kept_off(command):
             script_utils.write_text_atomically(log, KEPT_OFF_LINE)
             return Ran(None)
-        if place == close_proof.BASE:
-            return self.run_on_base(command, log)
+        if ignored is not None:
+            return self.run_on_base(command, log, ignored)
         receipt = None if again else _passed_full_check(self.repo, command, self.env)
         if receipt:
             source, exit_code, env = receipt
@@ -123,11 +126,16 @@ class Recorder:
         in_ci = full_check_base.full_suite_runs_in_ci(self.repo)
         return suites_on_github.skips_check(setting, in_ci, command, self.repo, workflow.is_file())
 
-    def run_on_base(self, command, log):
+    def survey_for_base(self, command):
+        try:
+            linked = base_environment.env_dirs(self.repo, command)
+            return base_environment.survey_ignored(self.repo, linked)
+        except OSError as error:
+            raise NoResultError(f"not run on the base: an ignored file cannot be read: {error}") from error
+
+    def run_on_base(self, command, log, ignored):
         repo = self.repo
         note = comparison_guards.failure_comparison_problem(repo, self.base, command, self.env)
-        linked = base_environment.env_dirs(repo, command)
-        ignored = base_environment.survey_ignored(repo, linked)
         if ignored.refusal:
             note = "; ".join(filter(None, [note, ignored.refusal]))
 

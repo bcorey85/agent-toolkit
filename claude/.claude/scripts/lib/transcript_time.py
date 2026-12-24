@@ -18,7 +18,7 @@ def epoch_of_timestamp(timestamp):
 
 def is_within_call(evidence_started, evidence_finished, call_started, call_finished):
     """Whether evidence written over a span of epoch seconds falls inside a call's transcript times, start included
-    and end excluded. False when any time is missing or not a number."""
+    and end excluded, with 1 ms allowed past the end. False when any time is missing or not a number."""
     times = (evidence_started, evidence_finished, call_started, call_finished)
     if not all(isinstance(time, (int, float)) for time in times):
         return False
