@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Record and verify relayed user rulings for a /code run.
+"""Record and verify relayed user rulings for a run.
 
     phase_rulings.py record <repo> --by user|session --scope <scope> --ruling <text>
     phase_rulings.py list <repo> [--by user|session]
     phase_rulings.py verify <repo> --by user|session [--id <id>]
 
 Rulings live in `<run folder>/rulings.jsonl` (`git rev-parse --git-path code-phase`) and are stamped with the
-current run's `run_id` from `start.json`. A `/code` fork accepts a relayed user approval only when `list --by user`
-or `verify --by user` confirms it for the active run. Missing `start.json` fails closed (empty / exit 1);
-malformed `start.json` or `rulings.jsonl` fails loudly (exit 2).
+current run's id: the `run_id` of /code's `start.json`, or with no `start.json` the `review-run.id` of the newest
+/review or /close-branch run. A run accepts a relayed user approval only when `list --by user` or `verify --by user`
+confirms it for that id. With neither file it fails closed (empty / exit 1); a malformed `start.json`,
+`review-run.id` or `rulings.jsonl` fails loudly (exit 2).
 """
 
 import argparse
@@ -32,7 +33,7 @@ REQUIRED_STR_FIELDS = ("id", "scope", "ruling", "recorded_at")
 
 
 class RulingFormatError(ValueError):
-    """A malformed row in rulings.jsonl or start.json."""
+    """A malformed rulings.jsonl row, start.json or review-run.id."""
 
 
 def _single_line(value, label):
@@ -51,10 +52,20 @@ def _run_folder_or_raise(repo):
     return folder
 
 
+def _review_run_id(run_folder):
+    id_path = run_folder / code_run_names.REVIEW_RUN_ID_FILE
+    if not id_path.is_file():
+        return None
+    run_id = id_path.read_text(encoding="utf-8").strip()
+    if not run_id:
+        raise RulingFormatError(f"{id_path}: expected a run id, got an empty file")
+    return run_id
+
+
 def _current_run_id(run_folder):
     start_path = run_folder / run_notes_owner.START_FILE
     if not start_path.is_file():
-        return None
+        return _review_run_id(run_folder)
     try:
         record = json.loads(start_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as error:
@@ -152,17 +163,17 @@ def _rulings_parser():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="verb", required=True)
 
-    rec = sub.add_parser("record", help="record a ruling for the current /code run")
+    rec = sub.add_parser("record", help="record a ruling for the current run")
     rec.add_argument("repo", help="path inside the target git checkout")
     rec.add_argument("--by", required=True, choices=VALID_ACTORS)
     rec.add_argument("--scope", required=True, help="what the ruling covers (e.g. dependency, AC2)")
     rec.add_argument("--ruling", required=True, help="the decision text")
 
-    lst = sub.add_parser("list", help="list verified rulings for the current /code run")
+    lst = sub.add_parser("list", help="list verified rulings for the current run")
     lst.add_argument("repo", help="path inside the target git checkout")
     lst.add_argument("--by", choices=VALID_ACTORS)
 
-    ver = sub.add_parser("verify", help="exit 0 only when a verified ruling exists for the current /code run")
+    ver = sub.add_parser("verify", help="exit 0 only when a verified ruling exists for the current run")
     ver.add_argument("repo", help="path inside the target git checkout")
     ver.add_argument("--by", required=True, choices=VALID_ACTORS)
     ver.add_argument("--id", dest="ruling_id", help="specific ruling id to verify")

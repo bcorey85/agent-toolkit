@@ -11,6 +11,8 @@ import toolkit_paths
 CODE_DIR = pathlib.Path(os.environ.get("CODE_SCRIPT_DIR") or toolkit_paths.CODE_DIR)
 PHASE_RULINGS = CODE_DIR / "phase_rulings.py"
 PHASE_START = CODE_DIR / "phase_start.py"
+WRITE_STOP = CODE_DIR / "write_stop.py"
+CLOSE_STATE = toolkit_paths.LIB_DIR / "close_state.py"
 
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "t",
@@ -129,6 +131,34 @@ class PhaseRulingsTests(unittest.TestCase):
         start_path.write_text("{corrupt\n", encoding="utf-8")
         corrupt = self._run(PHASE_RULINGS, "list", str(self.root), "--by", "user")
         self.assertEqual(corrupt.returncode, 2)
+
+    def _record_user_ruling(self):
+        rec = self._run(PHASE_RULINGS, "record", str(self.root), "--by", "user", "--scope", "ask", "--ruling", "fix it")
+        self.assertEqual(rec.returncode, 0, rec.stderr)
+
+    def _verify_user_ruling(self):
+        return self._run(PHASE_RULINGS, "verify", str(self.root), "--by", "user").returncode
+
+    def test_review_run_without_code_run_confirms_only_its_own_rulings(self):
+        start = ("--start", "review-run-loop.md", "review-stop.md")
+        self.assertEqual(self._run(WRITE_STOP, *start).returncode, 0)
+        self._record_user_ruling()
+        self.assertEqual(self._verify_user_ruling(), 0)
+
+        self.assertEqual(self._run(WRITE_STOP, *start).returncode, 0)
+        self.assertEqual(self._verify_user_ruling(), 1)
+
+    def test_close_run_keeps_its_rulings_into_its_review_loop_and_drops_them_next_close(self):
+        preflight = ("preflight", ".", "--base", "HEAD")
+        self.assertEqual(self._run(CLOSE_STATE, *preflight).returncode, 0)
+        self._record_user_ruling()
+
+        loop_start = self._run(WRITE_STOP, "--start", "close-review-loop.md", "close-review-stop.md")
+        self.assertEqual(loop_start.returncode, 0, loop_start.stderr)
+        self.assertEqual(self._verify_user_ruling(), 0)
+
+        self.assertEqual(self._run(CLOSE_STATE, *preflight).returncode, 0)
+        self.assertEqual(self._verify_user_ruling(), 1)
 
     def test_malformed_rulings_file_fails_loudly(self):
         self.assertEqual(self._run(PHASE_START, "--new-run").returncode, 0)
