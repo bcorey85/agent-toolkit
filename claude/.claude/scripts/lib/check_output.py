@@ -100,6 +100,14 @@ MISSING_MODULE = re.compile(r"No module named '?([A-Za-z_][\w.]*)")
 TESTS_FAILED = re.compile(r"\b\d+ failed\b")
 # A run that found no test to run: pytest exit 5, vitest and jest exiting non-zero, unittest and Django output.
 PYTEST_NO_TESTS_CODE = 5
+PYTEST_DESELECTED = re.compile(r"\b[1-9]\d* deselected\b")
+# What a caller that prints the command reports when pytest left out every test it collected. `env` keeps the option to
+# the phase that lists it.
+ALL_TESTS_DESELECTED_FAULT = (
+    "no test ran: pytest deselected every test it collected. When a `-m` filter in the repo's pytest settings leaves "
+    "them out, list this command as the first pytest command of the phase's Automated Verification, with "
+    "`env PYTEST_ADDOPTS=\"-m ''\"` in front of it to clear the filter, and run the check again"
+)
 NO_TESTS_RAN_OUTPUT = re.compile(
     r"No test(?: file)?s found, exiting with code [1-9]|(?i:\bno tests ran\b)"
     r"|(?m:^Ran 0 tests\b)"
@@ -251,6 +259,15 @@ def missing_path(lines):
         if match:
             return line.strip(), match.group("path")
     return None
+
+
+def deselected_every_test(code, output):
+    """True when pytest collected tests and its options left all of them out, so none ran."""
+    plain = strip_ansi(output)
+    # A summary line comes from another step of the command, which did run tests.
+    if code != PYTEST_NO_TESTS_CODE or runner_summaries(plain, limit=1):
+        return False
+    return PYTEST_DESELECTED.search(plain) is not None
 
 
 def is_setup_fault(code, output, repo_root, include_missing_modules=True):
