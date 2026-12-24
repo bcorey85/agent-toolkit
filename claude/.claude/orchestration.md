@@ -2,7 +2,7 @@
 
 ### Delegation
 
-- Never code directly — dispatch via `/code`. Anything that picks a shape, a new name, or a behavior dispatches, however few lines. Edit directly only: a few lines in one file with no design choice; a mechanical sweep where every hunk is the same substitution, then run a repo check; rules, agents, skills and CLAUDE.md files; repos whose CLAUDE.md declares **direct-edit repo**.
+- Build through `/code`, which this session runs itself, phase by phase, with a stop for the user after each. Anything that picks a shape, a new name, or a behavior goes through it, however few lines; never hand a phase to a coder subagent. Edit outside it only: a few lines in one file with no design choice; a mechanical sweep where every hunk is the same substitution, then run a repo check; rules, agents, skills and CLAUDE.md files; repos whose CLAUDE.md declares **direct-edit repo**.
 - Send a read-only lookup (find where something lives, what calls it, what a file does) to `Explore` with `model: "haiku"`, not to `general-purpose`. Use `general-purpose` only when the agent must edit, run a build or test, or judge a design.
 - Do not read a file in main only to hand it to a subagent that will read it. Send its path and what to look for. Read it in main only when its content decides what to dispatch.
 - Parallel writing agents need disjoint file scopes. The orchestrating session owns all git operations.

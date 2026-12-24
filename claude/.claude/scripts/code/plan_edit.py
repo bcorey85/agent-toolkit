@@ -155,7 +155,7 @@ def _require_review(plan, phase_id):
             return
         raise ValueError(
             f"Phase {phase_id} is a /close-branch phase and lacks current {SCOPE_BRANCH_EXIT} review "
-            f"credit; run /close-branch Step 4, the review loop with scope {SCOPE_BRANCH_EXIT}, "
+            f"credit; run /close-branch to its Step 5, scope {SCOPE_BRANCH_EXIT}, "
             "before tick"
         )
 

@@ -104,25 +104,25 @@ master. All artifacts persist in `docs/plans/<slug>/`.
 
 GO-LEAN skips phases 4 and 5. Research always runs before design.
 
-### 3. `/clear`, then `/code docs/plans/<slug>/spec.md` — one phase at a time
+### 3. `/clear`, then `/code docs/plans/<slug>/spec.md` — one phase at a time, in one session
 
 Each phase runs this sequence:
 
-1. `coder` implements the phase and writes its tests.
-2. the review loop (`skills/_shared/review-loop.md`) runs in `phase` scope with no reviewer: it goes straight to the
-   targeted check. `code-reviewer` and `docs-reviewer` (each round), `test-reviewer` (every branch-exit round, with
+1. The main session builds the phase and writes its tests. It stays the builder for the next phases.
+2. It reads its own diff against `skills/coder-core/quality-read.md`, then runs the phase check
+   (`scripts/code/code_wait.py check`: lint, types and the changed tests). No agent reviews a phase. `code-reviewer` and `docs-reviewer` (each round), `test-reviewer` (every branch-exit round, with
    the cull and intent audit) and `smell-reviewer` (round two; Step 2's smell finder covers round one) run in
    `/close-branch`'s whole-branch review loop. Every reviewer agent is built from one shared core
    (`skills/_shared/reviewer/core.md`) and its duty pack (`skills/_shared/reviewer/packs/`) by
    `scripts/tools/build_reviewers.py`: edit those sources and run it, never an agent file. It also writes the
    smell pack's marked definition of a copy into `agents/coder.md`; the rest of that file is edited by hand.
-3. Phase gates: drift gate.
+3. Phase gates: the scope and change-file checks.
 4. The phase line in `## Phase Status` is checked off.
 5. `/stage` stages the mechanical SAFE tier and orders the rest as a read queue.
 
 Then the run stops after every phase, whatever its risk: read the queue, run the
-human-only checks, `git add` what you read, then `/commit`. Start the next phase
-yourself.
+human-only checks, `git add` what you read, then `/commit`. Say go in the same session to start the next phase, or
+`/clear` and run `/code resume <plan>` when the context is heavy.
 
 `/commit` drafts the message from the staged diff, scans for secrets, commits,
 and pushes. It never stages. Push and `gh pr create` do not check review credit;
