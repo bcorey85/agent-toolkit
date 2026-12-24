@@ -14,6 +14,7 @@ import shlex
 import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
+import close_pass_boxes
 import code_run_folder
 import code_run_names
 import concentration
@@ -141,6 +142,20 @@ def _require_close_recap(run_folder, phase_file, phase_id):
     _require_smoke_checklist_section(recap_file, sections)
 
 
+def _require_closed_boxes(plan, phase_id):
+    plan_lines = plan.read_text().splitlines()
+    section = plan_format.parse_plan_with_closing_phases(plan_lines)["sections"].get(phase_id)
+    if section is None:
+        raise ValueError(f"{plan}: Phase {phase_id} has no section, so its criteria boxes cannot be read")
+    boxes = close_pass_boxes.open_criteria_boxes(plan_lines, {"section": section})
+    if boxes:
+        shown = "; ".join(f"line {line}: {text}" for line, text in boxes)
+        raise ValueError(
+            f"Phase {phase_id} still has open criteria boxes in {plan} ({shown}). Check each one, tick it with an "
+            "evidence line under it, then tick the phase"
+        )
+
+
 def _require_review(plan, phase_id):
     repo = script_utils.repo_root(plan.parent)
     base, phase_file = _require_phase_run(repo, plan, phase_id)
@@ -151,6 +166,7 @@ def _require_review(plan, phase_id):
         credit = review_credit.matching_branch_exit_credit(repo, base=base, target=None)
         if credit is not None:
             _require_close_recap(phase_file.parent, phase_file, phase_id)
+            _require_closed_boxes(plan, phase_id)
             return
         raise ValueError(
             f"Phase {phase_id} is a /close-branch phase and lacks current {SCOPE_BRANCH_EXIT} review "

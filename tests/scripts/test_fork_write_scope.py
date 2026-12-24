@@ -318,11 +318,11 @@ class ResumeReviewTest(unittest.TestCase):
             with self.subTest(agent_type=agent_type):
                 self.assertEqual(decision(self.write_stop(agent_type)), "allow")
 
-    def assert_denied_naming_the_record_and_the_review(self, result):
+    def assert_denied_naming_the_record_and_the_wait_for_the_user(self, result):
         self.assertEqual(decision(result), "deny", result.stderr)
         self.assertIn("fork-write-scope", result.stdout)
         self.assertIn(str(self.run_folder / "resume.json"), result.stdout)
-        self.assertIn("_shared/review-loop.md, --base <phase base>", result.stdout)
+        self.assertIn("wait for the user", result.stdout)
         for skip_path in ("delete", "Delete", "remove", "phase_start.py --resume"):
             self.assertNotIn(skip_path, result.stdout, f"the deny names a way past the review: {skip_path}")
 
@@ -359,21 +359,21 @@ class ResumeReviewTest(unittest.TestCase):
 
         self.assertEqual(done.returncode, 0, done.stderr)
 
-    def test_a_corrupt_resume_record_denies_naming_the_record_and_the_review(self):
+    def test_a_corrupt_resume_record_denies_naming_the_record_and_the_wait_for_the_user(self):
         for text in ("not json", "[]", '{"repo": "x"}'):
             with self.subTest(text=text):
                 (self.run_folder / "resume.json").write_text(text)
 
-                self.assert_denied_naming_the_record_and_the_review(self.write_stop())
+                self.assert_denied_naming_the_record_and_the_wait_for_the_user(self.write_stop())
 
-    def test_a_tree_that_cannot_be_fingerprinted_denies_naming_the_record_and_the_review(self):
+    def test_a_tree_that_cannot_be_fingerprinted_denies_naming_the_record_and_the_wait_for_the_user(self):
         record_file = self.run_folder / "resume.json"
         record = json.loads(record_file.read_text())
         record_file.write_text(json.dumps({**record, "repo": str(self.repo / "missing")}))
 
-        self.assert_denied_naming_the_record_and_the_review(self.write_stop())
+        self.assert_denied_naming_the_record_and_the_wait_for_the_user(self.write_stop())
 
-    def test_the_deny_names_the_phase_base_for_the_review(self):
+    def test_the_deny_names_the_phase_base_for_the_check(self):
         self.edit_source()
 
         result = self.write_stop()

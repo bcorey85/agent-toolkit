@@ -12,9 +12,9 @@ A missing resume.json means the run is not a resume, so the check passes (fail-o
 loop-dir file, whatever resume.json holds, or a review state file newer than the record (its `at`, or for a record that
 cannot be read, the file's own time). So does a targeted check of the run's ordinary phase (phase.json; never a closing
 phase) that finished after the record and covers the tree as it stands. An unreadable resume.json or a failed
-fingerprint raises; the gate that calls this blocks the Write, naming the way out (fail-closed), on every try
-until a new record or a review loop's state exists. A failed git call in the path list gives a wrong list (changed
-paths missing, or declared notes paths left in), not a raise.
+fingerprint raises; the gate that calls this blocks the Write, telling the session to wait for the
+user (fail-closed), on every try until a review loop's state exists. A failed git call in the path list gives a wrong
+list (changed paths missing, or declared notes paths left in), not a raise.
 """
 
 import hashlib
@@ -52,13 +52,14 @@ REPEAT_BLOCK_TEXT = (
 )
 UNREADABLE_RESUME_TEXT = (
     "[fork-write-scope] the resume record {resume_file} cannot be checked ({error}), so stop.md "
-    "cannot be written. Run phase_start.py --resume for this phase again: it writes a new record. Then run the "
-    "phase check (~/.claude/skills/code/SKILL.md, Phase end) and write stop.md again - blocked."
+    "cannot be written. Leave the record as it is. Put the stop text in your final message, with this error, and wait "
+    "for the user - blocked."
 )
 BLOCK_TEXT = (
     "[fork-write-scope] this /code resume changed source since phase_start.py --resume ({count} path(s): "
-    "{shown}), and no phase check passed on it. Run the phase check (~/.claude/skills/code/SKILL.md, Phase end) "
-    "before the stop. When the phase stops unfinished, write the stop again: it is refused once."
+    "{shown}), and no phase check passed on it. Run the phase check (~/.claude/skills/code/SKILL.md, Phase end; "
+    "--base <phase base>, the sha phase_start.py printed) before the stop. When the phase stops unfinished, write "
+    "the stop again: it is refused once."
 )
 
 

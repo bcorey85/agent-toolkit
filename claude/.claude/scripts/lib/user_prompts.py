@@ -8,6 +8,7 @@ hook itself."""
 import re
 
 import iso_time
+import loop_transcript
 import script_utils
 from launched_command import command_call_arguments
 
@@ -145,6 +146,8 @@ def is_user_message_with_attachments(record):
 
 
 def is_from_user(record):
+    if loop_transcript.is_interrupt(record):
+        return False
     return bool(typed_prompt(record)) or is_queued_user_message(record) or is_user_message_with_attachments(record)
 
 

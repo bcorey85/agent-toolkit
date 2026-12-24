@@ -67,7 +67,7 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
 
     def _start_phase(self, plan, *extra_files):
         subprocess.run(["git", "init", "-q"], cwd=self.root, env=self.env, check=True)
-        subprocess.run(["git", "add", plan.name, *extra_files], cwd=self.root, env=self.env, check=True)
+        subprocess.run(["git", "add", str(plan), *extra_files], cwd=self.root, env=self.env, check=True)
         subprocess.run(["git", "commit", "-qm", "plan"], cwd=self.root, env=self.env, check=True)
         started = self._run(CODE_DIR / "phase_start.py", "--phase", str(plan), "1")
         self.assertEqual(started.returncode, 0, started.stderr)
@@ -106,6 +106,37 @@ class PlanEditAndRelayCountsTests(unittest.TestCase):
         tick = self._run(PLAN_EDIT, "tick", str(plan), "1")
         self.assertEqual(tick.returncode, 0, tick.stdout + tick.stderr)
         self.assertIn("- [x] Phase 1: Close pass", plan.read_text())
+
+    def test_tick_of_close_pass_waits_for_its_open_criteria_boxes(self):
+        plan = self.root / "docs" / "plans" / "task" / "spec.md"
+        plan.parent.mkdir(parents=True)
+        open_box = "- [ ] every ticket AC is covered by a test"
+        close_plan = SAMPLE_PLAN.replace("Phase 1: Core setup (risk: low)", "Phase 1: Close pass (risk: high)")
+        close_plan = close_plan.replace("## Phase 1: Core setup\n\nDo setup.", f"## Phase 1: Close pass\n\n{open_box}")
+        plan.write_text(close_plan)
+        base = self._start_phase(plan)
+        (self.root / "app.py").write_text("value = 1\n")
+        with mock.patch.dict(os.environ, self.env):
+            review = {"scope": "branch-exit", "reviewers": ["code-reviewer"]}
+            self.assertIsNotNone(review_credit.write_credit(self.root, base_ref=base, by_label=True, review=review))
+        (self.root / ".git" / "code-phase" / "close-recap.md").write_text(
+            "### Concentration\n\n"
+            "Concentration gate: largest module app 1 added lines (trigger 100), "
+            "branch 1 added lines (trigger 300), moved lines left out. Not triggered: no simplify run needed.\n"
+            "Diff split: docs 0 (0%), tests 0 (0%), code 1 (100%) of 1 added lines. No part over 40%.\n\n"
+            "### Smoke-test checklist\n\n"
+            "- [ ] Run `python3 app.py` and verify exit 0.\n"
+        )
+
+        refused = self._run(PLAN_EDIT, "tick", str(plan), "1")
+
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("every ticket AC is covered by a test", refused.stderr)
+        self.assertEqual(plan.read_text(), close_plan)
+
+        plan.write_text(close_plan.replace(open_box, open_box.replace("[ ]", "[x]")))
+        ticked = self._run(PLAN_EDIT, "tick", str(plan), "1")
+        self.assertEqual(ticked.returncode, 0, ticked.stderr)
 
     def test_tick_of_close_pass_accepts_prior_branch_exit_credit_on_resume_until_code_changes(self):
         plan = self.root / "spec.md"

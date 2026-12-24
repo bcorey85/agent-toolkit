@@ -94,7 +94,12 @@ def state_path(repo_name, branch):
 
 
 def checkout_state_path(repo, branch):
-    return state_path(script_utils.repo_name(pathlib.Path(repo)), branch)
+    """The state file of a branch of the checkout, or of the checkout itself when `branch` is None."""
+    path = state_path(script_utils.repo_name(pathlib.Path(repo)), branch)
+    if branch is not None:
+        return path
+    checkout_id = hashlib.sha256(str(pathlib.Path(repo).resolve()).encode()).hexdigest()
+    return path.parent / "unresolved" / f"{checkout_id}.json"
 
 
 def owed_items(repo, branch):
@@ -109,8 +114,6 @@ def open_criteria_problem(repo):
     """ "" unless the branch's last criteria report left a gap, was not saved in full, or still owes a waiting item its
     proof, else one line that names each item. A branch with no criteria report has none."""
     branch = branch_for_rows(repo)
-    if branch.name is None:
-        return ""
     try:
         state = script_utils.read_json_object(checkout_state_path(repo, branch.name), strict=True)
     except (OSError, ValueError) as error:
@@ -367,10 +370,7 @@ def log_rows(repo, branch, base, inputs, rows, result, *, report_id=None, deferr
     """Preflight the run, gaps, and outcomes before appending rows. Only successful writes publish credit state."""
     repo_name = script_utils.repo_name(pathlib.Path(repo))
     head = script_utils.git_output(repo, "rev-parse", "HEAD") or ""
-    path = state_path(repo_name, branch)
-    if branch is None:
-        checkout_id = hashlib.sha256(str(pathlib.Path(repo).resolve()).encode()).hexdigest()
-        path = path.parent / "unresolved" / f"{checkout_id}.json"
+    path = checkout_state_path(repo, branch)
     tree = reviewed_tree.notes_free_fingerprint(repo)
     task = task_key(repo, inputs)
     keyed_rows = [(row, ac_key(task, row["item"], inputs.ac_texts) if branch else None) for row in rows]
