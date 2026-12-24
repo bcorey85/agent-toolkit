@@ -25,6 +25,7 @@ PROMPT_MARKDOWN = re.compile(r"^claude/\.claude/(skills|agents)/.+\.md$")
 PROMPT_READING_TESTS = (
     "test_adr_flow.py",
     "test_adr_task_dir_delete.py",
+    "test_build_prompts.py",
     "test_code_skill_text.py",
     "test_fork_write_scope.py",
     "test_lane_brief.py",
@@ -41,11 +42,12 @@ PROMPT_READING_TESTS = (
 )
 
 # What a test file shows when it reads a prompt file of the real tree: a path helper for one, a prompt folder it
-# walks, or the name of a module that loads prompts (the review loop, log_escape, docs-kind, rule-anchors).
+# walks, or the name of a module that loads prompts (the review loop, log_escape, docs-kind, rule-anchors,
+# build_prompts).
 PROMPT_READER_SIGNAL = re.compile(
     r'CLAUDE_DIR\s*/\s*"(skills|agents)[/"]|CODE_SKILL_FILE|CODE_FORK_AGENT_FILE|REAL_CLAUDE\w*\s*/\s*"(skills|agents)"'
     r'|TREE_CLAUDE_DIR\s*/\s*"(skills|agents)"|PROMPT_DIRS|review_loop_script|log_escape|docs_kind|rule[-_]anchors'
-    r"|refactor_flow_test_support|adr_flow_test_support"
+    r"|refactor_flow_test_support|adr_flow_test_support|build_prompts"
 )
 # Test files that show the signal but read no skill or agent markdown, with why; test_prompt_reader_list checks both
 # lists against the signal. A file that stops matching leaves PROMPT_READING_TESTS or this list.
