@@ -87,8 +87,7 @@ fi
 print_info "Expected hook registrations"
 reg_blob=$(cat "$SETTINGS" "$CLAUDE_DIR/settings.local.json" 2>/dev/null)
 for pair in \
-  "gates/emit_orchestration.py:orchestration context injection" \
-  "gates/quality_check_cap.py:quality-check repeat-run cap"; do
+  "gates/emit_orchestration.py:orchestration context injection"; do
   script="${pair%%:*}"; label="${pair#*:}"
   [[ -f "$CLAUDE_DIR/scripts/$script" ]] || continue
   if grep -q "$script" <<<"$reg_blob"; then

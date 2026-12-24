@@ -199,7 +199,6 @@
     "artifact-capabilities": "user-invocable-only",
     "artifact-design": "user-invocable-only",
     "artifact-diagramming": "user-invocable-only",
-    "audit": "user-invocable-only",
     "commit": "user-invocable-only",
     "peer-review": "user-invocable-only",
     "pr-comments": "user-invocable-only",
@@ -232,21 +231,8 @@
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "(Write|Edit|MultiEdit|NotebookEdit)",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh ~/.claude/scripts/tools/hook-python ~/.claude/scripts/gates/quality_check_cap.py"
-          }
-        ]
-      },
-      {
         "matcher": "Bash",
         "hooks": [
-          {
-            "type": "command",
-            "command": "sh ~/.claude/scripts/tools/hook-python ~/.claude/scripts/gates/quality_check_cap.py"
-          },
           {
             "type": "command",
             "command": "sh ~/.claude/scripts/tools/hook-python ~/.claude/scripts/telemetry/branch_facts.py commit",
@@ -290,10 +276,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh ~/.claude/scripts/tools/hook-python ~/.claude/scripts/gates/quality_check_cap.py"
-          },
-          {
-            "type": "command",
             "command": "sh ~/.claude/scripts/tools/hook-python ~/.claude/scripts/telemetry/branch_facts.py commit",
             "timeout": 10
           }
@@ -323,25 +305,11 @@
           },
           {
             "type": "command",
-            "command": "sh ~/.claude/scripts/tools/hook-python ~/.claude/scripts/gates/quality_check_cap.py"
-          },
-          {
-            "type": "command",
             "command": "sh ~/.claude/scripts/tools/hook-python ~/.claude/scripts/code/coder_gate.py bash-hook"
           },
           {
             "type": "command",
             "command": "sh ~/.claude/scripts/tools/hook-python ~/.claude/scripts/gates/wait_loop_gate.py"
-          },
-          {
-            "type": "command",
-            "command": "sh ~/.claude/scripts/tools/hook-python ~/.claude/scripts/review/deferred_push_check.py",
-            "if": "Bash(*git*)"
-          },
-          {
-            "type": "command",
-            "command": "sh ~/.claude/scripts/tools/hook-python ~/.claude/scripts/review/deferred_push_check.py",
-            "if": "Bash(*gh*)"
           },
           {
             "type": "command",

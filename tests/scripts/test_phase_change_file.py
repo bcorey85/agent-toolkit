@@ -183,6 +183,36 @@ class PhaseChangeFileTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn(TOOLKIT_FILE, result.stderr)
 
+    def commit_all(self, message):
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message)
+
+    def run_branch_check(self):
+        command = [sys.executable, str(SCRIPT), "--branch", "base"]
+        return subprocess.run(command, cwd=self.repo, capture_output=True, text=True)
+
+    def test_a_deleted_rule_file_needs_no_meter_evidence_but_an_edit_or_add_beside_it_does(self):
+        deleted = "claude/.claude/skills/deleted/SKILL.md"
+        edited = "claude/.claude/skills/edited/SKILL.md"
+        added = "claude/.claude/skills/added/SKILL.md"
+        self.write(deleted, "# Deleted\n")
+        self.write(edited, "# Edited\n")
+        self.commit_all("rules")
+        self.git("branch", "base")
+        (self.repo / deleted).unlink()
+        self.commit_all("delete a rule")
+        result = self.run_branch_check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        self.write(edited, "# Edited\nnew line\n")
+        self.write(added, "# Added\n")
+        self.commit_all("edit and add rules")
+        result = self.run_branch_check()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(edited, result.stdout)
+        self.assertIn(added, result.stdout)
+        self.assertNotIn(deleted, result.stdout)
+
     def test_a_note_outside_the_pattern_does_not_satisfy_the_check(self):
         self.install_check()
         self.write(TOOLKIT_FILE)

@@ -17,7 +17,7 @@ test: "tests/scripts/test_criteria_dry_run.py::SkipTest.test_skip_takes_the_chec
 
 - The Bash safety gate reads git's `--attr-source` option, so `git --attr-source HEAD push --force` is refused.
 - One shell list, `launched_command.SHELL_INTERPRETERS`, replaces the copies, so `dash tests/run.sh` gets the memory cap.
-- `pnpm --dir web test` and the `=` forms read as `pnpm -C web test` does. The repeat-run cap and the close check stay at least as strict.
+- `pnpm --dir web test` and the `=` forms read as `pnpm -C web test` does. The close check stays at least as strict.
 - The files whose changes need the user now include `merge_gate_paths.py`, `merge_gate_state.py` and `owner_lines.py`.
 - Cutting a deleted test file from a check command keeps its quoting and redirects.
 - `criteria_dry_run.py --skip N` picks the right check under a phase id with a dot.

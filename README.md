@@ -114,7 +114,8 @@ Each phase runs this sequence:
    the cull and intent audit) and `smell-reviewer` (round two; Step 2's smell finder covers round one) run in
    `/close-branch`'s whole-branch review loop. Every reviewer agent is built from one shared core
    (`skills/_shared/reviewer/core.md`) and its duty pack (`skills/_shared/reviewer/packs/`) by
-   `scripts/tools/build_reviewers.py`: edit those sources and run it, never an agent file.
+   `scripts/tools/build_reviewers.py`: edit those sources and run it, never an agent file. It also writes the
+   smell pack's marked definition of a copy into `agents/coder.md`; the rest of that file is edited by hand.
 3. Phase gates: drift gate.
 4. The phase line in `## Phase Status` is checked off.
 5. `/stage` stages the mechanical SAFE tier and orders the rest as a read queue.
@@ -140,8 +141,7 @@ Read the residue queue and run the smoke checklist. After approval, `/close-bran
 
 ### After merge
 
-If a defect got past the gates, log it with `/escape`. `/audit review`
-aggregates the escapes.
+If a defect got past the gates, log it with `/escape`.
 
 ## How the toolkit evolves
 
@@ -174,7 +174,7 @@ change note per behavior change in [docs/changes/notes/](docs/changes/notes/). M
 
 ## Working on the toolkit
 
-- `bash tests/run.sh` runs lint and the full suite. CI runs the same suite in six parts plus macOS CLI checks.
+- `bash tests/run.sh` runs lint and the full suite. CI runs the same suite in six parts.
 - Every behavior change carries a change note in `docs/changes/notes/`; the change-file check
   (`.githooks/change-file-check`, also run by `merge_gate.py`) refuses a toolkit change without one.
 - Script rules: [docs/toolkit-script-rules.md](docs/toolkit-script-rules.md). Anchored prompt files:

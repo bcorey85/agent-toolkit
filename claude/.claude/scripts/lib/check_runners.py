@@ -293,12 +293,6 @@ LOOKUP_PROGRAMS = {"which", "whereis", "type"}
 # (`bun x vitest`, `pnpm dlx vitest`).
 PACKAGE_EXTRA_EXEC_WORDS = {"npm": ["x"], "pnpm": ["dlx"], "yarn": ["dlx", "exec"], "bun": ["exec", "x"]}
 CHECK_SCRIPTS = {"test", "lint", "typecheck", "type-check", "check", "build"}
-# A `cargo test` run of a whole workspace or of every target kind is no named target.
-CARGO_WHOLE_TREE_FLAGS = {"--workspace", "--all", "--all-targets"}
-# The `cargo test` flags that pick a crate or a target kind, which still runs a crate's whole suite. A run limited by
-# them alone is no named target for the repeat cap. The first three take a value.
-CARGO_CRATE_VALUE_FLAGS = {"-p", "--package", "--exclude"}
-CARGO_CRATE_WIDE_FLAGS = CARGO_CRATE_VALUE_FLAGS | {"--tests", "--bins", "--benches", "--examples", "--ignored"}
 
 
 def step_runs_tests(words, runner_words=TEST_RUNNER_WORDS):
@@ -475,9 +469,3 @@ def cargo_test_arguments(words):
         return None
     cargo_words = [word for word in words[1:] if not word.startswith("+")]
     return cargo_words[1:] if cargo_words[:1] == ["test"] else None
-
-
-def without_crate_wide_flags(flag_words):
-    # The cargo flags without the CARGO_CRATE_WIDE_FLAGS, as `-p core`, `--package=core` or `--tests`.
-    value_free_words = without_flag_values(flag_words, CARGO_CRATE_VALUE_FLAGS)
-    return [word for word in value_free_words if word.split("=", 1)[0] not in CARGO_CRATE_WIDE_FLAGS]

@@ -2,10 +2,10 @@
 runner script (runs_test_runner_script), whether the command's only real step runs `-m unittest` or `manage.py test`
 (runs_only_unittest_format_step), whether a step can print a runner summary of its own (prints_own_runner_summary),
 which runner families it runs (runner_family), whether it is a test, lint, typecheck or build run (is_check), whether it
-names a test filter (names_test_filter) or a cargo test target (names_cargo_test_target), and how wide a check one
-unwrapped step runs (direct_check_scope). A whole run of a runner in RUNNER_VALUE_FLAGS reads none, not whole. Runner
-wrappers (poetry, pdm, pipenv or uv run, env, timeout and the like) are peeled first, so the command they run is the one
-judged. lib/check_scan.py reads a whole command line."""
+names a test filter (names_test_filter), and how wide a check one unwrapped step runs (direct_check_scope). A whole run
+of a runner in RUNNER_VALUE_FLAGS reads none, not whole. Runner wrappers (poetry, pdm, pipenv or uv run, env, timeout
+and the like) are peeled first, so the command they run is the one judged. lib/check_scan.py reads a whole command
+line."""
 
 import os
 from collections import namedtuple
@@ -13,7 +13,6 @@ from collections import namedtuple
 import bash_ast
 from check_runners import (  # noqa: F401  (re-exported: callers import these from check_scope)
     BUILD_PREFIXES,
-    CARGO_WHOLE_TREE_FLAGS,
     CHANGED_FILES_FLAGS,
     CHECK_PROGRAMS,
     CHECK_RUN_LEAVES_OUT_FLAGS,
@@ -54,7 +53,6 @@ from check_runners import (  # noqa: F401  (re-exported: callers import these fr
     step_installs_or_looks_up,
     step_runs_tests,
     step_runs_unittest_format,
-    without_crate_wide_flags,
 )
 from command_words import (
     command_options,
@@ -518,19 +516,5 @@ def keeps_folder_flag(command):
         bare = package_folder_split(step)[1]
         runner = package_folder_split(launched_runner(bare))[1]
         if any(without_folder_flag(words) != words for words in (bare, runner)):
-            return True
-    return False
-
-
-def names_cargo_test_target(command):
-    # True when a `cargo test` in the command names a test target for the repeat cap: --lib, --doc, --test, --bin,
-    # --example or --bench with a name, or a test-name filter. A run of a whole workspace, of every target kind, of a
-    # chosen crate (-p) or with no scope is a full suite. Words after `--` are the test binary's, not a target.
-    for _arguments, option_words in cargo_test_runs(command):
-        if CARGO_WHOLE_TREE_FLAGS & set(option_words):
-            continue
-
-        target_words = without_crate_wide_flags(option_words)
-        if runner_names_part_of_suite(["cargo", "test", *target_words]):
             return True
     return False

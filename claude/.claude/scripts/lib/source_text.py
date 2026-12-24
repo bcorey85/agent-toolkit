@@ -12,10 +12,6 @@ NO_FILE = "/dev/null"
 NO_NEWLINE_MARKER = "\\ No newline at end of file"
 C_ESCAPES = {"a": 7, "b": 8, "f": 12, "n": 10, "r": 13, "t": 9, "v": 11, '"': 34, "\\": 92}
 C_ESCAPE = re.compile(r'\\([0-7]{3}|[abfnrtv"\\])')
-LITERAL = re.compile(
-    r"""(?P<quote>["'`])(?P<text>(?:\\.|(?!(?P=quote)).)*)(?P=quote)"""
-    r"""|(?<![\w$.])(?P<number>\d+(?:\.\d+)?)"""
-)
 STRING_PATTERN = r"""(?P<quote>["'`])(?:\\.|(?!(?P=quote)).)*(?P=quote)"""
 STRING_LITERAL = re.compile(STRING_PATTERN)
 STRING_OR_BLOCK_COMMENT_START = re.compile(rf"(?P<string>{STRING_PATTERN})|/\*")
@@ -317,22 +313,6 @@ def _opened_triple_quote(line, stripped):
             return _OpenedTripleQuote(quote, is_text_line, found.start())
 
         position = closing + len(quote)
-
-
-def literals_of(line):
-    """The number and string literals of one line of code, in order. A string literal (single, double or backtick
-    quotes) is its text without the quotes; a number is a run of digits with an optional fraction, not part of a
-    name."""
-    return [
-        found.group("text") if found.group("text") is not None else found.group("number")
-        for found in LITERAL.finditer(line)
-    ]
-
-
-def mask_literals(line):
-    """The line with every number and string literal replaced by `#`, so two lines that differ only in their literal
-    values are equal."""
-    return LITERAL.sub("#", line)
 
 
 def without_string_text(line):

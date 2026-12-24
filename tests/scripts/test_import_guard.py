@@ -12,8 +12,8 @@ import unittest
 import toolkit_paths
 
 SCRIPTS_DIR = pathlib.Path(os.environ.get("HOOK_SCRIPTS_DIR") or toolkit_paths.SCRIPTS_DIR)
-# The guarded gates that import lib/command_words.py, with the name each stderr line opens with.
-GATES = {"quality-check-cap": "gates/quality_check_cap.py", "git-discipline-gate": "gates/git_discipline_gate.py"}
+# The guarded gate that imports lib/command_words.py, with the name its stderr line opens with.
+GATES = {"git-discipline-gate": "gates/git_discipline_gate.py"}
 PLANTED_MODULE = "lib/command_words.py"
 PAYLOAD = {"hook_event_name": "PreToolUse", "session_id": "s", "tool_name": "Bash", "tool_input": {"command": "ls"}}
 # fork_write_scope imports lib/hook_input.py, not command_words.py, so it is tested through it.
