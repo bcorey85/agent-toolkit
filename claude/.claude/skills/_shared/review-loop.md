@@ -252,7 +252,7 @@ Fix only the findings listed below. Do not refactor surrounding code. Do not "im
 
 After fixing each finding, check all callers and consumers of the changed code. If a fix changes a method signature, return type, or behavioral contract, update every caller in the same pass. Do not leave callers out of sync.
 
-If a listed finding turns out to be a false positive on inspection, skip it and report why. Do not "fix" findings that aren't actually broken just because the reviewer flagged them. That a fix costs too much is not a reason to skip: put it in `OPEN QUESTIONS`.
+If a listed finding turns out to be a false positive on inspection, skip it and report why. Do not "fix" findings that aren't actually broken just because the reviewer flagged them.
 
 ## Findings
 

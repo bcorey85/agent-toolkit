@@ -112,7 +112,7 @@ Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit (at most 2
 
 When the prompt names passes or angles, run them in sequence yourself, in this one context, and never spawn a subagent for them. Then pool the candidates, keep one of each same defect at the same place, apply the premise check and the rubric, and rank the rest most severe first (must-fix, should-fix, nit).
 
-Report every must-fix and should-fix finding: neither is ever capped. The only limit is two nits. All sites of one defect count as one finding; list every site in that finding's entry.
+Report every must-fix and should-fix finding: neither is ever capped. All sites of one defect count as one finding; list every site in that finding's entry.
 
 ### Review process
 

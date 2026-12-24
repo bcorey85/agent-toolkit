@@ -26,7 +26,7 @@ queue: ["1036", "1039"]
   - smell:S5: a name that misleads or breaks its siblings' vocabulary, or a second word for a concept the code already names. For a second word the finding cites both sites and shows that they mean the same. A lookalike, a public or persisted name, a word another program owns and an audience label are not second words.
   - smell:S7 is new: a longer route where a plain one does the same job. The finding names the plain version and the cost to a reader.
 - Copies that disagree and give a wrong result still go to the code seat as core:M3.
-- `claude/.claude/skills/_shared/reviewer/packs/domain-language.md`: one concept named two ways without a written rule is filed as smell:S5, where it was a nit. The smell seat files it too, also in repos without a glossary, and the loop merges doubles.
+- `claude/.claude/skills/_shared/reviewer/packs/domain-language.md`: one concept named two ways without a written rule is filed as smell:S5, where it was a nit. The smell seat files it too, also in repos without a glossary, and the loop merges doubles. Public and persisted names are exempt, as in smell:S5.
 - `claude/.claude/skills/peer-review/comment-bar.md`: copies, rewritten helpers and unused code still pass the bar with their proof, now by rule ID. Every other smell finding faces the bar's questions, as before.
 - smell:N no longer takes a consolidation that would change a public contract: that is an ask at the rule's own level.
 - Cut to pay for the new rules: the repeated lists of the reviewer's duties, and text that the smell rules or the core already state.

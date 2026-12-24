@@ -24,6 +24,7 @@ queue: "1036"
 - `claude/.claude/skills/_shared/review-loop.md`: the session checks a claimed cost in the code before the finding becomes an ask, never rejects a must-fix for its cost, and names each should-fix left in with its reason. It rejects one only when the claim is wrong or for a contained choice it can defend. Two findings merge only when they are about the same code, and a finding on a deleted file moves to the definition the deletion strands.
 - `claude/.claude/skills/close-branch/SKILL.md` Step 3: must-fix and should-fix findings both go to the coder. Only nits and out-of-bar test requests are deferred. Items merge only when they are the same defect at the same place. The separate line for confirmed duplicates is gone, since they are should-fix.
 - `claude/.claude/skills/_shared/reviewer/packs/code.md`: must-fix and should-fix findings are never capped. The caps of 6 per angle and 10 per report are gone; the limit of two nits stays.
+- `claude/.claude/skills/_shared/closing-phases.md` and `README.md`: they point to Step 3 for what the close coder fixes. Before, they said blocking findings only.
 - Rebuilt: `claude/.claude/agents/code-reviewer.md`, `claude/.claude/agents/docs-reviewer.md`, `claude/.claude/agents/test-reviewer.md`, `claude/.claude/agents/smell-reviewer.md`, `claude/.claude/agents/domain-language-reviewer.md`.
 
 ## Evidence
@@ -43,6 +44,8 @@ Procedure run, 2026-12-23: six subagents on Sonnet 5.6, one run per case and sid
 | Two misleading names in one file with the same title | two findings | no change |
 
 In the close case the new text's run also added a should-fix of its own, a third misleading name.
+
+After the run, one sentence left the coder prompt in `review-loop.md`: that a costly fix goes in `OPEN QUESTIONS`. coder-core, which every coder loads, says the same.
 
 Limits: one run each, on small made-up repos. `/close-branch` started by hand runs Step 3 on the session's own model, often Opus; that has no run. Not measured: the catch rate of the core text and of the code, docs and test reviewers, and the time a close takes. `claude/.claude/skills/_shared/reviewer/packs/domain-language.md` and `claude/.claude/skills/peer-review/comment-bar.md` have no run: the rule-meter check passes them only because their note, on the smell findings, holds the smell-reviewer's counts. The smell-reviewer built with the new level headings was run; see that note.
 
