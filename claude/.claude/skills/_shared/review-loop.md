@@ -427,7 +427,8 @@ With a plan, also after a `pre-existing failure:` line:
    - Run every remaining local item with `--item <n>`, the flag repeated. That includes each item the group did not
      prove or could not be cited for. Judge it from its own log when you settle below.
 
-   Exit 1 only says that a command failed: its log is judged below. On exit 4 repeat the same call. After exit 3 run it
+   Exit 1 means a command failed (its log is judged below), or that the call cannot go on:
+   then its `close run: stop:` line names why and there is no log to judge; fix that and run again. On exit 4 repeat the same call. After exit 3 run it
    once more: a command ended with no record. After a timeout run that item again with `--item <n> --again --timeout
    <seconds>`.
 2. When a failure looks older than this branch, run that item with `--on-base --item <n>`. A failure is pre-existing only

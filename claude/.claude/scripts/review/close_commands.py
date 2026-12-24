@@ -119,7 +119,7 @@ class Recorder:
 
     def kept_off(self, command):
         """Whether the suites-on-GitHub setting keeps this test command off this machine."""
-        if not gate_commands.is_owed(command, self.repo):
+        if not gate_commands.is_test_command(command, self.repo):
             return False
         setting = suites_on_github.read_setting(suites_on_github.DEFAULT_SOURCE)
         workflow = self.repo / github_run.WORKFLOW_DIR / github_run.workflow_for(self.repo)

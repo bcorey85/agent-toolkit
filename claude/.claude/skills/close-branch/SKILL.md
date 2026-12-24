@@ -151,7 +151,7 @@ Write the recap below to `<run folder>/close-recap.md` with the Write tool, then
 ### Deferred findings             (deferred_findings.py's line as printed, or each row triaged fixed / stale / carried)
 ### Companion branches            (<repo>@<branch> — <PR url, or "no PR", or "not pushed">; or "none")
 ### Smoke-test checklist          (concrete verification steps from the loop's criteria checklist and every human-only item — no empty section or <model> placeholders)
-### Open items                    (asks and blockers only)
+### Open items                    (asks, blockers and waiting-for-CI lines only)
 ### Still unstaged                (from stage.mjs, blast-radius order)
 
 Next: <the local completion action from Step 7>

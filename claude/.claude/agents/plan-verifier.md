@@ -142,7 +142,7 @@ Run what the terminal can drive, including browser checks, and record the result
 
 ## Write scope — a hard fence
 
-**Your ONLY permitted file edit is a `Manual Verification` checkbox line** — no code changes, never `Success Criteria` / `acceptance-criteria.md` / `## Phase Status`, never commit/stage/stash. Do not "fix" an AC's wording.
+**Your ONLY permitted edits are item verdicts recorded with `close_commands.py verdict` and `Manual Verification` checkbox lines** — no code changes, never `Success Criteria` / `acceptance-criteria.md` / `## Phase Status`, never commit/stage/stash. Do not "fix" an AC's wording.
 
 ## Output Format
 

@@ -89,6 +89,12 @@ class CloseCommandsTest(unittest.TestCase):
         full = self.run_script(toolkit_paths.REVIEW_DIR / "full_check.py", str(self.repo), "--log", log)
         self.assert_exit(full, 0)
 
+    def change_harness_variables(self):
+        self.env.pop("CLAUDE_CONFIG_DIR", None)
+        guard = self.tmp / "home/.claude/rm-guard" / ("0" * 32)
+        guard.mkdir(parents=True)
+        self.env.update(COLUMNS="91", LINES="17", PATH=f"{guard}{os.pathsep}{self.env['PATH']}")
+
     def test_credit_and_cleanup_wait_for_every_plan_command(self):
         command = "python3 -m unittest test_app"
         self.commit(
@@ -128,7 +134,13 @@ class CloseCommandsTest(unittest.TestCase):
         (self.repo / PLAN).write_text(ticked)
         self.assert_exit(self.close("show"), 0)
 
-    def test_a_full_check_receipt_of_another_environment_is_not_taken_for_the_run(self):
+        unread = ticked.replace("- [ ] **Built**", "- [ ] **Checked**: the pages load\n- [ ] **Built**")
+        (self.repo / PLAN).write_text(unread)
+        refused = self.close("show")
+        self.assert_exit(refused, 1)
+        self.assertIn("its command cannot be read (it has no backticked command", refused.stdout)
+
+    def test_a_full_check_receipt_survives_a_terminal_size_or_rm_guard_change_but_no_other(self):
         starts = self.tmp / "starts"
         check = f"open({str(starts)!r}, 'a').write('x'); self.assertEqual(os.environ['MODE'], 'pass')\n"
         body = PASSING.replace("pass\n", check)
@@ -140,9 +152,7 @@ class CloseCommandsTest(unittest.TestCase):
         self.env.pop("CLAUDE_CONFIG_DIR", None)
         self.full_check()
 
-        guard = self.tmp / "home/.claude/rm-guard" / ("0" * 32)
-        guard.mkdir(parents=True)
-        self.env.update(COLUMNS="91", LINES="17", PATH=f"{guard}{os.pathsep}{self.env['PATH']}")
+        self.change_harness_variables()
         self.assert_exit(self.close_run(), 0)
         self.assertIn("run note: taken from the full-check receipt", self.close("show").stdout)
         self.assertEqual(starts.read_text(), "x")
@@ -204,6 +214,8 @@ class CloseCommandsTest(unittest.TestCase):
         self.assert_exit(self.close_run(), 1)
         self.assert_exit(self.close("run", "--base", passing_base, "--on-base"), 0)
         self.assert_exit(self.close_run("--on-base"), 1)
+        # The branch and base records below are read with another terminal size and the rm guard on PATH.
+        self.change_harness_variables()
 
         cited = ("--fail", "--reason", "broken before", "--base-line", "FAILED (failures=1)", "--base")
         unmatched = self.verdict(1, "FAILED (failures=1)", *cited, passing_base)
@@ -326,6 +338,14 @@ class CloseCommandsTest(unittest.TestCase):
         repeated = self.close_run("--command", command)
         self.assert_exit(repeated, 0)
         self.assertNotIn(f"running `{command}`", repeated.stdout)
+
+        named = f"{command} -k test_ok -k COLUMNS"
+        self.env["COLUMNS"] = "80"
+        self.assert_exit(self.close_run("--command", named), 0)
+        self.env["COLUMNS"] = "91"
+        resized = self.close_run("--command", named)
+        self.assert_exit(resized, 0)
+        self.assertIn(f"running `{named}`", resized.stdout)
 
     def test_files_the_command_deletes_or_rewrites_come_back(self):
         body = (

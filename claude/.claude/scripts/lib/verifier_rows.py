@@ -111,6 +111,10 @@ class CriteriaInputs(typing.NamedTuple):
     ids: list
     ac_texts: dict[str, list[str]]
 
+    @property
+    def known_labels(self):
+        return dict.fromkeys([*self.ids, *self.labels])
+
 
 run = functools.partial(script_utils.run_or_raise, error_type=CriteriaError)
 
@@ -443,8 +447,7 @@ def checked_rows(reply, inputs, plan_lines):
         for row in rows:
             row["item"] = canonical_fallback_item(row["item"], fallback_ids)
     deferred = open_close_pass_rows(rows, plan_lines, inputs.plan_rel)
-    labels = dict.fromkeys([*inputs.ids, *inputs.labels])
-    for absent in labels_without_verdict_row(rows, labels):
+    for absent in labels_without_verdict_row(rows, inputs.known_labels):
         rows.append(
             {"item": absent, "verdict": "missing", "file": inputs.plan_rel, "line": 0, "evidence": NOT_VERDICTED}
         )
@@ -472,7 +475,7 @@ def read_source(path, what):
 def keep_waiting(rows, deferred, owed, inputs):
     """(rows, items still owed). An item once `waiting` is owed until a row gives it `done` or a signed `overridden`;
     a report that leaves it out or says `needs-manual` leaves it `waiting`."""
-    labels = dict.fromkeys([*inputs.ids, *inputs.labels])
+    labels = inputs.known_labels
 
     def name_of(item):
         matched = row_labels(item, labels)
