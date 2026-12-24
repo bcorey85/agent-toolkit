@@ -14,7 +14,6 @@ class CodeSkillTextTest(unittest.TestCase):
         text_files = (
             toolkit_paths.CODE_SKILL_FILE,
             toolkit_paths.CODE_FORK_AGENT_FILE,
-            toolkit_paths.CODE_PHASE_END_FILE,
         )
         for text_file in text_files:
             for number, line in enumerate(text_file.read_text().splitlines(), start=1):

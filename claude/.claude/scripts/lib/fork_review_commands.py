@@ -39,7 +39,7 @@ from transcript_time import epoch_of_timestamp, is_within_call
 RUNTIME_VALUE = "\0"
 TARGETED_VALUE_OPTIONS = frozenset({"--base", "--log", "--plan", "--phase", "--timeout", "--ci-gate"})
 
-# The opening line of the /code phase-complete block (skills/code/phase-end-block.md).
+# The opening line of the /code phase-complete block (skills/code/SKILL.md § Phase end).
 PHASE_COMPLETE = re.compile(r"\A\s*(Phase \S+ complete\b|All phases complete\b)")
 RESUME_LINE = re.compile(r"^To go on:\s*\S", re.M)
 

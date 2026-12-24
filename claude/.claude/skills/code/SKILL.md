@@ -36,7 +36,19 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md`,
 1. **Change file.** Run `python3 ~/.claude/scripts/code/phase_change_file.py`. On exit 1 write the change file it asks for and run it again. On exit 2 stop.
 2. **Lint and types**, on the finished tree: run the repo's own checks for what you changed, with the commands the repo documents, and any ban the phase sets, such as a search that must find nothing. Fix a real failure.
 3. **Tick**, after everything else: you hold the result of every test you started and of each manual item tagged `agent-verified`. One that has not ended is not a pass. An edit after the tick opens the phase again: first set its Phase Status line back to `- [ ]`, then make this whole phase end again. With no held work, open failure or unanswered ask, change its `- [ ]` line under `## Phase Status` to `- [x]`. Otherwise the phase stays open, and the stop says why.
-4. **Stop.** Read `~/.claude/skills/code/phase-end-block.md`, write its block to `<run folder>/stop.md`, and give it to the user as your reply. Then end your turn. This stop is never skipped, joined with the next phase, or answered by you or another agent. The one exception is a lane whose brief says to run every phase through: it writes the same block, commits and goes on.
+4. **Stop.** Write the block below to `<run folder>/stop.md`, give it to the user as your reply, and end your turn. This stop is never skipped, joined with the next phase, or answered by you or another agent. The one exception is a lane whose brief says to run every phase through: it writes the same block, commits and goes on.
+
+```
+Phase <N> complete. Risk: <the phase's tag; high when untagged>. Stopped for your review.
+
+What changed: <before → after for the user, and the test or command that shows it>
+Read first: <the `/stage` queue, riskiest first>
+Still uncertain: <what you could not settle or no test covers, and what would settle it; or "nothing">
+<only those that exist: plan impacts adopted; AC changes ruled, or awaiting sign-off (assumed → found → what changes); asks, with your recommendation; checks only a person can do; what is left for the close>
+Next: read, stage and commit. `Commit subject: <the phase's `Commit` line, else <ticket id>: Phase <N>: <title>>`. Then say go for Phase <N+1> <its `— gate:`, if any>; after the last phase, go for the close (/close-branch). Changes: say them here.
+```
+
+Skill-invoke `/stage` for the queue.
 
 An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too. It says what is done, what is left, what failed, and each ask with its context: what the code does now, what would change and why, the effect on behavior or the plan, and your recommendation with its reason. End it with `To go on: /code resume <absolute plan path> <your feedback>`. If a write to the run folder is refused in a bare-layout worktree, pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
 
