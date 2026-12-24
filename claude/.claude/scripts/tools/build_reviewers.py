@@ -26,7 +26,9 @@ FRONTMATTER_FENCE = "---"
 PACK_HEADING = "## Duty pack"
 SMELL_PACK_PATH = PACKS_DIR / "smell.md"
 CODER_PATH = AGENTS_DIR / "coder.md"
-COPIES_PASSAGE = re.compile(r"<!-- copies -->.*?<!-- /copies -->", re.DOTALL)
+COPIES_OPEN = "<!-- copies -->"
+COPIES_CLOSE = "<!-- /copies -->"
+COPIES_PASSAGE = re.compile(re.escape(COPIES_OPEN) + ".*?" + re.escape(COPIES_CLOSE), re.DOTALL)
 
 
 def split_pack(pack_path):
@@ -48,7 +50,7 @@ def copies_passage(path, text):
     """The match of the one marked passage that defines a copy. Stops on a file without exactly one."""
     matches = list(COPIES_PASSAGE.finditer(text))
     if len(matches) != 1:
-        sys.exit(f"build_reviewers: {path}: {len(matches)} '<!-- copies -->...<!-- /copies -->' passages, not 1")
+        sys.exit(f"build_reviewers: {path}: {len(matches)} '{COPIES_OPEN}...{COPIES_CLOSE}' passages, not 1")
     return matches[0]
 
 
