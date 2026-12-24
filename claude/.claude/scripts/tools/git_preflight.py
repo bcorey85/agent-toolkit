@@ -187,6 +187,23 @@ def _merge_conflicts(repo, upstream):
     return [_git_failure("push", "merge-tree", merged.stderr)]
 
 
+def _requested_problems(repo, args):
+    # Every check starts git inside the repo folder, which raises when there is none.
+    if not repo.is_dir():
+        return [f"repo: not a directory: {repo}"]
+
+    problems = []
+    if args.patch is not None:
+        problems += check_patch(repo, args.patch)
+    if args.no_direct_trunk:
+        problems += check_no_direct_trunk(repo)
+    if args.commit:
+        problems += check_commit_hooks(repo)
+    if args.push:
+        problems += check_push_conflicts(repo, remote_branch=args.branch, no_fetch=args.no_fetch)
+    return problems
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Read-only pre-flight checks before user-facing git commands.")
     parser.add_argument("--repo", default=".", help="Repository path (default: cwd)")
@@ -199,16 +216,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     repo = pathlib.Path(args.repo).resolve()
-    problems = []
-    if args.patch is not None:
-        problems += check_patch(repo, args.patch)
-    if args.no_direct_trunk:
-        problems += check_no_direct_trunk(repo)
-    if args.commit:
-        problems += check_commit_hooks(repo)
-    if args.push:
-        problems += check_push_conflicts(repo, remote_branch=args.branch, no_fetch=args.no_fetch)
-
+    problems = _requested_problems(repo, args)
     if problems:
         for problem in problems:
             print(f"PREFLIGHT FAIL: {problem}", file=sys.stderr)

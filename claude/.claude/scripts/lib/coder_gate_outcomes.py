@@ -163,8 +163,13 @@ def classify_failures(failures, repo_root):
     try:
         changed_file_list = changed_files(repo_root) if failures else []
     except script_utils.GitCallError as error:
-        # Every failure is kept as a failure on purpose when git cannot list the changed files.
-        print(f"coder-gate: {error}; every failed check stays a failure", file=sys.stderr)
+        # On purpose, nothing is sorted out of the failures here without git's changed-file list. A derived gate's
+        # broken pre-commit rule still applies afterwards.
+        print(
+            f"coder-gate: {error}; no failed check is sorted here as a command error or setup fault "
+            "(a broken pre-commit format step can still count as a setup fault)",
+            file=sys.stderr,
+        )
         return SortedFailures(list(failures), [], [])
     for command, outcome, output in failures:
         code = int(outcome.removeprefix("exit "))

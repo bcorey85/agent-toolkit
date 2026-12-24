@@ -61,7 +61,7 @@ Before you add a parser, rule, status, store or classifier, run `rg` for the fac
 - Push refspec-expansion check for `gates/git_discipline_gate.py`: `lib/git_push_checks.py`.
 - Whether a git call makes a commit, and which folder it lands in: `lib/git_commit_calls.py` (`git_call_commits`, `git_commit_dirs`), with `lib/git_subcommand_options.py` `git_c_directory`; through an alias: `lib/git_alias_commits.py`. Never read the hook's cwd alone. Which git calls destroy work or skip a check: `lib/git_destructive_calls.py`, with the subcommand option facts (false config values, protected branch names, `checkout`, `switch` and `restore` option values, `commit --pathspec-from-file` with `is_pathspec_from_file`) in `lib/git_subcommand_options.py`.
 - Whether the uncommitted change is one toolkit script plus its test, and the scoped-run block text: `lib/one_script_change.py` (`script_and_test`, `one_script_block_text`); a command's full-suite steps with the place of each: `lib/memory_cap_scope.py` (`full_suite_places`).
-- The memory cap of an agent's Bash call: `scripts/.local/lib/agent-script-cap.zsh`, sourced by `zsh/.zshenv`. A test run's cap: `lib/memory_cap_scope.py`.
+- The memory cap of an agent's Bash call: `scripts/.local/lib/agent-script-cap.zsh`, sourced by `~/.zshenv`, which dotfiles owns. A test run's cap: `lib/memory_cap_scope.py`.
 - Whether a git commit runs only after the success of a pipeline into tail or head, with pipefail off: `lib/masked_commit_pipelines.py` (`masked_commit_answer`).
 - The `rejected` ask outcome word: `lib/ask_outcome_words.py`, standard library only.
 - A lock held across processes: `lib/file_lock.py`. Never write a second flock helper.
