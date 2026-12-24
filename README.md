@@ -72,7 +72,7 @@ To opt in on your own machine: add `export CLAUDE_TOOLKIT_TELEMETRY=1` to `~/.zs
 ## Ticket lifecycle, end to end
 
 ```
-/triage → /eng-spec → /clear → /code (per phase: read queue → stage → /commit)
+/triage → /eng-spec → /clear → /code (per phase: walk the change → /commit)
         → /close-branch → read diff → commit & PR → /adr <plan folder>
 ```
 
@@ -117,11 +117,11 @@ Each phase runs this sequence:
    `scripts/tools/build_prompts.py`. The script first fills each shared rule, `skills/_shared/rules/<name>.md`, into
    every prompt that marks it with `<!-- name -->...<!-- /name -->`. Edit the core, the pack or the shared rule and run
    the script, never a reviewer agent or a filled passage. The rest of `agents/coder.md` is edited by hand.
-3. Phase gates: the scope and change-file checks.
+3. The repo's change-file check, when it has one.
 4. The phase line in `## Phase Status` is checked off.
-5. `/stage` stages the mechanical SAFE tier and orders the rest as a read queue.
+5. It walks the change in 3 to 6 stops, each with what, why and what to question.
 
-Then the run stops after every phase, whatever its risk: read the queue, run the
+Then the run stops after every phase, whatever its risk: read the stops, run the
 human-only checks, `git add` what you read, then `/commit`. Say go in the same session to start the next phase, or
 `/clear` and run `/code resume <plan>` when the context is heavy.
 
