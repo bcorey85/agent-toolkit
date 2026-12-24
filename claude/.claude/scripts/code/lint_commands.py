@@ -162,7 +162,8 @@ def ruff_check_command(repo_dir, runner):
     if not has_ruff_toml and not (pyproject.is_file() and "ruff" in pyproject.read_text()):
         return None
 
-    program_words = [word for word in runner if not script_utils.ENV_ASSIGNMENT_NAME.match(word)]
+    named_words = runner[1:] if runner[:1] == ["env"] else runner
+    program_words = [word for word in named_words if not script_utils.ENV_ASSIGNMENT_NAME.match(word)]
     runs_system_python = program_words[:1] in (["python"], ["python3"])
     ruff_runner = [] if runs_system_python else runner
     return shlex.join([*ruff_runner, "ruff", "check"])

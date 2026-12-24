@@ -18,6 +18,7 @@ queue: "1071"
 - `lib/check_output.py` names one fault, `ALL_TESTS_DESELECTED_FAULT`, for a pytest run that exits 5 and prints a `N deselected` count and no other summary.
 - `review/full_check_targeted.py` prints it under the setup-fault result and its command. `lib/coder_gate_outcomes.py` adds it to the hand-back stamp.
 - The way on it gives already worked: a phase command with `env PYTEST_ADDOPTS="-m ''"` in front, which clears a `-m` filter, reaches both checks and runs the tests. A `-m` option after `pytest` does not, because the checks build their own command.
+- `code/lint_commands.py` reads the program behind an `env` front, so that line does not turn a derived `ruff check` into `python3 -m ruff check` on a bare system Python.
 - No exit code or outcome changes: the targeted check still exits 2 and the gate still records a setup fault.
 
 ## Evidence

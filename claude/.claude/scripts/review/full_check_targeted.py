@@ -367,8 +367,8 @@ def _judge_step(context, step, result, tail, details, changes, dirty_files):
     repo, command, left_out = context.repo, step.command, context.left_out
     status = targeted_exit(result)
     judgment = None
-    step_output = pathlib.Path(context.scratch_path).read_text(errors="replace")
     if status == 1 and not step.check_only:
+        step_output = pathlib.Path(context.scratch_path).read_text(errors="replace")
         try:
             judgment = base_failure_run.judge_against_base(
                 repo,
@@ -389,11 +389,17 @@ def _judge_step(context, step, result, tail, details, changes, dirty_files):
         _keep_excused(context, details, judgment)
     _report_step(repo, result, details, left_out, command, judgment)
     if status and not excused:
-        if check_output.deselected_every_test(details.get("exit_code"), step_output):
-            print(f"targeted check: {check_output.ALL_TESTS_DESELECTED_FAULT}")
+        if is_setup_fault_result(result):
+            _report_deselected_tests(context, details["exit_code"])
         print(tail)
         return status
     return _tree_change_status(context, step, changes, dirty_files)
+
+
+def _report_deselected_tests(context, exit_code):
+    step_output = pathlib.Path(context.scratch_path).read_text(errors="replace")
+    if check_output.deselected_every_test(exit_code, step_output):
+        print(f"targeted check: {check_output.ALL_TESTS_DESELECTED_FAULT}")
 
 
 def _run_fresh_step(context, step, state, backup_dir, remaining):
