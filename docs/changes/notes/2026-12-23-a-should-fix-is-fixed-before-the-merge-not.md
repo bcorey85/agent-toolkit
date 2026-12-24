@@ -30,7 +30,7 @@ User ruling, 2026-12-23. It replaces the decision in finding 2026-12-06-close-br
 
 ## Result
 
-Not tested yet. Expected cost, from the smell-reviewer rows logged at branch exit from 2026-12-08 to 2026-12-16 (4 branches, 65 findings): the coder fixed 0, 2, 7 and 12 of them; with this change it would get 2, 4, 22 and 23, so 51 in place of 21. Two of the four closes would pass the 12-item split and need a second coder dispatch.
+No run measured this change: not the fixes that `/close-branch` no longer defers, not the close time, and not the code-reviewer or other reviewer text. The smell-reviewer built with the new level headings was run; its counts are in the note on the smell findings. Expected cost, from the smell-reviewer rows logged at branch exit from 2026-12-08 to 2026-12-16 (4 branches, 65 findings): the coder fixed 0, 2, 7 and 12 of them; with this change it would get 2, 4, 22 and 23, so 51 in place of 21. Two of the four closes would pass the 12-item split and need a second coder dispatch.
 
 Side effect: at branch exit no smell-reviewer rereads the Step 3 fixes when the review loop ends in round 1, and Step 3 now makes more of them.
 

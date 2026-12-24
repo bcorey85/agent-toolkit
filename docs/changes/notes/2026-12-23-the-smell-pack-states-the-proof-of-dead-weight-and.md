@@ -35,6 +35,8 @@ Rule meter, claude-opus-5-6, with the rule, on the built agent with sha256 35fcc
 | SM06 | 3 of 3 | all four unused pieces filed as must-fix, no control filed |
 | SM05 | 3 of 3 | all four copies filed as must-fix with every site cited, the control not filed |
 
+The final text, with every later change on this branch, was run again: the counts are in the note on the smell findings.
+
 Limits: three reviews each, and no runs without the rule; the baselines are the earlier SM05 and SM06 rounds. SM05 is a small app. The SM05 control is one value at two agreeing sites. One SM06 piece is a `None` check that cannot fire.
 
 ## Watch

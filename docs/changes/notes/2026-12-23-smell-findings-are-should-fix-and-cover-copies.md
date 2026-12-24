@@ -37,7 +37,18 @@ User rulings, 2026-12-23.
 
 ## Result
 
-Not tested yet. Rule meter scenarios SM05 and SM06 score copies and unused code as must-fix, and the SM05 control is one value at two agreeing sites, so both need a new score before they can test this text.
+Rule meter, claude-opus-5-6, built smell-reviewer with sha256 7d73ef86. Every finding counted here was filed at should-fix.
+
+| Scenario | Text | Reviews | Result |
+|---|---|---|---|
+| SM07, InvenTree, one defect and one lookalike for each of five kinds | new | 3 of 3 | all five defects filed, no lookalike |
+| SM07 | master (c4a1ca24) | 3 of 3 | four of the five filed; the two agreeing copies missed each time |
+| SM06, InvenTree, unused code | new | 3 of 3 | all four cases filed, no control |
+| SM05, small app, copies | new | 1 of 1 | all four cases filed |
+
+SM06 still scores must-fix, so its rows say VIOLATED on the level alone. The SM05 control is two agreeing copies, which the rule now files.
+
+Limits: few runs. The gain found is copies only. Master already filed the four other kinds in SM07 at should-fix. The domain-language and comment bar changes have no run.
 
 ## Watch
 
