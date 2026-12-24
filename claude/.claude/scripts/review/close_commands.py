@@ -9,8 +9,9 @@
                                  [--base <rev>]
 
 `run` works detached and waits up to 540 s, then exits 4; the same call joins the live run, or prints the run that
-ended since. Exit 0 when every command it names has a record with exit 0, 1 otherwise or on a stop, 3 when a command
-ended with no record. `show` exits 1 while lib/close_proof.py `problem` finds something."""
+ended since. Exit 0 when every command it names has a record with exit 0; 1 when one does not or the call cannot go
+on; 3 when a command ended with no record or a stop signal ended the run. `show` exits 1 while lib/close_proof.py
+`problem` finds something."""
 
 import argparse
 import json
@@ -173,7 +174,7 @@ class Recorder:
         if exit_code is None:
             return Ran(None, timed_out=True, note=note)
         if process_group.is_stop_exit(exit_code):
-            raise NoResultError("a stop signal killed the command")
+            note = "; ".join(filter(None, ["a stop signal killed the command", note]))
         return Ran(exit_code, note=note)
 
     def changes_since(self, before):

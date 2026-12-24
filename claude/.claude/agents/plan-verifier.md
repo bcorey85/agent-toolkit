@@ -105,7 +105,7 @@ python3 ~/.claude/scripts/review/close_commands.py verdict <repo> --plan <plan> 
 - `--line` is the whole log line that shows it, such as the line that counts the passed tests.
 - Two items can share one command. Give each its own verdict.
 - `--pass` on a nonzero exit needs `--reason` too, only when the item still holds, such as a search that must find
-  nothing and exits 1. A run that timed out or never ran cannot pass.
+  nothing and exits 1. A run that timed out, was killed or never ran cannot pass.
 - `--fail` blocks the close. When the item's base log shows the same failure, add `--reason`, `--base <base>` and
   `--base-line '<line>'` from that log. Use `--accepted-by '<who, when>'` only when the dispatch quotes the user's ruling
   on that failure.

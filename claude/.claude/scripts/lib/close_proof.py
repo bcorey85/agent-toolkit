@@ -13,6 +13,7 @@ import full_check_receipt
 import gate_env
 import notes_paths
 import plan_format
+import process_group
 import review_credit
 import script_utils
 import worktree_snapshot
@@ -70,6 +71,11 @@ class Record(NamedTuple):
         if self.ended["exit"] is None:
             return "not run"
         return f"exit {self.ended['exit']}"
+
+    @property
+    def killed(self):
+        exit_code = self.ended["exit"]
+        return exit_code is not None and process_group.is_stop_exit(exit_code)
 
     @property
     def kept_off(self):
@@ -246,6 +252,8 @@ def _missing_record(records, command):
 def _pass_problem(record, verdict):
     if record.ended["exit"] is None:
         return f"{record.outcome}: a `pass` verdict needs a run that ended with an exit code"
+    if record.killed:
+        return f"{record.outcome}: a stop signal killed the command, so a `pass` verdict does not count"
     if record.ended["exit"] != 0 and not verdict["reason"]:
         return f"{record.outcome} with a `pass` verdict and no reason"
     return ""
@@ -257,6 +265,8 @@ def _fail_problem(records, item, record, verdict):
         return "a `fail` verdict needs --reason, with --base-line or --accepted-by"
     if verdict["accepted_by"]:
         return ""
+    if record.killed:
+        return f"{record.outcome}: a stop signal killed the command, so it needs --accepted-by"
 
     if not records.base:
         return "a verdict that cites a base line counts only for a named base commit; pass --base <the close's base>"

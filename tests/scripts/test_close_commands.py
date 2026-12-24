@@ -207,7 +207,10 @@ class CloseCommandsTest(unittest.TestCase):
         self.assert_exit(self.close("run", "--base", passing_base, "--on-base"), 0)
         self.assert_exit(self.close_run("--on-base"), 1)
 
-        failure = ("--fail", "--reason", "broken before", "--base-line", "FAILED (failures=1)", "--base", "main")
+        cited = ("--fail", "--reason", "broken before", "--base-line", "FAILED (failures=1)", "--base")
+        unmatched = self.verdict(1, "FAILED (failures=1)", *cited, passing_base)
+        self.assertIn("not a whole line of the base log", unmatched.stdout)
+        failure = (*cited, "main")
         self.assert_exit(self.verdict(1, "FAILED (failures=1)", *failure), 0)
         shown = self.close("show", "--base", "main")
         self.assert_exit(shown, 0)
@@ -289,6 +292,21 @@ class CloseCommandsTest(unittest.TestCase):
         self.assert_exit(self.close_run("--timeout", "3", "--on-base"), 1)
 
         failure = ("--fail", "--reason", "hangs", "--base", "main")
+        self.assert_exit(self.verdict(1, "started", *failure, "--base-line", "started"), 1)
+        self.assert_exit(self.verdict(1, "started", *failure, "--accepted-by", "the user"), 0)
+
+    def test_a_killed_command_is_recorded_and_needs_a_person(self):
+        body = "print('started', flush=True)\n"
+        self.commit({"killed.py": body})
+        self.start_branch()
+        self.commit({"killed.py": f"{body}import os\nos.kill(os.getpid(), 9)\n", PLAN: self.plan("python3 killed.py")})
+        self.assert_exit(self.close_run(), 1)
+        self.assert_exit(self.close_run("--on-base"), 0)
+        self.assertNotIn("running", self.close_run().stdout)
+        self.assertIn("run note: a stop signal killed the command", self.close("show").stdout)
+
+        self.assert_exit(self.verdict(1, "started", "--pass", "--reason", "expected"), 1)
+        failure = ("--fail", "--reason", "killed", "--base", "main")
         self.assert_exit(self.verdict(1, "started", *failure, "--base-line", "started"), 1)
         self.assert_exit(self.verdict(1, "started", *failure, "--accepted-by", "the user"), 0)
 

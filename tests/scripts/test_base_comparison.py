@@ -451,7 +451,7 @@ class PytestReportWholeCheckTest(BaseComparisonCase):
         (self.repo / "test_app.py").write_text("# added on the branch\n" + SUM_TEST)
         (self.repo / "report.xml").write_text(SUM_REPORT.format(line=7, received=received))
 
-    def test_the_same_failure_on_a_moved_line_passes_and_is_named(self):
+    def test_the_same_failure_on_a_moved_line_is_excused_and_named(self):
         self.move_the_test_down(received=3)
 
         completed = self.whole_check()
@@ -515,7 +515,7 @@ class PytestReportWholeCheckTest(BaseComparisonCase):
 
         self.assert_refused_on_base(completed, "pytest stopped before running every test")
 
-    def test_an_old_failure_passes_when_the_command_also_names_a_new_test_file(self):
+    def test_an_old_failure_is_excused_when_the_command_also_names_a_new_test_file(self):
         command = "pytest test_app.py test_added.py"
         self.commit_check(command)
         (self.repo / "test_added.py").write_text("def test_added():\n    pass\n")
@@ -543,7 +543,7 @@ class JsReportWholeCheckTest(BaseComparisonCase):
             ignore.write("node_modules/\n")
         self.commit_check("npm test")
 
-    def assert_passes_and_names_the_test(self):
+    def assert_is_excused_and_names_the_test(self):
         completed = self.whole_check()
 
         self.assert_excused_on_base(completed, "sums the items")
@@ -553,10 +553,10 @@ class JsReportWholeCheckTest(BaseComparisonCase):
 
         self.assert_refused_on_base(completed, "fails differently on the base: src/cart.test.js::cart")
 
-    def test_the_same_vitest_failure_passes_and_is_named(self):
+    def test_the_same_vitest_failure_is_excused_and_named(self):
         self.commit_js_repo("vitest run", VITEST_REPORT.format(received=2), VITEST_SUMMARY)
 
-        self.assert_passes_and_names_the_test()
+        self.assert_is_excused_and_names_the_test()
 
     def test_another_vitest_received_value_in_the_diff_stays_red(self):
         self.commit_js_repo("vitest run", VITEST_REPORT.format(received=2), VITEST_SUMMARY)
@@ -564,10 +564,10 @@ class JsReportWholeCheckTest(BaseComparisonCase):
 
         self.assert_stays_red_as_different()
 
-    def test_the_same_jest_failure_passes_and_is_named(self):
+    def test_the_same_jest_failure_is_excused_and_named(self):
         self.commit_js_repo("jest", jest_report(2), JEST_SUMMARY)
 
-        self.assert_passes_and_names_the_test()
+        self.assert_is_excused_and_names_the_test()
 
     def test_another_jest_received_value_stays_red(self):
         self.commit_js_repo("jest", jest_report(2), JEST_SUMMARY)

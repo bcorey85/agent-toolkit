@@ -431,7 +431,7 @@ With a plan, also after a `pre-existing failure:` line:
    once more: a command ended with no record. After a timeout run that item again with `--item <n> --again --timeout
    <seconds>`.
 2. When a failure looks older than this branch, run that item with `--on-base --item <n>`. A failure is pre-existing only
-   when the base log shows the same one. A timeout, or a command that cannot run here, stops
+   when the base log shows the same one. A timeout, a killed command, or a command that cannot run here, stops
    blocking only when the user accepts it: put that ask to the user, and quote the ruling to the verifier.
 
 Then settle what waited:
