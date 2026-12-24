@@ -8,8 +8,9 @@ seq: 15
 origin: "user"
 kind: "user-rule"
 components: ["agent/review-loop", "skill/close-branch", "skill/code", "agent/coder", "agent/code-reviewer", "agent/docs-reviewer", "agent/test-reviewer", "agent/smell-reviewer", "agent/domain-language-reviewer"]
-evidence: ["user rule"]
-unmeasured: "No run shows a session or a coder following the reworded review loop, close-branch, code and coder steps, and no run covers the code, docs, test and domain-language reviewers."
+evidence: ["user rule", "procedure run"]
+proof: ["2026-12-23: six Sonnet 5.6 subagents followed master's text (15f29fef) and the new text (f308c28e) in throwaway repos, one run per case and side. New text: the close sent the must-fix and both should-fix findings to the coder and deferred the nit and the private-helper test, and the review loop sent a should-fix skipped as small and old back to a fresh coder. Master's text deferred both should-fix findings and accepted the skip. Three more cases came out the same on both sides."]
+unmeasured: "The catch rate of the core text and of the code, docs and test reviewers, the time a close takes, and the close step on Opus. The domain-language pack and the peer-review comment bar have no run either."
 watches: []
 asked: "2026-12-23: the user ruled that should-fix stays and means fixed before the merge in nearly every case, that a fix with a wide reach becomes a question with both fixes and a recommendation, and that must-fix is for critical defects fixed at any cost (relayed by the orchestrating session)"
 queue: "1036"
@@ -31,7 +32,21 @@ User ruling, 2026-12-23. It replaces the decision in finding 2026-12-06-close-br
 
 ## Result
 
-No run measured this change: not the fixes that `/close-branch` no longer defers, not the close time, and not the code-reviewer or other reviewer text. The smell-reviewer built with the new level headings was run; its counts are in the note on the smell findings. Expected cost, from the smell-reviewer rows logged at branch exit from 2026-12-08 to 2026-12-16 (4 branches, 65 findings): the coder fixed 0, 2, 7 and 12 of them; with this change it would get 2, 4, 22 and 23, so 51 in place of 21. Two of the four closes would pass the 12-item split and need a second coder dispatch.
+Procedure run, 2026-12-23: six subagents on Sonnet 5.6, one run per case and side, in throwaway repos that differ only in the skill text. Each got the task and the text, not the expected result. List-price cost: $1.09.
+
+| Case | Master's text | New text |
+|---|---|---|
+| Close with one must-fix, two should-fix, one nit and a test of a private helper | the coder gets the must-fix; both should-fix findings are deferred | the coder gets all three; the nit and the test are deferred |
+| Coder skips a should-fix because it is small and older code does it too | skip recorded, no dispatch; the run notes that the text has no step to refuse it | the finding goes to a fresh coder |
+| Coder gets a fix that changes a saved file format | held in `OPEN QUESTIONS` | no change |
+| Review loop has an open ask with that fix | held for the user | no change in the ruling; the ask now gives a wider fix, a smaller fix and what stays behind |
+| Two misleading names in one file with the same title | two findings | no change |
+
+In the close case the new text's run also added a should-fix of its own, a third misleading name.
+
+Limits: one run each, on small made-up repos. `/close-branch` started by hand runs Step 3 on the session's own model, often Opus; that has no run. Not measured: the catch rate of the core text and of the code, docs and test reviewers, and the time a close takes. `claude/.claude/skills/_shared/reviewer/packs/domain-language.md` and `claude/.claude/skills/peer-review/comment-bar.md` have no run: the rule-meter check passes them only because their note, on the smell findings, holds the smell-reviewer's counts. The smell-reviewer built with the new level headings was run; see that note.
+
+Expected cost, from the smell-reviewer rows logged at branch exit from 2026-12-08 to 2026-12-16 (4 branches, 65 findings): the coder fixed 0, 2, 7 and 12 of them; with this change it would get 2, 4, 22 and 23, so 51 in place of 21. Two of the four closes would pass the 12-item split and need a second coder dispatch.
 
 Side effect: at branch exit no smell-reviewer rereads the Step 3 fixes when the review loop ends in round 1, and Step 3 now makes more of them.
 
