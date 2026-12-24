@@ -141,6 +141,27 @@ class CloseCommandsTest(unittest.TestCase):
         self.assert_exit(refused, 1)
         self.assertIn("its command cannot be read (it has no backticked command", refused.stdout)
 
+    def test_the_close_asks_for_a_regression_command_of_the_close_pass_section(self):
+        regression = "python3 -m unittest test_regression"
+        plan = (
+            "# Task\n\nADR: no\n\n## Phase Status\n\n- [x] Phase 1: Work\n- [ ] Phase 2: Close pass\n\n"
+            "## Phase 1: Work\n\n#### Automated Verification:\n\n- [x] N/A - no own test\n\n"
+            "## Phase 2: Close pass\n\n#### Automated Verification:\n\n"
+            f"- **Test-verified**: regressions pass — `{regression}`\n- [ ] every finding is fixed\n\n"
+            "#### Manual Verification:\n\n- [ ] run `python3 -m http.server` and look at the page\n"
+        )
+        self.commit({"test_regression.py": PASSING})
+        self.start_branch()
+        self.commit({PLAN: plan})
+
+        shown = self.close("show")
+
+        self.assert_exit(shown, 1)
+        self.assertIn(regression, shown.stdout)
+        self.assert_exit(self.close_run(), 0)
+        self.assert_exit(self.verdict(2, "OK"), 0)
+        self.assert_exit(self.close("show"), 0)
+
     def test_cleanup_waits_for_a_passing_criteria_report_on_the_code(self):
         self.commit({"app.py": "x = 1\n"})
         self.start_branch()

@@ -88,30 +88,50 @@ class Record(NamedTuple):
         return bool(wanted) and any(wanted == logged.strip() for logged in output.splitlines())
 
 
+class ItemRow(NamedTuple):
+    """An item as the plan holds it. In a closing phase, `automated` is False outside an Automated Verification
+    heading."""
+
+    phase_id: str | None
+    line: str
+    closing: bool = False
+    automated: bool = True
+
+
+def _closing_rows(lines, phase_id, section):
+    section_lines = lines[section["start"] : section["end"]]
+    automated = dict(plan_format.automated_verification_rows(section_lines))
+    boxes = {index: line for index, line in enumerate(section_lines) if plan_format.AUTOMATED_ITEM_BOX.match(line)}
+    found = sorted({**boxes, **automated}.items())
+    return [ItemRow(phase_id, line, closing=True, automated=index in automated) for index, line in found]
+
+
 def _item_rows(lines, plan_name):
-    """(phase id or None, is a closing phase, item line) of every item of the plan."""
+    """The ItemRow of every item of the plan, in file order."""
     spans, _ = plan_format.phase_spans(lines)
     if not spans:
-        return [(None, False, line) for _, line in plan_format.automated_verification_rows(lines, plan_name)]
+        return [ItemRow(None, line) for _, line in plan_format.automated_verification_rows(lines, plan_name)]
 
     rows = []
     for phase_id, section in spans:
-        closing = bool(plan_format.closing_skill(section["title"]))
-        found = plan_format.phase_verification_rows(lines, section, closing, plan_name, phase_id)
-        rows.extend((phase_id, closing, line) for _, line in found)
+        if plan_format.closing_skill(section["title"]):
+            rows += _closing_rows(lines, phase_id, section)
+            continue
+        found = plan_format.phase_verification_rows(lines, section, False, plan_name, phase_id)
+        rows += [ItemRow(phase_id, line) for _, line in found]
     return rows
 
 
-def _left_out(line, moved, closing):
-    tag = plan_format.deferred_verification_tag(line)
+def _left_out(row, moved, command):
+    tag = plan_format.deferred_verification_tag(row.line)
     if tag:
         return tag
-    if plan_format.runs_no_command(line):
+    if plan_format.runs_no_command(row.line):
         return "N/A"
     if moved:
         return "its phase moved"
-    if closing:
-        return "its closing skill runs it"
+    if row.closing and not (row.automated and command):
+        return "its closing skill checks it"
     return ""
 
 
@@ -119,12 +139,11 @@ def plan_items(repo, plan):
     """Every Item of the plan, numbered in file order, the ones not asked for included."""
     text = pathlib.Path(plan).read_text()
     moved_ids = {entry["number"] for entry in plan_format.moved_phases(text, str(plan))}
-    rows = _item_rows(text.splitlines(), str(plan))
     items = []
-    for number, (phase_id, closing, line) in enumerate(rows, 1):
-        command, problem = plan_format.verification_item(line, repo)
-        words = plan_format.automated_item_text(line)
-        left_out = _left_out(line, phase_id in moved_ids, closing)
+    for number, row in enumerate(_item_rows(text.splitlines(), str(plan)), 1):
+        command, problem = plan_format.verification_item(row.line, repo)
+        words = plan_format.automated_item_text(row.line)
+        left_out = _left_out(row, row.phase_id in moved_ids, command)
         items.append(Item(number, words, command, problem or "", left_out))
     return items
 

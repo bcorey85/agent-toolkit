@@ -20,10 +20,15 @@ queue: "6"
 - `skills/coder-core/quality-read.md`: new. Eleven checks the builder makes, three before the edits and eight over the diff, with a short record per phase in the run folder. The builder reads the printed diff in full, and again after a later edit; the record names what the read found, and each open risk goes into the stop. The close's structure review uses the same list.
 - `skills/code/phase-end-block.md`: adds what is still uncertain and the files no phase names. The next phase goes on in the same session, or after a /clear.
 - `orchestration.md`, `skills/_shared/lane-brief.md`: "never code directly" becomes "build through `/code`".
+- A phase runs only the tests of what it changes: its own, and those of the callers and screens it can affect. `skills/_shared/plan-format.md` gives a wider regression run one home, the Close pass section. A plan already written with such runs in a phase needs no edit: `/code` leaves them for the close, unless the plan says the phase must not go on without one, and the stop names each.
+- `scripts/lib/close_proof.py`: the close now asks for every command in the Close pass section. It used to skip them, so a regression run moved there could go unrun unseen.
+- The tick is the last step: after the quality-read record and the result of every test the phase started. An edit after it opens the phase again. The phase check stays, one passing run on the final tree of the phase. A failure that looks older leaves a phase open unless its test covers no code the branch changed; then the stop and the quality-read record name it, and the close proves it.
 
 ## Evidence
 
 One unregistered #6 run: nine coders took 133 of 148 building minutes, about 79 of them in calls that ran checks, and the build had 11 violations of its own on /reflect against 5 for one plain session with the same plan. One run each.
+
+Tests in a phase: the user's standing rule to run tests only for changed code. No general time saving is claimed.
 
 ## Result
 

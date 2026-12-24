@@ -100,7 +100,7 @@ criteria file ids: <each remaining id in acceptance-criteria.md>; one row per la
 
 ## Step 3: triage, then one batch of fixes
 
-**Collect.** Check each reviewer report as § Step 4 of the review loop says (read in part, labels, merging). Then make one list of every finding, criteria gap, weak or weakened test, failed quick item, concentration and hygiene hit, and your own findings. A problem that a report mentions only in prose is a finding too. Grade ungraded ones by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and its packs. An `OVERSIZED:` or `TEST-FANOUT:` line that no rule grades higher is a nit.
+**Collect.** Check each reviewer report as § Step 4 of the review loop says (read in part, labels, merging). Then make one list of every finding, criteria gap, weak or weakened test, failed quick item, concentration and hygiene hit, and your own findings. A problem that a report mentions only in prose is a finding too. Grade ungraded ones by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and its packs. An `OVERSIZED:` or `TEST-FANOUT:` line that no rule grades higher is a nit. Save each test on a `Suspected older:` line of `<run folder>/quality-read.md` in `<state>` as `suspected older`.
 
 **Decide before any edit.** Give every finding one end first, then edit:
 

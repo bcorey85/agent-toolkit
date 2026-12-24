@@ -34,6 +34,7 @@ Paths: <new field or rule -> each path found, covered or why not>
 Cost: <size; what was offered to the human, or "in proportion">
 Found by the read: <path:line, what was wrong, the fix, or "nothing">
 Open: <a risk you could not settle, and what would settle it>
+Suspected older: <each failing test left to the close, and why it covers no code this branch changed; or "none">
 ```
 
 Settle what you can; carry each `Open` line to the stop. The close tests these claims.

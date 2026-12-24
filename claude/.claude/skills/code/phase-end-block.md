@@ -28,7 +28,7 @@ Staged mechanically (<n>) — invariant-verified, skip.
 Check yourself (answer each in your head; open the file only for one you cannot):
 - <question about this phase's code>? `<path>:<line>`
 
-Left for the close: <each plan test command, and each thing no test covers yet>
+Left for the close: <each command the plan lists in this phase that you did not run, each test under `Suspected older:`, and each thing no test covers yet>
 No tests ran: <the changed code files the phase check named>
 
 Files no phase names:
@@ -69,7 +69,7 @@ The subject is the phase's `Commit` line in the plan when it has one, else `<tic
 
 Skill-invoke `/stage` to build the "Read first" queue and render every entry in its order. A `/stage` note is the one its Phase 2 defines, without the tier; write one for a deleted READ or ESCALATE file too, since the jump list leaves it out. With no `/stage` in this harness, order the changed files yourself: the riskiest to reverse first, each with what changed and what to check.
 
-Human-only items come from the phase's `#### Manual Verification:` section. Run the ones tagged `agent-verified` yourself and put the evidence under the behavior delta.
+Human-only items come from the phase's `#### Manual Verification:` section. You ran the ones tagged `agent-verified` before the tick: put that evidence under the behavior delta.
 
 Use evidence already in hand for surprises and limits in ordinary use, even if intended. Distinguish intended limits from defects and verification gaps from established behavior.
 
