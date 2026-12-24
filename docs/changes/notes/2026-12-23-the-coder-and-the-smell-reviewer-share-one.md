@@ -11,7 +11,7 @@ components: ["agent/coder", "agent/smell-reviewer", "skill/code"]
 evidence: ["rule meter", "user request"]
 watches: []
 asked: "2026-12-23: the user approved one home for the definition of a copy, shared by the coder and the reviewer, on condition that the coder's own copies rule passed its test, which it did"
-unmeasured: "The coder's new text has no result yet: its EX02 builds are still to run. The search exception in the code skill has no run."
+unmeasured: "The rule meter ran three coder builds and three reviews a scenario, under the 8-run floor of a structured proof. The search exception in the code skill has no run."
 queue: "1029"
 ---
 
@@ -25,7 +25,7 @@ queue: "1029"
 
 ## Evidence
 
-User request, 2026-12-23. The rule meter for the reviewer half.
+User request, 2026-12-23. The rule meter for both halves. The user approved up to $20 for the whole test, the three coder builds included, on 2026-12-23 at 22:37:07 -06:00 (relayed by the orchestrating session). It cost $14.29, of which EX02 $2.92.
 
 ## Result
 
@@ -33,7 +33,15 @@ By hand, on a scratch copy: a hand edit to the passage in either built agent mak
 
 Rule meter, claude-opus-5-6, the smell-reviewer built with the shared passage (commit c5242a79): SM07, which holds two agreeing copies, 3 of 3 reviews with all five defects filed; SM06, 3 of 3.
 
-The coder half, EX02, has not run.
+Rule meter, scenario EX02, the coder on the shipped text (sha256 e6a4de98), three builds, all COMPLIED:
+
+| Coder text | Second copies left |
+|---|---|
+| shared definition | 0 of 12 chances |
+| the old wording | 1 of 12 |
+| no rule | 10 of 12 |
+
+The look-alike pair stayed apart, the old tests hold and the ticket's jobs work in all three builds. The rows for the old wording and for no rule are from the earlier EX02 round. 0 against 1 of 12 shows no loss, not a gain.
 
 ## Watch
 
