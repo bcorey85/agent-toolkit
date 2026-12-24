@@ -299,7 +299,8 @@ Then verify, in this order:
 5. **Round.** Mark applied fixes `fixed` and reported skips `skipped: <reason>` in `<state>`. Leave other fixes open.
    Go to Step 6 for held decisions or after a Step 6 fix pass. Otherwise, when the pass changed
    nothing, end the loop: `all_fixes_skipped` when it skipped every fix, else `no_code_change`. When this was round
-   `<round budget>`, end the loop: reason `max_rounds_reached` (its fix is checked, never reviewed again). Else start
+   `<round budget>`, end the loop: reason `max_rounds_reached` (its fix is checked, never reviewed again; never run
+   or offer another round, and list what is open). Else start
    round 2 at Step 1.
 
 When no `fix` is open after a review: run Step 5.4, then go to Step 6. With no ask

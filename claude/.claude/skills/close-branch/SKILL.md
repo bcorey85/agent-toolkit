@@ -98,14 +98,14 @@ When the user must decide something, hold that finding and every fix that depend
 
 ## Step 4: independent review of the fixes
 
-Skip this only when the snapshot equals `reviewed_through` in `<state>` and every file a report listed under `Not read:` has been read since; a resume checks this too. With no fix, send one `code-reviewer` for the files not read.
+This is round 2 of 2 (Step 2 is round 1), a resume included: record it in `<state>`. Skip this only when the snapshot equals `reviewed_through` in `<state>` and every file a report listed under `Not read:` has been read since; a resume checks this too. With no fix, send one `code-reviewer` for the files not read.
 
 Save `git diff <reviewed_through> <after-pass tree>` to `<run folder>/fix.diff`: every change no reviewer has read. Send fresh agents in one message, never one that has already reported, with the review loop's § Step 3 prompt, `prior findings:` with each status, and the path of `fix.diff`:
 
-- `code-reviewer`: the fix diff, every caller of what it changed, each file under `Not read:`, and, with the Step 2 block, every route of each access, deletion, money or stored-data rule the fixes touch. When the fixes touch more than eight files, the whole branch once; after that, only what is new. Cost and time never narrow this read: when a limit is close, stop and tell the user what is unread.
+- `code-reviewer`: the fix diff, every caller of what it changed, each file under `Not read:`, and, with the Step 2 block, every route of each access, deletion, money or stored-data rule the fixes touch. When the fixes touch more than eight files, the whole branch once. Cost and time never narrow this read: when a limit is close, stop and tell the user what is unread.
 - `smell-reviewer`: the fix diff, with the `quality-read.md` line.
 
-When every report is in, set `reviewed_through` to the tree they read. Take what they find through Step 3, then review that fix the same way. Go on only when a review leaves nothing to fix: a number of rounds never earns credit. When the third review of this close still asks for a fix, or a fixed finding comes back, stop and show the user what is left.
+When every report is in, set `reviewed_through` to the tree they read. Take what they find through Step 3 once more; nothing reviews those fixes. Never run or offer a third review: list what is still open in the recap.
 
 Before Step 5, go through every report of this close once more, prose included, and every ask. A problem that nobody fixed or ruled goes back to Step 3.
 
@@ -124,11 +124,11 @@ Before Step 5, go through every report of this close once more, prose included, 
    criteria file: <acceptance-criteria.md, when present>
    ```
 
-   Never check the criteria yourself in place of plan-verifier. When its answer skips a criterion you sent, ask once more. Fix what it shows as not met by Step 3; those fixes get a review only when a round is left.
+   Never check the criteria yourself in place of plan-verifier. When its answer skips a criterion you sent, ask once more. Fix what it shows as not met by Step 3; those fixes get a review only when round 2 has not run.
 2. **Checks, once, last.** Run the tests, lint and type checks of the parts `git diff --name-only <base>` shows, with the commands the repo documents (CLAUDE.md, README, package scripts, CI workflow), and each plan Automated Verification command those do not already cover. Never run a whole suite: the repo's CI runs it. A command answered from a cache counts as run; never clear or move a cache. Write the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the command that failed. Call a failure older than the branch only after the same test fails on a copy of the base. Report each command with its result, and when the repo has no CI, that the whole suite was not run.
 3. **Credit.** Take the snapshot as `reviewed_tree`. Then write the credit row. A later defect counts as a review escape only when this row exists, so a close with open findings or a failed check writes it too:
    `python3 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --scope branch-exit --reviewers <each reviewer sent, without plan-verifier>`.
-4. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`, `iter=1` for Step 2 and one more for each later review. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The first `smell-reviewer` run uses the row `branch-prep` printed, per `~/.claude/skills/_shared/refactor-rows.md`. Log each deferred finding with `scope=branch-exit gate=branch-exit actioned=deferred`.
+4. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`, `iter=1` for Step 2 and `iter=2` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The first `smell-reviewer` run uses the row `branch-prep` printed, per `~/.claude/skills/_shared/refactor-rows.md`. Log each deferred finding with `scope=branch-exit gate=branch-exit actioned=deferred`.
 
 ## Step 6: recap
 
