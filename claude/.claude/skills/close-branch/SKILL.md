@@ -112,7 +112,7 @@ When the user must decide something, hold that finding and every fix that depend
 
 **Fix the batch.** You make the edits, by `~/.claude/skills/coder-core/SKILL.md` § Fixing a review finding and § Tests are yours. With a plan, first run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'` and follow the word rulings it prints. Take the snapshot before and after: they are `<pre-pass tree>` and `<after-pass tree>`. Touch only what a finding asks for, at every site with the same defect, and update every caller. A new question goes back to **Decide before any edit**.
 
-**Check the batch** with the review loop's § Step 5 list, items 1 to 4: format, strays, guards, targeted check. Where it sends a coder, you make the edit. A removed lock or transaction, or a gutted change, stops the close. Read your own diff once against `~/.claude/skills/coder-core/quality-read.md` before you go on.
+**Check the batch** with the review loop's § Step 5 list, items 1 to 3: format, strays, guards. Read your own diff once against `~/.claude/skills/coder-core/quality-read.md` and fix what it shows. Then lint and types on the changed files, and the tests of this batch only: those you wrote or changed, and the named tests of what the fixes changed and of its callers. Name them by module or test, never a whole app. Run groups that share no database, port or file at the same time, start Step 4's reviewers beside them, and edit nothing until both are in. Do not run the targeted check here: it runs every test the branch changed, and Step 5 proves those once on the final code. Never run the base, the whole suite or a browser suite in this step, except the one browser test of a page a fix changed. When a failure looks older than the branch, say why from the code and save the test's name in `<state>` as `suspected older`: Step 5 proves it, and until then it is never called older. A removed lock or transaction, or a gutted change, stops the close.
 
 ## Step 4: independent review of the fixes
 
@@ -120,12 +120,12 @@ Skip this only when the snapshot equals `reviewed_through` in `<state>` and ever
 
 Save `git diff <reviewed_through> <after-pass tree>` to `<run folder>/fix.diff`: every change no reviewer has read. Send fresh agents in one message, never one that has already reported, with the review loop's § Step 3 prompt, `prior findings:` with each status, and the path of `fix.diff`:
 
-- `code-reviewer`: the fix diff, every caller of what it changed, each file under `Not read:`, and, with the Step 2 block, every route of each access, deletion, money or stored-data rule the fixes touch. When the fixes touch more than eight files, the whole branch once; after that, only what is new.
+- `code-reviewer`: the fix diff, every caller of what it changed, each file under `Not read:`, and, with the Step 2 block, every route of each access, deletion, money or stored-data rule the fixes touch. When the fixes touch more than eight files, the whole branch once; after that, only what is new. Cost and time never narrow this read: when a limit is close, stop and tell the user what is unread.
 - `smell-reviewer`: the fix diff, with the `quality-read.md` line.
 
 When every report is in, set `reviewed_through` to the tree they read. Take what they find through Step 3, then review that fix the same way. Go on only when a review leaves nothing to fix: a number of rounds never earns credit. When the third review of this close still asks for a fix, or a fixed finding comes back, stop and show the user what is left.
 
-Before Step 5, go through every report of this close once more, prose included, and every ask and failed check. A problem that nobody fixed or ruled goes back to Step 3. Start no full suite and no long command while one is open.
+Before Step 5, go through every report of this close once more, prose included, and every ask and failed check. A problem that nobody fixed or ruled goes back to Step 3, except a failure saved as `suspected older`, which goes on to Step 5. Start no full suite and no long command while one is open.
 
 ## Step 5: final proof on the final tree
 
@@ -138,7 +138,7 @@ Take the snapshot as `<final tree>`. From here any code change, however small, s
    - An item is covered only by results the group's log names. A count alone covers nothing, and a failed group covers only the tests its log names as passed. Run each item the group did not prove with `--item <n>`, the flag repeated.
    - With suites on GitHub, use § Proof from CI for a whole-suite wrapper. Without that proof leave it waiting; do not run it here.
    - Exit 1 only says that a command failed. On exit 4 repeat the same call. After exit 3 run it once more. After a timeout use `--item <n> --again --timeout <seconds>`.
-   - When a failure looks older than the branch, run that item with `--on-base --item <n>`. It is pre-existing only when the base log shows the same one. A timeout, or a command that cannot run here, stops blocking only when the user accepts it.
+   - Run each test saved as `suspected older` on this tree and on a copy of the base, whether or not a plan item or the full check names it. For a plan item, use `--on-base --item <n>`. It is pre-existing only when the base log shows the same one. A timeout, or a command that cannot run here, stops blocking only when the user accepts it.
 3. **Criteria.** Have the same plan-verifier return its complete report with `pass: final`; send a fresh one when it is gone. Save the reply verbatim to `<run folder>/verifier-report.json` and record it with the original `<criteria>`:
    `python3 ~/.claude/scripts/lib/verifier_rows.py record --repo '<repo>' --base <base> --criteria '<criteria>' --report '<run folder>/verifier-report.json'`.
    When `record` rejects the format or lists a row as not verdicted, ask the verifier once for the complete report again, with the original `item` text. Never write a verdict yourself. Any other error is a blocker, not `NA`. A gap goes back to Step 3. Without criteria, judge the plan items yourself by `~/.claude/agents/plan-verifier.md` § Automated Verification.
