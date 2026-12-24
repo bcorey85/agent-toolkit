@@ -109,8 +109,8 @@ GO-LEAN skips phases 4 and 5. Research always runs before design.
 Each phase runs this sequence:
 
 1. The main session builds the phase and writes its tests. It stays the builder for the next phases.
-2. It reads its own diff against `skills/coder-core/quality-read.md`, then runs the phase check
-   (`scripts/code/code_wait.py check`: lint, types and the changed tests). No agent reviews a phase: `/close-branch`
+2. It reads its own diff against `skills/coder-core/quality-read.md`, then runs the repo's own tests, lint and type
+   checks for what it changed. No agent reviews a phase: `/close-branch`
    reviews the whole branch with `code-reviewer`, `smell-reviewer` and `plan-verifier`, and with `docs-reviewer` and
    `domain-language-reviewer` when they apply. Every reviewer agent is built from one shared core
    (`skills/_shared/reviewer/core.md`) and its duty pack (`skills/_shared/reviewer/packs/`) by

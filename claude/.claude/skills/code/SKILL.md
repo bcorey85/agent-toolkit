@@ -5,7 +5,7 @@ description: Build a task or an approved plan in this session, one phase at a ti
 
 # Code
 
-You are the builder. You write the code, in this session, and keep what you learn from phase to phase. Choose your own route inside a phase. These hold on every route: the human stop after each phase, the rulings and approvals below, the phase check, and the quality read.
+You are the builder. You write the code, in this session, and keep what you learn from phase to phase. Choose your own route inside a phase. These hold on every route: the human stop after each phase, the rulings and approvals below, the repo's own tests, lint and type checks, and the quality read.
 
 Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md`, `~/.claude/agents/coder.md` and `~/.claude/skills/coder-core/quality-read.md`. They bind you as they bind a coder, except the parts about a hand-back, a dispatch brief, a gate that runs at `SubagentHandback`, and shell writes, which are a subagent's. Do not dispatch a coder for a phase. A read-only lookup may go to a subagent.
 
@@ -43,16 +43,9 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md`,
 
 1. **Scope.** Run `python3 ~/.claude/scripts/code/phase_scope.py '<plan>' <N>`. Exit 0 lists files no phase names: carry them to the stop. Exit 1 or 2: stop with its output.
 2. **Change file.** Run `python3 ~/.claude/scripts/code/phase_change_file.py`. On exit 1 write the change file it asks for and run it again. On exit 2 stop.
-3. **Plan impacts.** Record the ones you may adopt now: a plan edit after the check makes the check stale.
-4. **Phase check**, on the finished tree, with the Bash `timeout` at 600000:
-
-   ```bash
-   python3 ~/.claude/scripts/code/code_wait.py check '<repo>' -- --base <base> --log '<run folder>/check.log' --plan '<plan>' --phase <N>
-   ```
-
-   It runs lint, types and the changed test files, names each command it runs, and is the one check the tick accepts. Do not run a file it runs by hand just before it; run yourself what it does not, which is mostly browser tests. It takes over a step that an earlier check passed on the same tree, and runs it again after any edit. Exit 4 means it still runs: call `code_wait.py check '<repo>'` until another exit code comes; 4 is neither a pass nor a failure. After exit 3 make the first call once more, then stop. Fix a real failure and run it again with `--restart` before the `--`. Also run the phase's own lint, type and build commands when the check did not run them, and any ban the phase sets, such as a search that must find nothing.
-5. **Tick**, after everything else: the phase's quality-read record is written, and you hold the result of every test you started and of each manual item tagged `agent-verified`. One that has not ended is not a pass. An edit after the tick opens the phase again: first set its Phase Status line back to `- [ ]`, then make this whole phase end again. With no held work, open failure or unanswered ask, change its `- [ ]` line under `## Phase Status` to `- [x]`. Otherwise the phase stays open, and the stop says why.
-6. **Stop.** Read `~/.claude/skills/code/phase-end-block.md`, write its block to `<run folder>/stop.md`, and give it to the user as your reply. Then end your turn. This stop is never skipped, joined with the next phase, or answered by you or another agent. The one exception is a lane whose brief says to run every phase through: it writes the same block, commits and goes on.
+3. **Lint and types**, on the finished tree: run the repo's own checks for what you changed, with the commands the repo documents, and any ban the phase sets, such as a search that must find nothing. Fix a real failure.
+4. **Tick**, after everything else: the phase's quality-read record is written, and you hold the result of every test you started and of each manual item tagged `agent-verified`. One that has not ended is not a pass. An edit after the tick opens the phase again: first set its Phase Status line back to `- [ ]`, then make this whole phase end again. With no held work, open failure or unanswered ask, change its `- [ ]` line under `## Phase Status` to `- [x]`. Otherwise the phase stays open, and the stop says why.
+5. **Stop.** Read `~/.claude/skills/code/phase-end-block.md`, write its block to `<run folder>/stop.md`, and give it to the user as your reply. Then end your turn. This stop is never skipped, joined with the next phase, or answered by you or another agent. The one exception is a lane whose brief says to run every phase through: it writes the same block, commits and goes on.
 
 An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too. It says what is done, what is left, what failed, and each ask with its context: what the code does now, what would change and why, the effect on behavior or the plan, and your recommendation with its reason. End it with `To go on: /code resume <absolute plan path> <your feedback>`. If a write to the run folder is refused in a bare-layout worktree, pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
 
