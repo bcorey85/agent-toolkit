@@ -101,8 +101,7 @@ class ItemRow(NamedTuple):
 def _closing_rows(lines, phase_id, section):
     section_lines = lines[section["start"] : section["end"]]
     automated = dict(plan_format.automated_verification_rows(section_lines))
-    boxes = {index: line for index, line in enumerate(section_lines) if plan_format.AUTOMATED_ITEM_BOX.match(line)}
-    found = sorted({**boxes, **automated}.items())
+    found = plan_format.phase_verification_rows(lines, section, True, "plan", phase_id)
     return [ItemRow(phase_id, line, closing=True, automated=index in automated) for index, line in found]
 
 
@@ -130,7 +129,8 @@ def _left_out(row, moved, command):
         return "N/A"
     if moved:
         return "its phase moved"
-    if row.closing and not (row.automated and command):
+    runs_command = command or plan_format.names_a_command(row.line)
+    if row.closing and not (row.automated and runs_command):
         return "its closing skill checks it"
     return ""
 

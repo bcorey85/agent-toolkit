@@ -79,7 +79,7 @@ When the repo's CLAUDE.md or the lane brief says `merge_gate.py` lands this bran
    - `docs-reviewer`, only when the branch changes an API, a config, a command or a doc: the same review-loop prompt.
    - `domain-language-reviewer`, only when the repo tracks a glossary: the same review-loop prompt.
 5. While they run, read the diff yourself for a behavior change, a dropped case or a cross-file break. With a plan, run `python3 ~/.claude/scripts/review/close_commands.py show '<repo>' --plan <plan> --base <base>`, then the items that take seconds (lint, types, searches) with `run ... --item <n>`. Run nothing that rewrites files.
-6. Wait for every report. Then take the snapshot again. When it is not `<first tree>`, name the changed files from `git diff --name-only <first tree> <new tree>` and stop.
+6. Wait for every report. Then take the snapshot again. When it is not `<first tree>`, name the changed files from `git diff --name-only <first tree> <new tree>` and stop. With criteria, save plan-verifier's reply verbatim and record it now with the `record` command of Step 5 item 3, before any fix: its `waiting` rows then stay owed, and block credit, even if the session is lost.
 
 Never check the criteria yourself in place of plan-verifier. Its prompt, for both passes:
 
@@ -135,7 +135,8 @@ Take the snapshot as `<final tree>`. From here any code change, however small, s
 2. **Plan commands.** Run only what `close_commands.py show` still asks for, always naming the items or the command:
    `python3 ~/.claude/scripts/review/close_commands.py run '<repo>' --plan <plan> --base <base> --item <n>`.
    - Group compatible test items first: one `--command '<command>'` per group, in place of `--item`, whose output shows each test's name and outcome, skips included. Prefer an existing wide command. Keep each item's selection, tags and settings. Run an explicitly required invocation as written.
-   - An item is covered only by results the group's log names. A count alone covers nothing, and a failed group covers only the tests its log names as passed. Run each item the group did not prove with `--item <n>`, the flag repeated.
+   - Before you run any grouped item by itself, have the verifier judge the group from the exact command and the log path `run` printed, a failed group too. It records `--pass --run-of '<command>'` only for the items that the named results and the assertions prove; a count alone proves nothing. Without criteria, judge them yourself as item 3 says. Keep every unexplained failure in the group open until it is settled: a narrower run that passes does not settle it.
+   - Then run each item the group did not prove with `--item <n>`, the flag repeated.
    - With suites on GitHub, use § Proof from CI for a whole-suite wrapper. Without that proof leave it waiting; do not run it here.
    - Exit 1 means a command failed, or that the call cannot go on: then its `close run: stop:` line names why and there is no log to judge; fix that and run again. On exit 4 repeat the same call. After exit 3 run it once more. After a timeout use `--item <n> --again --timeout <seconds>`.
    - Run each test saved as `suspected older` on this tree and on a copy of the base, whether or not a plan item or the full check names it. For a plan item, use `--on-base --item <n>`. It is pre-existing only when the base log shows the same one. A timeout, a killed command, or a command that cannot run here, stops blocking only when the user accepts it.
@@ -211,7 +212,7 @@ Next: <the local completion action from Step 7>
 
 Build Criteria changes from the `rg` output only. A sign-off that another session wrote, not the user, is listed as `not the user's sign-off: the AC stands`. Write `none` only when `rg` printed no line. Any report that says whether an AC was cut or narrowed, the hand-back included, repeats this section.
 
-When a plan's Close pass runs this, tick each Success Criteria box whose check passed, with one evidence line under it, once credit is recorded; an interactive close has no phase tick.
+A user close writes no evidence and ticks nothing in the plan. Only an autonomous lane ticks its Close pass, once, in Step 7.
 
 ## Step 7: commit and guarded cleanup
 
@@ -220,7 +221,7 @@ When a plan's Close pass runs this, tick each Success Criteria box whose check p
 
 When a row or item waits for CI, settle it by § Proof from CI before `credit_command` or `prepare-cleanup`: both refuse while a row or item waits. An autonomous lane publishes the reviewed commit first, under its existing authority. In a user close with no push authority, first settle each line whose job has already run on the reviewed code. If a needed job has not run yet, say that the close is waiting for CI and what it waits for, and stop. Never call it passed.
 
-For an autonomous tick, first read and keep the ADR decision with `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <plan>`. Stop on refusal. Write only evidence and tick marks in the selected plan before deletion.
+For an autonomous tick, first read and keep the ADR decision with `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <plan>`. Stop on refusal. Then, with credit recorded and before `prepare-cleanup`, tick each open Success Criteria box of the Close pass whose check passed, with one evidence line under it, and run `python3 ~/.claude/scripts/code/plan_edit.py tick <plan> <N>` once. Go on only after it succeeds. Write only evidence and tick marks in the selected plan before deletion.
 
 From the same branch checkout, before drafting or deleting, run `python3 ~/.claude/scripts/lib/close_state.py prepare-cleanup . --reviewed-tree <reviewed_tree> --base <base>` with `--plan <absolute plan file>` and `--task-dir <absolute task folder>` when resolved in Step 1. If Step 1 used `--no-task` and no task was added, pass it again. After an autonomous tick, add `--after-tick --reviewed-adr <pre-tick yes|no>`. The guard permits differences only in the selected plan file and refuses a changed ADR decision. It also refuses while a plan item lacks a finished run, a verdict or a needed reason on this code, and names each one; go back to Step 5. A commit, a plan tick or a note keeps the records. Use only the returned `task_dir`; stop on refusal. Commit any reviewed changes and approved cleanup, without adding unrelated changes.
 

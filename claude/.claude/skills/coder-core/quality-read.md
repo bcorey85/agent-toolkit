@@ -25,7 +25,7 @@ Print the whole phase diff and read it as the next maintainer, fix what fails, t
 
 ## Record
 
-Write to `<run folder>/quality-read.md`, one block per phase; work on feedback replaces that phase's block:
+Write to `<run folder>/quality-read.md`, one block per phase; work on feedback replaces that phase's block, and carries over each `Suspected older:` name that no base run has settled. A carried test that covers code the branch changed since then is no longer older: it holds the tick.
 
 ```
 ## Phase <N>

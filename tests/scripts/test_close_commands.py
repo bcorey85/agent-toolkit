@@ -162,6 +162,25 @@ class CloseCommandsTest(unittest.TestCase):
         self.assert_exit(self.verdict(2, "OK"), 0)
         self.assert_exit(self.close("show"), 0)
 
+    def test_a_close_pass_command_that_cannot_run_here_blocks_the_close(self):
+        plan = (
+            "# Task\n\nADR: no\n\n## Phase Status\n\n- [ ] Phase 1: Close pass\n\n"
+            "## Phase 1: Close pass\n\n#### Automated Verification:\n\n"
+            "- [ ] **Test-verified**: regressions pass — `.venv/bin/missing-runner test order`\n"
+            "- [ ] every finding is fixed, or ruled by `/close-branch`\n"
+        )
+        self.commit({"test_app.py": PASSING, "CLAUDE.md": "Quality check: `python3 -m unittest`\n"})
+        self.start_branch()
+        self.commit({PLAN: plan})
+        self.full_check()
+
+        shown, credited = self.close("show"), self.credit()
+
+        for refused in (shown, credited):
+            self.assert_exit(refused, 1)
+            self.assertIn("its command cannot be read", refused.stdout)
+        self.assertNotIn("every finding is fixed", credited.stdout)
+
     def test_cleanup_waits_for_a_passing_criteria_report_on_the_code(self):
         self.commit({"app.py": "x = 1\n"})
         self.start_branch()

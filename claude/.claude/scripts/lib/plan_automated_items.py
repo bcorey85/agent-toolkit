@@ -41,11 +41,12 @@ def automated_verification_rows(lines, name="plan", first_line=1, strict=False, 
 
 
 def phase_verification_rows(plan_lines, section, closing, plan_name, phase_id):
-    # (index, line) of the checkbox items to check in one phase section, indexes relative to the section. A closing
-    # phase has no Automated Verification heading, so every checkbox line in it counts.
+    # (index, line) of the items to check in one phase section, indexes relative to the section. A closing phase may
+    # have no Automated Verification heading, so every checkbox line in it counts too.
     section_lines = plan_lines[section["start"] : section["end"]]
     if closing:
-        return [(index, line) for index, line in enumerate(section_lines) if AUTOMATED_ITEM_BOX.match(line)]
+        boxes = {index: line for index, line in enumerate(section_lines) if AUTOMATED_ITEM_BOX.match(line)}
+        return sorted({**boxes, **dict(automated_verification_rows(section_lines))}.items())
     return automated_verification_rows(section_lines, plan_name, section["start"] + 1, strict=True, phase=phase_id)
 
 
@@ -160,6 +161,26 @@ SHELL_CODE_PROBLEM = (
     "it when run by hand); write the command plainly, or put the pipeline in an executable repo "
     "script and run `path/to/script args`"
 )
+
+
+# A word that can name a program: `tox`, `.venv/bin/ruff`. Not a skill (`/refactor`), a heading or a quoted value.
+# `d=$(mktemp -d) && ...` starts with an assignment that the reader of plain NAME=value words leaves in place.
+PROGRAM_WORD = re.compile(r"^(?:(?:~?/[\w.+-]+/|\.{1,2}/|\.)?\w[\w./+-]*|\w+=\$\(.*)$")
+LAST_SPAN = re.compile(r"[—:-]\s*`([^`]+)`\.?\s*$")
+
+
+def names_a_command(line):
+    """True when an item is written to run a command, even one that cannot run here: a backticked program with an
+    argument, or a backticked program that ends the line after a dash or a colon. `the diff is read` names none."""
+    last = LAST_SPAN.search(line)
+    for span in script_utils.backticked_spans(line):
+        program = script_utils.first_command_word(span)
+        if not program or not PROGRAM_WORD.match(program):
+            continue
+        has_argument = script_utils.without_leading_env_assignments(span).strip() != program
+        if has_argument or (last and last.group(1) == span):
+            return True
+    return False
 
 
 def never_returns(words):

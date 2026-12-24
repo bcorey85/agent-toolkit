@@ -12,11 +12,11 @@ Success Criteria: quality checks green; every reviewer finding fixed, shown wron
 
 A scope box diffs two recorded commit ids, never a branch name (`main...HEAD` is empty once the branch merges), and fails on an empty diff: `test -n "$(git diff --name-only <base-sha>..<head-sha>)"`. `plan check` fails a box that diffs a branch name.
 
-When the skill reports no open finding, the session ticks each open box of the phase whose check passed, with one evidence line under it. A failure that the credit accepted because the base has it too settles its box: the evidence line names the test and the base commit.
+When the skill reports no open finding, the session ticks each open box of the phase whose check passed, with one evidence line under it. `/close-branch` ticks only in an autonomous close, in its Step 7; an interactive one has no tick. A failure that the credit accepted because the base has it too settles its box: the evidence line names the test and the base commit.
 
 A plan with the older four closing phases (Refactor pass, Test audit, Verify pass, Recap) runs them as written, except its Recap phase runs `/close-branch`, which also covers the Verify pass: tick that with the evidence line `covered by the Recap phase's /close-branch`.
 
-No phase follows. After the recap, follow `/close-branch` Step 7 for guarded cleanup and saved done. An autonomous Close pass under `/code` goes on to `prepare-cleanup` after the tick.
+No phase follows. After the recap, follow `/close-branch` Step 7 for guarded cleanup and saved done. An autonomous Close pass goes on to `prepare-cleanup` after its tick.
 
 ## Phase Status line (copy verbatim, renumbering)
 
