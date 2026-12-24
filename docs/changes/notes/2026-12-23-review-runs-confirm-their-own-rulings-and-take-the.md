@@ -1,8 +1,8 @@
 ---
 type: "Change"
 change_type: "fixed"
-title: "Review runs confirm their own rulings and take the base from the reviewed repo"
-description: "A /review or /close-branch run with no /code run confirms its own user rulings; a findings run takes its default base from the reviewed repo."
+title: "Review runs confirm their own rulings"
+description: "A /review or /close-branch run with no /code run confirms its own user rulings."
 generated: {"by": "claude-code/claude-sonnet-5-6", "at": "2026-12-23T22:38:12-06:00"}
 seq: 17
 origin: "session-report"
@@ -16,7 +16,7 @@ queue: "1049"
 
 ## Change
 
-`phase_rulings.py` identifies a run with no `start.json` by `review-run.id`, which `write_stop.py --start` renews for a review run and `close_state.py preflight` renews for a close run. `skills/review-findings/SKILL.md` step 1 reads the default base with `git -C <repo>`. `lane_check.py` says it never runs the verify-branch check, in place of saying that no review credit exists yet.
+`phase_rulings.py` identifies a run with no `start.json` by `review-run.id`, which `write_stop.py --start` renews for a review run and `close_state.py preflight` renews for a close run. `lane_check.py` says it never runs the verify-branch check, in place of saying that no review credit exists yet.
 
 ## Evidence
 

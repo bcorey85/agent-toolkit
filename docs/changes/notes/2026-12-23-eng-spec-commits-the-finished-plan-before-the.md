@@ -16,7 +16,7 @@ queue: "1047"
 
 ## Change
 
-Once the final plan check passes, `skills/eng-spec/phases/7-handoff.md` commits the task folder alone, by pathspec, then prints the handoff prompt. It commits nothing on the trunk or where `git status --porcelain` on the folder prints nothing, says why, and still gives the prompt. A failed add or commit stops with no prompt.
+Once the final plan check passes, `claude/.claude/skills/eng-spec/phases/7-handoff.md` commits the task folder alone, by pathspec, then prints the handoff prompt. It commits nothing on the trunk or where `git status --porcelain` on the folder prints nothing, says why, and still gives the prompt. A failed add or commit stops with no prompt.
 
 ## Evidence
 
