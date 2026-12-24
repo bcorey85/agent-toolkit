@@ -99,8 +99,6 @@ def package_steps(package_dir, package_rel, program, guesses_tests):
     typecheck_name = gate_commands.typecheck_script_name(scripts)
     if typecheck_name:
         steps.append(gate_commands.package_script_command(program, package_rel, f"run {typecheck_name}"))
-    elif (package_dir / "tsconfig.json").is_file():
-        steps.append(gate_commands.package_folder_binary_command(program, package_rel, "tsc --noEmit"))
 
     if not guesses_tests:
         return steps

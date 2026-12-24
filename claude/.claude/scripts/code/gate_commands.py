@@ -103,6 +103,25 @@ def typecheck_script_name(scripts):
     return next((name for name in TYPECHECK_SCRIPTS if name in scripts), None)
 
 
+def missing_typecheck_notes(repo_dir, paths):
+    """A line for each package of the changed script files in `paths` that has a tsconfig.json and no script that
+    type-checks. No command is guessed: a plain `tsc` fails on packages such as Nuxt's that it cannot read."""
+    script_paths = [path for path in paths if path.endswith(SCRIPT_SUFFIXES)]
+    package_dirs = {nearest_directory_with(repo_dir, path, "package.json") for path in script_paths}
+    notes = []
+    for package_dir in sorted(package_dirs - {None}):
+        scripts = json.loads((package_dir / "package.json").read_text()).get("scripts", {})
+        if typecheck_script_name(scripts) or not (package_dir / "tsconfig.json").is_file():
+            continue
+        package_rel = script_utils.directory_relative_to(repo_dir, package_dir) or "the root package"
+        notes.append(
+            f"no type check ran for {package_rel}: it has a tsconfig.json and no type-check script. Run the strictest "
+            f"type check that works there over the changed files and their callers, compare its errors with the same "
+            f"run on the whole base, and fix each new one. An old error does not hold the phase; list it in your stop."
+        )
+    return notes
+
+
 def js_test_runner(dependencies, scripts):
     """(the runner a package's dependencies name: `vitest run`, `jest` or None, whether its tests run under jest)."""
     runner = "vitest run" if "vitest" in dependencies else "jest" if "jest" in dependencies else None
@@ -123,8 +142,6 @@ def script_package_commands(repo_dir, package_dir, paths):
     typecheck_name = typecheck_script_name(scripts)
     if typecheck_name:
         commands.append(package_script_command(manager, package_rel, f"run {typecheck_name}"))
-    elif (package_dir / "tsconfig.json").is_file():
-        commands.append(package_binary_command(manager, package_rel, "tsc --noEmit"))
 
     source_suffixes = sorted({pathlib.Path(p).suffix for p in relative_paths if p.endswith(SCRIPT_SUFFIXES)})
     if ("eslint" in dependencies or "lint" in scripts) and source_suffixes:
@@ -446,6 +463,7 @@ def changed_gate_commands(repo_dir, base, plan=NO_PLAN, phase=None, env=None):
             derived[index] = narrowed.command
             if narrowed.note:
                 lint_notes.append(narrowed.note)
+    lint_notes += missing_typecheck_notes(repo_dir, paths)
     runnable = filter(None, derived)
     filled = [fill_files(command, str(repo_dir), paths=paths) for command in runnable]
 
