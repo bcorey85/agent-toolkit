@@ -35,8 +35,7 @@ All agent dispatches are pinned — omit `model`; frontmatter pins it.
 
 The user rules only on these, and only in Phase 7. Mark them ⚠:
 
-- a ticket line dropped, narrowed or reworded, where **Ticket Acceptance Criteria** in `~/.claude/CLAUDE.md` does
-  not let you rule;
+- a ticket line dropped, narrowed or reworded, whoever wrote the ticket;
 - work added that the ticket does not imply: a table, an endpoint, another ticket's fix;
 - a **Scope warning** (Phase 5);
 - access the ticket does not settle: who may see or do something, edge cases included, a credential, an

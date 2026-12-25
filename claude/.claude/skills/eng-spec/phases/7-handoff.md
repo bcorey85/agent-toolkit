@@ -7,7 +7,7 @@
     - Every open ⚠ line, a scope warning first, one block each:
 
       ```
-      **Q7. When a person is marked gone**
+      **Q7. When a person is marked gone** (needs its own yes)
       - Rec: after 2 missed runs.
       - Other options: after 1 missed run; never automatically.
       - Why: it deletes their saved rows. After 1 run, one bad read would delete a current user's.
@@ -16,11 +16,23 @@
       Every real option appears, each in a few words. Why is 1–2 sentences: what makes
       it the user's, in security terms for data or a credential, and what the strongest
       other option would break.
-      Mark the blocks as `~/.claude/display.md` marks asks, with 🔷 in place of ❓ on a decision (D) heading and ➡ before `Rec:`.
-    - End on `Reply by number, or say yes to all.` Say there which lines that cannot
-      be undone a yes to all approves, and that a dependency change needs its own yes.
 
-    A lane sends the message to its `report-to` session, per `_shared/lane-brief.md`.
+      A line on product behavior shows the outcomes on a real example first, and its Rec last:
+
+      ```
+      **Q4. Which price change sends a notice**
+      - One price goes from $1 to $2, another from $400 to $410.
+      - By percent: only the first sends one. By amount: only the second.
+      - Rec: by percent, because $10 is an ordinary step on $400.
+      ```
+
+      Mark the blocks as `~/.claude/display.md` marks asks, with 🔷 in place of ❓ on a decision (D) heading and ➡ before `Rec:`.
+    - End on `Reply by number, or say yes to all.` A yes to all never covers a dependency
+      change, a scope warning or what no later commit can undo. Mark each as Q7 is
+      marked, and name those lines beside the yes to all.
+
+    A lane sends the message to its `report-to` session, per `_shared/lane-brief.md`. That
+    session may rule a ticket line itself. Every other line needs the user's ruling, passed on.
 
     On the reply, log who ruled and when, tick each line it answers, and update the spec.
     Settle a changed answer or a correction as a `DESIGN GAP`, and re-check what its repair
