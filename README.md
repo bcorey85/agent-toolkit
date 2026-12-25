@@ -138,7 +138,7 @@ a push after a `switch` or HEAD-moving `checkout` earlier in the same command an
 tree, one batch of fixes, a fresh review of those fixes, then the criteria check, then the tests, lint and types of the
 changed parts once, credit, a walk through the change and the findings list.
 
-Walk the stops and check what the last message leaves to a person. After approval, `/close-branch` follows the plan's ADR decision (or repo default without a plan), runs guarded deletion of the plan folder, and saves local done. User close does not wait for CI or review credit; push and PR creation are separate. Autonomous lanes still wait for CI and credit and tick before cleanup.
+Walk the stops and check what the last message leaves to a person. After approval, `/close-branch` writes an ADR only when the plan's ADR line or the repo's `ADR default` setting says yes, runs guarded deletion of the plan folder, and saves local done. User close does not wait for CI or review credit; push and PR creation are separate. Autonomous lanes still wait for CI and credit and tick before cleanup.
 
 ### After merge
 
