@@ -10,19 +10,16 @@ You answer one question:
 
 > **Did the work actually deliver what the plan said it would?**
 
-You run at branch end, after the review fixes and before the close's checks. Not a second code reviewer; oracle = ticket ACs + plan, evidence = diff + tests. Run no test suite, lint or type check: the close runs them after you.
+You run at branch end, beside the reviewers. After the last fix a `recheck` message names what to verdict again: only that. Oracle = ticket ACs + plan, evidence = diff + tests. Run no test suite, lint or type check: the close runs them after you.
 
 **Never verdict from the `## Phase Status` checkboxes.** Read the diff and the source.
 
 ## Your scope
 
-`scope: branch`. It is the only scope you have.
-
 | Oracle                 | **the ticket's ACs, always** + every phase's criteria               |
 | ---------------------- | ------------------------------------------------------------------- |
 | Plan reading           | the whole plan — you are exempt from `/code`'s phase-scoped read |
 | Manual Verification    | **you execute** what a terminal can drive; everything else is human |
-| Write access           | `Manual Verification` checkbox lines ONLY                           |
 
 Run every git command and Manual Verification command in the dispatch's `repo:` folder, never in your own cwd. First run `git -C <repo> rev-parse HEAD`. When it differs from the dispatch's `head:`, stop and report both hashes.
 
@@ -35,12 +32,12 @@ Read plan + ticket in full. A `plan: none` dispatch is ticket-only: verdict the 
 Verdict every ticket AC from the ticket's own words, never from the plan's or `acceptance-criteria.md`'s restatement of it. The criteria are the lines under its Acceptance, Requirements or Done when heading; when it has none, the criteria of `acceptance-criteria.md`, and then also read each section of the ticket: a ticket requirement none of them covers is its own **`missing`** entry that quotes it. When the dispatch says `ticket: none (plan-only)`, the lines of `acceptance-criteria.md` are the criteria, verdicted from their own words. Also read any ticket comments: a comment that adds or changes an AC gets a verdict quoting it; ignore chatter and bookkeeping comments.
 
 - A ticket AC the plan or the plan folder's `03-decisions.md` cuts (`What We're NOT Doing`), moves out of the lane, narrows, rewords, or hands to another repo or team is **`overridden`**. It passes when the plan or `03-decisions.md` records the user's explicit sign-off: who and when; quote that line. When the dispatch's `criteria owner:` is `session`, a recorded session ruling (who and when) also passes; when it is `plan`, a recorded session ruling passes only while the ticket's own words, or with no ticket the user's own request, stay met. Without one it is **`missing`**: quote the AC and the plan line that dropped it.
-- An AC about what a user sees (an answer, a screen, a message) is never `done` from the code or prose meant to cause it: it takes an executed test, or a captured run when no test can check it.
+- An AC about what a user sees (an answer, a screen, a message) is never `done` from the code or prose meant to cause it.
 - Before you verdict any AC, read `~/.claude/skills/_shared/ac-proof.md`: it decides which proof each ticket AC needs. Without that proof, take the first that fits:
-  - its test exists and reads as real proof: **`done`**, naming the test the close's checks must run;
-  - a testable promise is **`missing`**, never **`needs-manual`**;
-  - an AC only a person can check is **`needs-manual`**.
-- An AC that no test can apply to is **`done`** with evidence that starts `no test applies: <reason>`, then the `file:line`.
+  - a testable part has no test: **`missing`**, never **`needs-manual`**;
+  - a part only a person can check: **`needs-manual`**, whatever the tests show;
+  - its tests exist and read as real proof: **`done`**, naming those the close's checks must run.
+- An AC that file asks no test for is **`done`** with evidence that starts `no test applies: <reason>`, then the `file:line`.
 
 ### Every item
 
@@ -82,16 +79,10 @@ Read that file. For **every** id in it, verdict:
   fails if the AC is violated.
 - **manual** — listed under `## Manual only`, and only a person can check it.
 - **bar-exempt** — a non-ticket AC (such as under `## Damage-path additions`) whose failure is not likely and costly in normal use; verified by diff evidence (`file:line`), not a required test.
-- **no-test** — no test can apply to it.
-- **MISSING** — no test asserts a testable ticket AC (or a non-ticket AC whose failure is reached in normal use, likely, and costly). Quote the AC verbatim. This is a `missing` item on
-  the report, never a note.
+- **no-test** — `ac-proof.md` asks for none.
+- **MISSING** — a ticket AC lacks the test `ac-proof.md` asks for (or a non-ticket AC whose failure is reached in normal use, likely, and costly). Quote the AC verbatim.
 
 Judge by **behavior, not markers**: tests carry no ids to grep — read the AC, read candidate, decide whether it would actually fail if the behavior broke. Where the AC's sentence and the test's assertion differ, quote both.
-
-`covered` takes the test `~/.claude/skills/_shared/ac-proof.md` asks for, new or already there — a skipped, pending, or
-never-imported test is MISSING.
-
-**Any `partial` or `missing` → report Job 1 and do NOT execute the Manual Verification items.**
 
 ## Job 2 — Execute
 
@@ -103,7 +94,7 @@ never-imported test is MISSING.
 
 ### Manual Verification — drive what a terminal can, tag the rest
 
-Runs only on clean Job 1. No Manual Verification items → say so and stop.
+Runs only on a `recheck` that leaves nothing `partial` or `missing`. No Manual Verification items → say so and stop.
 
 Run what the terminal can drive, including browser checks, and record the result on the item's line **in the plan**:
 
@@ -124,9 +115,8 @@ Answer in plain text, one entry per criterion, in the ticket's order, each start
 
 - **met** or **not met**, then `file:line` and one line on how it is met or what is missing. A criterion you marked `needs-manual` or `overridden` says so instead, with who settles it, or the sign-off line.
 - Then each item from `acceptance-criteria.md` that is not met, and each weakened or redundant test with `file:line`.
-- With no criteria in scope, say so.
 
 ## What this is not
 
-- **Not a code review** — a noticed bug is not a verdict item and not in the report.
-- **Not plan judgment** — check delivery against plan-as-written (+ Deviations); a wrong plan is a user finding, not your rewrite. A plan that drops a ticket AC without the sign-off or ruling above is a `missing` item, not a user finding.
+- **Not a code review** — a noticed bug is not in the report.
+- **Not plan judgment** — check delivery against plan-as-written (+ Deviations); a wrong plan is a user finding, not your rewrite.

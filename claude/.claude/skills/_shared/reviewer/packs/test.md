@@ -72,7 +72,7 @@ The user will specify a scope via arguments. Interpret it as follows:
 
 Leave out every other gap. A missing case, row, assertion or fixture in an existing test meets the same bar: never ask for one to make a test more complete. Zero gaps is a valid report. A ticket AC, a ticket line or a plan test strategy that no test checks is a gap whatever its cost; non-ticket criteria follow the bar above. The bar never applies to Step 3b.
 
-Before you judge a ticket AC or line, here or in the promise walk below, read `~/.claude/skills/_shared/ac-proof.md`: it decides which proof each one needs. For one that no test can check, file no gap. Name it under `Promises walked` with the one-line reason no test applies, or, when only a person can check it, the manual evidence it still needs.
+Before you judge a ticket AC or line, here or in the promise walk below, read `~/.claude/skills/_shared/ac-proof.md`: it decides which proof each one needs. For one that needs no new test, file no gap. Name it under `Promises walked` with the one-line reason no test applies, or, when only a person can check it, the manual evidence it still needs.
 
 Then walk the plan's promises for the units the branch touched: every Success Criteria line, every named contract value or mapping (a field, a key, a rendered string, a fallback such as "`X` when nil"), and every edge-case row. For each promise, grep the suite for the assertion that pins it. **Report the count in the header, always**: `Promises walked: N, unpinned: M`. File an unpinned promise as a gap, cited to the plan line, only when it is a ticket AC that a test can check, a plan test-strategy test, or a failure that meets 1 to 3 above; leave out minor unpinned promises.
 

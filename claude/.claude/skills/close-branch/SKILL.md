@@ -6,7 +6,7 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, LSP, Agent, SendMessage, As
 
 # Close branch
 
-One close of the finished branch, run by the main session: every reader looks at one frozen tree at the same time, you decide on everything they found, you fix it in one batch, fresh reviewers read the fixes, then one reader checks the criteria, and the checks run once, last, on the final code. Reviewers never edit.
+One close of the finished branch, run by the main session. Reviewers never edit.
 
 ## Step 1: scripts first
 
@@ -69,6 +69,18 @@ When the repo's CLAUDE.md or the lane brief says `merge_gate.py` lands this bran
    - `smell-reviewer`: the prompt `branch-prep` printed, verbatim, then: `Also judge the branch against each line of ~/.claude/skills/coder-core/quality-read.md.`
    - `docs-reviewer`, only when the branch changes an API, a config, a command or a doc: the same review-loop prompt.
    - `domain-language-reviewer`, only when the repo tracks a glossary: the same review-loop prompt.
+   - `plan-verifier`, with criteria: this prompt. Never check the criteria yourself in its place. Keep its agent id and each verdict in `<state>`.
+
+     ```
+     repo: <repo>
+     head: <HEAD sha>
+     ticket: <criteria label, or none (plan-only)>
+     criteria owner: <session or plan, when Step 1's sources name one; else omit>
+     plan: <plan or none>
+     decision log: <task dir>/03-decisions.md (when present; read for sign-offs)
+     diff scope: base <base>; `git diff <base>` covers committed and uncommitted changes
+     criteria file: <acceptance-criteria.md, when present>
+     ```
 5. While they run, read the diff yourself for a behavior change, a dropped case or a cross-file break. Run nothing that rewrites files.
 6. Wait for every report. Then take the snapshot again. When it is not `<first tree>`, name the changed files from `git diff --name-only <first tree> <new tree>` and stop.
 
@@ -104,20 +116,7 @@ Before Step 5, go through every report of this close once more, prose included, 
 
 ## Step 5: criteria, then the checks
 
-1. **Criteria.** With criteria, send `plan-verifier` on the code as it now stands, with no `model`:
-
-   ```
-   repo: <repo>
-   head: <HEAD sha>
-   ticket: <criteria label, or none (plan-only)>
-   criteria owner: <session or plan, when Step 1's sources name one; else omit>
-   plan: <plan or none>
-   decision log: <task dir>/03-decisions.md (when present; read for sign-offs)
-   diff scope: base <base>; `git diff <base>` covers committed and uncommitted changes
-   criteria file: <acceptance-criteria.md, when present>
-   ```
-
-   Never check the criteria yourself in place of plan-verifier. When its answer skips a criterion you sent, ask once more. Fix what it shows as not met by Step 3; those fixes get a review only when round 2 has not run.
+1. **Criteria.** With criteria, continue the same `plan-verifier` with SendMessage: `recheck`, the head, each criterion not yet met, each whose code or tests changed since its answer, the tests the fixes changed, and the plan's Manual Verification items. When it cannot be reached, send a new one the Step 2 prompt plus that message. Ask once more for one its answer skips. Fix what is not met by Step 3, then have it recheck that and the Manual Verification items; those fixes get a review only when round 2 has not run.
 2. **Checks, once, last.** Run the tests, lint and type checks of the parts `git diff --name-only <base>` shows, with the commands the repo documents (CLAUDE.md, README, package scripts, CI workflow), and each plan Automated Verification command those do not already cover. A repo with CI workflow files has CI: never run a whole suite there. Narrow a command that would, a plan's included, to the changed parts, and report the whole suite as left to CI. In a repo without any CI, run the whole suite once. A command answered from a cache counts as run; never clear or move a cache. Write the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the command that failed. Call a failure older than the branch only after the same test fails on a copy of the base. Report each command with its result.
 3. **Credit.** Take the snapshot as `reviewed_tree`. Write the credit row only when the checks of the changed parts pass, no must-fix finding is open, no criterion is unmet and no file is still unread: `merge_gate.py` and the push check read it as reviewed.
    `python3 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --scope branch-exit --reviewers <each reviewer sent, without plan-verifier>`.
@@ -130,7 +129,7 @@ Before Step 5, go through every report of this close once more, prose included, 
 Then print the last message from what you already hold, without dispatching an agent or re-reading code:
 
 - **Findings:** each one and what happened to it: fixed, shown wrong, ruled to stay (a should-fix with its reason), deferred, still open, or an ask.
-- **Criteria:** each as plan-verifier answered it, with what a person must still check and how. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.
+- **Criteria:** each as plan-verifier last answered it. What only a person can check is open, never met: say how to check it. Start no work on it after the commit. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.
 - **Checks:** each command and its result, and whether credit was recorded, or why not.
 - **Not reviewed:** each file still unread, and by which reviewer; or none.
 - **Files cleanup deletes:** the plan folder, and by name each file in `extra_files`; or none.
