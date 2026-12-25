@@ -47,7 +47,7 @@ REPEAT_RECORD_KEYS = ("work_tree", "notes_length", "feedback_digest")
 SHOWN_PATHS = 5
 REPEAT_BLOCK_TEXT = (
     "[fork-write-scope] this stop repeats the last stop's `To go on:` line, and nothing changed since "
-    "phase_start.py --resume (same HEAD, same work tree, same plan file). Write it again with a `Repeat stop: "
+    "the run was resumed (same HEAD, same work tree, same plan file). Write it again with a `Repeat stop: "
     "<the one step that clears it>` line above `To go on:`."
 )
 UNREADABLE_RESUME_TEXT = (
@@ -56,10 +56,10 @@ UNREADABLE_RESUME_TEXT = (
     "for the user - blocked."
 )
 BLOCK_TEXT = (
-    "[fork-write-scope] this /code resume changed source since phase_start.py --resume ({count} path(s): "
+    "[fork-write-scope] this /code run changed source since it was resumed ({count} path(s): "
     "{shown}), and no phase check passed on it. Run the phase check (~/.claude/skills/code/SKILL.md, Phase end; "
-    "--base <phase base>, the sha phase_start.py printed) before the stop. When the phase stops unfinished, write "
-    "the stop again: it is refused once."
+    "--base <phase base>, the sha in the run folder's phase-base file) before the stop. When the phase stops "
+    "unfinished, write the stop again: it is refused once."
 )
 
 
