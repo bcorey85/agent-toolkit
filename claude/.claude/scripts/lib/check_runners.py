@@ -42,7 +42,7 @@ NON_RUFF_LEAVE_OUT_FLAG_SETS = [flags for runner, flags in LEAVES_OUT_FLAGS.item
 CHECK_RUN_LEAVES_OUT_FLAGS = set().union(*NON_RUFF_LEAVE_OUT_FLAG_SETS)
 
 
-DjangoInvocation = namedtuple("DjangoInvocation", ["script", "options", "targeted"])
+DjangoInvocation = namedtuple("DjangoInvocation", ["options", "targeted"])
 
 
 def django_label_positions(args, value_options):
@@ -67,7 +67,7 @@ def django_invocation(words):
     labels = set(django_label_positions(args, MANAGE_TEST_VALUE_OPTIONS))
     options = [word for index, word in enumerate(args) if index not in labels]
     excludes = any(word.split("=", 1)[0] in LEAVES_OUT_FLAGS["manage.py"] for word in options)
-    return DjangoInvocation(words[1], options, bool(labels) or excludes)
+    return DjangoInvocation(options, bool(labels) or excludes)
 
 
 PYTEST_MODULE_WORDS = ["-m", "pytest"]
@@ -252,44 +252,24 @@ NON_TEST_PROGRAMS = _words(
     "test cd git rg grep echo cat ls find diff head tail sed less more tac nl awk cut sort uniq wc jq strings bat"
 )
 NON_PROGRAM_KINDS = ("test", "declaration", "unset")
-DJANGO_TEST_RUN = re.compile(r"\bmanage\.py\s+test\b")
-# The runner families a test command can run, read from its text.
-RUNNER_FAMILY_PATTERNS = {
-    "js": re.compile(r"\b(?:vitest|jest|mocha)\b|\b(?:npm|pnpm|yarn|bun|npx)\b.*\btest\b"),
-    "python": DJANGO_TEST_RUN,
-    "cargo": re.compile(r"\bcargo\s+(?:test|nextest)\b"),
-}
 
 # What is a check: a test, lint, typecheck or build run. A program here is a check with any arguments.
 CHECK_PROGRAMS = word_set(
     "tsc eslint ruff mypy golangci-lint rspec phpunit shellcheck luacheck stylua bats pyright"
 ) | set(TEST_RUNNER_WORDS)
-# By program: the subcommands that make it a check.
-CHECK_SUBCOMMANDS = {
-    "go": {"test", "vet"},
-    "cargo": {"test", "nextest", "clippy", "check"},
-    "dotnet": {"test"},
-    "mvn": {"test"},
-    "gradle": {"test"},
-    "make": {"test", "lint", "check", "typecheck"},
-}
 PACKAGE_SCRIPT_RUNNERS = {"npm", "pnpm", "yarn", "bun"}
 # The package-manager verbs that run the script named by the next word.
 RUN_VERBS = {"run", "run-script"}
 # Package-manager verbs that add, remove or change a package: a test word after one names a package.
 PACKAGE_VERBS = {"install", "i", "ci", "add", "remove", "uninstall", "rm", "update", "link", "upgrade", "up", "un"}
-# Programs that add a package or look one up. One of these programs given a verb of PACKAGE_VERBS_AND_LOOKUPS is a
-# package step.
+# Programs that add a package or look one up.
 PACKAGE_MANAGERS = word_set("pip pip3 uv npm pnpm yarn bun poetry pipenv pdm cargo pipx brew apt apt-get dnf yum apk")
-PACKAGE_VERBS_AND_LOOKUPS = PACKAGE_VERBS | word_set("show list ls info view download search why outdated")
 # The package-manager flags that take a value word, which is no verb. `-w` takes one in npm only; elsewhere it is a
 # switch (pnpm `--workspace-root`).
 PACKAGE_VALUE_FLAGS = {"--filter", "-F", "-w", "--workspace"}.union(*PACKAGE_FOLDER_FLAGS.values())
-LOOKUP_PROGRAMS = {"which", "whereis", "type"}
 # The words besides the PACKAGE_BINARY_LAUNCHERS word with which a package manager runs the next word as a program
 # (`bun x vitest`, `pnpm dlx vitest`).
 PACKAGE_EXTRA_EXEC_WORDS = {"npm": ["x"], "pnpm": ["dlx"], "yarn": ["dlx", "exec"], "bun": ["exec", "x"]}
-CHECK_SCRIPTS = {"test", "lint", "typecheck", "type-check", "check", "build"}
 
 
 def step_runs_tests(words, runner_words=TEST_RUNNER_WORDS):
@@ -379,21 +359,6 @@ def step_runs_test_runner_script(words):
     return runner_script_arguments(words) is not None
 
 
-def step_installs_or_looks_up(words):
-    # True when the step is a `PACKAGE_MANAGERS` step with a verb of `PACKAGE_VERBS_AND_LOOKUPS`, a
-    # `LOOKUP_PROGRAMS` step, or `command -v` (`pip install pytest`, `pip show pytest`,
-    # `npm install -D jest`, `uv add pytest`, `which pytest`, `command -v pytest`): a runner word there names a
-    # package, not a run.
-    program = os.path.basename(words[0])
-    if program in LOOKUP_PROGRAMS:
-        return True
-
-    if program == "command":
-        return bool({"-v", "-V"}.intersection(words[1:2]))
-
-    return package_manager_verb(words) in PACKAGE_VERBS_AND_LOOKUPS
-
-
 def package_manager_verb(words):
     # The verb of a package-manager step: the first word after the program that is no flag, or the second after
     # `uv pip` or `uv tool`. `python -m pip` is `pip`. None when the step is no package-manager step.
@@ -437,11 +402,6 @@ def names_test_runner(command):
     # True when the command text names a test runner anywhere, a search or print step included. runs_tests is the
     # narrower reading; a caller that must not miss a runner takes either.
     return bool(TEST_RUNNER.search(command))
-
-
-def names_django_test_run(command):
-    # True when the command text names `manage.py test`, a command that only names it included.
-    return bool(DJANGO_TEST_RUN.search(command))
 
 
 def cargo_test_arguments(words):

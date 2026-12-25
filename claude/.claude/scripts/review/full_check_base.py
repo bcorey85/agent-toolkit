@@ -15,8 +15,6 @@ ANY_HEADING = re.compile(r"^\s*#{1,6}\s")
 CI_WORD = re.compile(r"\bCI\b")
 NO_CHECK_REMEDY = "Add the line `Quality check (<repo name>): `<command>`` to your machine-local CLAUDE.local.md."
 
-
-# Where the command came from, kept in the receipt's started row.
 ResolvedCheck = collections.namedtuple("ResolvedCheck", "command source")
 SOURCE_DISCOVERED = "discovered"
 

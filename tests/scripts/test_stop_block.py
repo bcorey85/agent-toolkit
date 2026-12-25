@@ -11,39 +11,24 @@ import stop_block
 
 
 class BlockLineTest(unittest.TestCase):
-    def test_no_reason_gives_none(self):
-        for reasons in ([], [None, ""]):
-            with self.subTest(reasons=reasons):
-                self.assertIsNone(stop_block.block_line(reasons, "reply", show_reply=True))
-
-    def test_empty_reasons_are_dropped_and_the_rest_joined_with_one_space(self):
-        decision = json.loads(stop_block.block_line(["first.", None, "", "second."], "", show_reply=False))
-        self.assertEqual(decision, {"decision": "block", "reason": "first. second."})
-
-    def test_show_reply_false_leaves_out_the_system_message_key(self):
-        decision = json.loads(stop_block.block_line(["why"], "a reply", show_reply=False))
-        self.assertNotIn("systemMessage", decision)
-
     def test_an_empty_reply_leaves_out_the_system_message_key(self):
-        decision = json.loads(stop_block.block_line(["why"], "", show_reply=True))
+        decision = json.loads(stop_block.block_line("why", ""))
         self.assertNotIn("systemMessage", decision)
 
     def test_a_shown_reply_ends_the_reason_with_the_hidden_reply_note(self):
-        decision = json.loads(stop_block.block_line(["why."], "a reply", show_reply=True))
+        decision = json.loads(stop_block.block_line("why.", "a reply"))
         self.assertEqual(decision["reason"], f"why. {stop_block.HIDDEN_REPLY_NOTE}")
 
     def test_no_shown_reply_leaves_the_hidden_reply_note_out(self):
-        for reply, show_reply in (("a reply", False), ("", True)):
-            with self.subTest(reply=reply, show_reply=show_reply):
-                decision = json.loads(stop_block.block_line(["why."], reply, show_reply=show_reply))
-                self.assertEqual(decision["reason"], "why.")
+        decision = json.loads(stop_block.block_line("why.", ""))
+        self.assertEqual(decision["reason"], "why.")
 
     def test_a_short_reply_shows_as_label_blank_line_reply(self):
-        decision = json.loads(stop_block.block_line(["why"], "a reply", show_reply=True))
+        decision = json.loads(stop_block.block_line("why", "a reply"))
         self.assertEqual(decision["systemMessage"], f"{stop_block.REPLY_LABEL}\n\na reply")
 
     def test_a_reply_over_the_limit_is_cut_to_fit_and_ends_on_the_cut_line(self):
-        decision = json.loads(stop_block.block_line(["why"], "x" * 20_000, show_reply=True))
+        decision = json.loads(stop_block.block_line("why", "x" * 20_000))
         message = decision["systemMessage"]
         self.assertLessEqual(len(message), stop_block.SYSTEM_MESSAGE_LIMIT)
         self.assertTrue(message.endswith(stop_block.CUT_LINE))

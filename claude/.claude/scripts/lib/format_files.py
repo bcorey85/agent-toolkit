@@ -1,7 +1,6 @@
 """The repo's autofix formatters, run on a list of files: oxlint or eslint --fix for web scripts; oxfmt or Prettier,
-or Biome when configured at turn end, for web and document files; and (when asked) ruff for Python files.
-Also `lint_problems`, a check-mode lint that fixes nothing:
-ruff, oxlint or eslint, returning (command, output) per failing linter. Any repo, any file list."""
+or Biome when configured at turn end, for web and document files; and (when asked) ruff for Python files. Any repo, any
+file list."""
 
 import contextlib
 import json
@@ -24,7 +23,6 @@ from pre_commit_format import top_level_exclude as top_level_exclude
 from toml_file import read_toml
 from worktree_snapshot import UNREADABLE, file_hash
 
-LINT_TIMEOUT_SECONDS = 300
 LINT_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".vue")
 FORMAT_ONLY_SUFFIXES = (".json", ".css", ".scss", ".md")
 PYTHON_SUFFIX = ".py"
@@ -50,9 +48,6 @@ ESLINT_FLAT_CONFIG_FILES = (
     "eslint.config.mts",
     "eslint.config.cts",
 )
-# With this flag oxlint exits 0 when its ignore config leaves out every named file. Older releases reject it.
-OXLINT_ALLOW_NO_FILES_FLAG = "--no-error-on-unmatched-pattern"
-OXLINT_FLAG_PROBES = {}
 LINT_TOOLS = ("oxlint", "eslint")
 FORMAT_TOOLS = ("oxfmt", "prettier")
 WEB_FORMAT_COMMANDS = {
@@ -230,51 +225,21 @@ def web_fix_tool(repo, configured_only=False, top=None):
     return first_lint_tool(tool_available(repo, "oxlint", top), locally_installed(repo, "eslint", top))
 
 
-def web_check_tool(repo, top=None):
-    """ "oxlint", "eslint" or None: the first web linter that the folder `repo` configures and that can run, for the
-    check-mode lint of `lint_problems`. A binary may be hoisted to any folder up to `top`."""
-    use_oxlint = tool_configured(repo, "oxlint") and tool_available(repo, "oxlint", top)
-    use_eslint = tool_configured(repo, "eslint") and tool_available(repo, "eslint", top)
-    return first_lint_tool(use_oxlint, use_eslint)
-
-
 def web_tool_launcher(repo, tool, top=None):
     """The local binary (`local_binary`), else the bare tool name for PATH. Never npx, which does not search PATH."""
     binary = local_binary(repo, tool, top)
     return [binary or tool]
 
 
-def web_lint_command(repo, tool, lint_files, fix, top=None):
+def web_lint_command(repo, tool, lint_files, top=None):
     launcher = web_tool_launcher(repo, tool, top)
-    fix_flags = ["--fix"] if fix else []
     if tool == "oxlint":
-        # The fix pass does not read the exit code, so only the check asks oxlint what it accepts.
-        ignore_flags = [] if fix else oxlint_ignore_flags(launcher, repo)
-        return [*launcher, *fix_flags, *ignore_flags, *lint_files]
+        return [*launcher, "--fix", *lint_files]
     if not uses_eslint_flat_config(repo):
         # Legacy .eslintrc mode rejects --no-warn-ignored, and with --max-warnings=0
         # the "file ignored" warning for an ignored file would exit 1.
-        return [*launcher, *fix_flags, *lint_files]
-    if not fix:
-        # Check mode: only eslint errors are violations, as in eslint's own exit code that CI and pre-commit use.
-        return [*launcher, "--no-warn-ignored", *lint_files]
-    return [*launcher, *fix_flags, "--no-warn-ignored", "--max-warnings=0", *lint_files]
-
-
-def oxlint_ignore_flags(launcher, repo):
-    """[OXLINT_ALLOW_NO_FILES_FLAG] when this oxlint's --help lists the flag, else []. A process caches the first
-    probe per launcher and repo that exits 0; a failed probe runs again on the next call."""
-    key = (tuple(launcher), str(repo))
-    if key in OXLINT_FLAG_PROBES:
-        return list(OXLINT_FLAG_PROBES[key])
-
-    code, help_text = script_utils.run_command([*launcher, "--help"], repo, timeout=LINT_TIMEOUT_SECONDS)
-    flags = [OXLINT_ALLOW_NO_FILES_FLAG] if OXLINT_ALLOW_NO_FILES_FLAG in help_text else []
-    if code != 0:
-        return flags
-
-    OXLINT_FLAG_PROBES[key] = flags
-    return list(flags)
+        return [*launcher, "--fix", *lint_files]
+    return [*launcher, "--fix", "--no-warn-ignored", "--max-warnings=0", *lint_files]
 
 
 def uses_eslint_flat_config(repo):
@@ -324,7 +289,7 @@ def run_web_lint_fix(repo, lint_files, configured_only, top):
     lint_tool = web_fix_tool(repo, configured_only, top)
     tool_files = web_lint_files(repo, lint_tool, lint_files) if lint_tool else []
     if tool_files:
-        command = web_lint_command(repo, lint_tool, tool_files, fix=True, top=top)
+        command = web_lint_command(repo, lint_tool, tool_files, top=top)
         run_quiet(command, repo)
 
 
@@ -395,10 +360,9 @@ def ruff_matches(repo, binary, version):
     return code == 0 and output.split()[:2] == ["ruff", version]
 
 
-def ruff_binary(repo, revisions, *, fix, allow_fallback=None):
-    """Use PATH as before unless pre-commit pins Ruff. Only a verified match may write or check formatting;
-    when `allow_fallback` is true (default when `fix` is false), keep read-only PATH lint rather than hiding
-    its failures. Always print to stderr when a pin has no matching binary."""
+def ruff_binary(repo, revisions, *, fix):
+    """Use PATH as before unless pre-commit pins Ruff. Only a verified match may write; when `fix` is false, keep
+    read-only PATH lint rather than hiding its failures. Always print to stderr when a pin has no matching binary."""
     on_path = "ruff" if shutil.which("ruff") else None
     if not revisions:
         return on_path
@@ -410,13 +374,10 @@ def ruff_binary(repo, revisions, *, fix, allow_fallback=None):
                 return binary
         if on_path and ruff_matches(repo, on_path, version):
             return on_path
-    can_fallback = (not fix) if allow_fallback is None else allow_fallback
-    if can_fallback:
-        action = "linting with PATH Ruff" if on_path else "skipping lint"
-    else:
-        action = "skipping autofix" if fix else "skipping format check"
+    lint_action = "linting with PATH Ruff" if on_path else "skipping lint"
+    action = "skipping autofix" if fix else lint_action
     print(f"format_files: no Ruff matches pre-commit rev {', '.join(sorted(revisions))}; {action}", file=sys.stderr)
-    return on_path if can_fallback else None
+    return None if fix else on_path
 
 
 def files_seen_by_hooks(hooks, hook_ids, python_files):
@@ -647,69 +608,6 @@ def add_to_groups(sorted_files, path, include_python):
         sorted_files.python.append(path)
     elif path.endswith(RUST_SUFFIX):
         sorted_files.rust.append(path)
-
-
-def lint_command_problem(command, repo):
-    """[(command text, output)] when the command ran and exited non-zero or timed out, else []. Only a linter that
-    cannot start (command not found) is exempt."""
-    code, output = script_utils.run_command(command, repo, timeout=LINT_TIMEOUT_SECONDS)
-    # Fail-open on purpose for a missing program only: nothing ran, so there is nothing to report. A timeout
-    # is fail-closed: an unfinished lint is no proof the files are clean.
-    if code in (0, script_utils.COMMAND_NOT_FOUND_EXIT_CODE):
-        return []
-    return [(" ".join(command), output)]
-
-
-def web_lint_problems(folder, lint_files, top):
-    web_tool = web_check_tool(folder, top)
-    tool_files = web_lint_files(folder, web_tool, lint_files) if web_tool else []
-    if not tool_files:
-        return []
-    command = web_lint_command(folder, web_tool, tool_files, fix=False, top=top)
-    return lint_command_problem(command, folder)
-
-
-def lint_problems(repo, paths):
-    """The lint violations the repo's configured linters report on the existing files among `paths`, as a list of
-    (command text, output), one per linter that exited non-zero. Nothing is fixed. Python files go to
-    `ruff check` using `ruff_binary` when configured (only the files `ruff_targets` returns); files the
-    top-level pre-commit `exclude:` matches are skipped; web files go to the oxlint or eslint that the nearest folder
-    above them (up to the repo root) configures and has installed, run from that folder (see `web_lint_files`).
-    [] when every linter passes or none applies."""
-    pre_commit = read_pre_commit_config(repo)
-    files = sort_files(repo, paths, include_python=True, pre_commit=pre_commit)
-    problems = []
-    if files.python and repo_configures_ruff(repo, pre_commit):
-        ruff_files = ruff_targets(repo, files.python, pre_commit).check
-        revisions = pre_commit.ruff_revisions()
-        if ruff_files and (ruff := ruff_binary(repo, revisions, fix=False)):
-            # A repo can set fix = true. Never let a fallback linter rewrite a pinned file.
-            read_only = ["--no-fix"] if revisions else []
-            ruff_command = [ruff, "check", *read_only, "--force-exclude", "--output-format", "concise", *ruff_files]
-            problems += lint_command_problem(ruff_command, repo)
-    # Grouped by config only: a folder that merely holds a linter binary must not hide a config above it.
-    check_groups = web_groups(repo, files.lint, LINT_TOOLS, folder_has_tool=tool_configured)
-    for folder, lint_files in check_groups.items():
-        problems += web_lint_problems(folder, lint_files, top=repo)
-    return problems
-
-
-def pre_commit_fallback_problems(repo, paths):
-    """Read-only lint plus `ruff format --check` fallback when `.pre-commit-config.yaml` exists without `pre-commit`."""
-    problems = lint_problems(repo, paths)
-    pre_commit = read_pre_commit_config(repo)
-    files = sort_files(repo, paths, include_python=True, pre_commit=pre_commit)
-    if not files.python or not repo_formats_with_ruff(repo, pre_commit):
-        return problems
-    format_files_list = ruff_targets(repo, files.python, pre_commit).format
-    if not format_files_list:
-        return problems
-    ruff = ruff_binary(repo, pre_commit.ruff_revisions(), fix=False, allow_fallback=False)
-    if not ruff:
-        return problems
-    format_args = ruff_hook_args(pre_commit.ruff_hooks, (RUFF_FORMAT_HOOK_ID,), RUFF_FORMAT_SKIP_ARGS)
-    command = [ruff, "format", "--check", "--force-exclude", *format_args, *format_files_list]
-    return problems + lint_command_problem(command, repo)
 
 
 def turn_end_tool_configured(repo, name, *, on_read_error=False):

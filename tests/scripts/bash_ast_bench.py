@@ -33,7 +33,6 @@ READER_PROBES = frozenset({"steps"})
 # (the value its docstring states). and_step_scopes gives the stripped text as its one step.
 UNREADABLE_VALUES = {
     "check_scan.command_check_scope": "unresolved",
-    "check_scan.runs_whole_check": False,
     "check_scope.runs_tests": False,
     "criteria_verdict.has_pipe": False,
     "bash_opened_paths.bash_opened_paths": [],
@@ -55,7 +54,6 @@ LIVE_SUBSTITUTION = re.compile(r"(?<!\\)(?:\\\\)*(\$\(|`)")
 SHELL_PROGRAMS = frozenset({"bash", "sh", "zsh", "dash", "ksh", "ssh", "eval", "source", "."})
 ANY_TRUE_PROBES = frozenset(
     {
-        "check_scan.runs_whole_check",
         "check_scope.runs_tests",
         "criteria_verdict.has_pipe",
     }

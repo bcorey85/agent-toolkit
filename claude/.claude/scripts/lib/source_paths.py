@@ -1,7 +1,6 @@
-"""Which file paths count as source: not a test, a lockfile or a generated file. The one owner of the two test-file
-rules every gate reads: `is_test_path` (the file belongs to the tests) and `is_runnable_test_file` (a test runner
-can take it alone as a target). It also owns `is_index_file` (an index filename) and `is_style_file` (a
-stylesheet), which simplify slicing leaves out of its counts. It also owns the check-part path kinds
+"""Which file paths count as source: not a test, a lockfile or a generated file. The one owner of the test-file rule
+every gate reads, `is_test_path` (the file belongs to the tests). It also owns `is_index_file` (an index filename) and
+`is_style_file` (a stylesheet), which simplify slicing leaves out of its counts. It also owns the check-part path kinds
 `is_package_path` (JS/TS/CSS/HTML/JSON), `is_shared_path` (HTML and JSON, which both kinds of code read) and
 `is_python_path` (.py and Python project config), which check discovery narrows the full check by, and
 `is_code_path` (code, not prose or data/config), which the concentration gate, fix churn and the collapse check read."""
@@ -26,8 +25,6 @@ LOCKFILE_NAMES = {
     "pdm.lock",
     "Pipfile.lock",
 }
-# Folders that hold the installed packages of a checkout.
-ENVIRONMENT_FOLDERS = frozenset({".venv", "venv", "node_modules"})
 SCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs")
 INDEX_NAMES = {"index.js", "index.jsx", "index.ts", "index.tsx", "index.mjs", "index.cjs", "__init__.py"}
 STYLE_SUFFIXES = (".css", ".scss", ".sass", ".less", ".styl", ".pcss")
@@ -75,8 +72,7 @@ def is_python_path(path):
 
 def is_test_path(path):
     """Whether the file belongs to the tests: test-named, or anywhere under a test folder, support files
-    (conftest.py, factories, fixtures) included. It never counts toward source size. A file can be a test file and
-    still not run alone; see `is_runnable_test_file`."""
+    (conftest.py, factories, fixtures) included. It never counts toward source size."""
     lowered = path.lower()
     name = lowered.rsplit("/", 1)[-1]
     parts = lowered.split("/")[:-1]
@@ -115,30 +111,6 @@ def is_spec_name(name):
 def names_spec_file(text):
     """Whether any word of the text, such as a failing check's log tail, names a spec file."""
     return any(is_spec_name(word.rsplit("/", 1)[-1]) for word in text.split())
-
-
-def is_runnable_test_file(path, counts_jest_tests_folder=False, discovers_django_tests=False):
-    """Whether a test runner can take the file alone as a target: test-named, or, for jest, which runs every script
-    file under __tests__/ by default, such a file. Support files under tests/ (__init__.py, conftest.py, factories)
-    are test files but do not run alone. The test_ prefix, _test. infix and test.py/tests.py names are Python
-    conventions; .test. and .spec. hold for every language. `manage.py test` finds only modules that match its
-    default pattern, test*.py."""
-    name = path.rsplit("/", 1)[-1]
-    if discovers_django_tests:
-        return name.startswith("test") and name.endswith(".py")
-
-    lowered_name = name.lower()
-    if ".test." in lowered_name or is_spec_name(lowered_name):
-        return True
-
-    if lowered_name.endswith(".py") and is_test_name(lowered_name):
-        return True
-
-    if not counts_jest_tests_folder:
-        return False
-
-    parts = path.split("/")[:-1]
-    return "__tests__" in parts and lowered_name.endswith(SCRIPT_SUFFIXES)
 
 
 def is_migration_metadata(lowered_path):

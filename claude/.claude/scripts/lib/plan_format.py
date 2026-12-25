@@ -244,34 +244,6 @@ def parse_plan_with_closing_phases(plan_lines):
     return parse_plan(plan_lines, closing_skill)
 
 
-def _status_entries(plan_path):
-    """The plan's Phase Status entries. Raises OSError, UnicodeDecodeError or PlanFormatError when the plan cannot be
-    read."""
-    plan_lines = plan_file_of(plan_path).read_text().splitlines()
-    return parse_plan_with_closing_phases(plan_lines)["entries"]
-
-
-def phase_is_done(plan_path, number):
-    """Whether the plan's `## Phase Status` marks phase `number` done. Raises as _status_entries does."""
-    entries = _status_entries(plan_path)
-    return any(entry["number"] == number and entry["done"] for entry in entries)
-
-
-def is_ordinary_phase(plan_path, number):
-    """Whether the plan lists phase `number` once and it is no closing phase. Raises as _status_entries does."""
-    entries = _status_entries(plan_path)
-    closing_skills = [entry["closing"] for entry in entries if entry["number"] == number]
-    return closing_skills == [None]
-
-
-def phase_text(plan_lines, number):
-    """The text of the phase's section, or None when the plan has no section for it."""
-    section = phase_section(plan_lines, number)
-    if section is None:
-        return None
-    return "\n".join(plan_lines[section["start"] : section["end"]])
-
-
 def repo_root_for_plan(plan):
     """Worktree owning a plan, including plans under its retired git-dir plan root."""
     folder = pathlib.Path(plan).parent.resolve()

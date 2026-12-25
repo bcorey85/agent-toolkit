@@ -122,14 +122,6 @@ class SessionRegistryTest(unittest.TestCase):
         self.register("twin", "sid-second", os.getpid(), "3.json")
         self.assertEqual("sid-first", session_registry.row_for_name("twin")["sessionId"])
 
-    def test_a_row_is_found_by_session_id_only_while_its_pid_is_alive(self):
-        self.register("twin", "sid-dead", 10**30, "1.json")
-        self.register("twin", "sid-first", os.getpid(), "2.json")
-        self.register("twin", "sid-second", os.getpid(), "3.json")
-        self.assertEqual("sid-second", session_registry.row_for_session_id("sid-second")["sessionId"])
-        self.assertIsNone(session_registry.row_for_session_id("sid-dead"))
-        self.assertIsNone(session_registry.row_for_session_id("sid-absent"))
-
     def test_a_live_row_with_an_empty_name_gives_no_display_name(self):
         self.register("", "sid-unnamed", os.getpid(), "3.json")
         self.assertIsNone(session_registry.session_display_name("sid-unnamed"))
@@ -180,25 +172,3 @@ class SessionRegistryTest(unittest.TestCase):
         self.register("", "sid-unnamed", os.getpid(), "1.json")
         with self.assertRaises(session_registry.SessionLookupError):
             session_registry.live_row("")
-
-    def test_process_start_is_the_live_rows_started_at_in_seconds(self):
-        def row_with(started_at, pid):
-            row = {"pid": pid, "name": "n", "sessionId": "sid-s"}
-            if started_at is not None:
-                row["startedAt"] = started_at
-            (self.home / "sessions" / "1.json").write_text(json.dumps(row))
-
-        cases = (
-            ("ms value", 1700000000000, os.getpid(), 1700000000.0),
-            ("dead pid", 1700000000000, 2**22 + 12345, None),
-            ("missing", None, os.getpid(), None),
-            ("string", "1700000000000", os.getpid(), None),
-            ("bool", True, os.getpid(), None),
-        )
-        for label, started_at, pid, expected in cases:
-            with self.subTest(label):
-                row_with(started_at, pid)
-                self.assertEqual(session_registry.process_start_epoch("sid-s"), expected)
-        with self.subTest("no row"):
-            (self.home / "sessions" / "1.json").unlink()
-            self.assertIsNone(session_registry.process_start_epoch("sid-s"))

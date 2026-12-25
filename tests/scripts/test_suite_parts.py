@@ -12,8 +12,8 @@ import unittest
 DEFAULT_SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "suite_parts.py"
 SCRIPT = pathlib.Path(os.environ.get("SUITE_PARTS_SCRIPT") or DEFAULT_SCRIPT)
 PART_COUNT = 3
-# test_gate_commands.py is the one sharded file of the scratch suite (two processes).
-SUITE_TEST_COUNTS = {"test_gate_commands.py": 4, "test_plain_a.py": 2, "test_plain_b.py": 3}
+# test_git_discipline_gate.py is the one sharded file of the scratch suite (three processes).
+SUITE_TEST_COUNTS = {"test_git_discipline_gate.py": 4, "test_plain_a.py": 2, "test_plain_b.py": 3}
 
 
 def write_suite(root, test_counts, failing=()):

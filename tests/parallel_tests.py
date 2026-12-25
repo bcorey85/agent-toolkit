@@ -42,7 +42,6 @@ WORKER_NICENESS = 10
 # file's printed seconds are the sum over the processes that this run started.
 SHARDS = {
     "test_git_discipline_gate.py": 3,
-    "test_gate_commands.py": 2,
 }
 # Names the file where a test process writes how many tests the file holds and how many it took.
 SHARD_REPORT_VARIABLE = "PARALLEL_TESTS_SHARD_REPORT"
@@ -51,7 +50,6 @@ SUMMARY_FILE_VARIABLE = "SUITE_SUMMARY_FILE"
 # Slowest files by measured time, started before the rest (the rest start by file size, largest first).
 HEAVY_FIRST = [
     "test_git_discipline_gate.py",
-    "test_gate_commands.py",
     "test_herdr_lane_resume.py",
     "test_herdr_worktree_prune.py",
     "test_refactor_flow.py",

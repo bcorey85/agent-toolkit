@@ -25,15 +25,11 @@ def shown_reply(reply):
     return text[:kept_length] + ending
 
 
-def block_line(reasons, reply, show_reply):
-    """The JSON line a Stop hook prints to block, or None when no reason holds. With show_reply and a reply, it
-    also carries the reply in systemMessage and ends the reason with HIDDEN_REPLY_NOTE."""
-    found_reasons = [reason for reason in reasons if reason]
-    if not found_reasons:
-        return None
+def block_line(reason, reply):
+    """The JSON line a Stop hook prints to block. With a reply, it also carries the reply in systemMessage and ends the
+    reason with HIDDEN_REPLY_NOTE."""
+    if not reply:
+        return json.dumps({"decision": "block", "reason": reason})
 
-    if not (show_reply and reply):
-        return json.dumps({"decision": "block", "reason": " ".join(found_reasons)})
-
-    reason = " ".join([*found_reasons, HIDDEN_REPLY_NOTE])
-    return json.dumps({"decision": "block", "reason": reason, "systemMessage": shown_reply(reply)})
+    noted_reason = f"{reason} {HIDDEN_REPLY_NOTE}"
+    return json.dumps({"decision": "block", "reason": noted_reason, "systemMessage": shown_reply(reply)})

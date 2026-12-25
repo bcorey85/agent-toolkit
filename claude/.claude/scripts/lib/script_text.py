@@ -25,8 +25,6 @@ REVIEWERS = re.compile(r"^([a-z]+-)*reviewer(-deep)?$")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---[ \t]*(?:\n|\Z)", re.DOTALL)
 FRONTMATTER_LIST_ITEM = re.compile(r"^\s+-\s+(.+?)\s*$")
 SKILL_BASE_MARKER = "Base directory for this skill:"
-# The line that starts the stamp the coder gate appends to a hand-back message. Everything after it is the gate's text.
-HAND_BACK_GATE_MARKER = "\n\nHAND-BACK GATE:"
 TIMEOUT_EXIT_CODE = 124
 COMMAND_NOT_FOUND_EXIT_CODE = 127
 REPO_NAME_SCRIPT = pathlib.Path(__file__).resolve().parent.parent / "tools" / "repo-name"

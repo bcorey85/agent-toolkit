@@ -15,7 +15,6 @@ sys.path[:0] = [str(toolkit_paths.REVIEW_DIR), str(toolkit_paths.LIB_DIR), str(t
 import code_relay  # noqa: E402
 import iso_time  # noqa: E402
 import review_credit  # noqa: E402
-import reviewed_tree  # noqa: E402
 
 SCRIPT = pathlib.Path(os.environ.get("CODE_RELAY_SCRIPT") or toolkit_paths.CODE_DIR / "code_relay.py")
 SESSION = "relay-session"
@@ -310,7 +309,7 @@ class ReviewedTreeRelayTest(unittest.TestCase):
         nested = self.repo / "nested"
         nested.mkdir()
         subprocess.run(["git", "init", "-q", str(nested)], check=True)
-        self.assertIsNone(reviewed_tree.notes_free_fingerprint(self.repo))
+        self.assertIsNone(review_credit.code_fingerprint(self.repo, "origin/master", target=None))
 
         result = self.relay()
 

@@ -43,19 +43,13 @@ def crash_line(gate_name, error, before_read=True, tool="Bash"):
 def guard(gate_name, module_name="__main__", tool="Bash"):
     """Turn an uncaught exception at the module's top level into exit 2 with a stderr line that names the gate.
 
-    Does nothing unless `module_name` is `__main__`: a gate imported as a library keeps the caller's excepthook.
-    Returns a function that puts the default excepthook back, for a gate whose later code is not a hook (a CLI verb
-    keeps its traceback)."""
+    Does nothing unless `module_name` is `__main__`: a gate imported as a library keeps the caller's excepthook."""
     if module_name != "__main__":
-        return lambda: None
+        return
 
     def block_on_crash(_error_type, error, _traceback):
         sys.stderr.write(crash_line(gate_name, error, tool=tool))
         sys.stderr.flush()
         os._exit(2)
 
-    def release():
-        sys.excepthook = sys.__excepthook__
-
     sys.excepthook = block_on_crash
-    return release

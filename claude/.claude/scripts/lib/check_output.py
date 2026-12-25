@@ -1,7 +1,6 @@
 """Reading the output of a check command (a test run, a lint, a full check): whether the environment could not run it,
 and which tests failed."""
 
-import pathlib
 import re
 
 import script_utils
@@ -27,10 +26,8 @@ SUMMARY_FAILURE = re.compile(
 )
 MAX_FAILING_TEST_LINES = 20
 
-# Exit codes and runner text that mean the check never ran: the shell found no program or could not run it, uv,
-# poetry or pipenv could not start one, or the package manager found no package manifest where it ran.
-COMMAND_NOT_RUN_CODES = {126, 127}
-# The last form is systemd-run failing to start the memory-capped scope the check runs in.
+# Runner text that means the check never ran: uv, poetry or pipenv could not start a program. The last form is
+# systemd-run failing to start the memory-capped scope the check runs in.
 RUNNER_CANNOT_START = re.compile(
     r"Failed to spawn: |Command not found: "
     r"|the command \S+ could not be found within PATH"
@@ -75,40 +72,7 @@ ENVIRONMENT_GAP_LINE = re.compile(
     r"|[\w.]*Error: connection to server at .* failed: Connection refused"
     r"|(?:\w*Error: )?(?:connect )?ECONNREFUSED\b|(?:Error: (?:P1001: )?)?Can't reach database server"
 )
-NO_PACKAGE_MANIFEST = re.compile(
-    r"ERR_PNPM_NO_IMPORTER_MANIFEST_FOUND|Couldn't find a package\.json"
-    r"|ENOENT[^\n]*package\.json|package\.json[^\n]*ENOENT",
-    re.I,
-)
-# A package manager that refuses to run here: the project asks for another package-manager or engine version.
-PACKAGE_MANAGER_MISMATCH = re.compile(
-    r"ERR_PNPM_BAD_PM_VERSION|ERR_PNPM_UNSUPPORTED_ENGINE|npm (?:ERR!|error) code EBADENGINE"
-    r"|This project is configured to use|The engine \"node\" is incompatible"
-)
-# A test-database collision: two runs of one repo's tests share a test database name, and one run drops or holds the
-# other's. Django's recreate error (its create error is logged whenever a stale test database exists, and Django then
-# recovers and runs the tests), and Postgres's in-use and missing-database errors on a `test_` database (psycopg's
-# InvalidCatalogName carries the same missing-database text).
-TEST_DB_COLLISION = re.compile(
-    r"Got an error recreating the test database"
-    r'|database "test_[^"]*" (?:is being accessed by other users|does not exist)'
-)
-# What a caller reports when the retry collides too: the collision and the fix.
-TEST_DB_COLLISION_FAULT = (
-    "test database collision (set DATABASES TEST NAME from an env var and add it to ~/.claude/gate-env.json)"
-)
-MISSING_MODULE = re.compile(r"No module named '?([A-Za-z_][\w.]*)")
-TESTS_FAILED = re.compile(r"\b\d+ failed\b")
-# A run that found no test to run: pytest exit 5, vitest and jest exiting non-zero, unittest and Django output.
-PYTEST_NO_TESTS_CODE = 5
-PYTEST_DESELECTED = re.compile(r"\b[1-9]\d* deselected\b")
-# What a caller that prints the command reports when pytest left out every test it collected. `env` keeps the option to
-# the phase that lists it.
-ALL_TESTS_DESELECTED_FAULT = (
-    "no test ran: pytest deselected every test it collected. When a `-m` filter in the repo's pytest settings leaves "
-    "them out, list this command as the first pytest command of the phase's Automated Verification, with "
-    "`env PYTEST_ADDOPTS=\"-m ''\"` in front of it to clear the filter, and run the check again"
-)
+# A run that found no test to run: vitest and jest exiting non-zero, unittest and Django output.
 NO_TESTS_RAN_OUTPUT = re.compile(
     r"No test(?: file)?s found, exiting with code [1-9]|(?i:\bno tests ran\b)"
     r"|(?m:^Ran 0 tests\b)"
@@ -128,35 +92,11 @@ PANIC_LINE = re.compile(
 # never prints `FAILED ` or `FAIL: `, so those need no shape.
 PYTEST_ERROR_LINE = r"ERROR (?=\S*(?:::|/|\.py))[^\s\[]+(?:\[.*\])?(?: - |$)"
 UNITTEST_ERROR_HEADER = r"ERROR: [\w.]+ \([\w.]+\)"
-UNITTEST_BLOCK_HEADER = re.compile(rf"(?:{UNITTEST_ERROR_HEADER}|FAIL: )")
-UNITTEST_BLOCK_END = re.compile(r"Ran \d+ tests?\b|FAILED \(")
 FAILING_TEST_LINE = re.compile(
     rf"^(?:FAILED (?!\()|{PYTEST_ERROR_LINE}|{UNITTEST_ERROR_HEADER}|FAIL: |\s*FAIL\s|\s*\xd7"
     r"|\s*test \S+ \.\.\. FAILED$)"
     rf"|{PANIC_LINE.pattern}"
 )
-FAILING_TESTS_HEADER = "Failing tests:\n"
-# A Django settings error under pytest, the pytest command that raises it, and the files whose change can raise it
-# themselves: a settings module or an app config.
-DJANGO_SETTINGS_ERROR = re.compile(r"ImproperlyConfigured|settings are not configured|Apps aren't loaded yet")
-PYTEST_COMMAND = re.compile(r"\bpytest\b")
-SYNTAX_ERROR = re.compile(r"\bSyntaxError\b")
-DJANGO_CONFIG_FILE = re.compile(r"(?:^|/)(?:[^/]*settings[^/]*\.py|apps\.py|settings/[^/]+)$")
-# A step that stops on a path that does not exist: git, the shell, `cd`, pytest and python given a script.
-MISSING_PATH_LINES = (
-    re.compile(r"^fatal: ambiguous argument '(?P<path>.*)': unknown revision or path not in the working tree"),
-    re.compile(r"^\S*sh: (?:line \d+: )?(?:cd: )?(?P<path>\S+): No such file or directory"),
-    re.compile(r"^\S*sh: \d+: cd: can't cd to (?P<path>\S+)"),
-    re.compile(r"^ERROR: file or directory not found: (?P<path>\S+)"),
-    re.compile(r"^\S*[Pp]ython[\d.]*: can't open file '(?P<path>[^']+)': \[Errno 2\] No such file or directory"),
-)
-
-
-def is_repo_module(module_name, repo_root):
-    top_name = module_name.split(".")[0]
-    root = pathlib.Path(repo_root)
-    bases = [root, root / "src"]
-    return any((base / top_name).is_dir() or (base / f"{top_name}.py").is_file() for base in bases)
 
 
 def failing_test_lines(output):
@@ -232,129 +172,6 @@ def missing_tool(code, output):
 def tool_not_found_text(tool):
     """`<tool> not found on PATH`."""
     return f"{tool} not found on PATH"
-
-
-def missing_tool_text(code, output):
-    """`<tool> not found on PATH` for a run that exited 127 on a named missing program, else None."""
-    tool = missing_tool(code, output)
-    if tool is None:
-        return None
-    return tool_not_found_text(tool)
-
-
-def tail_with_failing_tests(output, tail):
-    """The tail of the output with the failing-test lines of the whole output above it, the ones the tail does not
-    already hold."""
-    plain_tail = strip_ansi(tail)
-    missing = [line for line in failing_test_lines(output) if line not in plain_tail]
-    if not missing:
-        return tail
-    return FAILING_TESTS_HEADER + "\n".join(missing) + "\n\n" + tail
-
-
-def missing_path(lines):
-    """(line, path) for the first line that says a step stopped on a path that does not exist, else None."""
-    for raw_line in lines:
-        line = strip_ansi(raw_line)
-        match = next((match for pattern in MISSING_PATH_LINES if (match := pattern.match(line))), None)
-        if match:
-            return line.strip(), match.group("path")
-    return None
-
-
-def deselected_every_test(code, output):
-    """True when pytest collected tests and its options left all of them out, so none ran."""
-    plain = strip_ansi(output)
-    # A summary line comes from another step of the command, which did run tests.
-    if code != PYTEST_NO_TESTS_CODE or runner_summaries(plain, limit=1):
-        return False
-    return PYTEST_DESELECTED.search(plain) is not None
-
-
-def is_setup_fault(code, output, repo_root, include_missing_modules=True):
-    """A failure that says the environment cannot run the check, not that a check failed: the program is missing, the
-    runner cannot start it, no package manifest is where it ran, a run found no test to run, a package-manager or
-    engine version mismatch, or a module outside the repo is missing and no test ran to a failure. A failed test, a
-    missing repo module, a collection error that names no missing module from outside the repo or a name that does
-    not import is a real defect. With
-    include_missing_modules False, a missing module is always a defect: the change may have added an undeclared
-    dependency."""
-    if code in COMMAND_NOT_RUN_CODES:
-        return True
-
-    plain = strip_ansi(output)
-    if TESTS_FAILED.search(plain):
-        return False
-
-    # A test's own output may quote a cannot-start line: a run that reports a failed test is not one.
-    runner_cannot_start = not reports_test_failure(plain) and any(
-        is_runner_cannot_start_line(line.strip()) for line in plain.splitlines()
-    )
-    if runner_cannot_start or NO_PACKAGE_MANIFEST.search(plain):
-        return True
-
-    if PACKAGE_MANAGER_MISMATCH.search(plain):
-        return True
-
-    # The no-test lines a run prints at exit 0 count only at exit 0: beside another step's non-zero exit, that step is
-    # the reason.
-    ran_no_test = (
-        code == PYTEST_NO_TESTS_CODE
-        or NO_TESTS_RAN_OUTPUT.search(plain)
-        or (code == 0 and NO_TESTS_EXIT_ZERO.search(plain))
-    )
-    if ran_no_test and not failing_test_lines(plain):
-        return True
-
-    missing_modules = MISSING_MODULE.findall(plain)
-    if not include_missing_modules or not missing_modules:
-        return False
-    return not any(is_repo_module(name, repo_root) for name in missing_modules)
-
-
-def unittest_failure_blocks(plain):
-    """The text of each unittest `ERROR: ` or `FAIL: ` block: from its header to the next header, the `Ran N tests`
-    line or the `FAILED (` line, whichever comes first."""
-    blocks = []
-    current = None
-    for line in plain.splitlines():
-        if UNITTEST_BLOCK_HEADER.match(line):
-            current = [line]
-            blocks.append(current)
-        elif UNITTEST_BLOCK_END.match(line):
-            current = None
-        elif current is not None:
-            current.append(line)
-    return ["\n".join(block) for block in blocks]
-
-
-def is_test_db_collision(output):
-    """True when the output shows a test-database collision, which another run of the same tests causes. A run with a
-    failed test never reads as one, unless it is unittest output whose every failing block holds the collision text:
-    a teardown error after the results is not a collision to retry or excuse."""
-    plain = strip_ansi(output)
-    blocks = unittest_failure_blocks(plain)
-    if blocks:
-        return all(TEST_DB_COLLISION.search(block) for block in blocks)
-
-    if reports_test_failure(plain):
-        return False
-
-    return TEST_DB_COLLISION.search(plain) is not None
-
-
-def is_django_settings_fault(command, output, changed_file_list):
-    """A pytest run that failed on a Django settings error with no failed test: pytest has no Django settings, which
-    is not a code defect. A SyntaxError, or a change to a settings module or an app config, which can raise the
-    settings error itself, makes it a defect. Under `manage.py test` the settings load first, so a settings error
-    there comes from the repo's code."""
-    plain = strip_ansi(output)
-    if not PYTEST_COMMAND.search(command) or not DJANGO_SETTINGS_ERROR.search(plain):
-        return False
-
-    if TESTS_FAILED.search(plain) or SYNTAX_ERROR.search(plain):
-        return False
-    return not any(DJANGO_CONFIG_FILE.search(name) for name in changed_file_list)
 
 
 def check_verdict(command, code, output):

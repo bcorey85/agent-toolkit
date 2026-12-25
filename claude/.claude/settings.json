@@ -344,11 +344,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh ~/.claude/scripts/tools/hook-python ~/.claude/scripts/code/coder_gate.py hook",
-            "timeout": 3600
-          },
-          {
-            "type": "command",
             "command": "sh ~/.claude/scripts/tools/hook-python ~/.claude/scripts/review/open_child_gate.py"
           }
         ]
@@ -473,10 +468,6 @@
     "SubagentStop": [
       {
         "hooks": [
-          {
-            "type": "command",
-            "command": "sh ~/.claude/scripts/tools/hook-python ~/.claude/scripts/gates/turn_end_gate.py"
-          },
           {
             "type": "command",
             "command": "sh ~/.claude/scripts/tools/hook-python ~/.claude/scripts/telemetry/branch_facts.py turn",

@@ -58,20 +58,6 @@ def _load_json_file(file):
         return None, error
 
 
-def json_object_problem(file):
-    """Why `file` (a str or a Path) cannot be read as a JSON object, None when it can. The reader is the one
-    `read_json_object` uses."""
-    json_file = pathlib.Path(file)
-    found, error = _load_json_file(json_file)
-    if isinstance(error, FileNotFoundError):
-        return "file is missing"
-    if error is not None:
-        return f"{type(error).__name__}: {error}"
-    if not isinstance(found, dict):
-        return "file holds no JSON object"
-    return None
-
-
 def _transcript_tail(transcript_path, caller, unreadable=None):
     """The tail lines of a transcript, or None when it is missing, or `unreadable` when the read failed (that case
     prints a `could not read` line naming `caller` on stderr)."""
@@ -335,43 +321,6 @@ def state_file_path(state_dir, name, suffix):
     return pathlib.Path(state_dir) / (safe + suffix)
 
 
-def session_state_path(state_dir, session):
-    """The JSON file of `session` in `state_dir`."""
-    return state_file_path(state_dir, session, ".json")
-
-
-def write_session_state(state_dir, session, data):
-    """Write `data` as JSON to the file of `session` in `state_dir`, replacing it. No session id, no write."""
-    if not session:
-        return
-
-    state_file = session_state_path(state_dir, session)
-    state_file.parent.mkdir(parents=True, exist_ok=True)
-    write_text_atomically(state_file, json.dumps(data, indent=1))
-
-
-def read_session_state(state_dir, session, error_prefix):
-    """The JSON object of the session's file in `state_dir`. None for no session id or no file.
-    Fail-open: a file that cannot be read as an object is reported on stderr as `<error_prefix> <file>: <error>`
-    and reads as no file."""
-    if not session:
-        return None
-
-    state_file = session_state_path(state_dir, session)
-    try:
-        data = json.loads(state_file.read_text())
-    except FileNotFoundError:
-        return None
-    except (OSError, ValueError) as error:
-        print(f"{error_prefix} {state_file}: {error}", file=sys.stderr)
-        return None
-
-    if not isinstance(data, dict):
-        print(f"{error_prefix} {state_file}: not a JSON object", file=sys.stderr)
-        return None
-    return data
-
-
 def read_jsonl(path, *, strict_read=False):
     """A missing file is no rows; torn or non-object lines are skipped. Strict reads surface filesystem errors."""
     path = pathlib.Path(path)
@@ -423,12 +372,6 @@ def nearest_file_upward(start_directory, file_name, stop_directory):
         if directory == stop_directory or stop_directory not in directory.parents:
             return None
         directory = directory.parent
-
-
-def directory_relative_to(root_directory, directory):
-    """The directory's path under root_directory as text, or "" when it is root_directory itself. Both are
-    pathlib.Path."""
-    return str(directory.relative_to(root_directory)) if directory != root_directory else ""
 
 
 def is_executable_file_inside(root_directory, relative_path):

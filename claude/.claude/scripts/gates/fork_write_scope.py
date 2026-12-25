@@ -11,13 +11,6 @@ this check immediately.
 One Write outside a run folder passes: a rewrite of only the `## Comments` section of an existing `00-ticket.md` that
 leaves its criteria and issue sources as they were, which /close-branch makes inside a /code Close pass.
 
-Its stop.md Write is blocked when the run is a /code resume whose source changed and nothing clears the block
-(code/resume_review_gate.py): no review loop started, no review state file (stop_file_names.REVIEW_STATE_FILES) written
-since the resume, and no passing targeted check of the resumed phase that covers the tree. A changed tree is blocked
-once; an unreadable resume record or an unfingerprintable tree is blocked on every try until a review loop starts or
-writes a state file. Once per resume it also blocks a stop.md whose `To go on:` line repeats the previous stop's with
-nothing changed since the resume, until the stop carries a `Repeat stop: <step>` line.
-
 Fail-closed: a crash in the gate's own imports exits 2 and names the gate, for every Write. Any crash while judging a
 code-fork call exits 2 too. hook_input loads only for a code-fork call, and plan_format only for a code-fork Write to
 00-ticket.md: the imports of hook_input alone triple the hook's time, and every Write in every session runs this hook.
@@ -62,24 +55,6 @@ def in_run_folder(file_path):
     return git_dir_folder(file_path, RUN_FOLDER_NAME) is not None
 
 
-def resume_review_reason(file_path, content=""):
-    """The block text when file_path is stop.md of the run folder and a /code resume changed source that neither a
-    review loop (started, or with a state file from stop_file_names.REVIEW_STATE_FILES) nor the resumed phase's passing
-    targeted check covering the tree has cleared, or whose `content` repeats the previous stop's `To go on:` line with
-    nothing changed and no `Repeat stop:` line, else None. Fail-open with no resume record (the run is not a resume).
-    An unreadable record or a tree that cannot be fingerprinted is fail-closed here: the text names the review to run.
-    Any other crash propagates to main, which fails closed and names the gate."""
-    import stop_file_names
-
-    resolved = pathlib.Path(file_path).expanduser().resolve()
-    if resolved.name != stop_file_names.STOP_FILE or resolved.parent.name != RUN_FOLDER_NAME:
-        return None
-    sys.path.insert(0, os.path.join(os.path.dirname(LIB_DIR), "code"))
-    import resume_review_gate
-
-    return resume_review_gate.stop_write_block_reason(resolved, content)
-
-
 def ticket_rewrite_problem(file_path, content):
     """Why writing `content` to the ticket at file_path does more than rewrite its Comments section, or None when it
     does only that."""
@@ -118,15 +93,11 @@ def ticket_rewrite_problem(file_path, content):
 
 
 def write_block_reason(payload, hook_input):
-    """The block text for a code-fork Write outside a run folder that is no ticket Comments rewrite, or for stop.md
-    of a /code resume that resume_review_reason blocks, else None."""
+    """The block text for a code-fork Write outside a run folder that is no ticket Comments rewrite, else None."""
     tool_input = hook_input.tool_input_of(payload) or {}
     file_path = hook_input.edited_file_path(tool_input)
     if file_path and in_run_folder(file_path):
-        content = tool_input.get("content", "")
-        if not isinstance(content, str):
-            content = ""
-        return resume_review_reason(file_path, content)
+        return None
     # The unstripped value: the name judged here must be the name the Write tool gets.
     named_file = tool_input.get("file_path")
     if isinstance(named_file, str) and os.path.basename(named_file) == TICKET_FILE_NAME:

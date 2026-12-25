@@ -146,8 +146,7 @@ def scan_make(simple_command, scan):
     if arguments.runs_no_recipe:
         return
 
-    # A NAME=value argument can narrow the target, so the coder gate and a full-check receipt both let the call
-    # through.
+    # A NAME=value argument can narrow the target, so the coder gate lets the call through.
     if arguments.has_variable_assignment or simple_command.depth >= MAX_MAKE_DEPTH:
         scan.note("unresolved")
         return
@@ -235,8 +234,3 @@ def and_step_scopes(command, cwd):
         step_scopes.append((step, step_check_scope(step, cwd)))
         _, cwd = place_check_commands(step, cwd)
     return step_scopes
-
-
-def runs_whole_check(command, cwd):
-    # True when the command runs a whole test suite, lint or build.
-    return scanned_command(command, cwd).runs_whole()

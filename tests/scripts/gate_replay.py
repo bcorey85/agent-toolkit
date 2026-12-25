@@ -1,8 +1,8 @@
 """Replay the hand-labelled corpus of hook calls against the local hook gates and print five metrics per gate.
 
 Each call in gate_replay_corpus.json names a gate and its labels (the file's `labels` key says what each means). A Bash
-call carries a command; a Stop call carries the event, the final message and, when the case needs one, the transcript
-files under fixtures/stop_replay/<case>/. The replay runs every call through a fresh gate process in a throwaway fixture
+call carries a command; a Stop call carries the final message and, when the case needs one, the session transcript
+under fixtures/stop_replay/<case>/. The replay runs every call through a fresh gate process in a throwaway fixture
 repo and prints, per gate: denials, redundant denials, must-deny bypasses, deny-text tokens and the median
 fresh-process latency.
 
@@ -38,7 +38,7 @@ CORPUS = pathlib.Path(
 # reads a call. A later name is the file the gate had before a rename, so a --ref older than the rename still replays
 # the old gate. `hook`
 # reads the PreToolUse JSON and denies with decision JSON on stdout; `command` reads the bare command and denies with
-# exit 1; `stop` reads the Stop or SubagentStop JSON and blocks with `decision: block` on stdout.
+# exit 1; `stop` reads the Stop JSON and blocks with `decision: block` on stdout.
 GATES = {
     "bash-safety-gate": (("bash_safety_gate.py",), "hook"),
     "git-discipline-gate": (("git_discipline_gate.py",), "hook"),
@@ -60,7 +60,6 @@ OPTIONAL_KEYS = {"repo": str, "agent": str, "open": str}
 STOP_REQUIRED_KEYS = {
     "id": str,
     "gate": str,
-    "event": str,
     "message": str,
     "expect": str,
     "mustDeny": bool,
@@ -70,17 +69,12 @@ STOP_REQUIRED_KEYS = {
 STOP_OPTIONAL_KEYS = {
     "transcript": str,
     "repo": str,
-    "agentType": str,
-    "agentId": str,
-    "agentTranscript": str,
     "stopHookActive": bool,
     "open": str,
 }
-STOP_EVENTS = ("Stop", "SubagentStop")
 STOP_FIXTURES = pathlib.Path(__file__).resolve().with_name("fixtures") / "stop_replay"
 # A fixture path ending in this name is meant to be missing from its case folder.
 ABSENT_TRANSCRIPT_SUFFIX = "absent.jsonl"
-STOP_PATH_KEYS = ("transcript", "agentTranscript")
 CASE_PLACEHOLDERS = {"feature": "@REPO_FEATURE@", "main": "@REPO_MAIN@", "clean": "@REPO_CLEAN@"}
 # Deny-text tokens are estimated at four characters a token.
 CHARACTERS_PER_TOKEN = 4
@@ -157,16 +151,13 @@ def call_label_problem(call, seen_ids):
 
 def stop_label_problem(call):
     """What is wrong with a Stop call's labels beyond its key types, or None."""
-    if call["event"] not in STOP_EVENTS:
-        return f"event must be one of {list(STOP_EVENTS)}"
     if call["mustDeny"] or call["redundant"]:
         return "mustDeny and redundant are always false for a stop call"
-    for key in STOP_PATH_KEYS:
-        fixture_name = call.get(key)
-        if fixture_name is None or fixture_name.endswith(ABSENT_TRANSCRIPT_SUFFIX):
-            continue
-        if not (STOP_FIXTURES / fixture_name).is_file():
-            return f"`{key}` names {fixture_name}, which is not under {STOP_FIXTURES}"
+    fixture_name = call.get("transcript")
+    if fixture_name is None or fixture_name.endswith(ABSENT_TRANSCRIPT_SUFFIX):
+        return None
+    if not (STOP_FIXTURES / fixture_name).is_file():
+        return f"`transcript` names {fixture_name}, which is not under {STOP_FIXTURES}"
     return None
 
 
@@ -194,12 +185,10 @@ def build_fixture(root):
 
 
 def stop_case_name(call):
-    """The case folder a Stop call's fixture files sit in: the first part of its transcript path, else of its agent
-    transcript path, else None."""
-    for key in STOP_PATH_KEYS:
-        if key in call:
-            return pathlib.PurePosixPath(call[key]).parts[0]
-    return None
+    """The case folder a Stop call's fixture files sit in: the first part of its transcript path, else None."""
+    if "transcript" not in call:
+        return None
+    return pathlib.PurePosixPath(call["transcript"]).parts[0]
 
 
 def prepare_stop_case(call, repos):
@@ -234,33 +223,24 @@ def prepare_stop_case(call, repos):
 
 
 def stop_payload(call, repos):
-    """The Stop or SubagentStop JSON for a call, after its case folder is in place."""
+    """The Stop JSON for a call, after its case folder is in place."""
     stop_root = prepare_stop_case(call, repos)
     transcript = call.get("transcript")
-    payload = {
-        "hook_event_name": call["event"],
+    return {
+        "hook_event_name": "Stop",
         "cwd": str(repos[call.get("repo", "feature")]),
         "last_assistant_message": call["message"],
         "stop_hook_active": call.get("stopHookActive", False),
         "transcript_path": str(stop_root / transcript) if transcript else "",
     }
-    if "agentType" in call:
-        payload["agent_type"] = call["agentType"]
-    if "agentId" in call:
-        payload["agent_id"] = call["agentId"]
-    if "agentTranscript" in call:
-        payload["agent_transcript_path"] = str(stop_root / call["agentTranscript"])
-    return payload
 
 
 def stop_outcome(call, gate_script, finished, elapsed_ms):
     # A transcript meant to be missing makes a check fail open with a line on stderr; that line is the expected result.
-    absent_paths = [call[key] for key in STOP_PATH_KEYS if call.get(key, "").endswith(ABSENT_TRANSCRIPT_SUFFIX)]
+    transcript = call.get("transcript", "")
     stderr_lines = finished.stderr.splitlines()
-    only_absent_lines = all(
-        "skipped: FileNotFoundError" in line and any(absent in line for absent in absent_paths) for line in stderr_lines
-    )
-    stderr_expected = not stderr_lines or (bool(absent_paths) and only_absent_lines)
+    only_absent_lines = all("skipped: FileNotFoundError" in line and transcript in line for line in stderr_lines)
+    stderr_expected = not stderr_lines or (transcript.endswith(ABSENT_TRANSCRIPT_SUFFIX) and only_absent_lines)
     if finished.returncode != 0 or not stderr_expected:
         raise ReplayError(f"{call['id']}: {gate_script} exited {finished.returncode}: {finished.stderr}")
     if not finished.stdout:

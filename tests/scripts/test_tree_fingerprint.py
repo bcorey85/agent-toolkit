@@ -253,33 +253,19 @@ class TreeFingerprint(unittest.TestCase):
         found = reviewed_tree.fingerprint(self.top)
         self.assertEqual(found, (str(top), GOLDEN_WHOLE_TREE))
 
-    def test_reviewed_fingerprint_of_a_tree_with_no_notes_path_is_the_whole_tree_value(self):
-        top = pathlib.Path(self.directory).resolve()
-        self.assertEqual(reviewed_tree.notes_free_fingerprint(self.top), (str(top), GOLDEN_WHOLE_TREE))
+    def test_notes_entries_leave_the_value_of_a_tree_with_no_notes_path(self):
+        self.assertEqual(reviewed_tree.tree_fingerprint(self.top, notes_entries=[]), GOLDEN_WHOLE_TREE)
 
-    def test_a_docs_markdown_edit_changes_the_whole_tree_value_and_not_the_reviewed_one(self):
-        reviewed_before = reviewed_tree.notes_free_fingerprint(self.top)
+    def test_an_untracked_docs_markdown_file_changes_the_whole_tree_value_and_not_the_one_without_notes(self):
         write(self.top, "docs/plan.md", b"ticked\n")
-        self.assertNotEqual(reviewed_tree.fingerprint(self.top)[1], GOLDEN_WHOLE_TREE)
-        self.assertEqual(reviewed_tree.notes_free_fingerprint(self.top), reviewed_before)
+        self.assertNotEqual(reviewed_tree.tree_fingerprint(self.top), GOLDEN_WHOLE_TREE)
+        self.assertEqual(reviewed_tree.tree_fingerprint(self.top, notes_entries=[]), GOLDEN_WHOLE_TREE)
 
     def test_fingerprint_is_none_when_git_fails(self):
         with mock.patch.object(
             reviewed_tree, "tree_fingerprint", side_effect=reviewed_tree.TreeFingerprintError("boom")
         ):
             self.assertIsNone(reviewed_tree.fingerprint(self.top))
-
-    def test_fingerprint_base_is_the_head_commit_in_a_repo_with_a_commit(self):
-        commit = head(self.top)
-        self.assertEqual(reviewed_tree.fingerprint_base(self.top), (commit, commit))
-
-    def test_fingerprint_base_is_the_empty_tree_in_a_repo_with_no_commit(self):
-        with tempfile.TemporaryDirectory() as bare:
-            git(bare, "init", "-q")
-            empty_tree = subprocess.run(
-                ["git", "hash-object", "-t", "tree", os.devnull], cwd=bare, check=True, capture_output=True, text=True
-            ).stdout.strip()
-            self.assertEqual(reviewed_tree.fingerprint_base(bare), ("unborn", empty_tree))
 
 
 class ReviewNeutralFolderTest(unittest.TestCase):

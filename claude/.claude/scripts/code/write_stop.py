@@ -2,15 +2,13 @@
 """Write a skill-owned file in the current worktree's /code run folder (<git dir>/code-phase).
 
 Fallback when the harness's worktree-isolation check refuses Write to a bare-layout worktree's run folder.
-Accepts only a file name from ALLOWED_FILES (never a path), enforces the same resume_review_gate check as
-gates/fork_write_scope.py for stop.md, and writes atomically from stdin.
+Accepts only a file name from ALLOWED_FILES (never a path) and writes atomically from stdin.
 
     write_stop.py --start <file> [<file>] [--repo <path>]
 
 moves a review run's old files to their .prev.md names (stop_file_names.REVIEW_RUN_FILES), so the run's next Write of
 each name is new. It reads no stdin. Any other name exits 2 and nothing moves; a failed move exits 1. --repo moves the
-files of the run folder of <path> in place of the current directory's. A write takes no --repo (exit 2): the review
-check (lib/fork_review_commands.py) recognizes only the bare write form.
+files of the run folder of <path> in place of the current directory's. A write takes no --repo (exit 2).
 """
 
 import argparse
@@ -18,12 +16,10 @@ import os
 import pathlib
 import sys
 
-SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(SCRIPTS_DIR / folder) for folder in ("lib", "code")]
+sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
 
 import code_run_folder
 import code_run_names
-import resume_review_gate
 import script_utils
 import stop_file_names
 
@@ -97,11 +93,6 @@ def main(argv=None):
     content = sys.stdin.read()
     if not content.strip():
         print("write_stop: stdin is empty; nothing written", file=sys.stderr)
-        return 2
-
-    block_reason = resume_review_gate.stop_write_block_reason(target, content)
-    if block_reason:
-        print(block_reason, file=sys.stderr)
         return 2
 
     script_utils.write_text_atomically(target, content)

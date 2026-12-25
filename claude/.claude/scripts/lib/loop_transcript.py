@@ -45,16 +45,6 @@ def notification_carrier(record):
     return user_text + " " + prompt
 
 
-def queued_command_attachment(record):
-    """The attachment of a queued_command attachment record, or None."""
-    attachment = record.get("attachment")
-    if record.get("type") != "attachment" or not isinstance(attachment, dict):
-        return None
-    if attachment.get("type") != "queued_command":
-        return None
-    return attachment
-
-
 def background_fork_id(tool_use_result):
     """The agent id of the background forked run a Skill result says it started: the `agentId` of a dict whose
     `status` is "forked" and whose `background` and `agentId` are truthy. None for any other value."""
@@ -325,27 +315,10 @@ def subagent_entries(folder, report_torn=False):
         yield agent_id, transcript, agent_meta(transcript, report_torn)
 
 
-def own_tool_calls(transcript_path):
-    """The (tool name, input dict) of each call the transcript's own records make, oldest first. A torn byte reads as a
-    replacement character."""
-    calls = []
-    try:
-        with open(transcript_path, encoding="utf-8", errors="replace") as transcript:
-            for line in transcript:
-                record = script_utils.transcript_record(line)
-                if record is None or not script_utils.makes_own_calls(record):
-                    continue
-                calls += script_utils.record_tool_calls(record)
-    except OSError:
-        raise
-    return calls
-
-
-def children_named_by_meta(fork_transcript, fork_id, report_torn=True):
-    """The agent ids of the sibling transcripts whose meta names the code-fork as parent. `report_torn` is
-    agent_meta's."""
+def children_named_by_meta(fork_transcript, fork_id):
+    """The agent ids of the sibling transcripts whose meta names the code-fork as parent."""
     folder = pathlib.Path(fork_transcript).parent
-    entries = subagent_entries(folder, report_torn=report_torn)
+    entries = subagent_entries(folder, report_torn=True)
     return [agent_id for agent_id, _transcript, meta in entries if meta.get("parentAgentId") == fork_id]
 
 
@@ -368,15 +341,6 @@ def agent_finished(transcript_path):
 
 
 WRITE_TOOL_NAMES = ("Write", "Edit", "MultiEdit", "NotebookEdit")
-
-
-def errored_call_ids(line):
-    """The tool_use ids whose tool_result blocks on this transcript line have `is_error` true."""
-    record = script_utils.transcript_record(line) if '"tool_result"' in line else None
-    if not record or not script_utils.makes_own_calls(record):
-        return []
-    results = script_utils.record_blocks(record, "tool_result")
-    return [block.get("tool_use_id") for block in results if block.get("is_error")]
 
 
 def input_paths(tool_input):
