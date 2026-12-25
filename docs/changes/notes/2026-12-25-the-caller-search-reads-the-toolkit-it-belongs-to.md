@@ -15,7 +15,7 @@ test: ""
 
 ## Change
 
-`scripts/tools/callers.py`: the default roots are agent-evals, dotfiles and the toolkit checkout the script is in, when dotfiles does not hold that already. `~/agent-toolkit` was a fixed root.
+`scripts/tools/callers.py`: the default roots are agent-evals, dotfiles without its agent-toolkit submodule, and the toolkit checkout the script is in. `~/agent-toolkit` was a fixed root. With `--repo` or `--staged` the repo now takes the place of that checkout, so the live copy in dotfiles gives no second set of hits.
 
 ## Evidence
 

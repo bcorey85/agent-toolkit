@@ -14,7 +14,7 @@ docs/research/, docs/changes/notes/, docs/plans/.
 Each hit is `live`, or `removable-with-it` when the file is itself one of the named scripts, or is a test named for
 one (test_<stem>, <stem>_test, <stem>.test, <stem>.spec) that imports no other script from that script's folder.
 
-Roots: ~/agent-evals, ~/dotfiles and the toolkit checkout this script is in, unless one of them holds it; or the
+Roots: ~/agent-evals, ~/dotfiles without its agent-toolkit submodule, and the toolkit checkout this script is in; or the
 CALLERS_ROOTS list (colon-separated); or each --root. --repo DIR searches DIR in place of the root that shares its
 first commit, or adds it when none does.
 
@@ -54,6 +54,7 @@ EXCLUDE_GLOBS = (
     "!*.jsonl",
     "!pins.json",
     "!/archive/",
+    "!/agent-toolkit/",  # the submodule in ~/dotfiles; the toolkit is a root of its own
     "!/data-ingest/",
     "!/gate_pilot/baseline/",
     "!/*-sealed/",
@@ -320,8 +321,6 @@ def configured_roots(flag_roots):
     if listed:
         return [pathlib.Path(name).expanduser().absolute() for name in listed.split(":") if name]
     roots = [pathlib.Path(name).expanduser().absolute() for name in DEFAULT_ROOTS]
-    if any(TOOLKIT_ROOT.is_relative_to(root.resolve()) for root in roots):
-        return roots
     return [*roots, TOOLKIT_ROOT]
 
 
