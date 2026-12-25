@@ -41,8 +41,9 @@ home evidence: in the eight plans since, 143 of 145 questions came with a recomm
 - The four tickets that no wording had seen gave 8 questions, all worth asking, and 8 true surprises. One surprise is the answer that closed the public issue, and two questions were raised by others on the issue later.
 - On the eight tickets that had been planned before, it asks 18 questions, where planning had asked 145.
 - Two plans were carried to the end with made-up answers. They stopped twice each, for 4 and for 6 questions and rulings, and passed the plan check. The answers became seven and five acceptance criteria.
+- One more plan was made for a user who had said to decide everything. It asked nothing, wrote three readings of its own under `## Intent`, and ended on one message with seven settled decisions to check.
 - Still missed in four of five tickets where it came up later: who may see or keep a client's data. The narrow choice is made and shown at the end.
-- The text was then split into two phase files without another wording, except for the smallest path in a scope warning. Two tickets run again gave a message of the same kind, two questions each.
+- The text was then split into two phase files without another wording, except for the smallest path in a scope warning. Three tickets were run again. Two gave a message of the same kind, two questions each. The third spells everything out and still got one question, about what to do with old records, which both judges had called spam in the first round.
 
 ## Watch
 
