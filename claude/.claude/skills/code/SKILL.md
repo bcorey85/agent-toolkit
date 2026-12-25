@@ -36,19 +36,17 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md`,
 1. **Change file.** Only in a repo that has `.githooks/change-file-check`, run `python3 ~/.claude/scripts/code/phase_change_file.py`. On exit 1 write the change file it asks for and run it again. On exit 2 stop.
 2. **Lint and types**, on the finished tree: run the repo's own checks for what you changed, with the commands the repo documents, and any ban the phase sets, such as a search that must find nothing. Fix a real failure.
 3. **Tick**, after everything else: you hold the result of every test you started and of each manual item tagged `agent-verified`. One that has not ended is not a pass. An edit after the tick opens the phase again: first set its Phase Status line back to `- [ ]`, then make this whole phase end again. With no held work, open failure or unanswered ask, change its `- [ ]` line under `## Phase Status` to `- [x]`. Otherwise the phase stays open, and the stop says why.
-4. **Stop.** Walk the change, then write the block below to `<run folder>/stop.md`. One `/code` run builds one phase: end your turn with that block as your reply, and start no other phase until the user has answered it. The one exception is a lane whose brief says to run every phase through: it writes the same block, commits and goes on.
+4. **Stop.** In one message send the tick, the block below as `<run folder>/stop.md`, and the walk, as `~/.claude/skills/_shared/walk.md` says. One `/code` run builds one phase: end your turn with that block as your reply, and start no other phase until the user has answered it. The one exception is a lane whose brief says to run every phase through: it writes the same block, commits and goes on.
 
 ```
 Phase <N> complete. Risk: <the phase's tag; high when untagged>. Stopped for your review.
 
 What changed: <before → after for the user, and the test or command that shows it>
-Read first: the walk, in hunk. No stop: <the paths without one, or "none">
+Read first: the walk, in hunk<; then each stop hunk did not post, in full>. No stop: <the paths without one, or "none">
 Still uncertain: <every problem you found and left open, then what you could not settle or no test covers and what would settle it; or "nothing">
 <only those that exist: plan impacts adopted; AC changes ruled, or awaiting sign-off (assumed → found → what changes); asks, with your recommendation; checks only a person can do; what is left for the close>
 Next: read, stage and commit. `Commit subject: <the phase's `Commit` line, else <ticket id>: Phase <N>: <title>>`. Then say go for Phase <N+1> <its `— gate:`, if any>; after the last phase, go for the close (/close-branch). Changes: say them here.
 ```
-
-**Walk the change** as `~/.claude/skills/_shared/walk.md` says.
 
 An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too. It says what is done, what is left, what failed, and each ask with its context: what the code does now, what would change and why, the effect on behavior or the plan, and your recommendation with its reason. End it with `To go on: /code resume <absolute plan path> <your feedback>`. If a write to the run folder is refused in a bare-layout worktree, pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
 

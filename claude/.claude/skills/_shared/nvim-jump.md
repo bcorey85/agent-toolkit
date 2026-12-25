@@ -19,7 +19,7 @@ Rules (both commands):
 
 - **One call per item, before presenting.** It carries every anchor the item cites, primary first. A set presented together (a reading queue, an ask list, an evidence table) is one call, one anchor per entry, in presented order.
 - **Each anchor gets a `--note`** before it, one line unless the calling skill sets its length, saying what that spot shows for the item. `<line>-<end>` covers only the lines that make the point.
-- **`hunk-notes` summary shows fewer posted than listed** (`k/N notes`): print the `not posted: file:line` anchors it lists as `file:line`.
+- **`hunk-notes` summary shows fewer posted than listed** (`k/N notes`): print the `not posted: file:line` anchors it lists as `file:line`. `walk.md` has its own rule for a walk.
 - **Exit 1 is silent** — print the anchors as `file:line`, keep going. Exit 2 (bad args, or hunk missing for `hunk-notes`) stops jumping.
 - **Never jump outside a presentation turn** — orchestrating session only, while stepping a list.
 - Paths are repo-relative; resolve against repo root (main checkout for `/peer-review` — worktrees own no nvim instance).
