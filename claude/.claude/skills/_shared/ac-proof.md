@@ -12,6 +12,6 @@ For "this keeps working as before", name the existing tests that cover it, or th
 
 Judge what the change can do, never its file type: a config default can change permissions, and a test can check that. A passing lint or type check is no test.
 
-This is the proof the finished branch needs, not when a test runs. It never asks a planner or a test reviewer to run the suite. A scheduled run is neither a failure nor proof, and a test marked pending or skipped has not run.
+This is the proof the finished branch needs, not when a test runs. A scheduled run is neither a failure nor proof, and a test marked pending or skipped has not run.
 
 Your own file decides which non-ticket criteria need a test. When one does, the same test proof applies.

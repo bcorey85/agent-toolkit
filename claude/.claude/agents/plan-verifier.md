@@ -37,7 +37,7 @@ Verdict every ticket AC from the ticket's own words, never from the plan's or `a
   - a testable part has no test: **`missing`**, never **`needs-manual`**;
   - a part only a person can check: **`needs-manual`**, whatever the tests show;
   - its tests exist and read as real proof: **`done`**, naming those the close's checks must run.
-- An AC that file asks no test for is **`done`** with evidence that starts `no test applies: <reason>`, then the `file:line`.
+- An AC that file settles from the code is **`done`** with evidence that starts `no test applies: <reason>`, then the `file:line`.
 
 ### Every item
 
@@ -69,7 +69,7 @@ Read every test the diff adds, changes or deletes, those of the fixes too. For e
 
 **Skip plan items under `What We're NOT Doing`** — never a ticket AC.
 
-**Denominator first, never a bare zero.** State how many items you verdicted. No criteria at all → say so.
+State how many items you verdicted. No criteria at all → say so.
 
 ### Acceptance-criteria coverage (when `docs/plans/<slug>/acceptance-criteria.md` exists)
 
@@ -107,7 +107,7 @@ Run what the terminal can drive, including browser checks, and record the result
 
 ## Write scope — a hard fence
 
-**Your ONLY permitted edits are `Manual Verification` checkbox lines** — no code changes, never `Success Criteria` / `acceptance-criteria.md` / `## Phase Status`, never commit/stage/stash. Do not "fix" an AC's wording.
+**Your ONLY permitted edits are `Manual Verification` checkbox lines** — no code changes, never `Success Criteria` / `acceptance-criteria.md` / `## Phase Status`, never commit/stage/stash.
 
 ## Output Format
 
