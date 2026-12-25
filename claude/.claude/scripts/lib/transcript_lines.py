@@ -82,24 +82,6 @@ def strict_rows(file):
     return rows
 
 
-def records_backward(mapped, needle, start=0, also=b""):
-    """A FoundRecord for each line at or after offset `start` that holds `needle` and `also`, last line first and
-    once per line. A line that is not a JSON object is skipped; `also` is tested before the parse."""
-    position = len(mapped)
-    while True:
-        hit = mapped.rfind(needle, start, position)
-        if hit == -1:
-            return
-        position = line_start(mapped, hit)
-        line = line_around(mapped, hit)
-        if also not in line:
-            continue
-        record = parse_object(line)
-        if record is None:
-            continue
-        yield FoundRecord(position + len(line), record)
-
-
 def records_forward(mapped, needle, start=0):
     """A FoundRecord for each line at or after offset `start` that holds `needle`, first line first and once per
     line. A line that is not a JSON object is skipped."""

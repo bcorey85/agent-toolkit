@@ -1,4 +1,4 @@
-"""Checks for write_stop.py: bare-layout worktree stop writes, fixed allowlist, and resume gate parity.
+"""Checks for write_stop.py: bare-layout worktree stop writes and the fixed allowlist.
 
 run: python3 tests/parallel_tests.py test_write_stop.py
 """
@@ -17,7 +17,6 @@ import toolkit_paths
 from isolated_state import GIT_ENV
 
 sys.path.insert(0, str(toolkit_paths.CODE_DIR))
-import resume_review_gate
 import write_stop
 
 WRITE_STOP = pathlib.Path(os.environ.get("WRITE_STOP") or toolkit_paths.CODE_DIR / "write_stop.py")
@@ -136,21 +135,6 @@ class WriteStopTests(unittest.TestCase):
         self.assertEqual((reviewed_folder / "review-stop.prev.md").read_text(), "old stop\n")
         self.assertEqual((self.run_folder / "review-stop.md").read_text(), "old stop\n")
         self.assertFalse((self.run_folder / "review-stop.prev.md").exists())
-
-    def test_enforces_resume_review_gate_on_stop_md(self):
-
-        self.run_folder.mkdir(parents=True, exist_ok=True)
-        resume_review_gate.record_resume(self.run_folder, self.worktree)
-        (self.worktree / "app.py").write_text("x = 2\n")
-
-        denied = self._run(content="stopping without review\n")
-        self.assertEqual(denied.returncode, 2)
-        self.assertFalse((self.run_folder / "stop.md").exists())
-
-        (self.run_folder / "close-review-loop.md").write_text("round: 1\n")
-        allowed = self._run(content="stopping after close review\n")
-        self.assertEqual(allowed.returncode, 0, allowed.stderr)
-        self.assertEqual((self.run_folder / "stop.md").read_text(), "stopping after close review\n")
 
 
 if __name__ == "__main__":

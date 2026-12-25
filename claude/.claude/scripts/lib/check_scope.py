@@ -1,14 +1,11 @@
 """What the steps of a shell command line run. It says whether the command runs tests (runs_tests) or the repo's
-runner script (runs_test_runner_script), whether the command's only real step runs `-m unittest` or `manage.py test`
-(runs_only_unittest_format_step), whether a step can print a runner summary of its own (prints_own_runner_summary),
-which runner families it runs (runner_family), whether it is a test, lint, typecheck or build run (is_check), whether it
-names a test filter (names_test_filter), and how wide a check one unwrapped step runs (direct_check_scope). A whole run
-of a runner in RUNNER_VALUE_FLAGS reads none, not whole. Runner wrappers (poetry, pdm, pipenv or uv run, env, timeout
-and the like) are peeled first, so the command they run is the one judged. lib/check_scan.py reads a whole command
-line."""
+runner script (runs_test_runner_script), whether a step can print a runner summary of its own
+(prints_own_runner_summary), whether it names a test filter (names_test_filter), and how wide a check one unwrapped step
+runs (direct_check_scope). A whole run of a runner in RUNNER_VALUE_FLAGS reads none, not whole. Runner wrappers (poetry,
+pdm, pipenv or uv run, env, timeout and the like) are peeled first, so the command they run is the one judged.
+lib/check_scan.py reads a whole command line."""
 
 import os
-from collections import namedtuple
 
 import bash_ast
 from check_runners import (  # noqa: F401  (re-exported: callers import these from check_scope)
@@ -17,8 +14,6 @@ from check_runners import (  # noqa: F401  (re-exported: callers import these fr
     CHECK_PROGRAMS,
     CHECK_RUN_LEAVES_OUT_FLAGS,
     CHECK_RUN_PREFIXES,
-    CHECK_SCRIPTS,
-    CHECK_SUBCOMMANDS,
     DISCOVER_VALUE_OPTIONS,
     JS_RUNNER_WORDS,
     LEAVES_OUT_FLAGS,
@@ -30,10 +25,7 @@ from check_runners import (  # noqa: F401  (re-exported: callers import these fr
     PACKAGE_BINARY_LAUNCHERS,
     PACKAGE_EXTRA_EXEC_WORDS,
     PACKAGE_FOLDER_FLAGS,
-    PACKAGE_MANAGERS,
-    PACKAGE_SCRIPT_RUNNERS,
     PYTHON_PROGRAM,
-    RUNNER_FAMILY_PATTERNS,
     RUNNER_LAUNCHERS,
     RUNNER_SELECTOR_SWITCHES,
     RUNNER_SELECTOR_VALUE_FLAGS,
@@ -50,9 +42,7 @@ from check_runners import (  # noqa: F401  (re-exported: callers import these fr
     cargo_test_arguments,
     django_invocation,
     runner_script_arguments,
-    step_installs_or_looks_up,
     step_runs_tests,
-    step_runs_unittest_format,
 )
 from command_words import (
     command_options,
@@ -77,9 +67,9 @@ def matches_prefix(words, prefix):
 
 def check_program_words(words):
     """Normalize pytest and Python invocations for the scope tables."""
-    pytest = pytest_invocation(words)
-    if pytest:
-        return pytest.words
+    pytest_words = pytest_invocation(words)
+    if pytest_words:
+        return pytest_words
     if words and PYTHON_PROGRAM.fullmatch(os.path.basename(words[0])):
         return ["python", *words[1:]]
     if words and os.path.basename(words[0]) == "manage.py":
@@ -314,11 +304,6 @@ def is_readable(command):
     return simple_command_words(command) is not None
 
 
-def runs_cargo(command):
-    # True when a step of the command runs cargo once its wrappers are peeled.
-    return any(os.path.basename(words[0]) == "cargo" for words in step_words_after_wrappers(command))
-
-
 def step_runs_cargo_clippy(words):
     # True when the step, its wrappers already peeled, runs `cargo clippy`: `cargo +nightly clippy`. A quoted
     # "cargo clippy" is one word of another command, so it is no run.
@@ -330,7 +315,6 @@ def step_runs_cargo_clippy(words):
     return cargo_words[:1] == ["clippy"]
 
 
-PytestInvocation = namedtuple("PytestInvocation", ["words", "prefix"])
 COVERAGE_RUN_VALUES = word_set(
     "--concurrency --context --data-file --include --omit --save-signal --source --debug --rcfile"
 )
@@ -344,13 +328,13 @@ def coverage_pytest(run):
     if "--" in flags[:-1] or "-" in flags or "--help" in flags or "h" in short:
         return None
     if ("--module" in flags or "m" in short) and run[start : start + 1] == ["pytest"]:
-        return PytestInvocation(run[start:], None)
+        return run[start:]
     return None
 
 
 def pytest_invocation(words):
-    """Match `pytest`, a path to it (which has no runner prefix), or a pytest module run by Python or `coverage run`.
-    Coverage can itself be a Python module, but is not a launcher for Ruff."""
+    """The words of a `pytest` run, from `pytest` on: called by name, by a path to it, or as a module run by Python or
+    `coverage run`; None for any other step. Coverage can itself be a Python module, but is not a launcher for Ruff."""
     called = program_words(words)
     if called and PYTHON_PROGRAM.fullmatch(os.path.basename(called[0])):
         from inline_python_writes import module_position
@@ -360,33 +344,12 @@ def pytest_invocation(words):
             return None
         called = called[module + 1 :]
     if called[:1] == ["pytest"]:
-        return PytestInvocation(called, words[: len(words) - len(called)])
+        return called
     if called and os.path.basename(called[0]) == "pytest":
-        return PytestInvocation(["pytest", *called[1:]], None)
+        return ["pytest", *called[1:]]
     if called[:2] == ["coverage", "run"]:
         return coverage_pytest(called[1:])
     return None
-
-
-def listed_pytest(commands):
-    """Whether any step runs pytest, and a prefix from a first program step. Declarations are not replayed."""
-    found = False
-    for command in commands:
-        for index, words in enumerate(simple_command_words(command) or ()):
-            invocation = pytest_invocation(words)
-            if not invocation:
-                continue
-            if index == 0 and invocation.prefix is not None:
-                return True, invocation.prefix
-            found = True
-    return found, None
-
-
-def runner_family(command):
-    families = {family for family, pattern in RUNNER_FAMILY_PATTERNS.items() if pattern.search(command)}
-    if listed_pytest([command])[0]:
-        families.add("python")
-    return families
 
 
 def test_steps(command):
@@ -416,21 +379,6 @@ def runs_test_runner_script(command):
         if runner_script_arguments(launched_words) is not None:
             return True
     return False
-
-
-def runs_only_unittest_format_step(command):
-    """True when the command's one real step, wrappers peeled, runs `-m unittest` or `manage.py test`: `cd`
-    steps and bare NAME=value assignments may come before it, any other step makes it False. False for text that
-    cannot be read."""
-    unittest_steps = 0
-    for words in step_words_after_wrappers(command):
-        program_words = without_assignments(words)
-        if not program_words or os.path.basename(program_words[0]) == "cd":
-            continue
-        if not step_runs_unittest_format(words):
-            return False
-        unittest_steps += 1
-    return unittest_steps == 1
 
 
 def prints_own_runner_summary(command):
@@ -473,37 +421,3 @@ def names_test_filter(command):
         if any(not word.startswith("-") for word in run_words):
             return True
     return False
-
-
-def words_run_a_check(words):
-    # True when the step is a test, lint, typecheck or build run: a program of CHECK_PROGRAMS, a subcommand of
-    # CHECK_SUBCOMMANDS, a package script of CHECK_SCRIPTS, or anything direct_check_scope reads as a check.
-    words = without_folder_flag(words)
-    words = launched_runner(words)
-    if not words:
-        return False
-
-    program = os.path.basename(words[0])
-    if program in CHECK_PROGRAMS:
-        return True
-
-    arguments = [word for word in words[1:] if not word.startswith("+")] if program == "cargo" else words[1:]
-    if program in CHECK_SUBCOMMANDS:
-        return bool(arguments) and arguments[0] in CHECK_SUBCOMMANDS[program]
-
-    if program in PACKAGE_SCRIPT_RUNNERS:
-        script_words = arguments[1:] if arguments[:1] == ["run"] else arguments
-        if script_words[:1] and script_words[0] in CHECK_SCRIPTS:
-            return True
-    return direct_check_scope(words) != "none"
-
-
-def is_check(command):
-    # True when a step of the command is a test, lint, typecheck or build run, whole or on named files, or a
-    # script runner given a test word, or any other step that runs tests (a runner word anywhere in the step). A
-    # `PACKAGE_MANAGERS` step with a verb of `PACKAGE_VERBS_AND_LOOKUPS`, a `LOOKUP_PROGRAMS` step, or `command -v`
-    # is no check, even when it names a runner.
-    return any(
-        not step_installs_or_looks_up(words) and (words_run_a_check(words) or step_runs_tests(words))
-        for words in step_words_after_wrappers(command)
-    )

@@ -238,6 +238,15 @@ class RunFormattersTest(unittest.TestCase):
         self.assertIn("eslint --fix", recorded)
         self.assertNotIn("oxlint", recorded)
 
+    def test_a_legacy_eslintrc_repo_gets_no_flat_config_only_flag(self):
+        calls = self.install_recording_web_formatters(("eslint",))
+        (self.repo / "a.ts").write_text("const a = 1\n")
+        (self.repo / ".eslintrc.json").write_text("{}\n")
+
+        format_files.run_formatters(str(self.repo), ["a.ts"], configured_only=True)
+
+        self.assertEqual(calls.read_text().splitlines(), ["eslint --fix a.ts"])
+
     def test_ruff_runs_only_in_a_repo_that_configures_it(self):
         self.install_fake_ruff()
         (self.repo / "app.py").write_text("x = 1\n")

@@ -260,33 +260,6 @@ class SwitchTest(unittest.TestCase):
         self.assertEqual(json.loads(finished.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assertEqual(json.loads(self.lines("coder-gate.jsonl")[0])["result"], "whole-package-deny")
 
-    def test_coder_gate_handback_log(self):
-        repo = self.work / "repo"
-        repo.mkdir()
-        self.run_command(["git", "init", "-q"], cwd=repo)
-        self.run_command(
-            ["git", "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "--allow-empty", "-m", "i"], cwd=repo
-        )
-        gate = [sys.executable, str(self.script_path("coder_gate.py"))]
-        set_gate = self.run_command([*gate, "set", "true"], cwd=repo)
-        self.assertEqual(set_gate.returncode, 0, set_gate.stderr)
-        handback = {
-            "hook_event_name": "PreToolUse",
-            "agent_type": "coder",
-            "agent_id": "a1",
-            "cwd": str(repo),
-            "tool_input": {"message": "done"},
-        }
-        self.turn("off")
-        finished = self.run_command([*gate, "hook"], json.dumps(handback), cwd=repo)
-        self.assertEqual(finished.returncode, 0, finished.stderr)
-        self.assertIn("HAND-BACK GATE: pass", finished.stdout)
-        self.assertFalse(self.home_file("coder-gate.jsonl").exists())
-        self.turn("on")
-        finished = self.run_command([*gate, "hook"], json.dumps(handback), cwd=repo)
-        self.assertIn("HAND-BACK GATE: pass", finished.stdout)
-        self.assertEqual(json.loads(self.lines("coder-gate.jsonl")[0])["result"], "pass")
-
     # ---- scripts
 
     def test_log_review_metrics_default_file(self):
@@ -496,29 +469,6 @@ class SwitchTest(unittest.TestCase):
         finished = self.run_command(command, json.dumps(CODER_BASH))
         self.assertEqual(finished.returncode, 0, finished.stderr)
         self.assertEqual(json.loads(finished.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
-        self.assertFalse(self.home_file("coder-gate.jsonl").exists())
-
-    def test_missing_python_helper_coder_gate_handback_still_runs_and_logs_nothing(self):
-        (self.script_path("telemetry_enabled.py")).unlink()
-        self.turn("on")
-        repo = self.work / "repo"
-        repo.mkdir()
-        self.run_command(["git", "init", "-q"], cwd=repo)
-        self.run_command(
-            ["git", "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "--allow-empty", "-m", "i"], cwd=repo
-        )
-        gate = [sys.executable, str(self.script_path("coder_gate.py"))]
-        self.assertEqual(self.run_command([*gate, "set", "true"], cwd=repo).returncode, 0)
-        handback = {
-            "hook_event_name": "PreToolUse",
-            "agent_type": "coder",
-            "agent_id": "a1",
-            "cwd": str(repo),
-            "tool_input": {"message": "done"},
-        }
-        finished = self.run_command([*gate, "hook"], json.dumps(handback), cwd=repo)
-        self.assertEqual(finished.returncode, 0, finished.stderr)
-        self.assertIn("HAND-BACK GATE: pass", finished.stdout)
         self.assertFalse(self.home_file("coder-gate.jsonl").exists())
 
 

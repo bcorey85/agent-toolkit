@@ -12,15 +12,9 @@ from check_scope import names_test_filter, runs_tests
 # `N passed` (pytest, vitest, jest, playwright, cargo), `N passing` (mocha), `N pass` (bun).
 PASSED_TESTS = re.compile(r"([1-9]\d*) pass(?:ed|ing)?\b")
 GO_PACKAGE_OK = re.compile(r"^ok[ \t]+\S+\t(?:[\d.]+s|\(cached\)).*$", re.MULTILINE)
-VITEST_TESTS_LINE = re.compile(
-    r"^(?P<indent>[ \t]*)Tests(?P<gap>[ \t]+)(?P<rest>(?P<states>\S[^\n]*?)(?: \(\d+\))?)[ \t]*$", re.MULTILINE
-)
+VITEST_TESTS_LINE = re.compile(r"^[ \t]*Tests[ \t]+(?P<states>\S[^\n]*?)(?: \(\d+\))?[ \t]*$", re.MULTILINE)
 # The states of a `Tests` line that are read as counts; a state of more than one word is not.
 VITEST_COUNT_STATES = re.compile(r"no tests|\d+ \w+(?: \| \d+ \w+)*")
-VITEST_FILES_LINE = re.compile(r"^ *Test Files  +(\S.*?)\s*$", re.MULTILINE)
-# `<states> (<total>)`.
-VITEST_TOTALLED_STATES = re.compile(r"(.+) \((\d+)\)")
-JEST_TESTS_LINE = re.compile(r"^Tests: +(\S.*?)\s*$", re.MULTILINE)
 MAX_RUNNER_SUMMARIES = 5
 # The mark node --test's spec reporter prints in front of a summary line.
 INFO_MARK = "\N{INFORMATION SOURCE}"
@@ -29,7 +23,6 @@ PYTEST_SUMMARY_LINES = (
     re.compile(r"^=+ .*\b\d+ (?:passed|failed|errors?)\b.* in [\d.:]+s.*=+$", re.MULTILINE),
     re.compile(r"^(?:\d+ \w+, )*\d+ (?:passed|failed|errors?)\b.* in [\d.:]+s\b.*$", re.MULTILINE),
 )
-PYTEST_BROKEN_COUNT = re.compile(r"(\d+) (?:failed|errors?)\b")
 # The one-line summaries: pytest (with or without the `=` bars), vitest, jest, mocha, cargo, bun, playwright,
 # node --test and the dotfiles suite runner.
 SUMMARY_LINES = (
@@ -62,69 +55,15 @@ MISSING_NAME = re.compile(
 )
 
 
-def vitest_test_counts(output):
-    """The last Vitest Tests summary, without the total, or empty if none was printed."""
-    summaries = list(vitest_summaries(strip_ansi(output)))
-    return summaries[-1]["states"] if summaries else ""
-
-
 def vitest_summaries(plain):
     for line in VITEST_TESTS_LINE.finditer(plain):
         if VITEST_COUNT_STATES.fullmatch(line["states"]):
             yield line
 
 
-def pytest_broken_count(plain):
-    """The failed plus error count of pytest's summary line in colour-free output, None unless there is exactly one
-    summary line."""
-    summaries = []
-    for pattern in PYTEST_SUMMARY_LINES:
-        summaries += pattern.findall(plain)
-    if len(summaries) != 1:
-        return None
-    counts = PYTEST_BROKEN_COUNT.findall(summaries[0])
-    return sum(int(count) for count in counts)
-
-
 def missing_names(output):
     """The last part of each file or module name the output reports as missing, which two checkouts share."""
     return {pathlib.PurePosixPath(found).name for found in MISSING_NAME.findall(strip_ansi(output))}
-
-
-def vitest_ran_every_test(plain):
-    """Whether the states on the `Test Files` and `Tests` lines each add up to their total: a run that bailed leaves
-    tests out, and the tests of a file that never started are missing from the `Tests` total."""
-    file_lines = VITEST_FILES_LINE.findall(plain)
-    files = file_lines[-1] if file_lines else None
-    tests = _summary_states("vitest", plain)
-    return _states_add_up(files) and _states_add_up(tests)
-
-
-def _summary_states(runner, plain):
-    """The text of the last `Tests` summary line of vitest or jest, None when there is none."""
-    if runner == "jest":
-        found = JEST_TESTS_LINE.findall(plain)
-    else:
-        # A failure is compared only over the line as vitest lays it out: spaces, at least two after `Tests`.
-        found = [
-            line["rest"]
-            for line in VITEST_TESTS_LINE.finditer(plain)
-            if "\t" not in line["indent"] + line["gap"] and len(line["gap"]) >= 2
-        ]
-    return found[-1] if found else None
-
-
-def _states_add_up(states):
-    totalled = VITEST_TOTALLED_STATES.fullmatch(states or "")
-    if not totalled:
-        return False
-    counted = sum(int(count) for count in re.findall(r"\d+", totalled[1]))
-    return counted == int(totalled[2])
-
-
-def unittest_test_id(name, owner):
-    """The dotted id of the test `name (owner)`; Python before 3.11 leaves the method out of the owner."""
-    return owner if owner.endswith(f".{name}") else f"{owner}.{name}"
 
 
 def passed_test_count(output):

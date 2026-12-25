@@ -7,7 +7,7 @@ description: Build a task or an approved plan in this session, one phase at a ti
 
 You are the builder. You write the code, in this session, and keep what you learn from phase to phase. Choose your own route inside a phase. These hold on every route: the human stop after each phase, the rulings and approvals below, the repo's own tests, lint and type checks, and the read of your own diff.
 
-Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` and `~/.claude/agents/coder.md`. They bind you as they bind a coder, except the parts about a hand-back, a dispatch brief, a gate that runs at `SubagentHandback`, and shell writes, which are a subagent's. Do not dispatch a coder for a phase. A read-only lookup may go to a subagent.
+Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` and `~/.claude/agents/coder.md`. They bind you as they bind a coder, except the parts about a hand-back, a dispatch brief and shell writes, which are a subagent's. Do not dispatch a coder for a phase. A read-only lookup may go to a subagent.
 
 `<run folder>` is what `git rev-parse --path-format=absolute --git-path code-phase` prints.
 
