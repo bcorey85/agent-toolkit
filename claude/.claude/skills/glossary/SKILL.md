@@ -125,10 +125,13 @@ Output, worst first (most uses split across names):
 
 On a branch, log each clash that the branch itself brought in: it uses a word against its glossary meaning, or makes an
 entry untrue. Leave out clashes older than the branch and concepts the glossary does not cover. Skip this when none is
-left. Write `<scratch>/drift-findings.json` as `{"stage": "glossary-drift", "findings": [...]}`, one item per clash, at
-the branch's first line that has it. The item's keys are those in step 1 of `~/.claude/skills/review-findings/SKILL.md`,
-with `severity` `fix`, `level` `should-fix`, `rule_id` `core:S4`, `class` `naming`, `user_reported` false,
-`found_by_check` true, and a `title` that starts with the kind. Then run
-`python3 ~/.claude/scripts/telemetry/log_escape.py --findings <file>`.
+left. Write `<scratch>/drift-findings.json`, with one item per clash, at the branch's first line that has it. The writer
+keeps one item per line, so give a second clash on that line another of its lines. Start each title with the kind:
+
+```json
+{"stage": "glossary-drift", "findings": [{"file": "<repo-relative path>", "line": 1, "title": "<kind>: <the clash>", "detail": "<the meanings or names, each with file:line>", "severity": "fix", "level": "should-fix", "rule_id": "core:S4", "class": "naming", "user_reported": false, "found_by_check": true}]}
+```
+
+Then run `python3 ~/.claude/scripts/telemetry/log_escape.py --findings <file>`.
 
 End with: `Reply with numbers to add to the glossary, or to send to /refactor.`
