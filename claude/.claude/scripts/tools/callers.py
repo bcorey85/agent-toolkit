@@ -14,8 +14,9 @@ docs/research/, docs/changes/notes/, docs/plans/.
 Each hit is `live`, or `removable-with-it` when the file is itself one of the named scripts, or is a test named for
 one (test_<stem>, <stem>_test, <stem>.test, <stem>.spec) that imports no other script from that script's folder.
 
-Roots: ~/agent-evals, ~/agent-toolkit and ~/dotfiles, or the CALLERS_ROOTS list (colon-separated), or each
---root. --repo DIR searches DIR in place of the root that shares its first commit, or adds it when none does.
+Roots: ~/agent-evals, ~/dotfiles and the toolkit checkout this script is in, unless one of them holds it; or the
+CALLERS_ROOTS list (colon-separated); or each --root. --repo DIR searches DIR in place of the root that shares its
+first commit, or adds it when none does.
 
 --staged checks the commit staged in the current repo: every deleted script (.py or .sh under
 claude/.claude/scripts/, claude/.claude/skills/*/scripts/ or any bin/) not re-added under the same file name, with
@@ -46,7 +47,8 @@ EXIT_LIVE_CALLER = 1
 EXIT_ERROR = 2
 LIVE = "live"
 REMOVABLE = "removable-with-it"
-DEFAULT_ROOTS = ("~/agent-evals", "~/agent-toolkit", "~/dotfiles")
+DEFAULT_ROOTS = ("~/agent-evals", "~/dotfiles")
+TOOLKIT_ROOT = pathlib.Path(__file__).resolve().parents[4]
 EXCLUDE_GLOBS = (
     "!.git",
     "!*.jsonl",
@@ -315,8 +317,12 @@ def configured_roots(flag_roots):
     if flag_roots:
         return [pathlib.Path(root).expanduser().absolute() for root in flag_roots]
     listed = os.environ.get("CALLERS_ROOTS")
-    names = listed.split(":") if listed else DEFAULT_ROOTS
-    return [pathlib.Path(name).expanduser().absolute() for name in names if name]
+    if listed:
+        return [pathlib.Path(name).expanduser().absolute() for name in listed.split(":") if name]
+    roots = [pathlib.Path(name).expanduser().absolute() for name in DEFAULT_ROOTS]
+    if any(TOOLKIT_ROOT.is_relative_to(root.resolve()) for root in roots):
+        return roots
+    return [*roots, TOOLKIT_ROOT]
 
 
 def required_git_output(cwd, *args):
