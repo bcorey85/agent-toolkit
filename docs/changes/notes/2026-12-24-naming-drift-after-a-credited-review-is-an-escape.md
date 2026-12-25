@@ -4,7 +4,7 @@ change_type: "added"
 title: "Naming drift found after a credited review is logged as an escape"
 description: "/glossary drift logs each clash the branch brought in through log_escape.py, with the new class naming and a mark that a check found it, not the user."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T21:52:04-06:00"}
-seq: 36
+seq: 38
 origin: "bench"
 kind: "feature"
 components: ["skill/glossary", "script/log_escape", "agent/domain-language-reviewer"]
