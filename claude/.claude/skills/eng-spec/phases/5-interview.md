@@ -37,64 +37,61 @@ A conversation about what the feature should be: never a list of questions, neve
     the next morning, two people at once, a mistake to undo, a service that is down, who may see or keep private
     details. Look each doubt up. Then settle:
 
-    - **What you found** that changes how the ticket looks: a part that exists or is missing, a line that cannot hold. Check it again before you send it.
-    - **The ways it could go:** two or three you would really build, that differ in what they do, what they risk or
-      how big they are. A name, a limit or a test is not a way.
+    - **What you found** that changes how the ticket looks. Check it again before you send it.
+    - **The areas** where two sensible owners of this product would want different things. For each: what you would do,
+      and the guess about the people or the business it rests on. A name, a limit or a test is no area.
 
 12a. **How open is the ticket?**
 
-    - **A fix, or one way worth building** and no Scope warning, or the user told you to decide everything → no
-      conversation.
-    - **A scoped feature** → steps 12b to 12d, one or two turns.
-    - **An idea: nobody knows yet what to build** → the ways are different things to build, and what you found starts
-      with who has the problem and what it costs them today. Expect several turns: each answer narrows
-      the ways until one is clear enough to plan. Offer a small first piece that teaches the most.
+    - **A fix, or no such area,** and no Scope warning, or the user told you to decide everything → no conversation.
+      Write under `## Intent`, as yours, what it is for, what you will build and the size. Say it in three lines and
+      go on.
+    - **One area** → start at step 12c.
+    - **An idea: nobody knows yet what to build** → the first areas are who has the problem and what it costs them
+      today. Expect more turns, and offer a small first piece that teaches the most.
 
-    No conversation: write under `## Intent`, as yours, what it is for, what you will build and the size. Say it in
-    three lines and go on.
-
-12b. **Say what you found and the ways, then end the turn.** One screen (`~/.claude/display.md`), no file names or
-    code terms:
+12b. **Lay out the areas, then end the turn.** Three to six, the one most of the plan rests on first:
 
     ```
-    This is the tool library app. The ticket adds a waiting list for tools that are lent out.
+    This is the tool library app. The ticket adds a waiting list for tools that are lent out. A loan has no end date
+    today, so a list could not tell anyone how long the wait is.
 
-    What I found: a loan has no end date, so a list could not say how long the wait is.
+    1. **What people are waiting for:** I think they want to know when a tool is back, more than a place in line.
+    2. **People who do not answer:** I would offer the tool to the next member after two days.
+    3. **Who sees the list:** I would show members only their own place, never the names.
 
-    **1. The list, as written.** Members queue up and get a mail on their turn. Risk: the first in line does not answer
-    and the tool sits on the shelf. About 15 files.
-    **2. Loans that end.** Each loan gets a return date, and the tool's page shows it. Risk: people return late and the
-    date is wrong. About 6 files. Nobody can claim the next turn, so the ticket's line on order goes.
-
-    I would build the second: it is smaller and answers "when can I have it".
-
-    Does one of these seem good, or do you have anything to add?
+    Which of these do you care about? I would start with 1. I settle the rest the way it says here.
     ```
 
-    - Every message first says which product and what the ticket adds, and calls an example made up when it is.
-    - Found: only what changes the choice, at most three, a line each. The rest waits for Phase 7.
-    - Each way says what it does, its risk, its rough size and each ticket line it drops.
-    - The ask is that last line, word for word. Add no other question.
-    - The paths of an open **Scope warning** are the ways.
-    - A lane sends each message to its `report-to` session, which asks the user.
+    An area they leave out is settled that way: never bring it up again. An open **Scope warning** is the first area.
 
-12c. **Write the answer down before anything else.** Under `## Intent`: the user's words with the date, and
-    `Read as:` the narrowest reading and what it changes.
+12c. **Talk through the picked areas, one a turn.** At most 120 words, as to a colleague:
 
-    - A pick → settled; for an idea, the ways inside it come next. "Go", "you decide" or "I don't care" → the way you named. A ticket line it drops still waits
-      for a yes in Phase 7.
-    - They add or correct something → look up what it touches, then answer in half the length: what it changes, the
-      ways as they are now, the same last line. No way changed → settled.
-    - A question or "confusing" → answer it with one real case.
+    ```
+    I think people give up because they cannot see when a tool is back. So I would leave the list out and show a return
+    date on each tool. That is a third of the work, and it drops the ticket's line on order.
 
-    Every other doubt, and each line of the queue, waits for Phase 5b.
+    It falls apart if members fight over the same few tools. I am guessing they do not.
+    ```
 
-12d. **Once it is settled, end it yourself.** Close without a question, and save
-    it under `## Intent`: what gets built and what not, what it is for, each changed ticket line, the size and the
-    costliest part.
+    - Say what you think, what you would build and what would prove you wrong, and let them react.
+    - You do the design. Never ask what the product should do, in a real case or a made-up one: say what you would do.
+    - Never list options. Name another design only when an answer makes you want to build it.
+    - Next turn: what their answer tells you, how the design changes, then the harder case it raises, with what you
+      would do. None → the next area.
 
-    - A changed ticket line the user did not rule on → a ⚠ line.
-    - The architect's brief lacks this way → get it with `SendMessage`, and queue its decisions.
+    Every message says which product it is and what the ticket adds, has no file names or code terms, and calls a
+    made-up example made up. A lane sends each one to its `report-to` session, which asks the user.
+
+12d. **Write each answer down before anything else.** Under `## Intent`: the user's words with the date, and `Read as:`
+    the narrowest reading and what it changes. Look up what it touches.
+
+    No picked area left, or "go", "you decide", "I don't care" → end it without a question. Say briefly what
+    gets built and what not; save that with what it is for, the size and the costliest part.
+
+    - A ticket line that changes and the user did not rule on → a ⚠ line for Phase 7.
+    - The architect's brief lacks this design → get it with `SendMessage`, and queue its decisions.
+    - Every small doubt, and each line of the queue, is yours to settle in Phase 5b.
 
 ## Scope warning
 
