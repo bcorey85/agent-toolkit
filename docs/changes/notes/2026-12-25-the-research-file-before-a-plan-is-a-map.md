@@ -41,6 +41,7 @@ Smoke test, 2026-12-25: four tickets of three apps, each planned once with the o
 | of them a wrong fact about the code, first reader | 7 | 1 |
 | of them a wrong fact about the code, second reader | 9 | 2 |
 
+- What it gains is fewer wrong facts: 3 against 16, the two readers' counts added. It saves no time overall, and Opus writes 14% more, most of it on one ticket.
 - The bar set before the runs: drop the map if the review finds more wrong facts, or if it saves neither minutes nor dollars. It stays.
 - The map was cheaper on three tickets of four and faster on two. On the fourth ticket the architect read far more, and the plan took 9.6 minutes and 3.11 USD more.
 - The research step alone fell from 13.8 minutes and 7.53 USD to 8.0 minutes and 4.41 USD.
