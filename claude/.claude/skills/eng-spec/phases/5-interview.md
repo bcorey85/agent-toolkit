@@ -46,7 +46,7 @@ A conversation about what the feature should be: never a list of questions, neve
 
     - **A fix, or one way worth building** and no Scope warning, or the user told you to decide everything → no
       conversation.
-    - **A scoped feature** → steps 12b to 12d, mostly one or two turns.
+    - **A scoped feature** → steps 12b to 12d, one or two turns.
     - **An idea: nobody knows yet what to build** → the ways are different things to build, and what you found starts
       with who has the problem and what it costs them today. Expect several turns: each answer narrows
       the ways until one is clear enough to plan. Offer a small first piece that teaches the most.
@@ -73,7 +73,7 @@ A conversation about what the feature should be: never a list of questions, neve
 
     - Every message first says which product and what the ticket adds, and calls an example made up when it is.
     - Found nothing → leave it out.
-    - Each way says what it does, its main risk, its rough size and each ticket line it drops.
+    - Each way says what it does, its risk, its rough size and each ticket line it drops.
     - The ask is that last line, word for word. Add no other question.
     - The paths of an open **Scope warning** are the ways.
     - A lane sends each message to its `report-to` session, which asks the user.
