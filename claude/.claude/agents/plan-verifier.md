@@ -78,9 +78,8 @@ Read that file. For **every** id in it, verdict:
 - **covered** — name the test that asserts it, `file:line`, and say in one clause why that test
   fails if the AC is violated.
 - **manual** — listed under `## Manual only`, and only a person can check it.
-- **bar-exempt** — a non-ticket AC (such as under `## Damage-path additions`) whose failure is not likely and costly in normal use; verified by diff evidence (`file:line`), not a required test.
 - **no-test** — `ac-proof.md` asks for none.
-- **MISSING** — a ticket AC lacks the test `ac-proof.md` asks for (or a non-ticket AC whose failure is reached in normal use, likely, and costly). Quote the AC verbatim.
+- **MISSING** — an AC, from the ticket or not, lacks the test `ac-proof.md` asks for. Quote the AC verbatim.
 
 Judge by **behavior, not markers**: tests carry no ids to grep — read the AC, read candidate, decide whether it would actually fail if the behavior broke. Where the AC's sentence and the test's assertion differ, quote both.
 

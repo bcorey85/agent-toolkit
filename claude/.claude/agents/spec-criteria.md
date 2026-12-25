@@ -48,7 +48,7 @@ Write `<task-dir>/acceptance-criteria.md`:
 
 ## Damage-path additions
 
-- **AC5** — <owner-answered damage-path behavior not stated in the ticket; tested only when its failure meets the likely-and-costly bar>
+- **AC5** — <owner-answered damage-path behavior not stated in the ticket>
 
 ## Manual only
 
