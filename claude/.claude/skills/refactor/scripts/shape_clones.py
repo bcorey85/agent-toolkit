@@ -35,7 +35,6 @@ MAX_CALCULATION_EDITS = 4
 MAX_SHAPE_PAIRS = 30
 MAX_CATALOG_FUNCTIONS = 12
 BRANCH_CATALOG_HEADING = "Nearest other functions for each function this branch added:"
-CHANGE_CATALOG_HEADING = "Nearest other functions for each function this change added:"
 MAX_NEIGHBOURS = 3
 NEIGHBOUR_FLOOR = 0.65
 NGRAM_SIZE = 2
@@ -600,15 +599,6 @@ def result_of(change, pairs):
     listings = catalog_listings(listable, change.functions, added_keys)
     uncataloged = max(0, len(listings) - MAX_CATALOG_FUNCTIONS)
     return ShapeResult(pairs, listings[:MAX_CATALOG_FUNCTIONS], change.notes, uncataloged=uncataloged)
-
-
-def catalog_shapes(diff_files, untracked, root_dir):
-    """The ShapeResult with only the catalog neighbours of each function whose every line the change added; no pairs
-    are searched."""
-    change = read_change(diff_files, untracked, root_dir)
-    if change is None:
-        return unlisted_result(root_dir)
-    return result_of(change, [])
 
 
 def branch_shapes(diff_files, untracked, root_dir):

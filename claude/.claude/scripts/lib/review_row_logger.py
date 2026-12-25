@@ -5,7 +5,6 @@ import subprocess
 
 import script_utils
 
-FAILURE_DETAIL_CHARACTERS = 400
 DESC_PREFIX = "desc="
 # One argv word holds at most 128 KB; a longer text goes to the logger on stdin.
 ARGV_DESC_LIMIT_BYTES = 100_000
@@ -37,16 +36,3 @@ def run_finding_logger(arguments, cwd):
     argv, stdin_text = desc_to_stdin(["bash", finding_logger(), *arguments])
     result = subprocess.run(argv, cwd=cwd, input=stdin_text, capture_output=True, text=True)
     return None if result.returncode == 0 else result.stderr
-
-
-def call_logger(argv, cwd, timeout=None):
-    """None when the logger exited 0, else a failure text with the end of its output."""
-    argv, stdin_text = desc_to_stdin(argv)
-    try:
-        code, output = script_utils.run_command(argv, cwd=cwd, stdin=stdin_text, timeout=timeout)
-    except OSError as error:
-        return f"logger failed: cannot run {argv[0]}: {error}"
-    if code == 0:
-        return None
-    detail = script_utils.one_line(output[-FAILURE_DETAIL_CHARACTERS:], FAILURE_DETAIL_CHARACTERS)
-    return f"logger failed (exit {code}): {detail}"

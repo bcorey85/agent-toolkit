@@ -90,50 +90,6 @@ class PlanFailuresTest(unittest.TestCase):
         self.assertEqual([], failure_kinds(text))
 
 
-class CheckForPhaseTest(unittest.TestCase):
-    def test_a_step_named_while_its_phase_is_open_is_left_out_of_the_check(self):
-        command, left_out = expected_red.check_for_phase(QUALITY_CHECK, plan_lines(), "1")
-        self.assertEqual("ruff check .", command)
-        self.assertEqual(["pytest -q"], [entry["command"] for entry in left_out])
-
-    def test_the_whole_check_named_leaves_no_command_and_a_not_run_result(self):
-        text = PLAN.replace("`pytest -q` until", f"`{QUALITY_CHECK}` until")
-        command, left_out = expected_red.check_for_phase(QUALITY_CHECK, plan_lines(text), "1")
-        self.assertIsNone(command)
-        self.assertEqual("not run (expected red until Phase 2)", expected_red.not_run_result(left_out))
-
-    def test_two_lines_that_name_every_step_of_the_check_leave_no_command_and_both_entries(self):
-        text = PLAN.replace(
-            "Expected red: `pytest -q` until Phase 2\n",
-            "Expected red: `pytest -q` until Phase 2\nExpected red: `ruff check .` until Phase 2\n",
-        )
-        command, left_out = expected_red.check_for_phase(QUALITY_CHECK, plan_lines(text), "1")
-        self.assertIsNone(command)
-        self.assertEqual(["pytest -q", "ruff check ."], [entry["command"] for entry in left_out])
-        self.assertEqual("not run (expected red until Phase 2)", expected_red.not_run_result(left_out))
-
-    def test_a_step_that_is_a_subshell_with_an_and_inside_is_left_out_whole(self):
-        subshell = "(cd frontend && npm exec -- vitest run)"
-        check = f"npm --prefix frontend run lint && {subshell}"
-        text = PLAN.replace(
-            "Expected red: `pytest -q` until Phase 2\n",
-            f"Expected red: `npm --prefix frontend run lint` until Phase 2\nExpected red: `{subshell}` until Phase 2\n",
-        )
-        command, left_out = expected_red.check_for_phase(check, plan_lines(text), "1")
-        self.assertIsNone(command)
-        self.assertEqual(["npm --prefix frontend run lint", subshell], [entry["command"] for entry in left_out])
-
-    def test_once_the_named_phase_is_done_the_check_runs_whole_again(self):
-        text = PLAN.replace("- [ ] Phase 2:", "- [x] Phase 2:")
-        self.assertEqual((QUALITY_CHECK, []), expected_red.check_for_phase(QUALITY_CHECK, plan_lines(text), "1"))
-
-    def test_another_phase_runs_the_whole_check(self):
-        self.assertEqual((QUALITY_CHECK, []), expected_red.check_for_phase(QUALITY_CHECK, plan_lines(), "2"))
-
-    def test_a_plan_with_no_phase_status_and_no_line_runs_the_whole_check(self):
-        self.assertEqual((QUALITY_CHECK, []), expected_red.check_for_phase(QUALITY_CHECK, ["# Notes"], "2"))
-
-
 class AndStepsTest(unittest.TestCase):
     def test_a_command_joined_only_by_and_gives_its_stripped_steps(self):
         self.assertEqual(["ruff check .", "pytest -q"], expected_red.and_steps("ruff check . && pytest -q"))
@@ -163,39 +119,6 @@ class AndStepsOrWholeTest(unittest.TestCase):
     def test_any_other_operator_gives_the_stripped_command_as_the_one_step(self):
         self.assertEqual(["ruff check .", "pytest -q"], expected_red.and_steps_or_whole(" ruff check . && pytest -q "))
         self.assertEqual(["a && b; c"], expected_red.and_steps_or_whole(" a && b; c "))
-
-
-class LaterPhasePathsTest(unittest.TestCase):
-    def test_a_file_only_an_open_later_phase_names_is_closed_and_a_shared_one_stays_open(self):
-        self.assertEqual(["app/audit.py"], expected_red.later_phase_paths(plan_lines(), "1"))
-
-    def test_a_done_later_phase_closes_no_file(self):
-        text = PLAN.replace("- [ ] Phase 2:", "- [x] Phase 2:")
-        self.assertEqual([], expected_red.later_phase_paths(plan_lines(text), "1"))
-
-    def test_a_repo_root_file_only_an_open_later_phase_names_is_closed(self):
-        text = PLAN.replace("**File**: `app/audit.py`", "**File**: `app/audit.py`\n**File**: `Makefile.toml`")
-        self.assertEqual(["Makefile.toml", "app/audit.py"], expected_red.later_phase_paths(plan_lines(text), "1"))
-
-    def test_a_path_a_later_phase_only_mentions_stays_open(self):
-        mention = "**File**: `app/audit.py`\n\nVerify `app/report.py` still loads."
-        text = PLAN.replace("**File**: `app/audit.py`", mention)
-        self.assertEqual(["app/audit.py"], expected_red.later_phase_paths(plan_lines(text), "1"))
-
-    def test_each_path_of_a_files_list_is_closed_and_a_path_inside_its_text_is_not(self):
-        files_list = (
-            "**Files**:\n\n- `app/audit.py`: add the log, calling `app/report.py`.\n"
-            "  - `app/nested.py`: a sub-bullet\n- New: `app/store.py`\n\nAfter `app/after.py`."
-        )
-        text = PLAN.replace("**File**: `app/audit.py`", files_list)
-        self.assertEqual(["app/audit.py", "app/store.py"], expected_red.later_phase_paths(plan_lines(text), "1"))
-
-    def test_every_path_on_a_files_line_is_closed(self):
-        text = PLAN.replace("**File**: `app/audit.py`", "- **Files**: `app/audit.py`, `app/store.py`")
-        self.assertEqual(["app/audit.py", "app/store.py"], expected_red.later_phase_paths(plan_lines(text), "1"))
-
-    def test_a_phase_not_in_phase_status_closes_no_file(self):
-        self.assertEqual([], expected_red.later_phase_paths(plan_lines(), "9"))
 
 
 if __name__ == "__main__":

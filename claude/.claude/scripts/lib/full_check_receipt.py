@@ -1,45 +1,6 @@
-"""The full-check receipt: the one record that a full check ran on a tree, read by every gate that asks whether it
-did. A gate never matches a command's text or a result line to decide that.
-Store: append-only JSON lines at `git rev-parse --git-path full-check/receipts.jsonl`, so each work tree keeps its own.
-Every row carries the `run_id` of one run and a `kind`:
+"""Fingerprints of a checked work tree, and the record of a phase's targeted checks.
 
-  started   before the check starts: ts, head, configured (the resolved check command), source (local, repo,
-            discovered, null when none; overridden when the review loop ran its `--test` commands in place
-            of a default check that hit a setup-fault or an environment gap, or was itself overridden), command (the
-            command run), left_out (the Expected red steps it left out: [{"command", "until"}]).
-  step      one per && step of the command run, written from the parsed command before it starts: index, step (its
-            text), runs_tests, scope (its lib/check_scan.py scope).
-  finished  ts, result (full_check's result string), exit (of the whole command), timed_out, ci (the repo leaves its
-            full suite to CI, or a caller's CI gate stood: full_check.standing_gate), satisfied (the run met the full
-            check this phase owes: the command exited 0, there was no command to run, or a caller's CI gate stood
-            (`not run (CI gate: <run>)`, only when lib/ci_run.py finds that the run verifies the tree; else
-            `...; not verified: <reason>` and unsatisfied), or a caller or the suites-on-GitHub setting turned the check
-            off (`not run (skipped by the caller)`, `not run (skipped by the suites-on-GitHub setting)`); a runner
-            summary that reports failures, or output that says a test command ran no test and shows no passed test,
-            voids an exit 0),
-            ci_gate (present, true, only on a run where a caller's CI gate stood: full_check.standing_gate),
-            skipped (present, true, only on a run the caller or the setting turned off; only a reader that
-            passes accepts_skipped (log_branch_row) accepts such a receipt, so every
-            other reader treats it as not run: SKIPPED_PROBLEM), skipped_by (`setting` on a
-            skipped run the suites-on-GitHub setting turned off, absent on a caller's skip: SETTING_SKIPPED_PROBLEM),
-            tree (the tree fingerprint after the check and its rewrites: the `tree:` line full_check prints), head (the
-            commit HEAD named then; the fingerprint does not cover it), log (the check's log file as an absolute path,
-            left out of the fingerprint), notes_base (the commit or empty tree `notes_tree` is taken against),
-            notes_tree (the same tree's fingerprint against notes_base with the log and the notes paths of
-            lib/notes_paths.py left out; null when it cannot be taken), base_failure (present only on a failed whole
-            check whose every failed part fails the same way on the base commit: {"commit", "runs": [{"command",
-            "run_id" (the base result's), "exit", "tests": {test: hash}}]}), env (lib/gate_env.py
-            comparable_env_hashes of the command and the environment it ran in; absent when no command ran).
-
-A receipt is valid for the current tree when the latest started run has a finished row that is satisfied, none of its
-test steps has scope "targeted" unless the started row's source is `overridden` or `local` (`repo` and `discovered`
-stay refused), and the current tree, fingerprinted against its notes_base with the same log and the notes paths left
-out, equals its notes_tree. That holds whatever HEAD names, so a commit or an edit of plans and docs alone keeps the
-receipt, and any other change voids it. A row with no
-notes_tree is valid only while HEAD still names the commit in its head and its tree equals the current tree's.
-A later started run with no finished row (a killed run) leaves no older receipt valid.
-
-Targeted evidence is a separate store, `full-check/targeted-evidence.jsonl`: a start row per attempt, then one
+Targeted evidence is kept in `full-check/targeted-evidence.jsonl`: a start row per attempt, then one
 completion row when every step passed or was excused. A step is excused when it failed only in tests that fail the
 same way on the base commit; the completion row then lists it under `base_failures` and its `tested` stays false for
 that step. A green test step whose only change to the tree is new files the same command also
@@ -53,39 +14,12 @@ import hashlib
 import pathlib
 import uuid
 
-import bash_ast
-import local_check
 import notes_paths
 import reviewed_tree
 import script_utils
 import transcript_time
 
-RECEIPTS_GIT_PATH = "full-check/receipts.jsonl"
 TARGETED_EVIDENCE_GIT_PATH = "full-check/targeted-evidence.jsonl"
-STARTED, STEP, FINISHED = "started", "step", "finished"
-# The started row's source for a run whose command the review loop took from `--test` arguments after a setup-fault in
-# the default check, or an environment gap in it, or an earlier overridden run: its test steps are targeted by design,
-# so they do not void the receipt.
-SOURCE_OVERRIDDEN = "overridden"
-# The started row's source for a command from the user's own `Quality check (<repo>)` entry in CLAUDE.local.md. The
-# user named it, so a targeted test step in it does not void the receipt; one from a repo CLAUDE.md line or from
-# discovery does.
-SOURCE_LOCAL = local_check.SOURCE_LOCAL_FILE
-SCOPE_ACCEPTING_SOURCES = (SOURCE_OVERRIDDEN, SOURCE_LOCAL)
-SKIPPED_PROBLEM = "the caller skipped the full check"
-UNREADABLE_COMMAND_PROBLEM = (
-    "the latest full check run's command text cannot be read as bash, so what it ran is unknown"
-)
-# The finished row's `skipped_by` for a run the suites-on-GitHub setting turned off, and the reader's text for it.
-SKIPPED_BY_SETTING = "setting"
-SETTING_SKIPPED_PROBLEM = "the suites-on-GitHub setting skipped the full check"
-# The finished row's result when the repo leaves its full suite to CI and the check ran nothing.
-NOT_RUN_CI = "not run (CI)"
-
-
-def receipts_path(repo):
-    """The receipts file of the work tree that holds `repo`, or None outside a git work tree."""
-    return script_utils.git_path(repo, RECEIPTS_GIT_PATH)
 
 
 def current_fingerprint(repo, log=None):
@@ -142,124 +76,11 @@ def current_head(repo):
     return found[0] if found else None
 
 
-def append(repo, row):
-    """Append one row to the repo's receipts file in a single write. A repo outside git keeps no receipts."""
-    path = receipts_path(repo)
-    if path is None:
-        return
-    stamp = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-    script_utils.append_jsonl(path, {"ts": stamp, **row})
-
-
-def write_started_row(repo, configured, command, left_out=(), source=None):
-    """Write the started row, before the check process starts. Returns the run id. `source` says where `configured`
-    came from: `local`, `repo` or `discovered`; None when there is none."""
-    run_id = uuid.uuid4().hex
-    append(
-        repo,
-        {
-            "kind": STARTED,
-            "run_id": run_id,
-            "configured": configured,
-            "command": command,
-            "source": source,
-            "left_out": [{"command": entry["command"], "until": entry["until"]} for entry in left_out],
-            "head": current_head(repo),
-        },
-    )
-    return run_id
-
-
-def write_step_row(repo, run_id, index, step, runs_tests, scope):
-    """Write the row of one && step of the command about to run. `scope` is the step's lib/check_scan.py scope."""
-    append(
-        repo, {"kind": STEP, "run_id": run_id, "index": index, "step": step, "runs_tests": runs_tests, "scope": scope}
-    )
-
-
-def write_finished_row(
-    repo,
-    run_id,
-    result,
-    exit_code,
-    timed_out,
-    ci,
-    satisfied,
-    tree,
-    log,
-    skipped=False,
-    skipped_by="",
-    ci_gate=False,
-    base_failure=None,
-    env=None,
-):
-    """Write the finished row. `tree` is the fingerprint of the work tree after the check and its rewrites; `head` is
-    the commit HEAD names when the row is written, which the fingerprint does not cover; `skipped` marks a run the
-    caller or the setting turned off and `skipped_by` is `setting` for the latter; `notes_tree` is the same tree
-    against `notes_base` with the notes paths left out, which a later commit of notes alone leaves as it is."""
-    log_file = str(pathlib.Path(log).resolve()) if log else ""
-    base = notes_base(repo)
-    notes_tree = log_and_notes_free_fingerprint(repo, base, log_file) if tree else None
-    row = {
-        "kind": FINISHED,
-        "run_id": run_id,
-        "result": result,
-        "exit": exit_code,
-        "timed_out": timed_out,
-        "ci": ci,
-        "satisfied": satisfied,
-        "tree": tree,
-        "head": current_head(repo),
-        "log": log_file,
-        "notes_base": base,
-        "notes_tree": notes_tree,
-    }
-    if skipped:
-        row["skipped"] = True
-    if skipped_by:
-        row["skipped_by"] = skipped_by
-    if ci_gate:
-        row["ci_gate"] = True
-    if base_failure:
-        row["base_failure"] = base_failure
-    if env:
-        row["env"] = env
-    append(repo, row)
-
-
 def resolve_check_base(repo, base):
     """Resolve a check's base to the commit recorded in its receipt."""
     if not base:
         return None
     return script_utils.git_output(repo, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}")
-
-
-def comparison_ancestor(repo, base):
-    sha = resolve_check_base(repo, base)
-    return sha if sha and script_utils.is_ancestor(repo, sha, "HEAD") else None
-
-
-def latest_run(repo):
-    """(started row, the rest of that run's rows) of the latest started run, or (None, [])."""
-    path = receipts_path(repo)
-    rows = script_utils.read_jsonl(path) if path else []
-    starts = [index for index, row in enumerate(rows) if row.get("kind") == STARTED]
-    if not starts:
-        return None, []
-
-    started = rows[starts[-1]]
-    return started, [row for row in rows[starts[-1] + 1 :] if row.get("run_id") == started.get("run_id")]
-
-
-def latest_run_id(repo):
-    """The run id of the latest started run, or None."""
-    started, _rows = latest_run(repo)
-    return started.get("run_id") if started else None
-
-
-def finished_row(rows):
-    """The finished row among one run's rows, or None when the run never finished."""
-    return next((row for row in reversed(rows) if row.get("kind") == FINISHED), None)
 
 
 def targeted_evidence_rows(repo):
@@ -313,7 +134,7 @@ def write_targeted_evidence(
     reused=(),
     untested_code=(),
 ):
-    """Record completed targeted verification separately from full-check receipts. `base_failures` lists the steps
+    """Record completed targeted verification. `base_failures` lists the steps
     excused because every failure also fails on the base commit, each {"command", "base", "base_run", "tests": {test:
     hash}};
     `base_artifacts` lists the steps whose new untracked files the same command also creates on the base commit and
@@ -423,67 +244,3 @@ def latest_phase_attempt(repo, plan, phase, base, started):
         ),
         None,
     )
-
-
-def command_is_readable(started):
-    """False when the started row names a command text that cannot be read as bash: its exit and summary then say
-    nothing about what ran. A row with no command text is left to the other checks."""
-    command = started.get("command")
-    if not isinstance(command, str):
-        return True
-    return bash_ast.read_command(command).readable
-
-
-def check_latest_receipt(repo, accepts_skipped=False):
-    """(why no receipt is valid for the work tree of `repo` as it stands, or None when one is; the finished row of the
-    latest run, or None when it never finished). Reads the receipts file once. A run the caller or the setting skipped
-    is valid only with `accepts_skipped`; else SKIPPED_PROBLEM, or SETTING_SKIPPED_PROBLEM for the setting's."""
-    started, rows = latest_run(repo)
-    if started is None:
-        return "no full check has run in this work tree", None
-
-    finished = finished_row(rows)
-    if finished is None:
-        return "the latest full check run never finished (it was killed or is still running)", None
-    if finished.get("skipped") and not accepts_skipped:
-        by_setting = finished.get("skipped_by") == SKIPPED_BY_SETTING
-        return (SETTING_SKIPPED_PROBLEM if by_setting else SKIPPED_PROBLEM), finished
-    if not finished.get("satisfied"):
-        return f"the latest full check run did not verify the tree: {finished.get('result')}", finished
-    if not command_is_readable(started):
-        return UNREADABLE_COMMAND_PROBLEM, finished
-
-    # A targeted test step is refused unless the started row's source is in SCOPE_ACCEPTING_SOURCES. A step whose
-    # scope cannot be read (a make call with a NAME=value argument) or that was scored none (cargo test, go test ./...,
-    # unittest discover) is let through.
-    scoped = next(
-        (row for row in rows if row.get("kind") == STEP and row.get("runs_tests") and row.get("scope") == "targeted"),
-        None,
-    )
-    if scoped is not None and started.get("source") not in SCOPE_ACCEPTING_SOURCES:
-        return f"the latest full check run was scoped: `{scoped.get('step')}`", finished
-
-    ran_on = finished.get("tree")
-    if not ran_on:
-        return "the latest full check run recorded no tree fingerprint", finished
-    return tree_change_problem(repo, finished), finished
-
-
-def tree_change_problem(repo, finished):
-    """Why the work tree of `repo` is no longer the tree the `finished` run checked, or None when it still is."""
-    log = finished.get("log")
-    notes_tree = finished.get("notes_tree")
-    if notes_tree and log_and_notes_free_fingerprint(repo, finished.get("notes_base"), log) == notes_tree:
-        return None
-
-    head_moved = finished.get("head") != current_head(repo)
-    if head_moved:
-        return "HEAD moved after the latest full check run"
-    if notes_tree or finished.get("tree") != current_fingerprint(repo, log):
-        return "the work tree changed after the latest full check run"
-    return None
-
-
-def defers_to_ci(finished):
-    """True when the finished row of a run (None for a run that never finished) left the full check to CI."""
-    return finished is not None and finished.get("result") == NOT_RUN_CI

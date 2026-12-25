@@ -19,7 +19,6 @@ DECLARED_NOTES_SUFFIXES = (NOTES_SUFFIX, ".sealed.txt")
 NOTES_PATHS_FILE = ".claude/notes-paths"
 # The list grammar is path_list's; these names are its aliases under the notes-list names.
 EXPANDING_CHARS = path_list.EXPANDING_CHARS
-NOTES_ENTRY_FORM = path_list.ENTRY_FORM
 notes_entries = path_list.list_entries
 notes_entry_error = path_list.entry_error
 notes_list_errors = path_list.list_errors

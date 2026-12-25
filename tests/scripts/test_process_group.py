@@ -3,11 +3,9 @@
 import importlib.util
 import os
 import pathlib
-import signal
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 import unittest.mock
 
@@ -21,12 +19,6 @@ process_group = importlib.util.module_from_spec(module_spec)
 module_spec.loader.exec_module(process_group)
 
 MARKER = "process-group-test-marker"
-GROUP_PARENT_CODE = (
-    "import subprocess, sys, time\n"
-    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
-    "print(child.pid, flush=True)\n"
-    "time.sleep(60)\n"
-)
 
 
 class ProcessGroupTest(unittest.TestCase):
@@ -57,60 +49,9 @@ class ProcessGroupTest(unittest.TestCase):
             with self.subTest(pid=pid):
                 self.assertFalse(process_group.pid_is_alive(pid))
 
-    def test_wait_until_group_gone_stays_false_while_a_child_outlives_the_leader(self):
-        parent = subprocess.Popen(
-            [sys.executable, "-c", GROUP_PARENT_CODE], stdout=subprocess.PIPE, text=True, start_new_session=True
-        )
-        self.addCleanup(parent.wait)
-        self.addCleanup(parent.kill)
-        child_pid = int(parent.stdout.readline())
-        self.addCleanup(self.kill_if_running, child_pid)
-        group = os.getpgid(parent.pid)
-        parent.kill()
-        parent.wait(timeout=10)
-
-        self.assertFalse(process_group.wait_until_group_gone(group, 0.3), "the child still lives in the group")
-        os.kill(child_pid, signal.SIGKILL)
-        self.assertTrue(process_group.wait_until_group_gone(group, 5))
-
-    def test_group_is_alive_for_a_group_this_user_may_not_signal(self):
-        with unittest.mock.patch.object(process_group.os, "killpg", side_effect=PermissionError):
-            self.assertTrue(process_group.group_is_alive(1))
-
     def test_pid_is_alive_for_a_process_this_user_may_not_signal(self):
         with unittest.mock.patch.object(process_group.os, "kill", side_effect=PermissionError):
             self.assertTrue(process_group.pid_is_alive(1))
-
-    def test_terminate_group_stops_the_whole_group_once_and_reports_a_gone_process(self):
-        parent = subprocess.Popen(
-            [sys.executable, "-c", GROUP_PARENT_CODE], stdout=subprocess.PIPE, text=True, start_new_session=True
-        )
-        self.addCleanup(parent.wait)
-        self.addCleanup(parent.kill)
-        child_pid = int(parent.stdout.readline())
-        self.addCleanup(self.kill_if_running, child_pid)
-
-        self.assertTrue(process_group.terminate_group(parent.pid))
-        parent.wait(timeout=10)
-        self.assertTrue(self.wait_until_gone(child_pid), "the grandchild in the group survived terminate_group")
-        self.assertFalse(process_group.terminate_group(parent.pid))
-
-    @staticmethod
-    def kill_if_running(pid):
-        try:
-            os.kill(pid, signal.SIGKILL)
-        except ProcessLookupError:
-            return
-
-    @staticmethod
-    def wait_until_gone(pid):
-        """True once pid is gone. The test does not reap the grandchild, so a zombie counts as gone."""
-        for _attempt in range(100):
-            command = process_group.command_line(pid)
-            if command == "" or "<defunct>" in command:
-                return True
-            time.sleep(0.1)
-        return False
 
     def test_command_line_raises_when_ps_is_missing(self):
         with unittest.mock.patch.dict(os.environ, {"PATH": ""}), self.assertRaises(process_group.ProcessQueryError):

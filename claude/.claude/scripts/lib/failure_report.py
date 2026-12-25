@@ -13,9 +13,6 @@ from ansi_text import strip_ansi
 from source_paths import ENVIRONMENT_FOLDERS
 from test_run_output import UNITTEST_SUMMARY, vitest_ran_every_test
 
-# A stored result of another version is never compared.
-READER_VERSION = 2
-
 TRACEBACK_START = "Traceback (most recent call last):"
 TRACEBACK_FRAME = re.compile(r'  File "([^"]+)", line \d+, in (.*)')
 # Values that differ on every run of the same failure.
@@ -62,8 +59,6 @@ TEXT_REFUSALS = {
 }
 STOPPED_VITEST = "vitest stopped before running every test"
 JUNIT_KEY_SUFFIXES = {"failure": "", "error": " (error)"}
-# The kind a key carries: a unittest title starts with it, a JUnit error ends with it.
-KEY_KIND = re.compile(r"^(?:FAIL|ERROR): | \(error\)$")
 PACKAGE_FOLDERS = ENVIRONMENT_FOLDERS | {"site-packages"}
 # `path:line: in function`, or `path:line` alone. A line that starts with `E` or `>` quotes the failure.
 PYTEST_FRAME = re.compile(r"(?!E\s|>)(?P<path>\S[^:]*):(?P<line>\d+)(?:: in (?P<function>.+))?")
@@ -107,17 +102,6 @@ def root_prefix(path):
 
 def mask_random_values(text):
     return RANDOM_VALUE.sub("<random>", text)
-
-
-def _identity_without_kind(key):
-    """The test a report's key names, the same whether it failed or errored."""
-    return KEY_KIND.sub("", key)
-
-
-def tests_failing_only_on_branch(branch_blocks, base_blocks):
-    """The sorted keys of `branch_blocks` whose test fails on the base neither as a failure nor as an error."""
-    base_tests = {_identity_without_kind(key) for key in base_blocks}
-    return sorted(key for key in branch_blocks if _identity_without_kind(key) not in base_tests)
 
 
 def read_unittest(root, output, left_out_dirs=()):

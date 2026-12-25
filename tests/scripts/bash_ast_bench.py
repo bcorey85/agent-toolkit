@@ -36,7 +36,6 @@ UNREADABLE_VALUES = {
     "check_scan.runs_whole_check": False,
     "check_scope.runs_tests": False,
     "criteria_verdict.has_pipe": False,
-    "suites_on_github.may_run_locally": False,
     "bash_opened_paths.bash_opened_paths": [],
     "docker_run_names.unnamed_docker_runs": [],
 }
@@ -645,8 +644,6 @@ def substitution_explains(probe, old_row, new_row, old_value, new_value):
     if comparable(probe, reduced_value) != comparable(probe, old_reduction["probes"][probe]):
         return False
     inner = new_reduction["inner"]
-    if probe == "suites_on_github.may_run_locally":
-        return new_value is False
     if probe == AND_STEP_PROBE:
         return new_value_adds_inner_scopes(new_value, reduced_value, inner)
 

@@ -19,8 +19,6 @@ EXPECTED_RED_LINE = re.compile(
     r"\s*\.?\s*$"
 )
 EXPECTED_FORM = "Expected red: `<command>` until Phase <id>"
-NOT_RUN_PREFIX = "not run (expected red until Phase "
-STEP_SEPARATOR = " && "
 
 
 and_steps = bash_ast.and_steps
@@ -135,65 +133,3 @@ def active(plan_lines, phase_id):
         entry["number"] for entry in plan_format.parse_plan_with_closing_phases(plan_lines)["entries"] if entry["open"]
     }
     return [entry for entry in entries if entry["until"] in open_ids]
-
-
-def check_for_phase(check_command, plan_lines, phase_id):
-    """(the command the phase's full check runs, the active Expected red entries it leaves out). The command is None
-    when an entry names the whole check, or every step of it. An entry that names neither leaves the check as it is."""
-    entries = active(plan_lines, phase_id) if check_command and phase_id is not None else []
-    if not entries:
-        return check_command, []
-
-    commands = {entry["command"] for entry in entries}
-    if check_command.strip() in commands:
-        return None, [entry for entry in entries if entry["command"] == check_command.strip()]
-
-    steps = and_steps_or_whole(check_command)
-    kept = [step for step in steps if step not in commands]
-    left_out = [entry for entry in entries if entry["command"] in steps]
-    if not kept:
-        return None, left_out
-    return STEP_SEPARATOR.join(kept), left_out
-
-
-def entry_text(entry):
-    return f"`{entry['command']}` until Phase {entry['until']}"
-
-
-def not_run_result(entries):
-    """The full_check result of a check that every active entry leaves out."""
-    phases = ", ".join(sorted({entry["until"] for entry in entries}))
-    return f"{NOT_RUN_PREFIX}{phases})"
-
-
-def later_phase_paths(plan_lines, phase_id):
-    """The Changes Required file paths of the open phases after this one in Phase Status that this phase's section does
-    not name (plan_format.file_entry_paths), sorted. A path both name stays the phase's own."""
-    plan = plan_format.parse_plan_with_closing_phases(plan_lines)
-    order = [entry["number"] for entry in plan["entries"]]
-    if str(phase_id) not in order:
-        return []
-
-    later_ids = [entry["number"] for entry in plan["entries"][order.index(str(phase_id)) + 1 :] if entry["open"]]
-    own_paths = section_paths(plan_lines, plan["sections"].get(str(phase_id)))
-    later_paths = set()
-    for later_id in later_ids:
-        later_paths |= plan_format.file_entry_paths(plan_lines, plan["sections"].get(later_id))
-    return sorted(later_paths - own_paths)
-
-
-def unfenced_section_lines(plan_lines, section):
-    """The section's lines outside fences; [] for no section."""
-    if section is None:
-        return []
-    fenced = script_utils.fenced_line_indexes(plan_lines)
-    return [plan_lines[index] for index in range(section["start"], section["end"]) if index not in fenced]
-
-
-def section_paths(plan_lines, section):
-    # Every backticked path of the section, a bare `name.ext` included, so a root file a later phase also names stays
-    # this phase's own.
-    paths = set()
-    for line in unfenced_section_lines(plan_lines, section):
-        paths.update(match.group(1) for match in plan_format.PATH_IN_BACKTICKS.finditer(line))
-    return paths

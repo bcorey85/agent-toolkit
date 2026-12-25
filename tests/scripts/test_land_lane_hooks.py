@@ -17,7 +17,6 @@ if str(LIB_DIR) not in sys.path:
     sys.path.insert(0, str(LIB_DIR))
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
-import full_check_receipt
 import github_run
 import land_lane
 
@@ -154,27 +153,6 @@ class HookAndSourceTest(LandLaneFixture):
         self.assertNotIn("receipt", finished.stdout)
         self.assertFalse(self.marker.exists())
         self.assertEqual(self.origin_master(), before)
-
-    def record_full_check(self, ci=False, skipped=False):
-        """A passed full-check run for the lane tree as it stands, written through full_check_receipt."""
-        lane = str(self.lane)
-        run_id = full_check_receipt.write_started_row(lane, "tests/run.sh", "tests/run.sh")
-        tree = full_check_receipt.current_fingerprint(lane)
-        full_check_receipt.write_finished_row(lane, run_id, "passed", 0, False, ci, True, tree, "", skipped=skipped)
-
-    def test_neither_a_ci_gate_nor_a_skipped_full_check_lands_without_a_run(self):
-        self.lane_commit("lane.txt", "lane\n")
-        before = self.origin_master()
-        cases = {"ci": {"ci": True}, "skipped": {"skipped": True}}
-        for label, options in cases.items():
-            with self.subTest(label=label):
-                self.record_full_check(**options)
-                self.gh.set_state(list=[listing()], after_dispatch=[listing()])
-                finished = self.land()
-                self.assertEqual(finished.returncode, 1, finished.stdout + finished.stderr)
-                self.assertIn("no script-tests.yml run appeared", finished.stdout)
-                self.assertNotIn("receipt", finished.stdout)
-                self.assertEqual(self.origin_master(), before)
 
     def test_a_refused_dispatch_stops_land_lane_with_the_run_text_and_a_rerun_line(self):
         self.lane_commit("lane.txt", "lane\n")

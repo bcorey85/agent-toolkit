@@ -42,5 +42,5 @@ The home holds only what every reader acts on; orders to one reader stay in that
 - **Lost marker pair**: `--check` passes when one prompt loses its pair while another keeps it. Only the diff shows it.
 - **Hand edits**: a build overwrites an edit inside a filled passage. `--check` names the home file to edit.
 - **Coder extracts more**: the new limit partly undoes the 2026-12-19 edit that raised it to cut bloat.
-- **Other statements of the rule**: `skills/architect-core/SKILL.md` still states part of it by hand (agent-evals #1065), and so does the global `CLAUDE.md`, which the build does not scan.
+- **Other statements of the rule**: the global `CLAUDE.md` still states part of it by hand, and the build does not scan it (agent-evals #1065).
 - **Prompt wording**: an edit to a home file changes every reader at once, so it needs a rule meter run for each of them.

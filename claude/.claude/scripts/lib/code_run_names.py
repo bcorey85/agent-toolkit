@@ -7,8 +7,6 @@ RUN_FOLDER_NAME = "code-phase"
 PHASE_BASE_FILE = "phase-base"
 # The plan, phase and base of a bound phase.
 PHASE_BINDING_FILE = "phase.json"
-HANDOFF_FILE = "handoff.txt"
-SCOPE_FILE = "review-scope.json"
 CLOSE_RECAP_FILE = "close-recap.md"
 RULINGS_FILE = "rulings.jsonl"
 PHASE_START_SCRIPT = "phase_start.py"
@@ -30,8 +28,6 @@ CHECK_RESTART_FLAG = "--restart"
 CHECK_FLAGS_MARK = "--"
 # Printed by a flagged `check` call that started nothing: the fork review check reads it.
 CHECK_JOINED_LINE = "A targeted check of this base, plan and phase already runs: these flags started nothing."
-# The exit code of a `check` call whose check still runs: neither a pass nor a failure.
-CHECK_STILL_RUNNING_EXIT = 4
 
 
 def check_start(words):

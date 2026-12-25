@@ -240,15 +240,6 @@ def part_commands_check(repo_dir, changed_paths=None, left_out_steps=()):
     return join_parts(kept)
 
 
-def discovered_check_steps(repo, changed_paths=None):
-    """The steps of the discovered parts, in run order; empty when a Makefile or package `check` target runs as one
-    command."""
-    repo_dir = pathlib.Path(repo)
-    if repo_target_command(repo_dir, CHECK_TARGET, use_run=True):
-        return []
-    return [command for part in discovered_parts(repo_dir, changed_paths) for command in part.commands]
-
-
 def discovered_check_command(repo, changed_paths=None, left_out_steps=()):
     """The full check the repo's own files give, or None. `changed_paths` (relative to the repo) narrows the
     guessed parts to the ones the change touches; the Makefile and package `check` targets run as they are.

@@ -148,35 +148,5 @@ class OpenCriteriaBoxesTest(unittest.TestCase):
         self.assertNotIn("manual box", texts)
 
 
-class ClosePassRowNumberTest(unittest.TestCase):
-    def test_a_row_that_names_the_pass_itself_gives_its_phase_number(self):
-        cases = {
-            "Phase 2: close pass": "2",
-            "Plan Phase 3: close pass recorded, tests green": "3",
-            "Phase 3 close pass": "3",
-            "**Phase 2**: Close Pass done": "2",
-            "`Phase 2`: CLOSE PASS": "2",
-            "Phase 2.1: close pass": "2.1",
-            "__Phase 2__: close pass": "2",
-            "_Phase 2_: close pass": "2",
-        }
-        for item, expected in cases.items():
-            with self.subTest(item=item):
-                self.assertEqual(close_pass_boxes.close_pass_row_number(item), expected)
-
-    def test_a_row_that_only_mentions_a_close_pass_gives_none(self):
-        cases = [
-            "Phase 2: the fix-diff gate passed",
-            "Close pass: a test that ...",
-            "AC2: ... close pass",
-            "Phase 2",
-            "the close pass of Phase 2",
-            "Phase 2: later close",
-        ]
-        for item in cases:
-            with self.subTest(item=item):
-                self.assertIsNone(close_pass_boxes.close_pass_row_number(item))
-
-
 if __name__ == "__main__":
     unittest.main()

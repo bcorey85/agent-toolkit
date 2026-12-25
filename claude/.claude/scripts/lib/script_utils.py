@@ -12,10 +12,8 @@ from collections import namedtuple
 from script_core import (
     SUBAGENT_NAME_PREFIX,
     GitCallError,
-    blob_at_commit,
     branch_worktree,
     committed_text,
-    configured_value,
     diff_paths,
     find_main_checkout,
     first_nonempty_line,
@@ -32,21 +30,15 @@ from script_core import (
     one_line,
     repo_file_paths,
     repo_relative,
-    restore_blob,
-    restore_index_entry,
     run_git,
     run_process,
     subagent_transcript_name,
     subagent_transcript_path,
     transcript_tail_lines,
     untracked_paths,
-    work_tree_blob,
     write_text_atomically,
 )
 from script_state_io import (
-    BARE_PATH,
-    DOT_SLASH_PATH,
-    LOCATION_ALONE,
     agent_transcript_path,
     append_jsonl,
     block_input,
@@ -64,7 +56,6 @@ from script_state_io import (
     makes_own_calls,
     move_aside,
     nearest_file_upward,
-    normalize_path,
     parse_jsonl,
     preloaded_skills_prompt,
     read_json_object,
@@ -73,7 +64,6 @@ from script_state_io import (
     record_blocks,
     record_tool_calls,
     session_state_path,
-    split_location,
     state_file_path,
     telemetry_switch_on,
     transcript_record,
@@ -111,7 +101,6 @@ from script_text import (
     help_requested,
     is_int,
     is_string_list,
-    json_string_list,
     last_per_name,
     literal_leading_assignments,
     piped_stdin_text,
@@ -324,11 +313,6 @@ def work_tree_top(path, timeout=None):
 def current_branch(cwd, timeout=None):
     """The checked-out branch name: "" on a detached HEAD, None when git fails."""
     return git_output(cwd, "branch", "--show-current", timeout=timeout)
-
-
-def branch_merge_ref(repo, branch):
-    """The upstream ref set for the branch in git config, or None when none is set or git fails."""
-    return git_output(repo, "config", "--get", f"branch.{branch}.merge")
 
 
 def repo_name(cwd):

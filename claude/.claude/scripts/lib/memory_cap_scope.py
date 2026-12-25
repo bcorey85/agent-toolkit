@@ -60,6 +60,8 @@ RUN_SCRIPT_NAME = "run.sh"
 RUN_SCRIPT = re.compile(r"(^|/)tests/" + re.escape(RUN_SCRIPT_NAME) + "$")
 # A command that holds none of these words runs no test: skip the heavy check_runners import for it.
 TEST_WORDS = re.compile(r"test|jest|mocha|run\.sh", re.I)
+# Programs that only look a name up. `command` is left as the program word only for `command -v` and `-V`.
+LOOKUP_PROGRAMS = {"command", "pgrep", "type", "whereis", "which"}
 HELP_FLAGS = {"--help", "-h", "--version", "-V"}
 # The log every check block text names; gates import it, never a second copy.
 CHECK_LOG = "/tmp/check.log"
@@ -186,6 +188,9 @@ def step_is_uncapped_test_run(words):
 
 
 def runs_tests_in(words):
+    if words and words[0] in LOOKUP_PROGRAMS:
+        return False
+
     import check_runners  # pylint: disable=import-outside-toplevel
 
     return (
@@ -304,6 +309,13 @@ def _without_plain_timeout(words):
     return words
 
 
+def _without_plain_uv_run(words):
+    """The words after a leading `uv run`. A `uv run` with options comes back as it is."""
+    if len(words) > 2 and words[:2] == ["uv", "run"] and not words[2].startswith("-"):
+        return words[2:]
+    return words
+
+
 def _is_rewritable_step(statement):
     """True when one statement is a plain test runner command (with optional leading literal NAME=value assignments, a
     plain `timeout <duration>` and plain output/fd redirections)."""
@@ -313,7 +325,7 @@ def _is_rewritable_step(statement):
         return False
     if not has_only_literal_assignments(statement.assignments):
         return False
-    words = _without_plain_timeout(list(statement.words))
+    words = _without_plain_uv_run(_without_plain_timeout(list(statement.words)))
     if not words or HELP_FLAGS.intersection(words):
         return False
     if not _has_allowed_rewritable_paths(words):

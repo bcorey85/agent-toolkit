@@ -168,6 +168,17 @@ class WaitAgentTest(unittest.TestCase):
 
         self.assertEqual(self.wait().strip(), "Phase 1 is implemented.")
 
+    def test_a_report_the_agent_call_delivered_is_not_printed_as_the_answer_to_a_resume(self):
+        resume = {"type": "user", "origin": {"kind": "coordinator"}, "message": {"content": "Check it again."}}
+        self.write_transcript([*handback_records(REPORT), resume], finished=True)
+
+        waiting = self.wait()
+        self.append_records(handback_records("It still fails.", call_id="toolu_2"))
+        answer = self.wait()
+
+        self.assertNotIn(REPORT, waiting)
+        self.assertIn("It still fails.", answer)
+
     def test_a_resumed_agent_whose_meta_still_says_finished_keeps_working_without_a_new_hand_back(self):
         self.write_transcript(handback_records(REPORT), finished=True)
         self.wait()

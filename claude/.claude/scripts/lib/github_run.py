@@ -40,9 +40,6 @@ FAILURE = "failure"
 CANCELLED = "cancelled"
 # The first step of the summary job of script-tests.yml. It exits before the job's own later check runs.
 SUMMARY_GATE_STEP = "Fail unless every part succeeded"
-# A finished run with one of these conclusions says nothing about the branch.
-NO_VERDICT_CONCLUSIONS = (CANCELLED, "neutral", "stale")
-RUN_LIMIT = 20
 RUN_FIELDS = "databaseId,headSha,event,status,conclusion,url,attempt"
 GH_RETRY_SECONDS = (15, 30, 60)
 TRANSIENT_GH_FAILURE = re.compile(

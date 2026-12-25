@@ -15,21 +15,8 @@ MARKDOWN_HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 INLINE_CODE_OR_COMMENT_OPEN = re.compile(r"`[^`]*`|<!--")
 PATH_NAME_CHARS = r"\w@\-$+"
 PATH_CHARS = rf"{PATH_NAME_CHARS}."
-PATH_TEXT = rf"[{PATH_CHARS}/]+\.\w+"
 
 
-def line_suffix(approx="", gap=""):
-    """The regex of a `:12-20, 30` line part; `approx` and `gap` let each number take a `~` and the list take spaces."""
-    return rf":{approx}\d+(?:[-,]{gap}{approx}\d+)*"
-
-
-# A backtick may close between the path and the line (`path`:12).
-PATH_LINE = re.compile(rf"`?({PATH_TEXT}`?{line_suffix()})`?")
-FILE_NAME = re.compile(rf"^{PATH_TEXT}(?::\d|$)")
-# A quoted span of a reviewer finding. It differs from `message_text.QUOTED_SPAN`: straight double quotes only,
-# single quotes bounded by non-word characters (an apostrophe inside a word opens none), and a backtick span that
-# may run over lines.
-FINDING_QUOTED_SPAN = re.compile(r"\"[^\"\n]*\"|(?<!\w)'[^'\n]*'(?!\w)|`[^`]*`")
 BACKTICKED = re.compile(r"`([^`]+)`")
 # Subagent types: the agents that change code, and the agents that review it (code-reviewer, perf-reviewer-deep, ...).
 CODERS = re.compile(r"^(backend-|frontend-)?coder(-deep)?$")
@@ -215,15 +202,6 @@ def agent_evals_dir():
 def help_requested(arguments):
     # A stored check command is one argument holding a whole shell command, so it never equals either flag.
     return any(argument in ("--help", "-h") for argument in arguments)
-
-
-def json_string_list(text):
-    """The list of strings that the JSON text holds, or None when the text is not JSON or not a list of strings."""
-    try:
-        loaded = json.loads(text)
-    except ValueError:
-        return None
-    return loaded if is_string_list(loaded) else None
 
 
 def heading_section_indexes(lines, heading_text):

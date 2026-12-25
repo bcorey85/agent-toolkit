@@ -1,15 +1,10 @@
 """close_pass_boxes.py: a plan's close-pass phases and their open criteria boxes.
 Owner of which boxes a close pass counts. Import it; never read those boxes another way."""
 
-import re
-
 import plan_format
 import script_utils
 
 CLOSE_PASS_SKILL = plan_format.CLOSE_PASS_SKILL
-
-ROW_PHASE_START = re.compile(rf"^[\s*`_]*(?:Plan\s+)?Phase\s+({plan_format.PHASE_ID})(?![A-Za-z0-9])", re.IGNORECASE)
-ROW_CLOSE_PASS = re.compile(r"close pass", re.IGNORECASE)
 
 
 def close_pass_phases(plan_lines, name="plan"):
@@ -65,15 +60,3 @@ def open_boxes_of_ticked_phase(plan_lines, number, name="plan"):
         if entry["number"] == number and entry["done"]:
             return open_criteria_boxes(plan_lines, entry)
     return None
-
-
-def close_pass_row_number(item):
-    """The phase number of a row item with the shape of a close-pass row: `Phase N` or `Plan Phase N` at its start (bold
-    or backtick marks allowed) and `close pass` later in the item. An AC row with that shape matches too. Else
-    None."""
-    start = ROW_PHASE_START.match(item)
-    if not start:
-        return None
-    if not ROW_CLOSE_PASS.search(item, start.end()):
-        return None
-    return start.group(1)

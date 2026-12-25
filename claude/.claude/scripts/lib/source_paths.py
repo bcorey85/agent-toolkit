@@ -4,8 +4,7 @@ can take it alone as a target). It also owns `is_index_file` (an index filename)
 stylesheet), which simplify slicing leaves out of its counts. It also owns the check-part path kinds
 `is_package_path` (JS/TS/CSS/HTML/JSON), `is_shared_path` (HTML and JSON, which both kinds of code read) and
 `is_python_path` (.py and Python project config), which check discovery narrows the full check by, and
-`is_code_path` (code, not prose or data/config), which the concentration gate, fix churn and the collapse check read.
-`is_dependency_file` (a dependency manifest or lockfile at any depth) is part of `is_unlocked_dependency_file`."""
+`is_code_path` (code, not prose or data/config), which the concentration gate, fix churn and the collapse check read."""
 
 import pathlib
 
@@ -27,9 +26,6 @@ LOCKFILE_NAMES = {
     "pdm.lock",
     "Pipfile.lock",
 }
-DEPENDENCY_MANIFEST_NAMES = {"package.json", "pnpm-workspace.yaml", "pyproject.toml"}
-# Manifests that only a repo with no lockfile has to treat as its list of packages.
-UNLOCKED_MANIFEST_NAMES = {"setup.py", "setup.cfg", "Pipfile", "environment.yml"}
 # Folders that hold the installed packages of a checkout.
 ENVIRONMENT_FOLDERS = frozenset({".venv", "venv", "node_modules"})
 SCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs")
@@ -69,31 +65,6 @@ def is_shared_path(path):
 def is_requirements_file(name):
     """Whether a file name is a pip requirements file: `requirements*.txt`."""
     return name.startswith("requirements") and name.endswith(".txt")
-
-
-def is_in_requirements_folder(path):
-    """Whether a file sits directly in a folder named `requirements`."""
-    return pathlib.PurePosixPath(path).parent.name == "requirements"
-
-
-def is_environment_folder(path):
-    """Whether a folder's name is one in ENVIRONMENT_FOLDERS."""
-    return pathlib.PurePosixPath(path).name in ENVIRONMENT_FOLDERS
-
-
-def is_dependency_file(path):
-    """Whether a path is a dependency manifest or lockfile, at any depth: a name in LOCKFILE_NAMES or
-    DEPENDENCY_MANIFEST_NAMES, or a requirements file."""
-    name = path.rsplit("/", 1)[-1]
-    return name in LOCKFILE_NAMES or name in DEPENDENCY_MANIFEST_NAMES or is_requirements_file(name)
-
-
-def is_unlocked_dependency_file(path):
-    """What counts as a dependency file when the repo tracks no lockfile: `is_dependency_file`, a file in a
-    `requirements` folder, and the Python and conda manifests `is_dependency_file` leaves out."""
-    if is_dependency_file(path) or is_in_requirements_folder(path):
-        return True
-    return path.rsplit("/", 1)[-1] in UNLOCKED_MANIFEST_NAMES
 
 
 def is_python_path(path):
