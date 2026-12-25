@@ -85,7 +85,12 @@ class SwitchTest(unittest.TestCase):
         self.review.mkdir(parents=True)
         # The Python writers import whole script folders.
         for folder in ("lib", "review", "code", "tools"):
-            shutil.copytree(REAL_CLAUDE / "scripts" / folder, self.scripts / folder, dirs_exist_ok=True)
+            shutil.copytree(
+                REAL_CLAUDE / "scripts" / folder,
+                self.scripts / folder,
+                dirs_exist_ok=True,
+                ignore=shutil.ignore_patterns("__pycache__"),
+            )
         # The severity rule files that review_row_vocab reads.
         shutil.copytree(REAL_CLAUDE / "skills" / "_shared", self.review.parent / "_shared", dirs_exist_ok=True)
         for name in SCRIPTS:

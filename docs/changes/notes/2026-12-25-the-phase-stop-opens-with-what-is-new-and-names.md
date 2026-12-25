@@ -37,7 +37,7 @@ Of the larger version, not of this one:
 - Two cold readers, with the versions not marked, chose it over the old stop for both phases, 4 of 4, mainly for the cases named as not checked. Neither could tell what `No stop` asked of them.
 - They found about as many unclear places as in the old stop, 29 against 33.
 
-Of this version: one stop, adapted by hand from a real one, has 470 words against 448. The block grows from 151 to 210 words, and nothing in it limits the length of the message.
+Of this version: one stop, adapted by hand from a real one, has 470 words against 448. The block grows from 161 to 220 words, and nothing in it limits the length of the message.
 
 ## Watch
 
