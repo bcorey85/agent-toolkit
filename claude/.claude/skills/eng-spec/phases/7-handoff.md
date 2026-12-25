@@ -1,9 +1,12 @@
 # Phase 7: Handoff
 
-18. **Ask in one message, when a ⚠ line is open.** In this order:
+18. **Write one message.** In this order, without the parts that have no line:
 
     - The saved spec path, then a **read-back** of inputs, outputs, rules and effects on
       existing data in the owner's words (≤15 lines; no files, phases or code terms).
+    - **Check these; starting the build accepts them:** every `show` line, one line each: the
+      choice, and what it costs if it is wrong. Glossary words share one line.
+    - **Left out:** each problem you found and leave alone, one line each.
     - Every open ⚠ line, a scope warning first, one block each:
 
       ```
@@ -14,25 +17,26 @@
       ```
 
       Every real option appears, each in a few words. Why is 1–2 sentences: what makes
-      it the user's, in security terms for data or a credential, and what the strongest
-      other option would break.
+      it the user's, and what the strongest other option would break.
 
       A line on product behavior shows the outcomes on a real example first, and its Rec last:
 
       ```
-      **Q4. Which price change sends a notice**
-      - One price goes from $1 to $2, another from $400 to $410.
-      - By percent: only the first sends one. By amount: only the second.
-      - Rec: by percent, because $10 is an ordinary step on $400.
+      **Q4. No notice for a small price change** (the ticket says every change)
+      - One price goes from $1 to $2, another from $400 to $401.
+      - Every change: both send one. Only from 5% up: only the first.
+      - Rec: from 5% up, because most changes are a few cents.
       ```
 
       Mark the blocks as `~/.claude/display.md` marks asks, with 🔷 in place of ❓ on a decision (D) heading and ➡ before `Rec:`.
-    - End on `Reply by number, or say yes to all.` A yes to all never covers a dependency
-      change, a scope warning or what no later commit can undo. Mark each as Q7 is
-      marked, and name those lines beside the yes to all.
+    - End on `Reply by number, or say yes to all.` A yes to all never covers a line that needs
+      its own yes. Mark each as Q7 is marked, and name those lines beside the yes to all.
+
+    With no open ⚠ line the message asks nothing: go on to step 18a, and send it as the handoff.
 
     A lane sends the message to its `report-to` session, per `_shared/lane-brief.md`. That
-    session may rule a ticket line itself. Every other line needs the user's ruling, passed on.
+    session may rule a ticket line itself. It passes every other ⚠ line and the lines to
+    check on to the user.
 
     On the reply, log who ruled and when, tick each line it answers, and update the spec.
     Settle a changed answer or a correction as a `DESIGN GAP`, and re-check what its repair
@@ -84,9 +88,9 @@
     A skipped commit still gets the handoff. If the add or commit fails, as on a hook
     refusal, report its output and stop with no handoff.
 
-    For the handoff, give the saved spec path, the read-back when step 18 asked nothing, and:
+    For the handoff, give the saved spec path, each part of step 18 that is not sent yet, and:
 
-    - **Decisions taken:** one line for each decision you ruled, those a user of the
+    - **Decisions taken:** one line for each other decision you ruled, those a user of the
       product would notice first. Test-only ones share one line.
     - **Not reviewed:** each repair made after the last review round, and what it repairs.
 

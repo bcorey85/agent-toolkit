@@ -33,23 +33,26 @@ All agent dispatches are pinned — omit `model`; frontmatter pins it.
 
 ## Who rules
 
-The user rules only on these, and only in Phase 7. Mark them ⚠:
+**The user rules on these**, and only in Phase 7. Mark them ⚠:
 
-- a ticket line dropped, narrowed or reworded, whoever wrote the ticket;
+- a ticket line dropped or narrowed, whoever wrote the ticket;
 - work added that the ticket does not imply: a table, an endpoint, another ticket's fix;
-- a **Scope warning** (Phase 5);
-- access the ticket does not settle: who may see or do something, edge cases included, a credential, an
-  account, a cost;
+- an act only the user can do: an account, a key;
+- each with its own yes: a **Scope warning** (Phase 5); a dependency change; existing data deleted or
+  rewritten; something posted outside the repo; money spent.
+
+**You rule on these and show them.** Mark their queue line `show`; Phase 7 lists them, and they need no reply:
+
+- who may see or do something, edge cases included;
 - personal data or credentials sent out, kept for good, or alive after their removal;
-- a dependency change;
-- a choice that goes against an accepted decision record, or a change to what a repo rule keeps for the user, such
-  as a glossary word;
-- what no later commit can undo: existing data deleted or rewritten, a name stored for good, something posted
-  outside the repo;
+- a choice that goes against an accepted decision record;
+- a new or changed glossary word;
+- a name stored for good;
 - product behavior the ticket leaves open, when you hold your recommendation weakly.
 
-Everything else is yours: take your own recommendation, log it as yours and go on. Plan each ⚠ line on your
-recommendation too, but act on none before the user rules.
+Everything else is yours too. Take your own recommendation, log it as yours and go on. Plan each ⚠ line on your
+recommendation as well, but act on none before the user rules. Never ask about work you leave out, and open no
+issue for it: Phase 7 lists it.
 
 ## Persistence and order
 
