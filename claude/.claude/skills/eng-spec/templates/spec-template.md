@@ -22,7 +22,7 @@ Everything below the fence is the file to write.
 
 ## Summary
 
-One paragraph on what this accomplishes. After an interview, one line per `Read as:` in the ledger's `## Intent`.
+One paragraph on what this accomplishes and what it is for. Then, from the ledger's `## Intent`: one line per `Read as:`, what is not built, and each ticket line that changed, with who ruled and when.
 
 ## Phase Status
 

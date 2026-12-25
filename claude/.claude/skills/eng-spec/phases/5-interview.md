@@ -1,6 +1,6 @@
 # Phase 5: What the user wants
 
-The interview finds out what the user wants. It never asks them to approve your design.
+A conversation about what the feature should be: never a list of questions, never a design to approve.
 
 11. **Open `<task dir>/03-decisions.md` on entry.** Reuse an existing ledger,
     including its IDs, rulings, dependencies and deferrals. Add only missing
@@ -33,66 +33,59 @@ The interview finds out what the user wants. It never asks them to approve your 
     Read `<task dir>/prior-work.md` when it exists. Its constraints go under
     `## Direction & Constraints`.
 
-12. **Find what only the user can tell you.** Suppose the work is finished and every ticket line is met to the
-    letter. Walk through it as the people who use and run it: an ordinary day, coming back the next morning, two
-    people at once, a mistake to undo, a person who leaves, an outside service that is down, the data already
-    stored, private details that are sent out or can never be erased. Note each moment where:
+12. **Look for what could change what gets built.** Walk through the finished work as the people who use and run it:
+    the next morning, two people at once, a mistake to undo, a service that is down, who may see or keep private
+    details. Look each doubt up in the code and the repo's documents. Then settle:
 
-    - the result would surprise them;
-    - two reasonable people would expect different things;
-    - a ticket line cannot hold as written, so it matters what the line is for.
+    - **What it is for:** who needs this, and what they cannot do today.
+    - **What you found** that changes how the ticket looks: a part that exists, a line that cannot hold, a missing
+      piece. Check it again before you send it.
+    - **Where it could go:** ways you would really build that differ in what a user can do, a smaller one if it makes
+      sense. How to build it, a name, a limit or a test is not a way.
+    - **The ask:** one thing only the user knows or wants that tells the ways apart. Work out what each likely answer
+      would change. All lead to the same plan → no ask.
 
-    Look each one up in the ticket, `02-research.md`, the code, and the repo's specs, glossary and decision
-    records. Keep it only when they leave it open, it comes up in ordinary use, and you can name two plans that
-    both meet every ticket line and build different things. A plan that only adds what nobody asked for, or shows
-    the same facts in another place, is not a second plan. How to build it or try it out, a name, a limit, a test
-    and an approval are never kept: step 13 settles those.
+12a. **No ask and no Scope warning, or the user told you to decide everything → no conversation.** Write under
+    `## Intent`, as yours, what it is for, what you will build and the size. Say it in three lines and go on.
 
-    With nothing kept and no **Scope warning**, go to Phase 5b. A ticket that spells everything out gets no
-    message. Never look for a question to fill one.
-
-12b. **Send one message, then end the turn.** Read § Follow the answer in `~/.claude/skills/interview/SKILL.md`
-    before you write it.
+12b. **Open the conversation, then end the turn.** Plain prose, read in a minute, no file names or code terms:
 
     ```
-    **Planning overview.** I read the ticket and the code it touches. 11 decisions: 9 follow from them and are
-    settled. 2 depend on what you want. 1 surprise.
+    You want a waiting list for tools that are lent out. My guess is that members give up when a tool is gone. A loan
+    has no end date, so a list could not say how long the wait is.
 
-    **What surprised me**
-    The order screen and the returns screen work out a refund differently. The ticket treats them as one.
+    **The list, as written:** you get a mail on your turn, whenever that is. The larger one.
+    **Loans that end:** the tool's page shows when it is free. Half the work, but nobody can claim the next turn: the
+    ticket's line on order goes. I would build this one, because it shortens the wait.
 
-    **What I'd like to understand**
-
-    ❓ **1. Cancelling after part of it shipped.** Someone orders five lamps. Two ship, and then they press Cancel.
-    Today the button is gone once anything ships. What should happen to the two, and to the other three?
-
-    ---
-
-    ❓ **2. Who reads the reason.** They type "found it cheaper". The ticket puts the reason in the mail to the
-    supplier. What should the supplier do with it? (Only if they act on it: what about a reason that names a person?)
-
-    Answer however you like. I come back only where an answer leaves two plans open.
+    **Think of the last time someone wanted a tool that was out. What did they do?**
     ```
 
-    - Each question is one concrete situation with values this app would show, what happens today or what each
-      reading leads to, and an open question. 60 words at most, no file names or code terms.
-    - Give no recommendation and no default, and never ask for a yes to your design.
-    - Ask at most three, a Scope warning included, the one that changes most of the plan first. Settle the rest in
-      step 13, marked `show`.
-    - **What surprised me** holds only facts that change what this work can deliver, or what the user must decide
-      now. Look each one up again before you send it, and say which part you could not check. Leave it out when
-      there is nothing.
-    - A **Scope warning** comes first, in its own form and with its recommendation.
-    - A lane sends the message to its `report-to` session, which asks the user.
-    - The user already told you to decide everything → send nothing. Write your own reading of each question under
-      `## Intent`, as yours, and mark the lines it settles `show`.
+    - Found nothing → leave it out. One way left → say what you doubt about it.
+    - Each way has its size, what it shuts out and each ticket line it drops. Never number the ways.
+    - The ask comes last and alone: open, about a real moment in this product, never a pick between the ways.
+    - The paths of an open **Scope warning** are the ways. No other ask → ask if the full scope is worth it.
+    - A lane sends each message to its `report-to` session, which asks the user.
 
-12c. **Write the answer down before anything else.** Under `## Intent`, one block per question: the situation, the
-    answer in the user's words with the date, and `Read as:` the narrowest reading of it, with a case it decides.
+12c. **Write the answer down before anything else.** Under `## Intent`: the ask, the user's words with the date, and
+    `Read as:` the narrowest reading and what it changes. "Go" is the way you named, with the ticket lines you said
+    it drops. Then reply, in half the length:
 
-    - An answer leaves two plans open → send one more message: the same situation with one detail changed.
-    - "You decide", or a question they skip → yours: step 13, marked `show`.
-    - Open your next message, whichever it is, with the readings, so the user can correct them.
+    - Something new, or a correction → say which way falls away, which opens, which ticket line is now wrong.
+    - A clash with what they said or the product does → show both in one real case.
+    - "Depends" or "confusing" → look up the fact that decides it. A trade-off → one real case, what you would do and
+      what that gives up.
+    - A pick or a short yes → settled.
+
+    Ask again only when their answer raises an ask that passes step 12. Every other doubt, and each line of the
+    queue, waits for Phase 5b.
+
+12d. **End it yourself**, at "go" or when no answer would change what gets built. Close without a question, and save
+    it under `## Intent`: what gets built and what not, what it is for, each changed ticket line, the size and the
+    costliest part.
+
+    - A changed ticket line the user did not rule on → a ⚠ line.
+    - The architect's brief lacks this way → get it with `SendMessage`, and queue its decisions.
 
 ## Scope warning
 
@@ -104,8 +97,7 @@ evidence that materially changes the trade-off opens another.
 Show the affected areas, their rough size, the main costs and the simpler full-scope design you considered.
 Recommend a path and contrast a concrete alternative: what users keep, what they lose, what maintenance it avoids.
 Name the smallest path the ticket allows too: what the app can already do, its first phase alone, or waiting for a
-missing part.
-Ask whether to proceed or revisit the named requirements: in the interview, or in Phase 7 when you see it later.
+missing part. Still open in Phase 7 → ask there whether to proceed or revisit the named requirements.
 
 Keep the original scope and hold the handoff until it is ruled. If the scope changes, revise the decisions, plan
 and criteria it touches, and repeat their checks and approvals.

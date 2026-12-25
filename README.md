@@ -97,7 +97,7 @@ master. All artifacts persist in `docs/plans/<slug>/`.
 | 2 Research  | Goal-blind research. The research agent never sees the ticket                                              | `goal_blind_research.py` → `spec-questions` → `spec-leak-check` → `spec-research` | `01-questions.md`, `02-research.md` |
 | 3 Scope     | Pick the depth: GO-LEAN, STANDARD, or DEEP                                                                 | —                                                                                | —                                   |
 | 4 Explore   | Architect explores. No design yet                                                                          | `architect`                                                                      | —                                   |
-| 5 Interview | One short message about what you want, only when the ticket and the code leave it open | — | `03-decisions.md` |
+| 5 Interview | A short conversation about what the feature should be and where it could go. None when nothing you know could change it | — | `03-decisions.md` |
 | 5b Decisions | Every other decision is settled and logged; approvals wait for phase 7 | — | `03-decisions.md` |
 | 6 Finalize  | The architect finalizes the plan. Planning checks. Acceptance criteria                                     | `architect`, `spec-criteria`                                                     | `spec.md`, `acceptance-criteria.md` |
 | 6.5 Review  | Fresh-eyes plan review. STANDARD 1 round, DEEP 2 rounds                                                    | `plan-reviewer`                                                                  | repairs to `spec.md`                |

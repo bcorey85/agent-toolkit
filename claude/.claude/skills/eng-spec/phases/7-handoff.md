@@ -3,7 +3,7 @@
 18. **Write one message.** In this order, without the parts that have no line:
 
     - The saved spec path, then a **read-back** in the owner's words (≤15 lines; no files, phases or code
-      terms): first what you read from each interview answer, then inputs, outputs, rules and effects on
+      terms): first what it is for and each `Read as:` of `## Intent`, then inputs, outputs, rules and effects on
       existing data.
     - **Check these; starting the build accepts them:** at most seven `show` lines, one line each: the
       choice, and what it costs if it is wrong. Access and personal data come first, then the costliest.
