@@ -61,7 +61,7 @@ A conversation about what the feature should be: never a list of questions, neve
     **Think of the last time someone wanted a tool that was out. What did they do?**
     ```
 
-    - They have forgotten the ticket: every message, the short ones too, first says which product and what the
+    - They have forgotten the ticket: every message first says which product and what the
       ticket adds, and calls an example made up when it is.
     - Found nothing → leave it out. One way left → say what you doubt about it.
     - Each way has its size, what it shuts out and each ticket line it drops. Never number the ways.
