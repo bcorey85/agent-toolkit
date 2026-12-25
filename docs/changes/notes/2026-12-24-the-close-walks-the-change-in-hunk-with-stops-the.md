@@ -16,7 +16,7 @@ unmeasured: "No full close has run on the new text; real runs before and after a
 
 ## Change
 
-Gone from the close: the `stage.mjs` run, which sorted files and staged the mechanical ones, and its still-unstaged list. The session picks 5 to 8 stops, starts where the change starts, says at each what, why and what to question, and names the files to skip in one line. `/stage` keeps its script.
+Gone from the close: the `stage.mjs` run, which sorted files and staged the mechanical ones, and its still-unstaged list. The session picks 5 to 8 stops, starts where the change starts, says at each what changed and why, and names the files to skip in one line. `/stage` keeps its script.
 
 ## Evidence
 

@@ -16,7 +16,7 @@ unmeasured: "No full close has run on the new text; real runs before and after a
 
 ## Change
 
-Gone from the close: `concentration.py` and its recap section, the oversized and test fan-out findings, and the `Next:` line that started `/refactor simplify`. The autonomous lane ticks its Close pass with a plain edit, because `plan_edit.py tick` asks for the concentration lines.
+Gone from the close: `concentration.py` and its recap section, the oversized and test fan-out findings, and the `Next:` line that started `/refactor simplify`. The autonomous lane ticks its Close pass with a plain edit.
 
 ## Evidence
 

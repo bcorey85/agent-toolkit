@@ -18,7 +18,7 @@ unmeasured: "No round has run on the leaner build yet; the user ruled the cut."
 
 - `skills/code/phase-end-block.md` is gone; its short form is in `skills/code/SKILL.md` § Phase end.
 - Gone from the stop: the check-yourself questions, the behavior-delta form, the separate surprises, no-tests and human-verification headings, and the next-steps list.
-- Kept: the stop itself, the /stage queue, plan impacts, AC sign-offs, asks, human-only checks, what is left for the close, the commit subject.
+- Kept: the stop itself, the walk of the change, plan impacts, AC sign-offs, asks, human-only checks, what is left for the close, the commit subject.
 
 ## Evidence
 

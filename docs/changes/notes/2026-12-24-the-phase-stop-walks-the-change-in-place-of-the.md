@@ -16,7 +16,7 @@ unmeasured: "No round has run on the leaner build yet; the user ruled the cut."
 
 ## Change
 
-- `skills/code/SKILL.md`: no `/stage` call at the phase end. The builder picks 3 to 6 stops, each with what, why and what to question, and posts them with `hunk-notes`.
+- `skills/code/SKILL.md`: no `/stage` call at the phase end. The builder picks 3 to 6 stops, each with what changed and why, and posts them with `hunk-notes`.
 - One `/code` run builds one phase, ends its turn with the stop message and starts no other phase until the user has answered.
 
 ## Evidence

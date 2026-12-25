@@ -19,7 +19,6 @@ unmeasured: "No round has run on the leaner build yet; the user ruled the cut."
 - Gone: `phase_start.py`, `phase_scope.py`, `run_notes_owner.py`, `code_launch_notes.py` and the helpers only they used.
 - `skills/code/SKILL.md`: the builder writes the run notes, reads `git diff HEAD`, and runs no scope check.
 - `phase_change_file.py` no longer leaves out files that were dirty before the run.
-- `phase_rulings.py`: one run id, the review run's; `record` makes one when there is none. A later close or review renews it, so it no longer confirms rulings recorded during the build.
 - No script now refuses a next phase the user has not answered, lists files no phase names, or checks at start that a lane's orchestrating session is live.
 
 ## Evidence
