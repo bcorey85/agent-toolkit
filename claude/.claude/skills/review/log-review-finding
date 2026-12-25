@@ -86,8 +86,8 @@
 #                                   in place ships the defect — set
 #                                   automatically when fix_induced=bug
 #     class=bug|smell|duplication|complexity|plan-drift|test-gap|weak-assertion
-#          |security|perf|correctness|docs|other  (same vocabulary as review_escape,
-#                                                  so the two logs cross-tabulate)
+#          |security|perf|correctness|docs|naming|other  (same vocabulary as review_escape,
+#                                                         so the two logs cross-tabulate)
 #       perf = query/IO cost (N+1, unbounded query, missing index, over-fetch,
 #       serial awaits, per-item round-trip). perf-reviewer's findings go here,
 #       never under `other` — under `other` they cannot be told apart from

@@ -36,6 +36,7 @@ FINDING_CLASSES = (
     "perf",
     "correctness",
     "docs",
+    "naming",
     "other",
 )
 

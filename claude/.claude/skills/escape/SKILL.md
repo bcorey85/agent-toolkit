@@ -6,7 +6,7 @@ allowed-tools: [Bash, Read, Glob, Grep, Edit]
 
 # Log an Escape
 
-An escape is a user-reported defect found after a qualifying review credit on the branch. Without that credit, the writer logs a pre-credit finding instead. `/cc`, `/pr-comments` and `/review findings=` log their own through `log_escape.py`; this is the manual channel for everything else (PR reads, prod bugs, late-noticed smells). `/refactor` and `/close-branch` no longer log escapes.
+An escape is a defect that the user, or `/glossary drift`, reports after a qualifying review credit on the branch. Without that credit, the writer logs a pre-credit finding instead. `/cc`, `/pr-comments`, `/review findings=` and `/glossary drift` log their own through `log_escape.py`; this is the manual channel for everything else (PR reads, prod bugs, late-noticed smells). `/refactor` and `/close-branch` no longer log escapes.
 
 ## Instructions
 
