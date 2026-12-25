@@ -16,10 +16,10 @@ unmeasured: "No close has used the new default yet."
 ## Change
 
 - `lib/local_check.py`: the setting that counts in `~/.claude/CLAUDE.local.md` is now `ADR default (<repo name>): yes`. Without it the default is no. An old `no` entry still means no.
-- `lib/close_state.py` has no edit. Its `prepare-cleanup` and `adr-default` take the new default from there. An explicit line in the plan wins, as before. The checks on what may be deleted are the same.
+- `lib/close_state.py`: `prepare-cleanup` and `adr-default` take the new default from there. `check-plan` prints the default for a plan with no line, in place of refusing, so a lane does not stop. The check after a lane's tick reads the decision the same way and still refuses a changed one. An explicit line in the plan wins, as before. The checks on what may be deleted are the same.
 - `skills/close-branch/SKILL.md`: a close for the user never runs `check-plan`, never asks about an ADR and never adds the line to the plan. It names an ADR only when it wrote one.
-- `/eng-spec` keeps its steps. It writes the default into a new plan when nobody decided, so such a plan now says no. The template no longer shows `yes`.
-- `tests/scripts/test_close_state.py` held the old default. Its expectation follows the user's decision.
+- `/eng-spec` keeps its steps. Its `check-plan` run no longer catches a missing ADR line; the default then counts. It writes the default into a new plan when nobody decided, so such a plan now says no. The template no longer shows `yes`.
+- `tests/scripts/test_close_state.py` held the old default and the refusal. Its expectations follow the user's decision.
 
 ## Evidence
 
@@ -27,7 +27,7 @@ The user decided on 2026-12-24 that the close asks nothing about an ADR, and tha
 
 ## Result
 
-With no ADR line and no setting, a close writes no ADR. Add `ADR default (<repo name>): yes` for a repo that should keep them. A lane that ticks its own plan still needs the ADR line in it.
+With no ADR line and no setting, a close writes no ADR. Add `ADR default (<repo name>): yes` for a repo that should keep them.
 
 ## Watch
 

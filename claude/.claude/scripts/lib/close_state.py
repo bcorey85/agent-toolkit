@@ -169,7 +169,7 @@ def prepare_cleanup(repo, path, args):
         if not args.plan or plan is None or args.reviewed_adr is None:
             raise CloseError("--after-tick requires --plan and its pre-tick --reviewed-adr decision")
         required = args.reviewed_adr == ADR_YES
-        if plan_format.adr_required_in_plan(plan) != required:
+        if adr_required(repo, plan) != required:
             raise CloseError("the ADR decision changed after review; review the current plan before cleanup")
     else:
         required = adr_required(repo, plan)
@@ -302,9 +302,7 @@ def run(args):
         return {"adr": ADR_YES if local_check.local_adr_default(repo) else ADR_NO}
     if args.verb == "check-plan":
         plan = repo / args.plan
-        required = plan_format.adr_required_in_plan(plan)
-        if required is None:
-            raise CloseError(f"{plan}: write a single ADR: yes or ADR: no line before the first section")
+        required = adr_required(repo, plan)
         return {"adr": ADR_YES if required else ADR_NO}
     if args.verb == "resolve-task":
         return close_sources(repo, args)

@@ -81,20 +81,16 @@ class CloseStateTest(unittest.TestCase):
         rc, out, _ = self.run_state(wt, "adr-default", ".")
         self.assertEqual((rc, out), (0, {"adr": "yes"}))
 
-        # check-plan validates explicit yes/no and refuses missing ADR header.
-        for label, header, expected_rc, expected_adr in (
-            ("yes", "# Plan\n\n> ADR: yes\n\n## Goal\n\nShip.\n", 0, "yes"),
-            ("no", "# Plan\n\n> ADR: no\n\n## Goal\n\nShip.\n", 0, "no"),
-            ("missing", "# Plan\n\n## Goal\n\nShip.\n", 1, None),
+        # check-plan prints the plan's yes/no; without a line it prints the repo's setting.
+        for label, header, expected_adr in (
+            ("yes", "# Plan\n\n> ADR: yes\n\n## Goal\n\nShip.\n", "yes"),
+            ("no", "# Plan\n\n> ADR: no\n\n## Goal\n\nShip.\n", "no"),
+            ("missing", "# Plan\n\n## Goal\n\nShip.\n", "yes"),
         ):
             with self.subTest(plan_header=label):
                 plan = self.write_and_commit(repo, f"docs/plans/t-{label}/spec.md", header, f"plan {label}")
                 rc, out, _ = self.run_state(repo, "check-plan", ".", "--plan", str(plan))
-                self.assertEqual(rc, expected_rc)
-                if expected_adr is not None:
-                    self.assertEqual(out, {"adr": expected_adr})
-                else:
-                    self.assertIn("stop", out)
+                self.assertEqual((rc, out), (0, {"adr": expected_adr}))
 
         # The plan's ADR line overrides the repo's setting; with neither there is no ADR.
         for label, repo_says_yes, plan_adr, expected_adr in (
