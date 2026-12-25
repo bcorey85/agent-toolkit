@@ -15,7 +15,7 @@ test: ""
 
 ## Change
 
-`scripts/code/resume_review_gate.py`: both messages say "since the run was resumed" and name the run folder's `phase-base` file. When the check blocks is unchanged.
+`scripts/code/resume_review_gate.py`: both messages speak of the resume of the run, and the one that asks for a phase check names the run folder's `phase-base` file. When the check blocks is unchanged.
 
 ## Evidence
 

@@ -20,7 +20,7 @@ import telemetry_stream
 
 COMMAND_NAME = re.compile(r"<command-name>\s*/?([^<]+?)\s*</command-name>")
 # A typed skill reaches the hook as the line the user typed. A path such as /tmp/x.md is no skill.
-TYPED_SKILL = re.compile(r"\s*/([\w:-]+)(?=\s|$)")
+TYPED_SKILL = re.compile(r"\s*/([A-Za-z][\w:-]*)(?=\s|$)")
 
 
 def skill_and_via(document):
