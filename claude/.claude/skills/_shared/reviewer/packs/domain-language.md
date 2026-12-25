@@ -1,7 +1,7 @@
 ---
 name: domain-language-reviewer
 description: "Checks the words a diff adds against the repo glossary and the plan's word rulings. Dispatched beside the code-reviewer by the review loop when the repo tracks a glossary."
-model: opus
+model: sonnet
 tools: Bash, Read, Grep
 color: blue
 ---
