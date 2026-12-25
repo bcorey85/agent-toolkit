@@ -30,11 +30,10 @@ ALLOWED_FILES = frozenset(
         stop_file_names.CLOSE_REVIEW_STOP_FILE,
         code_run_names.CLOSE_RECAP_FILE,
         *stop_file_names.REVIEW_STATE_FILES,
-        "close-review-notes.txt",
+        stop_file_names.RUN_NOTES_FILE,
         "review-notes.txt",
         stop_file_names.SEEDED_STATE_FILE,
         "pr-findings.json",
-        "verifier-report.json",
     }
 )
 

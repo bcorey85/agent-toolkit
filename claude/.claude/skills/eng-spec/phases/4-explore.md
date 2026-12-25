@@ -10,6 +10,6 @@
    When `<task dir>/prior-work.md` exists, pass it to the architect too. Put the output of
    `python3 ~/.claude/scripts/code/concentration.py churn` (run at the repo root) first in the prompt.
 
-10. If the architect returns a full plan (zero decision points, zero open
-    questions), still run Phase 5. When it changes nothing, skip Phase 5b and
-    step 15; enter Phase 6 at step 16 for persistence, checks, and review.
+10. If the architect finds no decision point and no open question, it writes
+    `<task dir>/spec.md` at once. Still run Phase 5. When it changes nothing, skip Phase 5b
+    and step 15; enter Phase 6 at step 16 for checks and review.

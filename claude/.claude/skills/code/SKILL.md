@@ -36,7 +36,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 1. **Change file.** Only in a repo that has `.githooks/change-file-check`, run `python3 ~/.claude/scripts/code/phase_change_file.py`. On exit 1 write the change file it asks for and run it again. On exit 2 stop.
 2. **Lint and types**, on the finished tree: run the repo's own checks for what you changed, with the commands the repo documents, and any ban the phase sets, such as a search that must find nothing. Fix a real failure.
 3. **Tick**, after everything else: you hold the result of every test you started and of each manual item tagged `agent-verified`. An edit after the tick opens the phase again: set its line back to `- [ ]` and make this whole phase end again. With no held work, open failure or unanswered ask, change its `- [ ]` line under `## Phase Status` to `- [x]`. Otherwise the phase stays open, and the stop says why.
-4. **Stop.** In one message send the tick, the block below as `<run folder>/stop.md`, and the walk, as `~/.claude/skills/_shared/walk.md` says. One `/code` run builds one phase: end your turn with a reply that covers each part of that block, the commit subject copied exactly. `stop.md` and the reply each name every uncertain point and every ask. `stop.md` holds the full text; the reply fits one screen (`~/.claude/display.md`) and names its path. A walk stop that hunk did not post goes in full in `stop.md`, and the reply says so. Start no other phase until the user has answered it. The one exception is a lane whose brief says to run every phase through: it writes the same block, commits and goes on.
+4. **Stop.** In one message send the tick, the first block below as `<run folder>/stop.md`, and the walk, as `~/.claude/skills/_shared/walk.md` says. One `/code` run builds one phase: end your turn with the second block as the reply, the commit subject copied exactly. `stop.md` holds the full text, each uncertain point, ask and check for a person on a line of its own. The reply fits one screen (`~/.claude/display.md`) and has a short line for each of those lines: never two joined, one left out, or only a count. When hunk did not post a walk stop, add it in full to `stop.md` before the reply, and say so there. Start no other phase until the user has answered it. The one exception is a lane whose brief says to run every phase through: it writes the same block, commits and goes on.
 
 ```
 Phase <N> complete. Risk: <the phase's tag; high when untagged>. Stopped for your review.
@@ -48,6 +48,22 @@ Read first: the walk, in hunk: <how many notes, and where to start>. No note: <t
 Still uncertain: <a sentence each: every problem you found and left open, then what you could not settle or no test covers and what would settle it, then, as points of this same part marked `Not checked:`, up to three more cases of a changed rule that you did not check, likeliest to break first; or "nothing">
 <only those that exist: plan impacts adopted; AC changes ruled, or awaiting sign-off (assumed → found → what changes); asks, with your recommendation; checks only a person can do; what is left for the close>
 Next: read, stage and commit. `Commit subject: <the phase's `Commit` line, else <ticket id>: Phase <N>: <title>>`. Then say go for Phase <N+1> <its `— gate:`, if any>; after the last phase, go for the close (/close-branch). Changes: say them here.
+```
+
+```
+**Phase <N> complete, risk <tag>.** <what changed for the user, in one sentence; the tests, in one>
+**New here:** <the paths, on one line>
+**Plan changed:** <only when it did: each impact in a few words, on one line>
+**Read first:** <how many notes in hunk, and where to start>
+
+**Still uncertain:**
+- <a line each, or "nothing">
+
+**For you:**
+- <only when there are any: a line for each ask, each AC change and each check only a person can do>
+
+**Full text:** <path of stop.md>
+**Next:** <as in stop.md>
 ```
 
 An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too, with the same `Task:` line. Every `stop.md` repeats, under `Still uncertain:`, each unsettled point of the one it replaces, when that is from the same task. An earlier stop also says what is done, left and failed, and for each ask what the code does now, what would change and why, the effect on behavior or the plan, and your recommendation with its reason. End it with `To go on: /code resume <absolute plan path> <your feedback>`. If a write to the run folder is refused in a bare-layout worktree, pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
@@ -72,6 +88,7 @@ Investigate first: trace the affected behavior and check the task, code and avai
 - Before choosing or building on it, pause dependent work; continue independent work. An agent reports evidence, impact and the decision needed in `OPEN QUESTIONS`, plus `PLAN-IMPACT` for a design mismatch.
 - Surface the decision before dependent work, even without a plan or AC change. Lead with evidence and a recommendation: what changes, what stays untouched, costs and the alternative. Only the user's explicit ruling releases a hold, never an unrecorded proposal from another session.
 - Take a reversible, authorized step without asking and report it. Before an irreversible or off-machine step, stop and name it.
+- **A check against an outside account, or with a secret key,** needs the user's own yes, typed in this run or dated in the plan's `03-decisions.md`. The yes covers every such run in the phases it names, reruns after a fix included: make the run without asking again, save its output in the run folder, and name that file on the item's line. With no yes, for a live or paid account, or for more than the yes names: hold the phase and ask.
 
 ## Plan impacts
 

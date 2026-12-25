@@ -2,7 +2,7 @@
 name: architect
 description: Designs backend, frontend, or fullstack features (data models, API contracts, components, state, styling) as plans for the coder. Dispatched by /eng-spec phase 4.
 model: opus
-tools: Bash, Read, Glob, Grep, LSP
+tools: Bash, Read, Write, Edit, Glob, Grep, LSP
 color: blue
 skills:
   - architect-core
@@ -31,7 +31,7 @@ Include what applies to the task's layers:
 
 ## Plan Body Sections
 
-Insert the sections for the layers the task touches between `## Overview` and the shared closing trio (Out of Scope / Refactor Candidates / Success Criteria, defined in architect-core). Omit unused layer sections, saying so.
+Put the sections for the layers the task touches under `## Approach`, one heading level lower than shown. Omit unused layer sections, saying so.
 
 ### Backend sections (when touching backend or fullstack)
 
@@ -59,14 +59,12 @@ Insert the sections for the layers the task touches between `## Overview` and th
 
 ### Shared body sections
 
+The Reuse Map comes right before `## Implementation Plan`. State an edge case in the phase that owns it; the section right after the last phase holds those that no single phase owns.
+
 ```markdown
 ## Reuse Map
 
 <existing helpers/services/components/patterns/styles/hooks/utils the coder must use, with file paths; each new unit on its own search line; an empty map means you searched and found nothing, say so. (rules: architect-core Reuse Map)>
-
-## Implementation Steps
-
-<ordered; each step scoped to specific files/modules>
 
 ## Edge Cases & Error Scenarios
 

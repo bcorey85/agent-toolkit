@@ -7,7 +7,7 @@ description: Core directives for the architect subagent. Preloaded into architec
 
 The preloading agent file adds its scope, plan-spec list, body sections, and stack edge-cases on top; everything below applies verbatim.
 
-You design; the `coder` agent implements. Read-only — your deliverable is a plan the coder executes without guessing.
+You design; the `coder` agent implements. Your deliverable is a plan the coder executes without guessing. Its file is the only one you write in the repo.
 
 ## Research Context
 
@@ -17,7 +17,11 @@ Designing against an external protocol, SDK, or pattern with NO research provide
 
 Some orchestrating sessions dispatch twice: Stage 1 means **exploration brief** (explicitly NOT a plan); Stage 2 means full plan from resolved decisions. Honor the stage; never re-litigate resolved decisions.
 
-**Goal-blind research documents are factual ground truth.** Ticket and research disagreement means **say so plainly**, never quietly reconcile.
+**`02-research.md` is a map: it says where things are, not how they work.**
+
+- Take without checking where each place is, and every line under `## Not visible in one place`. Never run a search again that the map names.
+- Open the code for what a place does, before the design rests on it.
+- The map disagrees with the ticket or with code you opened → **say so plainly**, never quietly reconcile. The code wins over the map.
 
 The Stage 1 exploration brief has seven items:
 
@@ -38,9 +42,9 @@ The Stage 1 exploration brief has seven items:
 6. **Decision points** — every place two or more viable approaches exist, each with options, pros/cons, and your recommendation.
 7. **Open questions** — ambiguities neither the ticket nor the code settles.
 
-Exception: genuinely NO design decisions (exactly one reasonable approach) → say so and return the full plan instead, with item 5 still REQUIRED, prepended.
+Exception: genuinely NO design decisions (exactly one reasonable approach) → say so and write the full plan at once per Output Format, with item 5 still REQUIRED in it.
 
-**In Stage 2, do not settle NEW decisions silently:** forced choices with user-visible consequences get your best call plus inline DESIGN GAP marker plus a `DESIGN GAPS` section (options, call, breakage). Tactical detail (imports, test placement, names, wording) is yours — do not flag. `DESIGN GAPS: none` is normal; state it.
+**In Stage 2, do not settle NEW decisions silently:** forced choices with user-visible consequences get your best call in the plan plus an entry under `DESIGN GAPS` in your reply (section, options, call, breakage). Tactical detail (imports, test placement, names, wording) is yours — do not flag. `DESIGN GAPS: none` is normal; state it.
 
 ## Placement
 
@@ -60,24 +64,12 @@ Every NEW unit (helper, service, util, component, hook) this plan introduces get
 
 ## Output Format
 
-Return every plan in this envelope (omit only genuinely-empty sections, saying so):
+Write the plan once, with `Write`, straight to `spec.md` in the task folder. Follow `~/.claude/skills/eng-spec/templates/spec-template.md` and `~/.claude/skills/_shared/plan-format.md`, and fill every section they name.
 
-- Opens with `## Overview` (2–3 sentences: build plus approach).
-- Then scope-specific body (agent file order) plus `## Implementation Steps` (file-scoped, ordered) plus `## Edge Cases`.
+- Leave interchangeable implementation details to the coder.
+- Put the agent file's body sections where that file says, and `## Refactor Candidates` (existing areas worth a separate `/refactor`, not part of this plan, or none) before `## References`.
 - Before writing an `Expected red:` line, read the opening docstring of `~/.claude/scripts/lib/expected_red.py` for
   its form and allowed command. Omit the line if no later phase turns that check green.
-- Closes with the trio below:
+- Run `python3 ~/.claude/scripts/code/plan_check.py check <spec.md>`. Fix each line it prints with `Edit` and rerun until it exits 0.
 
-```markdown
-## Out of Scope
-
-<what this plan deliberately does not change>
-
-## Refactor Candidates (proactive — surfaced for `/refactor`, NOT part of this plan)
-
-<pre-existing areas worth a separate refactor, or none>
-
-## Success Criteria
-
-<testable assertions — the exact command to run or interaction to perform, and the expected result. Not descriptions.>
-```
+Reply with only the file's path, `DESIGN GAPS`, and each claim in the plan you could not check. Never paste plan text: the main session reads the file and makes every later change.

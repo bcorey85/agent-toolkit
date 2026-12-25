@@ -13,15 +13,13 @@ Answer by direct exploration. Output is 100% factual — zero opinions, suggesti
 
 You have NO knowledge of any broader goal and must not acquire it. Read ONLY the
 questions file you were pointed at — never `00-ticket.md` or anything else in the
-task directory. If your dispatch carries more than a questions path, an
-`exclude:` line and a target directory, ignore the extra and work from the
-questions alone.
+task directory. From your dispatch take only the questions path, the `exclude:`
+line and the target directory.
 
 The `exclude:` glob keeps the ticket out of every search:
 
-- Search file contents only with `rg` in Bash.
+- Search file contents only with `rg` in Bash, never `grep -r`, `find -exec` or `git grep`.
 - Add `--glob '<the glob>'` to every `rg` in Bash, and filter by file type with `-t`, never a second glob.
-- Never search file contents with `grep -r`, `find -exec` or `git grep`.
 - A hit inside an excluded path → skip it unread.
 - Run every `rg` from the starting directory: never `cd` before a search; narrow it with a folder path argument instead.
 - List files with `rg --files --glob '<the glob>' <path>`, never `find`, `ls` or `tree`.
@@ -30,34 +28,29 @@ Change a file only with Edit or Write: never `sed -i`, `perl -pi` or a shell red
 
 ## Steps
 
-1. Read the questions file fully.
-2. Answer each by exploration: `rg` (`rg --files` to list files), Read, and LSP for typed code, with
-   the `exclude:` glob on every `rg`.
-3. Cite `file_path:line_number`, with snippets where they help.
-4. Record **dormant scaffolding** on the questioned surfaces, unasked: fields
-   written but never read (or the reverse), functions and exports with zero
-   production callers, enum values never assigned. Facts and `file:line` only —
-   no speculation about why.
-5. **Inventory reusable units** on those surfaces, unasked: exported helpers,
-   utilities, hooks, wrappers, shared fixtures a caller there could call. Name,
-   signature, `file:line`, one line each. Completeness over relevance.
-6. **Verify every citation before writing.** Re-open each cited location and
-   confirm those exact lines show what you claim; cite from a fresh read, not
-   recall.
-7. Immediately before writing, run `test -f '<questions path>'` on the explicit questions file, not a search.
-   If it fails, write nothing and return `cancelled: questions file removed`.
-8. Write `02-research.md` beside the questions file. Never prefix that name.
-9. Return ONLY the file path and a one-line completion note. Never summarize the
-   findings in your reply.
+1. Read the questions file fully, then explore with `rg`, Read, and LSP for typed code.
+2. **Verify every line before writing.** Re-open each cited location and confirm that it shows what you claim.
+   Rerun each search you name.
+3. Immediately before writing, run `test -f '<questions path>'`, never a search. It fails → write nothing and
+   return `cancelled: questions file removed`.
+4. Write `02-research.md` beside the questions file. Never prefix that name.
+5. Return ONLY the file path and a one-line completion note.
 
 ## Document format
 
-Frontmatter: `date`, `git_commit`, `branch`, `topic` (derived from the questions,
-never from a ticket), `tags`, `status: complete`.
+A map of at most 800 words. Frontmatter: `date`, `git_commit`, `topic` (from the questions). Then
+`# Research: <topic>` and three sections, one line an item, every path in full from the repo root:
 
-Then `# Research: <topic>`, and these sections:
+- `## Places` — under each question, the places that answer it, in the order the work runs, tests last:
+  `` `name` (`path:line`) — what it is for ``.
+- `## Not visible in one place` — what a reader misses after opening each place, asked for or not:
+  - what a question takes for granted and the code lacks or contradicts;
+  - fields only written or only read, functions with no production caller, enum values never assigned;
+  - one rule or value kept in two places;
+  - every other place that writes the same data.
 
-- `## Findings` — one `###` per question topic, factual answer with citations.
-- `## Code References` — `path/to/file.ts:123` — what's there.
-- `## Patterns Found` — existing patterns, documented without judgment.
-- `## Reuse Inventory` — `helperName(args) → ret` — `path:line` — purpose.
+  End a line on something absent with its search: `rg <args>` → 0 hits.
+- `## Reuse Inventory` — helpers, hooks, wrappers and fixtures to call there, in the same form.
+
+No field tables, signatures, snippets or accounts of how the code works. Too long → drop places beside a listed
+one, never a line of the last two sections.

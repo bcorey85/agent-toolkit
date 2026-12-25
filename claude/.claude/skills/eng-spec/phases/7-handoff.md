@@ -1,16 +1,17 @@
 # Phase 7: Handoff
 
-18. **Write one message that fits one screen** (`~/.claude/display.md`). In this order, without the parts that have no line:
+18. **Write one message that fits one screen** (`~/.claude/display.md`): aim at 26 lines. In this order, without the parts that have no line:
 
     - The saved spec path, then a **read-back** in the owner's words (≤6 lines; no files, phases or code
       terms): first what it is for and each `Read as:` of `## Intent`, then inputs, outputs, rules and effects on
       existing data.
     - **Check these; starting the build accepts them:** at most four `show` lines, one line each: the
-      choice, and what it costs if it is wrong. Access and personal data come first, then the costliest.
-      Glossary words share one line. Then say how many more decisions `03-decisions.md` holds.
+      choice, and what it costs if wrong. Access and personal data come first, then the costliest. Glossary words share one line. One more line names the topics of the rest, in
+      `03-decisions.md`.
     - **Left out:** each problem you found and leave alone, one short line each.
-    - Every open ⚠ line, a scope warning first, one block each. More than two → one line each: the question, your
-      rec and what it costs if wrong, with the blocks in `03-decisions.md`:
+    - **Not reviewed:** each repair after the last review round that changed behavior, and what happens now.
+    - Every open ⚠ line, a scope warning first. More than one → one line each: the question, your rec and what it
+      costs if wrong, with the blocks in `03-decisions.md`. Else one block each:
 
       ```
       **Q7. When a person is marked gone** (needs its own yes)
@@ -19,8 +20,8 @@
       - Why: it deletes their saved rows. After 1 run, one bad read would delete a current user's.
       ```
 
-      Every real option appears, each in a few words. Why is 1–2 sentences: what makes
-      it the user's, and what the strongest other option would break.
+      Every real option appears, in a few words. Why is 1–2 sentences: what makes
+      it the user's, and what the strongest other option breaks.
 
       A line on product behavior shows the outcomes on a real example first, and its Rec last:
 
@@ -31,10 +32,13 @@
       - Rec: from 5% up, because most changes are a few cents.
       ```
 
-      Mark the blocks as `~/.claude/display.md` marks asks, with 🔷 in place of ❓ on a decision (D) heading and ➡ before `Rec:`.
+      Mark each line or block as `~/.claude/display.md` marks asks, with 🔷 in place of ❓ on a decision (D) heading.
+      Changed ticket lines, the scope warning's apart, share one ask, a line each: `These ticket lines change: … OK?`
+      Every plan check that touches an outside account or needs a secret key, the close's too, shares one ⚠ line: which
+      account, what the runs create, in which phases, reruns included. Log the yes in those words: `/code` runs on it.
+      Never a live or paid account: the user runs those.
     - End on `Reply by number, or say yes to all.` A yes to all never covers a line that needs
-      its own yes. Mark each as Q7 is marked, and name those lines beside the yes to all.
-      A user who already told you to decide everything has said yes to all: ask only the lines it never covers.
+      its own yes: mark it as Q7 is marked, and name it beside the yes to all. Offer none when each line needs its own.
 
     With no open ⚠ line the message asks nothing: go on to step 18a, and send it as the handoff.
 
@@ -47,7 +51,7 @@
     touched. Ask again only about a line the reply left open or its repair opened. No commit
     and no handoff while a line is unticked.
 
-18a. **Log the plan.** One row, once, now that the plan is final:
+18a. **Log the plan.** One row, once:
 
     ```bash
     ~/.claude/scripts/telemetry/log-spec-run \
@@ -58,28 +62,23 @@
       plan_review_alts=<raised> plan_review_alts_taken=<accepted>
     ```
 
-    Count them, do not estimate:
-
     - `criteria` is every `Success Criteria` bullet across all phases plus every
       id in `acceptance-criteria.md`.
     - `gaps` is the DESIGN GAP items Phase 6 raised and resolved.
     - `falsified` is how many factual claims its sweep found wrong and repaired.
     - `plan_review_findings` is blocker plus GAP across every round of step 20.
-    - `plan_review_alts` and `..._taken` are alternatives raised and accepted.
 
     Log `verdict=abandoned` instead if the plan is dropped after research.
 
     Non-blocking: if the script fails, say so in one line and continue.
 
-18b. **Stop after planning.** Keep `<task dir>/spec.md` (`<task dir>` = the task directory phase 1 step 3 opened) and its supporting
-    artifacts on disk. Never ask whether to save or implement, never dispatch a
-    coder, and never invoke `/code` in this conversation.
+18b. **Stop after planning.** Never ask whether to implement, never dispatch a coder, never invoke
+    `/code` in this conversation.
 
     First run `python3 ~/.claude/scripts/code/plan_check.py check --final <task dir>/spec.md`.
     Exit 1 is an unresolved planning gate: fix each row it prints, and run it again.
 
-    Any unresolved planning gate → report what remains and stop with no commit and no
-    implementation handoff.
+    A gate you cannot settle → report it and stop: no commit, no handoff.
 
     Otherwise commit only `<task dir>`, on the ticket's branch, before the handoff:
     `git add -- <task dir> && git commit -m "<ticket>: add plan" -- <task dir>`
@@ -89,17 +88,17 @@
     - `git status --porcelain -- <task dir>` prints nothing: the folder is ignored or
       unchanged. Never force the add.
 
-    A skipped commit still gets the handoff. If the add or commit fails, as on a hook
-    refusal, report its output and stop with no handoff.
+    A skipped commit still gets the handoff. If the add or commit fails, report its output
+    and stop with no handoff.
 
     For the handoff, give the saved spec path, each part of step 18 that is not sent yet, and
-    **Not reviewed:** each repair made after the last review round, and what it repairs.
+    **Not reviewed:** each other repair after the last review round, and what it repairs.
 
     End with:
 
     > Plan saved. Name any line above to change, or clear this conversation with
     > `/clear`, then run `/code <task dir>/spec.md`.
 
-    Substitute the actual absolute path. Do not clear the conversation yourself. A line the
+    Substitute the absolute path. A line the
     user names is a changed answer: settle it as in step 18, then commit and hand off again,
     with no second row from step 18a.

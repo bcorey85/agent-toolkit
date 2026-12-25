@@ -1,20 +1,20 @@
 # Phase 6: Architect finalization and acceptance criteria
 
-15. **Continue the `architect` via `SendMessage`.** Send `03-decisions.md` by path only: its `## Intent` binds the plan like the ticket.
-    Request the full plan per its Output Format, leaving interchangeable implementation details to the coder.
+15. **Send the `architect` one `SendMessage`:** Stage 2, write `<task dir>/spec.md` per your Output Format, from
+    `03-decisions.md` (path only; its `## Intent` binds the plan like the ticket).
     Only on failure, re-dispatch fresh with the verbatim brief, `02-research.md` and `03-decisions.md`.
 
-    **Fullstack:** design the frontend against the same plan's backend API
-    contract (endpoints, methods, request/response shapes, status codes).
+    **From then on the file is yours.** Make every later change yourself with `Edit`; never send the architect a
+    ruling, a gap or a repair. Read the code or run the probe a change rests on first, then change every phase, count
+    and test it touches.
 
-16. **Synthesize and save `<task dir>/spec.md`.** Read and follow both
+16. **Read `<task dir>/spec.md` whole and complete it** (GO-LEAN: write it) by
     `~/.claude/skills/eng-spec/templates/spec-template.md` and `~/.claude/skills/_shared/plan-format.md`.
 
     - Apply **Dependency approval** (`5b-decisions.md`) and **Scope warning** (`5-interview.md`) before saving,
       even after skipping Phase 5. Recheck new costs or dependency changes from revisions,
       criteria or repairs before the next review dispatch.
-    - **`DESIGN GAPS`**: settle each per step 13, then return the ruling to that
-      architect. Get revised sections in full and write them yourself.
+    - **`DESIGN GAPS`**: settle each per step 13, then edit the plan.
     - **Testability lint:** can a reader decide each Success Criterion from the
       plan alone (command, output or test)? Resolve underspecification
       as a `DESIGN GAP`. For behavioral checks ask: would a real regression
@@ -25,8 +25,7 @@
       Trade-off). Explain an empty list. Keep research and ledger beside the spec.
     - State facts once. Put edge cases in their owning phase, user-only facts
       in sibling files. Refer back by path.
-    - Write `## Constraints` (including `## Direction & Constraints` from the ledger)
-      and `## External Contracts` yourself with the template instructions open.
+    - `## Constraints` holds the ledger's `## Direction & Constraints`.
     - Slice fullstack work vertically by verifiable user behavior. Reserve
       single-layer phases for single-layer work.
 

@@ -139,15 +139,31 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 
 ## Step 6: walk and last message
 
-**Walk the change** as `~/.claude/skills/_shared/walk.md` says. Then add the parts below in full to `<state>` under `## Close report`, and print the last message, which fits one screen (`~/.claude/display.md`) and names that file. It has a line per part. It names each finding still open or deferred, each ask, each criterion not met or left to a person, each failed check, what is not reviewed, and every file cleanup deletes; it only counts the rest:
+**Walk the change** as `~/.claude/skills/_shared/walk.md` says. Then add the parts below in full to `<state>` under `## Close report`, and print the block after them as the last message. It fits one screen (`~/.claude/display.md`). Its lists have a short line for each thing they name: never two joined, one left out, or only a count.
 
-- **Findings:** each line of the list in `<state>`, with what happened to it: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, still open, or an ask. Say if `stop.md` was missing or of another task.
+- **Findings:** each line of the list in `<state>`, with what happened to it: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, still open, or an ask. Then each effect on a user that stays, also when its criterion counts as met. Say if `stop.md` was missing or of another task.
 - **Criteria:** each as plan-verifier last answered it. What only a person can check stays open: say how to check it, and start no work on it after the commit. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.
 - **Checks:** each command and its result, and whether credit was recorded, or why not.
 - **Not reviewed:** each file unread or read in part, by which reviewer, and the fixes no reviewer read; or none.
 - **Files:** what cleanup deletes (the plan folder, and each of `extra_files` by name; or none), each file `write_stop.py` moved, and the `excluded` files of `lane_check.py`.
 
-`Next:` the local completion action from Step 7.
+```
+**<Ready to commit, or not finished and why>.** <criteria met, of all; credit recorded, or why not; a missing `stop.md`>
+**Findings:** <how many fixed, shown wrong and deferred; the fixes a user notices most>
+**Checks:** <what passed; each that failed; each not run or left to CI>
+**Not reviewed:** <each file and fix no reviewer read, or "nothing">
+**Walk:** <how many notes in hunk, and where to start>
+
+**Left in the code:**
+- <a line each: every finding open, deferred or ruled to stay, every criterion not met, every effect on a user that stays; or "nothing">
+
+**Only a person can check:**
+- <a line each: what to do, and what to see>
+
+**Full report:** <path of `<state>`>
+
+<the asks; the last is the yes to Step 7: the commit, and every file cleanup deletes>
+```
 
 ## Step 7: commit and guarded cleanup
 

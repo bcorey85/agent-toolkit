@@ -18,35 +18,35 @@ allowed-tools:
 
 # Engineering Spec
 
-Planning only. Phase 1 resolves the input; Phase 7 hands the saved plan to the
-user for implementation in a cleared conversation.
-
 ## Phase dispatch
 
 Read each phase file on entry, not ahead. After compaction, re-read the current
-phase before continuing.
+phase.
 
 `~/.claude/skills/eng-spec/phases/<n>-<name>.md`: 1-ticket · 2-research ·
 3-scope · 4-explore · 5-interview · 5b-decisions · 6-finalize · 6b-review · 7-handoff
 
-All agent dispatches are pinned — omit `model`; frontmatter pins it.
+Omit `model` on every dispatch: frontmatter pins it.
 
 ## Who rules
 
 **The user says what the feature should be**, before the design, in the Phase 5 conversation. An answer binds like a
 ticket line.
 
-**The user rules on these**, and only in Phase 7. Mark them ⚠:
+**The user rules on these**, in Phase 7 or by a Phase 5 answer that names the point; a bare "go" is no ruling. Mark
+them ⚠:
 
-- a ticket line dropped, narrowed or reworded so that another result passes it, whoever wrote the ticket. A
-  Phase 5 answer that names it is the ruling, a bare "go" is not;
-- work added that the ticket does not imply: a table, an endpoint, another ticket's fix;
-- an act only the user can do: an account, a key;
-- each with its own yes: a **Scope warning** (Phase 5); a dependency change; existing data deleted or
-  rewritten; something posted outside the repo; money spent.
+- added work that the ticket does without, such as another ticket's fix; never its own table or endpoint;
+- an act only the user can do, such as opening an account;
+- each with its own yes: a ticket line dropped, narrowed or reworded so that another result passes it, whoever wrote
+  the ticket; a **Scope warning** (Phase 5); a dependency change; existing data deleted or rewritten; something posted
+  outside the repo; money spent; the build's runs against an outside account or with a secret key.
+
+**"You decide", "you decide the rest" or "I don't care", before or in the talk, is a yes to all**, later lines too:
+tick each ⚠ line without its own yes on your recommendation, mark it `show`, log the words and date.
 
 **You rule on these where Phase 5 left them open, and show them.** Mark their queue line `show`; Phase 7
-lists them, and they need no reply:
+lists them, no reply needed:
 
 - who may see or do something, edge cases included;
 - personal data or credentials sent out, kept for good, or alive after their removal;
@@ -63,11 +63,9 @@ issue for it: Phase 7 lists it.
 
 The task directory is the memory. Persist each phase's output before advancing:
 `00-ticket.md`, `01-questions.md`, `02-research.md`, `03-decisions.md`, then
-`spec.md`. The spec is written before finalization checks and kept current through
-review. Never ask for save approval or delete the artifacts at handoff.
+`spec.md`. Never ask for save approval or delete the artifacts at handoff.
 
-Research precedes design. Never reorder the first two phases or let the architect
-absorb the goal-blind research step.
+Never let the architect absorb the goal-blind research step.
 
 ## Arguments
 
