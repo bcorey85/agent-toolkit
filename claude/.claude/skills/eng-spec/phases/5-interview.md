@@ -3,8 +3,7 @@
 A conversation about what the feature should be: never a list of questions, never a design to approve.
 
 11. **Open `<task dir>/03-decisions.md` on entry.** Reuse an existing ledger,
-    including its IDs, rulings, dependencies and deferrals. Add only missing
-    sections and items. If absent, `Write` it from the architect briefs: one
+    and add only missing sections and items. If absent, `Write` it from the architect briefs: one
     checklist line per decision or open question, in the order you will settle them.
 
     ```markdown
@@ -76,7 +75,8 @@ A conversation about what the feature should be: never a list of questions, neve
     It falls apart if members fight over the same few tools. I am guessing they do not.
     ```
 
-    - Say what you think, what you would build and what would prove you wrong, and let them react.
+    - Say what you think, what you would build and what would prove you wrong, and let them react. Where it
+      stops or hands over to a person, say what they can do then and what the product does no more.
     - Never ask what the product should do, in a real case or a made-up one: say what you would do.
     - Never list options. Name another design only when an answer makes you want it.
     - Next turn: what their answer tells you, how the design changes, then the harder case it raises, with what you
@@ -92,7 +92,7 @@ A conversation about what the feature should be: never a list of questions, neve
     gets built and what not; save that with what it is for, the size and the costliest part.
 
     - Theirs per Who rules, and no answer named it → a ⚠ line for Phase 7.
-    - The architect's brief lacks this design → get it with `SendMessage`, and queue its decisions.
+    - The architect's brief lacks this design → read the code yourself and queue its decisions.
     - Every small doubt, and each queue line, waits for Phase 5b.
 
 ## Scope warning
@@ -105,7 +105,7 @@ evidence that materially changes the trade-off opens another.
 Show the affected areas, their rough size, the main costs and the simpler full-scope design you considered.
 Recommend a path and contrast a concrete alternative: what users keep, what they lose, what maintenance it avoids.
 Name the smallest path the ticket allows too: what the app can already do, its first phase alone, or waiting for a
-missing part. Still open in Phase 7 → ask there whether to proceed or revisit the named requirements.
+missing part.
 
 Keep the original scope and hold the handoff until it is ruled. If the scope changes, revise the decisions, plan
 and criteria it touches, and repeat their checks and approvals.
