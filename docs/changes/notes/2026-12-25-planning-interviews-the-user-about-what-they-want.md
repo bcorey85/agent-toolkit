@@ -10,7 +10,7 @@ kind: "user-rule"
 components: ["skill/eng-spec", "skill/interview", "agent/spec-criteria", "skill/adr"]
 evidence: ["user rule", "home evidence"]
 watches: []
-asked: "2026-12-13: the user approved this opening message for planning after the interview that wrote their engineering guide, and asked for it to be built. 2026-12-25: 'the whole point of eng-spec asking me questions was to uncover my intent, but it ended up as just spam'"
+asked: "2026-12-13: the user approved this opening message for planning after the interview that wrote their engineering guide, and asked for it to be built. 2026-12-25: the user said that planning asks in order to find out what they want, and that its questions had become noise"
 unmeasured: "The rule meter did not run. Whether a build from such a plan needs fewer changes is not known."
 ---
 
