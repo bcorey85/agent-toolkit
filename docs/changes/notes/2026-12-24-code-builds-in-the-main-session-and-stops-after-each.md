@@ -11,7 +11,7 @@ breaking: true
 components: ["skill/code", "skill/coder-core", "rule/orchestration"]
 evidence: ["user rule", "bench run"]
 watches: []
-unmeasured: "The full runs of the final text are not scored yet."
+unmeasured: "One full run per app on three apps and one on a real ticket: too few for a proof."
 asked: "2026-12-24: the user asked for a lighter flow that scores substantially better on ENGINEERING.md, and left the design to the session. The same day they accepted that 2.0.0 ships it unproven, the edit to the always-loaded orchestration.md included"
 queue: "6"
 ---
@@ -42,7 +42,7 @@ Tests in a phase: the user's standing rule to run tests only for changed code. N
 
 ## Result
 
-Not measured yet.
+One full run on each of three outside apps, against plain Claude with the same plan: 10 issues worth a fix against 21, reported serious ones 1 against 6, at about 4.6 times the cost. Beyond those, three serious faults in its builds and two in plain Claude's were reported by no check. On one real ticket, run once: 9 against 12 worth a fix, no verdict. Against the flow before it, on two of the apps: 32% cheaper and 32% less working time.
 
 ## Watch
 

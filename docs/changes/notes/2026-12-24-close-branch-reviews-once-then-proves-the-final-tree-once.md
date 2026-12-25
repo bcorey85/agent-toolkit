@@ -10,7 +10,7 @@ kind: "user-rule"
 components: ["skill/close-branch", "agent/plan-verifier", "agent/code-reviewer", "agent/smell-reviewer", "agent/review-loop"]
 evidence: ["user rule", "bench run"]
 watches: []
-unmeasured: "The full runs of the final text are not scored yet."
+unmeasured: "One full run per app on three apps and one on a real ticket: too few for a proof."
 asked: "2026-12-24: the user asked for a lighter flow that scores substantially better on ENGINEERING.md, and left the design to the session"
 queue: "6"
 ---
@@ -29,7 +29,7 @@ One final-checks run a side on a WH-200 branch: both versions recorded an AC as 
 
 ## Result
 
-Not measured yet.
+One full run on each of three outside apps, against plain Claude with the same plan: 10 issues worth a fix against 21, reported serious ones 1 against 6, at about 4.6 times the cost. Beyond those, three serious faults in its builds and two in plain Claude's were reported by no check. On one real ticket, run once: 9 against 12 worth a fix, no verdict. Against the flow before it, on two of the apps: 32% cheaper and 32% less working time.
 
 ## Watch
 
