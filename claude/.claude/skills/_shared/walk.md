@@ -12,5 +12,6 @@ Write a walk through this change for the person who will own it. They read it on
 
 A suspected fault never goes in a stop: check it and fix it. One you leave goes first under `Still uncertain:` in a phase's stop, or in the findings at a close.
 
-Write the stops once, in one call: `hunk-notes --note "<text without backticks or $>" <path>:<from>-<to> --note ...`. The close's last message lists each stop on one line, `path:line` and a title,
-then the paths without a stop on one line. Neither it nor a phase's stop repeats the text, except in full for a stop hunk did not post: a `not posted:` line, or every stop when the call fails.
+Write the stops once, in one call: `hunk-notes --note "<text without backticks or $>" <path>:<from>-<to> --note ...`. At a close, start it with `hunk-notes --base <base>`.
+The close's last message lists each stop on one line, `path:line` and a title, then the paths without a stop on one line. Neither it nor a phase's stop repeats the text, except in full
+for a stop hunk did not post: a `not posted:` line, or every stop when the call fails.
