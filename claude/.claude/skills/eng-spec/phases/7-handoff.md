@@ -62,7 +62,7 @@
       plan_review_alts=<raised> plan_review_alts_taken=<accepted>
     ```
 
-    Count, never estimate:
+    Count each:
 
     - `criteria` is every `Success Criteria` bullet across all phases plus every
       id in `acceptance-criteria.md`.

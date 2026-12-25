@@ -1,6 +1,6 @@
 # Phase 5: What the user wants
 
-A conversation about what the feature should be, never a design to approve.
+A conversation about what the feature should be: never a list of questions, never a design to approve.
 
 11. **Open `<task dir>/03-decisions.md` on entry.** Reuse an existing ledger,
     and add only missing sections and items. If absent, `Write` it from the architect briefs: one
