@@ -33,7 +33,7 @@ Verdict every ticket AC from the ticket's own words, never from the plan's or `a
 
 - A ticket AC the plan or the plan folder's `03-decisions.md` cuts (`What We're NOT Doing`), moves out of the lane, narrows, rewords, or hands to another repo or team is **`overridden`**. It passes when the plan or `03-decisions.md` records the user's explicit sign-off: who and when; quote that line. When the dispatch's `criteria owner:` is `session`, a recorded session ruling (who and when) also passes; when it is `plan`, a recorded session ruling passes only while the ticket's own words, or with no ticket the user's own request, stay met. Without one it is **`missing`**: quote the AC and the plan line that dropped it.
 - An AC about what a user sees (an answer, a screen, a message) is never `done` from the code or prose meant to cause it.
-- Before you verdict any AC, read `~/.claude/skills/_shared/ac-proof.md`: it decides which proof each ticket AC needs. Without that proof, take the first that fits:
+- Before you verdict any AC, read `~/.claude/skills/_shared/ac-proof.md`: it decides which proof each AC needs. Without that proof, take the first that fits:
   - a testable part has no test: **`missing`**, never **`needs-manual`**;
   - a part only a person can check: **`needs-manual`**, whatever the tests show;
   - its tests exist and read as real proof: **`done`**, naming those the close's checks must run.

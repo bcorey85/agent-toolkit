@@ -70,10 +70,10 @@ Search old wording and values. Update all affected comments, docstrings, docs an
 
 ## Tests are yours
 
-Write one test per behavior the phase's plan states, listed there or not; criteria and listed tests count. Beyond these, test only the async cases above and a failure (1) reached in normal use, (2) likely, (3) costly (data loss, security, crash, wrong result, blocked flow). Every new case, row, assertion or fixture meets this rule. A test checks one behavior — never grow one for another fix.
+Write one test per behavior the phase's plan (else the request) states, even with no test listed; criteria and listed tests count. Beyond these, test only the async cases above and a failure (1) reached in normal use, (2) likely, (3) costly (data loss, security, crash, wrong result, blocked flow). Every new case, row, assertion or fixture meets this rule. Never grow a test for another fix.
 
 - Follow the project's test layout and assert plan/AC behavior, not implementation details. Keep test and helper modules cohesive (split >600–800-line god files by domain; in Rust use submodules under `tests/<domain>/main.rs`). Prefer in-process calls over CLI subprocesses unless testing CLI parsing, exit codes, or process lifecycle.
-- Search the suite at every layer before adding a test. Delete any test that duplicates an existing catch, only checks/self-mocks its unit, calls a private helper directly, pins verbatim markdown/message wording, tests the framework, restates code, or copies a constant/registry value no AC names.
+- Search the suite at every layer before adding a test. Delete any test that duplicates an existing catch, only checks/self-mocks its unit, calls a private helper directly, pins verbatim markdown/message wording, tests the framework, restates code, or copies a constant/registry value no AC/plan names.
 - Test a rule's cases at one layer, with at most one wiring test per other entry point. Test one input per branch.
 - Acceptance criteria (`acceptance-criteria.md`) are the spec; if one is wrong, redundant, or unimplementable, stop and report.
 - Never leak private workflow provenance into committed code, comments, or filenames (branch/PR/issue/phase numbers, decision IDs like `D4`/`AC2`, plan paths, pipeline nouns, agent provenance, the user's name, or sign-offs). Write reasons standalone.
