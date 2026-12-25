@@ -65,88 +65,20 @@ HOOK_INPUT_LIB_MODULES = (
     "bash_ast_parse.py",
     "tree_sitter_xml.py",
 )
-# The lib modules a copied plan_format.py imports, itself included.
-PLAN_FORMAT_LIB_MODULES = (
-    "plan_format.py",
-    "plan_sections.py",
-    "plan_automated_items.py",
-    "plan_criteria.py",
-    "plan_file_names.py",
-    "plan_owner.py",
-    "script_core.py",
-    "script_text.py",
-    "script_state_io.py",
-    "source_text.py",
-    "message_text.py",
-    "session_registry.py",
-    "process_group.py",
-)
-# The lib modules a copied coder_gate.py imports.
+# The lib modules a copied coder_gate.py imports, beside those of hook_input.py.
 CODER_GATE_LIB_MODULES = (
-    "criteria_verdict.py",
     "coder_gate_commands.py",
-    "coder_gate_outcomes.py",
-    "coder_gate_state.py",
-    "code_run_folder.py",
-    "command_runs.py",
-    "command_targets.py",
-    "failed_test_rerun.py",
-    "command_words.py",
-    "launched_command.py",
-    "docker_command.py",
-    "launcher_options.py",
-    "git_subcommand_options.py",
     "makefile_text.py",
-    "test_run_output.py",
-    "check_output.py",
     "check_scope.py",
     "check_scan.py",
     "check_runners.py",
-    "numstat.py",
-    "source_paths.py",
-    "worktree_snapshot.py",
-    "expected_red.py",
-    "full_check_receipt.py",
-    "reviewed_tree.py",
-    "review_credit.py",
-    "review_scope_names.py",
-    "file_lock.py",
-    "git_raw_diff.py",
     "pytest_config.py",
-    "notes_paths.py",
-    "ansi_text.py",
-    "path_list.py",
-    "code_text.py",
-    "gate_env.py",
-    *PLAN_FORMAT_LIB_MODULES,
-    "collision_retry.py",
-    "import_guard.py",
-    "code_run_names.py",
-    "fork_review.py",
-    "fork_review_commands.py",
-    "fork_review_transcript.py",
-    "stored_result.py",
-    "loop_transcript.py",
-    "transcript_time.py",
-    "iso_time.py",
-    "stop_file_names.py",
-    "memory_cap_scope.py",
     "agent_names.py",
-    "fork_close_pass.py",
-    "close_pass_boxes.py",
-    "file_lock.py",
-    "bash_ast.py",
-    "bash_ast_nodes.py",
-    "bash_ast_steps.py",
-    "bash_ast_words.py",
-    "bash_ast_walk.py",
-    "bash_ast_parse.py",
     "bash_ast_file_writes.py",
     "repo_file_writes.py",
     "command_file_writes.py",
     "inline_python_writes.py",
     "python_calls.py",
-    "tree_sitter_xml.py",
 )
 
 
@@ -186,18 +118,6 @@ def script_in(scripts_root, name):
     if not found:
         raise FileNotFoundError(f"{name} is in no folder of {scripts_root}")
     return found[0]
-
-
-SENTINEL_BOX_READER = '\n\ndef open_criteria_boxes(plan_lines, entry):\n    return [(99, "sentinel box")]\n'
-
-
-def scripts_copy_with_sentinel_boxes(source, target):
-    """Copy the scripts folder `source` to `target`, with the shared close-pass box reader replaced by one that
-    returns the single box `(99, "sentinel box")`. A gate run from the copy names that box only when it reads the
-    boxes through the shared reader."""
-    shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__"))
-    with open(pathlib.Path(target) / "lib" / "close_pass_boxes.py", "a", encoding="utf-8") as reader_file:
-        reader_file.write(SENTINEL_BOX_READER)
 
 
 # The env var that names the folder of the review row files, so a child test process reuses it.

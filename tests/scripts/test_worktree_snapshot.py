@@ -1,4 +1,4 @@
-"""Tests for worktree_snapshot.py: naming what a command changed in a git work tree, and leaving it in place."""
+"""Tests for worktree_snapshot.py: a git work tree's dirty files, a file's hash, and the whole tree as one object."""
 
 import pathlib
 import subprocess
@@ -30,7 +30,7 @@ class WorktreeSnapshotTest(unittest.TestCase):
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-q", "-m", "files")
 
-    def test_a_file_that_cannot_be_read_hashes_to_a_stable_sentinel_instead_of_crashing_take(self):
+    def test_a_file_that_cannot_be_read_hashes_to_a_stable_sentinel(self):
         (self.repo / "secret.txt").write_text("hidden\n")
         real_open = pathlib.Path.open
 
@@ -40,55 +40,17 @@ class WorktreeSnapshotTest(unittest.TestCase):
             return real_open(path, *args, **kwargs)
 
         with mock.patch.object(pathlib.Path, "open", refuse):
-            before = worktree_snapshot.take(self.repo)
+            found = worktree_snapshot.file_hash(self.repo, "secret.txt")
 
-        self.assertEqual(worktree_snapshot.UNREADABLE, before["hashes"]["secret.txt"])
+        self.assertEqual(worktree_snapshot.UNREADABLE, found)
 
-    def test_a_tracked_file_the_command_rewrote_is_named_and_left_as_written(self):
-        before = worktree_snapshot.take(self.repo)
-        (self.repo / "generated.ts").write_text("generated v2\n")
-
-        changed, rewrote_edited, created = worktree_snapshot.changes_since(before)
-
-        self.assertEqual((["generated.ts"], [], []), (changed, rewrote_edited, created))
-        self.assertEqual("generated v2\n", (self.repo / "generated.ts").read_text())
-
-    def test_a_file_that_was_dirty_before_is_named_as_rewrote_edited_whether_rewritten_or_reverted(self):
-        (self.repo / "app.py").write_text("app edited by the coder\n")
-        (self.repo / "generated.ts").write_text("generated edited by the coder\n")
-        before = worktree_snapshot.take(self.repo)
-        (self.repo / "app.py").write_text("app rewritten by the check\n")
-        git(self.repo, "checkout", "--", "generated.ts")
-
-        changed, rewrote_edited, created = worktree_snapshot.changes_since(before)
-
-        self.assertEqual(([], ["app.py", "generated.ts"], []), (changed, rewrote_edited, created))
-        self.assertEqual("app rewritten by the check\n", (self.repo / "app.py").read_text())
-        self.assertEqual("generated v1\n", (self.repo / "generated.ts").read_text())
-
-    def test_a_file_that_was_dirty_before_and_holds_the_same_bytes_is_not_named(self):
-        (self.repo / "app.py").write_text("app edited by the coder\n")
-        before = worktree_snapshot.take(self.repo)
-
-        self.assertEqual(([], [], []), worktree_snapshot.changes_since(before))
-
-    def test_an_untracked_file_the_command_created_is_named_and_left_in_place(self):
-        (self.repo / "old-note.txt").write_text("there before\n")
-        before = worktree_snapshot.take(self.repo)
+    def test_an_untracked_file_in_a_new_folder_is_named_by_its_own_path(self):
         (self.repo / "dist").mkdir()
         (self.repo / "dist" / "bundle.js").write_text("built\n")
 
-        changed, rewrote_edited, created = worktree_snapshot.changes_since(before)
+        codes = worktree_snapshot.status_codes(self.repo)
 
-        self.assertEqual(([], [], ["dist/bundle.js"]), (changed, rewrote_edited, created))
-        self.assertTrue((self.repo / "dist" / "bundle.js").is_file())
-
-    def test_an_untracked_file_that_was_there_before_and_was_rewritten_is_named_as_rewrote_edited(self):
-        (self.repo / "new.py").write_text("coder work\n")
-        before = worktree_snapshot.take(self.repo)
-        (self.repo / "new.py").write_text("rewritten by the check\n")
-
-        self.assertEqual(([], ["new.py"], []), worktree_snapshot.changes_since(before))
+        self.assertEqual({"dist/bundle.js": worktree_snapshot.UNTRACKED}, codes)
 
     def test_work_tree_tree_raises_outside_a_git_work_tree(self):
         with (
@@ -139,13 +101,6 @@ class WorktreeSnapshotTest(unittest.TestCase):
         listed = git(self.repo, "ls-tree", "-r", "--name-only", tree).splitlines()
         self.assertIn("fresh.py", listed)
         self.assertNotIn("skipped.log", listed)
-
-    def test_a_folder_that_is_no_git_work_tree_is_left_alone(self):
-        with tempfile.TemporaryDirectory() as bare_folder:
-            before = worktree_snapshot.take(bare_folder)
-
-            self.assertIsNone(before)
-            self.assertEqual(([], [], []), worktree_snapshot.changes_since(before))
 
     def test_a_rename_is_one_moved_path_whatever_the_status_renames_setting(self):
         (self.repo / "big.py").write_text("".join(f"line {number}\n" for number in range(50)))

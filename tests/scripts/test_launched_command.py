@@ -33,7 +33,6 @@ from launched_command import (
     read_launcher_options,
     reads_heredoc_as_data,
     runs_script_file,
-    script_call_arguments,
     shell_code_argument,
     unwrap_docker,
 )
@@ -664,40 +663,6 @@ class PlacedStatementsTest(unittest.TestCase):
         self.assertEqual(found, [])
         self.assertEqual(len(handed), 1)
         stderr.write.assert_not_called()
-
-
-class ScriptCallArgumentsTest(unittest.TestCase):
-    def test_the_words_after_the_script_are_returned(self):
-        self.assertEqual(
-            script_call_arguments("python3 ~/.claude/scripts/code/code_wait.py review", "code_wait.py"), [["review"]]
-        )
-
-    def test_a_script_name_in_argument_position_still_matches(self):
-        self.assertEqual(script_call_arguments("grep -n x /x/code_wait.py", "code_wait.py"), [[]])
-
-    def test_a_quoted_script_path_is_unquoted_before_matching(self):
-        self.assertEqual(script_call_arguments('python3 "/x/code_wait.py" review', "code_wait.py"), [["review"]])
-
-    def test_a_chain_gives_one_hit_for_each_script(self):
-        command = "cd r && python3 /x/code_review_start.py code - 1 h --detach && python3 /x/code_wait.py review"
-        self.assertEqual(script_call_arguments(command, "code_review_start.py"), [["code", "-", "1", "h", "--detach"]])
-        self.assertEqual(script_call_arguments(command, "code_wait.py"), [["review"]])
-
-    def test_a_call_with_and_without_arguments(self):
-        with_flag = "python3 ~/.claude/scripts/code/phase_start.py --new-run"
-        self.assertEqual(script_call_arguments(with_flag, "phase_start.py"), [["--new-run"]])
-        self.assertEqual(script_call_arguments("phase_start.py", "phase_start.py"), [[]])
-
-    def test_a_heredoc_body_with_an_apostrophe_hides_no_later_call(self):
-        command = "cat <<EOF > /tmp/h.txt\nit's the handoff\nEOF\npython3 /x/code_wait.py review"
-        self.assertEqual(script_call_arguments(command, "code_wait.py"), [["review"]])
-
-    def test_a_grep_pattern_shlex_cannot_read_hides_no_call(self):
-        command = r"grep 'a\|b' f && python3 /x/code_wait.py review"
-        self.assertEqual(script_call_arguments(command, "code_wait.py"), [["review"]])
-
-    def test_a_command_that_does_not_run_the_script_gives_nothing(self):
-        self.assertEqual(script_call_arguments("echo hi", "phase_start.py"), [])
 
 
 class CommandCallArgumentsTest(unittest.TestCase):

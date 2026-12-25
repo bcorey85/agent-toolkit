@@ -269,6 +269,26 @@ class MakeAndHookScopeTests(CommandCheckScopeCase):
         self.assertIn("`make test` runs `docker compose exec -T app pytest` in target `test`", reason)
         self.assertIn("targeted command", reason)
 
+    def test_the_bash_hook_denies_command_text_it_cannot_read(self):
+        environment = {**os.environ, "CLAUDE_TOOLKIT_TELEMETRY": "0"}
+        event = {
+            "agent_type": "coder",
+            "cwd": str(self.project),
+            "tool_input": {"command": "python3 -m pytest tests/a.py; ls *(.)"},
+        }
+
+        done = subprocess.run(
+            [sys.executable, "-B", str(GATE_SCRIPT), "bash-hook"],
+            input=json.dumps(event),
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+
+        self.assertEqual(0, done.returncode, done.stderr)
+        output = json.loads(done.stdout)["hookSpecificOutput"]
+        self.assertEqual("deny", output["permissionDecision"])
+
     def test_the_bash_hook_lets_a_targeted_make_target_through(self):
         self.write_makefile("test:\n\tpytest tests/test_x.py\n")
         environment = {**os.environ, "CLAUDE_TOOLKIT_TELEMETRY": "0"}

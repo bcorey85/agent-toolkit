@@ -422,24 +422,6 @@ class PackageFolderFlagTests(unittest.TestCase):
         self.env = {**os.environ, **GIT_ENV}
         subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True, env=self.env)
         (self.repo / "pkg" / "src").mkdir(parents=True)
-        (self.repo / "pkg" / "src" / "a.ts").write_text("export {}\n")
-        (self.repo / "other.ts").write_text("export {}\n")
-
-    def test_files_resolve_against_the_folder_a_package_manager_flag_names(self):
-        commands = {
-            "pnpm": "pnpm -C pkg exec eslint {files:.ts}",
-            "npm": "npm --prefix pkg exec -- eslint {files:.ts}",
-            "yarn": "yarn --cwd pkg run eslint {files:.ts}",
-        }
-        for manager, command in commands.items():
-            with self.subTest(manager=manager):
-                filled = coder_gate_commands.fill_files(command, str(self.repo))
-                if manager == "npm":
-                    # npm exec runs in the caller's folder, so the paths stay repo-relative.
-                    self.assertEqual(command.replace("{files:.ts}", "other.ts pkg/src/a.ts"), filled)
-                    continue
-
-                self.assertEqual(command.replace("{files:.ts}", "src/a.ts"), filled)
 
     def test_an_npm_prefix_exec_step_runs_in_the_repo_folder(self):
         command = "npm --prefix pkg exec -- vitest run {files}"
@@ -490,9 +472,6 @@ class PackageFolderFlagTests(unittest.TestCase):
                 self.assertEqual(wanted, check_scope.package_exec_runner(bare_words))
 
     def test_yarn_run_scripts_stay_checks(self):
-        for script in ("lint", "build", "typecheck", "test"):
-            with self.subTest(script=script):
-                self.assertTrue(check_scope.is_check(f"yarn run {script}"))
         self.assertEqual("whole", check_scan.command_check_scope("yarn run test", str(self.repo)))
         self.assertEqual("whole", check_scan.command_check_scope("yarn run build", str(self.repo)))
         self.assertEqual("targeted", check_scan.command_check_scope("yarn run test a.test.ts", str(self.repo)))
@@ -513,9 +492,6 @@ class PackageFolderFlagTests(unittest.TestCase):
                     check_scan.command_check_scope(flagged, str(self.repo)),
                 )
                 self.assertNotEqual("none", check_scan.command_check_scope(flagged, str(self.repo)))
-        for command in ("npm --prefix pkg run typecheck", "pnpm -C pkg run typecheck", "yarn --cwd pkg run typecheck"):
-            with self.subTest(command=command):
-                self.assertTrue(check_scope.is_check(command))
 
     def test_a_binary_run_with_a_folder_flag_scores_as_the_bare_binary(self):
         plain = "npx tsc --noEmit"
@@ -530,7 +506,6 @@ class PackageFolderFlagTests(unittest.TestCase):
                     check_scan.command_check_scope(plain, str(self.repo)),
                     check_scan.command_check_scope(flagged, str(self.repo)),
                 )
-                self.assertTrue(check_scope.is_check(flagged))
 
     def test_a_folder_flag_command_with_a_targeted_test_file_is_no_whole_check(self):
         commands = (
@@ -540,7 +515,6 @@ class PackageFolderFlagTests(unittest.TestCase):
         )
         for command in commands:
             with self.subTest(command=command):
-                self.assertFalse(check_scan.runs_whole_check(command, str(self.repo)))
                 self.assertEqual("targeted", check_scan.command_check_scope(command, str(self.repo)))
 
 

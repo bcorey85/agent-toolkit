@@ -73,17 +73,9 @@ class ImportGuardTest(unittest.TestCase):
         self.assertEqual(crashed.returncode, 2, crashed.stderr)
         self.assertIn("[coder-gate] crashed before it could read the call", crashed.stderr)
 
-    def test_a_syntax_error_in_a_lib_module_names_the_hand_back_for_the_coder_gate_hook_mode(self):
-        (self.scripts / PLANTED_MODULE).write_text('x = "unterminated\n')
-
-        crashed = self.run_gate("code/coder_gate.py", arguments=("hook",))
-
-        self.assertEqual(crashed.returncode, 2, crashed.stderr)
-        self.assertIn("SubagentHandback", crashed.stderr)
-
-    def test_a_runtime_crash_in_the_coder_gate_hook_blocks_and_names_the_gate(self):
+    def test_a_runtime_crash_in_the_coder_gate_bash_hook_blocks_and_names_the_gate(self):
         crashed = subprocess.run(
-            [sys.executable, str(self.scripts / "code/coder_gate.py"), "hook"],
+            [sys.executable, str(self.scripts / "code/coder_gate.py"), "bash-hook"],
             input="not json",
             capture_output=True,
             text=True,
@@ -93,12 +85,6 @@ class ImportGuardTest(unittest.TestCase):
 
         self.assertEqual(crashed.returncode, 2, crashed.stderr)
         self.assertIn("[coder-gate] crashed while judging the call", crashed.stderr)
-
-    def test_the_coder_gate_cli_verbs_keep_their_traceback_after_the_guard_is_released(self):
-        crashed = self.run_gate("code/coder_gate.py", arguments=("set", "--env"))
-
-        self.assertNotEqual(crashed.returncode, 2, crashed.stderr)
-        self.assertNotIn("crashed before it could read the call", crashed.stderr)
 
     def test_a_crash_in_git_destructive_calls_blocks_the_git_discipline_gate(self):
         planted = self.scripts / "lib/git_destructive_calls.py"

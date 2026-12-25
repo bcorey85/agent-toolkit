@@ -42,14 +42,12 @@ from script_state_io import (
     agent_transcript_path,
     append_jsonl,
     block_input,
-    directory_relative_to,
     ends_on_api_error,
     first_number,
     frontmatter_skills,
     is_api_error_record,
     is_executable_file_inside,
     is_git_ignored,
-    json_object_problem,
     largest_entries,
     last_api_error,
     last_transcript_record,
@@ -60,15 +58,12 @@ from script_state_io import (
     preloaded_skills_prompt,
     read_json_object,
     read_jsonl,
-    read_session_state,
     record_blocks,
     record_tool_calls,
-    session_state_path,
     state_file_path,
     telemetry_switch_on,
     transcript_record,
     write_json_atomically,
-    write_session_state,
     xdg_cache_home,
     xdg_state_home,
 )
@@ -78,12 +73,10 @@ from script_text import (
     COMMAND_NOT_FOUND_EXIT_CODE,
     CONVERSATION_RECORD_TYPES,
     ENV_ASSIGNMENT,
-    ENV_ASSIGNMENT_NAME,
     ENV_ASSIGNMENTS,
     ENV_PREFIX,
     FENCE_OPEN,
     FRONTMATTER,
-    HAND_BACK_GATE_MARKER,
     INLINE_CODE_OR_COMMENT_OPEN,
     MARKDOWN_HEADING,
     PATH_CHARS,
@@ -182,14 +175,6 @@ def git_path(cwd, name):
     return pathlib.Path(found)
 
 
-def required_git_path(repo, name):
-    """`git_path`, raising OSError when git cannot say."""
-    found = git_path(repo, name)
-    if found is None:
-        raise OSError(f"git cannot name {name} for {repo}")
-    return found
-
-
 def path_is_under(path, prefix):
     # True when path is prefix itself or lies below it, compared as text so "ab" is not under "a".
     return path == prefix or path.startswith(prefix.rstrip("/") + "/")
@@ -200,11 +185,6 @@ def resolved_parent_path(path):
     absolute = os.path.normpath(os.path.abspath(path))
     parent = os.path.realpath(os.path.dirname(absolute))
     return os.path.join(parent, os.path.basename(absolute))
-
-
-def details_with_outcome(outcomes, outcome):
-    # {key: detail} for each entry of an {key: {"outcome": ..., "detail": ...}} map that has this outcome, in map order.
-    return {key: entry["detail"] for key, entry in outcomes.items() if entry["outcome"] == outcome}
 
 
 CommandResult = namedtuple("CommandResult", "code output timed_out")
@@ -419,11 +399,6 @@ def subagent_meta_name(agent_id):
 def subagent_id_from_meta_name(file_name):
     """The agent id in the meta file name `subagent_meta_name` makes."""
     return file_name.removeprefix(SUBAGENT_NAME_PREFIX).removesuffix(SUBAGENT_META_SUFFIX)
-
-
-def subagent_id_from_transcript_name(file_name):
-    """The agent id in the transcript file name `subagent_transcript_name` makes."""
-    return file_name.removeprefix(SUBAGENT_NAME_PREFIX).removesuffix(".jsonl")
 
 
 def sibling_transcript_path(agent_transcript, agent_id):

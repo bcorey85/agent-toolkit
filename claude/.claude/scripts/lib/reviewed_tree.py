@@ -187,45 +187,6 @@ def tree_fingerprint(
     return "sha256:" + digest.hexdigest()
 
 
-def fingerprint_base(top, timeout=None):
-    """(head, base) for fingerprinting the work tree at `top`: HEAD's commit as both, or "unborn" and the empty tree
-    for a repo with no commit yet. A failed HEAD lookup counts as no commit; None only when git cannot name the
-    empty tree."""
-    head = script_utils.head_commit(top, timeout=timeout)
-    if head is not None:
-        return head, head
-
-    empty_tree = script_utils.git_output(top, "hash-object", "-t", "tree", os.devnull, timeout=timeout)
-    if empty_tree is None:
-        return None
-    return "unborn", empty_tree
-
-
-def work_tree_fingerprint(repo, log=None, base=None, notes_entries=None):
-    """The fingerprint of the work tree that holds `repo` as it stands, against `base` (default `fingerprint_base`),
-    with the file `log` left out when it lies inside the tree, and the notes paths too when `notes_entries` is given;
-    None when `repo` is in no work tree. Raises TreeFingerprintError when git cannot name the base tree or cannot
-    fingerprint the tree."""
-    top = script_utils.repo_root(repo, timeout=GIT_TIMEOUT_SECONDS)
-    if top is None:
-        return None
-
-    top = top.resolve()
-    exclude_rel = None
-    if log:
-        log_path = pathlib.Path(log).resolve()
-        exclude_rel = log_path.relative_to(top).as_posix() if log_path.is_relative_to(top) else None
-
-    if base is None:
-        found = fingerprint_base(top, timeout=GIT_TIMEOUT_SECONDS)
-        if found is None:
-            raise TreeFingerprintError("git could not name the base tree")
-        _, base = found
-    return tree_fingerprint(
-        top, base=base, exclude_rel=exclude_rel, timeout=GIT_TIMEOUT_SECONDS, notes_entries=notes_entries
-    )
-
-
 def fingerprint(repo_dir):
     """(repo top level, whole-tree fingerprint of its working tree against HEAD), or None when repo_dir is not in a
     work tree, has no commit yet, git fails, an added file name holds a newline, or the tree holds an untracked
@@ -236,22 +197,6 @@ def fingerprint(repo_dir):
 
     try:
         tree_hash = tree_fingerprint(top, timeout=GIT_TIMEOUT_SECONDS)
-    except TreeFingerprintError:
-        return None
-    return str(top), tree_hash
-
-
-def notes_free_fingerprint(repo_dir, base="HEAD"):
-    """`fingerprint` with the notes paths the repo's committed list and docs/ name left out: the tree a review
-    credits, taken against `base`. A bad committed list is named on stderr and leaves only docs/ out. None as
-    `fingerprint`."""
-    top = script_utils.repo_root(repo_dir, timeout=GIT_TIMEOUT_SECONDS)
-    if top is None:
-        return None
-
-    entries = notes_paths.reported_notes_list(top, "reviewed-tree", timeout=GIT_TIMEOUT_SECONDS)
-    try:
-        tree_hash = tree_fingerprint(top, base=base, timeout=GIT_TIMEOUT_SECONDS, notes_entries=entries)
     except TreeFingerprintError:
         return None
     return str(top), tree_hash

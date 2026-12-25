@@ -5,7 +5,6 @@ status kept. It reads no toolkit state."""
 import json
 import os
 import shlex
-import signal
 import subprocess
 import sys
 import traceback
@@ -16,10 +15,6 @@ from script_core import write_text_atomically
 PS_TIMEOUT_SECONDS = 10
 # The key of the JSON object start_detached's watcher writes when its command ends.
 RETURNCODE_KEY = "returncode"
-# The signals that stop a run from outside it, and the statuses a shell or wrapper reports for them. SIGHUP has no
-# status here: git exits 129 on a usage error.
-STOP_SIGNALS = (signal.SIGKILL, signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
-SHELL_STOP_STATUSES = tuple(128 + number for number in (signal.SIGKILL, signal.SIGTERM, signal.SIGINT))
 
 
 class ProcessQueryError(OSError):
@@ -153,10 +148,3 @@ def _run_watcher(argv, cwd, stdout_fd, stderr_fd, exit_file, pid_fd):
     except BaseException:
         os.write(stderr_fd, traceback.format_exc().encode(errors="replace"))
         os._exit(1)
-
-
-def is_stop_exit(returncode):
-    """Whether an exit code shows that a stop signal ended the command, not the command itself."""
-    if returncode < 0:
-        return -returncode in STOP_SIGNALS
-    return returncode in SHELL_STOP_STATUSES

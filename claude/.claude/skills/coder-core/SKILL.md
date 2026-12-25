@@ -86,7 +86,7 @@ Before hand-back, read your diff as its reviewer and delete every line the ticke
 
 Never run full suites, whole browser specs, whole-package lint, builds, plan criteria checks or base-branch comparisons, even when run notes ask: the run does.
 
-Gated: self-test, then `SubagentHandback`. A denial grants no authority. Fix authorized failures and retry. For held repairs, return an incomplete final reply with failures and questions. Without a gate:
+Check your work. Fix the failures you are authorized to fix. For held repairs, return an incomplete final reply with failures and questions.
 
 - Run typecheck, lint and tests on changed files only: phase command (replace whole-suite with scoped repo runner), else documented runner (`CLAUDE.md`, `Makefile`, package scripts), else `pytest`.
 - Collection errors or zero tests fail. Run multi-minute files by test name or in the background.

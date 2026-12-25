@@ -2,10 +2,10 @@
 
 A live session has one `<pid>.json` row in the sessions folder (fields `name`, `sessionId`, `pid`).
 `LiveRegistry.load()` snapshots the live rows once so callers can query by id, name or owner label without
-re-scanning the folder; `row_for_name`, `row_for_session_id`, `live_row`, `session_display_name` and
-`live_owner_label` are single-call helpers over it. The sessions and projects folders are under `$CLAUDE_CONFIG_DIR`
-when it is set, else under the home config folder. Standard library and `process_group`, `script_utils` and
-`transcript_lines` only (none imports any other toolkit module at load time)."""
+re-scanning the folder; `row_for_name`, `live_row`, `session_display_name` and `live_owner_label` are single-call
+helpers over it. The sessions and projects folders are under `$CLAUDE_CONFIG_DIR` when it is set, else under the home
+config folder. Standard library and `process_group`, `script_utils` and `transcript_lines` only (none imports any other
+toolkit module at load time)."""
 
 import json
 import os
@@ -160,21 +160,6 @@ def identified_session_rows():
 def row_for_name(name):
     matches = LiveRegistry.load().rows_for_name(name)
     return matches[0] if matches else None
-
-
-def row_for_session_id(session_id):
-    return LiveRegistry.load().row_for_id(session_id)
-
-
-def process_start_epoch(session_id):
-    """Live process start of `session_id` in epoch seconds (`startedAt` is ms), or None."""
-    row = row_for_session_id(session_id)
-    if row is None:
-        return None
-    started_at = row.get("startedAt")
-    if isinstance(started_at, bool) or not isinstance(started_at, (int, float)):
-        return None
-    return started_at / 1000
 
 
 def live_row(name_or_id):
