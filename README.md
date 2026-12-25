@@ -97,10 +97,10 @@ master. All artifacts persist in `docs/plans/<slug>/`.
 | 2 Research  | Goal-blind research. The research agent never sees the ticket                                              | `goal_blind_research.py` → `spec-questions` → `spec-leak-check` → `spec-research` | `01-questions.md`, `02-research.md` |
 | 3 Scope     | Pick the depth: GO-LEAN, STANDARD, or DEEP                                                                 | —                                                                                | —                                   |
 | 4 Explore   | Architect explores. No design yet                                                                          | `architect`                                                                      | —                                   |
-| 5 Decisions | One recommendation list for the design decisions; drill into any on request                               | —                                                                                | `03-decisions.md`                   |
+| 5 Decisions | The session settles each design decision and logs it. Those only you can rule wait for phase 7             | —                                                                                | `03-decisions.md`                   |
 | 6 Finalize  | The architect finalizes the plan. Planning checks. Acceptance criteria                                     | `architect`, `spec-criteria`                                                     | `spec.md`, `acceptance-criteria.md` |
 | 6.5 Review  | Fresh-eyes plan review. STANDARD 1 round, DEEP 2 rounds                                                    | `plan-reviewer`                                                                  | repairs to `spec.md`                |
-| 7 Handoff   | Stop. Print the `/code` command                                                                            | —                                                                                | —                                   |
+| 7 Handoff   | Ask you once, if anything is yours to rule. Then list the decisions taken and print the `/code` command    | —                                                                                | —                                   |
 
 GO-LEAN skips phases 4 and 5. Research always runs before design.
 

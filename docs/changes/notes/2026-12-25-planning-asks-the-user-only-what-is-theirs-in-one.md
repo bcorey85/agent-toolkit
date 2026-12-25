@@ -1,0 +1,51 @@
+---
+type: "Change"
+change_type: "changed"
+title: "Planning asks the user only what is theirs, in one message at the end"
+description: "/eng-spec settles its own planning decisions, asks the user only for what is theirs, in one message at the end, and lists the decisions it took in the handoff."
+generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-25T08:16:45-06:00"}
+seq: 7
+origin: "user"
+kind: "user-rule"
+components: ["skill/eng-spec", "agent/spec-criteria", "skill/architect-core"]
+evidence: ["home evidence", "user rule"]
+watches: []
+asked: "2026-12-24: the user told planning, twice, to settle its questions itself and not to stop for them"
+unmeasured: "No plan has been made with this text, and the rule meter did not run. It takes out the decision walk the user chose on 2026-12-13 (#537), and the user has not ruled on this text yet: merging it is the ruling."
+---
+
+## Change
+
+`skills/eng-spec`:
+
+- `SKILL.md` § Who rules is new. It lists what stays the user's, marked ⚠: a ticket line cut or reworded where the criteria's owner is the user, work the ticket does not imply, a scope warning, access and cost, personal data or credentials that leave or stay, a dependency, an accepted decision record or a glossary word, what no later commit can undo, and product behavior the ticket leaves open when the recommendation is weak. The session takes its own recommendation on everything else.
+- Phase 1 updates a plan it finds for the same ticket. It used to ask.
+- Phase 2 reads the research and logs each surprise. The summary and its drill-down stop are gone. An `UNRESOLVED` research run is run once more, then reported.
+- Phase 3 states scope and depth without a confirmation.
+- Phase 5 settles the queue line by line and logs each decision with who ruled. The one list of the whole queue, its drill-downs and the outcome questions without a recommendation are gone.
+- Phases 6 and 6.5 settle design gaps, damage-path questions and plan-review findings the same way. The walk of the drafted criteria with the user is gone. A ticket criterion keeps the ticket's words until the user has ruled.
+- Phase 7 sends one message when a ⚠ line is open: the read-back in the owner's words, then one block per line. A yes to all covers every line but a dependency change. It used to cover no ⚠ line. The session asks again only about a line the reply left open or its repair opened. Nothing is committed or handed off before the reply. The handoff lists the decisions taken and the repairs no review has read.
+- The plan's log row moves from Phase 6.5 to Phase 7, after the reply.
+- Scope warning and Dependency approval hold the handoff as before, and both are asked in the one message. Planning now goes on with an unapproved dependency in the plan, with no dependency changed. It used to block the dependent work.
+
+`agents/spec-criteria.md` and its opencode port, `architect-core/SKILL.md`, `_shared/plan-format.md`, `_shared/nvim-jump.md` and `README.md` no longer say that the user signs off the criteria or resolves each decision or open question.
+
+## Evidence
+
+home evidence: eight plans of one person on one app. 29 stops held 145 questions. Every recommendation was taken as given, and none was asked back. The plans waited 350 minutes for a reply beside 212 minutes of work.
+
+## Result
+
+- With one message at the end of each plan and the replies at the same moments, about 236 of the 350 waiting minutes would have been saved. This is an estimate from the logs, not a run.
+- The sample cannot show a question that should have stayed, because no answer in it differed from the recommendation.
+- Two sorters who did not see each other's answers gave the user 51 and 45 of the 145 questions by an earlier wording, and agreed on 127. By the final wording the author's own sort gives 40, two to eight a plan.
+- Two readers who did not write the text looked for stops and clashes. Neither found a question before Phase 7 other than a missing ticket. The clashes both named were reworded, and both read the reworded text again. A few small wording changes came after that and were not read again. Both had asked for a separate yes on each line that cannot be undone; the text only names those lines beside the yes to all.
+- `skills/eng-spec` without its templates and scripts goes from 4,054 to 3,710 words.
+
+## Watch
+
+-
+
+## Back-out
+
+Revert the commit.

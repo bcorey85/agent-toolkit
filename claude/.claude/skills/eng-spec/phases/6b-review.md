@@ -33,16 +33,16 @@ diff and what it touches, not a fresh read.
     - Only blocker and GAP re-dispatch.
     - `VERDICT: CLEAN` (no blocker or GAP — a lone ALT still reads CLEAN) ends the
       loop.
-    - After the last round, outstanding blocker/GAP items go to the user as-is.
+    - After the last round, settle outstanding blocker/GAP items too. The handoff names them.
 
     **Report the delta after round 1**: findings, and how many the previous
     repair created.
 
-    `BLOCKER` and `GAP` resolve like a `DESIGN GAP`: with the user, appended to `03-decisions.md`, then back to the owning architect for revised section text that you write in (step 16) — never a patch of your own design. `NIT` is yours to fix or drop.
+    `BLOCKER` and `GAP` resolve like a `DESIGN GAP`: settled per step 13, then back to the owning architect for revised section text that you write in (step 16) — never a patch of your own design. `NIT` is yours to fix or drop.
 
-    **`ALT` goes to the user once.** Put it with the reviewer's three parts intact; never pre-filter. Accepted or declined, it becomes a decision block.
+    **`ALT`:** settle it per step 13. Accepted or declined, its decision block keeps the reviewer's three parts intact.
 
-    A finding the user rules out of scope is resolved — log it, do not re-raise
+    A finding ruled out of scope is resolved — log it, do not re-raise
     it next round.
 
     Persist the revised plan in `spec.md` before re-checking or handing off.
@@ -61,29 +61,5 @@ diff and what it touches, not a fresh read.
     <finding body, never a summary>
     DESC
     ```
-
-21. **Log the plan.** One row, once, now that the plan is final:
-
-    ```bash
-    ~/.claude/scripts/telemetry/log-spec-run \
-      slug=<task dir basename> ticket=<ID|none> verdict=finalized \
-      phases=<count> criteria=<count> decisions=<count> \
-      research_q=<count> gaps=<count> falsified=<count> \
-      plan_review_findings=<count> plan_review_rounds=<count> \
-      plan_review_alts=<raised> plan_review_alts_taken=<accepted>
-    ```
-
-    Count them, do not estimate:
-
-    - `criteria` is every `Success Criteria` bullet across all phases plus every
-      id in `acceptance-criteria.md`.
-    - `gaps` is the DESIGN GAP items Phase 6 raised and resolved.
-    - `falsified` is how many factual claims its sweep found wrong and repaired.
-    - `plan_review_findings` is blocker plus GAP across every round of step 20.
-    - `plan_review_alts` and `..._taken` are alternatives raised and accepted.
-
-    Log `verdict=abandoned` instead if the plan is dropped after research.
-
-    Non-blocking: if the script fails, say so in one line and continue.
 
 Continue to Phase 7 (`7-handoff.md`).

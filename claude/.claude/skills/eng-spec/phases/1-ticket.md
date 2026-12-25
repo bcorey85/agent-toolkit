@@ -9,7 +9,7 @@
 2. **Check for an existing spec** — Glob `docs/plans/**/spec.md`; with a ticket key, also run
    `bash ~/.claude/scripts/tools/resolve-task-dir.sh <KEY>`: a folder it prints (exit 0) is the
    existing task directory. If one
-   matches, read it and ask: "Found an existing spec — update it or start fresh?"
+   matches this ticket, read it and update it. Start fresh only when the user asked for that.
 
 3. **Open the task directory** that
    `bash ~/.claude/scripts/tools/resolve-task-dir.sh --home <slug>` prints. **A Jira key always goes in

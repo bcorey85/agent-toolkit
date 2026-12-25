@@ -12,14 +12,13 @@
 
     - Apply **Dependency approval** and **Scope warning** in `5-decisions.md` before saving,
       even after skipping Phase 5. Recheck new costs or dependency changes from revisions,
-      criteria or repairs before the next owner call or review dispatch.
-    - **`DESIGN GAPS`**: resolve each with the user in prose per step 14, append
-      its decision block to `03-decisions.md`, then return the ruling to that
+      criteria or repairs before the next review dispatch.
+    - **`DESIGN GAPS`**: settle each per step 13, then return the ruling to that
       architect. Get revised sections in full and write them yourself.
     - **Testability lint:** can a reader decide each Success Criterion from the
-      plan alone (command, output or test)? Resolve underspecification with the
-      user as a `DESIGN GAP`. For behavioral checks ask: would a real regression
-      fail and an equivalent rewrite pass? Replace misleading checks before sign-off.
+      plan alone (command, output or test)? Resolve underspecification
+      as a `DESIGN GAP`. For behavioral checks ask: would a real regression
+      fail and an equivalent rewrite pass? Replace misleading checks.
     - `## Approaches Considered and Not Taken`: only the architect's rejected
       approaches and failure modes. Include their count if under three; never pad.
     - `## Decisions`: one line per resolved block (number, Choice, code-affecting
@@ -40,13 +39,13 @@
     (`--access` for access/visibility, `--lock <guarded models>`
     for locks/invariants). Exit 1: fix each line and rerun.
 
-16b. **Dry-run verification.** Resolve defects with the user before Phase 7.
+16b. **Dry-run verification.** Resolve defects before Phase 7.
 
     - Run `python3 ~/.claude/scripts/tools/criteria_dry_run.py <task dir>/spec.md`
       before implementation and after changing verification commands. Pass
       `--skip <n>` for each writing command. CLOSING is listed only.
-      Expect meaningful RED for new behavior. Resolve every GREEN with the user:
-      for retained behavior explain which regression the existing check catches.
+      Expect meaningful RED for new behavior. Resolve every GREEN:
+      for retained behavior write beside it which regression the existing check catches.
       Resolve BROKEN, UNPARSED and every `FLAG`. For ENV first correct the
       environment (tool/version, variable or service) and rerun.
     - For file/diff criteria, open the target. Confirm the content and that the
@@ -76,16 +75,11 @@
     and returns unresolved damage-path questions. Rerun `plan check` now and after
     each criteria edit. `AC<n>` refers to that file; use `ticket AC<n>` for ticket numbering.
 
-    **Read back** inputs, outputs, rules and effects on existing data in the
-    owner's words (≤15 lines; no files, phases or code terms). Resolve corrections
-    as `DESIGN GAPS`.
+    **Settle each damage-path question** per step 13. Log out-of-scope rulings under
+    `## Direction & Constraints`. A ticket AC keeps the ticket's words while its
+    ⚠ line is open.
 
-    **Walk the draft with the user.** Take strikes and corrections on every line.
-    Ask all damage-path questions together. Require explicit ticket-owner rulings,
-    never defaults or silence. Log out-of-scope rulings under `## Direction & Constraints`.
-    No Phase 7 before owner sign-off.
-
-    **Coverage sweep after sign-off.** Map each behavioral AC (including prose
+    **Coverage sweep.** Map each behavioral AC (including prose
     the LLM reads) to a phase's `#### Automated Verification:` test. For grep-only,
     manual or missing coverage, add a test-verified line. Place an AC
     that only a person can check, or that no test can apply to, as

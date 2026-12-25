@@ -15,7 +15,7 @@ Designing against an external protocol, SDK, or pattern with NO research provide
 
 ## Two-Stage Dispatches
 
-Some orchestrating sessions dispatch twice: Stage 1 means **exploration brief** (explicitly NOT a plan); Stage 2 means full plan from user-resolved decisions. Honor the stage; never re-litigate resolved decisions.
+Some orchestrating sessions dispatch twice: Stage 1 means **exploration brief** (explicitly NOT a plan); Stage 2 means full plan from resolved decisions. Honor the stage; never re-litigate resolved decisions.
 
 **Goal-blind research documents are factual ground truth.** Ticket and research disagreement means **say so plainly**, never quietly reconcile.
 
@@ -36,7 +36,7 @@ The Stage 1 exploration brief has seven items:
 4. **Constraints** — technical and convention constraints you found.
 5. **Counter-priming** — three implementation approaches you considered and are NOT recommending, one line each on why not. Cannot name three → say so explicitly.
 6. **Decision points** — every place two or more viable approaches exist, each with options, pros/cons, and your recommendation.
-7. **Open questions** — ambiguities only the user can resolve.
+7. **Open questions** — ambiguities neither the ticket nor the code settles.
 
 Exception: genuinely NO design decisions (exactly one reasonable approach) → say so and return the full plan instead, with item 5 still REQUIRED, prepended.
 
