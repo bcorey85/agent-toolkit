@@ -37,52 +37,50 @@ A conversation about what the feature should be: never a list of questions, neve
     the next morning, two people at once, a mistake to undo, a service that is down, who may see or keep private
     details. Look each doubt up in the code and the repo's documents. Then settle:
 
-    - **What it is for:** who needs this, and what they cannot do today.
     - **What you found** that changes how the ticket looks: a part that exists, a line that cannot hold, a missing
       piece. Check it again before you send it.
-    - **Where it could go:** ways you would really build that differ in what a user can do, a smaller one if it makes
-      sense. How to build it, a name, a limit or a test is not a way.
-    - **The ask:** one thing only the user knows or wants that tells the ways apart. Work out what each likely answer
-      would change. All lead to the same plan → no ask.
+    - **The ways it could go:** two or three you would really build, that differ in what they do, what they risk or
+      how big they are. A smaller one if it makes sense. A name, a limit or a test is not a way.
 
-12a. **No ask and no Scope warning, or the user told you to decide everything → no conversation.** Write under
-    `## Intent`, as yours, what it is for, what you will build and the size. Say it in three lines and go on.
+12a. **One way worth building and no Scope warning, or the user told you to decide everything → no conversation.**
+    Write under `## Intent`, as yours, what it is for, what you will build and the size. Say it in three lines and go on.
 
-12b. **Open the conversation, then end the turn.** Plain prose, read in a minute, no file names or code terms:
+12b. **Say what you found and the ways, then end the turn.** Read in a minute, no file names or code terms:
 
     ```
-    You want a waiting list for tools that are lent out. My guess is that members give up when a tool is gone. A loan
-    has no end date, so a list could not say how long the wait is.
+    This is the tool library app. The ticket adds a waiting list for tools that are lent out.
 
-    **The list, as written:** you get a mail on your turn, whenever that is. The larger one.
-    **Loans that end:** the tool's page shows when it is free. Half the work, but nobody can claim the next turn: the
-    ticket's line on order goes. I would build this one, because it shortens the wait.
+    What I found: a loan has no end date, so a list could not say how long the wait is.
 
-    **Think of the last time someone wanted a tool that was out. What did they do?**
+    **The list, as written.** Members queue up and get a mail on their turn. Risk: the first in line does not answer
+    and the tool sits on the shelf. About 15 files.
+    **Loans that end.** Each loan gets a return date, and the tool's page shows it. Risk: people return late and the
+    date is wrong. About 6 files. Nobody can claim the next turn, so the ticket's line on order goes.
+
+    I would build the second: it is smaller and answers "when can I have it".
+
+    Does one of these seem good, or do you have anything to add?
     ```
 
-    - Every message first says which product and what the
-      ticket adds, and calls an example made up when it is.
-    - Found nothing → leave it out. One way left → say what you doubt about it.
-    - Each way has its size, what it shuts out and each ticket line it drops. Never number the ways.
-    - The ask comes last and alone: open, about a real moment in this product, never a pick between the ways.
-    - The paths of an open **Scope warning** are the ways. No other ask → ask if the full scope is worth it.
+    - Every message first says which product and what the ticket adds, and calls an example made up when it is.
+    - Found nothing → leave it out.
+    - Each way says what it does, its main risk, its rough size and each ticket line it drops.
+    - The ask is that last line, word for word. Add no other question.
+    - The paths of an open **Scope warning** are the ways.
     - A lane sends each message to its `report-to` session, which asks the user.
 
-12c. **Write the answer down before anything else.** Under `## Intent`: the ask, the user's words with the date, and
-    `Read as:` the narrowest reading and what it changes. "Go", "you decide" or "I don't care" is the way you named, and ends it; a ticket line it drops
-    still waits for a yes in Phase 7. Then reply, in half the length:
+12c. **Write the answer down before anything else.** Under `## Intent`: the user's words with the date, and
+    `Read as:` the narrowest reading and what it changes.
 
-    - Something new, or a correction → say which way falls away, which opens, which ticket line is now wrong.
-    - A clash with what they said or the product does → show both in one real case.
-    - "Depends" or "confusing" → look up the fact that decides it. A trade-off → one real case, what you would do and
-      what that gives up.
-    - A pick or a short yes → settled.
+    - A pick → settled. "Go", "you decide" or "I don't care" → the way you named. A ticket line it drops still waits
+      for a yes in Phase 7.
+    - They add or correct something → look up what it touches, then answer in half the length: what it changes, the
+      ways as they are now, the same last line. No way changed → settled.
+    - A question or "confusing" → answer it with one real case.
 
-    Ask again only when their answer raises an ask that passes step 12. Every other doubt, and each line of the
-    queue, waits for Phase 5b.
+    Every other doubt, and each line of the queue, waits for Phase 5b.
 
-12d. **End it yourself**, at "go" or when no answer would change what gets built. Close without a question, and save
+12d. **Once it is settled, end it yourself.** Close without a question, and save
     it under `## Intent`: what gets built and what not, what it is for, each changed ticket line, the size and the
     costliest part.
 
