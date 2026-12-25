@@ -50,6 +50,13 @@ def not_parsed_note(report_file, reason):
     return f"jscpd output did not parse: {report_file}: {reason} (expected {EXPECTED_REPORT_FORM})"
 
 
+def not_run_note(stderr):
+    """The note for a detector that wrote no report, such as npx with no network, with its first error line."""
+    lines = stderr.strip().splitlines() or ["no error output"]
+    error_line = next((line for line in lines if "error" in line.lower()), lines[-1])
+    return f"the clone search did not run, jscpd wrote no report: {error_line}"
+
+
 def read_site(fragment, prefix):
     """The CloneSite for one `firstFile` or `secondFile` object; raises KeyError, TypeError or ValueError when it
     lacks `name`, `start` or `end`. `prefix` is the directory jscpd wrote the name relative to."""
@@ -110,10 +117,14 @@ def run_jscpd(target, timeout, min_tokens=AUDIT_MIN_TOKENS, cwd=None):
         if done.returncode not in (0, 1):
             return [], NO_DETECTION_NOTE
 
+        report_file = Path(work_dir) / REPORT_NAME
+        if not report_file.is_file():
+            return [], not_run_note(done.stderr)
+
         # jscpd writes site names relative to the target directory.
         target_path = Path(cwd or ".") / target
         prefix = target if target_path.is_dir() else ""
-        return read_pairs(Path(work_dir) / REPORT_NAME, prefix)
+        return read_pairs(report_file, prefix)
 
 
 def pairs_on_changed_lines(pairs, changed):
