@@ -16,7 +16,7 @@ test: ""
 ## Change
 
 - `display.md`: an ask, a failure or an uncertain point is one row of at most 75 characters: what goes wrong, and for whom. Why and where stand in the file. A point never goes to meet the line count.
-- `/close-branch`: the last message has one row for each label and for each thing left in the code. Failures and the subjects of the asks come first, then the rest by harm; more than 12 go in groups with their number. The hand checks are one row that says how many there are.
+- `/close-branch`: the last message has one row for each label and for each thing left in the code. Failures and the subjects of the asks come first, then the rest by harm; more than 12 go in groups with their number. Structure points that the plan keeps share the last row, which counts them. The hand checks are one row that says how many there are.
 - `/code`: a point that an earlier stop's reply named may be counted, on one row that names `stop.md`, unless the phase made it worse or it needs an answer now.
 
 ## Evidence
@@ -34,7 +34,7 @@ Every effect that stays has a row, in 33 rows in place of 55.
 
 ## Watch
 
-The first of the two closes counted three structure findings that the plan keeps under "rejected", and gave them no row.
+The message of the first of the two closes does not name three structure points that the plan keeps. The row that counts them came after it; no message has been written with that row yet.
 
 ## Back-out
 

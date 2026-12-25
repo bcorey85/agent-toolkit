@@ -144,6 +144,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 - One row each: what goes wrong, and for whom. Why and where stand in the report.
 - Failed checks, criteria not met and the subjects of the asks come first, then the rest by harm.
 - Never leave one out or join two. With more than 12, give one row to a group, with its number.
+- Structure points that the plan keeps share the last row: how many there are, and that the report has them.
 
 The parts of the report:
 
