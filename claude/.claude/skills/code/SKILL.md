@@ -41,9 +41,10 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 ```
 Phase <N> complete. Risk: <the phase's tag; high when untagged>. Stopped for your review.
 
+New here: <up to three, a line each: a language or framework feature, a part, a rule and its home; `path:line`, what it is, why here>
 What changed: <before → after for the user, and the test or command that shows it>
-Read first: the walk, in hunk: <its stops, one line each>. No stop: <the paths without one, or "none">
-Still uncertain: <every problem you found and left open, then what you could not settle or no test covers and what would settle it; or "nothing">
+Read first: the walk, in hunk: <how many notes, and where to start>. No note: <the paths without one, or "none">
+Still uncertain: <a sentence each: every problem you found and left open, then what you could not settle or no test covers and what would settle it, then, as points of this same part marked `Not checked:`, up to three more cases of a changed rule that you did not check, likeliest to break first; or "nothing">
 <only those that exist: plan impacts adopted; AC changes ruled, or awaiting sign-off (assumed → found → what changes); asks, with your recommendation; checks only a person can do; what is left for the close>
 Next: read, stage and commit. `Commit subject: <the phase's `Commit` line, else <ticket id>: Phase <N>: <title>>`. Then say go for Phase <N+1> <its `— gate:`, if any>; after the last phase, go for the close (/close-branch). Changes: say them here.
 ```
