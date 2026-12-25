@@ -6,7 +6,8 @@
 A nested Agent call in a code-fork that returns only an agent id (a background dispatch) has no report yet, and a
 code-fork that ends its turn hands back, so the code-fork waits here instead.
 `agent` waits for the subagent's transcript to finish and prints its hand-back report, only a report no earlier wait
-printed: a resumed agent's old report is not printed again.
+printed, and never a report older than the last message sent to the agent: a resumed agent's old report is not
+its answer.
 Each call waits at most WAIT_SECONDS, then says to run the same command again.
 After a coder's report it prints one more line group: `PLAN-IMPACT-RECORDS: <json>` when the report's plan impact
 reads, `PLAN-IMPACT-REFUSED:` with the fixed form and a SendMessage step when it does not and the coder was not asked
@@ -173,6 +174,8 @@ def new_finished_transcript(agent_id, printed):
         return None
     read = loop_transcript.LoopTranscript(transcript)
     if not (loop_transcript.finished_by_meta(transcript) or read.handback_lines):
+        return None
+    if report_line(read) < read.last_message_line:
         return None
     if printed and report_line(read) <= printed["line"]:
         return None
