@@ -47,8 +47,8 @@ A conversation about what the feature should be: never a list of questions, neve
       Write under `## Intent`, as yours, what it is for, what you will build and the size. Say it in three lines and
       go on.
     - **One area** → start at step 12c.
-    - **An idea: nobody knows yet what to build** → the first areas are who has the problem and what it costs them
-      today. Expect more turns, and offer a small first piece that teaches the most.
+    - **An idea: nobody knows yet what to build** → the first area is who has the problem. Ask about the last time it
+      really happened, never what they would want. Expect more turns, and offer a small first piece.
 
 12b. **Lay out the areas, then end the turn.** Three to six, the one most of the plan rests on first:
 
