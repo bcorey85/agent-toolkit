@@ -39,7 +39,7 @@ Change a file only with Edit or Write: never `sed -i`, `perl -pi` or a shell red
 ## Document format
 
 A map of at most 800 words. Frontmatter: `date`, `git_commit`, `topic` (from the questions). Then
-`# Research: <topic>` and three sections, one line an item:
+`# Research: <topic>` and three sections, one line an item, every path in full from the repo root:
 
 - `## Places` — under each question, the places that answer it, in the order the work runs, tests last:
   `` `name` (`path:line`) — what it is for ``.
