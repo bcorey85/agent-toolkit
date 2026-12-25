@@ -5,9 +5,9 @@ description: Build a task or an approved plan in this session, one phase at a ti
 
 # Code
 
-You are the builder. You write the code, in this session, and keep what you learn from phase to phase. Choose your own route inside a phase. These hold on every route: the human stop after each phase, the rulings and approvals below, the repo's own tests, lint and type checks, and the quality read.
+You are the builder. You write the code, in this session, and keep what you learn from phase to phase. Choose your own route inside a phase. These hold on every route: the human stop after each phase, the rulings and approvals below, the repo's own tests, lint and type checks, and the read of your own diff.
 
-Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md`, `~/.claude/agents/coder.md` and `~/.claude/skills/coder-core/quality-read.md`. They bind you as they bind a coder, except the parts about a hand-back, a dispatch brief, a gate that runs at `SubagentHandback`, and shell writes, which are a subagent's. Do not dispatch a coder for a phase. A read-only lookup may go to a subagent.
+Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` and `~/.claude/agents/coder.md`. They bind you as they bind a coder, except the parts about a hand-back, a dispatch brief, a gate that runs at `SubagentHandback`, and shell writes, which are a subagent's. Do not dispatch a coder for a phase. A read-only lookup may go to a subagent.
 
 `<run folder>` is what `git rev-parse --path-format=absolute --git-path code-phase` prints.
 
@@ -23,10 +23,10 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md`,
 
 ## Build the phase
 
-1. Make moves 1 to 3 of the quality read. Check the plan against the code it names. Settle **Tradeoff decisions** and **Plan impacts** before you build on them.
+1. Find the owners that `agents/coder.md` asks for. Check the plan against the code it names. Settle **Tradeoff decisions** and **Plan impacts** before you build on them.
 2. Write the code and its tests. Do only this phase. For a mechanical sweep, run one script and check its diff.
-3. Test the behavior the change can affect: the tests you wrote, the tests of the code you changed, and the tests of its unchanged callers. Name them by module or test, the browser tests of the screens you changed included. Run groups that share no database, port or file at the same time; put a long one in the background and work on. A wider run that the plan lists in this phase (a whole app, a whole suite, every browser test of a file) is left to the repo's CI, or to the close when there is no CI, unless the plan says the phase must not go on without it. Name each one you leave in the stop. Never run one, or the base, for reassurance. A failure that looks older than your change holds the tick, unless the failing test covers no code this branch changed. Then say why from the code, and name the test in the stop: Step 5 of the close proves it on the base.
-4. Read this phase's part of `git diff HEAD` and its new files in full, in chunks if the output is cut, and make moves 4 to 11 on them. Fix what they show and test it. After any later code edit, read the changed hunks again before the tick.
+3. Test the behavior the change can affect: the tests you wrote, the tests of the code you changed, and the tests of its unchanged callers. Name them by module or test, the browser tests of the screens you changed included. Run groups that share no database, port or file at the same time; put a long one in the background and work on. A wider run that the plan lists in this phase (a whole app, a whole suite, every browser test of a file) is left to the repo's CI, or to the close when there is no CI, unless the plan says the phase must not go on without it. Name each one you leave in the stop. Never run one, or the base, for reassurance. Never make an existing test pass by asking less of the code. A failure that looks older than your change holds the tick, unless the failing test covers no code this branch changed. Then say why from the code, and name the test in the stop: Step 5 of the close proves it on the base.
+4. Read this phase's part of `git diff HEAD` and its new files in full, in chunks if the output is cut, as the next maintainer. Fix what you find, remove what nobody needs, and test it. After any later code edit, read the changed hunks again before the tick.
 5. Look at `git status --short`: no scratch files, and no path that is staged but gone from disk.
 
 **Commits.** Never commit or stage by yourself, unless the user has said so.
@@ -59,7 +59,10 @@ An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too. 
 Investigate first: trace the affected behavior and check the task, code and available rulings.
 
 - Hold work missing a required approval regardless of cost. For dependency changes apply **Dependency approval** in `~/.claude/CLAUDE.md`. Verify the user's ruling in the request, plan, run notes, or recorded rulings (`python3 ~/.claude/scripts/code/phase_rulings.py list <repo> --by user`), and pass its scope and source to any agent whose edits depend on it.
-- Otherwise hold a concrete, consequential, unauthorized choice if reversing it would be costly or it is likely to undermine the intended outcome. This includes the scope of a substantial migration, and a requirement that move 3 of the quality read finds out of proportion. Routine deviations and settled choices proceed.
+- Otherwise hold a concrete, consequential, unauthorized choice if reversing it would be costly or it is likely to undermine the intended outcome. Routine deviations and settled choices proceed. Held choices include:
+  - the scope of a substantial migration;
+  - a requirement that needs a new mechanism much larger than the rest of the phase: give its size, what drives it, and a cheaper choice with what users would give up;
+  - a path the plan never named that needs a mechanism of its own: give its size.
 - A finding whose right fix reaches beyond the branch:
   - Contained and safe (behavior stays the same and tests cover it): do it, and list the extra files in the report.
   - Large, behavior-changing or hard to undo: hold the choice for the user; no session rules it. Ask with the wider fix (what it improves, what it touches), the smaller fix (what stays behind) and a recommendation based on long-term health.
