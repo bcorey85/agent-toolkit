@@ -144,13 +144,14 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 - One row each: what goes wrong, and for whom. Why and where stand in the report.
 - Failed checks, criteria not met and the subjects of the asks come first, then the rest by harm.
 - Never leave one out or join two. With more than 12, give one row to a group, with its number.
+- A case that only a fake or the docs of an outside service showed, never the real service, gets a row: the case, and what goes wrong if the service acts otherwise. Several may share one row with their number and the service's name.
 - Structure points that the plan keeps share the last row: how many there are, and that the report has them.
 
 The parts of the report:
 
 - **Findings:** each line of the list in `<state>`, with what happened to it: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, still open, or an ask. Then each effect on a user that stays, also when its criterion counts as met. Say if `stop.md` was missing or of another task.
 - **Criteria:** each as plan-verifier last answered it. What only a person can check stays open: say how to check it, and start no work on it after the commit. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.
-- **Checks:** each command and its result, and whether credit was recorded, or why not.
+- **Checks:** each command and its result, and whether credit was recorded, or why not. Then each case never seen on the real outside service, and what stood in for it.
 - **Not reviewed:** each file unread or read in part, by which reviewer, and the fixes no reviewer read; or none.
 - **Files:** what cleanup deletes (the plan folder, and each of `extra_files` by name; or none), each file `write_stop.py` moved, and the `excluded` files of `lane_check.py`.
 
@@ -164,7 +165,7 @@ The parts of the report:
 **Full report:** <path of `<state>`, from the repo root when it is inside>
 
 **Left in the code:**
-- <a row each: every finding open, deferred or ruled to stay, every criterion not met, every effect on a user that stays; or "nothing">
+- <a row each: every finding open, deferred or ruled to stay, every criterion not met, every effect on a user that stays, every case never seen on the real service; or "nothing">
 
 <the asks, two rows each: what to decide, and your recommendation with its reason; the last is the yes to Step 7: the commit, and every file cleanup deletes>
 ```
