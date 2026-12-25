@@ -157,8 +157,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 **Left in the code:**
 - <a line each: every finding open, deferred or ruled to stay, every criterion not met, every effect on a user that stays; or "nothing">
 
-**Only a person can check:**
-- <a line each: what to do, and what to see>
+**Only a person can check:** <how many checks, named by phase or criterion; the report has the steps>
 
 **Full report:** <path of `<state>`>
 

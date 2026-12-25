@@ -16,7 +16,7 @@ test: ""
 ## Change
 
 - `/code`: the reply at a phase stop has its own block beside the one of `stop.md`. New parts, plan changes and the start of the walk get one line each; every uncertain point, ask and check for a person gets a line of its own.
-- `/close-branch`: the last message has its own block too. It names every effect on a user that stays, also when its criterion counts as met. The full close report holds such effects under Findings.
+- `/close-branch`: the last message has its own block too. It names every effect on a user that stays, also when its criterion counts as met. The full close report holds such effects under Findings. The hand checks are one line that says how many there are; their steps are in the report.
 - `walk.md`: the stops of a close are listed in the close report. The last message says how many there are and where to start.
 - `display.md`: the 30 lines include blank ones, and a line holds 80 characters.
 
@@ -30,11 +30,11 @@ sealed run: one ticket on a copy of a web app, two phases built and one finished
 
 ## Result
 
-Nothing that was open is missing from the two messages written under the new text. The phase stop had 9 uncertain points, so it stays over 30 lines in an 81-column pane.
+Nothing that was open is missing from the two messages written under the new text. The phase stop had 9 uncertain points, so it stays over 30 lines in an 81-column pane. That is right: a point never goes to meet the line count.
 
 ## Watch
 
-The close still gives the hand checks as one line, "Phases 0 to 5", with the steps in the report, though the block asks for a line each.
+-
 
 ## Back-out
 
