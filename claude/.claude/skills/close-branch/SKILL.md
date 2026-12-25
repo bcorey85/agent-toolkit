@@ -98,7 +98,7 @@ For an ask that stops it, hold the finding and every fix that depends on the ans
 
 **Fix the batch.** You make the edits, by `~/.claude/skills/coder-core/SKILL.md` § Fixing a review finding and § Tests are yours. With a plan, first run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'` and follow the word rulings it prints. Take the snapshot before and after: they are `<pre-pass tree>` and `<after-pass tree>`, in place of the loop's own tree commands. Touch only what a finding asks for, at every site with the same defect, and update every caller. A new question goes back to **Decide before any edit**.
 
-**Check the batch** with the review loop's § Step 5, items 1 to 3. A removed lock or transaction, or a gutted change, stops the close. Read your own diff once against `~/.claude/skills/coder-core/quality-read.md` and fix what it shows. Run no test, lint or type check before Step 5, except the query plan of a changed query.
+**Check the batch** with the review loop's § Step 5, items 1 to 3. A removed lock or transaction, or a gutted change, stops the close. Read your own diff once against `~/.claude/skills/coder-core/quality-read.md` and fix what it shows. Then, when Step 4 will send a reviewer, run the tests the fixes added or changed, those only and once, with the output in `<run folder>/close-check.log`, and fix what is red. Run no other test, lint or type check before Step 5, except the query plan of a changed query.
 
 ## Step 4: independent review of the fixes
 
@@ -130,8 +130,8 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
    Ask once more for one its answer skips. Fix what is not met by Step 3, and through Step 4 when round 2 has not run. Then have it recheck that and the Manual Verification items.
 2. **Checks, once, last.** Run the tests, lint and type checks of the parts `git diff --name-only <base>` shows, with the commands the repo documents (CLAUDE.md, README, package scripts, CI workflow), and each plan Automated Verification command those do not cover.
    - Never run a whole suite. Narrow a command that would, a plan's included, to the changed parts. The last message says the suite is left to CI, or not run without CI.
-   - A cached answer counts as run; never clear or move a cache.
-   - Write the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the failed command. Call a failure older than the branch only after the same test fails on a copy of the base.
+   - A cached answer counts as run; never clear or move a cache. So does a test Step 3 ran, when nothing changed since.
+   - Add the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the failed command. Call a failure older than the branch only after the same test fails on a copy of the base.
 3. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`, `iter=1` for Step 2 and `iter=2` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The `smell-reviewer` run uses the row `branch-prep` printed, per `~/.claude/skills/_shared/refactor-rows.md`. Log each deferred finding with `scope=branch-exit gate=branch-exit actioned=deferred`.
 4. **Credit,** after the rows: an escape is tied to runs logged before it. Take the snapshot as `reviewed_tree`; an earlier check never stands for a later tree. Write the credit row only when the checks of the changed parts pass, no must-fix finding is open, no criterion is unmet and no file is unread:
    `python3 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --scope branch-exit --reviewers <each reviewer sent, without plan-verifier>`.

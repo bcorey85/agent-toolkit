@@ -20,7 +20,8 @@
 #             (task dir), then the same under docs/eng-specs and the git-dir root,
 #             else docs/plans/ABC-400*.md (legacy flat plan)
 #   (empty)   infer ticket from the current branch name (TICKET-NUM-prefix); a branch with no ticket prefix
-#             resolves the folder --branch-home names when it exists
+#             resolves the folder --branch-home names when it exists, else the docs/plans folder the branch
+#             added since its base (tools/branch-base), untracked ones included
 #   --home    <slug> is non-empty, not '.' or '..', no '/'.
 #             Prints, ABSOLUTE, where a new plan folder for <slug> goes: <top>/docs/plans/<slug>.
 #             Outside a git repo: $PWD/docs/plans/<slug> when ./docs/plans exists, else exit 2
@@ -30,7 +31,7 @@
 # exit 0: exactly one task DIRECTORY match, printed on stdout. The plan inside
 #         it is plan.md (spec.md in older folders); the ticket is 00-ticket.md. (--home: the path.)
 # exit 5: no task dir, exactly one legacy flat plan FILE, printed
-# exit 3: multiple matches, all printed on stdout (caller asks the user)
+# exit 3: multiple matches, or several folders the branch added, all printed on stdout (caller asks the user)
 # exit 4: nothing resolvable (caller asks the user for a path)
 # exit 2: --home with a bad slug, or with no docs/plans and no git repo
 set -euo pipefail
@@ -49,6 +50,21 @@ print_dir_matches() {
     1) printf '%s' "$found"; exit 0 ;;
     *) printf '%s' "$found"; exit 3 ;;
   esac
+}
+
+# Print the task folders under docs/plans, one per line, that the branch added since its base and that still exist.
+folders_the_branch_added() {
+  local base_line base added_files name
+  base_line=$(bash "$(dirname "${BASH_SOURCE[0]}")/branch-base" 2>/dev/null) || return 0
+  base=$(git merge-base "${base_line% *}" HEAD 2>/dev/null) || return 0
+  added_files=$(
+    git diff --relative --no-renames --name-only --diff-filter=A "$base" -- "$specs"
+    git ls-files --others --exclude-standard -- "$specs"
+  )
+  printf '%s\n' "$added_files" | sed -n "s|^$specs/\([^/]*\)/.*|\1|p" | sort -u | while IFS= read -r name; do
+    # A folder the base already holds is another task's, even when the branch added a file to it.
+    git cat-file -e "$base:./$specs/$name" 2>/dev/null || printf '%s\n' "$specs/$name"
+  done
 }
 
 specs="docs/plans"
@@ -110,6 +126,13 @@ if [ -z "$ticket" ] && [ -z "$arg" ] && [ -n "$slug" ]; then
     branch_globs+=("$plans_root/$slug/")
   fi
   print_dir_matches "${branch_globs[@]}"
+  added_folders=()
+  while IFS= read -r folder; do
+    added_folders+=("$folder")
+  done < <(folders_the_branch_added)
+  if [ "${#added_folders[@]}" -gt 0 ]; then
+    print_dir_matches "${added_folders[@]}"
+  fi
 fi
 
 if [ -z "$ticket" ]; then

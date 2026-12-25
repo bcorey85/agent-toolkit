@@ -62,7 +62,11 @@ class GateReplayTest(unittest.TestCase):
         claude_folder = tempfile.TemporaryDirectory()
         self.addCleanup(claude_folder.cleanup)
         claude_copy = pathlib.Path(claude_folder.name)
-        shutil.copytree(toolkit_paths.TREE_CLAUDE_DIR / "scripts", claude_copy / "scripts")
+        shutil.copytree(
+            toolkit_paths.TREE_CLAUDE_DIR / "scripts",
+            claude_copy / "scripts",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
         return claude_copy
 
     def test_working_tree_meets_every_corpus_label(self):

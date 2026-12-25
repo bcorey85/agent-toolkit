@@ -1,4 +1,4 @@
-"""Tests for code_relay.py: the main session's word-for-word relay of the /code fork's last stop."""
+"""Tests for code_relay.py: the main session's word-for-word relay of the review fork's last stop."""
 
 import os
 import pathlib
@@ -13,7 +13,6 @@ from isolated_state import GIT_ENV
 
 sys.path[:0] = [str(toolkit_paths.REVIEW_DIR), str(toolkit_paths.LIB_DIR), str(toolkit_paths.CODE_DIR)]
 import code_relay  # noqa: E402
-import code_stop_record  # noqa: E402
 import iso_time  # noqa: E402
 import review_credit  # noqa: E402
 import reviewed_tree  # noqa: E402
@@ -22,12 +21,7 @@ SCRIPT = pathlib.Path(os.environ.get("CODE_RELAY_SCRIPT") or toolkit_paths.CODE_
 SESSION = "relay-session"
 RE_REVIEW_FEEDBACK = "Re-run the review round on the current tree: files changed after the review converged."
 UNREVIEWED_NOTE = "The tree changed after the converged review; this stop is unreviewed."
-STOP = "Phase 2 complete. Stopped for your review.\n\nTo go on: /code resume <your feedback>"
-
-
-def stop_with_top(top):
-    """STOP as relayed: the repo top follows `resume` in the `To go on:` line."""
-    return STOP.replace("/code resume ", f"/code resume {top} ")
+STOP = "Review capped.\n\nTo go on: /review resume <your feedback>"
 
 
 class RelayTest(unittest.TestCase):
@@ -42,7 +36,7 @@ class RelayTest(unittest.TestCase):
 
     def write_stop(self, text):
         self.run_folder.mkdir(exist_ok=True)
-        (self.run_folder / "stop.md").write_text(text)
+        (self.run_folder / "review-stop.md").write_text(text)
 
     def relay(self, session=SESSION, args=()):
         env = {**os.environ, "HOME": str(self.home)}
@@ -53,10 +47,6 @@ class RelayTest(unittest.TestCase):
             [sys.executable, str(SCRIPT), *args], cwd=self.repo, capture_output=True, text=True, check=False, env=env
         )
 
-    def recorded_stop(self, session=SESSION):
-        with unittest.mock.patch.dict(os.environ, {"HOME": str(self.home)}):
-            return code_stop_record.last_stop(session)
-
     def test_a_new_stop_prints_word_for_word_between_markers_under_the_no_tool_rule(self):
         self.write_stop(STOP + "\n")
 
@@ -65,7 +55,7 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         rule, body = result.stdout.split("-----BEGIN USER TEXT-----\n")
         self.assertIn("Make no other tool call", rule)
-        self.assertEqual(body, stop_with_top(self.repo) + "\n-----END USER TEXT-----\n")
+        self.assertEqual(body, STOP + "\n-----END USER TEXT-----\n")
 
     def test_repo_relays_the_stop_of_that_worktree_and_leaves_the_current_one(self):
         identity = ["-c", "user.name=t", "-c", "user.email=t@t"]
@@ -75,7 +65,7 @@ class RelayTest(unittest.TestCase):
         subprocess.run([*git, "worktree", "add", "-q", "-b", "reviewed", str(reviewed)], check=True)
         reviewed_folder = self.repo / ".git" / "worktrees" / "reviewed" / "code-phase"
         reviewed_folder.mkdir()
-        (reviewed_folder / "stop.md").write_text("Reviewed run finished.")
+        (reviewed_folder / "review-stop.md").write_text("Reviewed run finished.")
         self.write_stop("Current run finished.")
 
         result = self.relay(args=("--repo", str(reviewed)))
@@ -84,75 +74,6 @@ class RelayTest(unittest.TestCase):
         self.assertIn("\nReviewed run finished.\n-----END", result.stdout)
         self.assertTrue((reviewed_folder / "relayed").exists())
         self.assertFalse((self.run_folder / "relayed").exists())
-
-    def test_a_relayed_stop_is_recorded_for_the_session(self):
-        self.write_stop(STOP)
-
-        self.relay()
-
-        recorded = self.recorded_stop()
-        self.assertEqual(recorded["runFolder"], str(self.run_folder))
-        self.assertEqual(recorded["repoTop"], str(self.repo))
-        self.assertEqual(recorded["goOn"], f"To go on: /code resume {self.repo} <your feedback>")
-
-    def test_no_session_id_records_nothing(self):
-        self.write_stop(STOP)
-
-        result = self.relay(session=None)
-
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse((self.home / ".claude" / "code-stop-sessions").exists())
-
-    def test_a_review_stop_is_not_recorded(self):
-        self.run_folder.mkdir()
-        review_stop = "Done.\n\nTo go on: /review resume <your feedback>"
-        (self.run_folder / "review-stop.md").write_text(review_stop)
-
-        result = self.relay()
-
-        self.assertIsNone(self.recorded_stop())
-        body = result.stdout.split("-----BEGIN USER TEXT-----\n")[1]
-        self.assertEqual(body, review_stop + "\n-----END USER TEXT-----\n")
-
-    def test_a_slash_word_in_the_feedback_placeholder_still_gets_the_repo_top(self):
-        self.write_stop("Stopped.\n\nTo go on: /code resume <your feedback, or /clear>")
-
-        result = self.relay()
-
-        self.assertIn(f"/code resume {self.repo} <your feedback, or /clear>", result.stdout)
-
-    def test_with_resume_path_changes_only_a_resume_line_with_no_path_right_after_resume(self):
-        cases = {
-            "no resume word": ("Stopped.\n\nTo go on: say go", "Stopped.\n\nTo go on: say go"),
-            "finished stop": ("Run finished.", "Run finished."),
-            "path not right after resume": (
-                "To go on: /code resume --flag /abs/plan.md",
-                "To go on: /code resume /top --flag /abs/plan.md",
-            ),
-            "path right after resume": (
-                "To go on: /code resume /abs/plan.md x",
-                "To go on: /code resume /abs/plan.md x",
-            ),
-        }
-        for name, (text, expected) in cases.items():
-            with self.subTest(name):
-                self.assertEqual(code_relay.with_resume_path(text, "/top"), expected)
-
-    def test_a_finished_stop_is_recorded_for_the_session(self):
-        self.write_stop("Run finished.")
-
-        self.relay()
-
-        self.assertEqual(self.recorded_stop()["runFolder"], str(self.run_folder))
-
-    def test_a_resume_line_that_names_the_plan_path_stays_as_written(self):
-        stop = "Stopped.\n\nTo go on: /code resume /work/plans/x/plan.md <your feedback>"
-        self.write_stop(stop)
-
-        result = self.relay()
-
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(f"\n{stop}\n-----END", result.stdout)
 
     def test_a_stop_relayed_already_exits_1_and_says_to_relay_the_skill_result(self):
         self.write_stop(STOP)
@@ -168,39 +89,11 @@ class RelayTest(unittest.TestCase):
     def test_a_rewritten_stop_relays_again(self):
         self.write_stop(STOP)
         self.relay()
-        os.utime(self.run_folder / "stop.md", ns=(1, 1))
+        os.utime(self.run_folder / "review-stop.md", ns=(1, 1))
 
         result = self.relay()
 
         self.assertEqual(result.returncode, 0, result.stderr)
-
-    def test_a_newer_review_stop_relays_in_place_of_the_code_stop(self):
-        self.write_stop(STOP)
-        os.utime(self.run_folder / "stop.md", ns=(1, 1))
-        review_stop = "Review converged.\n\nTo go on: /review resume <your feedback>"
-        (self.run_folder / "review-stop.md").write_text(review_stop)
-
-        result = self.relay()
-
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(review_stop, result.stdout)
-        self.assertNotIn("Phase 2 complete", result.stdout)
-
-    def test_a_nested_forks_newer_review_stop_relays_in_place_of_the_outer_run_stop(self):
-        # The relay cannot tell which run wrote a stop file, so a waited-on /review fork's stop that is newer than the
-        # /code run's stop.md is relayed. The code-fork deny text tells the fork to write its stop again after the
-        # wait, which makes stop.md the newest.
-        self.write_stop(STOP)
-        os.utime(self.run_folder / "stop.md", ns=(1, 1))
-        (self.run_folder / "review-stop.md").write_text("Nested review stopped.\n")
-        self.assertIn("Nested review stopped.", self.relay().stdout)
-
-        (self.run_folder / "stop.md").write_text(STOP)
-
-        result = self.relay()
-
-        self.assertIn("Phase 2 complete", result.stdout)
-        self.assertNotIn("Nested review stopped.", result.stdout)
 
     def test_a_finished_stop_says_to_go_on_with_the_invoking_skill(self):
         self.run_folder.mkdir()
@@ -213,28 +106,9 @@ class RelayTest(unittest.TestCase):
         self.assertIn("go on with that skill's next step", rule)
         self.assertNotIn("Make no other tool call before", rule)
 
-    def test_a_stop_moved_aside_by_phase_start_is_not_replaced_by_an_older_review_stop(self):
-        self.run_folder.mkdir()
-        review_stop = self.run_folder / "review-stop.md"
-        review_stop.write_text("Review converged.\n\nTo go on: /review resume <your feedback>")
-        os.utime(review_stop, ns=(1, 1))
-        self.relay()
-        self.write_stop(STOP)
-        self.relay()
-        relayed_before = (self.run_folder / "relayed").read_text()
-        # phase_start moves the stale stop.md aside; os.replace keeps its mtime.
-        os.replace(self.run_folder / "stop.md", self.run_folder / "stop.prev.md")
-
-        result = self.relay()
-
-        self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout, "")
-        self.assertIn("stop.prev.md is the stop phase_start moved aside", result.stderr)
-        self.assertEqual((self.run_folder / "relayed").read_text(), relayed_before)
-
     def test_only_a_moved_aside_stop_exits_1_and_relays_nothing(self):
         self.run_folder.mkdir()
-        (self.run_folder / "stop.prev.md").write_text(STOP)
+        (self.run_folder / "review-stop.prev.md").write_text(STOP)
 
         result = self.relay()
 
@@ -244,21 +118,9 @@ class RelayTest(unittest.TestCase):
         self.assertIn(code_relay.NO_STOP_RULE, result.stderr)
         self.assertNotIn("Say the Skill result word for word as your whole reply", result.stderr)
 
-    def test_a_review_stop_newer_than_the_moved_aside_stop_relays_normally(self):
-        self.write_stop(STOP)
-        os.replace(self.run_folder / "stop.md", self.run_folder / "stop.prev.md")
-        os.utime(self.run_folder / "stop.prev.md", ns=(1, 1))
-        review_stop = "Review converged.\n\nTo go on: /review resume <your feedback>"
-        (self.run_folder / "review-stop.md").write_text(review_stop)
-
-        result = self.relay()
-
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(review_stop, result.stdout)
-        self.assertTrue((self.run_folder / "relayed").exists())
-
     def test_a_review_stop_moved_aside_by_write_stop_is_not_replaced_by_an_older_stop(self):
-        self.write_stop(STOP)
+        self.run_folder.mkdir()
+        (self.run_folder / "stop.md").write_text(STOP)
         os.utime(self.run_folder / "stop.md", ns=(1, 1))
         # write_stop --start moves the stale review-stop.md aside; os.replace keeps its mtime.
         (self.run_folder / "review-stop.prev.md").write_text("Review converged.\n")
@@ -292,34 +154,6 @@ class RelayTest(unittest.TestCase):
         self.assertIn("no stop file", result.stderr)
         self.assertIn(code_relay.NO_STOP_RULE, result.stderr)
 
-    def test_a_waiting_stop_older_than_phase_start_exits_1_and_does_not_relay(self):
-        self.write_stop(STOP)
-        os.utime(self.run_folder / "stop.md", ns=(1_000_000_000, 1_000_000_000))
-        (self.run_folder / "phase-base").write_text("deadbeef\n")
-
-        stale = self.relay()
-
-        self.assertEqual(stale.returncode, 1)
-        self.assertEqual(stale.stdout, "")
-        self.assertIn("phase-base", stale.stderr)
-        self.assertIn(code_relay.NO_STOP_RULE, stale.stderr)
-        self.assertFalse((self.run_folder / "relayed").exists())
-
-        self.write_stop("Run finished.\n")
-        os.utime(self.run_folder / "stop.md", ns=(1_000_000_000, 1_000_000_000))
-        stale_finished = self.relay()
-        self.assertEqual(stale_finished.returncode, 1)
-        self.assertEqual(stale_finished.stdout, "")
-        self.assertIn("phase-base", stale_finished.stderr)
-        self.assertFalse((self.run_folder / "relayed").exists())
-
-        self.write_stop(STOP)
-        fresh = self.relay()
-
-        self.assertEqual(fresh.returncode, 0, fresh.stderr)
-        self.assertIn("-----BEGIN USER TEXT-----", fresh.stdout)
-        self.assertTrue((self.run_folder / "relayed").exists())
-
 
 class ReviewedTreeRelayTest(unittest.TestCase):
     """A stop that waits on the user, after a converged review, in a tree whose source changed since."""
@@ -342,7 +176,6 @@ class ReviewedTreeRelayTest(unittest.TestCase):
         environment = unittest.mock.patch.dict(os.environ, {"HOME": str(self.home)})
         environment.start()
         self.addCleanup(environment.stop)
-        self.top = str(self.repo.resolve())
         self.hand_back_clean_review()
         self.write_stop(STOP)
 
@@ -364,7 +197,7 @@ class ReviewedTreeRelayTest(unittest.TestCase):
 
     def write_stop(self, text):
         self.run_folder.mkdir(exist_ok=True)
-        (self.run_folder / "stop.md").write_text(text)
+        (self.run_folder / "review-stop.md").write_text(text)
 
     def relay(self, session=SESSION, cwd=None):
         env = {**os.environ, "HOME": str(self.home)}
@@ -392,9 +225,8 @@ class ReviewedTreeRelayTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(RE_REVIEW_FEEDBACK, result.stdout)
-        self.assertIn(stop_with_top(self.top).splitlines()[-1], result.stdout)
+        self.assertIn(STOP.splitlines()[-1], result.stdout)
         self.assertNotIn("USER TEXT", result.stdout)
-        self.assertIsNone(code_stop_record.last_stop(SESSION))
         self.assertFalse((self.run_folder / "relayed").exists())
 
     def test_a_stop_bounced_once_relays_when_the_resume_wrote_no_new_stop(self):
@@ -405,32 +237,12 @@ class ReviewedTreeRelayTest(unittest.TestCase):
         result = self.relay()
 
         self.assert_relayed(result)
-        self.assertIn(
-            UNREVIEWED_NOTE, result.stdout.split("-----BEGIN USER TEXT-----\n")[1].split(stop_with_top(self.top))[0]
-        )
-
-    def test_a_bounced_stop_moved_aside_by_phase_start_relays_once_with_the_unreviewed_note(self):
-        (self.repo / "app.py").write_text("x = 2\n")
-        self.assertIn(RE_REVIEW_FEEDBACK, self.relay().stdout)
-        # phase_start moves the stop.md aside on resume; os.replace keeps its mtime.
-        os.replace(self.run_folder / "stop.md", self.run_folder / "stop.prev.md")
-
-        result = self.relay()
-
-        self.assert_relayed(result)
-        body = result.stdout.split("-----BEGIN USER TEXT-----\n")[1]
-        self.assertIn(UNREVIEWED_NOTE, body.split(stop_with_top(self.top))[0])
-        self.assertIn(stop_with_top(self.top), body)
-        recorded = code_stop_record.last_stop(SESSION)
-        self.assertEqual(recorded["runFolder"], str(self.run_folder))
-        self.assertEqual(recorded["repoTop"], self.top)
-        self.assertEqual(recorded["goOn"], stop_with_top(self.top).splitlines()[-1])
-        self.assertEqual(self.relay().returncode, 1)
+        self.assertIn(UNREVIEWED_NOTE, result.stdout.split("-----BEGIN USER TEXT-----\n")[1].split(STOP)[0])
 
     def bounce_and_move_stop_aside(self):
         (self.repo / "app.py").write_text("x = 2\n")
         self.assertIn(RE_REVIEW_FEEDBACK, self.relay().stdout)
-        os.replace(self.run_folder / "stop.md", self.run_folder / "stop.prev.md")
+        os.replace(self.run_folder / "review-stop.md", self.run_folder / "review-stop.prev.md")
 
     def test_a_bounced_stop_moved_aside_relays_without_the_note_once_the_tree_is_reverted(self):
         self.bounce_and_move_stop_aside()
@@ -444,7 +256,7 @@ class ReviewedTreeRelayTest(unittest.TestCase):
     def test_a_moved_aside_stop_exits_1_when_bounced_holds_another_stamp_or_it_was_relayed(self):
         self.bounce_and_move_stop_aside()
         stamp = (self.run_folder / "bounced").read_text()
-        cases = {"stale bounced stamp": ("bounced", "stop.md 1\n"), "stop already relayed": ("relayed", stamp)}
+        cases = {"stale bounced stamp": ("bounced", "review-stop.md 1\n"), "stop already relayed": ("relayed", stamp)}
         for name, (file_name, text) in cases.items():
             with self.subTest(name):
                 (self.run_folder / "bounced").write_text(stamp)
@@ -455,7 +267,7 @@ class ReviewedTreeRelayTest(unittest.TestCase):
 
     def test_a_bounced_review_stop_moved_aside_by_write_stop_relays_once_with_the_unreviewed_note(self):
         review_stop = "Review capped.\n\nTo go on: /review resume <your feedback>"
-        (self.run_folder / "stop.md").unlink()
+        (self.run_folder / "review-stop.md").unlink()
         (self.run_folder / "review-stop.md").write_text(review_stop)
         (self.repo / "app.py").write_text("x = 2\n")
         self.assertIn(RE_REVIEW_FEEDBACK, self.relay().stdout)
@@ -469,18 +281,7 @@ class ReviewedTreeRelayTest(unittest.TestCase):
         self.assertIn(UNREVIEWED_NOTE, body.split(review_stop)[0])
         self.assertIn(review_stop, body)
         self.assertNotIn("resume " + str(self.repo), body, "a review stop gets no resume path")
-        self.assertIsNone(code_stop_record.last_stop(SESSION), "a review stop is never recorded for the session")
         self.assertEqual(self.relay().returncode, 1)
-
-    def test_a_stop_moved_aside_by_phase_start_is_not_replaced_by_an_older_review_stop(self):
-        (self.run_folder / "review-stop.md").write_text("Review converged.\n\nTo go on: /review resume <feedback>")
-        os.utime(self.run_folder / "review-stop.md", ns=(1, 1))
-        os.replace(self.run_folder / "stop.md", self.run_folder / "stop.prev.md")
-
-        result = self.relay()
-
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("stop.prev.md is the stop phase_start moved aside", result.stderr)
 
     def test_a_handback_stored_within_a_second_before_a_commit_does_not_count_as_after_it(self):
         credit_row = review_credit.credit_rows(self.repo)[-1]
@@ -497,7 +298,7 @@ class ReviewedTreeRelayTest(unittest.TestCase):
     def test_a_new_stop_written_after_a_bounce_bounces_again(self):
         (self.repo / "app.py").write_text("x = 2\n")
         self.assertIn(RE_REVIEW_FEEDBACK, self.relay().stdout)
-        os.utime(self.run_folder / "stop.md", ns=(1, 1))
+        os.utime(self.run_folder / "review-stop.md", ns=(1, 1))
 
         result = self.relay()
 
