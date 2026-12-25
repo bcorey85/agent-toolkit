@@ -103,7 +103,8 @@ evidence that materially changes the trade-off opens another.
 
 Show the affected areas, their rough size, the main costs and the simpler full-scope design you considered.
 Recommend a path and contrast a concrete alternative: what users keep, what they lose, what maintenance it avoids.
-Name the smallest path the ticket allows too, such as its first phase alone or waiting for a missing part.
+Name the smallest path the ticket allows too: what the app can already do, its first phase alone, or waiting for a
+missing part.
 Ask whether to proceed or revisit the named requirements: in the interview, or in Phase 7 when you see it later.
 
 Keep the original scope and hold the handoff until it is ruled. If the scope changes, revise the decisions, plan
