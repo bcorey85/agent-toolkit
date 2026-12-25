@@ -43,4 +43,4 @@ The new test fails on the old code: `git clean` in a note deleted a file that wa
 
 ## Back-out
 
-Revert the commit.
+Restore `lib/plan_automated_items.py` from release 2.2.0, and delete the new test.

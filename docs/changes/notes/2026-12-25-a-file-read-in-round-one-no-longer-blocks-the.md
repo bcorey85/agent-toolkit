@@ -33,4 +33,4 @@ Not run. In the two second rounds since 2.0.0 every reviewer read every file, so
 
 ## Back-out
 
-Revert the commit.
+Restore the round-two line of Step 3 and the first paragraph of Step 4 in `review-loop.md` from release 2.2.0.

@@ -251,7 +251,7 @@ After fixing each finding, check all callers and consumers of the changed code. 
 
 If a listed finding turns out to be a false positive on inspection, skip it and report why. Do not "fix" findings that aren't actually broken just because the reviewer flagged them.
 
-Two texts are never yours to reword, also when a search for old wording finds them. A decision record from before the branch gets one dated line under `## Addenda`, in the form `~/.claude/skills/adr/adr-template.md` § Discipline gives, and nothing above it changes. New words for a glossary entry go in `OPEN QUESTIONS`, unless its finding has a ruling on the words.
+Two texts are never yours to reword, even when a search for old wording finds them. A decision record from before the branch gets one dated line under `## Addenda`, in the form `~/.claude/skills/adr/adr-template.md` § Discipline gives, and nothing above it changes. New words for a glossary entry go in `OPEN QUESTIONS`, unless its finding has a ruling on the words.
 
 ## Findings
 
