@@ -1,6 +1,6 @@
 # Phase 7: Handoff
 
-18. **Write one message that fits one screen** (`~/.claude/display.md`). In this order, without the parts that have no line:
+18. **Write one message that fits one screen** (`~/.claude/display.md`): aim at 26 lines. In this order, without the parts that have no line:
 
     - The saved spec path, then a **read-back** in the owner's words (≤6 lines; no files, phases or code
       terms): first what it is for and each `Read as:` of `## Intent`, then inputs, outputs, rules and effects on
@@ -62,8 +62,6 @@
       plan_review_alts=<raised> plan_review_alts_taken=<accepted>
     ```
 
-    Count each:
-
     - `criteria` is every `Success Criteria` bullet across all phases plus every
       id in `acceptance-criteria.md`.
     - `gaps` is the DESIGN GAP items Phase 6 raised and resolved.
@@ -101,6 +99,6 @@
     > Plan saved. Name any line above to change, or clear this conversation with
     > `/clear`, then run `/code <task dir>/spec.md`.
 
-    Substitute the actual absolute path. A line the
+    Substitute the absolute path. A line the
     user names is a changed answer: settle it as in step 18, then commit and hand off again,
     with no second row from step 18a.
