@@ -9,6 +9,7 @@
       choice, and what it costs if it is wrong. Access and personal data come first, then the costliest.
       Glossary words share one line. One more line names the topics of the other `show` lines, in `03-decisions.md`.
     - **Left out:** each problem you found and leave alone, one short line each.
+    - **Not reviewed:** each repair after the last review round that changed behavior, and what happens now.
     - Every open ⚠ line, a scope warning first. More than two → one line each: the question, your rec and what it
       costs if wrong, with the blocks in `03-decisions.md`. Else one block each:
 
@@ -93,13 +94,13 @@
     refusal, report its output and stop with no handoff.
 
     For the handoff, give the saved spec path, each part of step 18 that is not sent yet, and
-    **Not reviewed:** each repair made after the last review round, and what it repairs.
+    **Not reviewed:** each other repair after the last review round, and what it repairs.
 
     End with:
 
     > Plan saved. Name any line above to change, or clear this conversation with
     > `/clear`, then run `/code <task dir>/spec.md`.
 
-    Substitute the actual absolute path. Do not clear the conversation yourself. A line the
+    Substitute the actual absolute path. A line the
     user names is a changed answer: settle it as in step 18, then commit and hand off again,
     with no second row from step 18a.

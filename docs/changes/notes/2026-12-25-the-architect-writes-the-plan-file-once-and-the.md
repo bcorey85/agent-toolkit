@@ -18,6 +18,7 @@ test: ""
 - The architect has `Write` and `Edit`. In Stage 2 it writes `spec.md` in the task folder by the spec template and the plan format, runs the plan check on it, and replies with the path, `DESIGN GAPS` and what it could not check. The old envelope of its report, which was not the form of the spec, is gone.
 - After that reply the main session makes every change: gaps, rulings, and the repairs that the plan review asks for. It reads the code or runs the probe a change rests on first. The rule that a repair is never the session's own patch is gone.
 - When the conversation leads to a design that the brief lacks, the session reads the code itself. It no longer wakes the architect for it.
+- The one-screen message before the user's yes names each repair after the last review round that changed behavior. Until now only the handoff after the yes named such repairs.
 
 ## Evidence
 
@@ -35,9 +36,9 @@ Smoke test on two tickets, one run a side, both sides going on from the same sav
 | Review round 1 | 5 / 11 | 2 / 12 | 1 / 6 | 2 / 5 |
 | Review round 2 | 0 / 0 | 1 / 3 | 0 / 2 | 0 / 1 |
 
-No ticket line and no answer was lost in either new plan. In ticket 1 the one blocker of round 2 came from the session's own repair. The first wake stays, because the conversation with the user is longer than the cache lives.
+No ticket line and no answer was lost in either new plan. The rule was to drop the text on more blockers, read over both tickets and not by ticket: round 1 has 4 against 6. Ticket 2 has one more with the new text. From one run that is no signal, and both of its blockers stand in the architect's first draft, which this change does not touch. In ticket 1 the one blocker of round 2 came from the session's own repair. The first wake stays, because the conversation with the user is longer than the cache lives.
 
-What it loses: the mind that made the design no longer checks each repair against the whole. After a DEEP plan's first review a fresh reviewer still reads the repairs; after a STANDARD plan's only review nobody does. The main session's context grows by the code it reads for its repairs.
+What it loses: the mind that made the design no longer checks each repair against the whole. After a DEEP plan's first review a fresh reviewer still reads the repairs; after a STANDARD plan's only review nobody does, so the user is told which repairs those are. The main session's context grows by the code it reads for its repairs.
 
 ## Watch
 
