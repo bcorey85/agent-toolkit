@@ -1,6 +1,6 @@
 # Refactor finder rows
 
-One plain Bash call per row; no `$HOME`, variable or `$(...)`; single-quote each path and each free-text value (`'file=<path>'`), and write no `'` inside it. A writer that refuses a row says why: fix that row and rerun only it. Check each value list against the writers' own vocabulary (`--help`) before writing it.
+One plain command per row, all rows of a round in one Bash call; no `$HOME`, variable or `$(...)`; single-quote each path and each free-text value (`'file=<path>'`), and write no `'` inside it. A writer that refuses a row says why: fix that row and rerun only it. Check each value list against the writers' own vocabulary (`--help`) before writing it.
 
 ## Run row
 
@@ -8,7 +8,7 @@ The `Run row:` command the prep printed plus `lane=<eng-spec|code|other> n_findi
 
 ## Finding row
 
-One per finder finding. The heredoc is the only addition to the plain call: it carries the finder's text, the finding's title, a blank line, then the body exactly as written, never a summary:
+One per finder finding. The heredoc is the only addition to the plain command: it carries the finder's text, the finding's title, a blank line, then the body exactly as written, never a summary:
 
 ```bash
 ~/.claude/skills/review/log-review-finding kind=finding lane=<lane> scope=<the run row's scope> iter=0 gate=<the run row's gate> disposition=<fix|ask|nit> class=<…> 'file=<path>' line=<n, 0 when none> actioned=<fixed|skipped_fp|deferred|ask|none> [level=<must-fix|should-fix|nit>] [rule_id=<pack>:<rule>] desc=- <<'DESC'

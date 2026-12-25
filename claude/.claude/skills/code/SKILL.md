@@ -18,7 +18,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
    - A Phase Status line with `— gate:` needs a release: who gave it, when, and for what. Without one, stop and name the condition.
    - A closing phase goes to its named skill: `~/.claude/skills/_shared/closing-phases.md`. When the skill reports an open finding, stop with it. `/close-branch` owns its own tick: do not tick its phase here. After any other closing skill ends with no open finding, tick its boxes as that file says, then its Phase Status line, and stop as after any phase.
 3. **Run notes.** Write the user's own words that bind the run (not the path, the phase number or `resume`) verbatim to `<run folder>/run-notes.txt`: a new run replaces the file, a later message adds to it. The first line is `Task: <task>`: the plan's absolute path, else the ticket id, else a short name with the date. A recorded ruling counts only for its own `<task>`.
-4. **After a /clear or in a new session**, first read `<run folder>/stop.md`, `run-notes.txt`, Phase Status, `git status --short` and `git diff HEAD`. The code and those files are the state. Held work, unanswered asks and failed checks stay open until the user or a check settles them.
+4. **After a /clear or in a new session**, first read `<run folder>/stop.md`, `run-notes.txt`, Phase Status, `git status --short` and `git diff HEAD`. The code and those files are the state. A `stop.md` or `run-notes.txt` whose `Task:` line names another task is not: take nothing from it. When `stop.md` has no such line, its plan path or commit subject tells the task. Held work, unanswered asks and failed checks stay open until the user or a check settles them.
 5. **Word rulings.** With a plan, once per session and again after a new word ruling, run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'` and use the words it prints. Stop on an error. Log a new word ruling from the user with `plan_edit.py deviation` in the form `~/.claude/skills/_shared/plan-format.md` gives.
 
 ## Build the phase
@@ -40,6 +40,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 
 ```
 Phase <N> complete. Risk: <the phase's tag; high when untagged>. Stopped for your review.
+Task: <the task, as on the first line of run-notes.txt>
 
 What changed: <before → after for the user, and the test or command that shows it>
 Read first: the walk, in hunk: <its stops, one line each>. No stop: <the paths without one, or "none">
@@ -48,7 +49,7 @@ Still uncertain: <every problem you found and left open, then what you could not
 Next: read, stage and commit. `Commit subject: <the phase's `Commit` line, else <ticket id>: Phase <N>: <title>>`. Then say go for Phase <N+1> <its `— gate:`, if any>; after the last phase, go for the close (/close-branch). Changes: say them here.
 ```
 
-An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too. Every `stop.md` repeats, under `Still uncertain:`, each unsettled point of the one it replaces, when that is from the same task. An earlier stop also says what is done, left and failed, and for each ask what the code does now, what would change and why, the effect on behavior or the plan, and your recommendation with its reason. End it with `To go on: /code resume <absolute plan path> <your feedback>`. If a write to the run folder is refused in a bare-layout worktree, pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
+An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too, with the same `Task:` line. Every `stop.md` repeats, under `Still uncertain:`, each unsettled point of the one it replaces, when that is from the same task. An earlier stop also says what is done, left and failed, and for each ask what the code does now, what would change and why, the effect on behavior or the plan, and your recommendation with its reason. End it with `To go on: /code resume <absolute plan path> <your feedback>`. If a write to the run folder is refused in a bare-layout worktree, pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
 
 **The user's reply.** "Go" starts the next phase at § Start or go on. A commit alone does not. Feedback on the phase that just stopped is more work on it, as an edit after the tick. When feedback decides something, record it before you act: `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<their decision>'`. Record as `user` only what the user typed. A relayed approval counts only when `phase_rulings.py list '<repo>' --task '<task>' --by user` shows it.
 
