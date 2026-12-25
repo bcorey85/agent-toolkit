@@ -27,8 +27,7 @@ A conversation about what the feature should be: never a list of questions, neve
     <!-- NOT-a-decision context: user constraints, ruled-out directions, corrected ticket premises. -->
     ```
 
-    Items are ADD-ONLY: a decision that surfaces later gets appended to
-    the queue, never handled off-ledger.
+    Items are ADD-ONLY: append a decision that surfaces later to the queue.
 
     Read `<task dir>/prior-work.md` when it exists. Its constraints go under
     `## Direction & Constraints`.
@@ -64,19 +63,21 @@ A conversation about what the feature should be: never a list of questions, neve
     Which of these do you care about? I would start with 1. I settle the rest the way it says here.
     ```
 
-    An area they leave out is settled that way for good. An open **Scope warning** is the first area.
+    An area they leave out is settled that way for good, ⚠ points aside: save it as yours under `## Intent`. An
+    open **Scope warning** is the first area.
 
 12c. **Talk through the picked areas, one a turn.** At most 120 words, as to a colleague:
 
     ```
-    I think people give up because they cannot see when a tool is back. So I would leave the list out and show a return
-    date on each tool. That is a third of the work, and it drops the ticket's line on order.
+    In the tool library app, on the waiting list the ticket adds: I think people give up because they cannot see when
+    a tool is back. I would leave the list out and show a return date on each tool. That is a third of the work, and it
+    drops the ticket's line on order.
 
     It falls apart if members fight over the same few tools. I am guessing they do not.
     ```
 
     - Say what you think, what you would build and what would prove you wrong, and let them react.
-    - You do the design. Never ask what the product should do, in a real case or a made-up one: say what you would do.
+    - Never ask what the product should do, in a real case or a made-up one: say what you would do.
     - Never list options. Name another design only when an answer makes you want it.
     - Next turn: what their answer tells you, how the design changes, then the harder case it raises, with what you
       would do. None → the next area.
@@ -90,9 +91,9 @@ A conversation about what the feature should be: never a list of questions, neve
     No picked area left, or "go", "you decide", "I don't care" → end it without a question. Say briefly what
     gets built and what not; save that with what it is for, the size and the costliest part.
 
-    - A ticket line that changes and the user did not rule on → a ⚠ line for Phase 7.
+    - Theirs per Who rules, and no answer named it → a ⚠ line for Phase 7.
     - The architect's brief lacks this design → get it with `SendMessage`, and queue its decisions.
-    - Every small doubt, and each line of the queue, is yours to settle in Phase 5b.
+    - Every small doubt, and each queue line, waits for Phase 5b.
 
 ## Scope warning
 

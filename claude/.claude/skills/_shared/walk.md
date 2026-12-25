@@ -14,4 +14,4 @@ A suspected fault never goes in a stop: check it and fix it. One you leave goes 
 
 Write the stops once, in one call: `hunk-notes --note "<text without backticks or $>" <path>:<from>-<to> --note ...`. At a close, start it with `hunk-notes --base <base>`.
 The close's last message lists each stop on one line, `path:line` and a title, then the paths without a stop on one line. Neither it nor a phase's stop repeats the text. A stop hunk did not post
-(a `not posted:` line, or every stop when the call fails) goes in full in a file in the run folder, `stop.md` for a phase, and the message names that file.
+(a `not posted:` line, or every stop when the call fails) goes in full in `stop.md` for a phase, or in the close report at a close, and the message names that file.

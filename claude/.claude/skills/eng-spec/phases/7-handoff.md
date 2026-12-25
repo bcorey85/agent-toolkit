@@ -7,10 +7,10 @@
       existing data.
     - **Check these; starting the build accepts them:** at most four `show` lines, one line each: the
       choice, and what it costs if it is wrong. Access and personal data come first, then the costliest.
-      Glossary words share one line. Then say how many more decisions `03-decisions.md` holds.
+      Glossary words share one line. One more line names the topics of the other `show` lines, in `03-decisions.md`.
     - **Left out:** each problem you found and leave alone, one short line each.
-    - Every open ⚠ line, a scope warning first, one block each. More than two → one line each: the question, your
-      rec and what it costs if wrong, with the blocks in `03-decisions.md`:
+    - Every open ⚠ line, a scope warning first. More than two → one line each: the question, your rec and what it
+      costs if wrong, with the blocks in `03-decisions.md`. Else one block each:
 
       ```
       **Q7. When a person is marked gone** (needs its own yes)
@@ -31,7 +31,7 @@
       - Rec: from 5% up, because most changes are a few cents.
       ```
 
-      Mark the blocks as `~/.claude/display.md` marks asks, with 🔷 in place of ❓ on a decision (D) heading and ➡ before `Rec:`.
+      Mark each line or block as `~/.claude/display.md` marks asks, with 🔷 in place of ❓ on a decision (D) heading and ➡ before `Rec:`.
     - End on `Reply by number, or say yes to all.` A yes to all never covers a line that needs
       its own yes. Mark each as Q7 is marked, and name those lines beside the yes to all.
       A user who already told you to decide everything has said yes to all: ask only the lines it never covers.

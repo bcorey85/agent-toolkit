@@ -36,17 +36,17 @@ All agent dispatches are pinned — omit `model`; frontmatter pins it.
 **The user says what the feature should be**, before the design, in the Phase 5 conversation. An answer binds like a
 ticket line.
 
-**The user rules on these**, and only in Phase 7. Mark them ⚠:
+**The user rules on these**, in Phase 7 or by a Phase 5 answer that names the point; a bare "go" is no ruling. Mark
+them ⚠:
 
-- a ticket line dropped, narrowed or reworded so that another result passes it, whoever wrote the ticket. A
-  Phase 5 answer that names it is the ruling, a bare "go" is not;
+- a ticket line dropped, narrowed or reworded so that another result passes it, whoever wrote the ticket;
 - work added that the ticket does not imply: a table, an endpoint, another ticket's fix;
 - an act only the user can do: an account, a key;
 - each with its own yes: a **Scope warning** (Phase 5); a dependency change; existing data deleted or
   rewritten; something posted outside the repo; money spent.
 
 **You rule on these where Phase 5 left them open, and show them.** Mark their queue line `show`; Phase 7
-lists them, and they need no reply:
+lists them, no reply needed:
 
 - who may see or do something, edge cases included;
 - personal data or credentials sent out, kept for good, or alive after their removal;
