@@ -16,7 +16,7 @@ unmeasured: "No close has run with the new text."
 
 ## Change
 
-`skills/close-branch/SKILL.md`, Step 3: when a second review follows, the tests the fixes added or changed run once first, and what is red is fixed. No other test, lint or type check runs there, and Step 5 does not repeat them when nothing changed since. Before, the text forbade every test before Step 5.
+`skills/close-branch/SKILL.md`, Step 3: when a second review follows, the tests the fixes added or changed run once first, and what is red is fixed. No other test, lint or type check runs there, and Step 5 counts them as run when nothing changed since. Before, the text forbade every test before Step 5.
 
 ## Evidence
 
