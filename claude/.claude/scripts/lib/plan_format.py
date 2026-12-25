@@ -293,17 +293,6 @@ def repo_root_for_plan(plan):
     return None
 
 
-def plan_folder(plan):
-    """The repo-relative folder that holds the plan and its supporting files, ending in `/`. "" when there is no plan
-    or the plan does not sit in a folder of its own under PLANS_DIR: no folder is the plan's own then."""
-    if not plan:
-        return ""
-    folder = f"{pathlib.PurePosixPath(plan).parent}/"
-    if not folder.startswith(PLANS_DIR) or folder == PLANS_DIR:
-        return ""
-    return folder
-
-
 def adr_required_in_plan(plan):
     """Read the optional `ADR: yes|no` metadata before the plan's first section."""
     choice = None

@@ -88,7 +88,7 @@ class CommandContext(NamedTuple):
     PLACEMENT_ENVIRONMENT_NAMES. `environment_sets_config` is True when it assigns a name in
     CONFIG_ENVIRONMENT_NAMES. `from_code_text` is True for words cut out of code-runner or launcher text, whose
     directory and arguments the runner may rewrite: the call is unplaced. `unfollowed_move` is True when it moves
-    its directory in a way the gate does not follow: the call is unplaced."""
+    its directory in a way the gate does not follow (see `has_unfollowed_directory_move`): the call is unplaced."""
 
     environment_moves_placement: bool = False
     unfollowed_move: bool = False
@@ -379,6 +379,14 @@ def _has_conditional_cd(parsed):
     return False
 
 
+def has_conditional_cd(code):
+    """True when a `cd` in `code` may not run unconditionally in the main shell."""
+    parsed = bash_ast.read_command(code)
+    if not parsed.readable:
+        return False
+    return _has_conditional_cd(parsed)
+
+
 def _has_unfollowed_directory_move(parsed):
     """True when any statement moves the directory in a way the gate does not follow: `pushd`/`popd`, a quoted/prefixed
     `cd`, a `cd` in a compound/pipeline/background/conditional position, or a code runner beside a `cd`."""
@@ -400,6 +408,16 @@ def _has_unfollowed_directory_move(parsed):
     if _has_conditional_cd(parsed):
         return True
     return has_runner and has_cd
+
+
+def has_unfollowed_directory_move(code, follows_cds=True):
+    """True when `code` moves its directory in a way the gate does not follow."""
+    if not follows_cds:
+        return True
+    parsed = bash_ast.read_command(code)
+    if not parsed.readable:
+        return False
+    return _has_unfollowed_directory_move(parsed)
 
 
 def _environment_sets(parsed, names):
