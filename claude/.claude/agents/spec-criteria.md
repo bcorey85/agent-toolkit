@@ -48,14 +48,14 @@ Write `<task-dir>/acceptance-criteria.md`:
 
 ## Damage-path additions
 
-- **AC5** — <owner-answered damage-path behavior not stated in the ticket>
+- **AC5** — <owner-answered damage-path behavior not stated in the ticket; tested only when the plan states it or its failure meets the likely-and-costly bar>
 
 ## Manual only
 
 - **AC7** — <AC only a person can check, and why>
 ```
 
-Before placing a criterion, read `~/.claude/skills/_shared/ac-proof.md` for the proof it needs. One only a person can check goes under `## Manual only`, the rest in the top section, non-ticket additions under `## Damage-path additions` (omit when none). Number ids flat across sections, `AC1` to `ACn`, each used once: never `AC1a`. A ticket AC line holds only the ticket's words; a manual-only reason, or `No test applies: <reason>`, goes on the next indented line.
+Before placing a ticket criterion, read `~/.claude/skills/_shared/ac-proof.md` for the proof it needs. One only a person can check goes under `## Manual only`, the rest in the top section, non-ticket additions under `## Damage-path additions` (omit when none). Number ids flat across sections, `AC1` to `ACn`, each used once: never `AC1a`. A ticket AC line holds only the ticket's words; a manual-only reason, or `No test applies: <reason>`, goes on the next indented line.
 
 Before you return, run `python3 ~/.claude/scripts/code/plan_check.py check <the spec path>` and fix `acceptance-criteria.md` until every row it still prints starts with the spec's path; return those rows unedited. Never edit `spec.md`. Use Bash for that command only.
 

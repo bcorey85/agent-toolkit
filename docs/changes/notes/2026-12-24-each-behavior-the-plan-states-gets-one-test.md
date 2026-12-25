@@ -18,9 +18,9 @@ unmeasured: "The round tested a page that said 'none for anything else'. This wo
 
 - `skills/coder-core/SKILL.md`, Tests are yours: one test for each behavior the plan states. The bar for any other failure and the two async tests stay.
 - `skills/_shared/reviewer/packs/test.md`: a missing test for a stated behavior is a `fix` whatever its failure costs. The old bar holds for any other behavior. A plan line, like an acceptance criterion, keeps a test from being a cull by its shape.
-- `agents/plan-verifier.md`: an acceptance criterion from outside the ticket needs its test too. The verdict `bar-exempt` is gone.
+- `agents/plan-verifier.md`: an acceptance criterion from outside the ticket needs its test when it states a behavior the plan describes. Otherwise the old bar holds, with the verdict `bar-exempt`.
 - `skills/close-branch/SKILL.md`: the code reviewer also names each stated behavior without a test, and such a gap is not deferred.
-- `skills/_shared/plan-format.md`, `agents/spec-criteria.md`, `skills/_shared/ac-proof.md`: no longer say that a stated behavior gets no test. Which tests a plan lists is unchanged.
+- `skills/_shared/plan-format.md`, `agents/spec-criteria.md`: no longer say that a stated behavior gets no test. Which tests a plan lists is unchanged.
 
 ## Evidence
 

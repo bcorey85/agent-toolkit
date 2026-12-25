@@ -141,7 +141,7 @@ The user will specify a scope via arguments. Interpret it as follows:
 
 **Step 1: Map test files to source files.** Find the scope's test files and the source files that should be tested; build the map of which source modules have tests and which do not.
 
-**Step 2: Coverage gaps.** A behavior that the plan or ticket states for the work under review, that a test can check and that no existing test catches is a `fix`, whatever its failure costs. Acceptance criteria, ticket lines and the tests the plan lists are such behavior. You read the nearest test, and the bullet says what it misses. For any other behavior, a missing test is a `fix` only when all four hold:
+**Step 2: Coverage gaps.** A behavior that the plan or ticket states for the work under review, that a test can check and that no existing test catches is a `fix`, whatever its failure costs. Ticket criteria, ticket lines and the tests the plan lists are such behavior; a criterion from outside the ticket is one only when the plan states its behavior. You read the nearest test, and the bullet says what it misses. For any other behavior, a missing test is a `fix` only when all four hold:
 
 1. A person reaches the failure it would catch through normal use or a normal state.
 2. That failure is likely.

@@ -70,7 +70,7 @@ Search old wording and values. Update all affected comments, docstrings, docs an
 
 ## Tests are yours
 
-Write one test per behavior the phase's plan (else the request) states, even with no test listed; criteria and listed tests count. Beyond these, test only the async cases above and a failure (1) reached in normal use, (2) likely, (3) costly (data loss, security, crash, wrong result, blocked flow). Every new case, row, assertion or fixture meets this rule. Never grow a test for another fix.
+Write one test per behavior the phase's plan (else the request) states, even with no test listed; ticket criteria and listed tests count. Beyond these, test only the async cases above and a failure (1) reached in normal use, (2) likely, (3) costly (data loss, security, crash, wrong result, blocked flow). Every new case, row, assertion or fixture meets this rule. Never grow a test for another fix.
 
 - Follow the project's test layout and assert plan/AC behavior, not implementation details. Keep test and helper modules cohesive (split >600–800-line god files by domain; in Rust use submodules under `tests/<domain>/main.rs`). Prefer in-process calls over CLI subprocesses unless testing CLI parsing, exit codes, or process lifecycle.
 - Search the suite at every layer before adding a test. Delete any test that duplicates an existing catch, only checks/self-mocks its unit, calls a private helper directly, pins verbatim markdown/message wording, tests the framework, restates code, or copies a constant/registry value no AC/plan names.

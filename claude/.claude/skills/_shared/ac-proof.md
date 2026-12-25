@@ -14,4 +14,4 @@ Judge what the change can do, never its file type: a config default can change p
 
 This is the proof the finished branch needs, not when a test runs. A scheduled run is neither a failure nor proof, and a test marked pending or skipped has not run.
 
-A non-ticket criterion needs the same proof.
+Your own file decides which non-ticket criteria need a test. When one does, the same test proof applies.

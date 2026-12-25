@@ -33,7 +33,7 @@ Verdict every ticket AC from the ticket's own words, never from the plan's or `a
 
 - A ticket AC the plan or the plan folder's `03-decisions.md` cuts (`What We're NOT Doing`), moves out of the lane, narrows, rewords, or hands to another repo or team is **`overridden`**. It passes when the plan or `03-decisions.md` records the user's explicit sign-off: who and when; quote that line. When the dispatch's `criteria owner:` is `session`, a recorded session ruling (who and when) also passes; when it is `plan`, a recorded session ruling passes only while the ticket's own words, or with no ticket the user's own request, stay met. Without one it is **`missing`**: quote the AC and the plan line that dropped it.
 - An AC about what a user sees (an answer, a screen, a message) is never `done` from the code or prose meant to cause it.
-- Before you verdict any AC, read `~/.claude/skills/_shared/ac-proof.md`: it decides which proof each AC needs. Without that proof, take the first that fits:
+- Before you verdict any AC, read `~/.claude/skills/_shared/ac-proof.md`: it decides which proof each ticket AC needs. Without that proof, take the first that fits:
   - a testable part has no test: **`missing`**, never **`needs-manual`**;
   - a part only a person can check: **`needs-manual`**, whatever the tests show;
   - its tests exist and read as real proof: **`done`**, naming those the close's checks must run.
@@ -78,8 +78,9 @@ Read that file. For **every** id in it, verdict:
 - **covered** — name the test that asserts it, `file:line`, and say in one clause why that test
   fails if the AC is violated.
 - **manual** — listed under `## Manual only`, and only a person can check it.
+- **bar-exempt** — a non-ticket AC (such as under `## Damage-path additions`) that states no behavior the plan describes and whose failure is not likely and costly in normal use; verified by diff evidence (`file:line`), not a required test.
 - **no-test** — `ac-proof.md` asks for none.
-- **MISSING** — an AC, from the ticket or not, lacks the test `ac-proof.md` asks for. Quote the AC verbatim.
+- **MISSING** — a ticket AC lacks the test `ac-proof.md` asks for (or a non-ticket AC that states a behavior the plan describes, or whose failure is reached in normal use, likely, and costly). Quote the AC verbatim.
 
 Judge by **behavior, not markers**: tests carry no ids to grep — read the AC, read candidate, decide whether it would actually fail if the behavior broke. Where the AC's sentence and the test's assertion differ, quote both.
 

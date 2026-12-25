@@ -19,16 +19,16 @@ unmeasured: "The replay measured a page that also dropped the readability, place
 - `skills/code/SKILL.md`: the builder reads `coder-core` and `agents/coder.md`, no longer `quality-read.md`. It reads its phase diff as the next maintainer.
 - `skills/code/SKILL.md`, Tradeoff decisions: the two stops of the list (a mechanism much larger than the phase, a path the plan never named) stand here.
 - `skills/code/SKILL.md`: "Never make an existing test pass by asking less of the code" moved here from the list.
-- `agents/coder.md`: the sentence on the owner of a rule moved here from the list, so a dispatched coder reads it too.
-- `skills/coder-core/quality-read.md`: keeps all eleven points, written for its only reader, `/close-branch`.
+- `agents/coder.md`: the rules on the owner of a rule, the paths and the names moved here from the list, so the builder, a dispatched coder and the close read them in one place.
+- `skills/coder-core/quality-read.md`: keeps eleven points for its only reader, `/close-branch`; paths and names point to `agents/coder.md`.
 
 ## Evidence
 
-Two phases on two apps, three builds each per version: a 193-word page in place of the three rule files had 6 serious causes against 12, and cost 9% less. A narrow pass. An earlier page failed on two other phases.
+Two phases on two apps, three builds each per version: a 193-word page in place of the three rule files had 6 serious causes against 12, and cost 9% less. A narrow pass. An earlier page failed on two other phases. This change takes the idea of that page. It is not the page the round ran.
 
 ## Result
 
-The builder reads about 580 words less per session.
+The builder reads about 430 words less per session.
 
 ## Watch
 
