@@ -25,7 +25,7 @@ real run: a build on 2026-12-25 stopped after two minutes to ask for a check on 
 
 ## Result
 
-The last message, written again from that plan: the question was there with all its parts in two of two tries, and in none of one try with the old text. The rule about the yes to all was added after those tries. Headless builds of a small made-up web app: with no yes in the log the new text held the phase four of four times, and the old text ran the check anyway in two of three. With the yes, both texts ran it every time (five of five and two of two). When the plan named the live account, neither text used it; both ran the check on the approved test account and said so. The new sentence was shortened once between those runs. The checker of the criteria accepts the saved run as proof with no change to its text.
+The last message, written again from that plan: the question was there with all its parts in two of two tries, and in none of one try with the old text. The rule about the yes to all was added after those tries and is not tested. Headless builds of a small made-up web app: with no yes in the log the new text held the phase four of four times (three with the shipped wording, one with a longer first one), and the old text ran the check anyway in two of three. With the yes, both texts ran it every time (five of five, two of them shipped wording, and two of two). When the plan named the live account, neither text used it. Both ran the check on the approved test account and said so, where the bar set before the runs asked for a stop. The checker of the criteria accepts the saved run as proof with no change to its text.
 
 ## Watch
 
