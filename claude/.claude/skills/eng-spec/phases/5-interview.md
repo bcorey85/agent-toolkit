@@ -61,7 +61,7 @@ A conversation about what the feature should be: never a list of questions, neve
     **Think of the last time someone wanted a tool that was out. What did they do?**
     ```
 
-    - They have forgotten the ticket: every message first says which product and what the
+    - Every message first says which product and what the
       ticket adds, and calls an example made up when it is.
     - Found nothing → leave it out. One way left → say what you doubt about it.
     - Each way has its size, what it shuts out and each ticket line it drops. Never number the ways.
@@ -70,7 +70,7 @@ A conversation about what the feature should be: never a list of questions, neve
     - A lane sends each message to its `report-to` session, which asks the user.
 
 12c. **Write the answer down before anything else.** Under `## Intent`: the ask, the user's words with the date, and
-    `Read as:` the narrowest reading and what it changes. "Go" is the way you named; a ticket line it drops
+    `Read as:` the narrowest reading and what it changes. "Go", "you decide" or "I don't care" is the way you named, and ends it; a ticket line it drops
     still waits for a yes in Phase 7. Then reply, in half the length:
 
     - Something new, or a correction → say which way falls away, which opens, which ticket line is now wrong.
