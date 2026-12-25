@@ -103,26 +103,31 @@ An ask never stops the close when its answer changes no behavior, check or crite
 
 ## Step 4: independent review of the fixes
 
-This is round 2 of 2, a resume included: record it in `<state>`. Skip this only when the snapshot equals `reviewed_through` in `<state>` and every file a report listed as unread, whole or in part, has been read since; a resume checks this too. With no fix, send only the reviewers that left files unread, for those files.
+This is round 2 of 2, a resume included. Send it only when one of these holds, and record in `<state>` which, or that it was skipped:
 
-Save `git diff <reviewed_through> <after-pass tree>` to `<run folder>/fix.diff`. Send fresh agents in one message, never one that has already reported, with the review loop's § Step 3 prompt, `prior findings:` with each status, and the path of `fix.diff`:
+- The fixes include a security, correctness or bug finding. Judge that yourself from what the finding says, whoever found it.
+- A file that a reviewer left unread, whole or in part, has not been read since.
 
-- `code-reviewer`: the fix diff, every caller of what it changed, each file under `Not read:`, and, with the Step 2 block, every route of each access, deletion, money or stored-data rule the fixes touch. When `fix.diff` touches more than eight files, the whole branch once. Cost and time never narrow this read: when a limit is close, stop and tell the user what is unread.
-- `smell-reviewer`: the fix diff, with the `quality-read.md` line.
-- Each Step 2 reviewer that left a file unread: that file too.
+Send one fresh `code-reviewer` and no other reviewer, for any unread file too, with the review loop's § Step 3 prompt and the Step 2 block:
 
-When every report is in, set `reviewed_through` to the tree they read. Take what they find through Step 3 once more; nothing reviews those fixes. Never run or offer a third review: list what is still open in the last message.
+- `owned files:` is every changed file of the branch and each unread file. When only unread files call for the round, it is those.
+- `prior findings:` has each status. After a fix, save `git diff <reviewed_through> <after-pass tree>` to `<run folder>/fix.diff` and give its path as the fix diff.
+- It also reads every caller of what the fixes changed, and every route of each access, deletion, money or stored-data rule they touch.
+
+Cost and time never narrow this read: when a limit is close, stop and tell the user what is unread.
+
+Take what it finds through Step 3 once more; nothing reviews those fixes. Never run or offer a third review: list what is still open in the last message.
 
 Before Step 5, reread every report and ask of this close: a problem that nobody fixed, ruled or kept as an ask goes back to Step 3.
 
 ## Step 5: criteria, then the checks
 
-1. **Criteria.** With criteria, continue the same `plan-verifier` with SendMessage: `recheck`, the head, each criterion not yet met, each whose code or tests changed since its answer, every item not fixed or disproved, asked and ruled ones too, with each criterion it breaks (not met without the user's sign-off), the tests the fixes changed, and the plan's Manual Verification items. When it cannot be reached, send a new one the Step 2 prompt plus that message. Ask once more for one its answer skips. Fix what is not met by Step 3, then have it recheck that and the Manual Verification items; those fixes get a review only when round 2 has not run.
+1. **Criteria.** With criteria, continue the same `plan-verifier` with SendMessage: `recheck`, the head, each criterion not yet met, each whose code or tests changed since its answer, every item not fixed or disproved, asked and ruled ones too, with each criterion it breaks (not met without the user's sign-off), the tests the fixes changed, and the plan's Manual Verification items. When it cannot be reached, send a new one the Step 2 prompt plus that message. Ask once more for one its answer skips. Fix what is not met by Step 3, then have it recheck that and the Manual Verification items; when round 2 has not run, those fixes go through Step 4.
 2. **Checks, once, last.** Run the tests, lint and type checks of the parts `git diff --name-only <base>` shows, with the commands the repo documents (CLAUDE.md, README, package scripts, CI workflow), and each plan Automated Verification command those do not already cover. A repo with CI workflow files has CI: never run a whole suite there. Narrow a command that would, a plan's included, to the changed parts, and report the whole suite as left to CI. In a repo without any CI, run the whole suite once. A command answered from a cache counts as run; never clear or move a cache. Write the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the command that failed. Call a failure older than the branch only after the same test fails on a copy of the base.
 3. **Credit.** Take the snapshot as `reviewed_tree`. Write the credit row only when the checks of the changed parts pass, no must-fix finding is open, no criterion is unmet and no file is still unread:
    `python3 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --scope branch-exit --reviewers <each reviewer sent, without plan-verifier>`.
    A part only a person can check is unmet until the user says it passed (typed, or listed by `phase_rulings.py list '<repo>' --by user`): then record that in `<state>` and, with the snapshot still `reviewed_tree`, write the row. A lane sends the check to its orchestrating session and waits here.
-4. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`, `iter=1` for Step 2 and `iter=2` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The first `smell-reviewer` run uses the row `branch-prep` printed, per `~/.claude/skills/_shared/refactor-rows.md`. Log each deferred finding with `scope=branch-exit gate=branch-exit actioned=deferred`.
+4. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`, `iter=1` for Step 2 and `iter=2` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The `smell-reviewer` run uses the row `branch-prep` printed, per `~/.claude/skills/_shared/refactor-rows.md`. Log each deferred finding with `scope=branch-exit gate=branch-exit actioned=deferred`.
 
 ## Step 6: walk and last message
 
@@ -133,7 +138,7 @@ Print the last message:
 - **Findings:** each one, and each open point of a phase stop, with what happened to it: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, still open, or an ask.
 - **Criteria:** each as plan-verifier last answered it. What only a person can check stays open: say how to check it. Start no work on it after the commit. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.
 - **Checks:** each command and its result, and whether credit was recorded, or why not.
-- **Not reviewed:** each file still unread, and by which reviewer; or none.
+- **Not reviewed:** each file still unread, and by which reviewer, and the fixes no reviewer read; or none.
 - **Files cleanup deletes:** the plan folder, and by name each file in `extra_files`; or none.
 
 `Next:` the local completion action from Step 7.
