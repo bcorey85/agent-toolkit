@@ -5,9 +5,10 @@
     - The saved spec path, then a **read-back** in the owner's words (≤15 lines; no files, phases or code
       terms): first what you read from each interview answer, then inputs, outputs, rules and effects on
       existing data.
-    - **Check these; starting the build accepts them:** every `show` line, one line each: the
-      choice, and what it costs if it is wrong. Glossary words share one line.
-    - **Left out:** each problem you found and leave alone, one line each.
+    - **Check these; starting the build accepts them:** at most seven `show` lines, one line each: the
+      choice, and what it costs if it is wrong. Access and personal data come first, then the costliest.
+      Glossary words share one line. Then say how many more decisions `03-decisions.md` holds.
+    - **Left out:** each problem you found and leave alone, one short line each.
     - Every open ⚠ line, a scope warning first, one block each:
 
       ```
@@ -89,11 +90,8 @@
     A skipped commit still gets the handoff. If the add or commit fails, as on a hook
     refusal, report its output and stop with no handoff.
 
-    For the handoff, give the saved spec path, each part of step 18 that is not sent yet, and:
-
-    - **Decisions taken:** one line for each other decision you ruled, those a user of the
-      product would notice first. Test-only ones share one line.
-    - **Not reviewed:** each repair made after the last review round, and what it repairs.
+    For the handoff, give the saved spec path, each part of step 18 that is not sent yet, and
+    **Not reviewed:** each repair made after the last review round, and what it repairs.
 
     End with:
 
