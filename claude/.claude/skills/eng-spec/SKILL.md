@@ -36,12 +36,11 @@ ticket line.
 **The user rules on these**, in Phase 7 or by a Phase 5 answer that names the point; a bare "go" is no ruling. Mark
 them ⚠:
 
-- a ticket line dropped, narrowed or reworded so that another result passes it, whoever wrote the ticket;
 - added work that the ticket does without, such as another ticket's fix; never its own table or endpoint;
 - an act only the user can do, such as opening an account;
-- each with its own yes: a **Scope warning** (Phase 5); a dependency change; existing data deleted or
-  rewritten; something posted outside the repo; money spent; the build's
-  runs against an outside account or with a secret key.
+- each with its own yes: a ticket line dropped, narrowed or reworded so that another result passes it, whoever wrote
+  the ticket; a **Scope warning** (Phase 5); a dependency change; existing data deleted or rewritten; something posted
+  outside the repo; money spent; the build's runs against an outside account or with a secret key.
 
 **"You decide", "you decide the rest" or "I don't care", before or in the talk, is a yes to all**, later lines too:
 tick each ⚠ line without its own yes on your recommendation, mark it `show`, log the words and date.

@@ -5,9 +5,8 @@
     - The saved spec path, then a **read-back** in the owner's words (≤6 lines; no files, phases or code
       terms): first what it is for and each `Read as:` of `## Intent`, then inputs, outputs, rules and effects on
       existing data.
-    - **Check these; starting the build accepts them:** every ticket line that a yes to all changed, then at most
-      four other `show` lines, one line each: the choice, and what it costs if wrong. Access and personal data come
-      first, then the costliest. Glossary words share one line. One more line names the topics of the rest, in
+    - **Check these; starting the build accepts them:** at most four `show` lines, one line each: the
+      choice, and what it costs if wrong. Access and personal data come first, then the costliest. Glossary words share one line. One more line names the topics of the rest, in
       `03-decisions.md`.
     - **Left out:** each problem you found and leave alone, one short line each.
     - **Not reviewed:** each repair after the last review round that changed behavior, and what happens now.
@@ -34,6 +33,7 @@
       ```
 
       Mark each line or block as `~/.claude/display.md` marks asks, with 🔷 in place of ❓ on a decision (D) heading and ➡ before `Rec:`.
+      Changed ticket lines share one block, a line each: `These ticket lines change: … OK?`
       Every plan check that touches an outside account or needs a secret key, the close's too, shares one ⚠ line: which
       account, what the runs create, in which phases, reruns included. Log the yes in those words: `/code` runs on it.
       Never a live or paid account: the user runs those.
