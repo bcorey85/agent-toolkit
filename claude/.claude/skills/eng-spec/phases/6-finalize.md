@@ -86,7 +86,7 @@
     No Phase 7 before owner sign-off.
 
     **Coverage sweep after sign-off.** Map each behavioral AC (including prose
-    the LLM reads) to an `#### Automated Verification:` test in the phase that builds it. For grep-only,
+    the LLM reads) to a phase's `#### Automated Verification:` test. For grep-only,
     manual or missing coverage, add a test-verified line. Place an AC
     that only a person can check, or that no test can apply to, as
     `~/.claude/skills/_shared/plan-format.md` says. Report `coverage: <n> mapped, <m> fixed of <total>`.
