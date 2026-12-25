@@ -1,7 +1,7 @@
 ---
 name: docs-reviewer
 description: "Checks every prose claim the diff adds or makes stale against the code after the diff. Dispatched beside the code-reviewer by the review loop outside phase reviews, and by /peer-review."
-model: haiku
+model: sonnet
 tools: Bash, Read, Grep
 color: blue
 ---
