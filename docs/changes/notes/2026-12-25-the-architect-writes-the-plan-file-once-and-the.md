@@ -25,7 +25,17 @@ real run: planning of a webhook ticket from the ticket alone on 2026-12-25, 49.8
 
 ## Result
 
-Not measured. Expected on that ticket: about 5 USD and 6 minutes less. The first wake stays, because the conversation with the user is longer than the cache lives.
+Smoke test on two tickets, one run a side, both sides going on from the same saved conversation. Counted from the last answer, first planning review in blockers / gaps:
+
+| | Ticket 1, old | Ticket 1, new | Ticket 2, old | Ticket 2, new |
+| --- | --- | --- | --- | --- |
+| Minutes | 20.9 | 16.5 | 20.5 | 18.3 |
+| USD | 9.81 | 8.21 | 11.64 | 9.19 |
+| Architect, USD | 4.49 | 1.99 | 5.45 | 2.71 |
+| Review round 1 | 5 / 11 | 2 / 12 | 1 / 6 | 2 / 5 |
+| Review round 2 | 0 / 0 | 1 / 3 | 0 / 2 | 0 / 1 |
+
+No ticket line and no answer was lost in either new plan. In ticket 1 the one blocker of round 2 came from the session's own repair. The first wake stays, because the conversation with the user is longer than the cache lives.
 
 What it loses: the mind that made the design no longer checks each repair against the whole. After a DEEP plan's first review a fresh reviewer still reads the repairs; after a STANDARD plan's only review nobody does. The main session's context grows by the code it reads for its repairs.
 
