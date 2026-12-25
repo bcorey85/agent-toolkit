@@ -67,8 +67,8 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
   phase and numbered continuously — in `## Phase Status` and as a full Phase section.
 - A feature phase lists only its own tests: those it adds or changes, and the named tests of the callers and
   screens it can affect. A wider regression run (a whole app, a whole suite, every browser test of a file) goes in
-  the Close pass section, which runs it once on the final code. `plan_check.py check --final` refuses a whole app
-  or suite in a feature phase.
+  the Close pass section. The close runs only its changed parts and leaves the rest to CI, or reports it as not run.
+  `plan_check.py check --final` refuses a whole app or suite in a feature phase.
 
 ## Reading a plan
 
