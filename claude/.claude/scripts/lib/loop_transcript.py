@@ -82,6 +82,12 @@ def task_notifications(carrier):
             yield task.group(1), body
 
 
+def is_message_to_agent(record):
+    """Whether the record is a message to the agent from its caller or a peer; after a hand-back it is a resume."""
+    origin = record.get("origin")
+    return record.get("type") == "user" and isinstance(origin, dict) and origin.get("kind") in ("coordinator", "peer")
+
+
 class LoopTranscript:
     """One read of a loop transcript: what the stop check and the run rows need from it."""
 
@@ -106,6 +112,7 @@ class LoopTranscript:
         self.handback_results = set()  # tool_use_ids of the SubagentHandback calls whose result is in the transcript
         self.handback_lines = []  # the transcript lines of the SubagentHandback calls a hook did not block
         self.handback_messages = {}  # SubagentHandback tool_use_id -> the message of the call
+        self.last_message_line = -1  # the transcript line of the last message sent to this agent, -1 when none
         self.handback_message = None  # the message of the last SubagentHandback call a hook did not block
         non_empty = 0
         valid_records = 0
@@ -131,6 +138,8 @@ class LoopTranscript:
         content = (rec.get("message") or {}).get("content")
         carrier = notification_carrier(rec)
         self.read_reports(n, carrier)
+        if is_message_to_agent(rec):
+            self.last_message_line = n
 
         if not script_utils.makes_own_calls(rec):
             return

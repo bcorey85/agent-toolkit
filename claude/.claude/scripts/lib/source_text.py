@@ -14,7 +14,6 @@ C_ESCAPES = {"a": 7, "b": 8, "f": 12, "n": 10, "r": 13, "t": 9, "v": 11, '"': 34
 C_ESCAPE = re.compile(r'\\([0-7]{3}|[abfnrtv"\\])')
 STRING_PATTERN = r"""(?P<quote>["'`])(?:\\.|(?!(?P=quote)).)*(?P=quote)"""
 STRING_LITERAL = re.compile(STRING_PATTERN)
-STRING_OR_BLOCK_COMMENT_START = re.compile(rf"(?P<string>{STRING_PATTERN})|/\*")
 TRIPLE_QUOTE_SCAN = re.compile(r"""\"\"\"|'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#""")
 TRIPLE_QUOTE_START = re.compile(r"""[rRuUbBfF]{0,2}(\"\"\"|''')""")
 STRING_OPENING_ENDINGS = ("(", "[", "{", ",", "=")
@@ -389,33 +388,6 @@ def python_name_is_public(name):
     return not name.startswith("_") or (name.startswith("__") and name.endswith("__"))
 
 
-COMMENT_MARKER = re.compile(r"^\s*(?:#+|//+|/\*+|\*+/?)\s*")
-COMMENT_CLOSER = re.compile(r"\s*\*+/\s*$")
-
-
-def comment_body(line):
-    """The comment `line` without its leading `#`, `//`, `/*` or `*` marker and its trailing `*/`, whitespace runs
-    collapsed to one space."""
-    without_marker = COMMENT_MARKER.sub("", line, count=1)
-    without_closer = COMMENT_CLOSER.sub("", without_marker, count=1)
-    return re.sub(r"\s+", " ", without_closer).strip()
-
-
-def file_comment_entries(path, text):
-    """The (line number, stripped text) entries of the real comment lines of the file `path` with text `text`: string
-    and docstring lines are not comments. No entries for a file whose suffix has no comment style."""
-    style = comment_style_of(path)
-    if style is None:
-        return []
-    # The same splitter as `protected_lines.restore_protected_lines`, so a line number names the same line in both.
-    lines = text.splitlines()
-    if style == "hash_triple":
-        numbers = _hash_comment_numbers(lines, True, comments_only=True)
-    else:
-        numbers = comment_line_numbers(lines, style)
-    return [(number, lines[number - 1].strip()) for number in sorted(numbers)]
-
-
 def _closing_backtick(line):
     """The index of the first backtick of a line that is not escaped by a backslash, or -1."""
     position = 0
@@ -463,37 +435,6 @@ def string_data_regions(lines, style):
     if style == "slash":
         return _template_literal_regions(lines)
     return StringDataRegions(set(), {}, {})
-
-
-def code_text_by_line(path, lines):
-    """{line number: the code text of the line}, with the lines of a multi-line string held as data left out, and a
-    line that opens or closes one cut to its code part."""
-    style = comment_style_of(path)
-    regions = string_data_regions(lines, style)
-    code = {}
-    for number, line in enumerate(lines, 1):
-        if number in regions.numbers:
-            continue
-        if number in regions.closing_tails:
-            code[number] = regions.closing_tails[number]
-        elif number in regions.openings:
-            code[number] = regions.openings[number]
-        else:
-            code[number] = line
-    return code
-
-
-def without_string_text_keeping_comment(line_text, style):
-    """The line with its string text removed; a trailing comment stays."""
-    code, comment = split_trailing_comment(line_text, style)
-    return without_string_text(code) + comment
-
-
-def masks_string_text(line, code_line, is_comment):
-    """Whether the string text of a line is masked before a marker search: a line cut to its code part by
-    code_text_by_line (a multi-line string opened or closed on it) or a code line is masked, and an uncut comment line
-    stays raw, since an apostrophe in prose is no string quote."""
-    return code_line != line or not is_comment
 
 
 class _TripleQuoteScan:

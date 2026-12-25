@@ -48,7 +48,6 @@ max-complexity = 10
 "tests/scripts/merge_gate_test_support.py" = ["E402"]
 "tests/scripts/test_merge_gate.py" = ["E402"]
 "tests/scripts/test_merge_gate_revert.py" = ["E402"]
-"tests/scripts/test_git_alias_commits.py" = ["E402"]
 # script_utils re-exports script_core and script_state_io names for its callers; its import list is that surface, and
 # F401's fix would delete it.
 "claude/.claude/scripts/lib/script_utils.py" = ["F401"]
@@ -56,7 +55,6 @@ max-complexity = 10
 # covers the writes.
 "claude/.claude/scripts/telemetry/log_agent_usage.py" = ["SIM115"]
 # The en dash (U+2013) is the character the plan and heading parsers must accept, so the strings keep it.
-"claude/.claude/scripts/code/coder_report.py" = ["RUF001"]
 "claude/.claude/scripts/lib/plan_criteria.py" = ["RUF001"]
 "claude/.claude/scripts/lib/plan_format.py" = ["RUF001"]
 "claude/.claude/scripts/lib/plan_sections.py" = ["RUF001"]

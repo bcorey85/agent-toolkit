@@ -501,6 +501,20 @@ class CommandClassificationTest(unittest.TestCase):
                     check_output.prints_own_runner_summary(command),
                 )
 
+    def test_a_test_step_after_a_cd_piece_is_judged_in_the_directory_it_moved_to(self):
+        (self.repo / "backend" / "tests").mkdir(parents=True)
+        cases = {
+            "cd backend; pytest tests": "whole",
+            "cd backend || pytest tests/test_a.py": "targeted",
+            "cd backend || \\\npytest tests/test_a.py": "targeted",
+            "{ ruff check .; pytest tests/test_a.py; }": "targeted",
+            "if true; then ruff check .; pytest tests/test_a.py; fi": "targeted",
+            "{ ruff check . || pytest tests/test_a.py; }": "targeted",
+        }
+        for step, expected in cases.items():
+            with self.subTest(step=step):
+                self.assertEqual(expected, check_scan.step_check_scope(step, self.repo))
+
     def test_runs_tests_repo_runner_scope_and_summary_printing(self):
         runs = set(RUNS_TESTS.splitlines())
         for command in NOT_RUNS_TESTS.splitlines() + RUNS_TESTS.splitlines():

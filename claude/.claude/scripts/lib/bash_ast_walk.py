@@ -75,27 +75,6 @@ def _walk_redirected(node, state, in_subshell, on_node):
             walk_scoped(child, child_state, in_subshell, on_node)
 
 
-def has_substitution(node):
-    """True when `node` or any descendant is a command_substitution or process_substitution."""
-    return node.kind in ("command_substitution", "process_substitution") or any(
-        has_substitution(c) for c in node.children
-    )
-
-
 def has_error(node):
     """True when `node` or any descendant is a tree-sitter ERROR node."""
     return node.kind == "ERROR" or any(has_error(c) for c in node.children)
-
-
-def walk_simple_commands(node, out, negated=False):
-    if node.kind == "negated_command":
-        for child in node.children:
-            walk_simple_commands(child, out, negated=True)
-        return
-    if node.kind == "command":
-        words, _raw = command_words(node, include_assignments=True)
-        if words:
-            out.append(["!", *words] if negated else list(words))
-        return
-    for child in node.children:
-        walk_simple_commands(child, out, negated=False)

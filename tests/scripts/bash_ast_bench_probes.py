@@ -26,7 +26,6 @@ DECISION_PROBES = (
     ("docker_run_names", "unnamed_docker_runs", "command_cwd"),
     ("land_lane_calls", "script_run_answer", "command_script"),
     ("criteria_verdict", "has_pipe", "command"),
-    ("suites_on_github", "may_run_locally", "command_cwd"),
 )
 # An old ref from before a probe was renamed has it only under this name; without it the probe is not compared.
 FORMER_NAMES = {

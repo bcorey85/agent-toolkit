@@ -1,6 +1,5 @@
 """Docker and Podman container-command unwrapping and env-var extraction for lib/launched_command.py."""
 
-import os
 from typing import NamedTuple
 
 import command_words
@@ -25,8 +24,6 @@ DOCKER_VALUE_OPTIONS = command_words.word_set(
 CONTAINER_PROGRAMS = ("docker", "podman")
 # Programs whose `exec` and `run` take a service, container or image (`docker` itself, and the compose launcher).
 COMPOSE_PROGRAMS = ("docker", "docker-compose")
-# Every program whose `exec` or `run`, under `compose` or not, runs a command in a container.
-CONTAINER_CALL_PROGRAMS = (*CONTAINER_PROGRAMS, "docker-compose", "podman-compose")
 
 
 class ContainerRun(NamedTuple):
@@ -75,16 +72,6 @@ def unwrap_docker(words):
     if command_start is None:
         return None
     return words[command_start:]
-
-
-def is_container_call(words):
-    """Whether words are a docker or podman `exec` or `run` call, compose or not, so their command runs in a
-    container."""
-    if not words:
-        return False
-    program_words = [os.path.basename(words[0]), *words[1:]]
-    found = container_subcommand(program_words, CONTAINER_CALL_PROGRAMS, ("compose", "container"), ("exec", "run"))
-    return found is not None
 
 
 def container_run(words):

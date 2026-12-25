@@ -65,7 +65,7 @@ from bash_ast_steps import (  # noqa: F401  (re-exported: callers import the ste
     step_may_be_skipped,
     step_runs_in_background,
 )
-from bash_ast_walk import has_error, has_substitution, walk_scoped, walk_simple_commands  # noqa: F401
+from bash_ast_walk import has_error, walk_scoped  # noqa: F401
 from bash_ast_words import (  # noqa: F401  (decode_ansi_c is re-exported)
     COMMAND_WORD_KINDS,
     REDIRECT_KINDS,

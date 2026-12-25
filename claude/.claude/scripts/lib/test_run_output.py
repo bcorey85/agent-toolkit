@@ -86,19 +86,6 @@ def pytest_broken_count(plain):
     return sum(int(count) for count in counts)
 
 
-def failed_count(runner, output):
-    """The failed plus error count of the runner's own summary line, None when it cannot be read."""
-    plain = strip_ansi(output)
-    if runner == "pytest":
-        return pytest_broken_count(plain)
-
-    states = _summary_states(runner, plain)
-    if states is None:
-        return None
-    failed = re.search(r"(\d+) failed", states)
-    return int(failed[1]) if failed else 0
-
-
 def missing_names(output):
     """The last part of each file or module name the output reports as missing, which two checkouts share."""
     return {pathlib.PurePosixPath(found).name for found in MISSING_NAME.findall(strip_ansi(output))}

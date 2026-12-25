@@ -70,61 +70,6 @@ def _value_options(mode):
     return check_scope.MANAGE_TEST_VALUE_OPTIONS if mode == "django" else _PATH_VALUE_OPTIONS
 
 
-def _target_path(word, mode, target_dir):
-    if mode == "django":
-        return target_dir / (word.replace(".", "/") + ".py")
-    if mode == "parallel_tests":
-        return target_dir / word
-    return target_dir / word.partition("::")[0]
-
-
-def find_deleted_targets(repo, cwd, words, deleted):
-    """(the positions in `words` of the targets in `deleted`, whether the whole command must be dropped)."""
-    context = _target_arg_context(words, repo, cwd)
-    if context is None:
-        return [], False
-    arg_start, mode, target_dir = context
-    value_options = _value_options(mode)
-    removed = []
-    remaining_targets = 0
-    skip_value = False
-    for position, word in enumerate(words[arg_start:], arg_start):
-        if skip_value:
-            skip_value = False
-            continue
-        if word.startswith("-"):
-            skip_value = word in value_options
-            continue
-        candidate = _target_path(word, mode, target_dir)
-        if candidate.resolve() in deleted:
-            removed.append(position)
-            continue
-        if candidate.is_file() or candidate.is_dir():
-            remaining_targets += 1
-    return removed, bool(removed) and remaining_targets == 0
-
-
-def without_files(command, repo, files):
-    """The command without its target words that name one of `files` (resolved paths): as it is when it names none,
-    None when no target is left."""
-    parsed = bash_ast.read_command(command)
-    statement = runner_statement(parsed) if parsed.readable else None
-    if statement is None:
-        return command
-
-    cwd = pathlib.Path(coder_gate_commands.command_directory(command, str(repo)))
-    words = list(statement.all_words)
-    removed, drop = find_deleted_targets(repo, cwd, words, files)
-    if drop:
-        return None
-    if not removed:
-        return command
-
-    nodes = [statement.word_nodes[position - len(statement.assignments)] for position in removed]
-    spans = [_cut_span(parsed.text, node) for node in nodes]
-    return _spliced(parsed.text, spans, "")
-
-
 def _names_existing_target(word, target_dir):
     """Whether the word names a file or folder, or is a dotted label of a module or package."""
     if (target_dir / word.partition("::")[0]).exists():
@@ -146,19 +91,6 @@ def runner_statement(parsed):
     if len(statements) != 1 or statements[0].compound:
         return None
     return statements[0]
-
-
-def _cut_span(text, node):
-    """The byte span that cuts the word of `node` out of `text`, with the blanks before it, so a person can type the
-    command back as printed. A newline stays: a backslash before it joins two lines. An escaped blank stays, and one
-    blank stays when the word touches what follows (`2 gone.py>out` must not become `2>out`)."""
-    encoded = text.encode()
-    start = len(encoded[: node.start].rstrip(b" \t"))
-    backslashes = start - len(encoded[:start].rstrip(b"\\"))
-    start += backslashes % 2
-    if encoded[node.end : node.end + 1] not in (b"", b" ", b"\t", b"\n"):
-        start = min(start + 1, node.start)
-    return start, node.end
 
 
 def _spliced(text, spans, replacement):

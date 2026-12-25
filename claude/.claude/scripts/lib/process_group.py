@@ -2,88 +2,24 @@
 start time and resident memory, a SIGTERM for its group, and a start outside the caller's process tree with its exit
 status kept. It reads no toolkit state."""
 
-import contextlib
 import json
 import os
 import shlex
 import signal
 import subprocess
 import sys
-import time
 import traceback
 from typing import NamedTuple
 
 from script_core import write_text_atomically
 
 PS_TIMEOUT_SECONDS = 10
-# How long a caller waits for a stopped group to exit.
-STOP_WAIT_SECONDS = 5
 # The key of the JSON object start_detached's watcher writes when its command ends.
 RETURNCODE_KEY = "returncode"
 # The signals that stop a run from outside it, and the statuses a shell or wrapper reports for them. SIGHUP has no
 # status here: git exits 129 on a usage error.
 STOP_SIGNALS = (signal.SIGKILL, signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 SHELL_STOP_STATUSES = tuple(128 + number for number in (signal.SIGKILL, signal.SIGTERM, signal.SIGINT))
-
-
-class StopRequested(BaseException):
-    """A stop signal reached a run inside StopRequests.raising."""
-
-
-class StopRequests:
-    """Raises one StopRequested in the main thread for the first SIGTERM, SIGINT or SIGHUP. Later ones do nothing, so
-    they cannot cut the cleanup short."""
-
-    def __init__(self):
-        self._holds = 0
-        self._pending = False
-        self._closed = False
-
-    @contextlib.contextmanager
-    def raising(self):
-        """A signal that was ignored at the start stays ignored. The old handlers come back at the end."""
-        self._pending = False
-        self._closed = False
-        previous = {}
-        try:
-            for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-                if signal.getsignal(number) != signal.SIG_IGN:
-                    previous[number] = signal.signal(number, self._handle)
-            yield
-        finally:
-            self._closed = True
-            for number, handler in previous.items():
-                signal.signal(number, handler)
-
-    @contextlib.contextmanager
-    def held(self):
-        """Postpone a stop to the end of the block, so a process started in it is in its caller's hands first."""
-        self._holds += 1
-        try:
-            yield
-        finally:
-            self._holds -= 1
-            if self._pending and not self._holds and not self._closed:
-                self._stop()
-
-    def ignore(self):
-        """For a run whose result stands: a later signal no longer stops it."""
-        self._closed = True
-
-    def _handle(self, _number, _frame):
-        if self._closed:
-            return
-        if self._holds:
-            self._pending = True
-            return
-        self._stop()
-
-    def _stop(self):
-        self._closed = True
-        raise StopRequested
-
-
-stop_requests = StopRequests()
 
 
 class ProcessQueryError(OSError):
@@ -110,31 +46,6 @@ def pid_is_alive(owner_pid):
     except PermissionError:
         return True
     return True
-
-
-def group_is_alive(group):
-    """True when any process of process group `group` exists, even one this user may not signal."""
-    try:
-        os.killpg(group, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
-def _wait_until_not(is_alive, subject, seconds, poll_seconds):
-    deadline = time.monotonic() + seconds
-    while is_alive(subject):
-        if time.monotonic() >= deadline:
-            return False
-        time.sleep(poll_seconds)
-    return True
-
-
-def wait_until_group_gone(group, seconds, poll_seconds=0.05):
-    """True once no process of group `group` exists, polling for at most `seconds`; False while one is still alive."""
-    return _wait_until_not(group_is_alive, group, seconds, poll_seconds)
 
 
 def _ps_field(pid, field, wide=False):
@@ -179,17 +90,6 @@ def program_name(pid):
     """The base name of the program process pid runs, or "" when no such process runs. Raises ProcessQueryError
     when `ps` fails."""
     return os.path.basename(_ps_field(pid, "comm"))
-
-
-def terminate_group(pid):
-    """Sends SIGTERM to the process group of process pid. Returns False when the process is already gone and True when
-    the signal was sent. Raises OSError on any other failure, such as a missing permission."""
-    try:
-        group = os.getpgid(pid)
-        os.killpg(group, signal.SIGTERM)
-    except ProcessLookupError:
-        return False
-    return True
 
 
 class DetachedProcess(NamedTuple):
@@ -255,29 +155,8 @@ def _run_watcher(argv, cwd, stdout_fd, stderr_fd, exit_file, pid_fd):
         os._exit(1)
 
 
-def detached_returncode(exit_file):
-    """The return code start_detached's watcher wrote to exit_file, None when it wrote none."""
-    try:
-        with open(exit_file, encoding="utf-8") as record:
-            returncode = json.load(record)[RETURNCODE_KEY]
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-    return returncode if isinstance(returncode, int) else None
-
-
 def is_stop_exit(returncode):
     """Whether an exit code shows that a stop signal ended the command, not the command itself."""
     if returncode < 0:
         return -returncode in STOP_SIGNALS
     return returncode in SHELL_STOP_STATUSES
-
-
-def returncode_text(returncode):
-    """`exited N`, or `was killed by SIGNAME` for a negative return code."""
-    if returncode >= 0:
-        return f"exited {returncode}"
-    try:
-        name = signal.Signals(-returncode).name
-    except ValueError:
-        name = f"signal {-returncode}"
-    return f"was killed by {name}"

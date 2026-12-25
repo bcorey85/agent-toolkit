@@ -8,9 +8,6 @@ from collections import namedtuple
 
 from command_words import (
     contains_word_run,
-    flags_before_value,
-    is_long_prefix,
-    is_short_cluster,
     operand_positions,
     without_assignments,
     without_flag_values,
@@ -318,22 +315,6 @@ def step_runs_unittest_format(words):
 
     for word, next_word in itertools.pairwise(words):
         if os.path.basename(word) == "manage.py" and next_word == "test":
-            return True
-    return False
-
-
-def stops_at_first_failure(words):
-    # True for a unittest or Django step that carries -f or --failfast, alone or in a cluster such as -vf.
-    if not step_runs_unittest_format(words):
-        return False
-
-    words = without_assignments(words)
-    runner_position = next(index for index, word in enumerate(words) if word in ("unittest", "test"))
-    for word in words[runner_position + 1 :]:
-        if is_long_prefix(word, "--failfast", "--fa"):
-            return True
-        # The letters that take a value: `-kfoo` filters by name.
-        if is_short_cluster(word) and "f" in flags_before_value(word, {"k", "p", "s", "t"}):
             return True
     return False
 

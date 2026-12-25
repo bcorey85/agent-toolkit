@@ -1,7 +1,6 @@
 """The working-tree state of a git repo before and after a command, and the report of what the command changed: a
-tracked file it rewrote and a file it created are named, and both stay as they are unless the caller passes the
-created files to remove_created, which deletes them; restore_deleted puts back the clean tracked files it
-deleted. Any repo, any command."""
+tracked file it rewrote and a file it created are named, and both stay as they are; restore_deleted puts back the clean
+tracked files it deleted. Any repo, any command."""
 
 import hashlib
 import json
@@ -18,8 +17,6 @@ UNREADABLE = "unreadable"
 # A rename or copy entry in `git status --porcelain -z`, in the index column or the work tree column, is followed by a
 # second entry that holds the old path.
 RENAME_CODES = ("R", "C")
-# The three lists changes_since returns, in order.
-CHANGE_KINDS = ("changed", "rewrote_edited", "created")
 
 
 def status_entries(root, strict=False):
@@ -158,22 +155,6 @@ def changes_since(before):
     rewrote_edited = [path for path, saved_hash in before["hashes"].items() if file_hash(root, path) != saved_hash]
     created = [path for path, code in after.items() if code == UNTRACKED and path not in before["codes"]]
     return sorted(changed), sorted(rewrote_edited), sorted(created)
-
-
-def remove_created(root, paths):
-    """Remove each of `paths` (relative to `root`) that `git status` still lists as untracked and that is a file or a
-    symlink, and return the removed paths. A tracked path or a folder is never removed; an OSError propagates."""
-    root = pathlib.Path(root)
-    untracked = {path for path, code in status_codes(root).items() if code == UNTRACKED}
-    removed = []
-    for path in paths:
-        target = root / path
-        is_removable = target.is_symlink() or target.is_file()
-        if path not in untracked or not is_removable:
-            continue
-        target.unlink()
-        removed.append(path)
-    return removed
 
 
 def restore_deleted(before):

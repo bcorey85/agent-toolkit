@@ -77,7 +77,6 @@ PLAN_FORMAT_LIB_MODULES = (
     "script_text.py",
     "script_state_io.py",
     "source_text.py",
-    "ask_outcome_words.py",
     "message_text.py",
     "session_registry.py",
     "process_group.py",
