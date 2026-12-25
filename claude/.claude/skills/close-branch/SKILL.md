@@ -139,7 +139,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 
 ## Step 6: walk and last message
 
-**Walk the change** as `~/.claude/skills/_shared/walk.md` says. Then add the parts below in full to `<state>` under `## Close report`, and print the block after them as the last message. It fits one screen (`~/.claude/display.md`). Its lists have a short line for each thing they name: never two joined, one left out, or only a count.
+**Walk the change** as `~/.claude/skills/_shared/walk.md` says. Then add the parts below in full to `<state>` under `## Close report`, and print the block after them as the last message. `Left in the code:` has a short line for each thing it names: never two joined, one left out, or only a count. Apart from that list the message fits one screen (`~/.claude/display.md`).
 
 - **Findings:** each line of the list in `<state>`, with what happened to it: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, still open, or an ask. Then each effect on a user that stays, also when its criterion counts as met. Say if `stop.md` was missing or of another task.
 - **Criteria:** each as plan-verifier last answered it. What only a person can check stays open: say how to check it, and start no work on it after the commit. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.
