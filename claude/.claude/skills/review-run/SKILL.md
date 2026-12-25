@@ -27,7 +27,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
 
 2. **Write the stop** from the loop's result block when it ends:
    - `action: done`: `reason`, `round`, each `fixed`, `skipped`, `advisory` and `rejected` finding in one line, each `open` finding, any `blocker` and `failed_check`, and `credit`.
-   - Either action: `coverage` verbatim when present, on its own line outside credit; each `strays` line that is not `none`; and the combined `HELPER TRIAL:` line if present.
+   - Either action: `coverage` verbatim when present, on its own line outside credit; each `strays` and `unread` line that is not `none`; and the combined `HELPER TRIAL:` line if present.
    - `action: ask`: each ask (id, file:line, title, detail), blocker and failing check. Never rule a user-handed ask yourself. End with `To go on: /review resume --repo <repo> <your ruling>`.
 
    A finished run with nothing waiting on the user has no `To go on:` line. End the run per `fork-runner.md` § Ending the run hands back.

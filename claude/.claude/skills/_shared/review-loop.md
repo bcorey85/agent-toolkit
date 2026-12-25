@@ -25,9 +25,10 @@ The caller gives you:
 - `<round budget>`: 2, or 1 when the caller names 1.
 - A coder model, when the caller names one: pass it as `model` to every coder you dispatch.
 
-Keep `<state>`: write the round number, the reviewers sent, every stray file with its diff path, every finding
-with its status (`fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`) and every check result
-to it with the Write tool after each step, so a stop or a resume can rebuild where the loop stands.
+Keep `<state>`: write the round number, the reviewers sent, every stray file with its diff path, every unread
+file with its reviewer, every finding with its status (`fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`,
+`rejected: <reason>`) and every check result to it with the Write tool after each step, so a stop or a resume can
+rebuild where the loop stands.
 
 Build `<notes>` for every reviewer and fix coder, including retries and accepted-ask passes. On resume refresh the
 phase notes from disk before dispatch. Include each nonempty block once, with or without a plan:
@@ -174,9 +175,10 @@ python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <fix|as
 ## Step 4: sort the findings
 
 First check what each report, a PASS included, says it read. When it lists a file of the round, or that file's diff, as
-read in part, it is not a review yet: send that reviewer the file names once, to read the rest and return the full
-report. When the second report still lists one, STOP without credit and name the files. A file outside the round, or one
-the reviewer leaves to another seat's duty, does not count.
+read in part, send that reviewer the file names once, to read the rest and return the full report. A file still read in
+part does not stop the loop: give it to a fresh reviewer of that kind when a round 2 runs, and list one left at the end
+under `unread` in the result, never as reviewed. A file outside the round, or one the reviewer leaves to another seat's
+duty, does not count.
 
 Before sorting, check each reviewer report with findings separately (one call per dispatch). Run exactly
 `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <severity> <rule_id> <class>`
@@ -391,5 +393,6 @@ credit: <reserved for /close-branch, or why not>
 coverage: <addendum only: pinned range, commits or empty, review status, and earlier coverage>
 HELPER TRIAL: <combined line; omit without new reports>
 strays: <one line each: file, and the diff path; none when no pass left one>
+unread: <one line each: file and its reviewer; or none>
 asks: <action ask only: id, file:line, title, detail>
 ```

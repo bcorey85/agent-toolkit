@@ -52,7 +52,7 @@ When the repo's CLAUDE.md or the lane brief says `merge_gate.py` lands this bran
 ## Step 2: first review, all at once on a frozen tree
 
 1. Run `python3 ~/.claude/scripts/lib/close_state.py preflight . --base <base>`. Stop before dispatch on refusal.
-2. Run `python3 ~/.claude/scripts/code/write_stop.py --start close-review-loop.md --repo '<repo>'` and name each file it moved in the last message. `<state>` is `<run folder>/close-review-loop.md`. Write it after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding with its status (`fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`), each ruling with who and when, each check result, and each stray.
+2. Run `python3 ~/.claude/scripts/code/write_stop.py --start close-review-loop.md --repo '<repo>'` and name each file it moved in the last message. `<state>` is `<run folder>/close-review-loop.md`. Write it after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding with its status (`fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`), each ruling with who and when, each check result, each stray, and each unread file with its reviewer.
 3. Take the **snapshot**: `python3 ~/.claude/scripts/lib/worktree_snapshot.py` from `<repo>` prints the tree id of all work, untracked files included. Keep it as `<first tree>`. Save it in `<state>` as `reviewed_through` once every report below is in. Edit nothing until then.
 4. Send these in ONE message, with no `model`:
    - `code-reviewer`: the prompt of `~/.claude/skills/_shared/review-loop.md` § Step 3 for `branch-exit`, both lenses as two angles, over every changed file, with `Ticket criteria:` and the ticket's criteria and comment rulings verbatim, the run notes, and the repo's test and scope limits. Add this block:
@@ -90,12 +90,13 @@ When the user must decide something, hold that finding and every fix that depend
 
 ## Step 4: independent review of the fixes
 
-This is round 2 of 2 (Step 2 is round 1), a resume included: record it in `<state>`. Skip this only when the snapshot equals `reviewed_through` in `<state>` and every file a report listed under `Not read:` has been read since; a resume checks this too. With no fix, send one `code-reviewer` for the files not read.
+This is round 2 of 2 (Step 2 is round 1), a resume included: record it in `<state>`. Skip this only when the snapshot equals `reviewed_through` in `<state>` and every file a report listed as unread, whole or in part, has been read since; a resume checks this too. With no fix, send only the reviewers that left files unread, for those files.
 
 Save `git diff <reviewed_through> <after-pass tree>` to `<run folder>/fix.diff`: every change no reviewer has read. Send fresh agents in one message, never one that has already reported, with the review loop's § Step 3 prompt, `prior findings:` with each status, and the path of `fix.diff`:
 
 - `code-reviewer`: the fix diff, every caller of what it changed, each file under `Not read:`, and, with the Step 2 block, every route of each access, deletion, money or stored-data rule the fixes touch. When `fix.diff` touches more than eight files, the whole branch once. Cost and time never narrow this read: when a limit is close, stop and tell the user what is unread.
 - `smell-reviewer`: the fix diff, with the `quality-read.md` line.
+- Each Step 2 reviewer that left a file unread: that file too.
 
 When every report is in, set `reviewed_through` to the tree they read. Take what they find through Step 3 once more; nothing reviews those fixes. Never run or offer a third review: list what is still open in the last message.
 
@@ -131,6 +132,7 @@ Then print the last message from what you already hold, without dispatching an a
 - **Findings:** each one and what happened to it: fixed, shown wrong, ruled to stay (a should-fix with its reason), deferred, still open, or an ask.
 - **Criteria:** each as plan-verifier answered it, with what a person must still check and how. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.
 - **Checks:** each command and its result, and whether credit was recorded.
+- **Not reviewed:** each file a reviewer never read in full, and which reviewer; or none.
 - **Files cleanup deletes:** the plan folder, and by name each file in `extra_files`; or none.
 
 `Next:` the local completion action from Step 7.
