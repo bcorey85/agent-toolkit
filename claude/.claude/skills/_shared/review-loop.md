@@ -350,7 +350,7 @@ Use the saved scope and base in the applicable rows below. A seeded finding gets
   DESC
   ```
 
-  Add `source=round` on a fix. Omit `level=` and `rule_id=`, and use `class=other` if its class was invalid or missing, on any finding whose label stayed unvalidated after Step 4's retry.
+  Add `source=round` on a fix. Omit `level=` and `rule_id=`, and use `class=other` if its class was invalid or missing, on any finding whose label stayed unvalidated after Step 4's retry. On a `domain-language-reviewer` finding add `failure_class=<its kind>`.
 - Each ruled ask: the same call again, without the `desc=-` heredoc, with `finding_id=<the id its ask row printed> actioned=ask
   ask_outcome=<accepted|rejected> ask_decided_by=<session|user>`.
 
