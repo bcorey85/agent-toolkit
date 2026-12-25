@@ -3,11 +3,11 @@
 Any `file:line`-anchored walkthrough drives the user's view to each anchor as presented. A walk of a change has its own file, `walk.md`. Otherwise pick the command by what you show:
 
 - **`nvim-jump`** for planning and decisions (research, drill-downs, `/drive`, `/peer-review`). `]v`/`[v` step through the anchors.
-- **`hunk-notes`** for the main checkout's diff (`/stage`, review asks). A note lands only on a line the diff against the branch base shows.
+- **`hunk-notes`** for the main checkout's diff (`/stage`, review asks). A note lands only on a line its diff shows: the unstaged changes, or the whole branch with `--base <ref>`.
 
 ```
 nvim-jump  --note "TEXT" <path>:<line>[-<end>] [--note "TEXT" <path>:<line>[-<end>] ...]
-hunk-notes --note "TEXT" <path>:<line>[-<end>] [--note "TEXT" <path>:<line>[-<end>] ...]
+hunk-notes [--base <ref>] --note "TEXT" <path>:<line>[-<end>] [--note "TEXT" <path>:<line>[-<end>] ...]
 ```
 
 - **One call per item, before presenting**, with every anchor the item cites, primary first. A set presented together (a reading queue, an ask list, an evidence table) is one call, in presented order.
