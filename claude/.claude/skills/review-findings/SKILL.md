@@ -43,7 +43,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
    - `+fast`: coder model `haiku`.
 
 2. **Handle the loop's result block** when it ends. In either stop below, include `coverage` verbatim when present, on its own line outside credit, and the combined `HELPER TRIAL:` line if present, outside the findings.
-   - `action: ask`: write each ask (id, `file:line`, title, detail) plus blockers, failed checks and nonempty `strays` and `unread` to the stop file and STOP. Never rule a user-handed ask yourself.
+   - `action: ask`: write each ask (id, `file:line`, title, detail) plus blockers, failed checks and nonempty `strays`, `unread` and `read_in_part` to the stop file and STOP. Never rule a user-handed ask yourself.
    - `action: done`: write `<run folder>/loop-end-<stamp>.json` from the result block and `<state>`, then run each of these that applies; a failure never blocks:
 
      ```json
@@ -57,7 +57,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
      python3 ~/.claude/scripts/review/fix_loop_end.py reply --state <run folder>/loop-end-<stamp>.json --aikido "<path>:<line>=<comment_id>" [--aikido ...] [--pr <number>]
      ```
 
-     Then write their `notes`, `replies` and `failures`, `reason`, each `fixed`, `skipped`, `advisory` and `rejected` finding in one line, each `open` finding, any `blocker` and `failed_check`, each `strays` and `unread` line that is not `none`, and `credit` to the stop file.
+     Then write their `notes`, `replies` and `failures`, `reason`, each `fixed`, `skipped`, `advisory` and `rejected` finding in one line, each `open` finding, any `blocker` and `failed_check`, each `strays`, `unread` and `read_in_part` line that is not `none`, and `credit` to the stop file.
 
    - `escape` records the outcome of each seeded `/reflect` violation and logs the seeded findings with `user_reported: true`. Pass `--lane <lane>` when the args name one. Live escape rows are deduped across runs; a pre-credit finding already logged at PR triage keeps its identity when fixed. On exit 4, continue and name the failure in the stop file.
    - `--aikido`, one per seeded finding that is an Aikido PR comment (`author` is `aikido-pr-checks[bot]`, or the body carries `@AikidoSec` / `app.aikido.dev`, and it has a `comment_id`). With them, `--pr` with the PR number the findings came with. A repeat posts nothing twice.

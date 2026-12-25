@@ -26,7 +26,7 @@ The caller gives you:
 - A coder model, when the caller names one: pass it as `model` to every coder you dispatch.
 
 Keep `<state>`: write the round number, the reviewers sent, every stray file with its diff path, every unread
-file with its reviewer, every finding with its status (`fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`,
+or partly read file with its reviewer, every finding with its status (`fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`,
 `rejected: <reason>`) and every check result to it after each step, so a stop or a resume can
 rebuild where the loop stands.
 
@@ -174,10 +174,12 @@ python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <fix|as
 
 ## Step 4: sort the findings
 
-First check what each report, a PASS included, says it read. When it lists a file of the round, or that file's diff, as
-read in part, send that reviewer the file names once, to read the rest and return the full report. A file still read in
-part goes to a fresh reviewer of that kind when a round 2 runs. One left at the end goes under `unread` in the result,
-without credit. A file outside the round, or one the reviewer leaves to another seat's duty, does not count.
+First check what each report, a PASS included, says it read. A file of the round is unread only when the reviewer did
+not read its whole diff. Send that reviewer the unread file names once, to read those diffs and return the full report. A
+file still unread goes to a fresh reviewer of that kind when a round 2 runs. One left at the end goes under `unread` in the
+result, without credit. A file whose diff was read, but not the rest, goes under `read_in_part`: never ask for the rest,
+and it starts no round and does not block credit. A file outside the round, or one the reviewer leaves to another seat's duty,
+does not count.
 
 Before sorting, check each reviewer report with findings separately (one call per dispatch). Run exactly
 `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <severity> <rule_id> <class>`
@@ -393,5 +395,6 @@ coverage: <addendum only: pinned range, commits or empty, review status, and ear
 HELPER TRIAL: <combined line; omit without new reports>
 strays: <one line each: file, and the diff path; none when no pass left one>
 unread: <one line each: file and its reviewer; or none>
+read_in_part: <one line each: file and its reviewer; or none>
 asks: <action ask only: id, file:line, title, detail>
 ```

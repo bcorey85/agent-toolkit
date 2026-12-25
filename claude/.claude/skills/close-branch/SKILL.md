@@ -50,7 +50,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
    - from `<run folder>/stop.md`, when it is of this task: each point under `Still uncertain:` (without that heading, every limit, untested part or open point), each unanswered ask and each check only a person can do;
    - from a list of this task that was just moved: each line still `open` or `fix`, and each `ask` without a ruling.
 
-   Write `<state>` after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding with its status (`open`, `fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`, `deferred: <reason>`), each ruling with who and when, each check result, each stray, and each unread file with its reviewer.
+   Write `<state>` after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding with its status (`open`, `fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`, `deferred: <reason>`), each ruling with who and when, each check result, each stray, and each unread or partly read file with its reviewer.
 3. Take the **snapshot**: `python3 ~/.claude/scripts/lib/worktree_snapshot.py` from `<repo>` prints the tree id of all work, untracked files included. Keep it as `<first tree>`. Edit nothing until every report is in.
 4. Send these in ONE message, with no `model`. Give each but plan-verifier the `open` points of `<state>` to confirm or disprove. A word-for-word text goes in the prompt, or as a file path.
    - `code-reviewer`: the review loop's § Step 3 prompt for `branch-exit`, both lenses as two angles, over every changed file, with `Ticket criteria:` and the ticket's criteria and comment rulings word for word, the run notes, and the repo's test and scope limits. Add this block:
@@ -61,7 +61,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
      messages, admin and history, background jobs, unchanged files included. Say for each route whether the rule
      holds there, with file:line. A route that skips the rule is a finding.
      Also name each behavior the plan or ticket states, and each changed path whose failure would do real harm, that no test covers.
-     End with `Not read:` and each changed or high-risk file you did not read in full, or `Not read: none`.
+     End with `Not read:` (changed files whose whole diff you did not read) and `Read in part:` (other changed or high-risk files not read in full), or none.
      ```
 
    - `smell-reviewer`: the prompt `branch-prep` printed, word for word, then: `Also judge the branch against each line of ~/.claude/skills/coder-core/quality-read.md.`
@@ -105,11 +105,11 @@ For an ask that stops it, hold the finding and every fix that depends on the ans
 This is round 2 of 2, a resume included. Send it only when one of these holds, and record which in `<state>`, or that it was skipped:
 
 - The fixes include a security, correctness or bug finding. Judge by what the finding says, whoever found it.
-- A file that a reviewer left unread, whole or in part, has not been read since.
+- A diff a reviewer left unread has not been read since.
 
-Send one fresh `code-reviewer` and no other reviewer, also for a file another one left unread, with the review loop's § Step 3 prompt and the Step 2 block:
+Send one fresh `code-reviewer` and no other reviewer, also for unread files, with the review loop's § Step 3 prompt and the Step 2 block:
 
-- `owned files:` is every changed file of the branch and each unread file, or only the unread ones when only they call for the round.
+- `owned files:` is every changed file of the branch, or only the unread ones when only they call for the round.
 - `prior findings:` has each status. After a fix, save `git diff <reviewed_through> <after-pass tree>` to `<run folder>/fix.diff` and give its path as the fix diff.
 - It also reads every caller of what the fixes changed, and every route of each access, deletion, money or stored-data rule they touch.
 
@@ -144,7 +144,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 - **Findings:** each line of the list in `<state>`, with what happened to it: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, still open, or an ask. Say if `stop.md` was missing or of another task.
 - **Criteria:** each as plan-verifier last answered it. What only a person can check stays open: say how to check it, and start no work on it after the commit. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.
 - **Checks:** each command and its result, and whether credit was recorded, or why not.
-- **Not reviewed:** each file still unread, and by which reviewer, and the fixes no reviewer read; or none.
+- **Not reviewed:** each file unread or read in part, by which reviewer, and the fixes no reviewer read; or none.
 - **Files:** what cleanup deletes (the plan folder, and each of `extra_files` by name; or none), each file `write_stop.py` moved, and the `excluded` files of `lane_check.py`.
 
 `Next:` the local completion action from Step 7.
