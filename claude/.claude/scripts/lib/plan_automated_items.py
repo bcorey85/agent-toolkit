@@ -234,6 +234,27 @@ def without_command_notes(line):
     return "".join(kept) + line[kept_from:]
 
 
+BOLD_LABEL = re.compile(r"^\*\*[^*]+\*\*:?\s*")
+# "what it checks - `npm test`", the shape the plan format asks for.
+DASH_BEFORE_SPAN = re.compile(r"\s[\u2013\u2014-]\s+`([^`]+)`")
+
+
+def without_description(line, repo_dir):
+    """The item from the dash that its command follows, so that a command the description quotes never runs. An item
+    that opens with its command, or has no command right after a dash, comes back whole."""
+    from criteria_verdict import without_negation
+
+    item_text = BOLD_LABEL.sub("", automated_item_text(line))
+    if item_text.startswith("`"):
+        return line
+
+    for dash in DASH_BEFORE_SPAN.finditer(item_text):
+        span = without_negation(dash.group(1))
+        if COMMAND_START.match(span) or _accepts_fallback_command(span, repo_dir):
+            return item_text[dash.start() :]
+    return line
+
+
 def verification_item(line, repo_dir):
     """Return (selected command, validation problem). A deferred or N/A item has neither."""
     from command_words import words_with_operators
@@ -243,7 +264,8 @@ def verification_item(line, repo_dir):
     if runs_no_command(line):
         return None, None
 
-    own_text = without_command_notes(line)
+    text_without_notes = without_command_notes(line)
+    own_text = without_description(text_without_notes, repo_dir)
     spans = script_utils.backticked_spans(own_text)
     if not spans:
         return None, (
