@@ -18,11 +18,14 @@ unmeasured: "No run has used the new text yet."
 - `skills/close-branch/SKILL.md`: an ask whose answer changes no behavior, check or criterion never stops the close. The placeholder stays and the ask goes in the last message.
 - A question that a phase stop already asked is not asked again before the last message. What the user decides (access, dependencies, ticket changes, scope, protected files) still stops the close.
 - The last message names what happened to each open point of a phase stop, and what showed a wrong one wrong.
+- A problem that breaks a criterion ends as a fix, as disproved, or as an ask that names the criterion, whoever found it. That the old code did the same is no reason to leave it. The criteria recheck gets every open item, and a criterion that one breaks is not met.
 - Reasons and repeated lines in the same file are gone.
 
 ## Evidence
 
 In one full run on Actual, the close stopped before its final checks to ask for a username in a release note, which the last phase stop had asked already. In the same run the reviewers disproved an open point, and no message said so.
+
+In a full run on an app the toolkit had never seen, the close found that old code breaks a criterion, wrote "as before, listed for the user", and reported every criterion as met.
 
 ## Result
 
