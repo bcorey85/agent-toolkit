@@ -72,6 +72,7 @@ Investigate first: trace the affected behavior and check the task, code and avai
 - Before choosing or building on it, pause dependent work; continue independent work. An agent reports evidence, impact and the decision needed in `OPEN QUESTIONS`, plus `PLAN-IMPACT` for a design mismatch.
 - Surface the decision before dependent work, even without a plan or AC change. Lead with evidence and a recommendation: what changes, what stays untouched, costs and the alternative. Only the user's explicit ruling releases a hold, never an unrecorded proposal from another session.
 - Take a reversible, authorized step without asking and report it. Before an irreversible or off-machine step, stop and name it.
+- **A check against an outside account, or with a secret key,** needs the user's own yes, typed in this run or dated in the plan's `03-decisions.md`. The yes covers every such run in the phases it names, reruns after a fix included: make the run without asking again, save its output in the run folder, and name that file on the item's line. With no yes, for a live or paid account, or for more than the yes names: hold the phase and ask.
 
 ## Plan impacts
 

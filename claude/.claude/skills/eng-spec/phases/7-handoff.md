@@ -33,8 +33,11 @@
       ```
 
       Mark each line or block as `~/.claude/display.md` marks asks, with 🔷 in place of ❓ on a decision (D) heading and ➡ before `Rec:`.
+      Every plan check that touches an outside account or needs a secret key, the close's too, shares one ⚠ line: which
+      account, what the runs create, in which phases, reruns included. Log the yes in those words: `/code` runs on it.
+      Never a live or paid account: the user runs those.
     - End on `Reply by number, or say yes to all.` A yes to all never covers a line that needs
-      its own yes. Mark each as Q7 is marked, and name those lines beside the yes to all.
+      its own yes: mark it as Q7 is marked, and name it beside the yes to all. Offer none when each line needs its own.
       A user who already told you to decide everything has said yes to all: ask only the lines it never covers.
 
     With no open ⚠ line the message asks nothing: go on to step 18a, and send it as the handoff.
@@ -48,7 +51,7 @@
     touched. Ask again only about a line the reply left open or its repair opened. No commit
     and no handoff while a line is unticked.
 
-18a. **Log the plan.** One row, once, now that the plan is final:
+18a. **Log the plan.** One row, once:
 
     ```bash
     ~/.claude/scripts/telemetry/log-spec-run \
@@ -59,28 +62,25 @@
       plan_review_alts=<raised> plan_review_alts_taken=<accepted>
     ```
 
-    Count them, do not estimate:
+    Count, never estimate:
 
     - `criteria` is every `Success Criteria` bullet across all phases plus every
       id in `acceptance-criteria.md`.
     - `gaps` is the DESIGN GAP items Phase 6 raised and resolved.
     - `falsified` is how many factual claims its sweep found wrong and repaired.
     - `plan_review_findings` is blocker plus GAP across every round of step 20.
-    - `plan_review_alts` and `..._taken` are alternatives raised and accepted.
 
     Log `verdict=abandoned` instead if the plan is dropped after research.
 
     Non-blocking: if the script fails, say so in one line and continue.
 
-18b. **Stop after planning.** Keep `<task dir>/spec.md` (`<task dir>` = the task directory phase 1 step 3 opened) and its supporting
-    artifacts on disk. Never ask whether to save or implement, never dispatch a
-    coder, and never invoke `/code` in this conversation.
+18b. **Stop after planning.** Never ask whether to implement, never dispatch a coder, never invoke
+    `/code` in this conversation.
 
     First run `python3 ~/.claude/scripts/code/plan_check.py check --final <task dir>/spec.md`.
     Exit 1 is an unresolved planning gate: fix each row it prints, and run it again.
 
-    Any unresolved planning gate → report what remains and stop with no commit and no
-    implementation handoff.
+    A gate you cannot settle → report it and stop: no commit, no handoff.
 
     Otherwise commit only `<task dir>`, on the ticket's branch, before the handoff:
     `git add -- <task dir> && git commit -m "<ticket>: add plan" -- <task dir>`
