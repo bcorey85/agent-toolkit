@@ -26,7 +26,6 @@ the section to the new ticket."""
 import pathlib
 import re
 
-import message_text
 import script_utils
 from plan_automated_items import (
     AUTOMATED_HEADING,
@@ -321,14 +320,6 @@ def adr_required_in_plan(plan):
     return choice
 
 
-def plan_folder_exclude(plan):
-    """The git pathspec that leaves the plan's folder out of a repo-root `git diff`, or "" with no plan folder."""
-    folder = plan_folder(plan)
-    if not folder:
-        return ""
-    return f":(exclude){folder}"
-
-
 def append_deviation(plan_path, entry):
     """Add the entry lines at the end of the plan's `## Plan Deviations` section, creating the section before
     `## References` (or at the end) when the plan has none. A plan folder stands for the plan file inside it; a folder
@@ -372,46 +363,6 @@ def manual_format_failure(plan_lines, plan_name, resume_line=""):
 # AC n of the criteria file (the spec line shares at least two content words with it); a reference to the
 # ticket's number is written "ticket AC<n>". `AC` is upper case and stands alone: `ac3-evidence.md` and
 # `test_ac1_x` are names, not references.
-
-
-def ac_quotes(text, backticks=True):
-    """The inner text of each quoted span of `text` (double quotes, curly quotes, backticks), in order and without
-    repeats. A backtick span counts only when its inner text holds whitespace, and never when `backticks` is
-    false; an empty or blank span is skipped."""
-    spans = []
-    for match in message_text.QUOTED_SPAN.finditer(text):
-        span = match.group()
-        inner = span[1:-1]
-        if not inner.strip():
-            continue
-        if span.startswith("`") and not backticks:
-            continue
-        if span.startswith("`") and not any(char.isspace() for char in inner):
-            continue
-        if inner not in spans:
-            spans.append(inner)
-    return spans
-
-
-def plan_ac_quotes(plan_path):
-    """{span: [labels]} for the quoted spans of the criteria beside the plan: `AC<n>` for each AC of its
-    acceptance-criteria.md and `Ticket #n` for each AC of the ticket beside it. A missing file, and a ticket
-    with no criteria heading, add nothing. Any other PlanFormatError propagates, its message starting with the file's
-    full path and the line (a file that is not UTF-8 has no line); an OSError propagates naming its file."""
-    plan_folder = PlanFolder.of(plan_path)
-    labelled = []
-    if plan_folder.criteria is not None:
-        criteria_text = plan_folder.criteria_text
-        criteria = criteria_by_id(criteria_text, name=str(plan_folder.criteria))
-        labelled += list(criteria.items())
-    labelled.extend((item["label"], item["text"]) for item in plan_folder.ticket_entries or ())
-    quotes = {}
-    for label, text in labelled:
-        for span in ac_quotes(text):
-            quotes.setdefault(span, [])
-            if label not in quotes[span]:
-                quotes[span].append(label)
-    return quotes
 
 
 def missing_criteria_failure(spec_path):

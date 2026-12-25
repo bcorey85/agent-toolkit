@@ -11,11 +11,9 @@ sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 
 import bash_ast
 from command_words import (
-    BraceListError,
     cd_folder,
     command_options,
     contains_word_run,
-    expand_braces,
     flags_before_value,
     has_substitution_or_tilde,
     is_long_prefix,
@@ -273,10 +271,6 @@ class WordNodeTestCase(unittest.TestCase):
     def word_node(self, word):
         return bash_ast.read_command("echo " + word).statements[0].word_nodes[1]
 
-    def expand(self, word):
-        node = self.word_node(word)
-        return expand_braces(node.text, bash_ast.word_quoted_positions(node))
-
 
 class HasSubstitutionOrTildeTest(WordNodeTestCase):
     def test_a_dollar_or_backtick_outside_single_quotes_or_a_leading_tilde_expands(self):
@@ -340,43 +334,6 @@ class ExpandingWordTest(WordNodeTestCase):
         }
         for word, expected in cases.items():
             self.assertEqual(unquoted_expanding_word(self.word_node(word)), expected, word)
-
-
-class ExpandBracesTest(WordNodeTestCase):
-    def test_a_brace_list_expands_with_nesting_and_affixes(self):
-        cases = {
-            "{a,b}": ["a", "b"],
-            "x{a,b}y": ["xay", "xby"],
-            "{a,{b,c}}": ["a", "b", "c"],
-            "$TMPDIR/{a,b}.log": ["$TMPDIR/a.log", "$TMPDIR/b.log"],
-            "{a,b}{1,2}": ["a1", "a2", "b1", "b2"],
-        }
-        for word, expected in cases.items():
-            self.assertEqual(self.expand(word), expected, word)
-
-    def test_a_word_with_no_unquoted_list_stays_as_it_is(self):
-        for word in ("plain", "{a}", "'{a,b}'", "${A,b}", "{a,b", "a\\{b,c}"):
-            self.assertEqual(self.expand(word), [word], word)
-
-    def test_a_list_of_exactly_the_limit_expands_and_one_word_more_raises(self):
-        self.assertEqual(len(self.expand("{a,b}" * 6)), 64)
-        with self.assertRaises(BraceListError):
-            self.expand("{a,b}" * 7)
-
-    def test_a_nested_list_over_the_limit_names_the_word_as_written(self):
-        word = "x{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}{m,n}"
-        with self.assertRaises(BraceListError) as caught:
-            self.expand(word)
-        self.assertEqual(str(caught.exception), f"{word} expands to more than 64 words")
-
-    def test_a_long_chain_of_lists_raises_at_once_in_place_of_expanding_in_full(self):
-        with self.assertRaises(BraceListError):
-            self.expand("{a,b}" * 40)
-
-    def test_a_sequence_list_raises_because_it_is_not_expanded(self):
-        for word in ("{1..3}", "CLA{U..U}DE.md", "f{a..c}", "f{-2..2..2}"):
-            with self.assertRaises(BraceListError, msg=word):
-                self.expand(word)
 
 
 class ShellWordTest(unittest.TestCase):

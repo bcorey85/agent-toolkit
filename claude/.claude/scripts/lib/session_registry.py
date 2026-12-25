@@ -54,11 +54,6 @@ def session_transcripts(session_id):
     return sorted(projects_dir().glob(f"*/{session_id}.jsonl"))
 
 
-def session_subagents_dir(session_id):
-    """The `subagents` folder of a session's transcripts (first match under any project), None when it has none."""
-    return next(projects_dir().glob(f"*/{session_id}/subagents"), None)
-
-
 def session_transcript(session_id):
     """First sorted `<session_id>.jsonl` under any project, or None."""
     if not non_empty_text(session_id):

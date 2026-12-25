@@ -5,7 +5,6 @@ import os
 import pathlib
 import re
 import sys
-from collections import namedtuple
 
 from script_core import (
     TRANSCRIPT_TAIL_BYTES,
@@ -18,15 +17,10 @@ from script_core import (
 )
 from script_text import (
     CONVERSATION_RECORD_TYPES,
-    FINDING_QUOTED_SPAN,
     FRONTMATTER,
     FRONTMATTER_LIST_ITEM,
-    PATH_CHARS,
-    PATH_LINE,
-    PATH_TEXT,
     SKILL_BASE_MARKER,
     TRANSCRIPT_UNREADABLE,
-    line_suffix,
 )
 
 
@@ -269,114 +263,6 @@ def first_number(text):
     """The first run of digits in the text as an int, or None."""
     found = re.search(r"\d+", text or "")
     return int(found.group()) if found else None
-
-
-def normalize_path(text):
-    """The first path in a free-text location: backticks, quotes and a leading ./ gone, the line suffix cut."""
-    cleaned = str(text).strip().strip("`'\"").strip()
-    cleaned = re.split(r"[\s,;|]", cleaned, maxsplit=1)[0]
-    cleaned = cleaned.partition(":")[0]
-    while cleaned.startswith("./"):
-        cleaned = cleaned[2:]
-    return cleaned.strip("`'\"")
-
-
-def split_location(text):
-    """(path, line) of the first path in a free-text location such as `a.ts:12-20, b.ts:3`; line is 0 when none."""
-    cleaned = str(text).strip().strip("`'\"").strip()
-    path = normalize_path(cleaned)
-    first = re.split(r"[\s,;|]", cleaned, maxsplit=1)[0]
-    _, separator, rest = first.partition(":")
-    found = re.match(r"\d+", rest) if separator else None
-    return path, int(found.group()) if found else 0
-
-
-# A backtick span that holds only a path or a location is a pointer, not a quotation.
-# The pointer's line part also takes an approximate line (`~497`) and a list with spaces (`12-14, 16`).
-LOOSE_LINE_PART = line_suffix("~?", r"\s*")
-LOCATION_ALONE = re.compile(rf"{PATH_TEXT}(?:{LOOSE_LINE_PART})?")
-# A `~/x.py:3` is home-relative; matching from its `/` would name a wrong absolute path.
-UNHOMED_PATH_LINE = re.compile(rf"(?<![~{PATH_CHARS}/])" + PATH_LINE.pattern)
-# A path with a directory part and an extension, not followed by an exact line number, more path, or a call paren: a
-# dotted symbol that is called (`lib/file_lock.acquire()`) is no path.
-BARE_PATH = re.compile(
-    rf"(?<![{PATH_CHARS}/:\[\]~])(/?(?:[{PATH_CHARS}]+/)+[{PATH_CHARS}]+\.\w+)"
-    r"(?!\w|\.\w|:\d|/|\()"
-)
-# A path written with a leading `./`, with or without an extension (`./Makefile`, `./install/deps`): the one way to
-# name a root or extensionless file. A `../x` is no match.
-DOT_SLASH_PATH = re.compile(rf"(?<![{PATH_CHARS}/~])\./[{PATH_CHARS}]+(?:/[{PATH_CHARS}]+)*")
-# BARE_PATH's `:\d` lookahead leaves only the `:~` form of an approximate line to reach this pattern.
-APPROXIMATE_LINE_PART = re.compile(LOOSE_LINE_PART)
-TextLocation = namedtuple("TextLocation", "path line end bare")
-
-
-def _is_pointer(span_text):
-    """Whether a quoted span is a backtick span that holds only a path or a location."""
-    return span_text.startswith("`") and bool(LOCATION_ALONE.fullmatch(span_text[1:-1]))
-
-
-def _quoting_spans(text):
-    """(start, end) of each span of the text that quotes other text."""
-    spans = []
-    for span in FINDING_QUOTED_SPAN.finditer(text):
-        if not _is_pointer(span.group()):
-            spans.append((span.start(), span.end()))
-    return spans
-
-
-def _inside_a_span(position, spans):
-    return any(span_start <= position < span_end for span_start, span_end in spans)
-
-
-def first_unquoted_match(pattern, text, start=0):
-    """The first match of the compiled pattern in the text, from index `start`, that does not begin inside a quoted
-    span, or None."""
-    quoting = _quoting_spans(text)
-    for hit in pattern.finditer(text, start):
-        if not _inside_a_span(hit.start(), quoting):
-            return hit
-    return None
-
-
-def _first_pointer(text):
-    """The first backtick pointer with a line part (`a.py:~40`) outside any quoted span, or None."""
-    # The spans do not overlap, so a pointer never sits inside another span.
-    for span in FINDING_QUOTED_SPAN.finditer(text):
-        if _is_pointer(span.group()) and ":" in span.group():
-            return span
-    return None
-
-
-def first_location(text):
-    """The first location a free-text finding names, as a TextLocation (end is where its text stops; bare is True
-    for a path with no line part), or None.
-    A `path:line` or path inside a quoted span is not a location, except a backtick span that holds only a path
-    or a location. A backticked approximate line (`a.py:~40`), or an unbackticked one on a path with a directory
-    part, gives its path with line 0 and bare False.
-    A home-relative `~/…:N` is never a location. A bare path with a directory part and an extension that comes
-    before any `path:line` is the location with line 0, unless the first `path:line` after it names the same
-    file."""
-    with_line = first_unquoted_match(UNHOMED_PATH_LINE, text)
-    pointer = _first_pointer(text)
-    if pointer and (not with_line or pointer.start() < with_line.start()):
-        with_line = pointer
-    bare = first_unquoted_match(BARE_PATH, text)
-    with_line_location = None
-    if with_line:
-        path, line = split_location(with_line.group())
-        with_line_location = TextLocation(path, line, with_line.end(), False)
-    if not bare:
-        return with_line_location
-
-    bare_path = normalize_path(bare.group(1))
-    if with_line_location and (with_line.start() < bare.start() or with_line_location.path == bare_path):
-        return with_line_location
-    # An unquoted approximate line (`a.py:~7`) is a line part, so the path is not bare.
-    approximate = APPROXIMATE_LINE_PART.match(text, bare.end())
-    if approximate:
-        return TextLocation(bare_path, 0, approximate.end(), False)
-    return TextLocation(bare_path, 0, bare.end(), True)
 
 
 def is_git_ignored(path, timeout_seconds=2):

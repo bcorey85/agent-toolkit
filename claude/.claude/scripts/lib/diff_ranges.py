@@ -7,8 +7,6 @@ import re
 HUNK_HEADER = re.compile(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 NEW_FILE_HEADER = re.compile(r"^\+\+\+ (?:b/)?(.+?)(?:\t.*)?$")
 OLD_FILE_HEADER = re.compile(r"^--- (?:a/)?(.+?)(?:\t.*)?$")
-# Lines either side of a changed run that still count as inside it.
-RANGE_SLACK = 3
 
 
 def ranges_text(ranges):
@@ -49,13 +47,6 @@ def _closed_run(run_start, next_new_line, added_only):
     if added_only and not adds_a_line:
         return []
     return [(run_start, max(run_start, next_new_line - 1))]
-
-
-def range_line(path, first, last):
-    """`path:N` for a one-line run, `path:first-last` otherwise."""
-    if first == last:
-        return f"{path}:{first}"
-    return f"{path}:{first}-{last}"
 
 
 def added_ranges(diff_text):
@@ -100,11 +91,6 @@ def changed_ranges(diff_text, added_only=False):
         first_new_line = int(header.group(2)) + (header.group(3) == "0")
         current.extend(hunk_runs(body, first_new_line, added_only))
     return ranges
-
-
-def in_ranges(ranges, line, slack=RANGE_SLACK):
-    """True when `line` is within `slack` lines of any (first, last) range."""
-    return any(first - slack <= line <= last + slack for first, last in ranges)
 
 
 def ranges_touch(ranges, first, last):

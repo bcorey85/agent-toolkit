@@ -60,14 +60,6 @@ def agent_transcript(agent_id):
     return max(transcripts, key=lambda transcript: transcript.stat().st_mtime)
 
 
-def finished_transcript(agent_id):
-    """The agent's transcript once it has finished, else None."""
-    transcript = agent_transcript(agent_id)
-    if transcript is None or not loop_transcript.agent_finished(transcript):
-        return None
-    return transcript
-
-
 def settled_agent_read(transcript):
     """The LoopTranscript of a finished agent's transcript.
     The harness marks the agent finished before its last transcript line (the hand-back's result) is on disk, so a

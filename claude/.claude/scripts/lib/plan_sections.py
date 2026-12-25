@@ -6,8 +6,7 @@ import script_utils
 
 # A `path/to/file.ext` or a repo-root `file.ext` in backticks, with an optional :line or :start-end suffix inside the
 # ticks. Prose holds many bare names that name no file (`os.path`, `row.ts`), so most readers take a bare name only from
-# a `**File**:` entry or when the repo holds it (named_paths). The one reader that takes every backticked name is
-# expected_red.section_paths (own-path exclusion).
+# a `**File**:` entry or when the repo holds it (named_paths).
 PATH_SEGMENT = rf"[{script_utils.PATH_CHARS}]+"
 PATH_IN_BACKTICKS = re.compile(rf"`({PATH_SEGMENT}(?:/[{script_utils.PATH_CHARS}\[\]()]+)*\.\w+)(?::\d+(?:-\d+)?)?`")
 FILE_ENTRY = re.compile(r"^\s*(?:[-*]\s+)?\*\*Files?\*\*:?")

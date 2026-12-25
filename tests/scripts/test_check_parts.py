@@ -66,11 +66,6 @@ class JoinPartsTest(unittest.TestCase):
 
 
 class ReadPartsTest(unittest.TestCase):
-    def test_failed_part_names_reads_only_the_marker_line(self):
-        lines = ["FAILED: lint x", "FAILED PARTS: package python", "tests ok"]
-
-        self.assertEqual(["package", "python"], check_parts.failed_part_names(lines))
-
     def test_part_results_give_each_part_its_own_section_of_output(self):
         output = "npm out\n\nPART package exit 1\npy out\nmore\n\nPART python exit 127\nFAILED PARTS: package python\n"
 
@@ -93,21 +88,6 @@ class ReadPartsTest(unittest.TestCase):
 
         self.assertEqual([("first", 2), ("second", 0)], [(part.name, part.code) for part in results])
         self.assertIn("one", results[0].text)
-
-
-class CommandPartFoldersTest(unittest.TestCase):
-    def folders(self, command):
-        return check_parts.command_part_folders(command, "/repo")
-
-    def test_a_check_that_stays_in_a_subfolder_names_it(self):
-        for command in ("cd web && npm test", "npm --prefix web test"):
-            with self.subTest(command=command):
-                self.assertEqual(("web",), self.folders(command))
-
-    def test_a_check_that_may_run_at_the_repo_root_or_cannot_be_read_names_none(self):
-        for command in ("npm test", "(cd web && npm test); pytest", "cd web && npm test 'x"):
-            with self.subTest(command=command):
-                self.assertIsNone(self.folders(command))
 
 
 if __name__ == "__main__":

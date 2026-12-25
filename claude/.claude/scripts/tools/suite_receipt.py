@@ -40,7 +40,6 @@ from suite_receipts import (
 EXIT_SKIP = 0
 EXIT_RERUN = 1
 EXIT_FAILED = 2
-EXIT_DIRTY = 3
 
 
 def read_summary(summary_file):

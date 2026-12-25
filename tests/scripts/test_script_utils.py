@@ -142,17 +142,6 @@ class MoveAsideTest(unittest.TestCase):
         self.assertFalse((self.run_folder / "review-stop.prev.md").exists())
 
 
-class PathPatternsTest(unittest.TestCase):
-    def test_bare_dot_slash_and_alone_patterns_read_a_dollar_or_plus_path_whole(self):
-        bare = script_utils.BARE_PATH.findall("see src/routes/$id.tsx and src/routes/+page.svelte here")
-        self.assertEqual(bare, ["src/routes/$id.tsx", "src/routes/+page.svelte"])
-        dot_slash = script_utils.DOT_SLASH_PATH.search("run ./bin/$tool and more")
-        self.assertEqual(dot_slash.group(0), "./bin/$tool")
-        for location in ("src/routes/$id.tsx:12", "src/routes/+page.svelte:3"):
-            with self.subTest(location=location):
-                self.assertIsNotNone(script_utils.LOCATION_ALONE.fullmatch(location))
-
-
 class TextsNamePathBySuffixTest(unittest.TestCase):
     def test_path_has_tail_matches_whole_path_segments_only(self):
         cases = [
@@ -580,16 +569,6 @@ class TextAndFileHelpersTest(unittest.TestCase):
         self.assertEqual(script_utils.first_number("2 of 3"), 2)
         self.assertIsNone(script_utils.first_number("two"))
         self.assertIsNone(script_utils.first_number(None))
-
-    def test_normalize_path_strips_ticks_dot_slash_and_line_suffix(self):
-        self.assertEqual(script_utils.normalize_path("`./src/a.ts:12-20`"), "src/a.ts")
-        self.assertEqual(script_utils.normalize_path("a.ts:1, b.ts:2"), "a.ts")
-        self.assertEqual(script_utils.normalize_path("src/a.ts"), "src/a.ts")
-
-    def test_split_location_returns_path_and_first_line(self):
-        self.assertEqual(script_utils.split_location("a.ts:12-20, b.ts:3"), ("a.ts", 12))
-        self.assertEqual(script_utils.split_location("a.ts"), ("a.ts", 0))
-        self.assertEqual(script_utils.split_location("a.ts:x"), ("a.ts", 0))
 
     def test_append_jsonl_and_read_jsonl_round_trip_and_skip_torn_lines(self):
         directory = tempfile.TemporaryDirectory()
@@ -1084,13 +1063,6 @@ class PreloadedSkillsPromptTest(unittest.TestCase):
         self.assertEqual("", script_utils.preloaded_skills_prompt("code-reviewer", home))
         self.assertEqual([], script_utils.frontmatter_skills("---\nname: coder\n---\n\nskills:\n  - body-text\n"))
 
-    def test_json_string_list_reads_only_a_json_list_of_strings(self):
-        self.assertEqual(["a", "b"], script_utils.json_string_list('["a", "b"]'))
-        self.assertEqual([], script_utils.json_string_list("[]"))
-        for text in ("not json", '["a", 1]', '{"a": "b"}', '"a"', "null"):
-            with self.subTest(text):
-                self.assertIsNone(script_utils.json_string_list(text))
-
 
 class EndsOnApiErrorTest(unittest.TestCase):
     def test_only_a_last_record_flagged_as_an_api_error_counts(self):
@@ -1217,50 +1189,8 @@ class WorkTreeBlobRestoreTest(unittest.TestCase):
                 ["git", *argv], cwd=self.repo, env={**os.environ, **GIT_ENV}, check=True, capture_output=True
             )
 
-    def test_a_kept_blob_restores_the_file_byte_for_byte_after_an_edit(self):
-        (self.repo / "a.md").write_text("phase edit\n\n")
-        blob = script_utils.work_tree_blob(self.repo, "a.md", keep_object=True)
-        (self.repo / "a.md").write_text("coder edit\n")
-
-        self.assertTrue(script_utils.restore_blob(self.repo, "a.md", blob))
-
-        self.assertEqual((self.repo / "a.md").read_text(), "phase edit\n\n")
-
     def git_run(self, *argv):
         subprocess.run(["git", *argv], cwd=self.repo, env={**os.environ, **GIT_ENV}, check=True, capture_output=True)
-
-    def test_an_index_entry_is_restored_after_the_path_is_staged_again(self):
-        before = script_utils.index_entry(self.repo, "a.md")
-        (self.repo / "a.md").write_text("staged\n")
-        self.git_run("add", "a.md")
-        self.assertNotEqual(script_utils.index_entry(self.repo, "a.md"), before)
-
-        self.assertTrue(script_utils.restore_index_entry(self.repo, "a.md", before))
-
-        self.assertEqual(script_utils.index_entry(self.repo, "a.md"), before)
-        self.assertEqual((self.repo / "a.md").read_text(), "staged\n", "the work tree is left alone")
-
-    def test_a_path_that_was_not_in_the_index_is_taken_out_again(self):
-        (self.repo / "new.md").write_text("new\n")
-        self.assertIsNone(script_utils.index_entry(self.repo, "new.md"))
-        self.git_run("add", "new.md")
-
-        self.assertTrue(script_utils.restore_index_entry(self.repo, "new.md", None))
-
-        self.assertIsNone(script_utils.index_entry(self.repo, "new.md"))
-        self.assertTrue((self.repo / "new.md").exists())
-
-    def test_a_glob_character_path_is_taken_out_without_touching_a_path_the_glob_matches(self):
-        (self.repo / "ab.txt").write_text("tracked\n")
-        self.git_run("add", "ab.txt")
-        self.git_run("commit", "-q", "-m", "ab")
-        (self.repo / "a[b].txt").write_text("new\n")
-        self.git_run("add", "a[b].txt")
-
-        self.assertTrue(script_utils.restore_index_entry(self.repo, "a[b].txt", None))
-
-        self.assertIsNone(script_utils.index_entry(self.repo, "a[b].txt"))
-        self.assertIsNotNone(script_utils.index_entry(self.repo, "ab.txt"))
 
     def test_a_failed_index_listing_raises_in_place_of_reading_as_not_in_the_index(self):
         with unittest.mock.patch.object(script_core, "git_output", return_value=None), self.assertRaises(RuntimeError):
@@ -1322,51 +1252,6 @@ class WorkTreeBlobRestoreTest(unittest.TestCase):
             self.assertEqual(script_utils.index_entries(self.repo, []), {})
 
         fake_git.assert_not_called()
-
-    def test_the_blob_at_a_commit_matches_the_index_and_is_none_for_a_missing_file(self):
-        head = script_utils.head_commit(self.repo)
-
-        self.assertEqual(
-            script_utils.blob_at_commit(self.repo, head, "a.md"), script_utils.index_entry(self.repo, "a.md").blob
-        )
-        self.assertIsNone(script_utils.blob_at_commit(self.repo, head, "missing.md"))
-
-    def test_a_crlf_file_comes_back_with_its_crlf_line_endings_under_autocrlf(self):
-        subprocess.run(["git", "config", "core.autocrlf", "true"], cwd=self.repo, check=True, capture_output=True)
-        (self.repo / "a.md").write_bytes(b"phase\r\nedit\r\n")
-        blob = script_utils.work_tree_blob(self.repo, "a.md", keep_object=True)
-        (self.repo / "a.md").write_bytes(b"coder edit\r\n")
-
-        self.assertTrue(script_utils.restore_blob(self.repo, "a.md", blob))
-
-        self.assertEqual((self.repo / "a.md").read_bytes(), b"phase\r\nedit\r\n")
-
-    def test_no_blob_deletes_the_file_and_an_unknown_blob_leaves_it(self):
-        (self.repo / "b.md").write_text("new\n")
-        self.assertTrue(script_utils.restore_blob(self.repo, "b.md", None))
-        self.assertFalse((self.repo / "b.md").exists())
-
-        self.assertFalse(script_utils.restore_blob(self.repo, "a.md", "0" * 40))
-        self.assertEqual((self.repo / "a.md").read_text(), "one\n\n")
-
-    def test_a_target_that_cannot_be_written_or_deleted_returns_false(self):
-        blob = script_utils.work_tree_blob(self.repo, "a.md", keep_object=True)
-        (self.repo / "dir.md").mkdir()
-        (self.repo / "dir.md" / "inner").write_text("x\n")
-
-        self.assertFalse(script_utils.restore_blob(self.repo, "dir.md", blob))
-        self.assertFalse(script_utils.restore_blob(self.repo, "dir.md", None))
-        self.assertEqual(sorted(entry.name for entry in self.repo.iterdir() if entry.name.endswith(".tmp")), [])
-
-    def test_a_failed_atomic_write_returns_false_and_leaves_the_file_unchanged(self):
-        blob = script_utils.work_tree_blob(self.repo, "a.md", keep_object=True)
-        (self.repo / "a.md").write_text("coder edit\n")
-
-        with unittest.mock.patch.object(script_core, "write_text_atomically", side_effect=OSError("disk full")):
-            restored = script_utils.restore_blob(self.repo, "a.md", blob)
-
-        self.assertFalse(restored)
-        self.assertEqual((self.repo / "a.md").read_text(), "coder edit\n")
 
 
 class CommittedTextTest(unittest.TestCase):

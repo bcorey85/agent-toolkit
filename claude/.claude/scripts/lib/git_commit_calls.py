@@ -6,14 +6,13 @@ from typing import NamedTuple
 
 import bash_ast
 import launched_command
-import script_utils
 from command_words import (
     flags_before_value,
     options_before_separator,
     value_letter_ends_cluster,
     without_flag_values,
 )
-from git_subcommand_options import git_c_directory, git_c_settings, git_options, is_git_word
+from git_subcommand_options import git_c_directory, git_options, is_git_word
 from launched_command import command_after_wrappers, runs_through_launcher, wrapper_moves_directory
 
 # Subcommands that make a commit when they run; `rebase` does so only with `--continue` or `--skip`.
@@ -90,19 +89,6 @@ def merge_stays_uncommitted(arguments):
     return last_flag(arguments, FF_FLAGS) == "--ff-only"
 
 
-def config_value(name, options, directory, git_timeout):
-    """The value of the config key `name` for a call with git options `options` run in `directory`: the call's own `-c`
-    option first, then the config of `directory`; "" when it is unset; None when it cannot be read (git fails or times
-    out, or `directory` is None). Section and key names are not case-sensitive, so `name` must have no subsection,
-    whose case git keeps."""
-    from_options = git_c_settings(options).get(name.lower())
-    if from_options is not None:
-        return from_options
-    if directory is None:
-        return None
-    return script_utils.configured_value(directory, name, timeout=git_timeout)
-
-
 def git_call_commits(words):
     """True when the git call in `words` makes a commit by itself: `commit`, `merge`, `cherry-pick`, `revert` or `am`,
     unless the call is `--abort` or `--quit` alone or leaves the result uncommitted
@@ -137,7 +123,7 @@ def runs_commit_call(words):
     """True when the simple command has a git call (git_call_starts) that makes a commit: commit, merge,
     cherry-pick, revert, am, rebase --continue or --skip (git_call_commits). A git word past index 0 counts
     only behind a LAUNCHER_PROGRAMS program or `find -exec`/`-execdir` (runs_through_launcher).
-    Aliases are not read here; git_alias_commits.git_words_make_commit judges them (through placement)."""
+    Aliases are not read here."""
     words = command_after_wrappers(words)
     return any(git_call_commits(words[index:]) for index in git_call_starts(words))
 

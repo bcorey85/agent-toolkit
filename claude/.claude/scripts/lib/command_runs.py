@@ -2,13 +2,11 @@
 `full-check/command-runs.jsonl` of the git dir, its output in `full-check/command-runs/<run_id>.log`.
 
 A row is matched on the folder, the command text, HEAD, the tree with the notes paths and the plan left out, and the
-environment digest (lib/gate_env.py), and lives for gate_env.MAX_GATE_AGE_SECONDS. A hand-back gate row also matches an
-environment that differs only as gate_env.names_differing_from_hand_back allows. A run whose working tree differs after
-it from before it leaves no row."""
+environment digest (lib/gate_env.py), and lives for gate_env.MAX_GATE_AGE_SECONDS. A run whose working tree differs
+after it from before it leaves no row."""
 
 import json
 import pathlib
-import re
 import sys
 import time
 import uuid
@@ -18,33 +16,15 @@ import failure_report
 import file_lock
 import full_check_receipt
 import gate_env
-import notes_paths
 import process_group
 import script_utils
 import worktree_snapshot
 
 HAND_BACK_GATE = "hand-back gate"
-TARGETED_CHECK = "targeted check"
 STORE_GIT_PATH = "full-check/command-runs.jsonl"
 LOG_FOLDER_GIT_PATH = "full-check/command-runs"
 LOCK_GIT_PATH = "full-check/command-runs.lock"
 LOCK_SECONDS = 30
-# `docs` as a whole folder name in a command text.
-DOCS_FOLDER_NAME = re.compile(r"(?<![\w.-])docs(?![\w.-])")
-ROW_TYPES = {
-    "run_id": str,
-    "source": str,
-    "command": str,
-    "cwd": str,
-    "head": str,
-    "tree": str,
-    "env_digest": str,
-    "env": dict,
-    "exit": int,
-    "changed": dict,
-    "created": list,
-    "at": (int, float),
-}
 
 
 class CommandState(NamedTuple):
@@ -134,66 +114,6 @@ def record_finished_run(source, state, finished):
         print(f"command runs: the run of {state.command!r} was not recorded: {error}", file=sys.stderr)
 
 
-def find_reusable_run(state):
-    """The newest row of this command on this tree and environment. Its exit code and file changes are the caller's to
-    judge."""
-    nothing = Lookup(None, [])
-    if not state.head or not state.tree or _reads_beyond_the_key(state):
-        return nothing
-
-    path = script_utils.git_path(state.repo, STORE_GIT_PATH)
-    if path is None:
-        return nothing
-
-    try:
-        rows, torn = _read_rows(path)
-    except OSError as error:
-        print(f"command runs: cannot read {path}: {error}", file=sys.stderr)
-        return nothing
-
-    if torn:
-        return nothing
-
-    key = {"cwd": state.cwd, "command": state.command, "head": state.head, "tree": state.tree}
-    same_place = [row for row in rows if all(row.get(name) == value for name, value in key.items())]
-    digest = gate_env.env_digest(state.env)
-    same_environment = [row for row in same_place if _had_same_environment(row, state, digest)]
-    if same_environment:
-        return Lookup(_recorded_run(state.repo, same_environment[-1]), [])
-    if not same_place:
-        return nothing
-
-    other = _recorded_run(state.repo, same_place[-1])
-    if other is None:
-        return nothing
-    differs = gate_env.differing_env_names(other.row["env"], gate_env.env_hashes(state.env))
-    return Lookup(None, differs)
-
-
-def _had_same_environment(row, state, digest):
-    if row.get("env_digest") == digest:
-        return True
-    if row.get("source") != HAND_BACK_GATE or not isinstance(row.get("env"), dict):
-        return False
-    if gate_env.uses_harness_difference(state.command):
-        return False
-    return not gate_env.names_differing_from_hand_back(row["env"], state.env)
-
-
-def _reads_beyond_the_key(state):
-    """Whether the command's text uses something a row's key leaves out: an ignored variable, the plan, a notes path or
-    a docs folder."""
-    command = state.command
-    if gate_env.uses_excluded_variable(command) or DOCS_FOLDER_NAME.search(command):
-        return True
-
-    entries, _errors = notes_paths.committed_notes_list(state.repo)
-    left_out = [entry.rstrip("/") for entry in entries]
-    if state.plan:
-        left_out.append(pathlib.Path(state.plan).name)
-    return any(name in command for name in left_out)
-
-
 def _is_recordable(state, finished):
     code = finished.exit_code
     if code is None or process_group.is_stop_exit(code):
@@ -203,25 +123,6 @@ def _is_recordable(state, finished):
     if full_check_receipt.current_fingerprint(state.repo, state.log) != state.checked_tree:
         return False
     return code == 0 or failure_report.read_unittest(state.repo, finished.output).blocks is not None
-
-
-def _recorded_run(repo, row):
-    """The row with its output, or None when it is incomplete, too old or has lost its log."""
-    if not all(isinstance(row.get(name), expected) for name, expected in ROW_TYPES.items()):
-        return None
-    if time.time() - row["at"] > gate_env.MAX_GATE_AGE_SECONDS:
-        return None
-
-    folder = script_utils.git_path(repo, LOG_FOLDER_GIT_PATH)
-    if folder is None:
-        return None
-    log_file = folder / f"{row['run_id']}.log"
-    try:
-        output = log_file.read_text(encoding="utf-8", errors="replace")
-    except OSError as error:
-        print(f"command runs: cannot read {log_file}: {error}", file=sys.stderr)
-        return None
-    return RecordedRun(row, output)
 
 
 def _read_rows(path):

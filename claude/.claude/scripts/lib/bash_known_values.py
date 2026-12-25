@@ -87,15 +87,6 @@ def _chain_end(parsed, top, position):
     return end
 
 
-def _is_top_level(parsed, statement, depth):
-    """True when the statement runs once, in the shell itself, in the order it is written."""
-    if depth or statement.compound or statement.background or statement.negated:
-        return False
-    if statement.operator in ("||", "|", "|&"):
-        return False
-    return bash_ast.next_in_pipeline(parsed, statement.index) is None
-
-
 def _runs_once(parsed, statement):
     """True when the statement runs once, in the shell itself, in the order it is written."""
     if statement.compound or statement.background or statement.negated:
