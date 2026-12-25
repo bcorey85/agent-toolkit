@@ -77,7 +77,7 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
   `severity` names; go to Step 4.
 - `phase` scope: no reviewer at all (go to Step 5's check).
 - Other scopes, round 1: `code-reviewer` and `docs-reviewer`; plus `test-reviewer` when any test file changed or the
-  scope is `branch-exit`; plus
+  scope is `branch-exit` (`/review` only: `/close-branch` sends no test-reviewer); plus
   `domain-language-reviewer` when the repo tracks a glossary (`git ls-files ':(icase,glob)**/glossary.md'`); plus
   `smell-reviewer`. The code-reviewer files no structure, comment, repo-rule or unasked-file findings, so these reach no one
   else. When the round has
@@ -128,8 +128,8 @@ Then `<notes>`.
 Then, for the test-reviewer with a plan: `The plan's test strategy binds every phase. File a fix for each changed
 source the diff leaves without the tests it asks for:` followed by the plan's Testing Strategy section.
 
-Then, for the test-reviewer in `branch-exit` scope: `scope: cull`, then the spec path and the `acceptance-criteria.md`
-path beside the plan (`none` for each that does not exist).
+Then, for the test-reviewer in `branch-exit` scope (`/review` only): `scope: cull`, then the spec path and the
+`acceptance-criteria.md` path beside the plan (`none` for each that does not exist).
 
 Then, for the lens code-reviewer, both lenses as two angles, in this form:
 
@@ -287,8 +287,8 @@ Then verify, in this order:
 4. **Checks, once, after the last fix.** When no further fix pass is coming, run the tests, lint and type checks of
    the parts the diff changes, with the commands the repo documents (CLAUDE.md, README, package scripts, CI
    workflow). Never run a whole suite: the repo's CI runs it. A command answered from a cache counts as run. A failure
-   the diff caused goes to one coder, with the Step 5 packet, the same scope, criteria, notes and approval rules, and
-   the output; then rerun only what failed. Record a failure that stays as `failed_check` in `<state>` (reason
+   the diff caused goes to one coder (in a close the main session fixes it), with the Step 5 packet, the same scope,
+   criteria, notes and approval rules, and the output; then rerun only what failed. Record a failure that stays as `failed_check` in `<state>` (reason
    `check_still_failing` when it ends the loop). Report each command with its result, and when the repo has no CI,
    that the whole suite was not run.
    After each fix pass check the final files against each affected `Ticket criteria` item in `<state>`.

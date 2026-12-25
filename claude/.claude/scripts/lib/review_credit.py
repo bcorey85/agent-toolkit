@@ -322,8 +322,7 @@ def write_credit(
 ):
     """Record a merge-base code-path review credit for `repo_dir`. Returns the written record, or None.
     A narrow review stores its merge-base sha as `base_ref`, so the row resolves after git prunes the folded base.
-    `review` ({scope, reviewers[, reviewed_tree]}) names the loop's scope, the reviewers that ran, an empty list
-    included, and the tree the last review read."""
+    `review` ({scope, reviewers}) names the loop's scope and the reviewers that ran, an empty list included."""
     top = script_utils.repo_root(repo_dir, timeout=timeout)
     if top is None:
         return None

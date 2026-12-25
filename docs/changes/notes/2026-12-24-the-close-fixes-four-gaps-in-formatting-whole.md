@@ -16,7 +16,7 @@ unmeasured: "No full close has run on the new text; paid replays are still to co
 
 ## Change
 
-The fix pass runs a formatter only when the repo itself runs it. A whole-suite command is narrowed to the changed parts where the repo has CI, and runs once where it has none. Credit also needs every criterion met. The review rows of a round go in one Bash call, each row's content unchanged.
+The fix pass runs a formatter only when the repo itself runs it. A whole-suite command is narrowed to the changed parts in every repo. Without CI nothing runs the whole suite, and the last message says so. Credit also needs every criterion met. The review rows of a round go in one Bash call, each row's content unchanged. The close writes the rows before the credit: an escape is tied to the review runs logged before the credit, so with the old order every escape after a close was stored as found before it.
 
 ## Evidence
 

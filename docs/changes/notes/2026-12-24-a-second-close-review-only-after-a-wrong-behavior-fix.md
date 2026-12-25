@@ -2,7 +2,7 @@
 type: "Change"
 change_type: "changed"
 title: "The close reviews a second time only after a wrong-behavior fix"
-description: "Round 2 goes out when the fixes include a security, correctness or bug finding, or a file is still unread. It is one code-reviewer over the whole branch."
+description: "Round 2 goes out when the fixes include a security, correctness or bug finding, or a file is still unread. It is one code-reviewer over the whole branch, or over only the unread files when only they call for it."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T20:15:21-06:00"}
 seq: 28
 origin: "work-count"

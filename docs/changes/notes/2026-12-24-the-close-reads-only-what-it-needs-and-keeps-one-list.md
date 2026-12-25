@@ -2,7 +2,7 @@
 type: "Change"
 change_type: "changed"
 title: "The close reads only what it needs and keeps one list of what is open"
-description: "The close reads four parts of the review loop, runs two scripts less and copies the open points of the last phase stop into its own list. The session rules no longer demand the edit tools."
+description: "The close reads five parts of the review loop, runs two scripts less and copies the open points of the last phase stop into its own list. The session rules no longer demand the edit tools."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T20:50:00-06:00"}
 seq: 30
 origin: "work-count"

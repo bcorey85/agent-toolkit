@@ -7,7 +7,6 @@ hook itself."""
 
 import re
 
-import loop_transcript
 import script_utils
 from launched_command import command_call_arguments
 
@@ -123,23 +122,6 @@ def typed_prompt(record):
     if text is not None and text.strip():
         return text
     return None
-
-
-def is_user_message_with_attachments(record):
-    """Whether a turn starts with a message of several blocks, such as a screenshot with a line of text, that the user
-    sent. typed_prompt reads text alone and gives None for it."""
-    content = (record.get("message") or {}).get("content")
-    origin = record.get("origin")
-    is_human = isinstance(origin, dict) and origin.get("kind") == "human"
-    return is_human and isinstance(content, list) and starts_turn(record)
-
-
-def starts_user_turn(record):
-    """Whether the user began a turn with this record. A message typed while a turn ran reaches the session inside that
-    turn, before the user could read its end, so it is none."""
-    if loop_transcript.is_interrupt(record):
-        return False
-    return bool(typed_prompt(record)) or is_user_message_with_attachments(record)
 
 
 def latest_prompt(transcript_path):
