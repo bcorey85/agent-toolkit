@@ -10,7 +10,7 @@
       `03-decisions.md`.
     - **Left out:** each problem you found and leave alone, one short line each.
     - **Not reviewed:** each repair after the last review round that changed behavior, and what happens now.
-    - Every open ⚠ line, a scope warning first. More than two → one line each: the question, your rec and what it
+    - Every open ⚠ line, a scope warning first. More than one → one line each: the question, your rec and what it
       costs if wrong, with the blocks in `03-decisions.md`. Else one block each:
 
       ```
@@ -32,8 +32,8 @@
       - Rec: from 5% up, because most changes are a few cents.
       ```
 
-      Mark each line or block as `~/.claude/display.md` marks asks, with 🔷 in place of ❓ on a decision (D) heading and ➡ before `Rec:`.
-      Changed ticket lines share one block, a line each: `These ticket lines change: … OK?`
+      Mark each line or block as `~/.claude/display.md` marks asks, with 🔷 in place of ❓ on a decision (D) heading.
+      Changed ticket lines, the scope warning's apart, share one ask, a line each: `These ticket lines change: … OK?`
       Every plan check that touches an outside account or needs a secret key, the close's too, shares one ⚠ line: which
       account, what the runs create, in which phases, reruns included. Log the yes in those words: `/code` runs on it.
       Never a live or paid account: the user runs those.
