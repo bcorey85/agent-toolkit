@@ -11,8 +11,6 @@ HANDOFF_FILE = "handoff.txt"
 SCOPE_FILE = "review-scope.json"
 CLOSE_RECAP_FILE = "close-recap.md"
 RULINGS_FILE = "rulings.jsonl"
-# The id of the newest /review or /close-branch run, which identifies its rulings.
-REVIEW_RUN_ID_FILE = "review-run.id"
 PHASE_START_SCRIPT = "phase_start.py"
 # The prose loop's end of a phase: its targeted check, the change-file check and the plan tick.
 FULL_CHECK_SCRIPT = "full_check.py"

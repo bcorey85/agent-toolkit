@@ -6,7 +6,6 @@ import json
 import pathlib
 import urllib.parse
 
-import code_run_folder
 import format_files
 import gate_env
 import git_raw_diff
@@ -91,7 +90,6 @@ def has_ruff_only_fallback(repo):
 
 
 def close_preflight(repo, args):
-    code_run_folder.renew_review_run_id(repo)
     base = require_git_output(repo, "rev-parse", "--verify", "--end-of-options", f"{args.base}^{{commit}}")
     config = repo / pre_commit_format.PRE_COMMIT_CONFIG
     paths = script_utils.changed_files(repo, base, with_deleted=True)
