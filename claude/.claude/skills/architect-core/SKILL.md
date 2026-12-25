@@ -17,7 +17,11 @@ Designing against an external protocol, SDK, or pattern with NO research provide
 
 Some orchestrating sessions dispatch twice: Stage 1 means **exploration brief** (explicitly NOT a plan); Stage 2 means full plan from resolved decisions. Honor the stage; never re-litigate resolved decisions.
 
-**Goal-blind research documents are factual ground truth.** Ticket and research disagreement means **say so plainly**, never quietly reconcile.
+**`02-research.md` is a map: it says where things are, not how they work.**
+
+- Take without checking where each place is, and every line under `## Not visible in one place`. Never run a search again that the map names.
+- Open the code for what a place does, before the design rests on it.
+- The map disagrees with the ticket or with code you opened → **say so plainly**, never quietly reconcile. The code wins over the map.
 
 The Stage 1 exploration brief has seven items:
 

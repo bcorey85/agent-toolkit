@@ -71,7 +71,7 @@ class TestGoalBlindResearch(unittest.TestCase):
         self.fake_claude.write_text(FAKE_CLAUDE, encoding="utf-8")
         self.fake_claude.chmod(self.fake_claude.stat().st_mode | stat.S_IXUSR)
 
-    def _run(self, mode="pass", source_ticket=None):
+    def _run(self, mode="pass", source_ticket=None, task_dir="docs/plans/demo"):
         env = os.environ.copy()
         env["FAKE_STATE_DIR"] = str(self.state)
         env["FAKE_MODE"] = mode
@@ -81,7 +81,7 @@ class TestGoalBlindResearch(unittest.TestCase):
             "--ticket",
             "docs/plans/demo/00-ticket.md",
             "--task-dir",
-            "docs/plans/demo",
+            task_dir,
             "--repo",
             str(self.repo),
             "--claude-bin",
@@ -106,6 +106,11 @@ class TestGoalBlindResearch(unittest.TestCase):
         proc, calls = self._run(source_ticket="./.scratch/t.md")
         self.assertEqual(proc.returncode, 0, msg=proc.stderr)
         self.assertIn("exclude: !{docs/plans/demo/**,.scratch/**}", calls[2]["prompt"])
+
+    def test_an_absolute_task_folder_is_excluded_from_the_repo_root(self):
+        proc, calls = self._run(task_dir=str(self.repo / "docs/plans/demo"))
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+        self.assertIn("exclude: !{docs/plans/demo/**}", calls[2]["prompt"])
 
     def test_the_headless_claude_gets_no_herdr_variables(self):
         herdr_names = ["HERDR_ENV", "HERDR_PANE_ID", "HERDR_TAB_ID", "HERDR_WORKSPACE_ID", "HERDR_SOCKET_PATH"]
