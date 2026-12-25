@@ -35,7 +35,7 @@ A conversation about what the feature should be: never a list of questions, neve
 
 12. **Look for what could change what gets built.** Walk through the finished work as the people who use and run it:
     the next morning, two people at once, a mistake to undo, a service that is down, who may see or keep private
-    details. Look each doubt up. Then settle:
+    details. Look each doubt up. Settle:
 
     - **What you found** that changes how the ticket looks. Check it again before you send it.
     - **The areas** where two sensible owners of this product would want different things. For each: what you would do,
@@ -43,7 +43,8 @@ A conversation about what the feature should be: never a list of questions, neve
 
 12a. **How open is the ticket?**
 
-    - **A fix, or no such area,** and no Scope warning, or the user told you to decide everything → no conversation.
+    - **No such area** and no Scope warning, or the user told you to decide everything → no conversation. A bug
+      label never decides it.
       Write under `## Intent`, as yours, what it is for, what you will build and the size. Say it in three lines and
       go on.
     - **One area** → start at step 12c.
@@ -63,7 +64,7 @@ A conversation about what the feature should be: never a list of questions, neve
     Which of these do you care about? I would start with 1. I settle the rest the way it says here.
     ```
 
-    An area they leave out is settled that way: never bring it up again. An open **Scope warning** is the first area.
+    An area they leave out is settled that way for good. An open **Scope warning** is the first area.
 
 12c. **Talk through the picked areas, one a turn.** At most 120 words, as to a colleague:
 
@@ -76,7 +77,7 @@ A conversation about what the feature should be: never a list of questions, neve
 
     - Say what you think, what you would build and what would prove you wrong, and let them react.
     - You do the design. Never ask what the product should do, in a real case or a made-up one: say what you would do.
-    - Never list options. Name another design only when an answer makes you want to build it.
+    - Never list options. Name another design only when an answer makes you want it.
     - Next turn: what their answer tells you, how the design changes, then the harder case it raises, with what you
       would do. None → the next area.
 
