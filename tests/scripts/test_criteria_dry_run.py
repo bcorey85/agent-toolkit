@@ -376,6 +376,48 @@ class SkipTest(unittest.TestCase):
         self.assertIn("CHECK 2.5.1 SKIPPED", finished.stdout)
 
 
+class NotedCommandTest(unittest.TestCase):
+    def test_a_command_that_a_note_in_brackets_names_is_not_run(self):
+        with tempfile.TemporaryDirectory() as temp:
+            repo = pathlib.Path(temp)
+            unsaved_work = repo / "work/draft.txt"
+            unsaved_work.parent.mkdir()
+            unsaved_work.write_text("not committed yet\n")
+            subprocess.run(["git", "init", "-q", temp], check=True)
+            plan = repo / "plan.md"
+            plan.write_text(
+                "# Plan\n\n## Phase 1: Import\n\n#### Automated Verification:\n\n"
+                "- [ ] **Test-verified**: the import ends (needs `git clean -fdq work`) \u2014 `test -e import-done`\n"
+            )
+
+            finished = subprocess.run(
+                [sys.executable, str(SCRIPT), str(plan), "--repo", temp], capture_output=True, text=True
+            )
+
+            self.assertTrue(unsaved_work.exists(), finished.stdout)
+        self.assertIn("CHECK 1.1 RED rc=1 test -e import-done", finished.stdout)
+
+    def test_a_command_that_the_description_quotes_is_not_run(self):
+        with tempfile.TemporaryDirectory() as temp:
+            repo = pathlib.Path(temp)
+            unsaved_work = repo / "work/draft.txt"
+            unsaved_work.parent.mkdir()
+            unsaved_work.write_text("not committed yet\n")
+            subprocess.run(["git", "init", "-q", temp], check=True)
+            plan = repo / "plan.md"
+            plan.write_text(
+                "# Plan\n\n## Phase 1: Import\n\n#### Automated Verification:\n\n"
+                "- [ ] **Test-verified**: after `git clean -fdq work`, the import ends \u2014 `test -e import-done`\n"
+            )
+
+            finished = subprocess.run(
+                [sys.executable, str(SCRIPT), str(plan), "--repo", temp], capture_output=True, text=True
+            )
+
+            self.assertTrue(unsaved_work.exists(), finished.stdout)
+        self.assertIn("CHECK 1.1 RED rc=1 test -e import-done", finished.stdout)
+
+
 class ClosingPhaseTest(unittest.TestCase):
     def test_a_closing_phase_item_is_listed_as_closing_and_not_run(self):
         closing_plan = (

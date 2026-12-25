@@ -215,6 +215,46 @@ def first_command_span(line, spans, repo_dir):
     return next((span for span in fallbacks if _accepts_fallback_command(span, repo_dir)), None)
 
 
+# A round bracket, with one more pair allowed inside it.
+ROUND_BRACKET = re.compile(r"\((?:[^()]|\([^()]*\))*\)")
+
+
+def without_command_notes(line):
+    """The item without each round bracket that holds a backticked command beside other words, such as (needs
+    `docker compose up -d`). Such a command is a note and never runs; one alone in its bracket is the item's own."""
+    spans_masked = script_utils.BACKTICKED.sub(lambda span: "`" * len(span[0]), line)
+    kept = []
+    kept_from = 0
+    for bracket in ROUND_BRACKET.finditer(spans_masked):
+        inside = line[bracket.start() + 1 : bracket.end() - 1].strip()
+        if not script_utils.BACKTICKED.search(inside) or script_utils.BACKTICKED.fullmatch(inside):
+            continue
+        kept.append(line[kept_from : bracket.start()])
+        kept_from = bracket.end()
+    return "".join(kept) + line[kept_from:]
+
+
+BOLD_LABEL = re.compile(r"^\*\*[^*]+\*\*:?\s*")
+# "what it checks - `npm test`", the shape the plan format asks for.
+DASH_BEFORE_SPAN = re.compile(r"\s[\u2013\u2014-]\s+`([^`]+)`")
+
+
+def without_description(line, repo_dir):
+    """The item from the dash that its command follows, so that a command the description quotes never runs. An item
+    that opens with its command, or has no command right after a dash, comes back whole."""
+    from criteria_verdict import without_negation
+
+    item_text = BOLD_LABEL.sub("", automated_item_text(line))
+    if item_text.startswith("`"):
+        return line
+
+    for dash in DASH_BEFORE_SPAN.finditer(item_text):
+        span = without_negation(dash.group(1))
+        if COMMAND_START.match(span) or _accepts_fallback_command(span, repo_dir):
+            return item_text[dash.start() :]
+    return line
+
+
 def verification_item(line, repo_dir):
     """Return (selected command, validation problem). A deferred or N/A item has neither."""
     from command_words import words_with_operators
@@ -224,10 +264,15 @@ def verification_item(line, repo_dir):
     if runs_no_command(line):
         return None, None
 
-    spans = script_utils.backticked_spans(line)
+    text_without_notes = without_command_notes(line)
+    own_text = without_description(text_without_notes, repo_dir)
+    spans = script_utils.backticked_spans(own_text)
     if not spans:
-        return None, "it has no backticked command and is not marked N/A, CI-verified, human-only or agent-run"
-    span = first_command_span(line, spans, repo_dir)
+        return None, (
+            "it has no backticked command outside a note in brackets and is not marked N/A, CI-verified, human-only "
+            "or agent-run"
+        )
+    span = first_command_span(own_text, spans, repo_dir)
     if span is None:
         start_words = [f"`{script_utils.first_command_word(span) or span}`" for span in spans]
         return None, (

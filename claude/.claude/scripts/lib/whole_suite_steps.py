@@ -71,9 +71,9 @@ def script_runner_words(words):
     if len(words) > 1 and words[0] in ("pnpm", "yarn") and words[1] in check_scope.CHECK_PROGRAMS:
         words = words[1:]
 
-    pytest = check_scope.pytest_invocation(words)
-    if pytest:
-        return pytest.words
+    pytest_words = check_scope.pytest_invocation(words)
+    if pytest_words:
+        return pytest_words
     if words and words[0].endswith(".js"):
         words = [words[0].removesuffix(".js"), *words[1:]]
     return by_runner_name(words)

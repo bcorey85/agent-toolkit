@@ -49,6 +49,32 @@ class PlanFormatPathCharsTest(unittest.TestCase):
         self.assertEqual(paths, {"src/routes/$id.tsx", "src/routes/+page.svelte"})
 
 
+class NamedPathsTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.repo = pathlib.Path(folder.name)
+        for name in ("app.py", "test_app.py"):
+            (self.repo / name).write_text("")
+
+    def test_a_repo_root_file_is_named_like_a_nested_one(self):
+        root = plan_format.named_paths("- `app.py`\n- `test_app.py`\n", self.repo)
+        nested = plan_format.named_paths("- `pkg/b.py`\n- `tests/test_b.py`\n", self.repo)
+
+        self.assertEqual(["app.py", "test_app.py"], root)
+        self.assertEqual(["pkg/b.py", "tests/test_b.py"], nested)
+
+    def test_a_bare_dotted_name_that_is_no_repo_root_file_is_no_path(self):
+        found = plan_format.named_paths("Use `os.path` on `row.ts` and `test_gone.py`.\n", self.repo)
+
+        self.assertEqual([], found)
+
+    def test_a_sveltekit_route_path_with_a_plus_is_a_path(self):
+        found = plan_format.named_paths("**File**: `src/routes/+page.svelte`\n", self.repo)
+
+        self.assertEqual(["src/routes/+page.svelte"], found)
+
+
 class SectionShapeTest(unittest.TestCase):
     def test_template_items_carry_phase_text_checked_state_and_line(self):
         items = parse(TEMPLATE)
@@ -270,7 +296,9 @@ class PhaseSectionsTest(unittest.TestCase):
         plan_lines = "\n".join(["## Phase Status", "", *status_lines, "", *sections, ""]).splitlines()
         self.assertEqual(ids, [e["number"] for e in plan_format.parse_plan_with_closing_phases(plan_lines)["entries"]])
         for i in ids:
-            self.assertEqual(f"## Phase {i}: Title {i}\nbody {i}", plan_format.phase_text(plan_lines, i))
+            section = plan_format.phase_section(plan_lines, i)
+            found_lines = plan_lines[section["start"] : section["end"]]
+            self.assertEqual([f"## Phase {i}: Title {i}", f"body {i}"], found_lines)
 
     def test_parse_plan_fails_a_status_entry_with_no_section_closing_phases_included(self):
         lines = ["## Phase Status", f"- [ ] Phase {self.ONE}: build", f"- [ ] Phase {self.TWO}: Recap", ""]
@@ -1261,11 +1289,6 @@ class ClosingPhaseHelpersTest(unittest.TestCase):
     def test_closing_phases_with_sections_have_no_failures(self):
         plan = plan_format.parse_plan(CLOSING_PLAN.split("\n"), plan_format.closing_skill)
         self.assertEqual([], plan["failures"])
-
-    def test_phase_text_is_the_section_or_none(self):
-        lines = CLOSING_PLAN.split("\n")
-        self.assertEqual("## Phase 1: Build\n\nbuild text\n", plan_format.phase_text(lines, "1"))
-        self.assertIsNone(plan_format.phase_text(lines, "9"))
 
     def test_the_failure_rows_name_the_plan_line_kind_and_detail(self):
         plan = {"failures": [{"line": 4, "kind": "duplicate-id", "detail": "Phase 1 twice"}]}

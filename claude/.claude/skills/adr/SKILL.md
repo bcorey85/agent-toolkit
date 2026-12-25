@@ -23,7 +23,7 @@ When there is no real decision (or the repo forbids `docs/decisions/`), skip dra
 
 ## Sources (best-first)
 
-1. An `/eng-spec` task dir (`spec.md` decisions, `03-decisions.md` richer ledger plus Direction and Constraints, `02-research.md` facts), from `$ARGUMENTS` or branch/ticket key.
+1. An `/eng-spec` task dir, from `$ARGUMENTS` or branch/ticket key: `spec.md` decisions; `03-decisions.md` richer ledger plus Direction and Constraints, and each Intent answer that later work must keep, in the user's words; `02-research.md` facts.
 2. A legacy flat plan file (or the old `docs/eng-specs/`).
 3. The conversation — design decisions discussed and resolved above.
 4. The branch diff — what shipped plus uncovered anti-patterns. Not a code tour: ADR explains the decision, eng-arch the code.

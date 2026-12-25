@@ -107,7 +107,7 @@ def package_steps(package_dir, package_rel, program, guesses_tests):
         test_command = gate_commands.package_script_command(program, package_rel, TEST_TARGET)
         return [*steps, test_command]
 
-    runner, _ = gate_commands.js_test_runner(dependencies, scripts)
+    runner = gate_commands.js_test_runner(dependencies)
     if not runner:
         return steps
 

@@ -1,5 +1,14 @@
 # Display
 
+## One Screen
+
+Every message to the user fits one laptop screen: at most 30 lines as the terminal shows them, about 200 words. Reading and answering must need no scrolling.
+
+- Put what needs an answer last, and cut what changes nothing for the user.
+- Too much to fit → each part that a skill asks for gets one short line, and the full text goes in a file that the message names. Every ask, failure and uncertain point keeps its line.
+- Too many asks to fit → one line each with your recommendation, the costliest first.
+- Longer only when the user asks for it.
+
 ## Asks to the User
 
 When one message puts two or more asks to the user, start each on its own line with ❓ and its number, put ➡ before your recommendation, and put a `---` line between them.

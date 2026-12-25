@@ -96,12 +96,59 @@ class CheckDiscoveryTest(unittest.TestCase):
 
         self.assertEqual("yarn test", self.discovered())
 
+    def test_a_root_package_runs_its_binaries_through_a_launcher_the_scope_reader_knows(self):
+        self.write_package(devDependencies={"eslint": "9"})
+        cases = {
+            "npm exec -- eslint .": None,
+            "pnpm exec eslint .": "pnpm-lock.yaml",
+            "yarn run eslint .": "yarn.lock",
+        }
+        for wanted, lock_file in cases.items():
+            with self.subTest(wanted=wanted):
+                for stale in ("pnpm-lock.yaml", "yarn.lock"):
+                    (self.repo / stale).unlink(missing_ok=True)
+                if lock_file:
+                    self.write(lock_file, "")
+
+                command = self.discovered()
+
+                self.assertEqual(wanted, command)
+                self.assertEqual("whole", check_scan.command_check_scope(command, self.repo))
+
     def test_a_django_repo_gets_ruff_and_manage_py_test_through_the_lock_file_runner(self):
         self.write("manage.py", "")
         self.write("pyproject.toml", "[tool.ruff]\nline-length = 100\n")
         self.write("uv.lock", "")
 
         self.assertEqual("uv run ruff check && uv run python manage.py test --noinput", self.discovered())
+
+    def test_a_django_repo_without_pytest_django_settings_runs_manage_py_test_and_ruff_as_its_own_program(self):
+        self.write("manage.py", "")
+        self.write("pyproject.toml", "[tool.ruff]\n[tool.pytest.ini_options]\naddopts = '-q'\n")
+
+        self.assertEqual("ruff check && python3 manage.py test --noinput", self.discovered())
+
+    def test_a_django_repo_with_pytest_django_settings_keeps_pytest(self):
+        self.write("manage.py", "")
+        settings_files = {
+            "pytest.ini": "[pytest]\nDJANGO_SETTINGS_MODULE = app.settings\n",
+            "setup.cfg": "[tool:pytest]\nDJANGO_SETTINGS_MODULE = app.settings\n",
+            "conftest.py": "import os\nos.environ.setdefault('DJANGO_SETTINGS_MODULE', 'app.settings')\n",
+        }
+        for name, text in settings_files.items():
+            with self.subTest(name=name):
+                self.write(name, text)
+
+                self.assertEqual("python3 -m pytest", self.discovered())
+                (self.repo / name).unlink()
+
+    def test_python_commands_run_through_the_virtualenv_python(self):
+        self.write("pyproject.toml", "[tool.ruff]\n")
+        (self.repo / "tests").mkdir()
+        (self.repo / ".venv" / "bin").mkdir(parents=True)
+        (self.repo / ".venv" / "bin" / "python").write_text("")
+
+        self.assertEqual(".venv/bin/python -m ruff check && .venv/bin/python -m pytest", self.discovered())
 
     def test_a_shell_wrapper_manage_py_runs_through_its_shell_not_python(self):
         self.write("manage.py", '#!/usr/bin/env bash\ncd backend && python manage.py "$@"\n')

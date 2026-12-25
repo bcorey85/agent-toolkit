@@ -34,7 +34,6 @@ from launcher_options import (  # noqa: F401  (re-exported: callers import these
     option_takes_next_word,
     read_launcher_options,
     runs_through_launcher,
-    value_taking_letters,
 )
 
 GROUP_WORDS = {"{", "!", "if", "then", "elif", "else", "while", "until", "do"}
@@ -387,54 +386,6 @@ def _shell_option_takes_value(word):
     return word in SHELL_VALUE_OPTIONS or (not word.startswith("--") and word[-1] in "oO")
 
 
-def _script_option_width(word, rules):
-    # None marks an option that selects something other than a positional script.
-    if rules is None:
-        if word in {"--help", "--version"} or (command_words.is_short_cluster(word) and set(word[1:]) & {"c", "s"}):
-            return None
-        return 2 if _shell_option_takes_value(word) else 1
-
-    value_options = rules["value_options"]
-    attached = set(rules["attached_value_letters"])
-    stop_flags = rules["no_stdin_code_flags"] | rules["inline_code_flags"] | set(COMMAND_VALUE_FLAGS)
-    if word.partition("=")[0] in stop_flags or is_inline_code_option(word, rules):
-        return None
-    if command_words.is_short_cluster(word):
-        value_letters = value_taking_letters(value_options, attached)
-        flags = command_words.flags_before_value(word, value_letters)
-        next_letter = word[1 + len(flags) : 2 + len(flags)]
-        if (next_letter and next_letter in attached) or any(f"-{letter}" in stop_flags for letter in flags):
-            return None
-    return 2 if option_takes_next_word(word, value_options, attached) else 1
-
-
-def script_operand_index(words):
-    """Index of a named script in unwrapped words: 0 for a direct command, None for an interpreter without one."""
-    family = interpreter_family(words[0])
-    program = os.path.basename(words[0]).lower()
-    shell = program in SHELL_INTERPRETERS
-    if family is None and not shell:
-        return 0
-
-    rules = INTERPRETER_FAMILIES[family] if family is not None else None
-    index = 1
-    option_prefixes = ("-", "+") if shell else ("-",)
-    while index < len(words):
-        word = words[index]
-        if word == "--" or (word == "-" and program in {"bash", "sh"}):
-            index += 1
-            break
-        if word in STDIN_PROGRAM_FILES or not word.startswith(option_prefixes):
-            break
-        width = _script_option_width(word, rules)
-        if width is None:
-            return None
-        index += width
-    if index < len(words) and words[index] not in STDIN_PROGRAM_FILES:
-        return index
-    return None
-
-
 def nested_code_text(words):
     """The command text a step hands to another command line: a shell's `-c` code (shell_code_argument), an `eval`
     step's joined arguments, or an `ssh` step's last word when it holds a blank. None when the step carries none."""
@@ -723,20 +674,6 @@ def command_call_arguments(command, name):
     words after it. `grep tee f` and `echo tee f` give nothing for `tee`. Text that cannot be read gives []."""
     parsed = bash_ast.read_command(command)
     return [list(statement.words[index + 1 :]) for statement, index in command_call_statements(parsed, name)]
-
-
-def script_call_arguments(command, script_name):
-    """One list per simple command of `command` that runs the script `script_name` (a word whose basename is it, in
-    any position): the words after that word. An empty list when the script is called with no arguments. Text that
-    cannot be read gives []."""
-    parsed = bash_ast.read_command(command)
-    calls = []
-    for statement in parsed.statements:
-        for index, word in enumerate(statement.words):
-            if command_words.word_names_command(word, script_name):
-                calls.append(list(statement.words[index + 1 :]))
-                break
-    return calls
 
 
 def command_word_index(statement, name):

@@ -360,25 +360,7 @@ def write_credit(
     return record
 
 
-def _row_matches_computed(row, computed, require_same_merge_base_on_no_change):
-    if computed is None or computed.fingerprint != row.get("fingerprint"):
-        return False
-    if not require_same_merge_base_on_no_change:
-        return True
-    if computed.fingerprint != reviewed_tree.NO_CHANGE_FINGERPRINT:
-        return True
-    return row.get("merge_base") == computed.merge_base
-
-
-def _matching_record(
-    top,
-    rows,
-    *,
-    base_ref=None,
-    target="HEAD",
-    timeout=GIT_TIMEOUT_SECONDS,
-    require_same_merge_base_on_no_change=False,
-):
+def _matching_record(top, rows, *, base_ref=None, target="HEAD", timeout=GIT_TIMEOUT_SECONDS):
     """Newest record in `rows` whose fingerprint matches `code_fingerprint(top, ref, target=target)`."""
     cache = {}
     tip = "HEAD" if target is None else target
@@ -396,40 +378,9 @@ def _matching_record(
         if ref not in cache:
             cache[ref] = code_fingerprint(top, ref, target=target, timeout=timeout)
         computed = cache[ref]
-        if _row_matches_computed(row, computed, require_same_merge_base_on_no_change):
+        if computed is not None and computed.fingerprint == expected:
             return row
     return None
-
-
-def _is_branch_exit_row(row, top, base, timeout):
-    review = row.get("review")
-    if not isinstance(review, dict) or review.get("scope") != SCOPE_BRANCH_EXIT:
-        return False
-    merge_base = row.get("merge_base")
-    if not isinstance(merge_base, str) or not merge_base:
-        return False
-    if base is None:
-        return True
-    return script_utils.is_ancestor(top, merge_base, base, timeout=timeout)
-
-
-def matching_branch_exit_credit(repo_dir, *, base=None, target=None, timeout=GIT_TIMEOUT_SECONDS):
-    """Newest `branch-exit` credit row whose code-path fingerprint matches `target` (None: the work tree) and whose
-    merge-base predates `base` when given, else None."""
-    top = script_utils.repo_root(repo_dir, timeout=timeout)
-    if top is None:
-        return None
-    top = top.resolve()
-    rows = [row for row in credit_rows(top) if _is_branch_exit_row(row, top, base, timeout)]
-    if not rows:
-        return None
-    return _matching_record(
-        top,
-        rows,
-        target=target,
-        timeout=timeout,
-        require_same_merge_base_on_no_change=True,
-    )
 
 
 def _matching_peeled_record(top, rows, *, base_ref, target, timeout):

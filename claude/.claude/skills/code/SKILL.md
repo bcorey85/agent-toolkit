@@ -7,7 +7,7 @@ description: Build a task or an approved plan in this session, one phase at a ti
 
 You are the builder. You write the code, in this session, and keep what you learn from phase to phase. Choose your own route inside a phase. These hold on every route: the human stop after each phase, the rulings and approvals below, the repo's own tests, lint and type checks, and the read of your own diff.
 
-Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` and `~/.claude/agents/coder.md`. They bind you as they bind a coder, except the parts about a hand-back, a dispatch brief, a gate that runs at `SubagentHandback`, and shell writes, which are a subagent's. Do not dispatch a coder for a phase. A read-only lookup may go to a subagent.
+Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` and `~/.claude/agents/coder.md`. They bind you as they bind a coder, except the parts about a hand-back, a dispatch brief and shell writes, which are a subagent's. Do not dispatch a coder for a phase. A read-only lookup may go to a subagent.
 
 `<run folder>` is what `git rev-parse --path-format=absolute --git-path code-phase` prints.
 
@@ -36,7 +36,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 1. **Change file.** Only in a repo that has `.githooks/change-file-check`, run `python3 ~/.claude/scripts/code/phase_change_file.py`. On exit 1 write the change file it asks for and run it again. On exit 2 stop.
 2. **Lint and types**, on the finished tree: run the repo's own checks for what you changed, with the commands the repo documents, and any ban the phase sets, such as a search that must find nothing. Fix a real failure.
 3. **Tick**, after everything else: you hold the result of every test you started and of each manual item tagged `agent-verified`. An edit after the tick opens the phase again: set its line back to `- [ ]` and make this whole phase end again. With no held work, open failure or unanswered ask, change its `- [ ]` line under `## Phase Status` to `- [x]`. Otherwise the phase stays open, and the stop says why.
-4. **Stop.** In one message send the tick, the block below as `<run folder>/stop.md`, and the walk, as `~/.claude/skills/_shared/walk.md` says. One `/code` run builds one phase: end your turn with a reply that covers each part of that block, the commit subject copied exactly. `stop.md` and the reply each name every uncertain point and every ask. The reply also gives in full any walk stop that hunk did not post. Start no other phase until the user has answered it. The one exception is a lane whose brief says to run every phase through: it writes the same block, commits and goes on.
+4. **Stop.** In one message send the tick, the block below as `<run folder>/stop.md`, and the walk, as `~/.claude/skills/_shared/walk.md` says. One `/code` run builds one phase: end your turn with a reply that covers each part of that block, the commit subject copied exactly. `stop.md` and the reply each name every uncertain point and every ask. `stop.md` holds the full text; the reply fits one screen (`~/.claude/display.md`) and names its path. A walk stop that hunk did not post goes in full in `stop.md`, and the reply says so. Start no other phase until the user has answered it. The one exception is a lane whose brief says to run every phase through: it writes the same block, commits and goes on.
 
 ```
 Phase <N> complete. Risk: <the phase's tag; high when untagged>. Stopped for your review.

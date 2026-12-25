@@ -138,7 +138,7 @@ def runs_wide(command, repo_dir):
     if django:
         words = check_scope.step_words_after_wrappers(command)[0]
         arguments = words[words.index("test") + 1 :]
-        if any("." not in word for word in arguments if word not in django.test.options):
+        if any("." not in word for word in arguments if word not in django.options):
             return True
     return whole_suite_steps.whole_verification_command(command, str(repo_dir))
 

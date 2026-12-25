@@ -1,9 +1,7 @@
-"""The working-tree state of a git repo before and after a command, and the report of what the command changed: a
-tracked file it rewrote and a file it created are named, and both stay as they are; restore_deleted puts back the clean
-tracked files it deleted. Any repo, any command."""
+"""The working-tree state of a git repo: each dirty or untracked file with its status, a file's hash, and the whole tree
+as one tree object or snapshot commit. Any repo."""
 
 import hashlib
-import json
 import os
 import pathlib
 import shutil
@@ -68,11 +66,6 @@ def file_hash(root, path):
         return UNREADABLE
 
 
-def file_hashes(root, paths):
-    """{path: file_hash} of each of `paths`."""
-    return {path: file_hash(root, path) for path in paths}
-
-
 class WorkTreeTreeError(RuntimeError):
     """A git call that work_tree_tree needs failed."""
 
@@ -122,64 +115,8 @@ def save_snapshot(repo, ref):
     return snapshot
 
 
-def take(repo):
-    """The state to compare against later: the work tree root, every dirty file's status, and a hash of each dirty
-    file, tracked or untracked. None when the repo is not in a git work tree."""
-    root = repo_root(repo)
-    if root is None:
-        return None
-
-    codes = status_codes(root)
-    dirty_hashes = {path: file_hash(root, path) for path in codes}
-    return {"root": root, "codes": codes, "hashes": dirty_hashes}
-
-
-def changes_since(before):
-    """What a command changed since `before` (from take), as (changed, rewrote_edited, created) paths; nothing is
-    undone. A tracked file that was clean and is modified now is changed. A tracked file that was dirty before (it
-    holds someone's edits) and now holds other bytes, or is back to the index, is rewrote_edited, and so is an
-    untracked file that was there before and now holds other bytes. An untracked file that was not there is created.
-    All three lists are sorted and empty for a `before` of None."""
-    if before is None:
-        return [], [], []
-
-    root = before["root"]
-    after = status_codes(root)
-    changed = []
-    for path, code in after.items():
-        is_clean_before = path not in before["codes"]
-        is_worktree_change = code != UNTRACKED and code[1] != " "
-        if is_clean_before and is_worktree_change:
-            changed.append(path)
-
-    rewrote_edited = [path for path, saved_hash in before["hashes"].items() if file_hash(root, path) != saved_hash]
-    created = [path for path, code in after.items() if code == UNTRACKED and path not in before["codes"]]
-    return sorted(changed), sorted(rewrote_edited), sorted(created)
-
-
-def restore_deleted(before):
-    """Put back from the index each tracked file that was clean at `before` (from take) and is gone now, and return
-    those paths. A file that was already dirty or deleted at `before` is never touched."""
-    changed, _rewrote_edited, _created = changes_since(before)
-    if not changed:
-        return []
-
-    root = before["root"]
-    deleted = [path for path in changed if not os.path.lexists(root / path)]
-    restore_from_index(root, deleted)
-    return deleted
-
-
-def restore_from_index(root, paths):
-    """Put each of `paths` (relative to `root`) back as the index holds it. A failed git call raises GitCallError."""
-    if not paths:
-        return
-    # Literal pathspecs: a name holding `*` or `[` would otherwise also match, and reset, other files.
-    run_or_raise(["git", "--literal-pathspecs", "checkout", "--", *paths], GitCallError, cwd=root, check=True)
-
-
 if __name__ == "__main__":
     try:
-        print(json.dumps(work_tree_tree(pathlib.Path.cwd())))
+        print(work_tree_tree(pathlib.Path.cwd()))
     except (WorkTreeTreeError, OSError) as error:
         raise SystemExit(str(error)) from error

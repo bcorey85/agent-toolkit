@@ -8,12 +8,8 @@ The personal file is `~/.claude/gate-env.json` (the file `CLAUDE_GATE_ENV_FILE` 
 {"<repo name>": ["NAME=value", ...]}. It lives in the home folder, so a company repo gets no toolkit file. Plan text is
 read through plan_format; this module reads and checks the personal file and merges it under the plans' assignments,
 over the declared check's.
-
-It also owns when two runs had the same environment (`env_digest`, without VOLATILE_ENV_NAMES) and how
-long a gate result counts (MAX_GATE_AGE_SECONDS).
 """
 
-import hashlib
 import json
 import os
 import pathlib
@@ -22,84 +18,11 @@ import shutil
 import plan_format
 import script_utils
 
-# The /code skill clears the gate after its coder hands back, and again at its start, which drops a gate a crashed
-# run left behind. The age is the backstop: it stops such a gate, or a recorded command run, from outliving a working
-# day.
-MAX_GATE_AGE_SECONDS = 6 * 3600
-# Names that differ between a hook and a Bash call, or between sessions, without changing what a command does.
-VOLATILE_ENV_NAMES = frozenset(
-    {
-        "PWD",
-        "OLDPWD",
-        "SHLVL",
-        "_",
-        "TERM_SESSION_ID",
-        "ITERM_SESSION_ID",
-        "WINDOWID",
-        "TMUX",
-        "TMUX_PANE",
-        "STY",
-        "KITTY_WINDOW_ID",
-        "WEZTERM_PANE",
-        "ALACRITTY_WINDOW_ID",
-        "WT_SESSION",
-        "SSH_TTY",
-        "CLAUDE_PROJECT_DIR",
-        "AI_AGENT",
-        "CLAUDE_CODE_SESSION_ID",
-        "CLAUDE_PID",
-        "CLAUDE_CODE_MESSAGING_SOCKET",
-        "CLAUDE_CODE_MESSAGING_TOKEN",
-        "CLAUDE_CODE_CHILD_NOTES_DIR",
-        "CLAUDE_CODE_CHILD_SESSION",
-        "CLAUDE_EFFORT",
-        "CLAUDE_CODE_EXECPATH",
-        "GIT_EDITOR",
-        "PI_CLIPBOARD_OSC52",
-        "HCOM_PROCESS_ID",
-        "HCOM_INSTANCE_NAME",
-        "HCOM_LAUNCH_BATCH_ID",
-        "HCOM_LAUNCH_EVENT_ID",
-        "HCOM_LAUNCH_START_EVENT_ID",
-        "HERDR_PANE_ID",
-        "HERDR_TAB_ID",
-        "HERDR_WORKSPACE_ID",
-        "ATUIN_HISTORY_ID",
-        "ATUIN_SESSION",
-        "STARSHIP_SESSION_KEY",
-    }
-)
 PERSONAL_GATE_ENV_FILE = pathlib.Path("~/.claude/gate-env.json")
 PERSONAL_GATE_ENV_VAR = "CLAUDE_GATE_ENV_FILE"
 PYTHON_VERSION_FILE = ".python-version"
 VENV_FOLDERS = (".venv", "venv")
 NODE_MANIFEST_NAMES = ("pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json")
-
-
-def _kept_env(env):
-    actual = os.environ if env is None else env
-    kept = {name: value for name, value in actual.items() if name not in VOLATILE_ENV_NAMES}
-    if "PATH" in kept:
-        # A later duplicate never changes which program a name finds.
-        folders = kept["PATH"].split(os.pathsep)
-        kept["PATH"] = os.pathsep.join(dict.fromkeys(folders))
-    return kept
-
-
-def env_digest(env=None):
-    """sha256 of the environment `env` (os.environ when None) as far as it can change what a command does."""
-    encoded = json.dumps(_kept_env(env), sort_keys=True).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
-
-
-def env_hashes(env=None):
-    """{name: short hash of its value} of the variables `env_digest` covers, so a difference can be named without
-    storing a value."""
-    hashes = {}
-    for name, value in _kept_env(env).items():
-        encoded = value.encode("utf-8", "surrogateescape")
-        hashes[name] = hashlib.sha256(encoded).hexdigest()[:8]
-    return hashes
 
 
 def main_checkout_pin(repo):
@@ -219,17 +142,15 @@ def toolchain_env(repo, env=None):
     return environment
 
 
-def repo_check_env(repo, plan_rel=None, overrides=None, env=None):
+def repo_check_env(repo, plan_rel=None, env=None):
     """The environment every test or check command of `repo` runs in: `env` (default `os.environ`), the repo's gate-env
     assignments (`repo_gate_assignments`: the plans', the personal file's, and the declared quality check's at lowest
-    precedence) over it, the name-to-value dict `overrides` over those, then `toolchain_env`. Raises ValueError when the
-    personal file is malformed."""
+    precedence) over it, then `toolchain_env`. Raises ValueError when the personal file is malformed."""
     assignments = repo_gate_assignments(repo, plan_rel)
     environment = dict(os.environ if env is None else env)
     # It changes what `rg` matches, and a hook and a Bash call do not both have it.
     environment.pop("RIPGREP_CONFIG_PATH", None)
     environment.update(script_utils.environment_from_assignments(assignments))
-    environment.update(overrides or {})
     return toolchain_env(repo, environment)
 
 

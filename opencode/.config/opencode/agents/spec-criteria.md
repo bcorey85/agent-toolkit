@@ -23,6 +23,7 @@ without reading the code.
   and it pins the implementation you were handed rather than the intent.
 
 Derive from the **ticket**, using the plan only for reach. Ticket/plan divergence → write the ticket's, flag it.
+An answer under the ledger's `## Intent` counts as the ticket's: each behavior it names gets an AC in the top section.
 
 ## Damage-path sweep — before you finish
 
@@ -30,7 +31,7 @@ Walk the failure surface, not just the happy path: every input the change reads
 (unreadable, malformed, oversized, absent), and every destructive or
 preview/apply operation acting on an incomplete or stale view.
 
-Where the ticket is silent, **do not default, do not invent** — return a one-sentence question. Damage-path policy is the ticket-owner's call; an existing follow-up ticket proposes "out of scope", never skips asking.
+Where the ticket is silent, **do not default, do not invent** — return a one-sentence question. An existing follow-up ticket proposes "out of scope", never skips the question.
 
 ## The file
 
@@ -58,11 +59,9 @@ Write `<task-dir>/acceptance-criteria.md`:
 
 **File**: <path> — <N> criteria, <M> manual-only
 
-### Open — ticket-owner's call
+### Open
 - <one-sentence damage-path question>
 
 ### Divergences
 - <where ticket and plan implied different behavior; skip if none>
 ```
-
-The caller walks it with the user, who has authority over every line.

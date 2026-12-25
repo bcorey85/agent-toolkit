@@ -1,5 +1,4 @@
-"""Checks for turn_end_gate.py, the Stop and SubagentStop hook that blocks a final message ending on a permission
-question, and a code-fork hand-back that skipped its review or close pass."""
+"""Checks for turn_end_gate.py, the Stop hook that blocks a final message ending on a permission question."""
 
 import contextlib
 import importlib.util
@@ -75,37 +74,15 @@ class GateRepoCase(unittest.TestCase):
 
 
 class GateCrashTest(GateRepoCase):
-    """A crash in one check skips only that check: the other checks' reasons still go out."""
+    """A crash lets the turn end and is named on stderr."""
 
-    def test_a_crash_in_the_permission_check_keeps_the_retry_reason(self):
+    def test_a_crash_in_the_permission_check_passes_and_names_the_check_on_stderr(self):
         gate = self.load_gate()
-        with (
-            mock.patch.object(gate, "permission_question_reason", side_effect=RuntimeError("boom")),
-            mock.patch.object(gate.overload_retry, "retry_reason", return_value="retry reason"),
-        ):
-            decision, errors = self.run_main(gate, "Done.")
+        with mock.patch.object(gate, "permission_question_reason", side_effect=RuntimeError("boom")):
+            output, errors = self.run_main(gate, "Done.")
 
-        self.assertIn("retry reason", decision["reason"])
+        self.assertEqual("", output)
         self.assertIn("turn-end-gate: permission_question skipped: RuntimeError: boom", errors)
-
-    def test_a_crash_in_the_fork_review_check_keeps_the_close_pass_reason(self):
-        gate = self.load_gate()
-        with (
-            mock.patch.object(gate.fork_review, "missing_review_reason", side_effect=RuntimeError("boom")),
-            mock.patch.object(gate.fork_close_pass, "close_pass_reason", return_value="close pass reason"),
-        ):
-            decision, errors = self.run_main(gate, "Done.", event="SubagentStop")
-
-        self.assertEqual(decision["decision"], "block")
-        self.assertIn("close pass reason", decision["reason"])
-        self.assertIn("turn-end-gate: fork_review skipped: RuntimeError: boom", errors)
-
-    def test_a_subagent_block_has_no_system_message(self):
-        gate = self.load_gate()
-        with mock.patch.object(gate.fork_review, "missing_review_reason", return_value="no review"):
-            decision, _ = self.run_main(gate, "Done.", event="SubagentStop")
-        self.assertEqual(decision["decision"], "block")
-        self.assertNotIn("systemMessage", decision)
 
     def test_a_crash_in_main_exits_zero_and_names_the_gate_on_stderr(self):
         result = subprocess.run([sys.executable, str(SCRIPT)], input="not json", capture_output=True, text=True)
@@ -120,9 +97,9 @@ class GateCrashTest(GateRepoCase):
         spec.loader.exec_module(gate)
         return gate
 
-    def run_main(self, gate, message, event="Stop"):
+    def run_main(self, gate, message):
         hook = {
-            "hook_event_name": event,
+            "hook_event_name": "Stop",
             "cwd": str(self.repo),
             "transcript_path": "",
             "last_assistant_message": message,
@@ -134,7 +111,7 @@ class GateCrashTest(GateRepoCase):
             contextlib.redirect_stderr(errors),
         ):
             gate.main()
-        return json.loads(output.getvalue()), errors.getvalue()
+        return output.getvalue(), errors.getvalue()
 
 
 class PermissionQuestionTest(GateRepoCase):
