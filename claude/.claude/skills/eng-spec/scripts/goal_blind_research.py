@@ -21,6 +21,10 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+
+import script_utils
+
 MAX_REPAIR_CYCLES = 2
 DEFAULT_TIMEOUT_SECONDS = 900
 QUESTION_LINE = re.compile(r"^\s*\d+\.\s+\S")
@@ -177,7 +181,11 @@ def run_research_chain(
 ):
     """Execute the 4-step goal-blind research chain and return (exit_code, summary_text)."""
     repo_path = pathlib.Path(repo).resolve()
-    task_rel = task_dir.strip().rstrip("/")
+    # `rg` matches an exclude glob from the repo root, so a full path in it excludes nothing.
+    task_folder = task_dir.strip().rstrip("/")
+    task_rel = script_utils.repo_relative(repo_path, task_folder) or task_folder
+    if source_ticket:
+        source_ticket = script_utils.repo_relative(repo_path, source_ticket.strip()) or source_ticket
     questions_rel = f"{task_rel}/01-questions.md"
     research_rel = f"{task_rel}/02-research.md"
     questions_abs = repo_path / questions_rel

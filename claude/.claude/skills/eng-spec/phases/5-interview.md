@@ -68,9 +68,8 @@ A conversation about what the feature should be: never a list of questions, neve
 12c. **Talk through the picked areas, one a turn.** At most 120 words, as to a colleague:
 
     ```
-    In the tool library app, on the waiting list the ticket adds: I think people give up because they cannot see when
-    a tool is back. I would leave the list out and show a return date on each tool. That is a third of the work, and it
-    drops the ticket's line on order.
+    On the waiting list: I think people give up because they cannot see when a tool is back. I would leave the list
+    out and show a return date on each tool. That is a third of the work, and it drops the ticket's line on order.
 
     It falls apart if members fight over the same few tools. I am guessing they do not.
     ```
@@ -82,8 +81,10 @@ A conversation about what the feature should be: never a list of questions, neve
     - Next turn: what their answer tells you, how the design changes, then the harder case it raises, with what you
       would do. None → the next area.
 
-    Every message says which product it is and what the ticket adds, has no file names or code terms, and calls a
-    made-up example made up. A lane sends each one to its `report-to` session, which asks the user.
+    The first message says which product it is and what the ticket adds; a later one only after a long gap. No
+    message has file names or code terms, or promises something to approve: starting the build accepts the plan. Say
+    what still runs only when the user must wait for it or act. Call a made-up example made up. A lane sends each one
+    to its `report-to` session, which asks the user.
 
 12d. **Write each answer down before anything else.** Under `## Intent`: the user's words with the date, and `Read as:`
     the narrowest reading and what it changes. Look up what it touches.
@@ -99,7 +100,7 @@ A conversation about what the feature should be: never a list of questions, neve
 
 Before step 12, compare the simplest complete design with the ticket's goals. One requirement drives
 disproportionate work, or the total is unexpectedly large even within scope → add one ⚠ **Scope warning** decision
-to `03-decisions.md`, and update it in place while it is open. Otherwise stay quiet. After a ruling, only new
+to `03-decisions.md`, and update it in place while it is open. After a ruling, only new
 evidence that materially changes the trade-off opens another.
 
 Show the affected areas, their rough size, the main costs and the simpler full-scope design you considered.
