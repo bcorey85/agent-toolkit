@@ -27,7 +27,7 @@ Read each phase file on entry, not ahead. After compaction, re-read the current
 phase before continuing.
 
 `~/.claude/skills/eng-spec/phases/<n>-<name>.md`: 1-ticket · 2-research ·
-3-scope · 4-explore · 5-decisions · 6-finalize · 6b-review · 7-handoff
+3-scope · 4-explore · 5-interview · 5b-decisions · 6-finalize · 6b-review · 7-handoff
 
 All agent dispatches are pinned — omit `model`; frontmatter pins it.
 

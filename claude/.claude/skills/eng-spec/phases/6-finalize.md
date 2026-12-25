@@ -10,7 +10,7 @@
 16. **Synthesize and save `<task dir>/spec.md`.** Read and follow both
     `~/.claude/skills/eng-spec/templates/spec-template.md` and `~/.claude/skills/_shared/plan-format.md`.
 
-    - Apply **Dependency approval** and **Scope warning** in `5-decisions.md` before saving,
+    - Apply **Dependency approval** (`5b-decisions.md`) and **Scope warning** (`5-interview.md`) before saving,
       even after skipping Phase 5. Recheck new costs or dependency changes from revisions,
       criteria or repairs before the next review dispatch.
     - **`DESIGN GAPS`**: settle each per step 13, then return the ruling to that

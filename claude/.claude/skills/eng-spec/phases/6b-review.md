@@ -1,7 +1,7 @@
 # Phase 6.5: Fresh-eyes plan review
 
 When findings or repairs expose new costs or dependency changes, apply
-**Scope warning** and **Dependency approval** in `5-decisions.md` before
+**Scope warning** (`5-interview.md`) and **Dependency approval** (`5b-decisions.md`) before
 the next ruling, save, re-dispatch or finalization.
 
 19. **Dispatch `plan-reviewer` with paths only**: the saved `spec.md`,

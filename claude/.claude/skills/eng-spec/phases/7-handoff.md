@@ -33,6 +33,7 @@
       Mark the blocks as `~/.claude/display.md` marks asks, with 🔷 in place of ❓ on a decision (D) heading and ➡ before `Rec:`.
     - End on `Reply by number, or say yes to all.` A yes to all never covers a line that needs
       its own yes. Mark each as Q7 is marked, and name those lines beside the yes to all.
+      A user who already told you to decide everything has said yes to all: ask only the lines it never covers.
 
     With no open ⚠ line the message asks nothing: go on to step 18a, and send it as the handoff.
 

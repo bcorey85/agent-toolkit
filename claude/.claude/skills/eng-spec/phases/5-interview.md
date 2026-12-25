@@ -1,6 +1,6 @@
-# Phase 5: What the user wants, then the design
+# Phase 5: What the user wants
 
-## Open the ledger first
+The interview finds out what the user wants. It never asks them to approve your design.
 
 11. **Open `<task dir>/03-decisions.md` on entry.** Reuse an existing ledger,
     including its IDs, rulings, dependencies and deferrals. Add only missing
@@ -18,7 +18,6 @@
     ## Queue
 
     - [ ] D1. <decision point, one line> — from <architect>
-    - [ ] D2. <decision point> — from <architect>
     - [ ] Q1. <open question> — from <architect>
 
     ## Resolved
@@ -33,10 +32,6 @@
 
     Read `<task dir>/prior-work.md` when it exists. Its constraints go under
     `## Direction & Constraints`.
-
-## Interview the user
-
-The interview finds out what the user wants. It never asks them to approve your design.
 
 12. **Find what only the user can tell you.** Suppose the work is finished and every ticket line is met to the
     letter. Walk through it as the people who use and run it: an ordinary day, coming back the next morning, two
@@ -53,7 +48,7 @@ The interview finds out what the user wants. It never asks them to approve your 
     the same facts in another place, is not a second plan. How to build it or try it out, a name, a limit, a test
     and an approval are never kept: step 13 settles those.
 
-    With nothing kept and no **Scope warning**, go to step 13. A ticket that spells everything out gets no
+    With nothing kept and no **Scope warning**, go to Phase 5b. A ticket that spells everything out gets no
     message. Never look for a question to fill one.
 
 12b. **Send one message, then end the turn.** Read § Follow the answer in `~/.claude/skills/interview/SKILL.md`
@@ -99,55 +94,17 @@ The interview finds out what the user wants. It never asks them to approve your 
     - "You decide", or a question they skip → yours: step 13, marked `show`.
     - Open your next message, whichever it is, with the readings, so the user can correct them.
 
-## Then resolve
+## Scope warning
 
-### Dependency approval
+Before step 12, compare the simplest complete design with the ticket's goals. One requirement drives
+disproportionate work, or the total is unexpectedly large even within scope → add one ⚠ **Scope warning** decision
+to `03-decisions.md`, and update it in place while it is open. Otherwise stay quiet. After a ruling, only new
+evidence that materially changes the trade-off opens another.
 
-Apply **Dependency approval** in `~/.claude/CLAUDE.md` even for ticketed or sole options.
-For missing approval, open or reuse a ⚠ decision (steps 11–14).
-Plan on it, but change no dependency and hold the handoff until ruled. Before ticking, record the user's
-specific ruling and source under **Reasoning**.
+Show the affected areas, their rough size, the main costs and the simpler full-scope design you considered.
+Recommend a path and contrast a concrete alternative: what users keep, what they lose, what maintenance it avoids.
+Name the smallest path the ticket allows too, such as its first phase alone or waiting for a missing part.
+Ask whether to proceed or revisit the named requirements: in the interview, or in Phase 7 when you see it later.
 
-### Scope warning
-
-Before settling the queue, compare the simplest complete design with the
-ticket's goals. If one requirement drives disproportionate work or the total
-is unexpectedly large even within scope, add one ⚠ **Scope warning** decision
-to `03-decisions.md`. Otherwise stay quiet. Update a pending warning in place;
-after a ruling, append a new decision only if new evidence materially changes
-the trade-off.
-
-Show the affected areas, rough size where supported, main costs and simpler
-full-scope design considered. Recommend a path and contrast a concrete
-alternative: what users keep, what they lose and what maintenance it avoids.
-Ask the ticket owner whether to proceed or revisit the named requirements: in the interview message when you
-know it by then, otherwise in Phase 7.
-
-For a late warning return to steps 11–14. Keep the original scope and block
-handoff until explicitly ruled. If scope changes, revise affected decisions, plan and acceptance criteria
-with their owners. Repeat affected checks and approvals before proceeding.
-
-### Settle the queue
-
-13. **Settle each line per Who rules in `SKILL.md`, and write it down before the next.**
-    A line that `## Intent` answers follows the answer. For any other, first do the reading its
-    recommendation needs, so it rests on research, not a guess. Then `Edit` `03-decisions.md`: append the full four-field block
-    under `## Resolved`, tick its queue line, bump `Status:`. A ⚠ line gets its
-    block too, on your recommendation, but no tick and no bump until the user rules.
-
-    Record each decision as one block headed `### N. [Topic]` with:
-    - **Choice:** what was picked.
-    - **Reasoning:** why it wins here, and who ruled: you, the user with the date, or `open`.
-    - **Alternatives rejected:** each with the user-visible failure mode it would cause.
-    - **Trade-off accepted:** what this choice costs.
-
-    - Never batch decisions into a table.
-    - No real alternative = constraint: record it under `## Direction & Constraints`.
-    - A ruled word is logged as a word ruling (`_shared/plan-format.md`).
-    - **Split the check out of the decision.** A claim shaped like _"we know X because we looked at Y"_ is its own queue item.
-
-    Compacted, or unsure what is settled → re-read `02-research.md` and
-    `03-decisions.md`. **Never reconstruct a resolved decision from memory, and
-    never re-ask one that is already ticked.**
-
-14. No spec until every line without a ⚠ is ticked — the completeness test is mechanical, not "feels finished".
+Keep the original scope and hold the handoff until it is ruled. If the scope changes, revise the decisions, plan
+and criteria it touches, and repeat their checks and approvals.

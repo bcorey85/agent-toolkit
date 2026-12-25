@@ -5,7 +5,7 @@
 
 8. **Pick the depth.** Default is STANDARD. State it in one line.
 
-   - GO-LEAN: skip Phases 4–5 and step 15 only if ALL of these hold:
+   - GO-LEAN: skip Phases 4–5b and step 15 only if ALL of these hold:
      - Pure configuration with zero implementation choices (install an approved
        package, add an env var, flip a flag)
      - No new files, no changed service/module signatures
