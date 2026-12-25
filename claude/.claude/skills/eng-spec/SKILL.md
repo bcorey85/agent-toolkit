@@ -18,8 +18,6 @@ allowed-tools:
 
 # Engineering Spec
 
-Planning only.
-
 ## Phase dispatch
 
 Read each phase file on entry, not ahead. After compaction, re-read the current
@@ -39,11 +37,14 @@ ticket line.
 them ⚠:
 
 - a ticket line dropped, narrowed or reworded so that another result passes it, whoever wrote the ticket;
-- work added that the ticket does not imply: a table, an endpoint, another ticket's fix;
+- added work that the ticket does without, such as another ticket's fix; never its own table or endpoint;
 - an act only the user can do, such as opening an account;
 - each with its own yes: a **Scope warning** (Phase 5); a dependency change; existing data deleted or
   rewritten; something posted outside the repo; money spent; the build's
   runs against an outside account or with a secret key.
+
+**"You decide", "you decide the rest" or "I don't care", before or in the talk, is a yes to all**, later lines too:
+tick each ⚠ line without its own yes on your recommendation, mark it `show`, log the words and date.
 
 **You rule on these where Phase 5 left them open, and show them.** Mark their queue line `show`; Phase 7
 lists them, no reply needed:

@@ -5,9 +5,10 @@
     - The saved spec path, then a **read-back** in the owner's words (≤6 lines; no files, phases or code
       terms): first what it is for and each `Read as:` of `## Intent`, then inputs, outputs, rules and effects on
       existing data.
-    - **Check these; starting the build accepts them:** at most four `show` lines, one line each: the
-      choice, and what it costs if it is wrong. Access and personal data come first, then the costliest.
-      Glossary words share one line. One more line names the topics of the other `show` lines, in `03-decisions.md`.
+    - **Check these; starting the build accepts them:** every ticket line that a yes to all changed, then at most
+      four other `show` lines, one line each: the choice, and what it costs if wrong. Access and personal data come
+      first, then the costliest. Glossary words share one line. One more line names the topics of the rest, in
+      `03-decisions.md`.
     - **Left out:** each problem you found and leave alone, one short line each.
     - **Not reviewed:** each repair after the last review round that changed behavior, and what happens now.
     - Every open ⚠ line, a scope warning first. More than two → one line each: the question, your rec and what it
@@ -20,8 +21,8 @@
       - Why: it deletes their saved rows. After 1 run, one bad read would delete a current user's.
       ```
 
-      Every real option appears, each in a few words. Why is 1–2 sentences: what makes
-      it the user's, and what the strongest other option would break.
+      Every real option appears, in a few words. Why is 1–2 sentences: what makes
+      it the user's, and what the strongest other option breaks.
 
       A line on product behavior shows the outcomes on a real example first, and its Rec last:
 
@@ -38,7 +39,6 @@
       Never a live or paid account: the user runs those.
     - End on `Reply by number, or say yes to all.` A yes to all never covers a line that needs
       its own yes: mark it as Q7 is marked, and name it beside the yes to all. Offer none when each line needs its own.
-      A user who already told you to decide everything has said yes to all: ask only the lines it never covers.
 
     With no open ⚠ line the message asks nothing: go on to step 18a, and send it as the handoff.
 
@@ -90,8 +90,8 @@
     - `git status --porcelain -- <task dir>` prints nothing: the folder is ignored or
       unchanged. Never force the add.
 
-    A skipped commit still gets the handoff. If the add or commit fails, as on a hook
-    refusal, report its output and stop with no handoff.
+    A skipped commit still gets the handoff. If the add or commit fails, report its output
+    and stop with no handoff.
 
     For the handoff, give the saved spec path, each part of step 18 that is not sent yet, and
     **Not reviewed:** each other repair after the last review round, and what it repairs.
