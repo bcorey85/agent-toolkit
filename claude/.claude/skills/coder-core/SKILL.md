@@ -91,7 +91,7 @@ Gated: self-test, then `SubagentHandback`. A denial grants no authority. Fix aut
 - Run typecheck, lint and tests on changed files only: phase command (replace whole-suite with scoped repo runner), else documented runner (`CLAUDE.md`, `Makefile`, package scripts), else `pytest`.
 - Collection errors or zero tests fail. Run multi-minute files by test name or in the background.
 - Check added/changed SQL queries, views and indexes with `EXPLAIN`/query plans. Benchmark, timing, parity and verification scripts must exit nonzero for zero samples, zero rows or skipped labels.
-- Redirect full output to `/tmp/<name>.log 2>&1`; inspect with Read/`rg`, never pipe to `head`/`tail`/`grep`. Report each command and exit code.
+- Redirect full output to `/tmp/<name>.log 2>&1`; inspect with Read/`rg`. Report each command and exit code.
 
 ## PLAN-IMPACT findings (structured, never prose)
 

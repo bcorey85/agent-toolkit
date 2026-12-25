@@ -27,7 +27,7 @@ The caller gives you:
 
 Keep `<state>`: write the round number, the reviewers sent, every stray file with its diff path, every unread
 file with its reviewer, every finding with its status (`fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`,
-`rejected: <reason>`) and every check result to it with the Write tool after each step, so a stop or a resume can
+`rejected: <reason>`) and every check result to it after each step, so a stop or a resume can
 rebuild where the loop stands.
 
 Build `<notes>` for every reviewer and fix coder, including retries and accepted-ask passes. On resume refresh the
