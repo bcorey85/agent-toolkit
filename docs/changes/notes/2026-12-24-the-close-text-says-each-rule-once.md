@@ -6,9 +6,10 @@ description: "close-branch is shorter: repeats and explanations are gone, and lo
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T21:40:00-06:00"}
 seq: 32
 origin: "work-count"
-kind: "structured"
+kind: "user-rule"
+asked: "2026-12-24: the user accepted that 2.0.0 ships this change without proof, and that work on the flow goes on after it"
 components: ["skill/close-branch"]
-evidence: ["work log"]
+evidence: ["user rule", "work log"]
 watches: []
 unmeasured: "No run has used the new text yet."
 ---

@@ -6,11 +6,11 @@ description: "One access question makes the reviewer follow every path to a chan
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T17:20:00-06:00"}
 seq: 21
 origin: "bench"
-kind: "structured"
+kind: "user-rule"
 components: ["agent/code-reviewer"]
-evidence: ["bench"]
+evidence: ["user rule", "bench"]
 watches: []
-asked: "2026-12-24: test the next improvements of the review"
+asked: "2026-12-24: the user accepted that 2.0.0 ships this change without proof, and that work on the flow goes on after it; earlier that day they asked to test the next improvements of the review"
 unmeasured: "The last sentence, that older openings are a note, was not in the tested question."
 ---
 

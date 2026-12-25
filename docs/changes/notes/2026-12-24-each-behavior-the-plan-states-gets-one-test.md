@@ -7,7 +7,7 @@ generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T23:55:00-06:0
 seq: 34
 origin: "user"
 kind: "user-rule"
-asked: "2026-12-24: one test for each behavior the plan describes; the old bar stays for a failure the plan does not mention"
+asked: "2026-12-24: one test for each behavior the plan describes; the old bar stays for a failure the plan does not mention. The same day they accepted that this wording ships in 2.0.0 unproven"
 components: ["skill/coder-core", "agent/test-reviewer", "agent/plan-verifier", "agent/spec-criteria", "shared/plan-format", "skill/close-branch"]
 evidence: ["user rule", "controlled replay"]
 watches: []
@@ -24,7 +24,7 @@ unmeasured: "The round tested a page that said 'none for anything else'. This wo
 
 ## Evidence
 
-The user ruled it for the test branch; landing it is a later decision. In two phases on two apps, builds with a page that asked for these tests had 1 serious missing test on one app against 7.
+The user ruled it for the test branch, and later the same day for 2.0.0. In two phases on two apps, builds with a page that asked for these tests had 1 serious missing test on one app against 7.
 
 ## Result
 

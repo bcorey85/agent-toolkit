@@ -6,10 +6,12 @@ description: "The SessionStart hook that loads the orchestration rules now also 
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T13:20:00-06:00"}
 seq: 6
 origin: "session-report"
-kind: "fix"
+kind: "user-rule"
+asked: "2026-12-24: the user accepted that 2.0.0 ships this always-loaded text without proof, and that work on the flow goes on after it"
 components: ["skill/code", "skill/close-branch"]
-evidence: ["one build transcript"]
+evidence: ["user rule", "one build transcript"]
 watches: []
+unmeasured: "No on and off run of the new section exists."
 queue: "6"
 ---
 

@@ -6,9 +6,10 @@ description: "A file a reviewer still read only in part goes into round 2; one s
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T18:28:49-06:00"}
 seq: 24
 origin: "session-report"
-kind: "structured"
+kind: "user-rule"
+asked: "2026-12-24: the user accepted that 2.0.0 ships this change without proof, and that work on the flow goes on after it"
 components: ["shared/review-loop", "skill/close-branch"]
-evidence: ["work log"]
+evidence: ["user rule", "work log"]
 watches: []
 unmeasured: "No review has run with the new text yet."
 ---

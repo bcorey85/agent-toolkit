@@ -6,9 +6,10 @@ description: "No ban on piping check output, no demand that the reply is the tex
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T20:28:00-06:00"}
 seq: 29
 origin: "work-count"
-kind: "structured"
+kind: "user-rule"
+asked: "2026-12-24: the user accepted that 2.0.0 ships this change without proof, and that work on the flow goes on after it"
 components: ["skill/code", "skill/coder-core"]
-evidence: ["work log"]
+evidence: ["user rule", "work log"]
 watches: []
 unmeasured: "No run has used the new text yet."
 ---

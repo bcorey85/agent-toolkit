@@ -6,9 +6,10 @@ description: "A stop carries the points still open, the close's first reviewers 
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T20:10:00-06:00"}
 seq: 26
 origin: "work-count"
-kind: "structured"
+kind: "user-rule"
+asked: "2026-12-24: the user accepted that 2.0.0 ships this change without proof, and that work on the flow goes on after it"
 components: ["skill/code", "skill/close-branch"]
-evidence: ["work log"]
+evidence: ["user rule", "work log"]
 watches: []
 unmeasured: "No run has used the new text yet."
 ---

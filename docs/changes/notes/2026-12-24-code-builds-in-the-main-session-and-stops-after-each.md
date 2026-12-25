@@ -12,7 +12,7 @@ components: ["skill/code", "skill/coder-core", "rule/orchestration"]
 evidence: ["user rule", "bench run"]
 watches: []
 unmeasured: "The full runs of the final text are not scored yet."
-asked: "2026-12-24: the user asked for a lighter flow that scores substantially better on ENGINEERING.md, and left the design to the session"
+asked: "2026-12-24: the user asked for a lighter flow that scores substantially better on ENGINEERING.md, and left the design to the session. The same day they accepted that 2.0.0 ships it unproven, the edit to the always-loaded orchestration.md included"
 queue: "6"
 ---
 

@@ -6,7 +6,8 @@ description: "With no ADR line in the plan and no setting for the repo, the answ
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T21:05:00-06:00"}
 seq: 31
 origin: "user"
-kind: "structured"
+kind: "user-rule"
+asked: "2026-12-24: the user accepted that 2.0.0 ships this change without proof, and that work on the flow goes on after it"
 components: ["skill/close-branch", "skill/eng-spec", "script/close-state", "script/local-check"]
 evidence: ["user rule", "work log"]
 watches: []
