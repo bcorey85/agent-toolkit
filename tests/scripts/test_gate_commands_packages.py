@@ -172,7 +172,7 @@ class CargoCommandsTest(GateCommandsTestCase):
 
 
 class ScriptPackageCommandsTest(GateCommandsTestCase):
-    def test_a_tsconfig_with_no_typecheck_script_runs_tsc_and_a_lint_script_runs_eslint(self):
+    def test_a_tsconfig_with_no_typecheck_script_guesses_no_tsc_and_a_lint_script_runs_eslint(self):
         repo = self.new_repo(
             {
                 "pnpm-lock.yaml": "",
@@ -184,7 +184,7 @@ class ScriptPackageCommandsTest(GateCommandsTestCase):
 
         commands = derive(repo, phase)
 
-        self.assertEqual(["pnpm -C pkg exec tsc --noEmit", "pnpm -C pkg exec eslint {files:.ts}"], commands[:2])
+        self.assertEqual(["pnpm -C pkg exec eslint {files:.ts}"], [c for c in commands if "vitest" not in c])
 
 
 class PackageBinaryCommandTest(GateCommandsTestCase):
@@ -224,9 +224,9 @@ class RootBinaryCommandsTest(GateCommandsTestCase):
     def test_a_root_package_runs_its_binaries_through_a_launcher_the_scope_reader_knows(self):
         package_json = json.dumps({"devDependencies": {"eslint": "9"}})
         cases = {
-            "npm": ({}, ["npm exec -- tsc --noEmit", "npm exec -- eslint {files:.ts}"]),
-            "pnpm": ({"pnpm-lock.yaml": ""}, ["pnpm exec tsc --noEmit", "pnpm exec eslint {files:.ts}"]),
-            "yarn": ({"yarn.lock": ""}, ["yarn run tsc --noEmit", "yarn run eslint {files:.ts}"]),
+            "npm": ({}, ["npm exec -- eslint {files:.ts}"]),
+            "pnpm": ({"pnpm-lock.yaml": ""}, ["pnpm exec eslint {files:.ts}"]),
+            "yarn": ({"yarn.lock": ""}, ["yarn run eslint {files:.ts}"]),
         }
         for manager, (lock_files, wanted) in cases.items():
             with self.subTest(manager=manager):

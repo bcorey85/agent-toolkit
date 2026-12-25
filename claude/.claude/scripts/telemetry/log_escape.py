@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""log_escape.py: log defects the user reported as escapes or pre-credit findings.
+"""log_escape.py: log defects the user or a check reported as escapes or pre-credit findings.
 
 usage: log_escape.py --findings <file> [--loop-end <file>] [--lane L] [--check]
        log_escape.py --retract --file F --line N --reason R [--branch B]
 
---findings reads the escape findings JSON through lib/escape_findings.py. For each `user_reported` item:
+--findings reads the escape findings JSON through lib/escape_findings.py. For each item that has `user_reported` or
+`found_by_check` true:
   - A pre-credit ID confirmed by the findings index stays pre-credit even if credit now qualifies or attribution fails.
     If the index is unreadable for an identifiable item, report `dedupe` and use the credit result, subject to the
     live-escape rule below. Without an index match, confirmed absence of qualifying credit leads to a pre-credit
@@ -185,7 +186,7 @@ class EscapeWriter:
 
     def log_all(self):
         for item in self.findings.items:
-            if item["user_reported"]:
+            if item["user_reported"] or item["found_by_check"]:
                 self.log_item(item)
 
     def resolve_branch(self, stage, failed):
@@ -299,7 +300,7 @@ class EscapeWriter:
             "rule_id": item["rule_id"],
             "lane": self.lane,
             "line_commit": ctx.line_commit,
-            "user_reported": 1,
+            "user_reported": int(item["user_reported"]),
             "credit_at": ctx.credit.get("credit_at"),
             "run_id": ctx.credit.get("run_id"),
             "miss_reason": ctx.miss_reason,

@@ -1,5 +1,5 @@
 """Checks for the full-check receipt: the store and its validity rules (lib/full_check_receipt), the rows that
-review/full_check.py writes, and the readers that ask the receipt instead of reading command text."""
+holds, and the readers that ask the receipt instead of reading command text."""
 
 import json
 import os
@@ -12,12 +12,11 @@ from unittest import mock
 
 import receipt_repo
 import toolkit_paths
-from full_check_test_support import SCRIPT
 
 sys.path.insert(0, str(toolkit_paths.REVIEW_DIR))
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 import check_scan
-import full_check
+import full_check_base
 import full_check_receipt
 import reviewed_tree
 import script_utils
@@ -45,11 +44,11 @@ class ReceiptTestCase(unittest.TestCase):
         return full_check_receipt.check_latest_receipt(self.repo, **options)[0]
 
     def finish_satisfied_run(self, command):
-        """Write the rows of a run of `command` through full_check.write_step_rows that ended passed and satisfied."""
+        """Write the rows of a run of `command` that ended passed and satisfied."""
         run_id = full_check_receipt.write_started_row(self.repo, command, command)
-        full_check.write_step_rows(self.repo, run_id, command)
+        receipt_repo.write_step_rows(self.repo, run_id, command)
         tree = full_check_receipt.current_fingerprint(self.repo)
-        full_check_receipt.write_finished_row(self.repo, run_id, full_check.PASSED, 0, False, False, True, tree, "")
+        full_check_receipt.write_finished_row(self.repo, run_id, "passed", 0, False, False, True, tree, "")
 
 
 class ReceiptValidityTest(ReceiptTestCase):
@@ -184,21 +183,13 @@ class ReceiptValidityTest(ReceiptTestCase):
         for source, expects_valid in (("overridden", True), ("discovered", False), (None, False)):
             with self.subTest(source=source):
                 run_id = full_check_receipt.write_started_row(self.repo, command, command, source=source)
-                full_check.write_step_rows(self.repo, run_id, command)
+                receipt_repo.write_step_rows(self.repo, run_id, command)
                 tree = full_check_receipt.current_fingerprint(self.repo)
-                full_check_receipt.write_finished_row(
-                    self.repo, run_id, full_check.PASSED, 0, False, False, True, tree, ""
-                )
+                full_check_receipt.write_finished_row(self.repo, run_id, "passed", 0, False, False, True, tree, "")
 
                 problem = self.receipt_problem()
 
                 self.assertIs(expects_valid, problem is None, problem)
-
-    def test_run_records_the_source_it_is_given_in_the_started_row(self):
-        full_check.run(pathlib.Path(self.repo), "echo hi", self.log, 60, source="overridden")
-
-        [started] = self.rows_of("started")
-        self.assertEqual("overridden", started["source"])
 
     def test_a_run_of_the_repos_test_root_folder_is_valid_and_a_subfolder_voids_it(self):
         pathlib.Path(self.repo, "tests", "unit").mkdir(parents=True)
@@ -234,7 +225,7 @@ class ReceiptValidityTest(ReceiptTestCase):
         subshell = "(cd frontend && npm exec -- vitest run)"
         run_id = full_check_receipt.write_started_row(self.repo, subshell, subshell)
 
-        full_check.write_step_rows(self.repo, run_id, subshell)
+        receipt_repo.write_step_rows(self.repo, run_id, subshell)
 
         [row] = self.rows_of("step")
         self.assertEqual((subshell, "whole"), (row["step"], row["scope"]))
@@ -279,20 +270,6 @@ class ReceiptValidityTest(ReceiptTestCase):
         self.finish_satisfied_run("cd sub && make test")
 
         self.assertEqual(self.receipt_problem(), "the latest full check run was scoped: `make test`")
-
-    def test_a_run_of_the_real_check_with_a_fake_pytest_records_a_whole_test_step_and_a_receipt(self):
-        fake_pytest = pathlib.Path(self.repo, "bin", "pytest")
-        fake_pytest.parent.mkdir()
-        fake_pytest.write_text("#!/bin/sh\necho '3 passed in 0.1s'\n")
-        fake_pytest.chmod(0o755)
-        env = {**os.environ, "PATH": f"{fake_pytest.parent}{os.pathsep}{os.environ['PATH']}"}
-
-        full_check.run(pathlib.Path(self.repo), "pytest", self.log, 60, env=env)
-
-        [step] = self.rows_of("step")
-        self.assertIs(step["runs_tests"], True)
-        self.assertEqual(step["scope"], "whole")
-        self.assertIsNone(self.receipt_problem())
 
     def test_a_tree_that_cannot_be_fingerprinted_leaves_no_receipt(self):
         for error in (reviewed_tree.TreeFingerprintError, OSError):
@@ -370,201 +347,10 @@ class ReceiptValidityTest(ReceiptTestCase):
         )
 
 
-class FullCheckRunRowsTest(ReceiptTestCase):
-    def declare(self, command, extra=""):
-        pathlib.Path(self.repo, "CLAUDE.md").write_text(f"{extra}Quality check: `{command}`\n")
-
-    def run_declared(self, **options):
-        return full_check.run(
-            pathlib.Path(self.repo), full_check.resolved_check_command(self.repo), self.log, 60, **options
-        )
-
-    def test_a_passing_declared_check_writes_started_step_and_finished_rows_and_a_receipt(self):
-        self.declare(PASSING_SUITE)
-
-        result, _tail, _details = self.run_declared()
-
-        self.assertEqual(result, full_check.PASSED)
-        self.assertEqual([row["kind"] for row in self.rows()], ["started", "step", "finished"])
-        started, step, finished = self.rows()
-        self.assertEqual((started["configured"], started["command"]), (PASSING_SUITE, PASSING_SUITE))
-        self.assertEqual((step["step"], step["runs_tests"]), (PASSING_SUITE, False))
-        self.assertEqual((finished["result"], finished["satisfied"], finished["exit"]), (full_check.PASSED, True, 0))
-        self.assertEqual(len({row["run_id"] for row in self.rows()}), 1)
-        self.assertIsNone(self.receipt_problem())
-
-    def test_the_started_row_names_where_the_check_came_from(self):
-        self.declare(PASSING_SUITE)
-        self.run_declared()
-        pathlib.Path(self.repo, "CLAUDE.md").write_text("# Repo\n")
-        pathlib.Path(self.repo, "Makefile").write_text(f"check:\n\t@{PASSING_SUITE}\n")
-        self.run_declared()
-
-        started_rows = self.rows_of("started")
-
-        self.assertEqual(
-            [(row["source"], row["command"]) for row in started_rows],
-            [("repo", PASSING_SUITE), ("discovered", "make check")],
-        )
-
-    def test_a_multi_step_check_writes_one_step_row_per_step_and_no_test_counts_on_the_finished_row(self):
-        self.declare("echo '2 passed in 0.1s' && echo '5 passed, 1 skipped in 0.2s'")
-
-        self.run_declared()
-
-        steps = self.rows_of("step")
-        self.assertEqual(
-            [(row["index"], row["step"]) for row in steps],
-            [(0, "echo '2 passed in 0.1s'"), (1, "echo '5 passed, 1 skipped in 0.2s'")],
-        )
-        [finished] = self.rows_of("finished")
-        self.assertFalse({"passed", "failed", "skipped", "counts"} & finished.keys())
-
-    def test_the_steps_of_a_check_share_one_shell(self):
-        self.declare(f"export CHECK_FLAG=on && test $CHECK_FLAG = on && {PASSING_SUITE}")
-
-        result, _tail, _details = self.run_declared()
-
-        self.assertEqual(result, full_check.PASSED)
-        self.assertEqual(len(self.rows_of("step")), 3)
-
-    def test_a_check_that_fails_at_a_step_records_the_overall_exit_and_leaves_no_receipt(self):
-        self.declare("echo '2 passed in 0.1s' && exit 3 && echo '9 passed'")
-
-        result, _tail, _details = self.run_declared()
-
-        self.assertEqual(result, "failed (exit 3)")
-        self.assertEqual(len(self.rows_of("step")), 3)
-        [finished] = self.rows_of("finished")
-        self.assertEqual((finished["exit"], finished["satisfied"]), (3, False))
-        self.assertIsNotNone(self.receipt_problem())
-
-    def test_the_receipt_tree_is_the_tree_line_the_run_prints(self):
-        self.declare(PASSING_SUITE)
-
-        completed = subprocess.run(
-            [sys.executable, "-B", str(SCRIPT), self.repo, "--log", self.log],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-
-        printed = [line for line in completed.stdout.splitlines() if line.startswith("tree: ")]
-        [finished] = self.rows_of("finished")
-        self.assertEqual(printed, [f"tree: {finished['tree']}"])
-
-    def test_a_log_inside_the_work_tree_does_not_void_the_receipt(self):
-        self.declare(PASSING_SUITE)
-        in_tree_log = os.path.join(self.repo, "check.log")
-
-        full_check.run(pathlib.Path(self.repo), PASSING_SUITE, in_tree_log, 60)
-
-        self.assertIsNone(self.receipt_problem())
-
-    def test_unparseable_test_count_output_leaves_the_verdict_to_the_exit_code_and_wholeness(self):
-        cases = {
-            "true": True,
-            "echo 496 tests registered": True,
-            "echo '3 passed, 1 failed in 0.1s'": False,
-            "echo 'garbled output' && exit 2": False,
-            "echo '3 passed in 0.1s' && exit 1": False,
-        }
-        for command, expects_receipt in cases.items():
-            with self.subTest(command=command):
-                self.declare(command)
-
-                self.run_declared()
-
-                self.assertIs(self.rows_of("finished")[-1]["satisfied"], expects_receipt)
-                self.assertIs(self.receipt_problem() is None, expects_receipt)
-
-    def test_a_scoped_run_that_exits_zero_never_gets_full_suite_credit(self):
-        fake_pytest = pathlib.Path(self.repo, "bin", "pytest")
-        fake_pytest.parent.mkdir()
-        fake_pytest.write_text("#!/bin/sh\necho '3 passed in 0.1s'\n")
-        fake_pytest.chmod(0o755)
-        env = {**os.environ, "PATH": f"{fake_pytest.parent}{os.pathsep}{os.environ['PATH']}"}
-        self.declare("pytest tests/test_a.py")
-
-        full_check.run(pathlib.Path(self.repo), "pytest tests/test_a.py", self.log, 60, env=env)
-
-        [step] = self.rows_of("step")
-        self.assertEqual(step["scope"], "targeted")
-        self.assertEqual(self.rows_of("finished")[0]["exit"], 0)
-        self.assertEqual(
-            self.receipt_problem(),
-            "the latest full check run was scoped: `pytest tests/test_a.py`",
-        )
-
-    def test_a_check_past_its_limit_leaves_a_timed_out_row_and_no_receipt(self):
-        self.declare("sleep 5")
-
-        result, _tail, _details = full_check.run(pathlib.Path(self.repo), "sleep 5", self.log, 1)
-
-        self.assertEqual(result, full_check.NOT_RUN_TIMEOUT)
-        [finished] = self.rows_of("finished")
-        self.assertIs(finished["timed_out"], True)
-        self.assertIs(finished["satisfied"], False)
-        self.assertIsNotNone(self.receipt_problem())
-
-    def test_an_edit_after_the_run_voids_the_receipt_the_run_wrote(self):
-        self.declare(PASSING_SUITE)
-        self.run_declared()
-        self.assertIsNone(self.receipt_problem())
-
-        self.edit()
-
-        self.assertIsNotNone(self.receipt_problem())
-
-    def test_a_check_that_rewrites_files_still_leaves_a_receipt_valid_for_the_tree_it_left(self):
-        self.declare(f"{PASSING_SUITE} && echo y = 5 > app.py")
-
-        self.run_declared()
-
-        self.assertIsNone(self.receipt_problem())
-
-    def test_a_run_that_writes_no_receipt_leaves_the_rows_alone(self):
-        self.declare(PASSING_SUITE)
-
-        self.run_declared(receipt=False)
-
-        self.assertFalse(full_check_receipt.receipts_path(self.repo).exists())
-
-    def test_the_check_of_a_repo_with_no_quality_check_line_runs_nothing_and_is_satisfied(self):
-        pathlib.Path(self.repo, "CLAUDE.md").write_text("Run make ci before you push.\n")
-
-        completed = subprocess.run(
-            [sys.executable, "-B", str(SCRIPT), self.repo, "--log", self.log],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-
-        self.assertTrue(completed.stdout.startswith("full check: not run (no check found"), completed.stdout)
-        self.assertIn("command: none", completed.stdout.splitlines())
-        self.assertIsNone(self.receipt_problem())
-
-    def test_a_handed_command_is_ignored_and_the_declared_check_runs(self):
-        self.declare(PASSING_SUITE)
-        marker = pathlib.Path(self.repo, "ran")
-
-        completed = subprocess.run(
-            [sys.executable, "-B", str(SCRIPT), self.repo, "--log", self.log, "--", f"touch {marker}; {PASSING_SUITE}"],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-
-        self.assertFalse(marker.exists())
-        self.assertIn("the handed command is not run", completed.stderr)
-        self.assertEqual(self.rows_of("started")[0]["command"], PASSING_SUITE)
-
-
 class CiMarkerTest(ReceiptTestCase):
-    def result_for(self, claude_md):
+    def runs_in_ci(self, claude_md):
         pathlib.Path(self.repo, "CLAUDE.md").write_text(claude_md)
-        result, _tail, _details = full_check.run(pathlib.Path(self.repo), "true", self.log, 60)
-        return result
+        return full_check_base.full_suite_runs_in_ci(self.repo)
 
     def test_the_full_suite_in_ci_marker_is_read_in_each_markdown_form_and_case(self):
         check = "Quality check: `true`\n"
@@ -584,88 +370,19 @@ class CiMarkerTest(ReceiptTestCase):
         )
         for form in forms:
             with self.subTest(form=form):
-                self.assertEqual(self.result_for(f"# Repo\n\n{form}\n\n{check}"), full_check.CHECK_ONLY_PASSED)
-                self.assertIsNone(self.receipt_problem())
+                self.assertTrue(self.runs_in_ci(f"# Repo\n\n{form}\n\n{check}"))
 
     def test_text_that_only_mentions_the_marker_does_not_declare_it(self):
         check = "Quality check: `true`\n"
         lines = ("The full suite: CI is slow", "Full-suite: CI", "Full suite: CI runs nightly", "Full suite: local")
         for line in lines:
             with self.subTest(line=line):
-                self.assertEqual(self.result_for(f"{line}\n{check}"), full_check.UNVERIFIED)
-
-    def test_a_ci_repo_with_no_quality_check_line_is_not_run_and_the_marker_variants_all_count(self):
-        for form in ("- Full suite: CI", "## Full suite: CI", "**Full suite: CI**", "`full suite: ci`"):
-            with self.subTest(form=form):
-                pathlib.Path(self.repo, "CLAUDE.md").write_text(f"{form}\n")
-
-                completed = subprocess.run(
-                    [sys.executable, "-B", str(SCRIPT), self.repo, "--log", self.log],
-                    capture_output=True,
-                    text=True,
-                    timeout=60,
-                )
-
-                self.assertEqual(completed.stdout.splitlines()[0], f"full check: {full_check.NOT_RUN_CI}")
-                self.assertIsNone(self.receipt_problem())
-
-
-class ExpectedRedRowsTest(ReceiptTestCase):
-    PLAN = (
-        "## Phase Status\n\n- [ ] Phase 1: Totals (risk: low)\n- [ ] Phase 2: Audit (risk: low)\n\n"
-        "## Phase 1: Totals\n\nExpected red: `exit 1` until Phase 2\n\n## Phase 2: Audit\n"
-    )
-
-    def test_an_expected_red_run_records_the_configured_command_the_steps_run_and_the_step_left_out(self):
-        configured = f"{PASSING_SUITE} && exit 1"
-        pathlib.Path(self.repo, "CLAUDE.md").write_text(f"Quality check: `{configured}`\n")
-        pathlib.Path(self.repo, "plan.md").write_text(self.PLAN)
-
-        completed = subprocess.run(
-            [sys.executable, "-B", str(SCRIPT), self.repo, "--log", self.log, "--plan", "plan.md", "--phase", "1"],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-
-        self.assertEqual(completed.returncode, 0, completed.stdout)
-        [started] = self.rows_of("started")
-        self.assertEqual(started["configured"], configured)
-        self.assertEqual(started["command"], PASSING_SUITE)
-        self.assertEqual(started["left_out"], [{"command": "exit 1", "until": "2"}])
-        self.assertEqual([row["step"] for row in self.rows_of("step")], [PASSING_SUITE])
-        self.assertIsNone(self.receipt_problem())
-
-    def test_a_whole_check_that_is_expected_red_is_not_run_and_its_receipt_is_satisfied(self):
-        configured = f"{PASSING_SUITE} && exit 1"
-        pathlib.Path(self.repo, "CLAUDE.md").write_text(f"Quality check: `{configured}`\n")
-        pathlib.Path(self.repo, "plan.md").write_text(self.PLAN.replace("`exit 1`", f"`{configured}`"))
-
-        subprocess.run(
-            [sys.executable, "-B", str(SCRIPT), self.repo, "--log", self.log, "--plan", "plan.md", "--phase", "1"],
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=True,
-        )
-
-        [finished] = self.rows_of("finished")
-        self.assertEqual(finished["result"], "not run (expected red until Phase 2)")
-        self.assertEqual(self.rows_of("step"), [])
-        self.assertIsNone(self.receipt_problem())
+                self.assertFalse(self.runs_in_ci(f"{line}\n{check}"))
 
 
 class CallerSkippedReceiptTest(ReceiptTestCase):
     def run_skipped(self):
-        full_check.run(pathlib.Path(self.repo), "true", self.log, 60, skipped=True)
-
-    def test_the_finished_row_of_a_skipped_run_is_marked_skipped_and_other_rows_are_not(self):
-        self.run_skipped()
-        self.finish_satisfied_run(PASSING_SUITE)
-
-        skipped_rows = [row.get("skipped", False) for row in self.rows_of("finished")]
-
-        self.assertEqual(skipped_rows, [True, False])
+        receipt_repo.plant_skipped_run(self.repo)
 
     def test_a_reader_without_accepts_skipped_treats_a_skipped_run_as_not_run(self):
         self.run_skipped()
@@ -698,14 +415,7 @@ class SettingSkippedReceiptTest(ReceiptTestCase):
 
     def setUp(self):
         super().setUp()
-        full_check.run(pathlib.Path(self.repo), "true", self.log, 60, setting_skipped=True)
-
-    def test_the_finished_row_is_skipped_by_the_setting(self):
-        [finished] = self.rows_of("finished")
-
-        self.assertTrue(finished["skipped"])
-        self.assertEqual(finished["skipped_by"], "setting")
-        self.assertTrue(finished["satisfied"])
+        receipt_repo.plant_skipped_run(self.repo, "setting")
 
     def test_a_reader_without_accepts_skipped_refuses_it_with_its_own_text(self):
         self.assertEqual(self.receipt_problem(), self.SETTING_PROBLEM)
@@ -714,81 +424,6 @@ class SettingSkippedReceiptTest(ReceiptTestCase):
         reason = self.receipt_problem(accepts_skipped=True)
 
         self.assertIsNone(reason)
-
-
-class CreditAfterCheckTest(ReceiptTestCase):
-    """The full_check.py run, then loop_credit.py record, as a review loop's end runs them."""
-
-    def setUp(self):
-        super().setUp()
-        root = pathlib.Path(self.log).parent
-        self.home = root / "home"
-        (self.home / ".claude").mkdir(parents=True)
-        fake_bin = root / "bin"
-        fake_bin.mkdir()
-        self.fake_pytest = fake_bin / "pytest"
-        self.env = {
-            **os.environ,
-            "HOME": str(self.home),
-            "REVIEW_GATE_DIR": str(root),
-            "PYTHONDONTWRITEBYTECODE": "1",
-            "PATH": f"{fake_bin}{os.pathsep}{os.environ['PATH']}",
-        }
-        git = ["git", "-C", self.repo, "-c", "user.name=t", "-c", "user.email=t@t"]
-        subprocess.run([*git, "add", "-A"], check=True)
-        subprocess.run([*git, "commit", "-q", "-m", "base"], check=True)
-        self.base = script_utils.head_commit(self.repo)
-        self.edit()
-
-    def run_check(self, runner_output):
-        self.fake_pytest.write_text(f"#!/bin/sh\necho '{runner_output}'\n")
-        self.fake_pytest.chmod(0o755)
-        subprocess.run(
-            [sys.executable, str(SCRIPT), self.repo, "--log", self.log, "--base", self.base],
-            capture_output=True,
-            env=self.env,
-            check=True,
-        )
-
-    def record_credit(self, reason):
-        credit = [
-            sys.executable,
-            str(SCRIPT.with_name("loop_credit.py")),
-            "record",
-            self.repo,
-            "--base",
-            self.base,
-            "--reason",
-            reason,
-        ]
-        return subprocess.run(credit, capture_output=True, text=True, env=self.env)
-
-    def test_a_scoped_check_from_the_local_entry_earns_credit_but_a_repo_line_does_not(self):
-        command = "pytest tests/test_a.py"
-        local_file = self.home / ".claude" / "CLAUDE.local.md"
-        repo_name = pathlib.Path(self.repo).name
-        for source, expected_exit in (("local", 0), ("repo", 1)):
-            if source == "local":
-                local_file.write_text(f"Quality check ({repo_name}): `{command}`\n")
-            else:
-                local_file.write_text("")
-                pathlib.Path(self.repo, "CLAUDE.md").write_text(f"Quality check: `{command}`\n")
-            self.run_check("3 passed in 0.1s")
-
-            for reason in ("no_actionable_findings", "max_rounds_reached"):
-                with self.subTest(reason=reason, source=source):
-                    recorded = self.record_credit(reason)
-
-                    self.assertEqual(recorded.returncode, expected_exit, recorded.stdout + recorded.stderr)
-
-    def test_a_test_command_that_ran_no_test_earns_no_credit(self):
-        pathlib.Path(self.repo, "CLAUDE.md").write_text("Quality check: `pytest`\n")
-
-        self.run_check("no tests ran in 0.01s")
-        refused = self.record_credit("no_actionable_findings")
-
-        self.assertEqual(refused.returncode, 1, refused.stdout + refused.stderr)
-        self.assertIsNotNone(self.receipt_problem())
 
 
 if __name__ == "__main__":

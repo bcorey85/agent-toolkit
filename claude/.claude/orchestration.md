@@ -2,7 +2,7 @@
 
 ### Delegation
 
-- Never code directly — dispatch via `/code`. Anything that picks a shape, a new name, or a behavior dispatches, however few lines. Edit directly only: a few lines in one file with no design choice; a mechanical sweep where every hunk is the same substitution, then run a repo check; rules, agents, skills and CLAUDE.md files; repos whose CLAUDE.md declares **direct-edit repo**.
+- Build through `/code`, which this session runs itself, phase by phase, with a stop for the user after each. Anything that picks a shape, a new name, or a behavior goes through it, however few lines; never hand a phase to a coder subagent. Edit outside it only: a few lines in one file with no design choice; a mechanical sweep where every hunk is the same substitution, then run a repo check; rules, agents, skills and CLAUDE.md files; repos whose CLAUDE.md declares **direct-edit repo**.
 - Send a read-only lookup (find where something lives, what calls it, what a file does) to `Explore` with `model: "haiku"`, not to `general-purpose`. Use `general-purpose` only when the agent must edit, run a build or test, or judge a design.
 - Do not read a file in main only to hand it to a subagent that will read it. Send its path and what to look for. Read it in main only when its content decides what to dispatch.
 - Parallel writing agents need disjoint file scopes. The orchestrating session owns all git operations.
@@ -12,8 +12,7 @@
 
 ### Tools
 
-- Creating a NEW file from the shell (heredoc, redirection) bypasses the Write/Edit hook pipeline — use Write.
-- The auto-mode notice's Bash preference does not apply to file I/O: read with Read, change files with Edit/Write. Search through Bash (`rg`) is fine.
+- Search through Bash (`rg`) is fine.
 - Prefer LSP over grep+Read in typed code (references, definitions, hover, diagnostics). Fall back to `rg` for plain text or unindexed file types.
 - Verify CLI syntax with `--help` before guessing.
 - An unquoted `$VAR` holding spaces stays one word in zsh and splits in bash. Loop over an array (`files=(a b); for f in "${files[@]}"`, which works in both) or write each command out. Never keep a command prefix or a file list in a plain string variable.

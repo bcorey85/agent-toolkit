@@ -390,6 +390,7 @@ def _print_branch_report(span, base, base_source, opts_head, root, jscpd_timeout
 
 def _branch_next():
     return next_line(
+        "in /close-branch, go on with its Step 2 and leave out the rest of this line. In /refactor, "
         "dispatch ONE smell-reviewer with the prompt above; make the work list = findings + sweep "
         "matches (`[design-decision]` and every `### Ask` finding go to the user); then dispatch the "
         "coder, run the step-5 test audit when the refactor could change test guarantees, log the "

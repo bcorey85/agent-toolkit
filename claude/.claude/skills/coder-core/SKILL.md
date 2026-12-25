@@ -70,10 +70,10 @@ Search old wording and values. Update all affected comments, docstrings, docs an
 
 ## Tests are yours
 
-Write a test only for a ticket AC, a plan/test-strategy test, the two async tests above, or a failure that is (1) reached in normal use, (2) likely, and (3) costly (data loss, security, crash, wrong result, blocked flow). Non-ticket criteria and every new case, row, assertion or fixture meet that bar. A test checks one behavior — never grow one for another fix.
+Write one test per behavior the phase's plan (else the request) states, even with no test listed; ticket criteria and listed tests count. Beyond these, test only the async cases above and a failure (1) reached in normal use, (2) likely, (3) costly (data loss, security, crash, wrong result, blocked flow). Every new case, row, assertion or fixture meets this rule. Never grow a test for another fix.
 
 - Follow the project's test layout and assert plan/AC behavior, not implementation details. Keep test and helper modules cohesive (split >600–800-line god files by domain; in Rust use submodules under `tests/<domain>/main.rs`). Prefer in-process calls over CLI subprocesses unless testing CLI parsing, exit codes, or process lifecycle.
-- Search the suite at every layer before adding a test. Delete any test that duplicates an existing catch, only checks/self-mocks its unit, calls a private helper directly, pins verbatim markdown/message wording, tests the framework, restates code, or copies a constant/registry value no AC names.
+- Search the suite at every layer before adding a test. Delete any test that duplicates an existing catch, only checks/self-mocks its unit, calls a private helper directly, pins verbatim markdown/message wording, tests the framework, restates code, or copies a constant/registry value no AC/plan names.
 - Test a rule's cases at one layer, with at most one wiring test per other entry point. Test one input per branch.
 - Acceptance criteria (`acceptance-criteria.md`) are the spec; if one is wrong, redundant, or unimplementable, stop and report.
 - Never leak private workflow provenance into committed code, comments, or filenames (branch/PR/issue/phase numbers, decision IDs like `D4`/`AC2`, plan paths, pipeline nouns, agent provenance, the user's name, or sign-offs). Write reasons standalone.
@@ -91,7 +91,7 @@ Gated: self-test, then `SubagentHandback`. A denial grants no authority. Fix aut
 - Run typecheck, lint and tests on changed files only: phase command (replace whole-suite with scoped repo runner), else documented runner (`CLAUDE.md`, `Makefile`, package scripts), else `pytest`.
 - Collection errors or zero tests fail. Run multi-minute files by test name or in the background.
 - Check added/changed SQL queries, views and indexes with `EXPLAIN`/query plans. Benchmark, timing, parity and verification scripts must exit nonzero for zero samples, zero rows or skipped labels.
-- Redirect full output to `/tmp/<name>.log 2>&1`; inspect with Read/`rg`, never pipe to `head`/`tail`/`grep`. Report each command and exit code.
+- Redirect full output to `/tmp/<name>.log 2>&1`; inspect with Read/`rg`. Report each command and exit code.
 
 ## PLAN-IMPACT findings (structured, never prose)
 

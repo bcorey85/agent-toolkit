@@ -9,7 +9,6 @@ import unittest
 from unittest import mock
 
 import toolkit_paths
-from full_check_test_support import FullCheckCliCase
 
 sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 sys.path.insert(0, str(toolkit_paths.REVIEW_DIR))
@@ -20,7 +19,6 @@ import check_scope
 import coder_gate_outcomes
 import coder_gate_run
 import criteria_verdict
-import full_check
 import script_utils
 import test_run_output
 
@@ -34,18 +32,16 @@ P, F, FZ, NT, NR = (
     check_output.NO_TESTS_RAN,
     check_output.NOT_RUN,
 )
-FP, FFZ, FU, FTO = full_check.PASSED, full_check.FAILED_EXIT_ZERO, full_check.UNVERIFIED, full_check.NOT_RUN_TIMEOUT
 
-# (name, command, exit code, output, verdict, full_check result or None, coder_gate result)
+# (name, command, exit code, output, verdict, coder_gate result)
 VERDICT_ROWS = (
-    ("pass", "pytest tests/", 0, "===== 3 passed in 0.10s =====", P, FP, "pass"),
+    ("pass", "pytest tests/", 0, "===== 3 passed in 0.10s =====", P, "pass"),
     (
         "plain fail",
         "pytest tests/",
         1,
         "FAILED tests/a.py::t - boom\n===== 1 failed, 2 passed in 0.1s =====",
         F,
-        None,
         "failed",
     ),
     (
@@ -54,27 +50,24 @@ VERDICT_ROWS = (
         0,
         " Test Files  1 failed (1)\n      Tests  1 failed | 2 passed (3)",
         FZ,
-        FFZ,
         "failed",
     ),
-    ("piped tail", "pytest tests/ | tail -5", 0, "1 failed, 2 passed in 0.1s", FZ, FFZ, "failed"),
+    ("piped tail", "pytest tests/ | tail -5", 0, "1 failed, 2 passed in 0.1s", FZ, "failed"),
     (
         "django 0",
         "python manage.py test app",
         0,
         "Found 0 test(s).\nRan 0 tests in 0.000s\n\nNO TESTS RAN",
         NT,
-        FU,
         "setup-fault",
     ),
-    ("pytest 0", "pytest tests/ -k nothing", 0, "===== 42 deselected in 0.20s =====", NT, FU, "failed"),
+    ("pytest 0", "pytest tests/ -k nothing", 0, "===== 42 deselected in 0.20s =====", NT, "failed"),
     (
         "vitest 0",
         "npx vitest run -t totals",
         0,
         " Test Files  1 skipped (1)\n      Tests  7 skipped (7)",
         NT,
-        FU,
         "failed",
     ),
     (
@@ -83,7 +76,6 @@ VERDICT_ROWS = (
         0,
         "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out",
         NT,
-        FU,
         "failed",
     ),
     (
@@ -92,22 +84,21 @@ VERDICT_ROWS = (
         0,
         "Ran 0 tests in 0.000s\n\nOK\n===== 3 passed in 0.10s =====",
         NT,
-        FU,
         "setup-fault",
     ),
-    ("logs phrase", "pytest tests/", 0, "no tests ran\n===== 3 passed in 0.10s =====", NT, FU, "setup-fault"),
-    ("jest passNo", "npx jest --passWithNoTests", 0, "No tests found, exiting with code 0", NT, FU, "setup-fault"),
-    ("jest 0 total", "npm test", 0, "Test Suites: 0 total\nTests:       0 total\n", NT, FU, "setup-fault"),
-    ("non-test log", "cat ci.log", 0, "no tests ran\n===== 3 passed in 0.10s =====", P, FP, "pass"),
-    ("filtered fail", "pytest tests/ -k totals", 0, "===== 1 failed in 0.10s =====", FZ, FFZ, "failed"),
-    ("cat fail", "cat run.log", 0, "1 failed, 2 passed in 0.1s", FZ, FFZ, "failed"),
-    ("bash fail", "bash tests/run.sh", 0, "1 failed, 2 passed in 0.1s", FZ, FFZ, "failed"),
-    ("negated fail", "! pytest new_test.py", 0, "1 failed, 2 passed in 0.1s", FZ, FFZ, "failed"),
-    ("negated filt", "! pytest t.py::test_new", 0, "1 failed in 0.10s", FZ, FFZ, "failed"),
-    ("tail fail", "tail -5 run.log", 0, "1 failed, 2 passed in 0.1s", FZ, FFZ, "failed"),
-    ("tail -n fail", "tail -n 50 run.log", 0, "1 failed, 2 passed in 0.1s", FZ, FFZ, "failed"),
-    ("unreadable", "npm test; ls *(.)", 0, "no tests ran", NT, FU, "setup-fault"),
-    ("timeout", "pytest tests/", None, "", NR, FTO, "timeout"),
+    ("logs phrase", "pytest tests/", 0, "no tests ran\n===== 3 passed in 0.10s =====", NT, "setup-fault"),
+    ("jest passNo", "npx jest --passWithNoTests", 0, "No tests found, exiting with code 0", NT, "setup-fault"),
+    ("jest 0 total", "npm test", 0, "Test Suites: 0 total\nTests:       0 total\n", NT, "setup-fault"),
+    ("non-test log", "cat ci.log", 0, "no tests ran\n===== 3 passed in 0.10s =====", P, "pass"),
+    ("filtered fail", "pytest tests/ -k totals", 0, "===== 1 failed in 0.10s =====", FZ, "failed"),
+    ("cat fail", "cat run.log", 0, "1 failed, 2 passed in 0.1s", FZ, "failed"),
+    ("bash fail", "bash tests/run.sh", 0, "1 failed, 2 passed in 0.1s", FZ, "failed"),
+    ("negated fail", "! pytest new_test.py", 0, "1 failed, 2 passed in 0.1s", FZ, "failed"),
+    ("negated filt", "! pytest t.py::test_new", 0, "1 failed in 0.10s", FZ, "failed"),
+    ("tail fail", "tail -5 run.log", 0, "1 failed, 2 passed in 0.1s", FZ, "failed"),
+    ("tail -n fail", "tail -n 50 run.log", 0, "1 failed, 2 passed in 0.1s", FZ, "failed"),
+    ("unreadable", "npm test; ls *(.)", 0, "no tests ran", NT, "setup-fault"),
+    ("timeout", "pytest tests/", None, "", NR, "timeout"),
 )
 COARSE_OUTCOME = {P: PASS, F: NOT_PASS, FZ: NOT_PASS, NT: NOT_PASS, NR: NOT_RUN}
 
@@ -388,16 +379,6 @@ class CheckOutputTest(unittest.TestCase):
             "can't open file '/x/missing/manage.py': [Errno 2] No such file or directory"
         )
         self.assertEqual((mac_line, "/x/missing/manage.py"), check_output.missing_path([mac_line]))
-        log_lines = [
-            "\x1b[31mFAIL: test_x\x1b[0m",
-            "\x1b[1m\x1b[91mE501\x1b[0m line too long",
-            "  \x1b[34m--> a.py:1:2\x1b[0m",
-            "\x1b[31mFAILED: lint x\x1b[0m",
-        ]
-        self.assertEqual(
-            ["FAIL: test_x", "E501 line too long", "  --> a.py:1:2", "FAILED: lint x"],
-            full_check.failing_step_lines(log_lines),
-        )
         with tempfile.TemporaryDirectory() as tmp:
             gate = {"repoRoot": tmp, "commands": ["printf '\\033[1mNO TESTS RAN\\033[0m\\n'; : manage.py test app"]}
             run = coder_gate_run.run_commands(gate, 3000, [])
@@ -437,26 +418,12 @@ class EnvironmentGapTest(unittest.TestCase):
 
 
 class CheckVerdictTest(unittest.TestCase):
-    """check_verdict and the three pass rules that call it read every row the same way."""
+    """check_verdict and the two pass rules that call it read every row the same way."""
 
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         self.repo = pathlib.Path(scratch.name)
-        self.log = self.repo / "check.log"
-
-    def full_check_outcome(self, command, code, output):
-        def fake_check_command(_repo, _command, log, _timeout, _env, _on_start):
-            pathlib.Path(log).write_text(output)
-            return code
-
-        with mock.patch.object(full_check, "run_check_command", fake_check_command):
-            result, _tail, _details = full_check.run(self.repo, command, self.log, 60, receipt=False)
-        if result == full_check.PASSED:
-            return PASS, result
-        if result == full_check.NOT_RUN_TIMEOUT:
-            return NOT_RUN, result
-        return NOT_PASS, result
 
     def coder_gate_outcome(self, command, code, output):
         with mock.patch.object(script_utils, "run_process", return_value=(code, output, "")):
@@ -487,14 +454,10 @@ class CheckVerdictTest(unittest.TestCase):
         )
 
     def test_check_verdict_and_every_pass_rule_agree_on_each_command_and_output(self):
-        for name, command, code, output, verdict, full_check_result, gate_result in VERDICT_ROWS:
+        for name, command, code, output, verdict, gate_result in VERDICT_ROWS:
             with self.subTest(name):
                 expected = COARSE_OUTCOME[verdict]
                 self.assertEqual(verdict, check_output.check_verdict(command, code, output))
-                full_check_outcome, result = self.full_check_outcome(command, code, output)
-                self.assertEqual(expected, full_check_outcome)
-                if full_check_result is not None:
-                    self.assertEqual(full_check_result, result)
                 gate_coarse, gate_actual, gate_failures = self.coder_gate_outcome(command, code, output)
                 self.assertEqual(expected, gate_coarse)
                 self.assertEqual(gate_result, gate_actual)
@@ -650,29 +613,6 @@ class CheckOutputMissingToolTest(unittest.TestCase):
             "sh: 1: ./scripts/foo.sh: not found",
             check_output.cannot_start_line(127, "sh: 1: ./scripts/foo.sh: not found"),
         )
-
-
-class LintOnlyCheckTest(FullCheckCliCase):
-    def test_a_lint_only_check_passes_with_no_ci_and_other_steps_stay_unverified(self):
-        fake_ruff = self.repo / "bin" / "ruff"
-        fake_ruff.parent.mkdir()
-        fake_ruff.write_text("#!/bin/sh\necho 'All checks passed!'\n")
-        fake_ruff.chmod(0o755)
-        (self.repo / "check.sh").write_text("echo checked\n")
-        (self.repo / "lint.sh").write_text("echo linted\n")
-        env = {**self.env_with_home(), "PATH": f"{fake_ruff.parent}{os.pathsep}{os.environ['PATH']}"}
-        lint_only = "full check: passed (lint only; no test result)"
-        unverified = "full check: unverified (exit 0, no test result shown)"
-        cases = (
-            ("ruff check . && ruff format --check .", lint_only),
-            ("ruff check . || true", unverified),
-            ("ruff check . && bash check.sh", unverified),
-            ("ruff check --exit-zero .", unverified),
-            ("bash lint.sh", unverified),
-        )
-        for command, line in cases:
-            with self.subTest(command=command):
-                self.assertEqual(self.first(command, env=env), line)
 
 
 class DbCollisionTest(unittest.TestCase):

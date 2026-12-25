@@ -1,8 +1,8 @@
 """escape_findings.py: the one reader of the escape findings JSON a /review findings= run hands to log_escape.py.
 
 `load(path)` returns an EscapeFindings, or raises EscapeFindingsError naming the item index and the field. The shared
-keys of each item go through validate_one_finding; load adds user_reported (a bool) and the optional stage,
-line_commit, reflect_id and PR source id.
+keys of each item go through validate_one_finding; load adds user_reported (a bool), found_by_check (an optional
+bool, never true beside user_reported) and the optional stage, line_commit, reflect_id and PR source id.
 
 usage: escape_findings.py check <file>   exits 0 when the file loads, else prints the reason and exits 2.
 """
@@ -158,9 +158,15 @@ def parse_item(index, raw):
 
     if not isinstance(raw.get("user_reported"), bool):
         raise EscapeFindingsError(index, "user_reported", "must be true or false")
+    found_by_check = raw.get("found_by_check", False)
+    if not isinstance(found_by_check, bool):
+        raise EscapeFindingsError(index, "found_by_check", "must be true or false")
+    if found_by_check and raw["user_reported"]:
+        raise EscapeFindingsError(index, "found_by_check", "cannot be true with user_reported: name one finder")
 
     item["file"] = raw["file"].removeprefix("./")
     item["user_reported"] = raw["user_reported"]
+    item["found_by_check"] = found_by_check
     for key in ITEM_STRING_KEYS:
         if key not in raw:
             continue

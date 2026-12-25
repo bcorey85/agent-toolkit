@@ -7,7 +7,7 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
 - `high`: touches migrations or data mutation, auth/security surface, public
   API contracts, irreversible operations, or cross-service boundaries.
 - `low`: internal logic, UI, tests, easily-reverted config.
-- When in doubt, `high`; untagged = high. `low` resumes mechanically, `high` needs human sign-off.
+- When in doubt, `high`; untagged = high. The tag says how closely to read; `/code` stops for the human after every phase.
 
 ## Format rules (hard)
 
@@ -15,11 +15,11 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
 - Every Phase Status line carries a `(risk: low|high)` tag.
 - A phase that cannot start until an outside event (another branch merged, a flag turned on) appends `— gate: <condition>` to its Phase Status line. At a gated phase `/code`:
   - stops before it and names the condition;
-  - unless the task text already holds the release, as `/code` defines it: then the phase starts in one step and the coder prompt carries that evidence.
+  - unless the task text already holds the release, as `/code` defines it: then the phase starts, and its stop names that release.
 - A phase moved to another ticket is marked `- [-] Phase N: <title> — moved to <KEY>`. A `## Plan Deviations` line names `Phase N` and `<KEY>` with the user's sign-off (who and when). `/code` never runs it, and `/close-branch` does not check it.
-- Before planning a ticket AC's check, read `~/.claude/skills/_shared/ac-proof.md` for the proof it needs. One a unit test can practically check gets at least one test in the plan. One only an integration or end-to-end test can check gets that test. One only a person can check is listed under `## Manual only` in `acceptance-criteria.md` with the reason, and its phase's Manual Verification holds the scenario. One no test can apply to stays in its section with `No test applies: <reason>` on the next indented line. Non-ticket criteria there (such as damage-path additions) follow the likely-and-costly bar below. A phase with no behavior keeps its checks in Automated Verification.
+- Before planning a ticket AC's check, read `~/.claude/skills/_shared/ac-proof.md` for the proof it needs. One a unit test can practically check gets at least one test in the plan, an existing one where that file accepts it. One only an integration or end-to-end test can check gets that test. One only a person can check is listed under `## Manual only` in `acceptance-criteria.md` with the reason, and its phase's Manual Verification holds the scenario. One no test can apply to stays in its section with `No test applies: <reason>` on the next indented line. Non-ticket criteria there (such as damage-path additions) follow the two rules below. A phase with no behavior keeps its checks in Automated Verification.
 - A plan names any other test only for a failure that a person reaches through normal use or a normal state, that is likely, and that costs something real: data loss, a security exposure, a crash, a wrong result or a blocked flow.
-- Every other behavior of a phase is stated in Changes Required and gets no test. A test checks one behavior: a second input on the same path is not a test, and a case table never holds one that the bar leaves out. The exact value where a rule flips, such as an upload of exactly the size limit, is a behavior of its own: it gets a test when a wrong result there meets the bar.
+- Every other behavior of a phase is stated in Changes Required, with no test listed: the builder tests each one, as **Tests are yours** in `~/.claude/skills/coder-core/SKILL.md` says. A test checks one behavior: a second input on the same path is not a test, and a case table never holds one. The exact value where a rule flips, such as an upload of exactly the size limit, is a behavior of its own: state it.
 - A rule is tested at one layer. Each other entry point that applies it gets at most one wiring test.
 - Phases are VERTICAL slices (each independently verifiable end-to-end),
   never horizontal layers.
@@ -65,8 +65,10 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
 - Every plan ends with the mandatory Close pass phase from
   `~/.claude/skills/_shared/closing-phases.md`, appended after the last feature
   phase and numbered continuously — in `## Phase Status` and as a full Phase section.
-- A whole-app or whole-suite regression command goes in the Close pass section, never in a feature phase;
-  `plan_check.py check --final` refuses one there.
+- A feature phase lists only its own tests: those it adds or changes, and the named tests of the callers and
+  screens it can affect. A wider regression run (a whole app, a whole suite, every browser test of a file) goes in
+  the Close pass section. The close runs only its changed parts and leaves the rest to CI, or reports it as not run.
+  `plan_check.py check --final` refuses a whole app or suite in a feature phase.
 
 ## Reading a plan
 
@@ -89,7 +91,7 @@ Header links: whichever upstream artifacts exist. Do not invent links.
 - [ ] Phase 1: Walking skeleton — thinnest path through every Phase 0 contract (risk: low|high)
 - [ ] Phase 2: [name] (risk: low|high)
 
-- [ ] Phase N: Close pass — /close-branch review, full check and criteria through the review loop, recap (risk: high)
+- [ ] Phase N: Close pass — /close-branch review, fixes, criteria, checks, walk (risk: high)
 
 ## What We're NOT Doing
 
@@ -131,7 +133,7 @@ criteria to tests.
 #### Automated Verification:
 
 - [ ] **Build-verified**: build succeeds with zero errors — `<project build cmd>`
-- [ ] **Test-verified**: [a test the bar in Format rules allows] passes — `<project test cmd>`
+- [ ] **Test-verified**: [a test Format rules allow] passes — `<project test cmd>`
 - [ ] **Lint/type-verified**: no new errors — `<project lint/typecheck cmd>`
 
 <!-- Only when this phase leaves a Quality check step failing until a later phase: -->

@@ -61,7 +61,7 @@ if [[ -n "$subagent" ]] && [[ ! "$subagent" =~ ^[A-Za-z0-9_-]+$ ]]; then
 fi
 
 if [[ "$subagent" == "code-fork" ]]; then
-  reason="code-fork starts only through its skill. Call the Skill tool with skill code, or review with args that start with findings=, and pass the rest of the prompt as args."
+  reason="code-fork starts only through its skill. Call the Skill tool with skill review, with args that start with findings= to fix known findings, and pass the rest of the prompt as args."
   deny "$reason"
 fi
 

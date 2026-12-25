@@ -165,14 +165,6 @@ class AndStepsOrWholeTest(unittest.TestCase):
         self.assertEqual(["a && b; c"], expected_red.and_steps_or_whole(" a && b; c "))
 
 
-class EarlierPhasePathsTest(unittest.TestCase):
-    def test_the_first_phase_has_no_earlier_path(self):
-        self.assertEqual([], expected_red.plan_phase_paths(plan_lines(), "1").earlier)
-
-    def test_the_paths_of_every_phase_before_this_one_come_back_sorted(self):
-        self.assertEqual(["app/shared.py", "app/totals.py"], expected_red.plan_phase_paths(plan_lines(), "2").earlier)
-
-
 class LaterPhasePathsTest(unittest.TestCase):
     def test_a_file_only_an_open_later_phase_names_is_closed_and_a_shared_one_stays_open(self):
         self.assertEqual(["app/audit.py"], expected_red.later_phase_paths(plan_lines(), "1"))
@@ -204,14 +196,6 @@ class LaterPhasePathsTest(unittest.TestCase):
 
     def test_a_phase_not_in_phase_status_closes_no_file(self):
         self.assertEqual([], expected_red.later_phase_paths(plan_lines(), "9"))
-
-    def test_phase_own_paths_are_the_current_sections_paths_and_not_an_earlier_or_later_phases(self):
-        own = expected_red.plan_phase_paths(plan_lines(), "1").own
-
-        self.assertIn("app/totals.py", own)
-        self.assertNotIn("app/audit.py", own)
-        self.assertEqual(own, sorted(own))
-        self.assertNotIn("app/totals.py", expected_red.plan_phase_paths(plan_lines(), "2").own)
 
 
 if __name__ == "__main__":

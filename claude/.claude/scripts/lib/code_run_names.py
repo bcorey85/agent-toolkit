@@ -5,17 +5,12 @@ Imports nothing. Owner of these names. Import them; never write a second copy.""
 # The /code run folder under the git dir: `git rev-parse --git-path code-phase`.
 RUN_FOLDER_NAME = "code-phase"
 PHASE_BASE_FILE = "phase-base"
-# The plan, phase and base phase_start.py bound to the current phase.
+# The plan, phase and base of a bound phase.
 PHASE_BINDING_FILE = "phase.json"
 HANDOFF_FILE = "handoff.txt"
-PREVIOUS_HANDOFF_FILE = "handoff.prev.txt"
 SCOPE_FILE = "review-scope.json"
-PREVIOUS_SCOPE_FILE = "review-scope.prev.json"
 CLOSE_RECAP_FILE = "close-recap.md"
 RULINGS_FILE = "rulings.jsonl"
-PREVIOUS_RULINGS_FILE = "rulings.prev.jsonl"
-# The id of the newest /review or /close-branch run, which identifies its rulings when there is no start.json.
-REVIEW_RUN_ID_FILE = "review-run.id"
 PHASE_START_SCRIPT = "phase_start.py"
 # The prose loop's end of a phase: its targeted check, the change-file check and the plan tick.
 FULL_CHECK_SCRIPT = "full_check.py"

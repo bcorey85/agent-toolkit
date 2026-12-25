@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from unittest import mock
 
 import fork_transcript as ft
+import receipt_repo
 import toolkit_paths
 from isolated_state import GIT_ENV
 
@@ -526,11 +527,8 @@ class ForkReviewGateTests(unittest.TestCase):
 
         fork_review.HOOK_FORK_READS.clear()
         started = datetime.now(timezone.utc).isoformat()
-        ran = subprocess.run(
-            [sys.executable, "-B", *check.split()[1:]], capture_output=True, text=True, check=False, cwd=repo
-        )
+        receipt_repo.plant_targeted_check(repo, self.root / "check.log")
         finished = datetime.now(timezone.utc).isoformat()
-        self.assertEqual(0, ran.returncode, ran.stdout + ran.stderr)
         records[2]["timestamp"] = started
         records[3]["timestamp"] = finished
         self.write_records(ft.skill_record(), *records, ft.text_record())
@@ -550,10 +548,8 @@ class ForkReviewGateTests(unittest.TestCase):
         log = self.root / "check.log"
         wait = f"python3 ~/.claude/scripts/code/code_wait.py check {repo}"
         flagged = f"{wait} -- --base HEAD --log {log}"
-        full_check = str(toolkit_paths.REVIEW_DIR / "full_check.py")
-        targeted = [sys.executable, "-B", full_check, repo, "--log", str(log), "--targeted", "--base", "HEAD"]
         started = datetime.now(timezone.utc).isoformat()
-        subprocess.run(targeted, capture_output=True, text=True, check=True, cwd=repo)
+        receipt_repo.plant_targeted_check(repo, log)
         finished = datetime.now(timezone.utc).isoformat()
 
         def call(call_id, command, output, is_error):
@@ -586,7 +582,7 @@ class ForkReviewGateTests(unittest.TestCase):
             "--targeted --base HEAD"
         )
         started = datetime.now(timezone.utc).isoformat()
-        subprocess.run([sys.executable, "-B", *check.split()[1:]], capture_output=True, text=True, check=True, cwd=repo)
+        receipt_repo.plant_targeted_check(repo, self.root / "check.log")
         finished = datetime.now(timezone.utc).isoformat()
         records = [
             ft.tool_record(

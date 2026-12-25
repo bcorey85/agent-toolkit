@@ -53,6 +53,7 @@ class Repo:
         self.git("init", "-q", "-b", "main")
         self.put("seed.txt", "seed\n")
         self.put(".prettierrc", "{}")
+        self.put("Makefile", "format:\n\tprettier --write .\n")
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "seed")
 
@@ -180,6 +181,13 @@ class FormatChangedTest(unittest.TestCase):
         (self.repo.repo / ".prettierrc").unlink()
         self.repo.tool("prettier", local=True)
         finished = self.turn({"a.tsx": "1"})
+        self.assertEqual(finished.returncode, 0, finished.stderr)
+        self.assertEqual(self.repo.calls(), [])
+
+    def test_a_prettier_config_the_repo_never_runs_leaves_web_files_alone(self):
+        (self.repo.repo / "Makefile").unlink()
+        self.repo.put("package.json", '{"scripts": {"lint": "eslint ."}, "devDependencies": {"prettier": "3"}}')
+        finished = self.turn({"a.vue": "1"})
         self.assertEqual(finished.returncode, 0, finished.stderr)
         self.assertEqual(self.repo.calls(), [])
 
@@ -440,6 +448,7 @@ class FormatChangedTest(unittest.TestCase):
         fresh = pathlib.Path(scratch.name)
         subprocess.run(["git", "init", "-q", "-b", "main"], cwd=str(fresh), env=self.repo.environment)
         (fresh / ".prettierrc").write_text("{}")
+        (fresh / "Makefile").write_text("format:\n\tprettier --write .\n")
         self.repo.hook("UserPromptSubmit", cwd=str(fresh))
         (fresh / "n.ts").write_text("1")
         self.repo.hook("Stop", cwd=str(fresh))

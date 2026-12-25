@@ -275,7 +275,7 @@ class FrontendInSubfolderTest(unittest.TestCase):
             command,
         )
 
-    def test_a_frontend_package_without_scripts_gets_eslint_tsc_and_its_test_runner(self):
+    def test_a_frontend_package_without_scripts_gets_eslint_and_its_test_runner_and_no_guessed_tsc(self):
         self.write_frontend_package(devDependencies={"eslint": "^9", "vitest": "^2"})
         (self.repo / "frontend" / "pnpm-lock.yaml").write_text("")
         (self.repo / "frontend" / "tsconfig.json").write_text("{}")
@@ -283,7 +283,7 @@ class FrontendInSubfolderTest(unittest.TestCase):
         command = self.discovered_for(["frontend/src/App.tsx"])
 
         self.assertEqual(
-            "pnpm -C frontend exec eslint . && pnpm -C frontend exec tsc --noEmit && pnpm -C frontend exec vitest run",
+            "pnpm -C frontend exec eslint . && pnpm -C frontend exec vitest run",
             command,
         )
 
@@ -301,8 +301,7 @@ class FrontendInSubfolderTest(unittest.TestCase):
         command = self.discovered_for(["frontend/src/App.tsx"])
 
         self.assertEqual(
-            "npm --prefix frontend run lint && (cd frontend && npm exec -- tsc --noEmit) "
-            "&& (cd frontend && npm exec -- vitest run)",
+            "npm --prefix frontend run lint && (cd frontend && npm exec -- vitest run)",
             command,
         )
 

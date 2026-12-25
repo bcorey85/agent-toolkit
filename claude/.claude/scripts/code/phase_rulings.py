@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Record and verify relayed user rulings for a run.
+"""Record and verify relayed user rulings for a task.
 
-    phase_rulings.py record <repo> --by user|session --scope <scope> --ruling <text>
-    phase_rulings.py list <repo> [--by user|session]
-    phase_rulings.py verify <repo> --by user|session [--id <id>]
+    phase_rulings.py record <repo> --task <task> --by user|session --scope <scope> --ruling <text>
+    phase_rulings.py list <repo> --task <task> [--by user|session]
+    phase_rulings.py verify <repo> --task <task> --by user|session [--id <id>]
 
-Rulings live in `<run folder>/rulings.jsonl` (`git rev-parse --git-path code-phase`) and are stamped with the
-current run's id: the `run_id` of /code's `start.json`, or with no `start.json` the `review-run.id` of the newest
-/review or /close-branch run. A run accepts a relayed user approval only when `list --by user` or `verify --by user`
-confirms it for that id. With neither file it fails closed (empty / exit 1); a malformed `start.json`,
-`review-run.id` or `rulings.jsonl` fails loudly (exit 2).
+Rulings live in `<run folder>/rulings.jsonl` (`git rev-parse --git-path code-phase`), each with the task it was
+given for: the plan file, else the ticket id, else the name on the `Task:` line of run-notes.txt. A relayed user
+approval counts only when `list --by user` or `verify --by user` shows it for the same task. A row of another task, or
+an older row with no task, is never shown (empty / exit 1). A malformed `rulings.jsonl` fails loudly (exit 2).
 """
 
 import argparse
@@ -24,7 +23,7 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / folder) for folder in ("lib", "code")]
 import code_run_folder
 import code_run_names
-import run_notes_owner
+import plan_format
 import script_utils
 
 CALLER = "phase_rulings"
@@ -33,7 +32,7 @@ REQUIRED_STR_FIELDS = ("id", "scope", "ruling", "recorded_at")
 
 
 class RulingFormatError(ValueError):
-    """A malformed rulings.jsonl row, start.json or review-run.id."""
+    """A malformed rulings.jsonl row."""
 
 
 def _single_line(value, label):
@@ -52,30 +51,13 @@ def _run_folder_or_raise(repo):
     return folder
 
 
-def _review_run_id(run_folder):
-    id_path = run_folder / code_run_names.REVIEW_RUN_ID_FILE
-    if not id_path.is_file():
-        return None
-    run_id = id_path.read_text(encoding="utf-8").strip()
-    if not run_id:
-        raise RulingFormatError(f"{id_path}: expected a run id, got an empty file")
-    return run_id
-
-
-def _current_run_id(run_folder):
-    start_path = run_folder / run_notes_owner.START_FILE
-    if not start_path.is_file():
-        return _review_run_id(run_folder)
-    try:
-        record = json.loads(start_path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as error:
-        raise RulingFormatError(f"{start_path}: invalid JSON: {error.msg}") from error
-    if not isinstance(record, dict):
-        raise RulingFormatError(f"{start_path}: expected a JSON object")
-    run_id = record.get("run_id")
-    if run_id is not None and (not isinstance(run_id, str) or not run_id.strip()):
-        raise RulingFormatError(f"{start_path}: `run_id` must be a non-empty string")
-    return run_id
+def _task_key(repo, task):
+    """One spelling per task: the absolute plan file for a path that exists, else the name as given."""
+    name = _single_line(task, "--task")
+    path = pathlib.Path(repo) / name
+    if not path.exists():
+        return name
+    return str(plan_format.plan_file_of(path).resolve())
 
 
 def _validate_row(raw, path, line_number):
@@ -88,9 +70,6 @@ def _validate_row(raw, path, line_number):
         value = raw.get(field)
         if not isinstance(value, str) or not value.strip():
             raise RulingFormatError(f"{path}:{line_number}: missing or empty `{field}`")
-    run_id = raw.get("run_id")
-    if run_id is not None and (not isinstance(run_id, str) or not run_id.strip()):
-        raise RulingFormatError(f"{path}:{line_number}: `run_id` must be a non-empty string or null")
     return raw
 
 
@@ -109,20 +88,20 @@ def _read_rulings(path):
     return rows
 
 
-def _filter_current(rows, current_run_id, actor=None):
-    if current_run_id is None:
-        return []
-    return [row for row in rows if row.get("run_id") == current_run_id and (actor is None or row["by"] == actor)]
+def _rulings_of_task(repo, task, actor):
+    rows = _read_rulings(_run_folder_or_raise(repo) / code_run_names.RULINGS_FILE)
+    task_key = _task_key(repo, task)
+    return [row for row in rows if row.get("task") == task_key and (actor is None or row["by"] == actor)]
 
 
-def _record(repo, actor, scope, ruling):
+def _record(repo, task, actor, scope, ruling):
     run_folder = _run_folder_or_raise(repo)
     entry = {
         "id": uuid.uuid4().hex[:12],
         "by": actor,
         "scope": _single_line(scope, "--scope"),
         "ruling": _single_line(ruling, "--ruling"),
-        "run_id": _current_run_id(run_folder),
+        "task": _task_key(repo, task),
         "session_id": os.environ.get("CLAUDE_CODE_SESSION_ID") or None,
         "recorded_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
     }
@@ -131,29 +110,22 @@ def _record(repo, actor, scope, ruling):
     return 0
 
 
-def _list(repo, actor):
-    run_folder = _run_folder_or_raise(repo)
-    current_run_id = _current_run_id(run_folder)
-    rows = _read_rulings(run_folder / code_run_names.RULINGS_FILE)
-    matched = _filter_current(rows, current_run_id, actor=actor)
-    print(json.dumps(matched))
+def _list(repo, task, actor):
+    print(json.dumps(_rulings_of_task(repo, task, actor)))
     return 0
 
 
-def _verify(repo, actor, ruling_id):
-    run_folder = _run_folder_or_raise(repo)
-    current_run_id = _current_run_id(run_folder)
-    rows = _read_rulings(run_folder / code_run_names.RULINGS_FILE)
-    matched = _filter_current(rows, current_run_id, actor=actor)
+def _verify(repo, task, actor, ruling_id):
+    matched = _rulings_of_task(repo, task, actor)
     if ruling_id is not None:
         found = next((row for row in matched if row["id"] == ruling_id), None)
         if found is None:
-            print(f"{CALLER}: no verified `{actor}` ruling with id `{ruling_id}` for this run", file=sys.stderr)
+            print(f"{CALLER}: no verified `{actor}` ruling with id `{ruling_id}` for this task", file=sys.stderr)
             return 1
         print(json.dumps(found))
         return 0
     if not matched:
-        print(f"{CALLER}: no verified `{actor}` ruling recorded for this run", file=sys.stderr)
+        print(f"{CALLER}: no verified `{actor}` ruling recorded for this task", file=sys.stderr)
         return 1
     print(json.dumps(matched))
     return 0
@@ -163,20 +135,25 @@ def _rulings_parser():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="verb", required=True)
 
-    rec = sub.add_parser("record", help="record a ruling for the current run")
+    rec = sub.add_parser("record", help="record a ruling for a task")
     rec.add_argument("repo", help="path inside the target git checkout")
     rec.add_argument("--by", required=True, choices=VALID_ACTORS)
     rec.add_argument("--scope", required=True, help="what the ruling covers (e.g. dependency, AC2)")
     rec.add_argument("--ruling", required=True, help="the decision text")
 
-    lst = sub.add_parser("list", help="list verified rulings for the current run")
+    lst = sub.add_parser("list", help="list the verified rulings of a task")
     lst.add_argument("repo", help="path inside the target git checkout")
     lst.add_argument("--by", choices=VALID_ACTORS)
 
-    ver = sub.add_parser("verify", help="exit 0 only when a verified ruling exists for the current run")
+    ver = sub.add_parser("verify", help="exit 0 only when a verified ruling exists for the task")
     ver.add_argument("repo", help="path inside the target git checkout")
     ver.add_argument("--by", required=True, choices=VALID_ACTORS)
     ver.add_argument("--id", dest="ruling_id", help="specific ruling id to verify")
+
+    for verb in (rec, lst, ver):
+        verb.add_argument(
+            "--task", required=True, help="the plan file, else the ticket id, else the `Task:` name in run-notes.txt"
+        )
     return parser
 
 
@@ -188,10 +165,10 @@ def main(argv=None):
         return 2
     try:
         if args.verb == "record":
-            return _record(repo, args.by, args.scope, args.ruling)
+            return _record(repo, args.task, args.by, args.scope, args.ruling)
         if args.verb == "list":
-            return _list(repo, args.by)
-        return _verify(repo, args.by, args.ruling_id)
+            return _list(repo, args.task, args.by)
+        return _verify(repo, args.task, args.by, args.ruling_id)
     except (RulingFormatError, ValueError, OSError) as error:
         print(f"{CALLER}: {error}", file=sys.stderr)
         return 2

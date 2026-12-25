@@ -8,7 +8,6 @@ steps fails the plan check.
 """
 
 import re
-from typing import NamedTuple
 
 import bash_ast
 import plan_format
@@ -183,64 +182,12 @@ def later_phase_paths(plan_lines, phase_id):
     return sorted(later_paths - own_paths)
 
 
-class PhasePaths(NamedTuple):
-    """The files a plan names for the phases before a phase and for the phase itself, and the folders and the
-    backticked spans of either, each sorted."""
-
-    earlier: list
-    own: list
-    folders: list
-    spans: list
-
-
-def plan_phase_paths(plan_lines, phase_id):
-    """The PhasePaths of a phase from one parse of the plan. `earlier` is every backticked path (section_paths) of
-    every phase section before this one in Phase Status: files an earlier phase names, which stay the run's own. A
-    plan written as numbered steps names its files in backticks, with no `**File**:` entry. `own` is every backticked
-    path of this phase's own section, which later_phase_paths leaves out; a path an earlier phase also names is in
-    `earlier` too. `earlier` is []
-    when the phase is not in Phase Status. `folders` is every backticked folder (`docs/research/`) of this phase's
-    section and of every earlier phase's section; `spans` is every backticked span of the same sections."""
-    plan = plan_format.parse_plan_with_closing_phases(plan_lines)
-    own_section = plan["sections"].get(str(phase_id))
-    own_paths = section_paths(plan_lines, own_section)
-    folders = section_folders(plan_lines, own_section)
-    spans = section_spans(plan_lines, own_section)
-    order = [entry["number"] for entry in plan["entries"]]
-    if str(phase_id) not in order:
-        return PhasePaths([], sorted(own_paths), sorted(folders), sorted(spans))
-
-    earlier_paths = set()
-    for earlier_id in order[: order.index(str(phase_id))]:
-        earlier_section = plan["sections"].get(earlier_id)
-        earlier_paths |= section_paths(plan_lines, earlier_section)
-        folders |= section_folders(plan_lines, earlier_section)
-        spans |= section_spans(plan_lines, earlier_section)
-    return PhasePaths(sorted(earlier_paths), sorted(own_paths), sorted(folders), sorted(spans))
-
-
 def unfenced_section_lines(plan_lines, section):
     """The section's lines outside fences; [] for no section."""
     if section is None:
         return []
     fenced = script_utils.fenced_line_indexes(plan_lines)
     return [plan_lines[index] for index in range(section["start"], section["end"]) if index not in fenced]
-
-
-def section_folders(plan_lines, section):
-    """Every backticked folder of the section, outside fenced lines."""
-    folders = set()
-    for line in unfenced_section_lines(plan_lines, section):
-        folders.update(plan_format.named_folders(line))
-    return folders
-
-
-def section_spans(plan_lines, section):
-    """Every backticked span of the section, outside fenced lines."""
-    spans = set()
-    for line in unfenced_section_lines(plan_lines, section):
-        spans.update(script_utils.backticked_spans(line))
-    return spans
 
 
 def section_paths(plan_lines, section):

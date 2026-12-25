@@ -6,8 +6,6 @@ import json
 import pathlib
 import urllib.parse
 
-import close_proof
-import code_run_folder
 import format_files
 import gate_env
 import git_raw_diff
@@ -18,7 +16,6 @@ import plan_format
 import pre_commit_format
 import review_credit
 import script_utils
-import verifier_rows_store
 import worktree_snapshot
 
 ACTION_CLOSE = "close"
@@ -93,7 +90,6 @@ def has_ruff_only_fallback(repo):
 
 
 def close_preflight(repo, args):
-    code_run_folder.renew_review_run_id(repo)
     base = require_git_output(repo, "rev-parse", "--verify", "--end-of-options", f"{args.base}^{{commit}}")
     config = repo / pre_commit_format.PRE_COMMIT_CONFIG
     paths = script_utils.changed_files(repo, base, with_deleted=True)
@@ -171,7 +167,7 @@ def prepare_cleanup(repo, path, args):
         if not args.plan or plan is None or args.reviewed_adr is None:
             raise CloseError("--after-tick requires --plan and its pre-tick --reviewed-adr decision")
         required = args.reviewed_adr == ADR_YES
-        if plan_format.adr_required_in_plan(plan) != required:
+        if adr_required(repo, plan) != required:
             raise CloseError("the ADR decision changed after review; review the current plan before cleanup")
     else:
         required = adr_required(repo, plan)
@@ -182,9 +178,6 @@ def prepare_cleanup(repo, path, args):
         excluded = f":(exclude,literal){plan.relative_to(repo)}"
         if require_git_output(repo, "diff", "--name-only", args.reviewed_tree, current, "--", ".", excluded):
             raise CloseError("work outside the ticked plan changed after review; review it before cleanup")
-    uncovered = close_proof.problem(repo, plan, args.base) or verifier_rows_store.waiting_problem(repo)
-    if uncovered:
-        raise CloseError(uncovered)
     write_state(path, state)
     return {
         "action": ACTION_CLEANUP,
@@ -292,7 +285,6 @@ def arguments(argv):
                 command.add_argument("--reviewed-tree", required=True)
                 command.add_argument("--after-tick", action="store_true")
                 command.add_argument("--reviewed-adr", choices=(ADR_YES, ADR_NO))
-                command.add_argument("--base", help="the close's base, for a verdict that cites a base run")
         elif verb == "check-plan":
             command.add_argument("--plan", required=True)
         elif verb == "done":
@@ -308,9 +300,7 @@ def run(args):
         return {"adr": ADR_YES if local_check.local_adr_default(repo) else ADR_NO}
     if args.verb == "check-plan":
         plan = repo / args.plan
-        required = plan_format.adr_required_in_plan(plan)
-        if required is None:
-            raise CloseError(f"{plan}: write a single ADR: yes or ADR: no line before the first section")
+        required = adr_required(repo, plan)
         return {"adr": ADR_YES if required else ADR_NO}
     if args.verb == "resolve-task":
         return close_sources(repo, args)

@@ -56,7 +56,7 @@ Then log the per-finding rows with `gate=test-reviewer lane=test-audit scope=bra
 # ONE finding row per finding.
 ~/.claude/skills/review/log-review-finding kind=finding lane=test-audit scope=branch-exit iter=<N> \
   gate=test-reviewer disposition=<fix|ask|nit> [blocker=yes] \
-  class=<bug|smell|duplication|complexity|plan-drift|test-gap|weak-assertion|security|perf|correctness|docs|other> \
+  class=<bug|smell|duplication|complexity|plan-drift|test-gap|weak-assertion|security|perf|correctness|docs|naming|other> \
   <'file=<path>' line=<n>|file=unlocated> actioned=<fixed|skipped_fp|deferred|ask|none> \
   [level=<must-fix|should-fix|nit>] [rule_id=<pack>:<rule>] desc=- <<'DESC'
 <finding title>
@@ -99,7 +99,7 @@ Only the user starts it: never from another skill, a finding or a red suite. No 
 ## What NOT to do
 
 - **Never edit code or tests** — findings route to `/review findings=`, accepted cull-all cuts to `coder`; this phase dispatches.
-- **Never `git add`, commit, or open a PR** — residue + recap are `/close-branch`'s.
+- **Never `git add`, commit, or open a PR** — the walk and last message are `/close-branch`'s.
 
 ## Arguments
 

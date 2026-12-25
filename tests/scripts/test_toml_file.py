@@ -54,7 +54,6 @@ NO_CONFIG_PATHS = PYTHON_310_STAND_IN + textwrap.dedent("""\
 
     import check_discovery
     import format_files
-    import full_check
     import pytest_config
     import worktree_snapshot
 
@@ -64,7 +63,6 @@ NO_CONFIG_PATHS = PYTHON_310_STAND_IN + textwrap.dedent("""\
         "pytest_options": pytest_config.pytest_options(repo),
         "configures_ruff": format_files.repo_configures_ruff(repo, pre_commit),
         "formats_with_ruff": format_files.repo_formats_with_ruff(repo, pre_commit),
-        "pyproject_names": sorted(full_check.pyproject_names(repo)),
         "discovered_check": check_discovery.discovered_check_command(repo),
         "makefile_hash": worktree_snapshot.file_hash(repo, "Makefile"),
     }))
@@ -164,7 +162,6 @@ class Python310Test(unittest.TestCase):
                 "pytest_options": [],
                 "configures_ruff": False,
                 "formats_with_ruff": False,
-                "pyproject_names": [],
                 "discovered_check": "make test",
                 "makefile_hash": makefile_hash,
             },

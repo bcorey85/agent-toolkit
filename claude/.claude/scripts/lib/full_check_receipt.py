@@ -1,6 +1,5 @@
-"""The full-check receipt: the one record that a full check ran on a tree, written only by review/full_check.py and
-read by every gate that asks whether it did. A gate never matches a command's text or a result line to decide that.
-
+"""The full-check receipt: the one record that a full check ran on a tree, read by every gate that asks whether it
+did. A gate never matches a command's text or a result line to decide that.
 Store: append-only JSON lines at `git rev-parse --git-path full-check/receipts.jsonl`, so each work tree keeps its own.
 Every row carries the `run_id` of one run and a `kind`:
 
@@ -20,7 +19,7 @@ Every row carries the `run_id` of one run and a `kind`:
             voids an exit 0),
             ci_gate (present, true, only on a run where a caller's CI gate stood: full_check.standing_gate),
             skipped (present, true, only on a run the caller or the setting turned off; only a reader that
-            passes accepts_skipped (loop_credit, round_cap_coverage, log_branch_row) accepts such a receipt, so every
+            passes accepts_skipped (log_branch_row) accepts such a receipt, so every
             other reader treats it as not run: SKIPPED_PROBLEM), skipped_by (`setting` on a
             skipped run the suites-on-GitHub setting turned off, absent on a caller's skip: SETTING_SKIPPED_PROBLEM),
             tree (the tree fingerprint after the check and its rewrites: the `tree:` line full_check prints), head (the
@@ -353,8 +352,7 @@ def targeted_row_covers_tree(repo, row):
     """Match HEAD and the fingerprint against the receipt base.
 
     The fingerprint excludes notes and the log, and may also exclude the exact in-repo Markdown plan when
-    the receipt has a phase and plan digest. The digest is checked separately when the tick relies on
-    phase evidence.
+    the receipt has a phase and plan digest.
     """
     if not row.get("tree") or not row.get("notes_tree") or not row.get("log"):
         return False
@@ -384,8 +382,7 @@ def base_from_targeted_call(repo, scope):
     """Match the latest targeted start and finish to this call and the current tree.
 
     The fingerprint excludes notes and the log, and may also exclude the exact in-repo Markdown plan when
-    the receipt has a phase and plan digest. The digest is checked separately when the tick relies on
-    phase evidence.
+    the receipt has a phase and plan digest.
     """
     rows = targeted_evidence_rows(repo)
     if len(rows) < 2:
@@ -413,23 +410,6 @@ def targeted_evidence_in_call(scope, started, finished):
     return transcript_time.is_within_call(started, finished, scope.started, scope.finished)
 
 
-def current_phase_evidence(repo, plan, phase, base, started=0):
-    """Find the latest check evidence only if it covers the current phase tree."""
-    row = latest_phase_attempt(repo, plan, phase, base, started)
-    if not (
-        row
-        and row.get("plan_digest")
-        and row["plan_digest"] == plan_digest(plan)
-        and row.get("notes_tree")
-        and row["notes_tree"] == targeted_notes_fingerprint(repo, row)
-    ):
-        return None
-    # An older check wrote this for commands it left to CI and never ran.
-    if row.get("deferred_to_ci"):
-        return None
-    return row
-
-
 def latest_phase_attempt(repo, plan, phase, base, started):
     return next(
         (
@@ -443,10 +423,6 @@ def latest_phase_attempt(repo, plan, phase, base, started):
         ),
         None,
     )
-
-
-def phase_check_attempted(repo, plan, phase, base, started):
-    return latest_phase_attempt(repo, plan, phase, base, started) is not None
 
 
 def command_is_readable(started):

@@ -72,7 +72,7 @@ To opt in on your own machine: add `export CLAUDE_TOOLKIT_TELEMETRY=1` to `~/.zs
 ## Ticket lifecycle, end to end
 
 ```
-/triage → /eng-spec → /clear → /code (per phase: read queue → stage → /commit)
+/triage → /eng-spec → /clear → /code (per phase: walk the change → /commit)
         → /close-branch → read diff → commit & PR → /adr <plan folder>
 ```
 
@@ -104,26 +104,26 @@ master. All artifacts persist in `docs/plans/<slug>/`.
 
 GO-LEAN skips phases 4 and 5. Research always runs before design.
 
-### 3. `/clear`, then `/code docs/plans/<slug>/spec.md` — one phase at a time
+### 3. `/clear`, then `/code docs/plans/<slug>/spec.md` — one phase at a time, in one session
 
 Each phase runs this sequence:
 
-1. `coder` implements the phase and writes its tests.
-2. the review loop (`skills/_shared/review-loop.md`) runs in `phase` scope with no reviewer: it goes straight to the
-   targeted check. `code-reviewer` and `docs-reviewer` (each round), `test-reviewer` (every branch-exit round, with
-   the cull and intent audit) and `smell-reviewer` (round two; Step 2's smell finder covers round one) run in
-   `/close-branch`'s whole-branch review loop. Every reviewer agent is built from one shared core
+1. The main session builds the phase and writes its tests. It stays the builder for the next phases.
+2. It reads its own diff as the next maintainer, then runs the repo's own tests, lint and type
+   checks for what it changed. No agent reviews a phase: `/close-branch`
+   reviews the whole branch with `code-reviewer`, `smell-reviewer` and `plan-verifier`, and with `docs-reviewer` and
+   `domain-language-reviewer` when they apply. Every reviewer agent is built from one shared core
    (`skills/_shared/reviewer/core.md`) and its duty pack (`skills/_shared/reviewer/packs/`) by
    `scripts/tools/build_prompts.py`. The script first fills each shared rule, `skills/_shared/rules/<name>.md`, into
    every prompt that marks it with `<!-- name -->...<!-- /name -->`. Edit the core, the pack or the shared rule and run
    the script, never a reviewer agent or a filled passage. The rest of `agents/coder.md` is edited by hand.
-3. Phase gates: drift gate.
+3. The repo's change-file check, when it has one.
 4. The phase line in `## Phase Status` is checked off.
-5. `/stage` stages the mechanical SAFE tier and orders the rest as a read queue.
+5. It walks the change in 3 to 6 stops, each a place in the code and what happens there.
 
-Then the run stops after every phase, whatever its risk: read the queue, run the
-human-only checks, `git add` what you read, then `/commit`. Start the next phase
-yourself.
+Then the run stops after every phase, whatever its risk: read the stops, run the
+human-only checks, `git add` what you read, then `/commit`. Say go in the same session to start the next phase, or
+`/clear` and run `/code resume <plan>` when the context is heavy.
 
 `/commit` drafts the message from the staged diff, scans for secrets, commits,
 and pushes. It never stages. Push and `gh pr create` do not check review credit;
@@ -134,11 +134,11 @@ a push after a `switch` or HEAD-moving `checkout` earlier in the same command an
 
 ### 4. Closing phase — after the last `/code` phase
 
-`/close-branch` runs the whole closing pass once: scripts, one report-only structure reviewer on the branch diff, one coder
-that fixes the findings `/close-branch` Step 3 sends it, then the review loop in
-`skills/_shared/review-loop.md` over the whole branch (review rounds, full check, credit and plan-verifier verdicts), then the recap sheet.
+`/close-branch` runs the whole closing pass once, in the main session: scripts and the reviewers at the same time on one frozen
+tree, one batch of fixes, a fresh review of those fixes, then the criteria check, then the tests, lint and types of the
+changed parts once, credit, a walk through the change and the findings list.
 
-Read the residue queue and run the smoke checklist. After approval, `/close-branch` follows the plan's ADR decision (or repo default without a plan), runs guarded deletion of the plan folder, and saves local done. User close does not wait for CI or review credit; push and PR creation are separate. Autonomous lanes still wait for CI and credit and tick before cleanup.
+Walk the stops and check what the last message leaves to a person. After approval, `/close-branch` writes an ADR only when the plan's ADR line or the repo's `ADR default` setting says yes, runs guarded deletion of the plan folder, and saves local done. User close does not wait for CI or review credit; push and PR creation are separate. Autonomous lanes still wait for CI and credit and tick before cleanup.
 
 ### After merge
 

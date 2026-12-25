@@ -30,7 +30,6 @@ MERGE_GATE_REVERT_SCRIPT = pathlib.Path(
     os.environ.get("MERGE_GATE_REVERT_SCRIPT") or TOOLS_DIR / "merge_gate_revert.py"
 )
 CODE_SKILL_FILE = CLAUDE_DIR / "skills" / "code" / "SKILL.md"
-CODE_PHASE_END_FILE = CLAUDE_DIR / "skills" / "code" / "phase-end-block.md"
 CODE_FORK_AGENT_FILE = CLAUDE_DIR / "agents" / "code-fork.md"
 # The hooks come from the work repo's CB Security Hooks package and are not tested here, except
 # agent-model-guard.sh: it carries a local fork pass and a code-fork deny, both tested in

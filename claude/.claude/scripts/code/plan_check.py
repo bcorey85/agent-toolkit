@@ -30,7 +30,6 @@ import command_targets
 import django_manage
 import domain_language
 import expected_red
-import full_check
 import full_check_base
 import plan_format
 import reuse_searches
@@ -158,7 +157,7 @@ def check_plan(plan_lines, plan, plan_path, final):
     folder_rows = wrong_folder_django_rows(plan_lines, plan_path, repo_dir, plan["entries"])
     for row in folder_rows:
         print(row)
-    quality_check = full_check.resolved_check_command(repo_dir)
+    quality_check = full_check_base.resolved_check_command(repo_dir)
     red_failure = print_failure(expected_red_failure(plan_lines, plan_path, quality_check))
     for row in plan_format.plain_verification_item_warnings(plan_lines, plan_path):
         print(row)
@@ -173,7 +172,7 @@ def check_plan(plan_lines, plan, plan_path, final):
         print(row)
     criteria_failure = None
     if final:
-        if not quality_check and not full_check.full_suite_runs_in_ci(repo_dir):
+        if not quality_check and not full_check_base.full_suite_runs_in_ci(repo_dir):
             print(f"{plan_path}: warning: no full check resolves in {repo_dir}. {full_check_base.NO_CHECK_REMEDY}")
         criteria_failure = print_failure(plan_format.missing_criteria_failure(pathlib.Path(plan_path)))
     return bool(

@@ -36,8 +36,8 @@ def derived_gate(gate):
     if not (plan and phase and commit):
         raise coder_gate_state.PhaseBindingError(
             f"The hand-back gate cannot derive its checks: phase.json in the run folder must name a plan, a phase and "
-            f"a base commit, and holds plan={plan!r}, phase={phase!r}, base={base!r}. Run `phase_start.py --phase "
-            f"<plan> <N>`, then hand back again."
+            f"a base commit, and holds plan={plan!r}, phase={phase!r}, base={base!r}. Nothing writes that file now; "
+            f"set the gate with its commands instead."
         )
     environment = gate_env.repo_check_env(repo_root, plan, overrides=gate.get("env", {}))
     derived = gate_commands.changed_gate_commands(pathlib.Path(repo_root), base, plan, phase, environment)

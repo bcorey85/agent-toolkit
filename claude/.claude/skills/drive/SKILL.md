@@ -8,7 +8,7 @@ allowed-tools: [Bash, Read, Edit, Write, Glob, Grep, AskUserQuestion, Skill]
 
 Learning mode. I write each change, the user reads it in their editor, and nothing advances until they can explain it. The goal is ownership, not speed.
 
-**This skill overrides the orchestration rule "never code directly".** In `/drive` the main session writes every change, because a headless coder is what the user is learning to stop depending on. No coder dispatch and no review-loop inside a step.
+**This skill replaces the orchestration rule "Build through `/code`".** In `/drive` the main session writes one change at a time and explains it. No coder dispatch and no review loop inside a step.
 
 ## Input
 

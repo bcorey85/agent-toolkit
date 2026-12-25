@@ -3,7 +3,8 @@
 
 Main session only; emits nothing when the hook input has `agent_type` (an `--agent` seat), since the rules
 tell it not to code. A readable file is emitted as pretty-printed JSON (two-space indent, as `jq -Rs`
-printed it). A missing or unreadable file emits a compact one-line warning. Always exits 0.
+printed it). After a compaction it also says to read a running skill again. A missing or
+unreadable file emits a compact one-line warning. Always exits 0.
 """
 
 import json
@@ -19,38 +20,50 @@ MISSING_WARNING = (
     "this session. Tell the user before coding or dispatching any work."
 )
 
+# A compaction drops the text of every skill the session had loaded, and the summary does not carry its rules.
+SKILL_TEXT_LOST = (
+    "### After this compaction\n\n"
+    "The text of every skill you had loaded is gone, and the summary does not replace it. If a skill is still running, "
+    "such as `/code` or `/close-branch`, Read its `SKILL.md` and each file it tells you to Read, whole, before your "
+    "next step. Do not work from memory of its rules."
+)
 
-def is_agent_seat():
-    """True when the hook input is a JSON object with a non-empty string agent_type."""
+
+def read_event():
+    """The hook input as a dict, or {} when it cannot be read, so a main session still gets the rules."""
     try:
         event_text = hook_input.read_stdin_text()
     except OSError as error:
-        # Fail closed: unreadable input is treated as a main session, so the rules load.
         hook_input.emit_stderr(f"{hook_input.hook_name()}: cannot read hook input ({error}); loading rules\n")
-        return False
+        return {}
     if not event_text:
-        return False
+        return {}
 
     try:
         event = json.loads(event_text)
     except ValueError as error:
-        # Fail closed: unparseable input is treated as a main session, so the rules load.
         hook_input.emit_stderr(f"{hook_input.hook_name()}: cannot parse hook input ({error}); loading rules\n")
-        return False
-    if not isinstance(event, dict):
-        return False
+        return {}
+    return event if isinstance(event, dict) else {}
+
+
+def is_agent_seat(event):
+    """True when the event has a non-empty string agent_type."""
     agent_type = event.get("agent_type")
     return isinstance(agent_type, str) and agent_type != ""
 
 
 def main():
-    if is_agent_seat():
+    event = read_event()
+    if is_agent_seat(event):
         return 0
 
     path = os.path.join(os.environ.get("HOME", ""), ".claude", "orchestration.md")
     context = hook_input.read_file_text(path, errors="replace")
 
     if context is not None:
+        if event.get("source") == "compact":
+            context = f"{context.rstrip()}\n\n{SKILL_TEXT_LOST}\n"
         document = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}
         encoded = json.dumps(document, indent=2, ensure_ascii=False)
     else:

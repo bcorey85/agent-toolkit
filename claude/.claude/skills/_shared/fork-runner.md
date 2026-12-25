@@ -1,8 +1,8 @@
-# Shared Fork-Runner Plumbing (`/code`, `/review`, `/review findings=`)
+# Shared Fork-Runner Plumbing (`/review`, `/review findings=`)
 
 ## Run folder
 
-In a review run, `<repo>` is the repo its `repo=` or `--repo` argument names, on a resume too. With no such argument, and in `/code`, it is your starting directory's repo. `git -C '<repo>' rev-parse --path-format=absolute --git-path code-phase` prints `<run folder>`. Create it with `mkdir -p` before the first write. Write only the skill's run-folder files, each with the Write tool.
+In a review run, `<repo>` is the repo its `repo=` or `--repo` argument names, on a resume too. With no such argument it is your starting directory's repo. `git -C '<repo>' rev-parse --path-format=absolute --git-path code-phase` prints `<run folder>`. Create it with `mkdir -p` before the first write. Write only the skill's run-folder files, each with the Write tool.
 
 ## Moving an earlier run's files aside
 
@@ -10,7 +10,7 @@ Before a new run first writes its state file, run `python3 ~/.claude/scripts/cod
 
 ## Waiting on an Agent
 
-Dispatch every agent in the foreground (omit `run_in_background`): the Agent call returns when the agent ends, with its report, or says the report came as a message from the agent; use that report. When the call returns only an agent id, wait for its completion notice; with no notice and no report yet, run `python3 ~/.claude/scripts/code/code_wait.py agent <agentId>`, again while it prints `Still working`. Make every `code_wait.py` call, `agent` or `check`, with the Bash `timeout` set to 600000. Never end the run while a background command or agent you dispatched works.
+Dispatch every agent in the foreground (omit `run_in_background`): the Agent call returns when the agent ends, with its report, or says the report came as a message from the agent; use that report. When the call returns only an agent id, wait for its completion notice; with no notice and no report yet, run `python3 ~/.claude/scripts/code/code_wait.py agent <agentId>`, again while it prints `Still working`. Make every `code_wait.py` call with the Bash `timeout` set to 600000. Never end the run while a background command or agent you dispatched works.
 
 ## Ending the run hands back
 

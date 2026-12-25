@@ -5,9 +5,9 @@ word for word.
     python3 ~/.claude/scripts/code/code_relay.py [--repo <path>]
 
 Run after the Skill call returns. It reads the run folder of <path>, by default the current directory's. The fork writes
-every stop to a stop file in the run folder (code_wait.phase_dir) before it hands back: /code to stop.md, /review
+every stop to a stop file in the run folder (code_run_folder.phase_dir) before it hands back: /code to stop.md, /review
 (review-run) and /review findings= to review-stop.md. This prints the newer one between USER TEXT markers.
-When stop.prev.md (the stop.md that phase_start moved aside) or review-stop.prev.md (the review-stop.md that
+When stop.prev.md (a stop.md moved aside) or review-stop.prev.md (the review-stop.md that
 `write_stop.py --start` moved aside) is newer than both stop files, the run wrote no new stop: it exits 1 and
 writes nothing, unless that stop is a bounced stop not yet relayed (below).
 A stop with a `To go on:` line waits on the user: the rule says to make no other tool call. A stop without one is a
@@ -23,7 +23,7 @@ A stop that waits on the user, in a tree whose source changed after the session'
 is not relayed: the rule sends the main session back through the `To go on:` line to re-run the review round, and
 `relayed` stays unwritten. The stop's stamp goes in <run folder>/bounced, so the same stop, relayed again after the
 resume wrote no new stop, relays to the user with a first line in the USER TEXT block that says the tree changed
-after the converged review. A bounced stop that phase_start has since moved to stop.prev.md, or `write_stop.py --start`
+after the converged review. A bounced stop since moved to stop.prev.md, or `write_stop.py --start`
 to review-stop.prev.md, relays the same way, from the moved file.
 """
 
@@ -36,9 +36,9 @@ sys.path[:0] = [
     str(pathlib.Path(__file__).resolve().parent),
     str(pathlib.Path(__file__).resolve().parent.parent / "lib"),
 ]
+import code_run_folder
 import code_run_names
 import code_stop_record
-import code_wait
 import iso_time
 import resume_review_gate
 import review_credit
@@ -192,7 +192,7 @@ def _load_stop_text(repo, folder, stop_path, origin):
 
 def relay(repo):
     """(exit code, text) for the newest stop file of the run folder of `repo`."""
-    folder = code_wait.phase_dir(repo)
+    folder = code_run_folder.phase_dir(repo)
     stop = newest_stop(folder)
     if stop is None:
         return 1, f"code_relay: no stop file in {folder}. {NO_STOP_RULE}"

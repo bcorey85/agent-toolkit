@@ -26,7 +26,7 @@ Owned rules: core:M1, core:M2, core:M3, core:M4, core:S2, core:S3, core:S4 (a wr
 
 Evidence: a trace from an entry point or caller to the cited line with `file:line`, or a scoped run. Typed, constant or upstream-validated input cannot be the failing value. A cached diagnostic is not evidence; a fresh scoped check is.
 
-Never graded: code the diff did not add or change; a null risk from a typed or validated source; any finding you could have checked and did not. A behavior defect that misses the impact bar and every should-fix rule is left out, never a `nit`. A CI, build or test failure passes.
+Never graded: code the diff did not add or change, except a route Step 4 finds; a null risk from a typed or validated source; any finding you could have checked and did not. A behavior defect that misses the impact bar and every should-fix rule is left out, never a `nit`. A CI, build or test failure passes.
 
 Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit (at most 2; none beside a `fix`). `ask` keeps the level of the defect it asks about.
 
@@ -60,9 +60,15 @@ Query, I/O, and harness cost — check the diff for each of these, and grade eac
 
 For each value the diff deletes, invalidates or renames (a row, an id, a cache or query key, a field, a route, a stored setting), find every place outside the diff that keeps a copy of it or reads it: a selected, active or current-item ref, a filter, a URL param, a store entry, a cache, a form draft. Search by the name and by the role, not only one guessed variable name, and open each file that holds a copy, unchanged files included. For each, ask what it shows or does once the value is gone or renamed. A copy left pointing at the old value on a normal path is a finding under the ladder.
 
+#### Step 4: Follow each new rule to every route
+
+For each rule the diff adds or changes about who may see or do something, or about what a record may hold, find every other way to the same record, unchanged files included: list, filter, export, import, scan, print, notification, admin, audit log, copy, background job. A route that skips the rule on a normal path is a finding at that route's `file:line`.
+
+Access: for each record this change adds or stores more about, name the people who must not learn anything about it, not even that it exists or when it changed. As such a person, follow every path that reaches the record, also those this change did not touch, and check every field on it, inherited ones too. What was already open before this change is a note, never a fix.
+
 ### Stay in scope
 
-Review only the files in the handoff (or the diff). Do not expand into unchanged files for context unless a specific finding requires it. Standing exceptions: tracing whether a flagged path is reachable, verifying the supplying side of a config/env read introduced in the diff, and opening each copy of changed state in Step 3.
+Review only the files in the handoff (or the diff). Do not expand into unchanged files for context unless a specific finding requires it. Standing exceptions: tracing whether a flagged path is reachable, verifying the supplying side of a config/env read introduced in the diff, opening each copy of changed state in Step 3, and each route in Step 4.
 
 ### Report
 
