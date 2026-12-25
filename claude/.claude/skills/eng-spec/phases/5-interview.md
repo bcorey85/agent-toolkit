@@ -42,8 +42,17 @@ A conversation about what the feature should be: never a list of questions, neve
     - **The ways it could go:** two or three you would really build, that differ in what they do, what they risk or
       how big they are. A smaller one if it makes sense. A name, a limit or a test is not a way.
 
-12a. **One way worth building and no Scope warning, or the user told you to decide everything → no conversation.**
-    Write under `## Intent`, as yours, what it is for, what you will build and the size. Say it in three lines and go on.
+12a. **How open is the ticket?**
+
+    - **A fix, or one way worth building** and no Scope warning, or the user told you to decide everything → no
+      conversation.
+    - **A scoped feature** → steps 12b to 12d, mostly one or two turns.
+    - **An idea: nobody knows yet what to build** → the ways are different things to build, and what you found starts
+      with who has the problem and what it costs them today. Expect several turns: each answer narrows
+      the ways until one is clear enough to plan. Offer a small first piece that teaches the most.
+
+    No conversation: write under `## Intent`, as yours, what it is for, what you will build and the size. Say it in
+    three lines and go on.
 
 12b. **Say what you found and the ways, then end the turn.** Read in a minute, no file names or code terms:
 
@@ -72,7 +81,7 @@ A conversation about what the feature should be: never a list of questions, neve
 12c. **Write the answer down before anything else.** Under `## Intent`: the user's words with the date, and
     `Read as:` the narrowest reading and what it changes.
 
-    - A pick → settled. "Go", "you decide" or "I don't care" → the way you named. A ticket line it drops still waits
+    - A pick → settled; for an idea, the ways inside it come next. "Go", "you decide" or "I don't care" → the way you named. A ticket line it drops still waits
       for a yes in Phase 7.
     - They add or correct something → look up what it touches, then answer in half the length: what it changes, the
       ways as they are now, the same last line. No way changed → settled.

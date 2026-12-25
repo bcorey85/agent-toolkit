@@ -17,6 +17,7 @@ unmeasured: "No model has run this text and the rule meter did not run. Three op
 ## Change
 
 - `phases/5-interview.md`, steps 12 to 12d. The session works out what it found that changes how the ticket looks, and two or three ways it would really build that differ in what they do, what they risk or how big they are.
+- The conversation is as long as the ticket is open. A fix gets none, a scoped feature one or two turns. An idea that nobody has worked out yet gets several: its ways are different things to build, and each answer narrows them.
 - One way worth building and no scope warning: no conversation. The session writes its own reading of the purpose under `## Intent`. It used to send nothing and write nothing. The same holds for a user who said to decide everything.
 - The opening says which product and what the ticket adds, what was found, and each way with its risk, its size and each ticket line it drops. It names the way the session would build and ends on one fixed line: does one of these seem good, or is there anything to add. The overview with counts, the numbered questions, the limit of three and the rule against a recommendation are gone.
 - A pick settles it, and so does "go", "you decide" or "I don't care". Something added or corrected brings the ways back as they are now. Every other doubt and every line of the queue goes to Phase 5b.
