@@ -119,7 +119,7 @@ Before Step 5, go through every report of this close once more, prose included, 
 
    Never check the criteria yourself in place of plan-verifier. When its answer skips a criterion you sent, ask once more. Fix what it shows as not met by Step 3; those fixes get a review only when round 2 has not run.
 2. **Checks, once, last.** Run the tests, lint and type checks of the parts `git diff --name-only <base>` shows, with the commands the repo documents (CLAUDE.md, README, package scripts, CI workflow), and each plan Automated Verification command those do not already cover. A repo with CI workflow files has CI: never run a whole suite there. Narrow a command that would, a plan's included, to the changed parts, and report the whole suite as left to CI. In a repo without any CI, run the whole suite once. A command answered from a cache counts as run; never clear or move a cache. Write the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the command that failed. Call a failure older than the branch only after the same test fails on a copy of the base. Report each command with its result.
-3. **Credit.** Take the snapshot as `reviewed_tree`. Write the credit row only when the checks of the changed parts pass, no must-fix finding is open and no criterion is unmet: `merge_gate.py` and the push check read it as reviewed.
+3. **Credit.** Take the snapshot as `reviewed_tree`. Write the credit row only when the checks of the changed parts pass, no must-fix finding is open, no criterion is unmet and no file is still unread: `merge_gate.py` and the push check read it as reviewed.
    `python3 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --scope branch-exit --reviewers <each reviewer sent, without plan-verifier>`.
 4. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`, `iter=1` for Step 2 and `iter=2` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The first `smell-reviewer` run uses the row `branch-prep` printed, per `~/.claude/skills/_shared/refactor-rows.md`. Log each deferred finding with `scope=branch-exit gate=branch-exit actioned=deferred`.
 
@@ -131,8 +131,8 @@ Then print the last message from what you already hold, without dispatching an a
 
 - **Findings:** each one and what happened to it: fixed, shown wrong, ruled to stay (a should-fix with its reason), deferred, still open, or an ask.
 - **Criteria:** each as plan-verifier answered it, with what a person must still check and how. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.
-- **Checks:** each command and its result, and whether credit was recorded.
-- **Not reviewed:** each file a reviewer never read in full, and which reviewer; or none.
+- **Checks:** each command and its result, and whether credit was recorded, or why not.
+- **Not reviewed:** each file still unread, and by which reviewer; or none.
 - **Files cleanup deletes:** the plan folder, and by name each file in `extra_files`; or none.
 
 `Next:` the local completion action from Step 7.

@@ -2,7 +2,7 @@
 type: "Change"
 change_type: "changed"
 title: "The walk is written once, in the hunk notes"
-description: "A phase stop no longer repeats the walk in the stop file and the reply; the reply carries only stops hunk could not post."
+description: "A phase stop no longer repeats the walk in the stop file and the reply; the reply lists each stop on one line."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T18:28:39-06:00"}
 seq: 23
 origin: "work-count"
@@ -15,7 +15,8 @@ unmeasured: "No phase has ended with the new text yet."
 
 ## Change
 
-- `_shared/walk.md`: the walk's text goes in one `hunk-notes` call, given in place, and nowhere else. A stop hunk did not post goes in the reply in full.
+- `_shared/walk.md`: the walk's text goes in one `hunk-notes` call, given in place, and nowhere else. The phase's stop and the close's last message list each stop on one line. A stop hunk did not post goes in the reply in full.
+- `_shared/nvim-jump.md`: shorter, and no longer read for a walk.
 - `skills/code/SKILL.md`: the tick, the stop file and the walk go out in one message. The second pointer to the walk is gone.
 
 ## Evidence

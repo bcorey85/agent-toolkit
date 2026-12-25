@@ -9,9 +9,8 @@ Write a walk through this change for the person who will own it. They read it on
   code, the ticket or the plan states it.
 - State only what you read, called functions included. Before you write "never", "only", "every" or "always", look for the case that breaks it, and name that case.
 - The walk explains, it does not judge or predict. Keep what might go wrong out of it: put a suspected fault in your report, with the test that would show it.
-- Name the paths that have no stop on one line of the phase's stop or the close's last message, without describing them.
 
 A suspected fault never goes in a stop: check it and fix it. One you leave goes first under `Still uncertain:` in a phase's stop, or in the findings at a close.
 
-Write the stops once, in order, in one call: `hunk-notes --note "<text without backticks or $>" <path>:<from>-<to> --note ...`. Do not repeat their text in the stop file or the
-reply. Only a stop that hunk did not post goes in the reply, in full: each `not posted:` line, or every stop when the call fails.
+Write the stops once, in one call: `hunk-notes --note "<text without backticks or $>" <path>:<from>-<to> --note ...`. The phase's stop or the close's last message lists each stop on one line, `path:line` and a title,
+then the paths without a stop on one line. It repeats no text, except in full for a stop hunk did not post: a `not posted:` line, or every stop when the call fails.

@@ -176,9 +176,8 @@ python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <fix|as
 
 First check what each report, a PASS included, says it read. When it lists a file of the round, or that file's diff, as
 read in part, send that reviewer the file names once, to read the rest and return the full report. A file still read in
-part does not stop the loop: give it to a fresh reviewer of that kind when a round 2 runs, and list one left at the end
-under `unread` in the result, never as reviewed. A file outside the round, or one the reviewer leaves to another seat's
-duty, does not count.
+part goes to a fresh reviewer of that kind when a round 2 runs. One left at the end goes under `unread` in the result,
+without credit. A file outside the round, or one the reviewer leaves to another seat's duty, does not count.
 
 Before sorting, check each reviewer report with findings separately (one call per dispatch). Run exactly
 `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <severity> <rule_id> <class>`
