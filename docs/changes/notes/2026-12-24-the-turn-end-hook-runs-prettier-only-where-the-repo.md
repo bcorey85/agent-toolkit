@@ -5,9 +5,9 @@ title: "The turn-end hook runs Prettier only where the repo runs it"
 description: "A .prettierrc alone no longer makes format_changed.py reformat changed files; a package script, lint-staged, a commit hook or a make target must name Prettier."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T15:10:00-06:00"}
 seq: 8
-origin: "session"
+origin: "session-report"
 kind: "fix"
-components: ["hook/format_changed"]
+components: ["script/format-changed"]
 evidence: ["user ruling 2026-12-24", "stopped run"]
 watches: []
 queue: "1072"
@@ -25,3 +25,11 @@ One app keeps an old `.prettierrc` but lints with ESLint's own style rules. The 
 ## Result
 
 A repo that uses Prettier only in an editor or in CI no longer gets formatted at turn end. Not measured yet.
+
+## Watch
+
+-
+
+## Back-out
+
+Revert the commit.

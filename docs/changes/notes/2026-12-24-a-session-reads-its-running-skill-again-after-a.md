@@ -5,7 +5,7 @@ title: "A session reads its running skill again after a compaction, so its rules
 description: "The SessionStart hook that loads the orchestration rules now also says, after a compaction only, to Read the running skill and the files it names again before the next step."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T13:20:00-06:00"}
 seq: 6
-origin: "session"
+origin: "session-report"
 kind: "fix"
 components: ["skill/code", "skill/close-branch"]
 evidence: ["one build transcript"]
@@ -24,3 +24,11 @@ One nine-phase `/code` build compacted three times. CLAUDE.md and the orchestrat
 ## Result
 
 Not measured yet. The next paid builds show whether the session reads the skill again.
+
+## Watch
+
+-
+
+## Back-out
+
+Revert the commit.

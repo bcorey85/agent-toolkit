@@ -17,7 +17,7 @@ unmeasured: "No round has run on the leaner build yet; the user ruled the cut."
 ## Change
 
 - `skills/code/SKILL.md`: the phase check call (`code_wait.py check`) is gone. The builder runs the repo's own tests, lint and type checks for what it changed.
-- The command-guessing modules stay: the registered hooks `coder_gate.py` and `fork_children.py` import them, and the review loop and the close still run them.
+- The command-guessing modules stay: the registered hooks `coder_gate.py` and `fork_children.py` import them.
 
 ## Evidence
 
