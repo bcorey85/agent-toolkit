@@ -45,6 +45,7 @@ Smoke test, 2026-12-25: four tickets of three apps, each planned once with the o
 - The map was cheaper on three tickets of four and faster on two. On the fourth ticket the architect read far more, and the plan took 9.6 minutes and 3.11 USD more.
 - The research step alone fell from 13.8 minutes and 7.53 USD to 8.0 minutes and 4.41 USD.
 - The two readers did not know the sides and gave 60 of 64 finds the same label. Finds that a plan misses a part of the code: 4 old, 5 new, with both.
+- One of the four tickets again, once, with this change, full paths and the plan file that the architect writes once, all together: 22.4 minutes, 10.41 USD, 2 blockers and 10 gaps. With neither: 27.9 minutes, 14.47 USD, 5 and 11. With the map alone: 28.8 minutes, 12.66 USD, 2 and 11. Its last scripted answer had two words changed to fit the conversation.
 - One plan a side cannot tell a gain of 5% from chance. Cutting the research step altogether lost: 27% more Opus output (2026-11-26).
 
 ## Watch
