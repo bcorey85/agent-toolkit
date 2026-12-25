@@ -105,6 +105,14 @@ class SpecSurfacesTest(unittest.TestCase):
         self.write_spec("- `DisassembleItemSerializer`: disassembly leaves stock where it is")
         self.assertEqual(run("research", self.task).returncode, 0)
 
+    def test_research_reads_the_line_form_of_the_research_map(self):
+        place = "- `DisassembleItemSerializer` (`app/serializers.py:1`) — takes an item apart"
+        (self.task / "02-research.md").write_text(f"# Research: items\n\n## Places\n\n{place}\n")
+        self.write_spec()
+        dropped = run("research", self.task)
+        self.assertEqual(dropped.returncode, 1, dropped.stderr)
+        self.assertIn("DisassembleItemSerializer", dropped.stdout)
+
     def test_census_lists_the_generic_endpoint_and_the_lifecycle_and_copy_paths(self):
         self.write_spec()
         census = run("census", self.task, "--access", "--lock", "Item")
