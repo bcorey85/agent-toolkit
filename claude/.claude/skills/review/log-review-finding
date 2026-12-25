@@ -195,7 +195,7 @@ json=$(jq -cn \
    + (if $h != "" then {head: $h, dirty: $d} else {} end)')
 
 work_tree_tree() {
-  python3 "$script_dir/../../scripts/lib/worktree_snapshot.py" | jq -er .
+  python3 "$script_dir/../../scripts/lib/worktree_snapshot.py"
 }
 
 # Prints the merge-base sha of $1 and HEAD.

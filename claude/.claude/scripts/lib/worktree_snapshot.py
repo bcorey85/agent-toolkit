@@ -2,7 +2,6 @@
 as one tree object or snapshot commit. Any repo."""
 
 import hashlib
-import json
 import os
 import pathlib
 import shutil
@@ -118,6 +117,6 @@ def save_snapshot(repo, ref):
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(work_tree_tree(pathlib.Path.cwd())))
+        print(work_tree_tree(pathlib.Path.cwd()))
     except (WorkTreeTreeError, OSError) as error:
         raise SystemExit(str(error)) from error
