@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Skill usage telemetry for Claude Code: one review_scope row per skill invocation.
 
-UserPromptSubmit carrying a `<command-name>` writes {skill, via: "user"}; a PostToolUse on the Skill
-tool writes {skill, via: "model"}. Rows go through append-jsonl-row review_scope, which adds ts,
-session and repo and defaults via to "agent" — the input row merges last, so this hook's via wins.
+UserPromptSubmit that starts with `/name`, or carries a `<command-name>`, writes {skill, via: "user"}; a
+PostToolUse on the Skill tool writes {skill, via: "model"}. Rows go through append-jsonl-row review_scope, which adds
+ts, session and repo and defaults via to "agent" — the input row merges last, so this hook's via wins.
 Writes nothing while the metrics switch is off (CLAUDE_TOOLKIT_TELEMETRY=1). Exits 5 on a payload that
 is not valid JSON, like log_agent_usage.py; every other failure exits 0 without writing.
 """
@@ -19,6 +19,8 @@ import script_utils
 import telemetry_stream
 
 COMMAND_NAME = re.compile(r"<command-name>\s*/?([^<]+?)\s*</command-name>")
+# A typed skill reaches the hook as the line the user typed. A path such as /tmp/x.md is no skill.
+TYPED_SKILL = re.compile(r"\s*/([\w:-]+)(?=\s|$)")
 
 
 def skill_and_via(document):
@@ -27,7 +29,8 @@ def skill_and_via(document):
         return None
     event = document.get("hook_event_name")
     if event == "UserPromptSubmit":
-        match = COMMAND_NAME.search(str(document.get("prompt") or ""))
+        prompt = str(document.get("prompt") or "")
+        match = TYPED_SKILL.match(prompt) or COMMAND_NAME.search(prompt)
         if match:
             return match.group(1).strip(), "user"
         return None
