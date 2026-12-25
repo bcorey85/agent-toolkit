@@ -49,7 +49,7 @@ The interview finds out what the user wants. It never asks them to approve your 
 
     Look each one up in the ticket, `02-research.md`, the code, and the repo's specs, glossary and decision
     records. Keep it only when they leave it open, it comes up in ordinary use, and another answer makes another
-    plan. How to build it, a name, a limit, a test and a permission are never kept: step 13 settles those.
+    plan. How to build it, a name, a limit, a test and an approval are never kept: step 13 settles those.
 
     With nothing kept and no **Scope warning**, go to step 13. Never look for a question to fill the message.
 
