@@ -5,7 +5,7 @@
 Every message to the user fits one laptop screen: at most 30 lines, blank ones included, and about 200 words. A line holds 80 characters: a longer one wraps and counts as two or more. Reading and answering must need no scrolling.
 
 - Put what needs an answer last, and cut what changes nothing for the user.
-- Too much to fit → each part that a skill asks for gets one short line, and the full text goes in a file that the message names. Every ask, failure and uncertain point keeps its line, also when the message then passes 30 lines.
+- Too much to fit → each part that a skill asks for gets one short line, and the full text goes in a file that the message names. Every ask, failure and uncertain point keeps one row of at most 75 characters: what goes wrong, and for whom. Why and where stand in the file.
 - Too many asks to fit → one line each with your recommendation, the costliest first.
 - Longer only when the user asks for it.
 
