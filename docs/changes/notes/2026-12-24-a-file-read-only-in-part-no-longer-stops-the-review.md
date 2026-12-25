@@ -7,7 +7,7 @@ generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-24T18:28:49-06:0
 seq: 24
 origin: "session-report"
 kind: "user-rule"
-asked: "2026-12-24: the user accepted that 2.0.0 ships this change without proof, and that work on the flow goes on after it. That a file read in part is no longer asked for is a ruling of the lead session the same day, not of the user"
+asked: "2026-12-24: the user accepted that 2.0.0 ships without proof that a file counts as unread only when its diff was not read, relayed by the lead session Pulled intake"
 components: ["shared/review-loop", "skill/close-branch", "skill/review-run", "skill/review-findings"]
 evidence: ["user rule", "work log"]
 watches: []
