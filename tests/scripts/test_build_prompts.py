@@ -24,7 +24,7 @@ class CheckTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.claude_dir = pathlib.Path(temp.name) / ".claude"
         for part in ("agents", "rules", "skills", "scripts/lib"):
-            shutil.copytree(source / part, self.claude_dir / part)
+            shutil.copytree(source / part, self.claude_dir / part, ignore=shutil.ignore_patterns("__pycache__"))
         (self.claude_dir / "scripts" / "tools").mkdir(parents=True)
         shutil.copy(SCRIPT, self.claude_dir / "scripts" / "tools" / "build_prompts.py")
         self.assertEqual(run_check(self.claude_dir).returncode, 0, "the shipped agents must match their core and packs")
