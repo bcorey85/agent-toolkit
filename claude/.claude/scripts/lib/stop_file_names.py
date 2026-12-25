@@ -23,16 +23,7 @@ PREVIOUS_NAMES = {
     CLOSE_REVIEW_STOP_FILE: "close-review-stop.prev.md",
     RUN_NOTES_FILE: "run-notes.prev.txt",
 }
-# Where a stale stop.md is moved aside. Outside STOP_FILES: the relay reads it to exit 1 on a run that wrote no new
-# stop, and relays it only once, as a bounced stop.md. A review-stop.md that `write_stop.py --start` moved aside is
-# read the same way.
 PREVIOUS_STOP_FILE = PREVIOUS_NAMES[STOP_FILE]
-# Each moved-aside stop name -> (the stop it was moved from, the script that moved it).
-MOVED_ASIDE_STOPS = {
-    PREVIOUS_NAMES[stop]: (stop, mover)
-    for stop, mover in ((STOP_FILE, "phase_start"), (REVIEW_STOP_FILE, "write_stop"))
-}
-PREVIOUS_STOP_FILES = tuple(MOVED_ASIDE_STOPS)
 # What a review loop resumes from.
 REVIEW_STATE_FILES = ("review-loop.md", CLOSE_REVIEW_STATE_FILE, REVIEW_RUN_STATE_FILE)
 # The files a review run may start over. A /code phase's files stay out: they may hold its pending asks.

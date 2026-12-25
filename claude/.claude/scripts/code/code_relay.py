@@ -1,30 +1,26 @@
 #!/usr/bin/env python3
-"""Print the last stop of a /code, /review (review-run) or /review findings= code-fork for the main session to say
-word for word.
+"""Print the last stop of a /review (review-run) or /review findings= code-fork for the main session to say word for
+word.
 
     python3 ~/.claude/scripts/code/code_relay.py [--repo <path>]
 
 Run after the Skill call returns. It reads the run folder of <path>, by default the current directory's. The fork writes
-every stop to a stop file in the run folder (code_run_folder.phase_dir) before it hands back: /code to stop.md, /review
-(review-run) and /review findings= to review-stop.md. This prints the newer one between USER TEXT markers.
-When stop.prev.md (a stop.md moved aside) or review-stop.prev.md (the review-stop.md that
-`write_stop.py --start` moved aside) is newer than both stop files, the run wrote no new stop: it exits 1 and
-writes nothing, unless that stop is a bounced stop not yet relayed (below).
+every stop to review-stop.md in the run folder (code_run_folder.phase_dir) before it hands back; this prints it between
+USER TEXT markers. The stop.md in the same folder is a /code phase's and is never read.
+When review-stop.prev.md (the review-stop.md that `write_stop.py --start` moved aside) is newer, the run wrote no new
+stop: it exits 1 and writes nothing, unless that stop is a bounced stop not yet relayed (below).
 A stop with a `To go on:` line waits on the user: the rule says to make no other tool call. A stop without one is a
 finished run: the rule says to go on with the invoking skill's next step when a skill the main session is running
 invoked it, otherwise to make no other tool call. The relayed stop's name and mtime go in
 <run folder>/relayed, so a second relay of the same stop exits 1.
-Every exit 1 where the run wrote no new stop (no stop file, only a moved-aside stop.prev.md or
-review-stop.prev.md, a stop.md older than the current phase start, or a stop relayed already) prints NO_STOP_RULE on
-stderr.
-A relayed stop.md stop is also recorded for the session (lib/code_stop_record.py, with its `To go on:` line), and
-that line gets the repo top after its first `resume` word unless the word right after `resume` is an absolute path.
+Every exit 1 where the run wrote no new stop (no stop file, only a moved-aside one, or a stop relayed already) prints
+NO_STOP_RULE on stderr.
 A stop that waits on the user, in a tree whose source changed after the session's clean review (and no commit since),
 is not relayed: the rule sends the main session back through the `To go on:` line to re-run the review round, and
 `relayed` stays unwritten. The stop's stamp goes in <run folder>/bounced, so the same stop, relayed again after the
 resume wrote no new stop, relays to the user with a first line in the USER TEXT block that says the tree changed
-after the converged review. A bounced stop since moved to stop.prev.md, or `write_stop.py --start`
-to review-stop.prev.md, relays the same way, from the moved file.
+after the converged review. A bounced stop that `write_stop.py --start` moved aside since relays the same way, from the
+moved file.
 """
 
 import argparse
@@ -37,28 +33,15 @@ sys.path[:0] = [
     str(pathlib.Path(__file__).resolve().parent.parent / "lib"),
 ]
 import code_run_folder
-import code_run_names
-import code_stop_record
 import iso_time
-import resume_review_gate
 import review_credit
 import script_utils
-from stop_file_names import (
-    MOVED_ASIDE_STOPS,
-    PREVIOUS_STOP_FILES,
-    STOP_FILE,
-    STOP_FILES,
-)
-from stop_lines import GO_ON_PREFIX, go_on_line
+from stop_file_names import PREVIOUS_NAMES, REVIEW_STOP_FILE
+from stop_lines import go_on_line
 
 RELAYED_FILE = "relayed"
 BOUNCED_FILE = "bounced"
-RESUME_WORD = "resume"
-PHASE_START_MARKERS = (
-    code_run_names.PHASE_BASE_FILE,
-    resume_review_gate.RESUME_FILE,
-    code_run_names.PHASE_BINDING_FILE,
-)
+PREVIOUS_REVIEW_STOP_FILE = PREVIOUS_NAMES[REVIEW_STOP_FILE]
 RULE = (
     "Say the text between the markers as your whole reply, word for word. Make no other tool call before the "
     "user's next message: no search, read, edit or check of the fork's work. A fix goes back through "
@@ -83,32 +66,11 @@ NO_STOP_RULE = (
 
 
 def newest_stop(folder):
-    """The stop file of the run folder with the newest mtime. Counts the previous-stop files too: when one is the
-    newest, the fork wrote no new stop, and an older stop file must not be relayed as new."""
-    stops = [folder / name for name in (*STOP_FILES, *PREVIOUS_STOP_FILES) if (folder / name).is_file()]
+    """The review stop of the run folder, or the moved-aside one when it is newer: the fork then wrote no new stop."""
+    stops = [folder / name for name in (REVIEW_STOP_FILE, PREVIOUS_REVIEW_STOP_FILE) if (folder / name).is_file()]
     if not stops:
         return None
     return max(stops, key=lambda stop: stop.stat().st_mtime_ns)
-
-
-def with_resume_path(text, repo_top):
-    """`text` with the repo top inserted after the first `resume` word of its `To go on:` line, unless the word
-    right after `resume` is an absolute path."""
-    lines = text.splitlines()
-    for index, line in enumerate(lines):
-        if not line.startswith(GO_ON_PREFIX):
-            continue
-        words = line.split(" ")
-        if RESUME_WORD not in words:
-            return text
-        after_resume = words.index(RESUME_WORD) + 1
-        next_words = words[after_resume : after_resume + 1]
-        if next_words and next_words[0].startswith("/"):
-            return text
-        words.insert(after_resume, repo_top)
-        lines[index] = " ".join(words)
-        return "\n".join(lines)
-    return text
 
 
 def credited_after_commit(row, session, committed_at):
@@ -170,60 +132,34 @@ def user_text_reply(repo, text, add_unreviewed_note):
     return 0, f"{rule}\n-----BEGIN USER TEXT-----\n{text}\n-----END USER TEXT-----"
 
 
-def stop_older_than_phase_start(folder, stop):
-    """The first phase-start marker file in `folder` newer than `stop` (by mtime_ns), else None."""
-    stop_mtime_ns = stop.stat().st_mtime_ns
-    for name in PHASE_START_MARKERS:
-        marker = folder / name
-        if marker.is_file() and marker.stat().st_mtime_ns > stop_mtime_ns:
-            return name
-    return None
-
-
-def _load_stop_text(repo, folder, stop_path, origin):
-    text = stop_path.read_text().strip()
-    if origin != STOP_FILE:
-        return text, None
-    top = script_utils.repo_root(repo)
-    if top is not None:
-        text = with_resume_path(text, str(top))
-    return text, top
-
-
 def relay(repo):
-    """(exit code, text) for the newest stop file of the run folder of `repo`."""
+    """(exit code, text) for the review stop in the run folder of `repo`."""
     folder = code_run_folder.phase_dir(repo)
     stop = newest_stop(folder)
     if stop is None:
         return 1, f"code_relay: no stop file in {folder}. {NO_STOP_RULE}"
-    origin, mover = MOVED_ASIDE_STOPS.get(stop.name, (stop.name, None))
-    stamp = f"{origin} {stop.stat().st_mtime_ns}"
+    moved_aside = stop.name == PREVIOUS_REVIEW_STOP_FILE
+    stamp = f"{REVIEW_STOP_FILE} {stop.stat().st_mtime_ns}"
     relayed = folder / RELAYED_FILE
     bounced = folder / BOUNCED_FILE
     already_bounced = is_stamped(bounced, stamp)
     already_relayed = is_stamped(relayed, stamp)
-    if mover and (not already_bounced or already_relayed):
-        return 1, f"code_relay: {stop} is the stop {mover} moved aside, so this run wrote no new stop. {NO_STOP_RULE}"
+    if moved_aside and (not already_bounced or already_relayed):
+        return (
+            1,
+            f"code_relay: {stop} is the stop write_stop moved aside, so this run wrote no new stop. {NO_STOP_RULE}",
+        )
     if already_relayed:
         return 1, f"code_relay: {stop} was relayed already, so this run wrote no new stop. {NO_STOP_RULE}"
 
-    text, top = _load_stop_text(repo, folder, stop, origin)
+    text = stop.read_text().strip()
     go_on = go_on_line(text)
     waits = go_on is not None
-    if origin == STOP_FILE and not already_bounced:
-        marker = stop_older_than_phase_start(folder, stop)
-        if marker is not None:
-            return 1, (
-                f"code_relay: {stop} is older than {marker} from the current phase start, "
-                f"so this run wrote no new stop. {NO_STOP_RULE}"
-            )
     # A stop bounced once relays on the next call: a resume that wrote no new stop would bounce it forever.
     if waits and not already_bounced and edited_after_clean_review(repo):
         script_utils.write_text_atomically(bounced, stamp + "\n")
         return 0, RE_REVIEW_RULE + go_on
     script_utils.write_text_atomically(relayed, stamp + "\n")
-    if top is not None:
-        code_stop_record.record_stop(os.environ.get("CLAUDE_CODE_SESSION_ID"), folder, top, go_on)
     return user_text_reply(repo, text, add_unreviewed_note=already_bounced)
 
 
