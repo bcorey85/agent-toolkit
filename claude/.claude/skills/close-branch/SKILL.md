@@ -139,7 +139,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 
 ## Step 6: walk and last message
 
-**Walk the change** as `~/.claude/skills/_shared/walk.md` says. Then print the last message:
+**Walk the change** as `~/.claude/skills/_shared/walk.md` says. Then add the parts below in full to `<state>` under `## Close report`, and print the last message, which fits one screen (`~/.claude/display.md`) and names that file. It has a line per part. It names each finding still open or deferred, each ask, each criterion not met or left to a person, each failed check, what is not reviewed, and every file cleanup deletes; it only counts the rest:
 
 - **Findings:** each line of the list in `<state>`, with what happened to it: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, still open, or an ask. Say if `stop.md` was missing or of another task.
 - **Criteria:** each as plan-verifier last answered it. What only a person can check stays open: say how to check it, and start no work on it after the commit. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.

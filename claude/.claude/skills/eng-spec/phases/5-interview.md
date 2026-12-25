@@ -35,12 +35,11 @@ A conversation about what the feature should be: never a list of questions, neve
 
 12. **Look for what could change what gets built.** Walk through the finished work as the people who use and run it:
     the next morning, two people at once, a mistake to undo, a service that is down, who may see or keep private
-    details. Look each doubt up in the code and the repo's documents. Then settle:
+    details. Look each doubt up. Then settle:
 
-    - **What you found** that changes how the ticket looks: a part that exists, a line that cannot hold, a missing
-      piece. Check it again before you send it.
+    - **What you found** that changes how the ticket looks: a part that exists or is missing, a line that cannot hold. Check it again before you send it.
     - **The ways it could go:** two or three you would really build, that differ in what they do, what they risk or
-      how big they are. A smaller one if it makes sense. A name, a limit or a test is not a way.
+      how big they are. A name, a limit or a test is not a way.
 
 12a. **How open is the ticket?**
 
@@ -54,16 +53,17 @@ A conversation about what the feature should be: never a list of questions, neve
     No conversation: write under `## Intent`, as yours, what it is for, what you will build and the size. Say it in
     three lines and go on.
 
-12b. **Say what you found and the ways, then end the turn.** Read in a minute, no file names or code terms:
+12b. **Say what you found and the ways, then end the turn.** One screen (`~/.claude/display.md`), no file names or
+    code terms:
 
     ```
     This is the tool library app. The ticket adds a waiting list for tools that are lent out.
 
     What I found: a loan has no end date, so a list could not say how long the wait is.
 
-    **The list, as written.** Members queue up and get a mail on their turn. Risk: the first in line does not answer
+    **1. The list, as written.** Members queue up and get a mail on their turn. Risk: the first in line does not answer
     and the tool sits on the shelf. About 15 files.
-    **Loans that end.** Each loan gets a return date, and the tool's page shows it. Risk: people return late and the
+    **2. Loans that end.** Each loan gets a return date, and the tool's page shows it. Risk: people return late and the
     date is wrong. About 6 files. Nobody can claim the next turn, so the ticket's line on order goes.
 
     I would build the second: it is smaller and answers "when can I have it".
@@ -72,7 +72,7 @@ A conversation about what the feature should be: never a list of questions, neve
     ```
 
     - Every message first says which product and what the ticket adds, and calls an example made up when it is.
-    - Found nothing → leave it out.
+    - Found: only what changes the choice, at most three, a line each. The rest waits for Phase 7.
     - Each way says what it does, its risk, its rough size and each ticket line it drops.
     - The ask is that last line, word for word. Add no other question.
     - The paths of an open **Scope warning** are the ways.

@@ -1,15 +1,16 @@
 # Phase 7: Handoff
 
-18. **Write one message.** In this order, without the parts that have no line:
+18. **Write one message that fits one screen** (`~/.claude/display.md`). In this order, without the parts that have no line:
 
-    - The saved spec path, then a **read-back** in the owner's words (≤15 lines; no files, phases or code
+    - The saved spec path, then a **read-back** in the owner's words (≤6 lines; no files, phases or code
       terms): first what it is for and each `Read as:` of `## Intent`, then inputs, outputs, rules and effects on
       existing data.
-    - **Check these; starting the build accepts them:** at most seven `show` lines, one line each: the
+    - **Check these; starting the build accepts them:** at most four `show` lines, one line each: the
       choice, and what it costs if it is wrong. Access and personal data come first, then the costliest.
       Glossary words share one line. Then say how many more decisions `03-decisions.md` holds.
     - **Left out:** each problem you found and leave alone, one short line each.
-    - Every open ⚠ line, a scope warning first, one block each:
+    - Every open ⚠ line, a scope warning first, one block each. More than two → one line each: the question, your
+      rec and what it costs if wrong, with the blocks in `03-decisions.md`:
 
       ```
       **Q7. When a person is marked gone** (needs its own yes)
