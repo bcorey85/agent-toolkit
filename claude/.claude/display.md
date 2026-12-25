@@ -2,7 +2,7 @@
 
 ## One Screen
 
-Every message to the user fits one laptop screen: at most 30 lines as the terminal shows them, about 200 words. Reading and answering must need no scrolling.
+Every message to the user fits one laptop screen: at most 30 lines, blank ones included, and about 200 words. A line holds 80 characters: a longer one wraps and counts as two or more. Reading and answering must need no scrolling.
 
 - Put what needs an answer last, and cut what changes nothing for the user.
 - Too much to fit → each part that a skill asks for gets one short line, and the full text goes in a file that the message names. Every ask, failure and uncertain point keeps its line.
