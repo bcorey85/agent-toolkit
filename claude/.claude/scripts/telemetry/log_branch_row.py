@@ -4,7 +4,7 @@
 usage: log_branch_row.py --repo <root> --base <sha> [--task-dir <dir>] [--check]
 
 Sources: the per-branch facts file (and the files of the branch's earlier names), the review-findings rows of the
-branch, the full-check receipt, the plan folder's ticket and plan, and git. No transcript is read.
+branch, the plan folder's ticket and plan, and git. No transcript is read.
 A fact whose source failed is named in the row's `failed`; the row is still written with everything else.
 
 --check prints the row and writes nothing, whatever the telemetry switch says. Otherwise stdout reports
@@ -27,7 +27,6 @@ sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "review"), str(TELEM
 import branch_facts
 import branch_identity
 import branch_row_store
-import full_check_receipt
 import git_reflog
 import iso_time
 import numstat
@@ -128,22 +127,6 @@ def size_fields(repo, base):
         "code_lines": code_lines,
         "tests_per_code": round(test_lines / code_lines, 2) if code_lines else None,
     }
-
-
-def full_check_fields(repo, failures):
-    try:
-        problem, finished = full_check_receipt.check_latest_receipt(repo, accepts_skipped=True)
-        if finished and finished.get("result") and result_is_recordable(finished, problem):
-            return {"full_check": finished["result"]}
-        reason = problem or "the finished receipt recorded no result"
-    except (OSError, ValueError) as error:
-        reason = str(error)
-    failures.append(Failure(f"full check: {reason}", ("full_check",)))
-    return {"full_check": None}
-
-
-def result_is_recordable(finished, problem):
-    return not problem or finished.get("skipped") or not finished.get("satisfied")
 
 
 # ---- branch names and facts
@@ -483,7 +466,6 @@ def build_row(repo, base_ref, plan_folder):
         failures.append(
             Failure(f"git merge-base HEAD {base_ref} failed; cannot measure size or count commits", ("size", "commits"))
         )
-    row.update(full_check_fields(repo, failures))
     try:
         branch = branch_identity.branch_of(repo)
     except (branch_identity.BranchUnresolvedError, OSError, ValueError) as error:
