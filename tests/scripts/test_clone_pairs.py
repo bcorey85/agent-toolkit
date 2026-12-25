@@ -135,7 +135,7 @@ class RunJscpdTest(unittest.TestCase):
 
         self.assertEqual(([], clone_pairs.NO_DETECTION_NOTE), result)
 
-    def test_a_detector_that_writes_no_report_gives_the_not_parsed_note(self):
+    def test_a_detector_that_writes_no_report_gives_the_not_run_note(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             stub = root / "silent.py"
@@ -146,11 +146,11 @@ class RunJscpdTest(unittest.TestCase):
                 pairs, note = clone_pairs.run_jscpd(".", 30, cwd=str(root))
 
         self.assertEqual([], pairs)
-        self.assertIn("jscpd output did not parse: ", note)
+        self.assertIn("did not run", note)
 
     def test_the_npx_command_names_the_pinned_package(self):
         env = {key: value for key, value in os.environ.items() if key != "REFACTOR_JSCPD_CMD"}
-        done = mock.Mock(returncode=0, stdout="")
+        done = mock.Mock(returncode=0, stdout="", stderr="")
 
         with (
             mock.patch.dict(os.environ, env, clear=True),
