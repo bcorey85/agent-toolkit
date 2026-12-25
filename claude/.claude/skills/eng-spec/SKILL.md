@@ -39,7 +39,7 @@ ticket line.
 **The user rules on these**, and only in Phase 7. Mark them ⚠:
 
 - a ticket line dropped, narrowed or reworded so that another result passes it, whoever wrote the ticket. A
-  Phase 5 answer that says so, or a "go" to a way that named the line, is the ruling;
+  Phase 5 answer that names it is the ruling, a bare "go" is not;
 - work added that the ticket does not imply: a table, an endpoint, another ticket's fix;
 - an act only the user can do: an account, a key;
 - each with its own yes: a **Scope warning** (Phase 5); a dependency change; existing data deleted or

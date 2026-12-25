@@ -68,8 +68,8 @@ A conversation about what the feature should be: never a list of questions, neve
     - A lane sends each message to its `report-to` session, which asks the user.
 
 12c. **Write the answer down before anything else.** Under `## Intent`: the ask, the user's words with the date, and
-    `Read as:` the narrowest reading and what it changes. "Go" is the way you named, with the ticket lines you said
-    it drops. Then reply, in half the length:
+    `Read as:` the narrowest reading and what it changes. "Go" is the way you named; a ticket line it drops
+    still waits for a yes in Phase 7. Then reply, in half the length:
 
     - Something new, or a correction → say which way falls away, which opens, which ticket line is now wrong.
     - A clash with what they said or the product does → show both in one real case.

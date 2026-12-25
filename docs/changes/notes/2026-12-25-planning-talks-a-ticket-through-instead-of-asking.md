@@ -20,7 +20,7 @@ unmeasured: "No model has run this text and the rule meter did not run. Three op
 - No ask and no scope warning: no conversation. The session writes its own reading of the purpose under `## Intent`. It used to send nothing and write nothing. The same holds for a user who said to decide everything.
 - The opening is prose with one open ask at its end. It names the way the session would build and each ticket line a way drops. The overview with counts, the numbered questions, the limit of three and the rule against a recommendation are gone.
 - The reply follows the answer. A new ask must come out of that answer. Every other doubt and every line of the queue goes to Phase 5b.
-- The session ends the conversation and saves what gets built, what does not, and each changed ticket line. "Go" accepts the way it named and the ticket lines it said that way drops. A change the user did not rule on becomes a ⚠ line for Phase 7.
+- The session ends the conversation and saves what gets built, what does not, and each changed ticket line. "Go" accepts the way it named. A ticket line that this way drops becomes a ⚠ line, which waits for its own yes in Phase 7.
 - When the talk ends on a way the architect did not explore, the architect is asked for a brief on it before the decisions are settled.
 - An open scope warning gives the ways. It is still asked in Phase 7 when it is seen later.
 - `4-explore.md`: an architect with no open decision no longer skips Phase 5. A settled design does not say that the feature is the right one.
