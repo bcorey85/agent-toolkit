@@ -113,7 +113,7 @@ files whose recent fix commits show they break often.`
 
 Then, in round 2: `Review scope (this round):`, `owned files:` with each file of the round, and `prior findings:` with
 each round-1 fix and its status (`fixed` or `skipped` with the coder's reason), and the line `Round-one fix diff (what
-the coder changed since the first review; read it, and review only the owned files under Review scope (this round)):`
+the coder changed since the first review; read it first, then the whole diff of each owned file):`
 followed by the fix diff, which you save to `<run folder>/round1-fix.diff` from `git diff` before and after the fix.
 When the diff against `<base>` was empty before the fix, write `Round-one fix diff: the same as git diff <base>.`
 in place of that line and the diff, and save no `round1-fix.diff`.
@@ -175,7 +175,8 @@ python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <fix|as
 ## Step 4: sort the findings
 
 First check what each report, a PASS included, says it read. A file of the round is unread only when the reviewer did
-not read its whole diff. Send that reviewer the unread file names once, to read those diffs and return the full report. A
+not read its whole diff. In round 2 a file that no fix changed is not unread when every round-1 reviewer read its diff.
+Send that reviewer the unread file names once, to read those diffs and return the full report. A
 file still unread goes to a fresh reviewer of that kind when a round 2 runs. One left at the end goes under `unread` in the
 result, without credit. A file whose diff was read, but not the rest, goes under `read_in_part`: never ask for the rest,
 and it starts no round and does not block credit. A file outside the round, or one the reviewer leaves to another seat's duty,
@@ -204,8 +205,10 @@ Keep the reviewer, `file:line` and checked labels with each finding.
 - The same file, the same code and nearly the same title as a finding already in `<state>` is one finding: keep the first, unless the
   earlier one was `fixed` and comes back (the fix did not hold): then it is a new `fix`. Seeded findings never merge
   with each other; a reviewer finding merges with a seeded one only on the same file and line.
-- `fix` → status `fix`, except a fix on `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `settings.json`, which becomes
-  an `ask`.
+- `fix` → status `fix`, except on protected text, where it becomes an `ask`: `CLAUDE.md`, `CLAUDE.local.md`,
+  `AGENTS.md`, `settings.json`, and the words of a glossary entry (a path or symbol it names may follow the code).
+- A `fix` in a decision record that `<base>` already has gets the ruling `one dated line under ## Addenda, nothing above
+  it changes`, whatever edit the finding asks for.
 - `ask` → status `ask`. Nit → `advisory`: never sent to a coder.
 - A seeded finding is marked `seeded` in `<state>`.
 - A finding with a `PLAN-IMPACT:` block goes to the caller's plan-impact rules with the block whole.
@@ -247,6 +250,8 @@ Fix only the findings listed below. Do not refactor surrounding code. Do not "im
 After fixing each finding, check all callers and consumers of the changed code. If a fix changes a method signature, return type, or behavioral contract, update every caller in the same pass. Do not leave callers out of sync.
 
 If a listed finding turns out to be a false positive on inspection, skip it and report why. Do not "fix" findings that aren't actually broken just because the reviewer flagged them.
+
+Two texts are never yours to reword, even when a search for old wording finds them. A decision record from before the branch gets one dated line under `## Addenda`, in the form `~/.claude/skills/adr/adr-template.md` § Discipline gives, and nothing above it changes. New words for a glossary entry go in `OPEN QUESTIONS`, unless its finding has a ruling on the words.
 
 ## Findings
 
@@ -322,8 +327,7 @@ Name the failed command or the two SHAs in the blocker. Keep the saved range and
 Rule each open ask yourself, read-only, on its own merits from the code, the diff and the plan: `accept` (fix it),
 `reject` (leave it: only when the claim is wrong, or for a contained choice you can defend; never a must-fix because of
 its cost, nor a fix **Tradeoff decisions** holds for the user), or `user` only for a product, scope or acceptance-criteria choice the code and the plan do not
-answer, or a held choice under **Tradeoff decisions**. An ask on a protected file (`CLAUDE.md`, `CLAUDE.local.md`,
-`AGENTS.md`, `settings.json`) is always `user`. Preserve required approvals; a resume applies only the user's
+answer, or a held choice under **Tradeoff decisions**. An ask on protected text (Step 4) is always `user`. Preserve required approvals; a resume applies only the user's
 explicit rulings on user asks (typed by the user or verified via `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --task '<plan, else ticket id, else the Task: name in run-notes.txt>' --by user`), after checking `ask_tree`. Leave unanswered asks held; an unrecorded proposal from another session is not a ruling.
 In `<state>`, record each ruling and reason: an accepted ask becomes `fix`, a rejection `rejected`. Dispatch only
 those authorized repairs in Step 5, even past round 2. Verify before yielding to remaining or new asks. Keep
