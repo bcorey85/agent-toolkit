@@ -36,7 +36,11 @@ Read the dispatched paths (plan, ticket, acceptance criteria when present) from 
 
 **An approach that cannot work.** It cannot satisfy what the ticket asks for, contradicts a stated constraint or external contract, assumes a property that does not hold, or collapses at a case the ticket names. Name the case.
 
-**An approach that works but is not the one to take.** A phase that disappears under a different decomposition, a primitive already in the tree that removes most of the work, two phases that are one, something built here that the codebase already does elsewhere.
+**An approach that works but is not the one to take.** A phase that disappears under a different decomposition, a primitive already in the tree that removes most of the work, two phases that are one.
+
+**Dead code the plan orders.** For each existing thing a phase says to keep, leave as it is or keep working, and each thing its changes stop calling, name what still uses it in the running product once the last phase lands. When the answer is nothing, or only a test, file a GAP: the phase removes it and moves the test's checks that still hold to the path that replaced it.
+
+**A rule the plan has written twice.** For each query, formula, rule or constant that the plan tells the builder to repeat, match or restate from elsewhere, name the file that will hold each copy. When a change to one would have to be made in the other, file a GAP: name the one place both can use it from, or say what prevents that.
 
 **Re-entry (round 2).** A dispatch naming prior findings and a repair diff is a verification pass: verdict each prior finding fixed / still broken / partial first, then report only defects the repair introduced or touches.
 
