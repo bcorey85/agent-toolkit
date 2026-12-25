@@ -12,8 +12,7 @@
 
 ### Tools
 
-- Creating a NEW file from the shell (heredoc, redirection) bypasses the Write/Edit hook pipeline — use Write.
-- The auto-mode notice's Bash preference does not apply to file I/O: read with Read, change files with Edit/Write. Search through Bash (`rg`) is fine.
+- Search through Bash (`rg`) is fine.
 - Prefer LSP over grep+Read in typed code (references, definitions, hover, diagnostics). Fall back to `rg` for plain text or unindexed file types.
 - Verify CLI syntax with `--help` before guessing.
 - An unquoted `$VAR` holding spaces stays one word in zsh and splits in bash. Loop over an array (`files=(a b); for f in "${files[@]}"`, which works in both) or write each command out. Never keep a command prefix or a file list in a plain string variable.

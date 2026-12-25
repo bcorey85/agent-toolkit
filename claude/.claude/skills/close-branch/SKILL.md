@@ -8,6 +8,12 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, LSP, Agent, SendMessage, As
 
 Run by the main session. Reviewers never edit.
 
+Where this file names the review loop, it means the parts of `~/.claude/skills/_shared/review-loop.md` that this prints. Run it before Step 2, and again on a resume or after a compaction. Read the whole file only when a part named below is not in the output:
+
+```bash
+sed -n -e '/^Build `<notes>`/,/^## Step 1/p' -e '/^## Step 3/,/^## Step 5/p' -e '/^After the pass, run/,/^With a plan file/p' -e '/^1\. \*\*Format/,/^4\. \*\*Checks/p' -e '/^## Rows/,/^## The result/p' ~/.claude/skills/_shared/review-loop.md
+```
+
 ## Step 1: scripts first
 
 Run `python3 ~/.claude/scripts/lib/close_state.py status .` in the branch checkout before resolving a plan or dispatching reviewers. On `stop`, report the reason and stop; never fall back to a full review. Route by `action`:
@@ -37,9 +43,7 @@ From the repo root, with `--base <ref>` when the caller supplied `base=<ref>`, r
 python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep
 ```
 
-Note the base it prints as `<base>`, and keep the reviewer prompt and row it prints. Ignore its `NEXT:` line. Unless already read this task or blinded, run `python3 ~/.claude/scripts/tools/toolkit_brief.py`. Keep the weekly notes to yourself; continue on empty output or error. Then run `python3 ~/.claude/scripts/code/phase_change_file.py --branch <base>`, plus two branch hygiene checks on `<base>...HEAD`: (a) grep branch-touched doc files for stale merge-blocking placeholders (`pending.*(gate|phase|run)|TBD|TODO|FIXME`), and (b) list any newly added ticket-named one-off scripts under `scripts/` or `bin/` (`*<ticket-id>*`).
-
-If the branch change-note check exits nonzero, stop and report its output before dispatching reviewers.
+Note the base it prints as `<base>`, and keep the reviewer prompt and row it prints. Ignore its `NEXT:` line. Then run two branch hygiene checks on `<base>...HEAD`: (a) grep branch-touched doc files for stale merge-blocking placeholders (`pending.*(gate|phase|run)|TBD|TODO|FIXME`), and (b) list any newly added ticket-named one-off scripts under `scripts/` or `bin/` (`*<ticket-id>*`).
 
 The ticket's ACs are always in scope, plan or no plan. `<criteria>` is the ticket, task dir or plan resolved here or named by the caller.
 
@@ -50,10 +54,10 @@ When the repo's CLAUDE.md or the lane brief says `merge_gate.py` lands this bran
 ## Step 2: first review, all at once on a frozen tree
 
 1. Run `python3 ~/.claude/scripts/lib/close_state.py preflight . --base <base>`. Stop before dispatch on refusal.
-2. Run `python3 ~/.claude/scripts/code/write_stop.py --start close-review-loop.md --repo '<repo>'` and name each file it moved in the last message. `<state>` is `<run folder>/close-review-loop.md`. Write it after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding with its status (`fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`), each ruling with who and when, each check result, each stray, and each unread file with its reviewer.
+2. Run `python3 ~/.claude/scripts/code/write_stop.py --start close-review-loop.md --repo '<repo>'` and name each file it moved in the last message. `<state>` is `<run folder>/close-review-loop.md`. Start its findings, status `open`, with a copy of each point under `Still uncertain:`, each unanswered ask and each check only a person can do in `<run folder>/stop.md`, and each line without an end in a list of this task that was just moved. When `stop.md` is missing or of another task, say so in the last message. Write it after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding with its status (`open`, `fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`, `deferred: <reason>`), each ruling with who and when, each check result, each stray, and each unread file with its reviewer.
 3. Take the **snapshot**: `python3 ~/.claude/scripts/lib/worktree_snapshot.py` from `<repo>` prints the tree id of all work, untracked files included. Keep it as `<first tree>`. Save it in `<state>` as `reviewed_through` once every report below is in. Edit nothing until then.
-4. Send these in ONE message, with no `model`, each but plan-verifier with this task's open points to confirm or disprove, the `Still uncertain:` list of `<run folder>/stop.md` verbatim:
-   - `code-reviewer`: the prompt of `~/.claude/skills/_shared/review-loop.md` § Step 3 for `branch-exit`, both lenses as two angles, over every changed file, with `Ticket criteria:` and the ticket's criteria and comment rulings verbatim, the run notes, and the repo's test and scope limits. Add this block:
+4. Send these in ONE message, with no `model`, each but plan-verifier with the `open` points of `<state>` to confirm or disprove. Give a text that must arrive word for word in the prompt, or as the path of a file that holds it:
+   - `code-reviewer`: the prompt of `~/.claude/skills/_shared/review-loop.md` § Step 3 for `branch-exit`, both lenses as two angles, over every changed file, with `Ticket criteria:` and the ticket's criteria and comment rulings word for word, the run notes, and the repo's test and scope limits. Add this block:
 
      ```
      This is also the security review. For each rule the branch adds or changes about who may see or do something, or
@@ -64,7 +68,7 @@ When the repo's CLAUDE.md or the lane brief says `merge_gate.py` lands this bran
      End with `Not read:` and each changed or high-risk file you did not read in full, or `Not read: none`.
      ```
 
-   - `smell-reviewer`: the prompt `branch-prep` printed, verbatim, then: `Also judge the branch against each line of ~/.claude/skills/coder-core/quality-read.md.`
+   - `smell-reviewer`: the prompt `branch-prep` printed, word for word, then: `Also judge the branch against each line of ~/.claude/skills/coder-core/quality-read.md.`
    - `docs-reviewer`, only when the branch changes an API, a config, a command or a doc: the same review-loop prompt.
    - `domain-language-reviewer`, only when the repo tracks a glossary: the same review-loop prompt.
    - `plan-verifier`, with criteria: this prompt. Never check the criteria yourself in its place. Keep its agent id and each verdict in `<state>`.
@@ -84,22 +88,22 @@ When the repo's CLAUDE.md or the lane brief says `merge_gate.py` lands this bran
 
 ## Step 3: triage, then one batch of fixes
 
-**Collect.** Check each reviewer report as § Step 4 of the review loop says (read in part, labels, merging). Make one list of every finding, open point, criteria gap, weak or weakened test, hygiene hit, and your own findings. A problem that a report mentions only in prose is a finding too. Grade ungraded ones by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and its packs.
+**Collect.** Check each reviewer report as § Step 4 of the review loop says (read in part, labels, merging). Add to the list in `<state>` every finding, criteria gap, weak or weakened test, hygiene hit, and your own findings. A problem that a report mentions only in prose is a finding too. Grade ungraded ones by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and its packs.
 
-**Decide before any edit.** Give every finding one end:
+**Decide before any edit.** Give every line of the list one end:
 
 - **The user decides** (`ask`): a change to a ticket AC, a criterion left broken, a product or scope choice, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `settings.json`, a dependency, whatever **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` holds, and any fix that gives or takes access to see, change or delete something where no AC asks for it.
 - **You decide** the rest: `fix`, or `rejected` only when the claim is wrong or the choice is contained and you can defend it. Never reject a must-fix for its cost.
 - **An open point, or a problem that breaks a criterion**, whoever found it, you included, ends as `fix`, as `rejected` with the code or test that shows it harmless, or as an `ask` that says what goes wrong for a user and names any criterion it breaks. Never deferred, "as before the branch", a known limit or a side note; what only CI can show is an `ask` that names the job.
 - **Deferred:** nits, and tests that miss the core's impact bar. File no ticket unasked.
 
-When the user must decide something, hold that finding and every fix that depends on the answer. Fix the rest and take it through Step 4. Then stop before Step 5: save the snapshot as `ask_tree` in `<state>`, put every ask in one list with its context, what waits on it and your recommendation, and end with `To go on: /close-branch resume <your ruling>`. When nothing can be fixed without the answers, stop at once. A lane puts the list to its orchestrating session.
+**An ask stops the close** when its answer can change behavior, a check or a criterion, unless a phase stop already asked it and it is not under **The user decides**. Any other ask (a username in a release note) keeps its placeholder and goes into the last message.
 
-An ask never stops the close when its answer changes no behavior, check or criterion (a username in a release note), or when a phase stop already asked it and it is not under **The user decides**. Keep the placeholder and ask in the last message.
+For an ask that stops it, hold the finding and every fix that depends on the answer. Fix the rest and take it through Step 4. Then stop before Step 5: save the snapshot as `ask_tree` in `<state>`, put every ask in one list with its context, what waits on it and your recommendation, and end with `To go on: /close-branch resume <your ruling>`. When nothing can be fixed without the answers, stop at once. A lane puts the list to its orchestrating session.
 
 **Fix the batch.** You make the edits, by `~/.claude/skills/coder-core/SKILL.md` § Fixing a review finding and § Tests are yours. With a plan, first run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'` and follow the word rulings it prints. Take the snapshot before and after: they are `<pre-pass tree>` and `<after-pass tree>`. Touch only what a finding asks for, at every site with the same defect, and update every caller. A new question goes back to **Decide before any edit**.
 
-**Check the batch** with the review loop's § Step 5 list, items 1 to 3: format, strays, guards. Read your own diff once against `~/.claude/skills/coder-core/quality-read.md` and fix what it shows. Run no test, lint or type check here: they run once, in Step 5. A removed lock or transaction, or a gutted change, stops the close.
+**Check the batch** with the review loop's § Step 5 list, items 1 to 3: format, strays, guards. Read your own diff once against `~/.claude/skills/coder-core/quality-read.md` and fix what it shows. Run no test, lint or type check here, except the query plan of a changed query: they run once, in Step 5. A removed lock or transaction, or a gutted change, stops the close.
 
 ## Step 4: independent review of the fixes
 
@@ -118,7 +122,7 @@ Cost and time never narrow this read: when a limit is close, stop and tell the u
 
 Take what it finds through Step 3 once more; nothing reviews those fixes. Never run or offer a third review: list what is still open in the last message.
 
-Before Step 5, reread every report and ask of this close: a problem that nobody fixed, ruled or kept as an ask goes back to Step 3.
+Before Step 5, reread every report and `<state>`: a problem that is still `open` or `fix` there, or not in it, goes back to Step 3.
 
 ## Step 5: criteria, then the checks
 
@@ -135,7 +139,7 @@ Before Step 5, reread every report and ask of this close: a problem that nobody 
 
 Print the last message:
 
-- **Findings:** each one, and each open point of a phase stop, with what happened to it: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, still open, or an ask.
+- **Findings:** each line of the list in `<state>`, with what happened to it: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, still open, or an ask.
 - **Criteria:** each as plan-verifier last answered it. What only a person can check stays open: say how to check it. Start no work on it after the commit. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.
 - **Checks:** each command and its result, and whether credit was recorded, or why not.
 - **Not reviewed:** each file still unread, and by which reviewer, and the fixes no reviewer read; or none.
@@ -147,7 +151,7 @@ Only an autonomous lane writes evidence or ticks its Close pass, in Step 7.
 
 ## Step 7: commit and guarded cleanup
 
-- **User close:** Never commit or delete anything before the user approves, after the last message. Read CI status for the reviewed commit with `gh run list --branch <branch> --json headSha,status,conclusion`. Report it; never ask the user to wait, push, or open a PR.
+- **User close:** Never commit or delete anything before the user approves, after the last message. When the branch is pushed, read CI status for the reviewed commit with `gh run list --branch <branch> --json headSha,status,conclusion` and report it. Never ask the user to wait, push, or open a PR.
 - **Autonomous lane:** Before publishing, confirm the commit's `git rev-parse <commit>^{tree}` equals `reviewed_tree`. Publish that commit if CI needs it under existing authority; do not integrate remote changes. Wait for green CI covering that commit. Stop without cleanup if CI fails. Before writing closing evidence and ticking, take the snapshot again and stop unless it still matches `reviewed_tree`.
 
 For an autonomous tick, first read and keep the ADR decision with `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <plan>`. Stop on refusal. Then, with credit recorded and before `prepare-cleanup`, tick each open Success Criteria box of the Close pass whose check passed, with one evidence line under it, and tick its `## Phase Status` line, all with a plain Edit. Write only evidence and tick marks in the selected plan before deletion.
