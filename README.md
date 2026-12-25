@@ -99,7 +99,7 @@ master. All artifacts persist in `docs/plans/<slug>/`.
 | 4 Explore   | Architect explores. No design yet                                                                          | `architect`                                                                      | —                                   |
 | 5 Interview | A short conversation about what the feature should be and where it could go. None when nothing you know could change it | — | `03-decisions.md` |
 | 5b Decisions | Every other decision is settled and logged; approvals wait for phase 7 | — | `03-decisions.md` |
-| 6 Finalize  | The architect finalizes the plan. Planning checks. Acceptance criteria                                     | `architect`, `spec-criteria`                                                     | `spec.md`, `acceptance-criteria.md` |
+| 6 Finalize  | The architect writes the plan file once; the session makes every later edit. Planning checks. Acceptance criteria | `architect`, `spec-criteria`                                                     | `spec.md`, `acceptance-criteria.md` |
 | 6.5 Review  | Fresh-eyes plan review. STANDARD 1 round, DEEP 2 rounds                                                    | `plan-reviewer`                                                                  | repairs to `spec.md`                |
 | 7 Handoff | Ask you once, if anything is yours to rule, and show the settled decisions that would cost most if wrong. Then print the `/code` command | — | — |
 

@@ -92,7 +92,7 @@ A conversation about what the feature should be: never a list of questions, neve
     gets built and what not; save that with what it is for, the size and the costliest part.
 
     - Theirs per Who rules, and no answer named it → a ⚠ line for Phase 7.
-    - The architect's brief lacks this design → get it with `SendMessage`, and queue its decisions.
+    - The architect's brief lacks this design → read the code yourself and queue its decisions.
     - Every small doubt, and each queue line, waits for Phase 5b.
 
 ## Scope warning

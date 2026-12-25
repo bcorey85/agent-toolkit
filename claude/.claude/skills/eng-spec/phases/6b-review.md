@@ -38,7 +38,7 @@ diff and what it touches, not a fresh read.
     **Report the delta after round 1**: findings, and how many the previous
     repair created.
 
-    `BLOCKER` and `GAP` resolve like a `DESIGN GAP`: settled per step 13, then back to the owning architect for revised section text that you write in (step 16) — never a patch of your own design. `NIT` is yours to fix or drop.
+    `BLOCKER` and `GAP` resolve like a `DESIGN GAP`: settle each per step 13, then edit the plan per step 15. `NIT` is yours to fix or drop.
 
     **`ALT`:** settle it per step 13. Accepted or declined, its decision block keeps the reviewer's three parts intact.
 
