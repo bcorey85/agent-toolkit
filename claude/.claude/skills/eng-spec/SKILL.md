@@ -45,14 +45,15 @@ who use and run the finished work, where the ticket and the code leave it open. 
 - each with its own yes: a **Scope warning** (Phase 5); a dependency change; existing data deleted or
   rewritten; something posted outside the repo; money spent.
 
-**You rule on these and show them.** Mark their queue line `show`; Phase 7 lists them, and they need no reply:
+**You rule on these where the interview left them open, and show them.** Mark their queue line `show`; Phase 7
+lists them, and they need no reply:
 
 - who may see or do something, edge cases included;
 - personal data or credentials sent out, kept for good, or alive after their removal;
 - a choice that goes against an accepted decision record;
 - a new or changed glossary word;
 - a name stored for good;
-- product behavior that the ticket and the interview leave open.
+- product behavior that the ticket leaves open.
 
 Everything else is yours too. Take your own recommendation, log it as yours and go on. Plan each ⚠ line on your
 recommendation as well, but act on none before the user rules. Never ask about work you leave out, and open no

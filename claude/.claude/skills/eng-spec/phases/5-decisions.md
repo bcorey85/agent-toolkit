@@ -41,17 +41,20 @@ The interview finds out what the user wants. It never asks them to approve your 
 12. **Find what only the user can tell you.** Suppose the work is finished and every ticket line is met to the
     letter. Walk through it as the people who use and run it: an ordinary day, coming back the next morning, two
     people at once, a mistake to undo, a person who leaves, an outside service that is down, the data already
-    stored. Note each moment where:
+    stored, private details that are sent out or can never be erased. Note each moment where:
 
     - the result would surprise them;
     - two reasonable people would expect different things;
     - a ticket line cannot hold as written, so it matters what the line is for.
 
     Look each one up in the ticket, `02-research.md`, the code, and the repo's specs, glossary and decision
-    records. Keep it only when they leave it open, it comes up in ordinary use, and another answer makes another
-    plan. How to build it, a name, a limit, a test and an approval are never kept: step 13 settles those.
+    records. Keep it only when they leave it open, it comes up in ordinary use, and you can name two plans that
+    both meet every ticket line and build different things. A plan that only adds what nobody asked for, or shows
+    the same facts in another place, is not a second plan. How to build it or try it out, a name, a limit, a test
+    and an approval are never kept: step 13 settles those.
 
-    With nothing kept and no **Scope warning**, go to step 13. Never look for a question to fill the message.
+    With nothing kept and no **Scope warning**, go to step 13. A ticket that spells everything out gets no
+    message. Never look for a question to fill one.
 
 12b. **Send one message, then end the turn.** Read § Follow the answer in `~/.claude/skills/interview/SKILL.md`
     before you write it.
@@ -77,11 +80,13 @@ The interview finds out what the user wants. It never asks them to approve your 
     ```
 
     - Each question is one concrete situation with values this app would show, what happens today or what each
-      reading leads to, and an open question. Four short sentences at most, no file names or code terms.
+      reading leads to, and an open question. 60 words at most, no file names or code terms.
     - Give no recommendation and no default, and never ask for a yes to your design.
-    - Ask at most three, the one that changes most of the plan first. Settle the rest in step 13, marked `show`.
-    - **What surprised me** holds only what the user would want to talk about before anything is built. Leave it out
-      when there is nothing.
+    - Ask at most three, a Scope warning included, the one that changes most of the plan first. Settle the rest in
+      step 13, marked `show`.
+    - **What surprised me** holds only facts that change what this work can deliver, or what the user must decide
+      now. Look each one up again before you send it, and say which part you could not check. Leave it out when
+      there is nothing.
     - A **Scope warning** comes first, in its own form and with its recommendation.
     - A lane sends the message to its `report-to` session, which asks the user.
     - The user already told you to decide everything → send nothing. Write your own reading of each question under
