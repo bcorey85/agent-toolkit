@@ -19,6 +19,9 @@ import re
 import sys
 from collections import Counter
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "claude" / ".claude" / "scripts" / "gates"))
+import spec_budget_gate
+
 NAMEDTUPLE_PUBLIC = frozenset({"_asdict", "_replace", "_make", "_fields"})
 TOOLKIT_MD_SIGNAL = re.compile(
     r"(CLAUDE_DIR|OPENCODE_AGENTS_DIR|CODE_SKILL_FILE|CODE_FORK_AGENT_FILE|CODE_PHASE_END_FILE"
@@ -232,11 +235,27 @@ def check_size_caps(repo_root):
     return violations
 
 
+def check_planning_text_caps(repo_root):
+    """spec_budget_gate.py sees only an edit through Write or Edit; a text that a script changed is measured here."""
+    claude_dir = str(repo_root / "claude" / ".claude")
+    resident, spine, largest_phase = spec_budget_gate.resident_word_count(claude_dir, file_path="", new_words=0)
+    total = spec_budget_gate.total_guarded_words(claude_dir)
+    violations = []
+    if resident > spec_budget_gate.RESIDENT_CEILING:
+        parts = f"SKILL.md ({spine}) plus its largest phase file ({largest_phase})"
+        msg = f"claude/.claude/skills/eng-spec: {parts} is {resident} words (max {spec_budget_gate.RESIDENT_CEILING})"
+        violations.append((1, "size-cap", msg))
+    if total > spec_budget_gate.TOTAL_CEILING:
+        msg = f"all files that spec_budget_gate.py guards: {total} words (max {spec_budget_gate.TOTAL_CEILING})"
+        violations.append((1, "size-cap", msg))
+    return violations
+
+
 def main(argv):
     repo_root = pathlib.Path(__file__).resolve().parent.parent
     paths = [pathlib.Path(arg) for arg in argv] if argv else sorted((repo_root / "tests" / "scripts").glob("test_*.py"))
 
-    all_violations = [] if argv else check_size_caps(repo_root)
+    all_violations = [] if argv else check_size_caps(repo_root) + check_planning_text_caps(repo_root)
     for path in paths:
         if path.is_dir():
             for child in sorted(path.glob("test_*.py")):
