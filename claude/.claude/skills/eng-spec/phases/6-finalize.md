@@ -1,6 +1,6 @@
 # Phase 6: Architect finalization and acceptance criteria
 
-15. **Continue the `architect` via `SendMessage`.** Send `03-decisions.md` by path only.
+15. **Continue the `architect` via `SendMessage`.** Send `03-decisions.md` by path only: its `## Intent` binds the plan like the ticket.
     Request the full plan per its Output Format, leaving interchangeable implementation details to the coder.
     Only on failure, re-dispatch fresh with the verbatim brief, `02-research.md` and `03-decisions.md`.
 

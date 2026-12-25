@@ -1,7 +1,6 @@
-# Phase 5: Design resolution, logged as it lands
+# Phase 5: What the user wants, then the design
 
 ## Open the ledger first
-
 
 11. **Open `<task dir>/03-decisions.md` on entry.** Reuse an existing ledger,
     including its IDs, rulings, dependencies and deferrals. Add only missing
@@ -13,6 +12,8 @@
 
     > Research: ./02-research.md
     > Status: 0/N resolved
+
+    ## Intent
 
     ## Queue
 
@@ -29,6 +30,69 @@
 
     Items are ADD-ONLY: a decision that surfaces later gets appended to
     the queue, never handled off-ledger.
+
+    Read `<task dir>/prior-work.md` when it exists. Its constraints go under
+    `## Direction & Constraints`.
+
+## Interview the user
+
+The interview finds out what the user wants. It never asks them to approve your design.
+
+12. **Find what only the user can tell you.** Suppose the work is finished and every ticket line is met to the
+    letter. Walk through it as the people who use and run it: an ordinary day, coming back the next morning, two
+    people at once, a mistake to undo, a person who leaves, an outside service that is down, the data already
+    stored. Note each moment where:
+
+    - the result would surprise them;
+    - two reasonable people would expect different things;
+    - a ticket line cannot hold as written, so it matters what the line is for.
+
+    Look each one up in the ticket, `02-research.md`, the code, and the repo's specs, glossary and decision
+    records. Keep it only when they leave it open, it comes up in ordinary use, and another answer makes another
+    plan. How to build it, a name, a limit, a test and a permission are never kept: step 13 settles those.
+
+    With nothing kept and no **Scope warning**, go to step 13. Never look for a question to fill the message.
+
+12b. **Send one message, then end the turn.** Read § Follow the answer in `~/.claude/skills/interview/SKILL.md`
+    before you write it.
+
+    ```
+    **Planning overview.** I read the ticket and the code it touches. 11 decisions: 9 follow from them and are
+    settled. 2 depend on what you want. 1 surprise.
+
+    **What surprised me**
+    The order screen and the returns screen work out a refund differently. The ticket treats them as one.
+
+    **What I'd like to understand**
+
+    ❓ **1. Cancelling after part of it shipped.** Someone orders five lamps. Two ship, and then they press Cancel.
+    Today the button is gone once anything ships. What should happen to the two, and to the other three?
+
+    ---
+
+    ❓ **2. Who reads the reason.** They type "found it cheaper". The ticket puts the reason in the mail to the
+    supplier. What should the supplier do with it? (Only if they act on it: what about a reason that names a person?)
+
+    Answer however you like. I come back only where an answer leaves two plans open.
+    ```
+
+    - Each question is one concrete situation with values this app would show, what happens today or what each
+      reading leads to, and an open question. Four short sentences at most, no file names or code terms.
+    - Give no recommendation and no default, and never ask for a yes to your design.
+    - Ask at most three, the one that changes most of the plan first. Settle the rest in step 13, marked `show`.
+    - **What surprised me** holds only what the user would want to talk about before anything is built. Leave it out
+      when there is nothing.
+    - A **Scope warning** comes first, in its own form and with its recommendation.
+    - A lane sends the message to its `report-to` session, which asks the user.
+    - The user already told you to decide everything → send nothing. Write your own reading of each question under
+      `## Intent`, as yours, and mark the lines it settles `show`.
+
+12c. **Write the answer down before anything else.** Under `## Intent`, one block per question: the situation, the
+    answer in the user's words with the date, and `Read as:` the narrowest reading of it, with a case it decides.
+
+    - An answer leaves two plans open → send one more message: the same situation with one detail changed.
+    - "You decide", or a question they skip → yours: step 13, marked `show`.
+    - Open your next message, whichever it is, with the readings, so the user can correct them.
 
 ## Then resolve
 
@@ -51,7 +115,8 @@ the trade-off.
 Show the affected areas, rough size where supported, main costs and simpler
 full-scope design considered. Recommend a path and contrast a concrete
 alternative: what users keep, what they lose and what maintenance it avoids.
-In Phase 7, ask the ticket owner whether to proceed or revisit the named requirements.
+Ask the ticket owner whether to proceed or revisit the named requirements: in the interview message when you
+know it by then, otherwise in Phase 7.
 
 For a late warning return to steps 11–14. Keep the original scope and block
 handoff until explicitly ruled. If scope changes, revise affected decisions, plan and acceptance criteria
@@ -59,12 +124,9 @@ with their owners. Repeat affected checks and approvals before proceeding.
 
 ### Settle the queue
 
-12. **Read `<task dir>/prior-work.md` when it exists.** Constraints go under
-    `## Direction & Constraints` _as they land_.
-
 13. **Settle each line per Who rules in `SKILL.md`, and write it down before the next.**
-    First do the reading its recommendation needs, so it rests on research, not a
-    guess. Then `Edit` `03-decisions.md`: append the full four-field block
+    A line that `## Intent` answers follows the answer. For any other, first do the reading its
+    recommendation needs, so it rests on research, not a guess. Then `Edit` `03-decisions.md`: append the full four-field block
     under `## Resolved`, tick its queue line, bump `Status:`. A ⚠ line gets its
     block too, on your recommendation, but no tick and no bump until the user rules.
 

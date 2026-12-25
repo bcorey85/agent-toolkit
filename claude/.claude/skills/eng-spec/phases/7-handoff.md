@@ -2,8 +2,9 @@
 
 18. **Write one message.** In this order, without the parts that have no line:
 
-    - The saved spec path, then a **read-back** of inputs, outputs, rules and effects on
-      existing data in the owner's words (≤15 lines; no files, phases or code terms).
+    - The saved spec path, then a **read-back** in the owner's words (≤15 lines; no files, phases or code
+      terms): first what you read from each interview answer, then inputs, outputs, rules and effects on
+      existing data.
     - **Check these; starting the build accepts them:** every `show` line, one line each: the
       choice, and what it costs if it is wrong. Glossary words share one line.
     - **Left out:** each problem you found and leave alone, one line each.
