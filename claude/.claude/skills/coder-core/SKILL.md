@@ -66,10 +66,7 @@ A review finding is a claim. Skip only wrong ones, saying why: no such defect, o
 
 Find, fix and report every other site with the same defect.
 
-Search old wording and values. Update all affected comments, docstrings, docs and user-facing messages in the same change; report each. Two texts are not yours to reword:
-
-- A decision record from before the branch: append one dated line under `## Addenda`, in the form `~/.claude/skills/adr/adr-template.md` § Discipline gives, and edit nothing above it.
-- A glossary entry: without the user's ruling on the wording, put yours in `OPEN QUESTIONS`.
+Search old wording and values. Update all affected comments, docstrings, docs and user-facing messages in the same change; report each.
 
 ## Tests are yours
 

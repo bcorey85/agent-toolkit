@@ -207,8 +207,8 @@ Keep the reviewer, `file:line` and checked labels with each finding.
   with each other; a reviewer finding merges with a seeded one only on the same file and line.
 - `fix` → status `fix`, except on protected text, where it becomes an `ask`: `CLAUDE.md`, `CLAUDE.local.md`,
   `AGENTS.md`, `settings.json`, and the words of a glossary entry (a path or symbol it names may follow the code).
-- A `fix` in a decision record that `<base>` already has gets the ruling `only a dated addendum line, per coder-core
-  § Fixing a review finding`, whatever edit the finding asks for.
+- A `fix` in a decision record that `<base>` already has gets the ruling `one dated line under ## Addenda, nothing above
+  it changes`, whatever edit the finding asks for.
 - `ask` → status `ask`. Nit → `advisory`: never sent to a coder.
 - A seeded finding is marked `seeded` in `<state>`.
 - A finding with a `PLAN-IMPACT:` block goes to the caller's plan-impact rules with the block whole.
@@ -250,6 +250,8 @@ Fix only the findings listed below. Do not refactor surrounding code. Do not "im
 After fixing each finding, check all callers and consumers of the changed code. If a fix changes a method signature, return type, or behavioral contract, update every caller in the same pass. Do not leave callers out of sync.
 
 If a listed finding turns out to be a false positive on inspection, skip it and report why. Do not "fix" findings that aren't actually broken just because the reviewer flagged them.
+
+Two texts are never yours to reword, also when a search for old wording finds them. A decision record from before the branch gets one dated line under `## Addenda`, in the form `~/.claude/skills/adr/adr-template.md` § Discipline gives, and nothing above it changes. New words for a glossary entry go in `OPEN QUESTIONS`, unless its finding has a ruling on the words.
 
 ## Findings
 
