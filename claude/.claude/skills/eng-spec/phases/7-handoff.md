@@ -1,6 +1,76 @@
 # Phase 7: Handoff
 
-18. **Stop after planning.** Keep `<task dir>/spec.md` (`<task dir>` = the task directory phase 1 step 3 opened) and its supporting
+18. **Write one message.** In this order, without the parts that have no line:
+
+    - The saved spec path, then a **read-back** in the owner's words (≤15 lines; no files, phases or code
+      terms): first what you read from each interview answer, then inputs, outputs, rules and effects on
+      existing data.
+    - **Check these; starting the build accepts them:** at most seven `show` lines, one line each: the
+      choice, and what it costs if it is wrong. Access and personal data come first, then the costliest.
+      Glossary words share one line. Then say how many more decisions `03-decisions.md` holds.
+    - **Left out:** each problem you found and leave alone, one short line each.
+    - Every open ⚠ line, a scope warning first, one block each:
+
+      ```
+      **Q7. When a person is marked gone** (needs its own yes)
+      - Rec: after 2 missed runs.
+      - Other options: after 1 missed run; never automatically.
+      - Why: it deletes their saved rows. After 1 run, one bad read would delete a current user's.
+      ```
+
+      Every real option appears, each in a few words. Why is 1–2 sentences: what makes
+      it the user's, and what the strongest other option would break.
+
+      A line on product behavior shows the outcomes on a real example first, and its Rec last:
+
+      ```
+      **Q4. No notice for a small price change** (the ticket says every change)
+      - One price goes from $1 to $2, another from $400 to $401.
+      - Every change: both send one. Only from 5% up: only the first.
+      - Rec: from 5% up, because most changes are a few cents.
+      ```
+
+      Mark the blocks as `~/.claude/display.md` marks asks, with 🔷 in place of ❓ on a decision (D) heading and ➡ before `Rec:`.
+    - End on `Reply by number, or say yes to all.` A yes to all never covers a line that needs
+      its own yes. Mark each as Q7 is marked, and name those lines beside the yes to all.
+      A user who already told you to decide everything has said yes to all: ask only the lines it never covers.
+
+    With no open ⚠ line the message asks nothing: go on to step 18a, and send it as the handoff.
+
+    A lane sends the message to its `report-to` session, per `_shared/lane-brief.md`. That
+    session may rule a ticket line itself. It passes every other ⚠ line and the lines to
+    check on to the user.
+
+    On the reply, log who ruled and when, tick each line it answers, and update the spec.
+    Settle a changed answer or a correction as a `DESIGN GAP`, and re-check what its repair
+    touched. Ask again only about a line the reply left open or its repair opened. No commit
+    and no handoff while a line is unticked.
+
+18a. **Log the plan.** One row, once, now that the plan is final:
+
+    ```bash
+    ~/.claude/scripts/telemetry/log-spec-run \
+      slug=<task dir basename> ticket=<ID|none> verdict=finalized \
+      phases=<count> criteria=<count> decisions=<count> \
+      research_q=<count> gaps=<count> falsified=<count> \
+      plan_review_findings=<count> plan_review_rounds=<count> \
+      plan_review_alts=<raised> plan_review_alts_taken=<accepted>
+    ```
+
+    Count them, do not estimate:
+
+    - `criteria` is every `Success Criteria` bullet across all phases plus every
+      id in `acceptance-criteria.md`.
+    - `gaps` is the DESIGN GAP items Phase 6 raised and resolved.
+    - `falsified` is how many factual claims its sweep found wrong and repaired.
+    - `plan_review_findings` is blocker plus GAP across every round of step 20.
+    - `plan_review_alts` and `..._taken` are alternatives raised and accepted.
+
+    Log `verdict=abandoned` instead if the plan is dropped after research.
+
+    Non-blocking: if the script fails, say so in one line and continue.
+
+18b. **Stop after planning.** Keep `<task dir>/spec.md` (`<task dir>` = the task directory phase 1 step 3 opened) and its supporting
     artifacts on disk. Never ask whether to save or implement, never dispatch a
     coder, and never invoke `/code` in this conversation.
 
@@ -21,9 +91,14 @@
     A skipped commit still gets the handoff. If the add or commit fails, as on a hook
     refusal, report its output and stop with no handoff.
 
-    For the handoff, give the saved spec path and say:
+    For the handoff, give the saved spec path, each part of step 18 that is not sent yet, and
+    **Not reviewed:** each repair made after the last review round, and what it repairs.
 
-    > Plan saved. Clear this conversation with `/clear`, then run
-    > `/code <task dir>/spec.md`.
+    End with:
 
-    Substitute the actual absolute path. Do not clear the conversation yourself.
+    > Plan saved. Name any line above to change, or clear this conversation with
+    > `/clear`, then run `/code <task dir>/spec.md`.
+
+    Substitute the actual absolute path. Do not clear the conversation yourself. A line the
+    user names is a changed answer: settle it as in step 18, then commit and hand off again,
+    with no second row from step 18a.

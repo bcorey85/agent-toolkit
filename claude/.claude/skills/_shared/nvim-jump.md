@@ -2,7 +2,7 @@
 
 Any `file:line`-anchored walkthrough drives the user's view to each anchor as presented. A walk of a change has its own file, `walk.md`. Otherwise pick the command by what you show:
 
-- **`nvim-jump`** for planning and decisions (research, drill-downs, `/drive`, `/peer-review`). `]v`/`[v` step through the anchors.
+- **`nvim-jump`** for `/drive` and `/peer-review`. `]v`/`[v` step through the anchors.
 - **`hunk-notes`** for the main checkout's diff (`/stage`, review asks). A note lands only on a line its diff shows: the unstaged changes, or the whole branch with `--base <ref>`.
 
 ```
