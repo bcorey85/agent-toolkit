@@ -26,18 +26,21 @@ SUMMARY_FAILURE = re.compile(
 )
 MAX_FAILING_TEST_LINES = 20
 
-# Runner text that means the check never ran: uv, poetry or pipenv could not start a program. The last form is
+# A word with no `/` or `:`, which a shell looks up on PATH; a path (`./scripts/foo.sh`) that was not found is a
+# cannot-start line but names no tool.
+PATH_LOOKUP_NAME = r"[^\s:/]+"
+# A runner's per-line labels, as in `mise run --output prefix`. Keep the diagnostic itself anchored.
+TASK_LABEL = re.compile(r"^(?:\[[^\]\s]+\][ \t]+)+", re.MULTILINE)
+# Runner text that means the check never ran: uv, poetry, pipenv or make could not start a program. The last form is
 # systemd-run failing to start the memory-capped scope the check runs in.
 RUNNER_CANNOT_START = re.compile(
     r"Failed to spawn: |Command not found: "
     r"|the command \S+ could not be found within PATH"
+    rf"|g?make(?:\[\d+\])?: {PATH_LOOKUP_NAME}: No such file or directory$"
     r"|Failed to start transient scope unit: "
 )
 # A shell name, with an optional path.
 SHELL_PROGRAM = r"(?:\S*/)?(?:" + "|".join(sorted(SHELL_INTERPRETERS)) + ")"
-# A word with no `/` or `:`, which a shell looks up on PATH; a path (`./scripts/foo.sh`) that was not found is a
-# cannot-start line but names no tool.
-PATH_LOOKUP_NAME = r"[^\s:/]+"
 # A shell's top-level `command not found` line, in the forms of bash, `/bin/sh: line N:` and `sh: line N:`,
 # pyenv, zsh and dash, with the program it could not find in a `tool_*` group (empty for a path or a bare
 # `command not found`).
@@ -109,6 +112,26 @@ def failing_test_lines(output):
 def reports_test_failure(plain):
     """True when ANSI-free output holds a runner summary that counts failures or a failing-test line."""
     return bool(SUMMARY_FAILURE.search(plain) or failing_test_lines(plain))
+
+
+def task_output(output):
+    """A task's own output, without terminal colours or a runner's per-line labels."""
+    return TASK_LABEL.sub("", strip_ansi(output))
+
+
+# Pick an excerpt, not a verdict. Prefer a concrete diagnostic to a test count or a wrapper's final status.
+DIAGNOSTIC = re.compile(r"error:|\berror [A-Z]+\d+|\bnot found\b|no such file|failed to spawn", re.IGNORECASE)
+FAILURE = re.compile(r"\b(?:error|fail(?:ed|ure)?|deselected)\b", re.IGNORECASE)
+
+
+def failure_line(plain):
+    """One output line for a person to judge, even when the runner has no recognizable summary."""
+    lines = [line.strip() for line in plain.splitlines() if line.strip()]
+    for pattern in (DIAGNOSTIC, NO_TESTS_RAN_OUTPUT, NO_TESTS_EXIT_ZERO, FAILURE):
+        for line in lines:
+            if pattern.search(line):
+                return line
+    return lines[-1] if lines else "no output"
 
 
 def cannot_start_line(code, output):

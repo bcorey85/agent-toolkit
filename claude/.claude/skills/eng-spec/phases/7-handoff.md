@@ -1,6 +1,10 @@
 # Phase 7: Handoff
 
-18. **Write one message that fits one screen** (`~/.claude/display.md`): aim at 26 lines. In this order, without the parts that have no line:
+18. **Compare each promise in `00-ticket.md` and `## Intent` with the final plan.**
+    Correct `## Summary`. Each change without the user's dated ruling on it (in a lane, or its `report-to`
+    session's) gets its own ⚠ in `03-decisions.md`, even a ticked `show`.
+
+    **One message, one screen** (`~/.claude/display.md`), aiming at 26 lines. In order, omitting empty parts:
 
     - The saved spec path, then a **read-back** in the owner's words (≤6 lines; no files, phases or code
       terms): first what it is for and each `Read as:` of `## Intent`, then inputs, outputs, rules and effects on
@@ -33,18 +37,18 @@
       ```
 
       Mark each line or block as `~/.claude/display.md` marks asks, with 🔷 in place of ❓ on a decision (D) heading.
-      Changed ticket lines, the scope warning's apart, share one ask, a line each: `These ticket lines change: … OK?`
+      Changed promises share **one ask**: one numbered `ticket → plan` row each, including those under a scope
+      warning. Invite one reply, e.g. “1–4 yes, 5 no”.
       Every plan check that touches an outside account or needs a secret key, the close's too, shares one ⚠ line: which
       account, what the runs create, in which phases, reruns included. Log the yes in those words: `/code` runs on it.
       Never a live or paid account: the user runs those.
     - End on `Reply by number, or say yes to all.` A yes to all never covers a line that needs
       its own yes: mark it as Q7 is marked, and name it beside the yes to all. Offer none when each line needs its own.
 
-    With no open ⚠ line the message asks nothing: go on to step 18a, and send it as the handoff.
+    No open ⚠ → ask nothing; continue to 18a and send the message at handoff.
 
-    A lane sends the message to its `report-to` session, per `_shared/lane-brief.md`. That
-    session may rule a ticket line itself. It passes every other ⚠ line and the lines to
-    check on to the user.
+    A lane sends this to its `report-to` session (`_shared/lane-brief.md`). That session may rule a ticket
+    line itself. It passes every other ⚠ line and the lines to check on to the user.
 
     On the reply, log who ruled and when, tick each line it answers, and update the spec.
     Settle a changed answer or a correction as a `DESIGN GAP`, and re-check what its repair
@@ -62,25 +66,23 @@
       plan_review_alts=<raised> plan_review_alts_taken=<accepted>
     ```
 
-    - `criteria` is every `Success Criteria` bullet across all phases plus every
-      id in `acceptance-criteria.md`.
-    - `gaps` is the DESIGN GAP items Phase 6 raised and resolved.
-    - `falsified` is how many factual claims its sweep found wrong and repaired.
-    - `plan_review_findings` is blocker plus GAP across every round of step 20.
+    - `criteria`: all `Success Criteria` bullets plus all `acceptance-criteria.md` ids.
+    - `gaps`: DESIGN GAPs raised and resolved in Phase 6.
+    - `falsified`: false claims the sweep repaired.
+    - `plan_review_findings`: blockers plus GAPs across all review rounds.
 
-    Log `verdict=abandoned` instead if the plan is dropped after research.
+    Dropped after research → log `verdict=abandoned` instead.
 
-    Non-blocking: if the script fails, say so in one line and continue.
+    Report failure in one line and continue.
 
-18b. **Stop after planning.** Never ask whether to implement, never dispatch a coder, never invoke
-    `/code` in this conversation.
+18b. **Stop after planning.** Never ask whether to implement. Never dispatch a coder or invoke `/code` here.
 
-    First run `python3 ~/.claude/scripts/code/plan_check.py check --final <task dir>/spec.md`.
-    Exit 1 is an unresolved planning gate: fix each row it prints, and run it again.
+    Run `python3 ~/.claude/scripts/code/plan_check.py check --final <task dir>/spec.md`.
+    Exit 1 → fix every row, repeat step 18 for changed promises and rerun the check.
 
-    A gate you cannot settle → report it and stop: no commit, no handoff.
+    Unresolved gate → report and stop without commit or handoff.
 
-    Otherwise commit only `<task dir>`, on the ticket's branch, before the handoff:
+    Otherwise commit only `<task dir>` on the ticket branch before handoff:
     `git add -- <task dir> && git commit -m "<ticket>: add plan" -- <task dir>`
     (no ticket id: `-m "add plan"`). Run neither command, and say why, when:
 
@@ -88,11 +90,10 @@
     - `git status --porcelain -- <task dir>` prints nothing: the folder is ignored or
       unchanged. Never force the add.
 
-    A skipped commit still gets the handoff. If the add or commit fails, report its output
-    and stop with no handoff.
+    Hand off after a skip. Failed add or commit → report output and stop without handoff.
 
-    For the handoff, give the saved spec path, each part of step 18 that is not sent yet, and
-    **Not reviewed:** each other repair after the last review round, and what it repairs.
+    Give the saved spec path, each approved `ticket → plan` change, unsent parts of step 18 and
+    **Not reviewed:** each remaining post-review repair and what it fixes.
 
     End with:
 

@@ -21,7 +21,7 @@ from test_run_output import matches_no_test
 
 # A run that exits 0 but ran no test, or whose runner summary reports failures, fails the box.
 NO_TEST_MATCHED_EXIT_CODE = 1
-NO_TEST_MATCHED_FLAG = "matches no test: the run exits 0 but ran no test, so it reads RED until a test exists"
+NO_TEST_MATCHED_FLAG = "no passed test reported: check whether the filter matches no test or the output is incomplete"
 # An rg, grep or git grep line is a ban (exit 1, no match, holds it) unless its text, outside every backticked span,
 # says it checks presence (exit 0 passes). Ban wording on the same line wins. A search wrapped in another command,
 # such as `test -n "$(git grep ...)"`, is judged by its own exit code.
