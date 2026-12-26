@@ -2,8 +2,7 @@
 
 A conversation about what the feature should be: never a list of questions, never a design to approve.
 
-11. **Open `<task dir>/03-decisions.md` on entry.** Reuse an existing ledger,
-    adding only what is missing. If absent, `Write` it from the architect briefs: one
+11. **Open `<task dir>/03-decisions.md` on entry.** Fill gaps only. If absent, `Write` it from the architect briefs: one
     checklist line per decision or open question, in settling order.
 
     ```markdown
@@ -28,8 +27,7 @@ A conversation about what the feature should be: never a list of questions, neve
 
     Items are ADD-ONLY: append later decisions to the queue.
 
-    When `<task dir>/prior-work.md` exists, its constraints go under
-    `## Direction & Constraints`.
+    Put any `<task dir>/prior-work.md` constraints under `## Direction & Constraints`.
 
 12. **Look for what could change what gets built.** Walk through the finished work as the people who use and run it:
     the next morning, two people at once, a mistake to undo, a service that is down, who may see or keep private
