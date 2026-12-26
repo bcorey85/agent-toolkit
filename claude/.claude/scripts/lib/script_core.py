@@ -364,7 +364,7 @@ def _has_git_entry_above(folder):
     while True:
         if os.path.exists(os.path.join(folder, ".git")):
             return True
-        if _is_bare_repo(folder):
+        if is_bare_repo(folder):
             return False
         parent = os.path.dirname(folder)
         if parent == folder:
@@ -375,7 +375,7 @@ def _has_git_entry_above(folder):
 SUBAGENT_NAME_PREFIX = "agent-"
 
 
-def _is_bare_repo(folder):
+def is_bare_repo(folder):
     return (
         os.path.isfile(os.path.join(folder, "HEAD"))
         and os.path.isdir(os.path.join(folder, "objects"))

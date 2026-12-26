@@ -280,6 +280,22 @@ def repo_root(cwd, timeout=None):
     return pathlib.Path(top)
 
 
+def checkout_for_git_dir(git_dir):
+    """Find the checkout pointing back at this Git directory, including a linked worktree."""
+    gitdir_file = git_dir / "gitdir"
+    if gitdir_file.is_file():
+        git_file = git_dir / gitdir_file.read_text().strip()
+        candidate = git_file.resolve().parent
+    else:
+        main = find_main_checkout(git_dir)
+        if not main or main.is_bare:
+            return None
+        candidate = main.folder
+    if git_output(candidate, "rev-parse", "--absolute-git-dir") == str(git_dir):
+        return repo_root(candidate)
+    return None
+
+
 def work_tree_top(path, timeout=None):
     """The real path of the work tree that holds path, an existing file or a directory, as a string; None for no path
     or outside a work tree."""

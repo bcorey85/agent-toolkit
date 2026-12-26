@@ -8,6 +8,7 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, LSP, Agent, SendMessage, As
 
 Run by the main session. Reviewers never edit, and you never edit while one reads. Never give a reviewer your own view of what it should find beyond the open points.
 
+At every wait for the user, write `<run folder>/close-review-stop.md`: the `Waiting: yes` line from `~/.claude/skills/code/SKILL.md` § Phase end (`close` for commit and cleanup approval, `hold` otherwise), `Task: <this task>` and the question. Change only that `yes` to `no` when the reply ends the wait, even on refusal. Check each write with `waiting-stops --check '<run folder>/close-review-stop.md'`.
 "The review loop" below means the parts of `~/.claude/skills/_shared/review-loop.md` that this prints. Run it before Step 2, on a resume and after a compaction. Read the whole file only when a named part is missing:
 
 ```bash
@@ -31,6 +32,7 @@ First run `python3 ~/.claude/scripts/lib/close_state.py status .` in the branch 
 - No match, and the caller confirms no task: retry with `--no-task`. Never choose an unrelated folder.
 - Any other `stop`: resolve the exact folder first; a legacy plan needs a deletable folder under `docs/plans`.
 
+When the user sends this task straight from a phase stop to close, mark that stop answered as `~/.claude/skills/code/SKILL.md` § Phase end says.
 Keep the returned plan, folder and criteria target through cleanup. Only a null `task_dir` means no folder to clean up. `extra_files` are the folder's files that are not plan files: move each one worth keeping out with `git mv`, unchanged, and commit before Step 2.
 
 **Ticket.** With a `00-ticket.md` in the task dir, refetch the ticket per `~/.claude/skills/_shared/jira-ticket.md`, rewrite that file's `## Comments` section, and commit it before the review when git tracks it. With a `prior-work.md`, run `/escape prod`.

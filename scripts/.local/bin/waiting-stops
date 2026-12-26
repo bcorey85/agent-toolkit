@@ -1,0 +1,2 @@
+#!/bin/sh
+exec python3 -B "$HOME/.claude/scripts/tools/waiting_stops.py" "$@"
