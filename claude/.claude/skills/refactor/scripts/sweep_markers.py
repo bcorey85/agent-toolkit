@@ -12,7 +12,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 import source_text
 
-NOTE_MARKERS = r"\b(?:TODO|FIXME|XXX|HACK)s?\b"
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "code"))
+import review_notes
+
+NOTE_MARKERS = r"\b(?:TODO|FIXME|XXX|HACK)s?\b|" + review_notes.REVIEW_NOTE.pattern
 DEBUG_MARKERS = r"\bconsole\.(?:log|debug)\b|\bdebugger\b|\bbinding\.pry\b"
 PRINT_CALLS = r"(?<![\w.])p?print\(|\bpprint\.pprint\("
 NON_PRINT_MARKERS = re.compile(f"{NOTE_MARKERS}|{DEBUG_MARKERS}")

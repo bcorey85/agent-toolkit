@@ -1,17 +1,20 @@
 # The walk
 
-Write a walk through this change for the person who will own it. They read it once, beside the diff.
+Follow the change from user, request or timer to what it stores and shows. Choose 3–6 stops for a phase, 5–8 for close. Include costly decisions about access, money, data, timing and races.
 
-- 3 to 6 stops for a phase, 5 to 8 for a close, in the order the change runs: start where a user, a request or a timer starts it, and follow it to what it stores and shows.
-- Each stop names one place, `path:from-to`, at most 40 lines, and says in two or three plain sentences what happens there. Where it replaces older behavior, say what the
-  code did before.
-- Give a stop to each decision that would be expensive to get wrong: a rule about data, access, money, time or two things happening at once. Give the reason only when the
-  code, the ticket or the plan states it.
-- State only what you read, called functions included. Before you write "never", "only", "every" or "always", look for the case that breaks it, and name that case.
-- The walk explains, it does not judge or predict. Keep what might go wrong out of it: put a suspected fault in your report, with the test that would show it.
+Each stop covers `path:from-to` (≤40 lines). In ≤25 plain words explain what happens, including the prior behavior if replaced. Give reasons only from code, ticket or plan. Read callees and check counterexamples before claiming a rule holds without exceptions. Check and fix suspected faults; unresolved ones lead `Still uncertain:` or the close findings, not the walk.
 
-A suspected fault never goes in a stop: check it and fix it. One you leave goes first under `Still uncertain:` in a phase's stop, or in the findings at a close.
+**Phase only.** After checks, diff read, tick and size count, add the walk last from the checkout root:
 
-Write the stops once, in one call: `hunk-notes --note "<text without backticks or $>" <path>:<from>-<to> --note ...`. At a close, start it with `hunk-notes --base <base>`.
-The close report lists each stop on one line, `path:line` and a title, then the paths without a stop on one line. Neither it nor a phase's stop repeats the text. A stop hunk did not post
-(a `not posted:` line, or every stop when the call fails) goes in full in `stop.md` for a phase, or in the close report at a close, and the message names that file.
+```
+python3 ~/.claude/scripts/code/review_notes.py add --note 'text' path:from-to --note 'text' path:from-to
+```
+
+- Supply all stops once, in reading order. Use `--hunk` instead of `--note` for deletions, forbidden comments and unsafe positions (directives, literals, JSX or template markup). On error stop and resolve it; never layer walks.
+- The script inserts up to three comment lines per stop, each marked `NOTE: Review <number>`. Returned `line` and `end` are the shifted code range; the note starts at `line - lines`. For every other `path:line` in the stop, add `lines` for each same-file insertion whose original `line - shift` is at or before it. Check against the displayed tree.
+- Post only rows with `lines: 0` (including JSON) via `hunk-notes`, using the returned ranges and original numbers. Check deleted lines on the old side, without new-side shifts.
+- `clear-review-notes` removes the recorded blocks, not adjacent comments. A conflict holds work: show it, preserve the person's changes and resolve before retrying. Inspect `edited: true`, including formatter edits, and repeat affected checks. Never restore a whole file or rewrite a user's commit.
+
+**Close:** use only `hunk-notes --base <base>`. List each stop's `path:line` and title, then paths without a stop.
+
+**Hunk:** one call, `hunk-notes --note "text without backticks or $" path:from-to --note ...` (base first for close). Put each `not posted:` stop, or all on failure, in full in `stop.md` or the close report and name that file in the reply. Don't repeat posted text.

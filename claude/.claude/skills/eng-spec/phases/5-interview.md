@@ -39,6 +39,9 @@ A conversation about what the feature should be: never a list of questions, neve
     - **The areas** where two sensible owners of this product would want different things. For each: what you would do,
       and the guess about the people or the business it rests on. A name, a limit or a test is no area.
 
+    Beside your first proposal for each area, put the fact most likely to change a yes, if any, even if said earlier.
+    Look for dead ends and safeguards already in use. Replace words, don't add them.
+
 12a. **How open is the ticket?**
 
     - **No such area** and no Scope warning, or a yes to all (Who rules) → no conversation. A bug label
@@ -52,12 +55,11 @@ A conversation about what the feature should be: never a list of questions, neve
 12b. **Lay out the areas, then end the turn.** Three to six, the one most of the plan rests on first:
 
     ```
-    This is the tool library app. The ticket adds a waiting list for tools that are lent out. A loan has no end date
-    today, so a list could not tell anyone how long the wait is.
+    The tool library ticket adds a waiting list for borrowed tools.
 
-    1. **What people are waiting for:** I think they want to know when a tool is back, more than a place in line.
-    2. **People who do not answer:** I would offer the tool to the next member after two days.
-    3. **Who sees the list:** I would show members only their own place, never the names.
+    1. **What people want:** I think it's a return date, not a place in line. Loans have no due date today.
+    2. **No reply:** I'd offer the tool to the next member after two days.
+    3. **Privacy:** I'd show only your place, never names.
 
     Which of these do you care about? I would start with 1. I settle the rest the way it says here.
     ```

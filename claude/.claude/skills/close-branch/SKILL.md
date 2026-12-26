@@ -6,9 +6,9 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, LSP, Agent, SendMessage, As
 
 # Close branch
 
-Run by the main session. Reviewers never edit, and you never edit while one reads. Never give a reviewer your own view of what it should find beyond the open points.
+You lead. Reviewers never edit; don't edit during review or prime them beyond the open points.
 
-At every wait for the user, write `<run folder>/close-review-stop.md`: the `Waiting: yes` line from `~/.claude/skills/code/SKILL.md` § Phase end (`close` for commit and cleanup approval, `hold` otherwise), `Task: <this task>` and the question. Change only that `yes` to `no` when the reply ends the wait, even on refusal. Check each write with `waiting-stops --check '<run folder>/close-review-stop.md'`.
+At each wait write `<run folder>/close-review-stop.md` with `Waiting: yes` per `~/.claude/skills/code/SKILL.md` § Phase end (`close` for commit and cleanup approval, otherwise `hold`), `Task: <this task>` and the question. On any reply ending the wait, even refusal, change only `yes` to `no`. Check every write with `waiting-stops --check '<run folder>/close-review-stop.md'`.
 "The review loop" below means the parts of `~/.claude/skills/_shared/review-loop.md` that this prints. Run it before Step 2, on a resume and after a compaction. Read the whole file only when a named part is missing:
 
 ```bash
@@ -17,7 +17,7 @@ sed -n -e '/^Build `<notes>`/,/^## Step 1/p' -e '/^## Step 3/,/^## Step 5/p' -e 
 
 ## Step 1: scripts first
 
-First run `python3 ~/.claude/scripts/lib/close_state.py status .` in the branch checkout. On `stop`, report the reason and stop; never fall back to a full review. By `action`:
+Run `clear-review-notes` first, even after a user commit. Report removals; stop on conflict. Recheck edits. Run `python3 ~/.claude/scripts/lib/close_state.py status .` in the checkout. On `stop`, give the reason and stop. Follow `action`; never default to a full review:
 
 - `done`: report the branch already done at `commit` and stop.
 - `addendum`: run `/review base=<base>` on the committed delta, report it as an addendum, without a close check or credit, and stop. The original done commit stays the base.
@@ -39,9 +39,9 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 `<criteria>` is the ticket, task dir or plan resolved here or named by the caller; the ticket's ACs always count. For a ticket-only run with no task dir, pass GitHub issues as they are (each its url or `owner/name#n`, space-separated) and write no `00-ticket.md`. Fetch any other ticket per `jira-ticket.md` into `00-ticket.md` in the folder `bash ~/.claude/scripts/tools/resolve-task-dir.sh --branch-home` prints: that folder is then task dir and `<criteria>`.
 
-**Base.** From the repo root, with `--base <ref>` when the caller gave `base=<ref>`, run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep`. Keep the base it prints as `<base>`, the reviewer prompt and the row. Ignore its `NEXT:` line.
+**Base.** Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep` at root, adding `--base <ref>` for `base=<ref>`. Keep `<base>`, prompt, sweep and row. Ignore `NEXT:`.
 
-**Hygiene.** On `<base>...HEAD`, grep the changed doc files for stale merge-blocking placeholders (`pending.*(gate|phase|run)|TBD|TODO|FIXME`), and list new one-off scripts named after the ticket under `scripts/` or `bin/` (`*<ticket-id>*`).
+**Hygiene.** Seed Step 2 with `branch-prep`'s added TODOs in code and docs (actual gaps, not examples), plus this task's outstanding `Not yet:` cases. Implement and verify, or get scope approval and show the separate ticket before removing the comment. Hold on leftover numbered review notes; never guess at removal. Check changed docs on `<base>...HEAD` for `pending.*(gate|phase|run)|TBD|FIXME`; list new `*<ticket-id>*` scripts under `scripts/` or `bin/`.
 
 **Landing.** When the repo's CLAUDE.md or the lane brief says `merge_gate.py` lands this branch, run `python3 ~/.claude/scripts/tools/lane_check.py .` here, and again before Step 6 if the branch changed since. A `settled` failure is an ask: never write its `asked` line without a ruling. Any other `FAIL` except `excluded` is a blocking finding for Step 3; one still failing before Step 6 stays open and stops cleanup.
 
@@ -135,13 +135,13 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
    - A cached answer counts as run; never clear or move a cache. So does a test Step 3 ran, when nothing changed since.
    - Add the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the failed command. Call a failure older than the branch only after the same test fails on a copy of the base.
 3. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`, `iter=1` for Step 2 and `iter=2` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The `smell-reviewer` run uses the row `branch-prep` printed, per `~/.claude/skills/_shared/refactor-rows.md`. Log each deferred finding with `scope=branch-exit gate=branch-exit actioned=deferred`.
-4. **Credit,** after the rows: an escape is tied to runs logged before it. Take the snapshot as `reviewed_tree`; an earlier check never stands for a later tree. Write the credit row only when the checks of the changed parts pass, no must-fix finding is open, no criterion is unmet and no file is unread:
+4. **Credit**, after logging rows. Repeat Hygiene on the final tree with `branch-prep`; stop on scan failure, unresolved cases or added TODO comments or review notes. Snapshot as `reviewed_tree`. Credit only this checked tree, with changed-part checks passing, no open must-fix, unmet criterion or unread file:
    `python3 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --scope branch-exit --reviewers <each reviewer sent, without plan-verifier>`.
    A part only a person can check is unmet until the user says it passed (typed, or listed by `phase_rulings.py` as in Step 1). Then record that in `<state>` and, if the snapshot is still `reviewed_tree`, write the row. A lane sends the check to its orchestrating session and waits here.
 
 ## Step 6: walk and last message
 
-**Walk the change** as `~/.claude/skills/_shared/walk.md` says. Then add the parts below in full to `<state>` under `## Close report`, and print the block after them as the last message. It fits one screen (`~/.claude/display.md`): no row is longer than 75 characters, and each label has one row. `Left in the code:` follows these rules:
+**Walk the change** per `~/.claude/skills/_shared/walk.md`. Save the full parts below in `<state>` under `## Close report`. Send the final block on one screen (`~/.claude/display.md`), one row per label, ≤75 characters per row. For `Left in the code:`:
 
 - One row each: what goes wrong, and for whom. Why and where stand in the report.
 - Failed checks, criteria not met and the subjects of the asks come first, then the rest by harm.
