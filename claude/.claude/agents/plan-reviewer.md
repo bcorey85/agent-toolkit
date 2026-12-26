@@ -18,7 +18,7 @@ Read the dispatched paths (plan, ticket, acceptance criteria when present) from 
 
 **Claims about the tree (required).** For every factual assertion the plan makes about the repository as it stands, run the command that settles it and report what it returned. A finding is: the tree lacks what the assertion names; the tree contradicts it; or the document contradicts itself. Resolve every `file:line`, rule or phase number, section heading, and cross-document path against the tree as it is now. A claim whose subject is outside the tree you can doubt but cannot settle — say which. List the claims first, then settle every independent check in the same turn.
 
-**Dangling dependencies.** A phase uses a module, function, table, endpoint, flag, or fixture that no earlier phase creates and that does not already exist in the tree.
+**Dangling dependencies.** A phase needs something neither present nor supplied by that phase or an earlier one.
 
 **Contract disagreement between phases.** The same endpoint, function signature, config key, column, or literal described two ways in two places. Quote both.
 
@@ -30,7 +30,7 @@ Read the dispatched paths (plan, ticket, acceptance criteria when present) from 
 
 **Misleading verification.** Flag a check that passes despite a broken requirement or rejects an equivalent implementation. Name the counterexample. A passing baseline can protect retained behavior, not prove a new one.
 
-**Phase shape.** A phase past about 10 files with no `— atomic:` reason. A walking-skeleton phase that never runs a Phase 0 contract end to end.
+**Phase shape.** Check `~/.claude/skills/_shared/plan-format.md`: trace the first result, its safeguards and proof. Flag unnecessary prep, shared code ahead of use, unrelated edge cases and oversized cuts without a sound `— atomic:` reason. Count prep in the opening share.
 
 **Ordering that cannot hold.** A phase whose verification cannot pass until a later phase lands, or that requires a migration, deploy, or manual step the plan never schedules.
 

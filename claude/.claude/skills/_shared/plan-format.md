@@ -11,8 +11,7 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
 
 ## Format rules (hard)
 
-- `## Phase Status` is mandatory — never delete it. Consumers find it by HEADING, not position (hoisted to top in `spec.md`).
-- Every Phase Status line carries a `(risk: low|high)` tag.
+- Keep `## Phase Status` with `(risk: low|high)` on every row.
 - A phase that cannot start until an outside event (another branch merged, a flag turned on) appends `— gate: <condition>` to its Phase Status line. At a gated phase `/code`:
   - stops before it and names the condition;
   - unless the task text already holds the release, as `/code` defines it: then the phase starts, and its stop names that release.
@@ -21,20 +20,13 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
 - A plan names any other test only for a failure that a person reaches through normal use or a normal state, that is likely, and that costs something real: data loss, a security exposure, a crash, a wrong result or a blocked flow.
 - Every other behavior of a phase is stated in Changes Required, with no test listed: the builder tests each one, as **Tests are yours** in `~/.claude/skills/coder-core/SKILL.md` says. A test checks one behavior: a second input on the same path is not a test, and a case table never holds one. The exact value where a rule flips, such as an upload of exactly the size limit, is a behavior of its own: state it.
 - A rule is tested at one layer. Each other entry point that applies it gets at most one wiring test.
-- Phases are VERTICAL slices (each independently verifiable end-to-end),
-  never horizontal layers.
-- Keep each phase signable in one sitting — past ~8–10 semantic files (churn excluded), split on a natural seam into dependency-ordered slices, unless splitting loses end-to-end verifiability; then append `— atomic: <why>`.
-- Multi-phase plans open with `Phase 0: Contracts` — the coordination surface
-  between slices/streams (shared types, schemas, API shapes, migration
-  sketches) as committable content, not prose.
-- In a multi-phase plan, `Phase 1: Walking skeleton` follows Phase 0: the thinnest end-to-end path (`/code` stops after it for calibration). Then what costs most when wrong: stored data, access, sends, races.
-- Phase 0 is `(risk: high)` and FROZEN at approval — mid-plan changes are stop-and-surface Plan Deviations, never silent edits.
-- No parallel fan-out before the skeleton lands.
-- Single-slice plans may fold contracts into Phase 1 (state so). Front-load only the inter-slice surface.
-- A behaviorless phase (migration/infra-only — the one legitimate single-layer case) carries FULL verification in Automated Verification and states `Manual Verification: N/A (infra-only)` — an empty section is an authoring gap.
-- Success Criteria are TESTABLE assertions — each specifies HOW to verify
-  with the project's real commands (from project CLAUDE.md / package
-  scripts), never generic placeholders.
+- Plan one working commit per review: trigger → result → proof. First only the happy path or simplest ticket criterion. Prove the actual effect then (for a write, inspect saved contents, not just the reply). Prevent wrong writes, sends, deletions and disclosures now or block safely. Show what waits, why safe and any rollout limit.
+- Group later cases by decision and consequence, costliest when wrong first. Combine tiny variants; split by state or caller, never layer. Later proofs may show distinct outcomes, never substitute for the first proof. No parallel builds before the first result.
+- Bring shared pieces with first use. Only a rollout, parallel lane or public promise needing them earlier warrants a prerequisite: prove compatibility, then actual use. Freeze agreed contracts at approval; surface changes as Plan Deviations.
+- If existing code blocks the first loop, first reshape one rule with current callers. Prove unchanged outcomes and failures. No future helpers.
+- Estimate feature additions plus deletions per status row and branch (under 1,000). Aim for ~200 per sitting, prep included through loop one. Estimate tests separately; fit both in one read. Recut past ~10 substantive files or half the branch in commit one, the first two or through the first result. Trim to one caller and outcome, never safeguards. If inseparable, append `— atomic: <size and why>`. Never pad.
+- Verify infrastructure-only steps fully in Automated Verification; state `Manual Verification: N/A (infra-only)`.
+- Success Criteria give observable assertions and real project commands.
 - Each Automated Verification item takes one of three shapes:
   - One backticked command that starts with a program on PATH plus at least one argument, or with an executable file in the repo (`./check`, `scripts/check`). Write the command plainly, never wrapped in `sh -c` or `bash -c`: the shell hook blocks the wrapper, and `/code` refuses it. A check that needs a pipeline goes in an executable repo script.
   - `N/A` with the reason.
@@ -87,9 +79,8 @@ Header links: whichever upstream artifacts exist. Do not invent links.
 
 ## Phase Status
 
-- [ ] Phase 0: Contracts — frozen at plan approval (risk: high)
-- [ ] Phase 1: Walking skeleton — thinnest path through every Phase 0 contract (risk: low|high)
-- [ ] Phase 2: [name] (risk: low|high)
+- [ ] Phase 1: [first working result] (risk: low|high)
+- [ ] Phase 2: [related cases] (risk: low|high)
 
 - [ ] Phase N: Close pass — /close-branch review, fixes, criteria, checks, walk (risk: high)
 
@@ -99,9 +90,7 @@ Header links: whichever upstream artifacts exist. Do not invent links.
 
 ## Acceptance Criteria
 
-<!-- Omit when the ticket has no behavioral criteria. Drafted by `spec-criteria` after final, BEFORE any coder — never later, never by the satisfying agent. -->
-
-The criteria live in `acceptance-criteria.md` beside the plan as prose with stable ids, written in `/eng-spec` Phase 6 step 17. Name the file here and nothing more — never restate the criteria, never copy their ids into code.
+<!-- Behavioral tickets only. `spec-criteria` alone writes stable ids in Phase 6 step 17, before coding. Link only; no ids in code. -->
 
 - **Criteria file**: `acceptance-criteria.md` beside the plan
 

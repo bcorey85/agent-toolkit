@@ -59,7 +59,7 @@ Put the sections for the layers the task touches under `## Approach`, one headin
 
 ### Shared body sections
 
-The Reuse Map comes right before `## Implementation Plan`. State an edge case in the phase that owns it; the section right after the last phase holds those that no single phase owns.
+Put the Reuse Map immediately before `## Implementation Plan`. Cut phases by `~/.claude/skills/_shared/plan-format.md`. Assign each edge case to its phase; put cross-phase cases after the last.
 
 ```markdown
 ## Reuse Map

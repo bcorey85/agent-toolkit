@@ -42,7 +42,7 @@ Never put a command prefix or file list in a plain string variable (`$N cargo te
 ## Read the plan phase-scoped
 
 With a reading list, follow it and its rules.
-Otherwise read shared sections before Phase 1, your `## Phase N:` and `## Testing Strategy` only. Skip siblings; needing their internals is a `PLAN-IMPACT`.
+Otherwise read shared sections before the first phase, any `Phase 0: Contracts`, your `## Phase N:` and `## Testing Strategy` only. Skip siblings; needing their internals is a `PLAN-IMPACT`.
 
 ## Check the plan against the code it names
 

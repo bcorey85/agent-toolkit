@@ -571,6 +571,26 @@ def check_destructive(call):
     )
 
 
+def check_review_notes(directory):
+    """A walk is worktree-local. After removal the index may still contain an earlier copy."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "code"))
+    import code_run_folder
+    import review_notes
+
+    folder = code_run_folder.phase_dir_or_none(directory)
+    if folder is None:
+        return  # No checkout here; git itself refuses a commit.
+    if (folder / review_notes.RECORD).exists():
+        raise BlockError("[git-discipline-gate] Run clear-review-notes before staging, then check the staged diff.")
+    # An editor can write notes back after removal. A path commit or -a can take that copy.
+    try:
+        found = review_notes.leftovers(directory)
+    except ValueError as error:
+        raise BlockError(f"[git-discipline-gate] {error}") from error
+    if found:
+        raise BlockError("[git-discipline-gate] Review " + review_notes.leftover_message(found) + ".")
+
+
 def check_branch(call):
     """Rules 4 and 5 for one commit or push call, on the branch of the repo it runs in."""
     if call.subcommand not in ("commit", "push"):
@@ -589,6 +609,8 @@ def check_branch(call):
             "first (global rule). If committing here is genuinely intended, the user can run it "
             "themselves."
         )
+    if call.subcommand == "commit":
+        check_review_notes(call.directory)
 
 
 def main():

@@ -13,6 +13,8 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 
 ## Start or go on
 
+When work resumes, even in a fresh session or after a user commit, run `clear-review-notes` separately before edits or staging. Report removals; stop on conflict. Recheck user edits. Include removal of committed notes in the next authorized change; never rewrite history.
+
 1. **Find the task.** A plan path or folder names it. With no argument, run `bash ~/.claude/scripts/tools/resolve-task-dir.sh`: exit 0 or 5 prints it; exit 3 or 4 means no run started, so say what it printed and how to name the work. With no plan file, the request is one phase: leave the plan arguments and plan steps out, and unless the thread already holds a size, estimate and say it before the first edit, as step 4 of `~/.claude/skills/pull-ticket/SKILL.md` does.
 2. **Pick the phase**: the number after the plan path, else the first `- [ ]` under `## Phase Status`. Read the plan as `~/.claude/skills/coder-core/SKILL.md` § Read the plan phase-scoped says, plus the sections the phase cites, Testing Strategy, `acceptance-criteria.md` beside the plan and `03-decisions.md`. If `acceptance-criteria.md` is missing for a task with behavior to prove, stop and report a plan defect; never write it yourself.
    - A Phase Status line with `— gate:` needs a release: who gave it, when, and for what. Without one, stop and name the condition.
@@ -24,19 +26,19 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 ## Build the phase
 
 1. Find the owners and list the paths that `agents/coder.md` asks for. Check the plan against the code it names. Settle **Tradeoff decisions** and **Plan impacts** before you build on them.
-2. Write the code and its tests. Do only this phase. For a mechanical sweep, run one script and check its diff.
+2. Write only this phase and its tests. For a mechanical sweep run one script and check its diff. At each safely deferred case leave one plain `TODO:` line where it belongs, no phase, plan or ticket number. No stubs or markers for proofs alone. Remove it when handled. Prevent harm now or stop safely. If forbidden, name the case only in the stop.
 3. Test the behavior the change can affect: the tests you wrote, the tests of the code you changed, and the tests of its unchanged callers. Name them by module or test, the browser tests of the screens you changed included. Run groups that share no database, port or file at the same time; put a long one in the background and work on. A wider run that the plan lists in this phase (a whole app, a whole suite, every browser test of a file) is left to the repo's CI, and is not run at all when there is no CI, unless the plan says the phase must not go on without it. Name each one you leave in the stop. Never run one, or the base, for reassurance. Never make an existing test pass by asking less of the code. A failure that looks older than your change holds the tick, unless the failing test covers no code this branch changed. Then say why from the code, and name the test in the stop: Step 5 of the close proves it on the base.
-4. Read this phase's part of `git diff HEAD` and its new files in full, in chunks if the output is cut, as the next maintainer. Fix what you find, remove what nobody needs, check the paths list again, and test it. After any later code edit, read the changed hunks again before the tick.
+4. Once the path runs, read this phase's `git diff HEAD` and new files in full as the next maintainer, past cutoffs. Fix local faults, remove unused code and recheck the paths list. After edits, reread changed hunks and rerun affected checks before ticking.
 5. Look at `git status --short`: no scratch files, and no path that is staged but gone from disk.
 
-**Commits.** Never commit or stage by yourself, unless the user has said so.
+**Commits.** Only stage or commit with permission. On “commit and continue”, remove the walk first and stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call. Go alone never authorizes a commit.
 
 ## Phase end
 
 1. **Change file.** Only in a repo that has `.githooks/change-file-check`, run `python3 ~/.claude/scripts/code/phase_change_file.py`. On exit 1 write the change file it asks for and run it again. On exit 2 stop.
 2. **Lint and types**, on the finished tree: run the repo's own checks for what you changed, with the commands the repo documents, and any ban the phase sets, such as a search that must find nothing. Fix a real failure.
-3. **Tick**, after everything else: you hold the result of every test you started and of each manual item tagged `agent-verified`. An edit after the tick opens the phase again: set its line back to `- [ ]` and make this whole phase end again. With no held work, open failure or unanswered ask, change its `- [ ]` line under `## Phase Status` to `- [x]`. Otherwise the phase stays open, and the stop says why.
-4. **Stop.** In one message send the tick, the first block below as `<run folder>/stop.md`, and the walk, as `~/.claude/skills/_shared/walk.md` says. One `/code` run builds one phase: end your turn with the second block as the reply, the commit subject copied exactly. `stop.md` holds the full text, each uncertain point, ask and check for a person on a line of its own. The reply fits one screen (`~/.claude/display.md`) and has a row for each of those lines: never two joined, one left out, or only a count. A point that an earlier stop's reply named may be counted, on one row that names `stop.md`, unless this phase made it worse or it needs an answer now. When hunk did not post a walk stop, add it in full to `stop.md` before the reply, and say so there. Start no other phase until the user has answered it. The one exception is a lane whose brief says to run every phase through: it writes the same block, commits and goes on.
+3. **Tick** only with every started test result, each `agent-verified` result and no hold, failure or unanswered ask. Change this `## Phase Status` row from `- [ ]` to `- [x]`; otherwise leave it open and say why. Any later edit except adding or removing intact walk notes reopens the phase: restore `- [ ]` and repeat phase end.
+4. **Stop.** Prepare `<run folder>/stop.md` (first block) and a one-screen reply (second block, `~/.claude/display.md`). Copy the commit subject exactly. Give each uncertainty, ask and human check its own line in both. Only unchanged earlier points needing no answer now may share a count pointing to `stop.md` in the reply. Follow `~/.claude/skills/_shared/walk.md` last, then send. One `/code` run builds one phase: start no other until the user has answered. The one exception is a lane whose brief says to run every phase through: it writes the same block, no walk notes, commits and goes on.
 
 Prepend `Waiting: yes <branch> <phase ID or hold> <low or high> <feature lines added plus deleted> <ask count>` to every `stop.md` (`?` if unknown; `no` for a lane going straight on). When this task's go or feedback restarts work, first change only that `yes` to `no`. Check each write with `waiting-stops --check '<run folder>/stop.md'`.
 ```
@@ -45,18 +47,20 @@ Task: <the task, as on the first line of run-notes.txt>
 
 New here: <up to three, a line each: a language or framework feature, a part, a rule and its home; `path:line`, what it is, why here>
 What changed: <before → after for the user, and the test or command that shows it>
-Read first: the walk, in hunk: <how many notes, and where to start>. No note: <the paths without one, or "none">
-Size: <lines of feature code the branch adds plus deletes now, and tests as a second number> in <n> files; <the plan's `> Size:` range, or your own>, <about how much is still to come>
+Read first: <walk count and starting point; paths without notes or none>
+Size: <branch feature lines added plus deleted; tests separately; file count; planned or estimated range; amount remaining>
+Not yet: <regenerate `rg TODO` matches on lines added since the merge base, staged, unstaged and new files included: path:line and text. Where forbidden, reconcile this task's previous stop and carry outstanding cases here only. Say why safe and what cannot ship>
 Still uncertain: <a sentence each: every problem you found and left open, then what you could not settle or no test covers and what would settle it, then, as points of this same part marked `Not checked:`, up to three more cases of a changed rule that you did not check, likeliest to break first; or "nothing">
 <only those that exist: plan impacts adopted; AC changes ruled, or awaiting sign-off (assumed → found → what changes); asks, with your recommendation; checks only a person can do; what is left for the close>
-Next: read, stage and commit. `Commit subject: <the phase's `Commit` line, else <ticket id>: Phase <N>: <title>>`. Then say go for Phase <N+1> <its `— gate:`, if any>; after the last phase, go for the close (/close-branch). Changes: say them here.
+Next: read; say “commit and continue” or run `clear-review-notes`, stage, commit and say go. `Commit subject: <plan's Commit line or <ticket id>: Phase <N>: <title>>`. Then <phase and gate, or /close-branch>. Changes: reply here.
 ```
 
 ```
 **Phase <N> complete, risk <tag>.** <what changed for the user, in one sentence; the tests, in one>
 **New here:** <the paths, on one line>
 **Plan changed:** <only when it did: each impact in a few words, on one line>
-**Read first:** <how many notes in hunk, and where to start>
+**Read first:** <walk count and start>
+**Not yet:** <as in stop.md>
 **Size:** <as in stop.md>
 
 **Still uncertain:**
@@ -69,9 +73,9 @@ Next: read, stage and commit. `Commit subject: <the phase's `Commit` line, else 
 **Next:** <as in stop.md>
 ```
 
-An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too, with the same `Task:` line. Every `stop.md` repeats, under `Still uncertain:`, each unsettled point of the one it replaces, when that is from the same task. An earlier stop also says what is done, left and failed, and for each ask what the code does now, what would change and why, the effect on behavior or the plan, and your recommendation with its reason. End it with `To go on: /code resume <absolute plan path> <your feedback>`. If a write to the run folder is refused in a bare-layout worktree, pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
+An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too, with the same `Task:` line. Every `stop.md` repeats, under `Still uncertain:`, each unsettled point of the one it replaces, when that is from the same task, and under `Not yet:` each open case that has no comment in the code. An earlier stop also says what is done, left and failed, and for each ask what the code does now, what would change and why, the effect on behavior or the plan, and your recommendation with its reason. End it with `To go on: /code resume <absolute plan path> <your feedback>`. If a write to the run folder is refused in a bare-layout worktree, pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
 
-**Size.** Count the whole branch against its merge base with the default branch, uncommitted and new files included. Feature code is what the product runs: no tests, docs, config or generated files. When it will pass the top of its range, or 1,000 lines with no range, add an ask: which finished part can ship now, and what then comes after it. Never cut a ticket line for size yourself.
+**Size.** Count from the default branch's merge base, including uncommitted and new files. Exclude tests, docs, config and generated files from feature size. When the first commit, the first two or the first result hold more than half of the forecast and the plan did not say so, tell the user at the stop and propose another cut of what is left. When it will pass the top of the forecast (1,000 lines without one), ask what can ship now and what follows. Never cut a ticket line yourself.
 
 **The user's reply.** "Go" starts the next phase at § Start or go on. A commit alone does not. Feedback on the phase that just stopped is more work on it, as an edit after the tick. When feedback decides something, record it before you act: `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<their decision>'`. Record as `user` only what the user typed. A relayed approval counts only when `phase_rulings.py list '<repo>' --task '<task>' --by user` shows it.
 

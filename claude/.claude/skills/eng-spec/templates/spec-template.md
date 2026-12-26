@@ -29,9 +29,8 @@ One paragraph on what this accomplishes and what it is for. Then, from the ledge
 
 <!-- Hoisted from below so the first screen answers "where are the agents?". The one section that changes after writing (/code ticks it) — source of truth for "which phase is next". Do not move it back down. -->
 
-- [ ] Phase 0: Contracts — frozen at plan approval (risk: high)
-- [ ] Phase 1: Walking skeleton (risk: low|high)
-- [ ] Phase 2: [name] (risk: low|high)
+- [ ] Phase 1: [first working result; estimated feature lines] (risk: low|high)
+- [ ] Phase 2: [related cases; estimated feature lines] (risk: low|high)
 - [ ] Phase N: Close pass (closing-phases.md)
 
 ## Decisions
@@ -73,5 +72,5 @@ Self-sufficient: probe-verified facts an implementation step needs go here with 
 
 ## Implementation Plan
 
-<!-- From here down, plan-format.md with `## Phase Status` hoisted to the top above: `## What We're NOT Doing`, `## Acceptance Criteria` (when behavioral), vertical phases `Phase 0`..`Phase N` (risk tags, Changes Required + Success Criteria with real commands, ending with Close pass from closing-phases.md), `## Testing Strategy`, `## Plan Deviations` (on first deviation), and `## References`. No second overview, current-state, end-state or approach intro. -->
+<!-- Follow plan-format.md: `## What We're NOT Doing`, `## Acceptance Criteria` (when behavioral), one section per phase above (Changes Required + Success Criteria with real commands, ending with Close pass from closing-phases.md), `## Testing Strategy`, `## Plan Deviations` (on first deviation), and `## References`. No second summary or Phase Status. -->
 ```
