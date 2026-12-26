@@ -129,6 +129,8 @@ human-only checks, `git add` what you read, then `/commit`. Say go in the same s
 #### Which branch needs me?
 
 Run `waiting-stops` between reviews. It lists the oldest wait first, with the checkout to open in hunk.
+For `Close hold`, read the question in the session. For `Close`, read the close report before approving the
+commit and the listed cleanup. If the list changes, the builder asks again.
 `AGE` is time since the stop file was written. `CODE±` counts feature lines added and deleted across the branch;
 `ASKS` counts questions for you, not checks or uncertainties. `?` means unknown. Read the full stop before deciding.
 
@@ -136,9 +138,13 @@ It looks under `~/dev` and in the current repository, except `~/dev/evals`. It s
 includes its linked worktrees, even in a bare layout. Pass other search roots instead, e.g. `waiting-stops ~/src`.
 Unrelated checkouts nested inside a repository or behind directory symlinks need an explicit root.
 
-The command just reads. The builder marks the current stop waiting and clears that flag when your reply starts
-work again. A commit, `/clear` or a day away does not answer it. A missed update can leave a stale row; only the
-latest stop per checkout survives. Old, conflicting or unreadable records appear separately and return exit 1.
+The command just reads. Each checkout keeps its latest phase and close stops separately. The builder marks each
+wait and clears it when your reply ends that wait. A refusal can end a wait without approving anything.
+A commit, `/clear` or a day away does not answer it. A missed update can leave a stale row.
+
+`Unmarked` counts files with no waiting mark and names the branches checked out now. These may predate the
+command. They are neither confirmed waits nor errors. A broken mark, branch mismatch or unreadable file still
+appears separately and returns exit 1.
 
 `/commit` drafts the message from the staged diff, scans for secrets, commits,
 and pushes. It never stages. Push and `gh pr create` do not check review credit;

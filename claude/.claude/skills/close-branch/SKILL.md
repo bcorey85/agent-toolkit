@@ -8,6 +8,7 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, LSP, Agent, SendMessage, As
 
 Run by the main session. Reviewers never edit, and you never edit while one reads. Never give a reviewer your own view of what it should find beyond the open points.
 
+At every wait for the user, write `<run folder>/close-review-stop.md`: the `Waiting: yes` line from `~/.claude/skills/code/SKILL.md` § Phase end (`close` for commit and cleanup approval, `hold` otherwise), `Task: <this task>` and the question. Change only that `yes` to `no` when the reply ends the wait, even on refusal. Check each write with `waiting-stops --check '<run folder>/close-review-stop.md'`.
 "The review loop" below means the parts of `~/.claude/skills/_shared/review-loop.md` that this prints. Run it before Step 2, on a resume and after a compaction. Read the whole file only when a named part is missing:
 
 ```bash

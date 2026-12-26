@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List /code stops waiting for a person, oldest first. Never infer a reply from a commit or a clock."""
+"""List phase and close stops waiting for a person, oldest first. A commit or a clock cannot tell us who replied."""
 
 import argparse
 import os
@@ -17,9 +17,15 @@ import script_core
 import script_utils
 from git_calls import REPO_ENVIRONMENT_NAMES
 from plan_sections import PHASE_ID, PHASE_RISK
-from stop_file_names import RUN_NOTES_FILE, STOP_FILE
+from stop_file_names import CLOSE_REVIEW_STOP_FILE, RUN_NOTES_FILE, STOP_FILE
 
-HEADER = re.compile(rf"Waiting: (yes|no) (\S+) ({PHASE_ID}|hold|\?) ({PHASE_RISK}|\?) ([0-9]+|\?) ([0-9]+|\?)")
+HEADER = re.compile(rf"Waiting: (yes|no) (\S+) ({PHASE_ID}|close|hold|\?) ({PHASE_RISK}|\?) ([0-9]+|\?) ([0-9]+|\?)")
+# A misplaced or damaged mark isn't an old stop. Only a full HEADER can say the wait ended.
+MARK = re.compile(r"^[\W_]*waiting(?:[\s*_]*[:=]|[\W_]+(?:yes|no)\b|\s*$)", re.I)
+
+
+class MissingMarkError(ValueError):
+    """Readable but predates the waiting field, or has lost it altogether."""
 
 
 @dataclass(frozen=True)
@@ -28,7 +34,7 @@ class Stop:
     waiting: bool
     task: str
     branch: str
-    phase: str
+    label: str
     risk: str
     size: str
     asks: str
@@ -52,6 +58,14 @@ def read_file(path):
     return info.st_mtime, text.splitlines()
 
 
+def stop_label(name, phase):
+    if name == CLOSE_REVIEW_STOP_FILE and phase in ("close", "hold"):
+        return "Close" if phase == "close" else "Close hold"
+    if name == STOP_FILE and phase != "close":
+        return phase if phase in ("hold", "?") else f"Phase {phase}"
+    raise ValueError("line 1: wrong stop for this file")
+
+
 def read_stop(path):
     if path.parent.is_symlink():
         raise ValueError("run folder is a symlink")
@@ -59,30 +73,32 @@ def read_stop(path):
     if record is None:
         return None
     written, lines = record
+    marks = [i for i, line in enumerate(lines) if MARK.match(line)]
+    if not marks:
+        raise MissingMarkError("line 1: missing Waiting: header")
     match = HEADER.fullmatch(lines[0])
-    if not match or not lines[0].isprintable():
-        raise ValueError("line 1: missing or invalid Waiting: header (old stop?)")
-    if any(line.startswith("Waiting:") for line in lines[1:]):
-        raise ValueError("multiple Waiting: headers")
+    if marks != [0] or not match or not lines[0].isprintable():
+        raise ValueError("expected one valid Waiting: header on line 1")
     tasks = [line for line in lines if line.startswith("Task:")]
     if len(tasks) != 1 or not tasks[0].removeprefix("Task:").strip():
         raise ValueError("expected one Task: line")
     if not any(line.strip() and line != tasks[0] for line in lines[1:]):
         raise ValueError("missing stop body")
     waiting, branch, phase, risk, size, asks = match.groups()
-    return Stop(written, waiting == "yes", tasks[0], branch, phase, risk, size, asks, path)
+    return Stop(written, waiting == "yes", tasks[0], branch, stop_label(path.name, phase), risk, size, asks, path)
 
 
 def check_worktree(stop):
     checkout = script_utils.checkout_for_git_dir(stop.path.parent.parent)
-    if not checkout or stop.path.name != STOP_FILE or code_run_folder.phase_dir_or_none(checkout) != stop.path.parent:
-        raise ValueError("not the phase stop of a current checkout")
+    if not checkout or code_run_folder.phase_dir_or_none(checkout) != stop.path.parent:
+        raise ValueError("not the run folder of a current checkout")
     branch = script_utils.current_branch(checkout, timeout=5)
     if not branch or branch != stop.branch:
         raise ValueError(f"stop on {stop.branch}, now {branch or 'unknown or detached'}")
-    notes = read_file(stop.path.with_name(RUN_NOTES_FILE))
-    if notes and notes[1][0] != stop.task:
-        raise ValueError(f"{RUN_NOTES_FILE}:1: different or missing Task:")
+    if stop.path.name == STOP_FILE:
+        notes = read_file(stop.path.with_name(RUN_NOTES_FILE))
+        if notes and notes[1][0] != stop.task:
+            raise ValueError(f"{RUN_NOTES_FILE}:1: different or missing Task:")
     return checkout
 
 
@@ -106,31 +122,45 @@ def find_repos(roots, errors):
                 yield path
 
 
-def find_stop_paths(roots, errors):
+def find_run_folders(roots, errors):
     seen = set()
     for repo in find_repos(roots, errors):
         try:
             for folder in code_run_folder.phase_dirs(repo):
                 if folder not in seen:
                     seen.add(folder)
-                    yield folder / STOP_FILE
+                    yield folder
         except (OSError, RuntimeError, script_utils.GitCallError) as error:
             errors.append(error)
 
 
+def find_stop_paths(roots, errors):
+    for folder in find_run_folders(roots, errors):
+        try:
+            if not roots and folder.is_dir():
+                checkout = script_utils.checkout_for_git_dir(folder.parent)
+                if checkout and checkout.is_relative_to(script_utils.bench_repos_root()):
+                    continue
+        except (OSError, ValueError, RuntimeError) as error:
+            errors.append(f"{folder}: {error}")
+        yield folder / STOP_FILE
+        yield folder / CLOSE_REVIEW_STOP_FILE
+
+
 def collect(roots):
     stops = []
+    unmarked = []
     errors = []
     for path in find_stop_paths(roots, errors):
         try:
             stop = read_stop(path)
             if stop and stop.waiting:
-                checkout = check_worktree(stop)
-                if roots or not checkout.is_relative_to(script_utils.bench_repos_root()):
-                    stops.append((stop, checkout))
+                stops.append((stop, check_worktree(stop)))
+        except MissingMarkError:
+            unmarked.append(script_utils.current_branch(path.parent.parent, timeout=5) or str(path))
         except (ValueError, OSError, RuntimeError) as error:
             errors.append(f"{path}: {error}")
-    return sorted(stops, key=lambda row: row[0].written), errors
+    return sorted(stops, key=lambda row: row[0].written), unmarked, errors
 
 
 def format_age(seconds):
@@ -149,21 +179,22 @@ def display(value):
     return "".join(char if char.isprintable() else ascii(char)[1:-1] for char in text)
 
 
-def show(stops, errors):
+def show(stops, unmarked, errors):
     if stops:
         print(f"{'AGE':7} {'BRANCH':27} {'STOP':10} {'RISK':5} {'CODE±':>7}  ASKS")
         now = time.time()
         for stop, checkout in stops:
-            phase = stop.phase if stop.phase in ("hold", "?") else f"Phase {stop.phase}"
             age = format_age(now - stop.written)
-            print(f"{age:7} {stop.branch:27} {phase:10} {stop.risk:5} {stop.size:>7}  {stop.asks}")
+            print(f"{age:7} {stop.branch:27} {stop.label:10} {stop.risk:5} {stop.size:>7}  {stop.asks}")
             print(f"        {display(checkout)}")
     if errors:
         print("Incomplete: check these stops or locations (not counted above):")
         for error in errors:
             print(f"! {display(error)}")
     elif not stops:
-        print("No phase stops waiting in the searched repositories.")
+        print("No marked waits." if unmarked else "No phase or close stops waiting in the searched repositories.")
+    if unmarked:
+        print(f"Unmarked: {len(unmarked)} (current branches: {display(', '.join(sorted(set(unmarked))))})")
 
 
 def check_stop(path):
@@ -190,8 +221,8 @@ def main():
         if args.roots:
             parser.error("give search roots or --check, not both")
         return check_stop(args.check)
-    stops, errors = collect(args.roots)
-    show(stops, errors)
+    stops, unmarked, errors = collect(args.roots)
+    show(stops, unmarked, errors)
     return int(bool(errors))
 
 
