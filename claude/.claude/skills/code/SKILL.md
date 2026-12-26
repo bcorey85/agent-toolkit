@@ -52,7 +52,7 @@ Size: <branch feature lines added plus deleted; tests separately; file count; pl
 Not yet: <regenerate `rg TODO` matches on lines added since the merge base, staged, unstaged and new files included: path:line and text. Where forbidden, reconcile this task's previous stop and carry outstanding cases here only. Say why safe and what cannot ship>
 Still uncertain: <a sentence each: every problem you found and left open, then what you could not settle or no test covers and what would settle it, then, as points of this same part marked `Not checked:`, up to three more cases of a changed rule that you did not check, likeliest to break first; or "nothing">
 <only those that exist: plan impacts adopted; AC changes ruled, or awaiting sign-off (assumed → found → what changes); asks, with your recommendation; checks only a person can do; what is left for the close>
-Next: read; say “commit and continue” or run `clear-review-notes`, stage, commit and say go. `Commit subject: <plan's Commit line or <ticket id>: Phase <N>: <title>>`. Then <phase and gate, or /close-branch>. Changes: reply here.
+Next: read; say “commit and continue” or run `clear-review-notes`, stage, commit and say go. `Commit subject: <plan's Commit line or <ticket id>: Phase <N>: <title>>`. Then <phase and gate, or /close-branch>. Changes: reply here. After a /clear: `/code resume <absolute plan path>`.
 ```
 
 ```
