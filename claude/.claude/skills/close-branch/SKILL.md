@@ -31,6 +31,7 @@ First run `python3 ~/.claude/scripts/lib/close_state.py status .` in the branch 
 - No match, and the caller confirms no task: retry with `--no-task`. Never choose an unrelated folder.
 - Any other `stop`: resolve the exact folder first; a legacy plan needs a deletable folder under `docs/plans`.
 
+When the user sends this task straight from a phase stop to close, mark that stop answered as `~/.claude/skills/code/SKILL.md` § Phase end says.
 Keep the returned plan, folder and criteria target through cleanup. Only a null `task_dir` means no folder to clean up. `extra_files` are the folder's files that are not plan files: move each one worth keeping out with `git mv`, unchanged, and commit before Step 2.
 
 **Ticket.** With a `00-ticket.md` in the task dir, refetch the ticket per `~/.claude/skills/_shared/jira-ticket.md`, rewrite that file's `## Comments` section, and commit it before the review when git tracks it. With a `prior-work.md`, run `/escape prod`.

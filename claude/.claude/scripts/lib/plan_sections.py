@@ -32,7 +32,8 @@ TICKET_KEY = r"[A-Z][A-Z0-9]+-\d+"
 MOVED_TARGET = re.compile(rf"(?i:moved to)\s+({TICKET_KEY})(?![A-Za-z0-9])")
 DEVIATIONS_HEADING = "Plan Deviations"
 STATUS_ITEM_START = re.compile(r"^[-*]\s+\[")
-RISK_MARK = re.compile(r"\(risk:\s*(low|high)\)", re.I)
+PHASE_RISK = r"low|high"
+RISK_MARK = re.compile(rf"\(risk:\s*({PHASE_RISK})\)", re.I)
 GATE_CLAUSE = re.compile(r"—\s*gate:", re.IGNORECASE)
 
 

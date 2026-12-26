@@ -15,7 +15,7 @@ covers that loop.
 | `claude/`  | `~/.claude/`                     | Agents, skills, hooks, rules, `settings.json` and the gate scripts        |
 | `pi/`      | `~/.pi/`                         | Pi extensions, settings and system prompt addendum                        |
 | `gemini/`  | `~/.gemini/`                     | Antigravity config, its security hook adapter and statusline              |
-| `scripts/` | `~/.local/bin/`                  | Lane and cost helpers (`lane-status`, `agent-cost`, `agy-settings-fold`)  |
+| `scripts/` | `~/.local/bin/`                  | `waiting-stops`, `lane-status`, `agent-cost`, `agy-settings-fold`         |
 | `tests/`   | not stowed                       | The toolkit suite and lint: `bash tests/run.sh`                           |
 | `docs/`    | not stowed                       | Change notes, script rules, and the evaluation and improvement-loop pages |
 
@@ -125,6 +125,20 @@ Each phase runs this sequence:
 Then the run stops after every phase, whatever its risk: read the stops, run the
 human-only checks, `git add` what you read, then `/commit`. Say go in the same session to start the next phase, or
 `/clear` and run `/code resume <plan>` when the context is heavy.
+
+#### Which branch needs me?
+
+Run `waiting-stops` between reviews. It lists the oldest wait first, with the checkout to open in hunk.
+`AGE` is time since the stop file was written. `CODE±` counts feature lines added and deleted across the branch;
+`ASKS` counts questions for you, not checks or uncertainties. `?` means unknown. Read the full stop before deciding.
+
+It looks under `~/dev` and in the current repository, except `~/dev/evals`. It stops at each repository and
+includes its linked worktrees, even in a bare layout. Pass other search roots instead, e.g. `waiting-stops ~/src`.
+Unrelated checkouts nested inside a repository or behind directory symlinks need an explicit root.
+
+The command just reads. The builder marks the current stop waiting and clears that flag when your reply starts
+work again. A commit, `/clear` or a day away does not answer it. A missed update can leave a stale row; only the
+latest stop per checkout survives. Old, conflicting or unreadable records appear separately and return exit 1.
 
 `/commit` drafts the message from the staged diff, scans for secrets, commits,
 and pushes. It never stages. Push and `gh pr create` do not check review credit;

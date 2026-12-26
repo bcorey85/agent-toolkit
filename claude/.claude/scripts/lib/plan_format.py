@@ -253,15 +253,9 @@ def repo_root_for_plan(plan):
     for legacy_root in (folder, *folder.parents):
         if legacy_root.name != "claude-plans":
             continue
-        git_dir = legacy_root.parent
-        gitdir_file = git_dir / "gitdir"
-        if gitdir_file.is_file():
-            git_file = git_dir / gitdir_file.read_text().strip()
-            candidate = git_file.resolve().parent
-        else:
-            candidate = git_dir.parent
-        if script_utils.git_output(candidate, "rev-parse", "--absolute-git-dir") == str(git_dir):
-            return script_utils.repo_root(candidate)
+        checkout = script_utils.checkout_for_git_dir(legacy_root.parent)
+        if checkout is not None:
+            return checkout
     return None
 
 
