@@ -20,7 +20,9 @@ import file_lock
 import script_utils
 import source_text
 
-REVIEW_NOTE = re.compile(r"NOTE: Review [0-9]+")
+REVIEW_NOTE = re.compile(r"(?://|#|--) NOTE: Review [0-9]+ [-|] ")
+# PEP 263: Python reads such a comment on line 1 or 2 as the encoding of the file.
+ENCODING_LINE = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+", re.MULTILINE)
 RECORD = "review-notes.json"
 PREFIX = {"slash": "//", "hash": "#", "hash_triple": "#", "dash": "--"}
 
@@ -96,7 +98,10 @@ def render(note, lines):
     if len(rows) > 3:
         raise ValueError(f"{note.path}:{note.line}: shorten note {note.number} to three lines")
     ending = "\r\n" if target.endswith("\r\n") else "\n"
-    return "".join(prefix + ("| " if i else "- ") + row + ending for i, row in enumerate(rows))
+    block = "".join(prefix + ("| " if i else "- ") + row + ending for i, row in enumerate(rows))
+    if note.line <= 2 and ENCODING_LINE.search("".join(lines[:2]) + block):
+        return ""
+    return block
 
 
 def apply_changes(changes):
@@ -182,6 +187,34 @@ def remove(root, record):
     return result
 
 
+def leftovers(directory):
+    """Paths whose uncommitted changes still add a walk line, by place."""
+    found = {}
+    for place, flags in (("staged", ["--cached"]), ("on disk", [])):
+        options = ("-U0", "--no-ext-diff", "--no-textconv", "--no-color", "--no-prefix", "-G", "NOTE: Review [0-9]")
+        diff = script_utils.run_git(directory, "diff", *flags, *options, "--")
+        if diff.returncode:
+            raise ValueError("cannot check for review notes: " + diff.stderr.strip())
+        name = ""
+        for line in diff.stdout.splitlines():
+            if line.startswith("+++ "):
+                name = line[4:].rstrip("\t")
+            elif line.startswith("+") and REVIEW_NOTE.search(line):
+                found.setdefault(place, set()).add(name)
+    return found
+
+
+def leftover_message(found):
+    messages = []
+    if "staged" in found:
+        paths = ", ".join(sorted(found["staged"]))
+        messages.append(f"notes are still staged in {paths}: stage the reviewed changes again")
+    if "on disk" in found:
+        paths = ", ".join(sorted(found["on disk"]))
+        messages.append(f"notes are in {paths} with no record, perhaps saved by an open editor: delete those lines")
+    return "; ".join(messages)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -194,13 +227,15 @@ def main():
         parser.error("run inside a git worktree")
     folder = code_run_folder.phase_dir(root, caller="review_notes")
     record = folder / RECORD
-    if args.command == "remove" and not record.exists():
-        return []
     folder.mkdir(parents=True, exist_ok=True)
     with file_lock.hold_exclusive(folder / "review-notes.lock", timeout_seconds=5):
         if args.command == "add":
             return add(root, record, args.notes)
-        return remove(root, record)
+        removed = remove(root, record) if record.exists() else []
+    found = leftovers(root)
+    if found:
+        raise ValueError(f"removed {json.dumps(removed)}, but {leftover_message(found)}")
+    return removed
 
 
 if __name__ == "__main__":

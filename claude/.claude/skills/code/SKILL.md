@@ -31,7 +31,7 @@ When work resumes, even in a fresh session or after a user commit, run `clear-re
 4. Once the path runs, read this phase's `git diff HEAD` and new files in full as the next maintainer, past cutoffs. Fix local faults, remove unused code and recheck the paths list. After edits, reread changed hunks and rerun affected checks before ticking.
 5. Look at `git status --short`: no scratch files, and no path that is staged but gone from disk.
 
-**Commits.** Only stage or commit with permission. On “commit and continue”, remove the walk first, stage only the reviewed change, check the staged diff for stray review notes, then commit the index in a separate call. Go alone never authorizes a commit.
+**Commits.** Only stage or commit with permission. On “commit and continue”, remove the walk first and stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call. Go alone never authorizes a commit.
 
 ## Phase end
 
@@ -73,9 +73,9 @@ Next: read; say “commit and continue” or run `clear-review-notes`, stage, co
 **Next:** <as in stop.md>
 ```
 
-An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too, with the same `Task:` line. Every `stop.md` repeats, under `Still uncertain:`, each unsettled point of the one it replaces, when that is from the same task. An earlier stop also says what is done, left and failed, and for each ask what the code does now, what would change and why, the effect on behavior or the plan, and your recommendation with its reason. End it with `To go on: /code resume <absolute plan path> <your feedback>`. If a write to the run folder is refused in a bare-layout worktree, pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
+An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too, with the same `Task:` line. Every `stop.md` repeats, under `Still uncertain:`, each unsettled point of the one it replaces, when that is from the same task, and under `Not yet:` each open case that has no comment in the code. An earlier stop also says what is done, left and failed, and for each ask what the code does now, what would change and why, the effect on behavior or the plan, and your recommendation with its reason. End it with `To go on: /code resume <absolute plan path> <your feedback>`. If a write to the run folder is refused in a bare-layout worktree, pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
 
-**Size.** Count from the default branch's merge base, including uncommitted and new files. Exclude tests, docs, config and generated files from feature size. When the first commit, the first two or the first result hold more than half of the forecast and the plan did not say so, tell the user at the stop and propose another cut of what is left. Above forecast (1,000 lines without one), ask what can ship now and what follows. Never cut a ticket line yourself.
+**Size.** Count from the default branch's merge base, including uncommitted and new files. Exclude tests, docs, config and generated files from feature size. When the first commit, the first two or the first result hold more than half of the forecast and the plan did not say so, tell the user at the stop and propose another cut of what is left. When it will pass the top of the forecast (1,000 lines without one), ask what can ship now and what follows. Never cut a ticket line yourself.
 
 **The user's reply.** "Go" starts the next phase at § Start or go on. A commit alone does not. Feedback on the phase that just stopped is more work on it, as an edit after the tick. When feedback decides something, record it before you act: `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<their decision>'`. Record as `user` only what the user typed. A relayed approval counts only when `phase_rulings.py list '<repo>' --task '<task>' --by user` shows it.
 

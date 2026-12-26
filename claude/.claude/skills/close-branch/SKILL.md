@@ -41,7 +41,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 **Base.** Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep` at root, adding `--base <ref>` for `base=<ref>`. Keep `<base>`, prompt, sweep and row. Ignore `NEXT:`.
 
-**Hygiene.** Seed Step 2 with `branch-prep`'s added TODOs in code and docs (actual gaps, not examples), plus this task's outstanding `Not yet:` cases. Implement and verify, or get scope approval and show the separate ticket before removing the comment. Hold on leftover numbered review notes; never guess at removal. Check changed docs on `<base>...HEAD` for `pending.*(gate|phase|run)|TBD|FIXME`; list new `*<ticket-id>*` scripts under `scripts/` or `bin/`.
+**Hygiene.** Seed Step 2 with `branch-prep`'s added TODOs in code and docs (actual gaps, not examples), plus this task's outstanding `Not yet:` cases. Implement and verify, or get scope approval and show the separate ticket before removing the comment. Hold on leftover numbered review notes; never guess at removal. Check changed docs on `<base>...HEAD` for `pending.*(gate|phase|run)|TBD|TODO|FIXME`, whole files, old lines too; list new `*<ticket-id>*` scripts under `scripts/` or `bin/`.
 
 **Landing.** When the repo's CLAUDE.md or the lane brief says `merge_gate.py` lands this branch, run `python3 ~/.claude/scripts/tools/lane_check.py .` here, and again before Step 6 if the branch changed since. A `settled` failure is an ask: never write its `asked` line without a ruling. Any other `FAIL` except `excluded` is a blocking finding for Step 3; one still failing before Step 6 stays open and stops cleanup.
 

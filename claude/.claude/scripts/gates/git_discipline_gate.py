@@ -583,17 +583,12 @@ def check_review_notes(directory):
     if (folder / review_notes.RECORD).exists():
         raise BlockError("[git-discipline-gate] Run clear-review-notes before staging, then check the staged diff.")
     # An editor can write notes back after removal. A path commit or -a can take that copy.
-    marker = review_notes.REVIEW_NOTE
-    options = ("-U0", "--no-ext-diff", "--no-textconv", "--no-color", "-G", marker.pattern, "--")
-    for flags, where in ((["--cached"], "staged"), ([], "in the working tree")):
-        diff = script_utils.run_git(directory, "diff", *flags, *options)
-        if diff.returncode:
-            raise BlockError("[git-discipline-gate] Cannot check review notes: " + diff.stderr.strip())
-        if any(line.startswith("+") and marker.search(line) for line in diff.stdout.splitlines()):
-            raise BlockError(
-                f"[git-discipline-gate] Review notes still {where}. Run clear-review-notes, then restage the "
-                "reviewed changes."
-            )
+    try:
+        found = review_notes.leftovers(directory)
+    except ValueError as error:
+        raise BlockError(f"[git-discipline-gate] {error}") from error
+    if found:
+        raise BlockError("[git-discipline-gate] Review " + review_notes.leftover_message(found) + ".")
 
 
 def check_branch(call):
