@@ -26,8 +26,6 @@
     - State facts once. Put edge cases in their owning phase, user-only facts
       in sibling files. Refer back by path.
     - `## Constraints` holds the ledger's `## Direction & Constraints`.
-    - Slice fullstack work vertically by verifiable user behavior. Reserve
-      single-layer phases for single-layer work.
 
     Always write one `> ADR: yes|no` line in the plan header. Use the explicit plan decision when present; otherwise use `adr` from `python3 ~/.claude/scripts/lib/close_state.py adr-default .` in the repo.
 

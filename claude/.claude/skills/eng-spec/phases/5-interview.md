@@ -98,15 +98,14 @@ A conversation about what the feature should be: never a list of questions, neve
 
 ## Scope warning
 
-Before step 12, compare the simplest complete design with the ticket's goals. One requirement drives
-disproportionate work, or the total is unexpectedly large → add one ⚠ **Scope warning** decision
-to `03-decisions.md`, updated in place while open. After a ruling, only new
-evidence that materially changes the trade-off opens another.
+Before step 12, compare the simplest complete design with the ticket's goals and estimate its size: a range of
+changed feature code lines, without tests, docs, config or generated files. One requirement drives
+disproportionate work, or the range reaches 1,000 and parts can ship alone → add one ⚠ **Scope warning** decision
+to `03-decisions.md`, updated in place. After a ruling, only evidence that changes the trade-off opens another.
 
-Show the affected areas, rough size, main costs and the simpler full-scope design you considered.
-Recommend a path against a concrete alternative: what users keep and lose, what maintenance it avoids.
-Name the smallest path the ticket allows too: what the app can already do, its first phase alone, or waiting for a
-missing part.
+Show the size, main costs and what users keep and lose against a concrete alternative: pull requests that each work
+if the next never comes (plan the first), or the smallest path the ticket allows, such as what the app can
+already do.
 
-Keep the original scope and hold the handoff until it is ruled. If it changes, revise the decisions, plan
-and criteria it touches, and repeat their checks and approvals.
+Hold the handoff until ruled. If the scope changes, revise the decisions, plan and criteria it touches, and
+repeat their checks and approvals.

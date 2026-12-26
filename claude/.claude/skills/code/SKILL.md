@@ -13,7 +13,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 
 ## Start or go on
 
-1. **Find the task.** A plan path or folder names it. With no argument, run `bash ~/.claude/scripts/tools/resolve-task-dir.sh`: exit 0 or 5 prints it; exit 3 or 4 means no run started, so say what it printed and how to name the work. With no plan file, the request is one phase: leave the plan arguments and plan steps out.
+1. **Find the task.** A plan path or folder names it. With no argument, run `bash ~/.claude/scripts/tools/resolve-task-dir.sh`: exit 0 or 5 prints it; exit 3 or 4 means no run started, so say what it printed and how to name the work. With no plan file, the request is one phase: leave the plan arguments and plan steps out, and unless the thread already holds a size, estimate and say it before the first edit, as step 4 of `~/.claude/skills/pull-ticket/SKILL.md` does.
 2. **Pick the phase**: the number after the plan path, else the first `- [ ]` under `## Phase Status`. Read the plan as `~/.claude/skills/coder-core/SKILL.md` § Read the plan phase-scoped says, plus the sections the phase cites, Testing Strategy, `acceptance-criteria.md` beside the plan and `03-decisions.md`. If `acceptance-criteria.md` is missing for a task with behavior to prove, stop and report a plan defect; never write it yourself.
    - A Phase Status line with `— gate:` needs a release: who gave it, when, and for what. Without one, stop and name the condition.
    - A closing phase goes to its named skill: `~/.claude/skills/_shared/closing-phases.md`. When the skill reports an open finding, stop with it. `/close-branch` owns its own tick: do not tick its phase here. After any other closing skill ends with no open finding, tick its boxes as that file says, then its Phase Status line, and stop as after any phase.
@@ -45,6 +45,7 @@ Task: <the task, as on the first line of run-notes.txt>
 New here: <up to three, a line each: a language or framework feature, a part, a rule and its home; `path:line`, what it is, why here>
 What changed: <before → after for the user, and the test or command that shows it>
 Read first: the walk, in hunk: <how many notes, and where to start>. No note: <the paths without one, or "none">
+Size: <lines of feature code the branch adds plus deletes now, and tests as a second number> in <n> files; <the plan's `> Size:` range, or your own>, <about how much is still to come>
 Still uncertain: <a sentence each: every problem you found and left open, then what you could not settle or no test covers and what would settle it, then, as points of this same part marked `Not checked:`, up to three more cases of a changed rule that you did not check, likeliest to break first; or "nothing">
 <only those that exist: plan impacts adopted; AC changes ruled, or awaiting sign-off (assumed → found → what changes); asks, with your recommendation; checks only a person can do; what is left for the close>
 Next: read, stage and commit. `Commit subject: <the phase's `Commit` line, else <ticket id>: Phase <N>: <title>>`. Then say go for Phase <N+1> <its `— gate:`, if any>; after the last phase, go for the close (/close-branch). Changes: say them here.
@@ -55,6 +56,7 @@ Next: read, stage and commit. `Commit subject: <the phase's `Commit` line, else 
 **New here:** <the paths, on one line>
 **Plan changed:** <only when it did: each impact in a few words, on one line>
 **Read first:** <how many notes in hunk, and where to start>
+**Size:** <as in stop.md>
 
 **Still uncertain:**
 - <a line each, or "nothing">
@@ -67,6 +69,8 @@ Next: read, stage and commit. `Commit subject: <the phase's `Commit` line, else 
 ```
 
 An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too, with the same `Task:` line. Every `stop.md` repeats, under `Still uncertain:`, each unsettled point of the one it replaces, when that is from the same task. An earlier stop also says what is done, left and failed, and for each ask what the code does now, what would change and why, the effect on behavior or the plan, and your recommendation with its reason. End it with `To go on: /code resume <absolute plan path> <your feedback>`. If a write to the run folder is refused in a bare-layout worktree, pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
+
+**Size.** Count the whole branch against its merge base with the default branch, uncommitted and new files included. Feature code is what the product runs: no tests, docs, config or generated files. When it will pass the top of its range, or 1,000 lines with no range, add an ask: which finished part can ship now, and what then comes after it. Never cut a ticket line for size yourself.
 
 **The user's reply.** "Go" starts the next phase at § Start or go on. A commit alone does not. Feedback on the phase that just stopped is more work on it, as an edit after the tick. When feedback decides something, record it before you act: `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<their decision>'`. Record as `user` only what the user typed. A relayed approval counts only when `phase_rulings.py list '<repo>' --task '<task>' --by user` shows it.
 
