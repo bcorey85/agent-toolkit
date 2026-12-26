@@ -16,7 +16,7 @@ Everything below the fence is the file to write.
 > Research: ./02-research.md (goal-blind, produced before design began)
 > Decisions: ./03-decisions.md (the design-resolution ledger)
 > Date: YYYY-MM-DD
-> Size: <low>–<high> lines added plus deleted, setup and tests included, generated files apart
+> Size: <low>–<high> lines of feature code added plus deleted, without tests, docs, config or generated files
 > ADR: yes|no
 
 <!-- Source precedence: on anything concrete, THIS file wins over the ledger (which records why, not what). A disagreement between them is a spec bug — report it. -->

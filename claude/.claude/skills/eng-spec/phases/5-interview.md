@@ -98,10 +98,10 @@ A conversation about what the feature should be: never a list of questions, neve
 
 ## Scope warning
 
-Before step 12, compare the simplest complete design with the ticket's goals and estimate its size: a range of lines
-added plus deleted, setup and tests included, generated files apart. One requirement drives disproportionate work, or
-the range reaches 1,000 and parts can ship alone → add one ⚠ **Scope warning** decision to `03-decisions.md`, updated
-in place. After a ruling, only evidence that changes the trade-off opens another.
+Before step 12, compare the simplest complete design with the ticket's goals and estimate its size: a range of
+changed feature code lines, without tests, docs, config or generated files. One requirement drives
+disproportionate work, or the range reaches 1,000 and parts can ship alone → add one ⚠ **Scope warning** decision
+to `03-decisions.md`, updated in place. After a ruling, only evidence that changes the trade-off opens another.
 
 Show the size, main costs and what users keep and lose against a concrete alternative: pull requests that each work
 if the next never comes (plan the first), or the smallest path the ticket allows, such as what the app can

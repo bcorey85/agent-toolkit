@@ -17,7 +17,7 @@ Fetch the Jira ticket for the current branch before coding.
 
 3. **Prior work**: Pipe the fetched raw fields into `python3 ~/.claude/skills/escape/scripts/prod_escape.py candidate - --kind <Jira issuetype> --self <ticket key>`.
 
-4. **Size**, from a quick look at the code the ticket touches: a range of lines added plus deleted, setup and tests included, generated files apart, and the biggest unknown. Say when nothing in the repo gives a basis for a number. When the range reaches 1,000, list the parts that could each ship alone, the first to build on top. It is information: go on without waiting for an answer.
+4. **Size**, from a quick look at the code the ticket touches: a range of feature code lines added plus deleted, without tests, docs, config or generated files, and the biggest unknown. Say when nothing in the repo gives a basis for a number. When the range reaches 1,000, list the parts that could each ship alone, the first to build on top. It is information: go on without waiting for an answer.
 
 5. **Present**: key, summary, status, acceptance criteria plus suggested approach, the size, then the `candidate` lines.
 
