@@ -13,43 +13,48 @@ the next ruling, save, re-dispatch or finalization.
 
     - Run `python3 ~/.claude/scripts/tools/plan_review_shards.py cut <task dir>/spec.md`
       and send one parallel dispatch per path it prints, in place of `spec.md`.
-    - Two paths are shard A and shard B in a temp folder outside the task
-      directory; never write a shard into the task directory.
+    - Two paths are shards A and B in a temp folder; never write one into the
+      task directory.
     - A non-zero exit names a plan defect: fix the plan and run it again.
     - Right after each hand-back, Write it whole to
       `review-round<n>-shard-<x>.md` in the task directory (`a` if unsharded).
     - Before round 2 run `python3 ~/.claude/scripts/tools/plan_review_reports.py check <task dir> 2`;
       stop if it fails.
-    - When `cut` printed two paths, once both hand-backs are written run
+    - Both shard hand-backs written → run
       `python3 ~/.claude/scripts/tools/plan_review_shards.py clean <the folder holding them>`.
-    - Dedup the two reports by (section, claim) before step 20. A finding only
-      one shard raised still counts.
+
+19c. **Round 1 gets a second reader.** In its `plan-reviewer`
+message also send one `general-purpose` agent this, with the whole `spec.md`,
+never a shard:
+
+    ```
+    Your whole job: ~/.claude/skills/eng-spec/templates/dead-code-and-copies.md
+    In <task dir>: spec.md, 00-ticket.md, and acceptance-criteria.md if there.
+    ```
+
+    Write its hand-back whole to `review-round1-dead-code-and-copies.md` there.
+
+    Dedup all reports by (section, claim) before step 20. A finding only one
+    raised still counts.
 
 20. **Review rounds: STANDARD max 1, DEEP max 2.** Round 1 is a NEW dispatch,
 never a `SendMessage` continuation. A DEEP round 2 is a NEW dispatch carrying
-the prior findings plus the repair diff — a verification pass scoped to the
-diff and what it touches, not a fresh read.
+the prior findings plus the repair diff: it verifies the diff and what it touches.
 
     - Only blocker and GAP re-dispatch.
-    - `VERDICT: CLEAN` (no blocker or GAP — a lone ALT still reads CLEAN) ends the
-      loop.
+    - `VERDICT: CLEAN` from every reader ends the loop; an ALT alone is clean.
     - After the last round, settle outstanding blocker/GAP items too. The handoff names them.
-
-    **Report the delta after round 1**: findings, and how many the previous
-    repair created.
 
     `BLOCKER` and `GAP` resolve like a `DESIGN GAP`: settle each per step 13, then edit the plan per step 15. `NIT` is yours to fix or drop.
 
     **`ALT`:** settle it per step 13. Accepted or declined, its decision block keeps the reviewer's three parts intact.
 
-    A finding ruled out of scope is resolved — log it, do not re-raise
-    it next round.
+    A finding ruled out of scope is resolved: log it.
 
     Persist the revised plan in `spec.md` before re-checking or handing off.
-    Before re-dispatching, re-check every count, `file:line` citation, and
-    cross-reference the repair touched.
+    Before re-dispatching, re-check every count and citation the repair touched.
 
-20b. **Log each round.** One run row:
+20b. **Log each round.** One run row, all readers together:
     `~/.claude/skills/review/log-review-finding kind=run lane=eng-spec scope=standalone iter=<round> gate=plan-reviewer n_findings=<n> "result=<PASS|PASS WITH WARNINGS|NEEDS CHANGES>"`
 
     One finding row per blocker and GAP, never an `ALT`; `actioned` is `fixed`, `deferred` (open) or `skipped_fp` (ruled out):
