@@ -20,7 +20,7 @@ import file_lock
 import script_utils
 import source_text
 
-REVIEW_NOTE = re.compile(r"(?://|#|--) NOTE: Review [0-9]+ [-|] ")
+REVIEW_NOTE = re.compile(r"(?://|#|--) NOTE: Review [0-9]+ [-|](?:\s|$)")
 # PEP 263: Python reads such a comment on line 1 or 2 as the encoding of the file.
 ENCODING_LINE = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+", re.MULTILINE)
 RECORD = "review-notes.json"
@@ -211,7 +211,10 @@ def leftover_message(found):
         messages.append(f"notes are still staged in {paths}: stage the reviewed changes again")
     if "on disk" in found:
         paths = ", ".join(sorted(found["on disk"]))
-        messages.append(f"notes are in {paths} with no record, perhaps saved by an open editor: delete those lines")
+        messages.append(
+            f"notes are in {paths} with no record, perhaps saved by an open editor: "
+            "delete those lines and any that carry on the text"
+        )
     return "; ".join(messages)
 
 
