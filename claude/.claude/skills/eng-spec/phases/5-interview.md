@@ -39,6 +39,7 @@ A conversation about what the feature should be: never a list of questions, neve
     - **The areas** where two sensible owners of this product would want different things. For each: what you would do,
       and the guess about the people or the business it rests on. A name, a limit or a test is no area.
 
+    Each turn, follow the ticket's examples through your proposal.
     Beside your first proposal for each area, put the fact most likely to change a yes, if any, even if said earlier.
     Look for dead ends and safeguards already in use. Replace words, don't add them.
 
