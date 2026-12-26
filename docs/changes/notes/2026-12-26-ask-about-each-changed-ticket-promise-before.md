@@ -17,9 +17,9 @@ unmeasured: "No planning agent was run. Neither the final plan check nor the wor
 
 ## Change
 
-Phase 7 compares the final results against the ticket and the user's stated intent, including after repairs. A changed promise without its owner's dated ruling gets an open decision even if the planner had ticked it as a choice to show. The four-choice display limit applies only to choices the planner owns.
+Phase 7 compares the final results against the ticket and the user's stated intent, including after repairs. A changed promise without the user's dated ruling gets an open decision even if the planner had ticked it as a choice to show. The four-choice display limit applies only to choices the planner owns.
 
-For changed criteria, follow `plan_check.py owner` and the ticket approval rule. The orchestrating session rules where allowed, including on session-written criteria. A lane does not grant itself permission. The user's own requests still bind. Record who ruled and when.
+Who may rule stays as it was: the user, whoever wrote the ticket. Only in a lane may the session it reports to rule a ticket line itself. A lane does not grant itself permission.
 
 The user gets one question with a numbered before-and-after row for each change that needs their answer. The handoff lists approved changes. With no changes, add nothing.
 
@@ -29,7 +29,7 @@ A plan changed five ticket lines. The message named only four changes or their e
 
 ## Result
 
-In a manual walk the fifth row proposed desktop export instead of desktop and mobile. “1–4 yes, 5 no” settled four changes and required restoring mobile export. It did not settle the separate scope warning. A session-written criterion went to the orchestrator instead of adding a user question.
+In a manual walk the fifth row proposed desktop export instead of desktop and mobile. “1–4 yes, 5 no” settled four changes and required restoring mobile export. It did not settle the separate scope warning.
 
 ## Watch
 
@@ -37,4 +37,4 @@ A planner can still overlook a different result behind a criterion that repeats 
 
 ## Back-out
 
-Restore the previous Who rules, Phase 5b and Phase 7 text and their matching anchors.
+Restore the previous Phase 7 text and its anchor.

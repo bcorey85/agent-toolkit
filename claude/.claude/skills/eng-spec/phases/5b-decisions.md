@@ -14,11 +14,11 @@ specific ruling and source under **Reasoning**.
     `## Intent` answers follows the answer; tick one it makes moot, and name the answer. For any other, do the reading
     it needs and choose what serves `## Intent` best. Then `Edit` `03-decisions.md`: append the full four-field block
     under `## Resolved`, tick its queue line, bump `Status:`. A ⚠ line gets its
-    block too, on your recommendation, but no tick and no bump until its owner rules.
+    block too, on your recommendation, but no tick and no bump until the user rules.
 
     Record each decision as one block headed `### N. [Topic]` with:
     - **Choice:** what was picked.
-    - **Reasoning:** why it wins here, and who ruled and when, or `open`.
+    - **Reasoning:** why it wins here, and who ruled: you, the user with the date, or `open`.
     - **Alternatives rejected:** each with the user-visible failure mode it would cause.
     - **Trade-off accepted:** what this choice costs.
 
@@ -29,6 +29,6 @@ specific ruling and source under **Reasoning**.
 
     Compacted, or unsure what is settled → re-read `02-research.md` and
     `03-decisions.md`. **Never reconstruct a resolved decision from memory, and
-    never re-ask a settled question.**
+    never re-ask one that is already ticked.**
 
 14. No spec until every line without a ⚠ is ticked — the completeness test is mechanical, not "feels finished".
