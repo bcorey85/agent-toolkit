@@ -3,15 +3,15 @@
 Usage: criteria_dry_run.py <spec.md> [--repo DIR] [--skip N ...] [--timeout SECONDS]
 
 Only submit read-only checks. Inspect tasks and scripts first; --skip anything that might write or install.
-The tool disables automatic installs by mise and refuses known install commands. It is not a sandbox.
+The tool disables automatic installs by mise. It is not a sandbox.
 
 The commands share one wall-time budget (`--timeout`, 540 seconds by default). After it expires, each otherwise
 runnable command gets a `BROKEN` line and a flag explaining that it did not run.
 
 Prints one `CHECK` line per item in plan order. Only checks submitted to the runner include `rc=<code>` after the
-verdict. A `  FLAG` line under the check reports each problem the exit code cannot show:
+verdict. For each RED, read the `  OUTPUT` excerpt to judge why it failed.
+A `  FLAG` line under the check reports each problem the exit code cannot show:
 - a filtered test run that exits 0 while reporting no passed test is RED with a flag, not proof a test is missing;
-- a failure without a test result or a direct probe's answer is BROKEN, not evidence of missing behavior;
 - a `pgrep -f` pattern that matches the shell running the check always finds that shell;
 - a count item whose stated number differs from the number the plan's own code blocks give;
 - an ENV verdict (the tool could not start, such as a version manager's missing version, or an unset environment
@@ -34,13 +34,13 @@ from typing import NamedTuple
 
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "code")]
-import check_scan
 import gate_env
 import memory_cap_scope
 import plan_format
 import plan_verification
 import script_utils
-from criteria_verdict import dry_run_verdict
+from check_output import failure_line, task_output
+from criteria_verdict import item_verdict
 
 # Apply last, only to the dry run. Offline alone still lets a tool install from its cache.
 DRY_RUN_ENV = {
@@ -234,9 +234,12 @@ def automated_items_in_plan(lines, repo_dir, plan_name="plan"):
 
 def report_result(label, line, command, code_lines, code, output):
     """Print the result of a command that ran. Return whether it needs an answer."""
-    judged = dry_run_verdict(command, line, code, output)
+    plain = task_output(output)
+    judged = item_verdict(command, line, code, plain)
     verdict = judged.outcome
     print(f"CHECK {label} {verdict} rc={code} {command}")
+    if verdict == "RED":
+        print(f"  OUTPUT {failure_line(plain)}")
     flags = [judged.flag] if judged.flag else []
 
     pgrep_pattern = self_matching_pgrep(command)
@@ -282,10 +285,9 @@ def dry_run(plan_path, repo_dir, skipped, timeout):
             continue
 
         remaining = deadline - time.monotonic()
-        reason = "dry-run time budget exhausted" if remaining <= 0 else check_scan.install_risk(command, DRY_RUN_ENV)
-        if reason:
+        if remaining <= 0:
             print(f"CHECK {label} BROKEN {command}")
-            print(f"  FLAG {reason}; command did not run")
+            print("  FLAG dry-run time budget exhausted; command did not run")
             needs_answer = True
             continue
 

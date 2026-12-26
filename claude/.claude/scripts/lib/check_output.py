@@ -19,10 +19,8 @@ NOT_RUN = "not-run"
 SUMMARY_FAILURE_NOTE = "\nthe run exits 0 but its runner summary reports failures\n"
 NO_TEST_MATCHED_NOTE = "\nthe run exits 0 but ran no test\n"
 # A runner summary that counts failures, which an exit code of 0 contradicts.
-FAILED_COUNT = re.compile(r"\b[1-9]\d* (?:failed|failing)\b")
 SUMMARY_FAILURE = re.compile(
-    FAILED_COUNT.pattern
-    + r"|\b[1-9]\d* errors?\b|FAILED \(|^[1-9]\d* fail$|^(?:#|\N{INFORMATION SOURCE}) fail [1-9]\d*$"
+    r"\b[1-9]\d* (?:failed|failing|errors?)\b|FAILED \(|^[1-9]\d* fail$|^(?:#|\N{INFORMATION SOURCE}) fail [1-9]\d*$"
     r"|^FAIL\t",
     re.MULTILINE,
 )
@@ -31,8 +29,8 @@ MAX_FAILING_TEST_LINES = 20
 # A word with no `/` or `:`, which a shell looks up on PATH; a path (`./scripts/foo.sh`) that was not found is a
 # cannot-start line but names no tool.
 PATH_LOOKUP_NAME = r"[^\s:/]+"
-# A task label before each output line, as in `mise run --output prefix`. Leave the diagnostic itself anchored.
-TASK_LABEL = re.compile(r"^\[[^\]\r\n]+\][ \t]+", re.MULTILINE)
+# A runner's per-line labels, as in `mise run --output prefix`. Keep the diagnostic itself anchored.
+TASK_LABEL = re.compile(r"^(?:\[[^\]\s]+\][ \t]+)+", re.MULTILINE)
 # Runner text that means the check never ran: uv, poetry, pipenv or make could not start a program. The last form is
 # systemd-run failing to start the memory-capped scope the check runs in.
 RUNNER_CANNOT_START = re.compile(
@@ -121,14 +119,19 @@ def task_output(output):
     return TASK_LABEL.sub("", strip_ansi(output))
 
 
-def has_failed_test_summary(plain):
-    """A failed test, not a collection error, a bare task count or a failure mixed with startup errors."""
-    if startup_diagnostic(plain) or environment_gap_diagnostic(plain):
-        return False
-    for summary in runner_summaries(plain, limit=None):
-        if "FAILED (failures=" in summary or (FAILED_COUNT.search(summary) and not FAILED_COUNT.fullmatch(summary)):
-            return True
-    return False
+# Pick an excerpt, not a verdict. Prefer a concrete diagnostic to a test count or a wrapper's final status.
+DIAGNOSTIC = re.compile(r"error:|\berror [A-Z]+\d+|\bnot found\b|no such file|failed to spawn", re.IGNORECASE)
+FAILURE = re.compile(r"\b(?:error|fail(?:ed|ure)?|deselected)\b", re.IGNORECASE)
+
+
+def failure_line(plain):
+    """One output line for a person to judge, even when the runner has no recognizable summary."""
+    lines = [line.strip() for line in plain.splitlines() if line.strip()]
+    for pattern in (DIAGNOSTIC, NO_TESTS_RAN_OUTPUT, NO_TESTS_EXIT_ZERO, FAILURE):
+        for line in lines:
+            if pattern.search(line):
+                return line
+    return lines[-1] if lines else "no output"
 
 
 def cannot_start_line(code, output):
@@ -137,11 +140,7 @@ def cannot_start_line(code, output):
     plain = strip_ansi(output)
     if code == 0 or reports_test_failure(plain):
         return None
-    return startup_diagnostic(plain)
 
-
-def startup_diagnostic(plain):
-    """A tool-start diagnostic, even in mixed output where a test might have quoted it."""
     for line in plain.splitlines():
         stripped = line.strip()
         if is_runner_cannot_start_line(stripped) or SHELL_OR_SHIM_CANNOT_START.search(stripped):
@@ -159,13 +158,14 @@ def environment_gap_line(code, output):
     plain = strip_ansi(output)
     if runner_summaries(plain, limit=1):
         return None
-    return environment_gap_diagnostic(plain)
 
+    for line in plain.splitlines():
+        stripped = line.strip()
+        # Anchored to the line start, so a code frame that quotes the phrase (`4 |  raise X("A is not set")`) misses.
+        if ENVIRONMENT_GAP_LINE.match(stripped):
+            return stripped
 
-def environment_gap_diagnostic(plain):
-    # Anchored to the line start, so a code frame that quotes the phrase (`4 |  raise X("A is not set")`) misses.
-    lines = (line.strip() for line in plain.splitlines())
-    return next((line for line in lines if ENVIRONMENT_GAP_LINE.match(line)), None)
+    return None
 
 
 def is_runner_cannot_start_line(stripped):

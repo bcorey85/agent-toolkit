@@ -1,10 +1,12 @@
 # Phase 7: Handoff
 
 18. **Compare each promise in `00-ticket.md` and `## Intent` with the final plan**, again after repairs.
-    Correct `## Summary`. For each change without the user's dated ruling on that exact change, open or reopen
-    its own ⚠ in `03-decisions.md`, relabeling even a ticked `show`.
+    Correct `## Summary`. For changed ACs follow `python3 ~/.claude/scripts/code/plan_check.py owner <plan>`.
+    Only the user can change their stated intent.
+    Without the owner's dated ruling on that exact change, open its own ⚠ in `03-decisions.md`,
+    reopening even a ticked `show`.
 
-    **One screen** (`~/.claude/display.md`), aiming at 26 lines. In order, omitting empty parts:
+    **One message, one screen** (`~/.claude/display.md`), aiming at 26 lines. In order, omitting empty parts:
 
     - The saved spec path, then a **read-back** in the owner's words (≤6 lines; no files, phases or code
       terms): first what it is for and each `Read as:` of `## Intent`, then inputs, outputs, rules and effects on
@@ -37,9 +39,8 @@
       ```
 
       Mark each line or block as `~/.claude/display.md` marks asks, with 🔷 in place of ❓ on a decision (D) heading.
-      Group ticket changes under **Which changes do you approve?** One numbered `ticket → plan` row per open
-      change, including each under a scope warning. If asks overflow, send them in batches,
-      keeping the queue numbers.
+      Changed promises share **one ask**: one numbered `ticket → plan` row each, including those under a scope
+      warning. Keep numbers across screens if necessary. Invite one reply, e.g. “1–4 yes, 5 no”.
       Every plan check that touches an outside account or needs a secret key, the close's too, shares one ⚠ line: which
       account, what the runs create, in which phases, reruns included. Log the yes in those words: `/code` runs on it.
       Never a live or paid account: the user runs those.
@@ -48,7 +49,8 @@
 
     No open ⚠ → ask nothing; continue to 18a and send the message at handoff.
 
-    A lane sends this to `report-to` (`_shared/lane-brief.md`) to relay every ⚠ and `show` to the user.
+    A lane sends this to `report-to` (`_shared/lane-brief.md`). The orchestrator rules on ticket lines
+    where allowed, relaying remaining ⚠ and `show` to the user.
 
     On the reply, log who ruled and when, tick each line it answers, and update the spec.
     Settle a changed answer or a correction as a `DESIGN GAP`, and re-check what its repair
@@ -75,7 +77,7 @@
 
     Report failure in one line and continue.
 
-18b. **Stop after planning.** Never ask whether to implement, dispatch a coder or invoke `/code` here.
+18b. **Stop after planning.** Never ask whether to implement. Never dispatch a coder or invoke `/code` here.
 
     Run `python3 ~/.claude/scripts/code/plan_check.py check --final <task dir>/spec.md`.
     Exit 1 → fix every row, repeat step 18 for changed promises and rerun the check.

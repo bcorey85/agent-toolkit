@@ -1,4 +1,5 @@
-"""Judge an Automated Verification item and the evidence for a pre-implementation failure. Runs and writes nothing."""
+"""The verdict on one Automated Verification item after its command ran: the one rule that /code's verification and the
+plan-criteria dry run both apply, so a plan item reads the same in both. Pure: it runs nothing and writes nothing."""
 
 import re
 from typing import NamedTuple
@@ -13,9 +14,7 @@ from check_output import (
     cannot_start_line,
     check_verdict,
     environment_gap_line,
-    has_failed_test_summary,
     missing_tool,
-    task_output,
     tool_not_found_text,
 )
 from test_run_output import matches_no_test
@@ -120,30 +119,6 @@ def ban_verdict(command, code, output):
         return 1, hit_rows
 
     return code, 0
-
-
-def dry_run_verdict(command, line, code, output):
-    """A failed box is not necessarily a working check. Require evidence before accepting it as expected RED."""
-    plain = task_output(output)
-    verdict = item_verdict(command, line, code, plain)
-    if verdict.outcome != "RED" or verdict.flag:
-        return verdict
-    if verdict.hits is not None and code == 0 and (not has_pipe(command) or plain.strip().isdigit()):
-        return verdict
-    if code == 1 and not plain.strip() and is_direct_probe(command):
-        return verdict
-    if has_failed_test_summary(plain):
-        return verdict
-    return verdict._replace(outcome="BROKEN", flag="cannot tell whether the check ran; verify the failure")
-
-
-def is_direct_probe(command):
-    """Exit 1 alone means no match or false only for the probe itself, not a wrapper or an earlier step."""
-    parsed = bash_ast.read_command(command)
-    if not parsed.readable or len(parsed.statements) != 1:
-        return False
-    probe = without_leading_cd_and_env(command)
-    return probe.startswith(("test ", "[ ", "pgrep ")) or bool(SEARCH_COMMAND.match(probe))
 
 
 def item_verdict(command, line, code, output):

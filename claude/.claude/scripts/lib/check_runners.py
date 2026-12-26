@@ -383,24 +383,6 @@ def package_manager_verb(words):
     return verb_words[0] if verb_words else None
 
 
-def step_may_install(words):
-    """Visible package writes and tool launchers that can install despite offline or no-sync settings."""
-    if not words:
-        return False
-    program = os.path.basename(words[0])
-    verb = package_manager_verb(words)
-    if program == "tox" or (program == "yarn" and verb is None):
-        return True
-    if verb in PACKAGE_VERBS | {"sync", "dlx"}:
-        return True
-    if program == "mise":
-        return bool(set(words[1:]) & {"install", "i", "use", "upgrade"})
-    if program in ("npx", "npm"):
-        return any(word in ("-y", "--yes") or word.startswith("--yes=") for word in words)
-    # A plain `uv run` was already peeled as a wrapper. Other uv subcommands can provision tools or Python.
-    return program in ("uv", "uvx", "bunx", "pipx") or (program == "bun" and verb == "x")
-
-
 def step_runs_test_script(words):
     # True when a script runner in the step is followed by a test word (`npm test`, `make test-unit`, `cargo nextest`).
     # A package manager's verb in command position (`npm install test-x`) names a package to change, not a test.

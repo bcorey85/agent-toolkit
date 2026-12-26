@@ -41,10 +41,10 @@
     - Run `python3 ~/.claude/scripts/tools/criteria_dry_run.py <task dir>/spec.md`
       before implementation and after changing verification commands. Inspect tasks and scripts first.
       Pass `--skip <n>` for anything that might write or install. CLOSING is listed only.
-      Expect meaningful RED for new behavior. Resolve every GREEN:
-      for retained behavior write beside it which regression the existing check catches.
+      Read each RED's `OUTPUT`: does the planned change explain it? Investigate unclear failures.
+      Resolve every GREEN; for retained behavior note beside it the regression it catches.
       Resolve BROKEN, UNPARSED and every `FLAG`. For ENV name the missing prerequisite;
-      rerun when available. Never install it for the dry run.
+      rerun when available. Never install it.
     - For file/diff criteria, open the target. Confirm the content and that the
       phase changes that path or container. Use `rg -U` with `\s+` for wrapped prose.
 
