@@ -81,10 +81,12 @@ WRAPPER_VALUE_OPTIONS = {
 # mask or list.
 WRAPPERS_WITH_A_LEADING_VALUE = {"timeout", "taskset"}
 # `uv run`, `poetry run`, `pdm run` and `pipenv run` run the command after their options.
+UV_EXTRA_PACKAGES = command_words.word_set("-w --with --with-editable --with-requirements")
 RUNNER_WRAPPERS = {
-    "uv": command_words.word_set(
+    "uv": UV_EXTRA_PACKAGES
+    | command_words.word_set(
         "--extra --no-extra --group --no-group --only-group --no-editable-package --env-file "
-        "-w --with --with-editable --with-requirements --package --python-platform "
+        "--package --python-platform "
         "--index --default-index -i --index-url --extra-index-url -f --find-links --index-strategy --keyring-provider "
         "-P --upgrade-package --upgrade-group --resolution --prerelease --prerelease-package --fork-strategy "
         "--exclude-newer --exclude-newer-package --no-sources-package --reinstall-package --link-mode "
@@ -336,12 +338,17 @@ def program_after_systemd_run(words):
     return words[systemd_run_options_end(words) :]
 
 
+def program_layers(words):
+    """Each wrapper with its remaining arguments, including a systemd scope, then the program itself."""
+    layers = list(_peeled_word_lists(words))
+    if is_systemd_run(layers[-1]):
+        layers.extend(_peeled_word_lists(program_after_systemd_run(layers[-1])))
+    return layers
+
+
 def program_words(words):
     """The words of the program a step runs, with wrappers and a `systemd-run` front peeled off."""
-    wrapped = command_after_wrappers(words)
-    if not is_systemd_run(wrapped):
-        return wrapped
-    return command_after_wrappers(program_after_systemd_run(wrapped))
+    return program_layers(words)[-1]
 
 
 def resolved_command_words(command):

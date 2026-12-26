@@ -6,18 +6,22 @@ lets through; make -n, -q, -t or -h runs no recipe line except one marked `+` or
 judged). Runner wrappers (poetry, pdm, pipenv or uv run, env, timeout and the like) are peeled first, so the command
 they run is the one judged."""
 
+import itertools
 import pathlib
 import shlex
 from collections import namedtuple
 
 import bash_ast
-from check_runners import MAKE_PROGRAMS, MAX_MAKE_DEPTH, SCOPE_RANK
+from check_runners import MAKE_PROGRAMS, MAX_MAKE_DEPTH, SCOPE_RANK, step_may_install
 from check_scope import direct_check_scope, package_command_folder, runs_tests, simple_command_words
 from command_words import without_assignments
 from launched_command import (
+    CONTAINER_PROGRAMS,
+    UV_EXTRA_PACKAGES,
     command_after_wrappers,
     docker_forwarded_variables,
     docker_set_variables,
+    program_layers,
     unwrap_docker,
 )
 
@@ -98,6 +102,37 @@ def dropped_assignment_names(words, peeled_words):
     # The names of the NAME=value words in the prefix that command_after_wrappers dropped from words.
     dropped_words = words[: len(words) - len(peeled_words)]
     return {word.split("=", 1)[0] for word in dropped_words if "=" in word and not word.startswith("-")}
+
+
+def wrapper_may_install(before, after):
+    """Check only the wrapper's own options. A container or service need not inherit the dry-run settings."""
+    name = pathlib.PurePath(before[0]).name
+    options = before[1 : len(before) - len(after)]
+    if name == "uv":
+        return any(word.partition("=")[0] in UV_EXTRA_PACKAGES or word.startswith("-w") for word in options)
+    if name == "env":
+        return any(word == "-" or word.startswith(("-i", "--ignore-environment", "-u", "--unset")) for word in options)
+    if name == "systemd-run":
+        return "--scope" not in options or any(word.startswith(("-E", "--setenv")) for word in options)
+    return name in CONTAINER_PROGRAMS or name == "sudo"
+
+
+def install_risk(command, protected):
+    """A reason to refuse a plan command before launching it. This cannot inspect the scripts it calls."""
+    parsed = bash_ast.read_command(command)
+    if not parsed.readable:
+        return "cannot read command to check for installs"
+    for statement in parsed.statements:
+        words = list(statement.all_words)
+        names = set(words) if statement.kind == "unset" else dropped_assignment_names(words, [])
+        if names.intersection(protected):
+            return "command overrides dry-run settings"
+        layers = program_layers(words)
+        if any(wrapper_may_install(before, after) for before, after in itertools.pairwise(layers)):
+            return "wrapper may install tools or clear dry-run settings"
+        if step_may_install(layers[-1]):
+            return "command may install tools"
+    return None
 
 
 def scan_words(simple_command, scan, assigned_names):

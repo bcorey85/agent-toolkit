@@ -222,6 +222,30 @@ class EnvironmentFailureTest(unittest.TestCase):
         self.assertNotIn(" RED ", finished.stdout)
         self.assertEqual(finished.returncode, 1)
 
+    def test_a_failed_task_without_a_check_result_needs_an_answer(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        repo = pathlib.Path(temp.name)
+        runner = repo / "mise"
+        runner.write_text(
+            '#!/bin/sh\nif [ "$2" = check ]; then echo "[check] sh: line 1: tool: command not found" >&2; fi\n'
+            'echo "[$2] ERROR task failed" >&2\nexit 1\n'
+        )
+        runner.chmod(0o755)
+        plan = repo / "plan.md"
+        plan.write_text(
+            "# Plan\n\n## Phase 1: Checks\n\n#### Automated Verification:\n\n"
+            "- [ ] `mise run check` passes\n- [ ] `mise run lint` passes\n"
+        )
+        finished = subprocess.run(
+            [sys.executable, str(SCRIPT), str(plan), "--repo", str(repo)],
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, HOME=str(repo), PATH=f"{repo}{os.pathsep}{os.environ['PATH']}"),
+        )
+        outcomes = [row.split()[2] for row in finished.stdout.splitlines() if row.startswith("CHECK ")]
+        self.assertEqual((1, ["ENV", "BROKEN"]), (finished.returncode, outcomes), finished.stdout)
+
 
 class CappedRunTest(unittest.TestCase):
     """dry_run starts each criterion's command inside the shared capped slice when the machine can run one."""
