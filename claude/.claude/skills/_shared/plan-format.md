@@ -27,7 +27,7 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
 - Multi-phase plans open with `Phase 0: Contracts` — the coordination surface
   between slices/streams (shared types, schemas, API shapes, migration
   sketches) as committable content, not prose.
-- In a multi-phase plan, `Phase 1: Walking skeleton` follows Phase 0: the thinnest end-to-end path (`/code` stops after it for calibration).
+- In a multi-phase plan, `Phase 1: Walking skeleton` follows Phase 0: the thinnest end-to-end path (`/code` stops after it for calibration). Then what costs most when wrong: stored data, access, sends, races.
 - Phase 0 is `(risk: high)` and FROZEN at approval — mid-plan changes are stop-and-surface Plan Deviations, never silent edits.
 - No parallel fan-out before the skeleton lands.
 - Single-slice plans may fold contracts into Phase 1 (state so). Front-load only the inter-slice surface.
