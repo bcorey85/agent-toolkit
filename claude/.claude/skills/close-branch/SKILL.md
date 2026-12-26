@@ -139,11 +139,19 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 
 ## Step 6: walk and last message
 
-**Walk the change** as `~/.claude/skills/_shared/walk.md` says. Then add the parts below in full to `<state>` under `## Close report`, and print the block after them as the last message. It fits one screen (`~/.claude/display.md`). Its lists have a short line for each thing they name: never two joined, one left out, or only a count.
+**Walk the change** as `~/.claude/skills/_shared/walk.md` says. Then add the parts below in full to `<state>` under `## Close report`, and print the block after them as the last message. It fits one screen (`~/.claude/display.md`): no row is longer than 75 characters, and each label has one row. `Left in the code:` follows these rules:
+
+- One row each: what goes wrong, and for whom. Why and where stand in the report.
+- Failed checks, criteria not met and the subjects of the asks come first, then the rest by harm.
+- Never leave one out or join two. With more than 12, give one row to a group, with its number.
+- A case that only a fake or the docs of an outside service showed, never the real service, gets a row: the case, and what goes wrong if the service acts otherwise. Several may share one row with their number and the service's name.
+- Structure points that the plan keeps share the last row: how many there are, and that the report has them.
+
+The parts of the report:
 
 - **Findings:** each line of the list in `<state>`, with what happened to it: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, still open, or an ask. Then each effect on a user that stays, also when its criterion counts as met. Say if `stop.md` was missing or of another task.
 - **Criteria:** each as plan-verifier last answered it. What only a person can check stays open: say how to check it, and start no work on it after the commit. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.
-- **Checks:** each command and its result, and whether credit was recorded, or why not.
+- **Checks:** each command and its result, and whether credit was recorded, or why not. Then each case never seen on the real outside service, and what stood in for it.
 - **Not reviewed:** each file unread or read in part, by which reviewer, and the fixes no reviewer read; or none.
 - **Files:** what cleanup deletes (the plan folder, and each of `extra_files` by name; or none), each file `write_stop.py` moved, and the `excluded` files of `lane_check.py`.
 
@@ -152,17 +160,14 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 **Findings:** <how many fixed, shown wrong and deferred; the fixes a user notices most>
 **Checks:** <what passed; each that failed; each not run or left to CI>
 **Not reviewed:** <each file and fix no reviewer read, or "nothing">
+**Only a person can check:** <how many checks, named by phase or criterion; the report has the steps>
 **Walk:** <how many notes in hunk, and where to start>
+**Full report:** <path of `<state>`, from the repo root when it is inside>
 
 **Left in the code:**
-- <a line each: every finding open, deferred or ruled to stay, every criterion not met, every effect on a user that stays; or "nothing">
+- <a row each: every finding open, deferred or ruled to stay, every criterion not met, every effect on a user that stays, every case never seen on the real service; or "nothing">
 
-**Only a person can check:**
-- <a line each: what to do, and what to see>
-
-**Full report:** <path of `<state>`>
-
-<the asks; the last is the yes to Step 7: the commit, and every file cleanup deletes>
+<the asks, two rows each: what to decide, and your recommendation with its reason; the last is the yes to Step 7: the commit, and every file cleanup deletes>
 ```
 
 ## Step 7: commit and guarded cleanup
