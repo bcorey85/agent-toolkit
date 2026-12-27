@@ -1,7 +1,7 @@
 # Phase 3: Scope
 
 7. **Determine scope** (frontend / backend / fullstack) from the ticket, the
-   research, and the codebase. State the scope for the `architect` dispatch.
+   research, and the codebase.
 
 8. **Pick the depth.** Default is STANDARD. State it in one line.
 
@@ -20,11 +20,10 @@
    Upgrade mid-run: queue >5 decisions, or a migration, index, table, endpoint or dependency
    the ticket did not imply → DEEP, say so.
 
-   A well-written ticket does not qualify for GO-LEAN. Apply every condition
-   above, regardless of whether the ticket supplies an approach.
+   A well-written ticket, or one with an approach, still has to meet every GO-LEAN condition.
 
    Go-lean handling: draft the plan from existing patterns, then enter Phase 6 at
-   step 16 for persistence, checks, and review. Use STANDARD's checks and rounds. With no rulings, `## Decisions` reads
+   step 16. Use STANDARD's checks and rounds. With no rulings, `## Decisions` reads
    `None — pure configuration; see Constraints.` and
    `## Approaches Considered and Not Taken` reads `N/A — go-lean path (no architect ran)`.
 

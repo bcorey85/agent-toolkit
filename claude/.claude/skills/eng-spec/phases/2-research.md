@@ -16,7 +16,7 @@
    **Pass the ticket by path, never inline**, and don't hand-edit `01-questions.md`.
 
    Exits non-zero with `UNRESOLVED` → a question is entangled with the goal.
-   Re-run once. A second `UNRESOLVED` → stop and report it; don't wave it through.
+   Re-run once. A second `UNRESOLVED` → stop and report it.
 
    **The user cancels while research runs** → stop the script, then delete only
    `<task-dir>/01-questions.md` with a plain `rm <path>` (no flags), and tell the user the
