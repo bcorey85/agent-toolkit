@@ -163,7 +163,7 @@ The parts of the report:
 **Checks:** <what passed; each that failed; each not run or left to CI>
 **Not reviewed:** <each file and fix no reviewer read, or "nothing">
 **Only a person can check:** <how many checks, named by phase or criterion; the report has the steps>
-**Walk:** <how many notes in hunk, and where to start>
+**Walk:** <how many `NOTE: Review` comments, and where to start; stops only in hunk>
 **Full report:** <path of `<state>`, from the repo root when it is inside>
 
 **Left in the code:**
@@ -173,6 +173,8 @@ The parts of the report:
 ```
 
 ## Step 7: commit and guarded cleanup
+
+Before any edit, staging, commit or cleanup after the walk, run `clear-review-notes`; stop on conflict. When it says that notes are still staged, stage the reviewed changes again.
 
 - **User close:** Never commit or delete anything before the user approves, after the last message. When the branch is pushed, read CI status for the reviewed commit with `gh run list --branch <branch> --json headSha,status,conclusion` and report it. Never ask the user to wait, push, or open a PR. Write no evidence or tick in the plan, run no `check-plan`, and never ask about an ADR or add its line to the plan.
 - **Autonomous lane:**

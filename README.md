@@ -121,8 +121,8 @@ Each phase runs this sequence:
 3. The repo's change-file check, when it has one.
 4. It checks off the phase and reports what is not handled yet. Safe planned gaps have one `TODO:` at the decision,
    unless the repo forbids it. The change that handles the case removes the comment. None survive close.
-5. After checks it adds 3–6 temporary numbered review comments for the walk. Read the diff and leave your remarks
-   in hunk. Where comments cannot go, and throughout close, the walk uses hunk notes instead.
+5. After checks it adds 3–6 temporary numbered review comments for the walk. Close does the same for the whole branch.
+   Read the diff and leave your remarks in hunk. Where comments cannot go, the walk uses hunk notes instead.
 
 At every phase stop run the human checks. Say **commit and continue**, or run `clear-review-notes` in the checkout before
 staging and committing yourself, then say go. To resume after `/clear`, use `/code resume <plan>`. `clear-review-notes` uses

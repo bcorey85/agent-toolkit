@@ -24,7 +24,7 @@ The rows go through `python3 ~/.claude/scripts/telemetry/reflect_rows.py <verb>`
    echo "$base" && git diff --stat "$base" "$tip" && git status --short
    ```
 
-   The `if` is for a merged branch: its base is where it left the default branch before the merge that took it in. If `origin/HEAD` is unset, set `default` by hand to `origin/main`, then `origin/master`. The scope is `git diff <base> <tip>`, plus the uncommitted and untracked files when `tip` is `HEAD`. Done when you hold the base hash and the changed-file list.
+   The `if` is for a merged branch: its base is where it left the default branch before the merge that took it in. If `origin/HEAD` is unset, set `default` by hand to `origin/main`, then `origin/master`. The scope is `git diff <base> <tip>`, plus the uncommitted and untracked files when `tip` is `HEAD`. Judge no `NOTE: Review <n>` line: it is a temporary walk that goes before the commit. Done when you hold the base hash and the changed-file list.
 
    If the diff is empty but the branch has commits, it was merged with no merge commit: take as base the commit the branch was created at, the last line of `git reflog show --format=%H <branch>`, or ask the user for it. Run `log --stopped`, say so and stop only when the branch has no commit and no uncommitted change of its own. When `tip` is not the checked-out branch, pass `--branch <branch>` to `list`, `log` and `catch`.
 
