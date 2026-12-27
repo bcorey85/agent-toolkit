@@ -60,7 +60,7 @@ Speculative infrastructure needs explicit user approval. Mark the proposal ⚠ i
 
 Seed the plan's `## Reuse Map` from `02-research.md`'s `## Reuse Inventory` when the research doc has one, THEN add what your own search found.
 
-Every NEW unit (helper, service, util, component, hook) this plan introduces gets one Reuse Map line: ``- New `<name>`: <why no listed unit covers it>. Searched: `rg <args>` → <N> hits``. The `rg` searches by what the unit does, not only its name; N is the lines it prints outside the plan's folder. `plan_check.py` reruns it.
+Every NEW unit this plan introduces (helper, service, util, component, hook, query, constant, and each of these in the tests) gets one Reuse Map line: ``- New `<name>`. Nearest: `<path>:<name>`. Both do: <the steps the two share>. One home: <where those steps will stand, and the phase that moves them there>. Differs: <what stays apart>. Searched: `rg <args>` → <N> hits``. The nearest is the existing piece that shares the most steps, public or private; write `Nearest: none` when no piece shares any, and `Both do: nothing` when the shared steps come to two lines or less. Compare step by step, never whole: pieces that must return different things often share the steps around the difference. Shared steps of more than two lines get one home before the new unit uses them: the phase that builds the unit orders the move and names the callers to update. Leave apart what only looks alike: steps that would not have to change together. Never call a piece for an act its name does not say. The `rg` searches by what the unit does, not only its name; N is the lines it prints outside the plan's folder. `plan_check.py` reruns it.
 
 ## Output Format
 
