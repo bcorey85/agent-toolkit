@@ -27,7 +27,7 @@ The ticket says what must be true when the work is done. The plan decides the co
 - **Write what a person or another system can observe.** No files, functions, classes, tables, libraries, internal names or designs.
 - **Names outsiders depend on are behavior:** an API field, a command, an outside service the user asks for.
 - **The request names code** → write the behavior behind it. If you can't tell what that is, ask.
-- **The work is on the code itself** (an upgrade, a cleanup) → name that goal once, in the summary. Acceptance says what gets better and what stays the same.
+- **All of the work is on the code itself** (an upgrade, a cleanup) → name that goal once, in the summary. Acceptance says what gets better and what stays the same.
 
 Not "add a `retry_send()` helper" but "a message that failed to go out is sent again".
 
@@ -52,7 +52,7 @@ The contract kills _padding_, not _content_. Some things are terse AND essential
 
 - **Open questions / blocking dependencies** → `## Open Questions` in the body. Anything awaiting a named owner or gating dependency — action items, not discovery; preserve every one with its owner.
 - **Load-bearing examples** → keep in the body. A sample that _pins_ the requirement (input/output, payload) is definition, not verbosity — reproduce faithfully. Skippable illustrations → Notes.
-- **Verbatim stakeholder asks** → exact quote + attribution. Never reword or drop (park long ones in Notes). When the quote names code, a bullet beside it says the behavior.
+- **Verbatim stakeholder asks** → exact quote + attribution. Never reword or drop (park long ones in Notes). The request you were given is no such ask. A quote that names code stays out: the ticket gets the behavior behind it.
 
 Litmus test before cutting a line: _is this padding, or is it a specific the implementer/reviewer can't reconstruct?_ Padding and code detail go. Other specifics relocate at most — they never disappear.
 
@@ -94,6 +94,7 @@ Explore the codebase (Glob/Grep/Read) for what happens today, how big the work i
 
 - `createJiraIssue` (set `parent` for epic children).
 - Report the new key + URL and a one-line summary of what you filed. Don't paste the whole description back.
+- The request named code → one line on what you left for the plan to decide.
 
 ## Arguments
 
