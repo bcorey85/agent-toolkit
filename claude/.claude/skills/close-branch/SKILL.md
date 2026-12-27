@@ -35,7 +35,7 @@ Run `clear-review-notes` first, even after a user commit. Report removals; stop 
 When the user sends this task straight from a phase stop to close, mark that stop answered as `~/.claude/skills/code/SKILL.md` § Phase end says.
 Keep the returned plan, folder and criteria target through cleanup. Only a null `task_dir` means no folder to clean up. `extra_files` are the folder's files that are not plan files: move each one worth keeping out with `git mv`, unchanged, and commit before Step 2.
 
-**Ticket.** With a `00-ticket.md` in the task dir, refetch the ticket per `~/.claude/skills/_shared/jira-ticket.md`, rewrite that file's `## Comments` section, and commit it before the review when git tracks it. With a `prior-work.md`, run `/escape prod`.
+**Ticket.** With a `00-ticket.md` in the task dir, refetch the ticket from the source it names (Jira per `~/.claude/skills/_shared/jira-ticket.md`), rewrite that file's `## Comments` section, and commit it before the review when git tracks it. A ticket that only a local file or this folder holds has nothing to refetch: keep it as it is. With a `prior-work.md`, run `/escape prod`.
 
 `<criteria>` is the ticket, task dir or plan resolved here or named by the caller; the ticket's ACs always count. For a ticket-only run with no task dir, pass GitHub issues as they are (each its url or `owner/name#n`, space-separated) and write no `00-ticket.md`. Fetch any other ticket per `jira-ticket.md` into `00-ticket.md` in the folder `bash ~/.claude/scripts/tools/resolve-task-dir.sh --branch-home` prints: that folder is then task dir and `<criteria>`.
 
