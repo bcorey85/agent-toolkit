@@ -2,7 +2,7 @@
 
 A new unit's line in a plan's `## Reuse Map` reads
 
-    - New `<name>`: <why no listed unit covers it>. Searched: `rg <args>` → <N> hits
+    - New `<name>`. <what architect-core's Reuse Map asks for>. Searched: `rg <args>` → <N> hits
 
 where N is the number of lines the search prints. The check reruns the search from the repo root, with the plan's folder
 left out (only the plan file when it sits at the repo root), and fails a line whose count differs, whose search is not
@@ -23,7 +23,7 @@ from rg_options import FILE_OPTIONS, PROGRAM_OPTIONS, REGEXP_OPTIONS, parse_rg_a
 REUSE_MAP_HEADING = "Reuse Map"
 NEW_UNIT_LINE = re.compile(r"^\s*[-*]\s+New\s+`([^`]+)`")
 SEARCH_LINE = re.compile(r"Searched:\s*`([^`]+)`\s*(?:→|->)\s*(\d+)\s+hits?\b")
-SEARCH_FORM = "- New `<name>`: <why>. Searched: `rg <args>` → <N> hits"
+SEARCH_FORM = "- New `<name>`. Nearest: <piece>. ... Searched: `rg <args>` → <N> hits"
 SEARCH_TIMEOUT_SECONDS = 60
 
 
