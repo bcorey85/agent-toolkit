@@ -109,7 +109,7 @@ Find concepts the code names more than one way, and names that mean more than on
 
 Trace the value or action between the defining code and its callers. Count uses by meaning, not spelling.
 For competing names show where both denote the same concept; for an overloaded name show both domain meanings.
-Group inflections of a term together. Exclude intended audience labels and externally fixed keys.
+Group inflections of a term together. Skip `NOTE: Review <n>` lines, a temporary walk. Exclude intended audience labels and externally fixed keys.
 For a stale entry check the referenced source.
 
 Output, worst first (most uses split across names):
