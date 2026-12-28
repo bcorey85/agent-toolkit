@@ -12,7 +12,7 @@ evidence: ["bench run", "user rule"]
 watches: []
 asked: "2026-12-28T16:36-06:00: the user said yes to adding the line about repeated test setup to the structure reviewer, taking the contradicting words out of the test rules, and landing both on master; earlier that day they ruled that a cleanup block repeated from other test files is a defect to send back in review"
 unmeasured: "The bench ran on the text of v2.11.0, not on this one. The cut in the test reviewer's pack was not in it. The bench missed one of its own limits: a known find in app code was lost in 2 of 2 reviews."
-queue: "1081"
+queue: "1101"
 ---
 
 ## Change
