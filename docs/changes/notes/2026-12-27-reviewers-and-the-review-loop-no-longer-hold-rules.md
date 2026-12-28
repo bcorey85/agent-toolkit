@@ -2,7 +2,7 @@
 type: "Change"
 change_type: "fixed"
 title: "Reviewers and the review loop no longer hold rules they cannot both obey"
-description: "Six pairs of contradicting rules in the reviewer texts and the review loop are ended by narrowing or deleting one side of each."
+description: "Seven pairs of contradicting rules in the reviewer texts and the review loop are ended by narrowing or deleting one side of each."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-27T23:39:30-06:00"}
 seq: 13
 origin: "session-report"
