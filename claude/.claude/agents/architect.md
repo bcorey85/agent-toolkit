@@ -26,7 +26,7 @@ Design every layer the task touches: backend (data models, schemas/migrations, A
 Include what applies to the task's layers:
 
 - **Backend**: data models, schemas/migrations, API contracts (endpoints, methods, request/response shapes, status codes, error structures, pagination/filtering, ISO-8601 datetimes)
-- **Frontend**: component hierarchy with props/emits interfaces and TypeScript types; state management and data flow per the project's existing library/pattern; API integration (endpoints, data shapes, loading/error/empty states for every data-fetching component); styling (existing patterns/variables, responsive breakpoints and behavior); accessibility (WCAG-relevant keyboard nav, ARIA, labels) for interactive elements
+- **Frontend**: a file for each component, state unit and service, placed by § Where UI code goes in `~/.claude/rules/frontend-style.md`, which you Read first; component hierarchy with props/emits interfaces and TypeScript types; state management and data flow per the project's existing library/pattern; API integration (endpoints, data shapes, loading/error/empty states for every data-fetching component); styling (existing patterns/variables, responsive breakpoints and behavior); accessibility (WCAG-relevant keyboard nav, ARIA, labels) for interactive elements
 - **Deviations** from existing patterns, each with the reason
 
 ## Plan Body Sections
