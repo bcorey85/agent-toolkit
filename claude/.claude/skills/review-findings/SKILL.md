@@ -42,7 +42,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
    - `no-review`: `<round budget>` 1; else 2.
    - `+fast`: coder model `haiku`.
 
-2. **Handle the loop's result block** when it ends. In either stop below, include `coverage` verbatim when present, on its own line outside credit, and the combined `HELPER TRIAL:` line if present, outside the findings.
+2. **Handle the loop's result block** when it ends. In either stop below, include `coverage` verbatim when present, unless the stop is cut, on its own line outside credit, and the combined `HELPER TRIAL:` line if present, outside the findings.
    - `action: ask`: write each ask (id, `file:line`, title, detail) plus blockers, failed checks and nonempty `strays`, `unread` and `read_in_part` to the stop file and STOP. Never rule a user-handed ask yourself.
    - `action: done`: write `<run folder>/loop-end-<stamp>.json` from the result block and `<state>`, then run each of these that applies; a failure never blocks:
 

@@ -110,7 +110,7 @@ Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line
 
 Never graded: a gap below the impact bar in a behavior that neither the plan nor the ticket states; a request for a case only to make a test more complete.
 
-Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL`, `CULL-COVERED` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is an `ask` at must-fix. `REQUIRES-MUTATION` is not graded until the mutation runs, then takes the verdict the run gives. `UNVERIFIABLE`, an expected value that no source backs, = `ask` in every scope. `PINS-BUG` = test:S2 (the code half goes to the code seat). `WEAK` on a plan line that is not an acceptance sentence = test:S1. `WEAK` on an acceptance sentence = test:M1 when it is the only test, otherwise test:S1.
+Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL`, `CULL-COVERED` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is an `ask` at must-fix. `REQUIRES-MUTATION` is not graded until the mutation runs, then takes the verdict the run gives. `UNVERIFIABLE`, an added expected value that no ticket, criterion, plan line or derived intent backs, = `ask` in every scope but `cull-all`. `PINS-BUG` = test:S2 (the code half goes to the code seat). `WEAK` on a plan line that is not an acceptance sentence = test:S1. `WEAK` on an acceptance sentence = test:M1 when it is the only test, otherwise test:S1.
 
 ### Calibration — the bar for each finding
 

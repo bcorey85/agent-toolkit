@@ -16,7 +16,7 @@ queue: "1087"
 
 ## Change
 
-Pair 18 of agent-evals #1087. `claude/.claude/skills/_shared/fork-runner.md` § Ending the run hands back: a stop that overflows a screen is saved whole under `## Stop` in the loop's state file, then cut as `display.md` says, and names that file. Both review skills end through this section. The relay stays word for word.
+Pair 18 of agent-evals #1087. `claude/.claude/skills/_shared/fork-runner.md` § Ending the run hands back: a stop that overflows a screen is saved whole under `## Stop` in the loop's state file, then cut as `display.md` says, and names that file. `claude/.claude/skills/review-run/SKILL.md` and `claude/.claude/skills/review-findings/SKILL.md` end through this section; `coverage` stays verbatim there unless the stop is cut. The relay stays word for word.
 
 ## Evidence
 
@@ -24,7 +24,7 @@ The relay (`code_relay.py`) orders the stop word for word, `display.md` allows 3
 
 ## Result
 
-A long review ends with a stop that fits the screen: every ask, blocker and failed check on its own row, the rest in the named file. Not measured.
+A long review ends with a stop that fits the screen: every ask, open finding, should-fix left in, stray and failed check on its own row, the rest in the named file. Not measured.
 
 ## Watch
 
