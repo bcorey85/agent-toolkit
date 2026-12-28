@@ -618,7 +618,11 @@ def main():
         return 0
     internal = False
     try:
-        run(sys.stdin.buffer.read().decode("utf-8", "replace"))
+        raw = sys.stdin.buffer.read().decode("utf-8", "replace")
+        run(raw)
+        if bash_ast.lines_were_split():
+            with bash_ast.lines_unsplit():
+                run(raw)
     except BlockError as blocked:
         hook_input.emit_decision("deny", str(blocked))
     except Exception as error:

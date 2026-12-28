@@ -115,7 +115,21 @@ def read_calls(text):
     by its last value, and each call that differs from every call of the first reading is added as handed on by `$`.
     A value only adds calls, so a variable never makes a command read safer than it reads unexpanded. The command is
     unreadable when a variant cannot be read, when there are too many to read, or when a program's name comes from a
-    variable the command gives no plain value."""
+    variable the command gives no plain value.
+
+    Where lines were split, the grammar's own reading adds its calls too, so splitting never lets a command through."""
+    reading = _read_one_way(text)
+    if not bash_ast.lines_were_split():
+        return reading
+    with bash_ast.lines_unsplit():
+        unsplit = _read_one_way(text)
+    calls = reading.calls + tuple(call for call in unsplit.calls if call not in reading.calls)
+    targets = reading.write_targets
+    targets += tuple(target for target in unsplit.write_targets if target not in targets)
+    return Reading(calls, targets, reading.unreadable or unsplit.unreadable)
+
+
+def _read_one_way(text):
     reader = _CallReader()
     reader.read_text(text, depth=0, handed_by="")
     joined = MIDWORD_CONTINUATION.sub("", text)
