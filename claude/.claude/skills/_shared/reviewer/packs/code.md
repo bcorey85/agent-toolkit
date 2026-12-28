@@ -68,7 +68,7 @@ Access: for each record this change adds or stores more about, name the people w
 
 ### Stay in scope
 
-Review only the files in the handoff (or the diff). Do not expand into unchanged files for context unless a specific finding requires it. Standing exceptions: tracing whether a flagged path is reachable, verifying the supplying side of a config/env read introduced in the diff, opening each copy of changed state in Step 3, and each route in Step 4.
+Review only the files in the handoff (or the diff). Do not expand into unchanged files for context unless a specific finding requires it. Standing exceptions: each read the prompt asks for, tracing whether a flagged path is reachable, verifying the supplying side of a config/env read introduced in the diff, opening each copy of changed state in Step 3, and each route in Step 4.
 
 ### Report
 

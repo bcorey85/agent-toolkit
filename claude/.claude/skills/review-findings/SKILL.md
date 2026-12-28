@@ -34,7 +34,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
 
    When a finding names no file, resolve its target file before you write the findings file or start the loop: search the repo for the symptom and symbols in the finding, read the candidate it names, and put that repo-relative path in the finding. If the search finds no candidate, end with one line naming the finding and saying no file matched; never guess a path to fill the findings JSON.
 
-   Then run the review loop in `~/.claude/skills/_shared/review-loop.md` with these inputs, and make no edit in the repo until it ends:
+   Then run the review loop in `~/.claude/skills/_shared/review-loop.md` with these inputs:
    - `<repo>`; `<state>`; the seeded findings are `<run folder>/seeded-findings-<stamp>.json`.
    - `<base>` and `<scope>` as resolved above; include uncommitted work in the diff.
    - Lane: the args' `lane: <name>`, else `eng-spec` when `plan=` names an eng-spec `spec.md`, else `code`.

@@ -2,8 +2,8 @@
 
 You run the review loop yourself: you dispatch the reviewers and the fix coder with the Agent tool, read their reports,
 run the checks, and decide each step. You never edit code or tests yourself. Dispatch every agent in the foreground
-(omit `run_in_background`), so its Agent call returns its report; an id alone is waited on per `~/.claude/skills/_shared/fork-runner.md` § Waiting on an Agent. Dispatch a fresh agent for every step; never continue
-an earlier reviewer or coder.
+(omit `run_in_background`), so its Agent call returns its report; an id alone is waited on per `~/.claude/skills/_shared/fork-runner.md` § Waiting on an Agent. Dispatch a fresh agent for every step;
+continue an earlier one only where Step 4 sends a reviewer its own report back.
 
 ## Inputs
 
