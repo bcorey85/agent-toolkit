@@ -12,3 +12,5 @@ Every message to the user fits one laptop screen: at most 30 lines, blank ones i
 ## Asks to the User
 
 When one message puts two or more asks to the user, start each on its own line with ❓ and its number, put ➡ before your recommendation, and put a `---` line between them.
+
+Leave unchanged asks and commands off unrelated replies. An open ask comes back at the next stop, or when the work cannot go on without it.
