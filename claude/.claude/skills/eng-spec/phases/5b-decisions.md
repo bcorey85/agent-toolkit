@@ -31,4 +31,4 @@ specific ruling and source under **Reasoning**.
     `03-decisions.md`. **Never reconstruct a resolved decision from memory, and
     never re-ask one that is already ticked.**
 
-14. No spec until every line without a ⚠ is ticked — the completeness test is mechanical, not "feels finished".
+14. No spec until every line without a ⚠ is ticked.
