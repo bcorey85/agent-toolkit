@@ -59,13 +59,13 @@ A passing test proves only what it opens. Before you call an AC `covered` or `do
 1. Write down what the AC promises, and for whom. A word such as any, every, never, hidden or everywhere promises it for every way a person or program can reach the thing.
 2. Search the code for those ways, unchanged files included: screens, API reads and writes, data in and out, documents and messages, admin and history, background jobs.
 3. Read the assertions of each test you cite, never its name alone, and note which ways it really opens and what it checks there. A test that opens only the detail page proves only the detail page.
-4. For each way no test opens, read its code. The promise breaks there → `partial`, with that `file:line`. It calls the same guard that a cited test proves → covered. It has its own code and the promise holds as you read it → covered by reading, with the `file:line`. Ask for a test there (`partial`) only when the AC names that way, or when that code alone decides who gets access or whether data is lost.
+4. For each way no test opens, read its code. The promise breaks there → `partial`, with that `file:line`. It calls the same guard that a cited test proves → covered. It has its own code and the promise holds as you read it → covered by reading, with the `file:line`. Never ask for a test there.
 
-List the ways you checked, with the ones a test opens marked. For an AC about access, the tests must show both the person refused and the person allowed.
+List the ways you checked, with the ones a test opens marked. For an AC about access, check the person refused and the person allowed, by a test or by reading.
 
 ### Changed tests
 
-Read every test the diff adds, changes or deletes, those of the fixes too. For each added one, name the failure it alone would catch; when another test already catches it, report it as a cull. A deleted case, a looser assertion, a skip, or a test user given more rights than before weakens it, unless the ticket or a recorded ruling asks for that. Report it on the AC it guarded, as `partial`.
+Read every test the diff adds, changes or deletes, those of the fixes too. For each added one, name the failure it alone would catch; when another test already catches it, or when it proves no ticket AC and its failure is not reached in normal use, likely and costly, report it as a cull. A deleted case, a looser assertion, a skip, or a test user given more rights than before weakens it, unless the ticket or a recorded ruling asks for that. Report it on the AC it guarded, as `partial`.
 
 **Skip plan items under `What We're NOT Doing`** — never a ticket AC.
 
@@ -78,9 +78,9 @@ Read that file. For **every** id in it, verdict:
 - **covered** — name the test that asserts it, `file:line`, and say in one clause why that test
   fails if the AC is violated.
 - **manual** — listed under `## Manual only`, and only a person can check it.
-- **bar-exempt** — a non-ticket AC (such as under `## Damage-path additions`) that states no behavior the plan describes and whose failure is not likely and costly in normal use; verified by diff evidence (`file:line`), not a required test.
+- **bar-exempt** — a non-ticket AC (such as under `## Damage-path additions`) verified by diff evidence (`file:line`): it never needs a test.
 - **no-test** — `ac-proof.md` asks for none.
-- **MISSING** — a ticket AC lacks the test `ac-proof.md` asks for (or a non-ticket AC that states a behavior the plan describes, or whose failure is reached in normal use, likely, and costly). Quote the AC verbatim.
+- **MISSING** — a ticket AC lacks the test `ac-proof.md` asks for, or a non-ticket AC has no diff evidence. Quote the AC verbatim.
 
 Judge by **behavior, not markers**: tests carry no ids to grep — read the AC, read candidate, decide whether it would actually fail if the behavior broke. Where the AC's sentence and the test's assertion differ, quote both.
 

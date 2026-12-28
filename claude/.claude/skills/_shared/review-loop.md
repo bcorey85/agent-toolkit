@@ -125,8 +125,8 @@ the plan answers is not an ask: do not file it.`
 
 Then `<notes>`.
 
-Then, for the test-reviewer with a plan: `The plan's test strategy binds every phase. File a fix for each changed
-source the diff leaves without the tests it asks for:` followed by the plan's Testing Strategy section.
+Then, for the test-reviewer with a plan: `The plan's test strategy says how to test, never what must have
+a test:` followed by the plan's Testing Strategy section.
 
 Then, for the test-reviewer in `branch-exit` scope (`/review` only): `scope: cull`, then the spec path and the
 `acceptance-criteria.md` path beside the plan (`none` for each that does not exist).

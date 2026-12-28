@@ -4,7 +4,7 @@ The one place that decides which final proof a ticket AC needs. Your own file sa
 
 Take the first line that fits the AC, and each part of it on its own: a part that a test can check never goes to a person. A ticket promise in a comment or under `## Manual only` is judged the same way.
 
-1. **A test can check it**: a test that the suite collects and runs, and that would fail if the promise broke. This comes first, also for what a user sees.
+1. **A test can check it**: a test that the suite collects and runs, and that would fail if the promise broke. This comes first, also for what a user sees. One test of the AC's happy path is enough: settle its other cases by reading the code.
 2. **Only a person can check it**: the captured evidence of that person's check. A line on a checklist is no evidence.
 3. **No test can apply to it**, such as a README typo: the code itself, read, with a one-line reason why no test applies.
 
@@ -14,4 +14,4 @@ Judge what the change can do, never its file type: a config default can change p
 
 This is the proof the finished branch needs, not when a test runs. A scheduled run is neither a failure nor proof, and a test marked pending or skipped has not run.
 
-Your own file decides which non-ticket criteria need a test. When one does, the same test proof applies.
+A criterion from outside the ticket needs no test: the code, read, settles it.

@@ -57,7 +57,7 @@ Copy each repo-internal import path from an existing import or module manifest b
 
 ## Async actions in a view
 
-For each async action you add to a view, decide what every control does while it runs and what happens if the view closes: block it or cancel it. Clear all view state on close. Test one control used mid-request and one close-and-reopen.
+For each async action you add to a view, decide what every control does while it runs and what happens if the view closes: block it or cancel it. Clear all view state on close.
 
 ## Fixing a review finding
 
@@ -69,11 +69,11 @@ Search old wording and values. Update all affected comments, docstrings, docs an
 
 ## Tests are yours
 
-Write one test per behavior the phase's plan (else the request) states, even with no test listed; ticket criteria and listed tests count. Beyond these, test only the async cases above and a failure (1) reached in normal use, (2) likely, (3) costly (data loss, security, crash, wrong result, blocked flow). Every new case, row, assertion or fixture meets this rule. Never grow a test for another fix.
+<!-- required-tests -->Only a ticket AC requires a test: one, for its happy path, at the boundary a user or caller reaches; an existing one counts. With no ticket, the request stands in. Nothing the plan or a session adds requires one. Any other test is optional, and only for a failure (1) reached in normal use, (2) likely, (3) costly (data loss, security, crash, wrong result, blocked flow).<!-- /required-tests --> Cases, rows, assertions and fixtures meet this rule. Never grow a test for another fix.
 
-- Follow the project's test layout and assert plan/AC behavior, not implementation details. Keep test and helper modules cohesive (split >600–800-line god files by domain; in Rust use submodules under `tests/<domain>/main.rs`). Prefer in-process calls over CLI subprocesses unless testing CLI parsing, exit codes, or process lifecycle.
-- Search the suite at every layer before adding a test. Delete any test that duplicates an existing catch, only checks/self-mocks its unit, calls a private helper directly, pins verbatim markdown, tests the framework, restates code, or pins verbatim message wording or a constant/registry value no AC/plan/request names.
-- Test a rule's cases at one layer, with at most one wiring test per other entry point. Test one input per branch.
+- Follow the project's test layout and assert the behavior the AC names, not implementation details. Keep test and helper modules cohesive (split >600–800-line god files by domain; in Rust use submodules under `tests/<domain>/main.rs`). Prefer in-process calls over CLI subprocesses unless testing CLI parsing, exit codes, or process lifecycle.
+- Search the suite at every layer before adding a test. Delete any test that duplicates an existing catch, only checks/self-mocks its unit, calls a private helper directly, pins verbatim markdown, tests the framework, restates code, or pins verbatim message wording or a constant/registry value no ticket AC names.
+- Test a rule's cases at one layer, with at most one wiring test per other entry point.
 - Acceptance criteria (`acceptance-criteria.md`) are the spec; if one is wrong, redundant, or unimplementable, stop and report.
 - Never leak private workflow provenance into committed code, comments, or filenames (branch/PR/issue/phase numbers, decision IDs like `D4`/`AC2`, plan paths, pipeline nouns, agent provenance, the user's name, or sign-offs). Write reasons standalone.
 
