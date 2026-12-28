@@ -27,7 +27,7 @@ Old against new toolkit on the finished diffs of four public changes, Opus, medi
 
 ## Result
 
-Known copies gone: old 3 of 14, new 9 of 14 (5 more half gone). Test helpers: old 1 of 10, new 5 of 10. Pairs that must stay apart: old merged one once; new merged none, but removed one unrequested pair of limits in both runs and asked about it. Type checks and tests: no new failure. Extra change lines: old 4,169, new 5,776. Cost: old 2.43 USD a run, new 2.65. Fourteen runs cannot separate the parts of this change.
+Known copies gone: old 3 of 14, new 9 of 14 (5 more half gone). Test helpers: old 1 of 10, new 5 of 10. Pairs that must stay apart: old merged one once; new merged none, but removed one unrequested pair of limits in both runs and asked about it. Type checks and tests: no new failure. Extra change lines: old 4,169, new 5,776. Cost: old 2.43 USD a run, new 2.65. Fourteen runs cannot separate the parts of this change. A blind read of every merge found unannounced behavior changes about even, old 18 and new 20. Four more runs with the later fixes removed no more copies, and one merged a pair that must stay apart.
 
 ## Watch
 
