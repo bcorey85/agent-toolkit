@@ -15,7 +15,7 @@ watches: []
 
 ## Change
 
-- `claude/.claude/skills/eng-spec/phases/5-interview.md` (step 12d): `## Intent` now takes "the user's words or the relayed answer", dated.
+- `claude/.claude/skills/eng-spec/phases/5-interview.md` (step 12d): `## Intent` now takes "the user's words or relayed answer", dated and attributed.
 
 ## Evidence
 

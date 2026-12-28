@@ -33,7 +33,7 @@ Run `clear-review-notes` first, even after a user commit. Report removals; stop 
 - Any other `stop`: resolve the exact folder first; a legacy plan needs a deletable folder under `docs/plans`.
 
 When the user sends this task straight from a phase stop to close, mark that stop answered as `~/.claude/skills/code/SKILL.md` § Phase end says.
-Keep the returned plan, folder and criteria target through cleanup. Only a null `task_dir` means no folder to clean up. `extra_files` are the folder's files that are not plan files: move each one worth keeping out, unchanged. A lane commits the move before Step 2, a user close in Step 7.
+Keep the returned plan, folder and criteria target through cleanup. Only a null `task_dir` means no folder to clean up. `extra_files` are the folder's files that are not plan files: move each one worth keeping out with `git mv`, unchanged. A lane commits the move before Step 2, a user close in Step 7.
 
 **Ticket.** With a `00-ticket.md` in the task dir, refetch the ticket from the source it names (Jira per `~/.claude/skills/_shared/jira-ticket.md`) and rewrite that file's `## Comments` section. When git tracks it, commit it at the same time as such a move. A ticket that only a local file or this folder holds has nothing to refetch: keep it as it is. With a `prior-work.md`, run `/escape prod`.
 
@@ -89,7 +89,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 **Decide before any edit.** Give every line of the list one end:
 
-- **The user decides** (`ask`): a change to a ticket AC that **Plan impacts** in `~/.claude/skills/code/SKILL.md` leaves to the user, also one that the plan or its decision log made without the recorded sign-off it needs, a criterion left broken, a product or scope choice, protected text (the review loop's § Step 4), a dependency, whatever **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` holds, and any fix that gives or takes access to see, change or delete something where no AC asks for it.
+- **The user decides** (`ask`): a change to a ticket AC, also one that the plan or its decision log made without the user's recorded sign-off, a criterion left broken, a product or scope choice, protected text (the review loop's § Step 4), a dependency, whatever **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` holds, and any fix that gives or takes access to see, change or delete something where no AC asks for it.
 - **You decide** the rest: `fix`, or `rejected` only when the claim is wrong or the choice is contained and you can defend it. Never reject a must-fix for its cost.
 - **An open point, or a problem that breaks a criterion**, whoever found it, you included, ends as `fix`, as `rejected` with the code or test that shows it harmless, or as an `ask` that says what goes wrong for a user and names any criterion it breaks. Never deferred, "as before the branch", a known limit or a side note; what only CI can show is an `ask` that names the job.
 - **Deferred:** nits, and tests that miss the core's impact bar for a behavior neither the plan nor the ticket states. File no ticket unasked.
@@ -126,7 +126,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 1. **Criteria.** With criteria, continue the same `plan-verifier` with SendMessage. If unreachable, send a new one the Step 2 prompt plus this message:
    - `recheck` and the head;
    - each criterion not yet met, and each whose code or tests changed since its answer;
-   - every item not fixed or disproved, asked and ruled ones too, with each criterion it breaks (not met without the sign-off it needs);
+   - every item not fixed or disproved, asked and ruled ones too, with each criterion it breaks (not met without the user's sign-off);
    - the tests the fixes changed, and the plan's Manual Verification items.
 
    Ask once more for one its answer skips. Fix what is not met by Step 3, and through Step 4 when round 2 has not run. Then have it recheck that and the Manual Verification items.
@@ -152,7 +152,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 The parts of the report:
 
 - **Findings:** each line of the list in `<state>`, with what happened to it: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, still open, or an ask. Then each effect on a user that stays, also when its criterion counts as met. Say if `stop.md` was missing or of another task.
-- **Criteria:** each as plan-verifier last answered it. What only a person can check stays open: say how to check it, and start no work on it after the commit. An overridden one names who signed and when; a sign-off another session wrote, where **Plan impacts** asks for the user's, is `not the user's sign-off: the AC stands`.
+- **Criteria:** each as plan-verifier last answered it. What only a person can check stays open: say how to check it, and start no work on it after the commit. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.
 - **Checks:** each command and its result, and whether credit was recorded, or why not. Then each case never seen on the real outside service, and what stood in for it.
 - **Not reviewed:** each file unread or read in part, by which reviewer, and the fixes no reviewer read; or none.
 - **Files:** what cleanup deletes (the plan folder, and each of `extra_files` by name; or none), each file `write_stop.py` moved, and the `excluded` files of `lane_check.py`.
@@ -176,7 +176,7 @@ The parts of the report:
 
 Before any edit, staging, commit or cleanup after the walk, run `clear-review-notes`; stop on conflict. When it says that notes are still staged, stage the reviewed changes again.
 
-- **User close:** Never commit or delete before the user approves, after the last message. Then commit every reviewed change before cleanup. When the branch is pushed, read CI status for the reviewed commit with `gh run list --branch <branch> --json headSha,status,conclusion` and report it. Never ask the user to wait, push, or open a PR. Write no evidence or tick in the plan, run no `check-plan`, and never ask about an ADR or add its line to the plan.
+- **User close:** Never commit or delete anything before the user approves, after the last message. When the branch is pushed, read CI status for the reviewed commit with `gh run list --branch <branch> --json headSha,status,conclusion` and report it. Never ask the user to wait, push, or open a PR. Write no evidence or tick in the plan, run no `check-plan`, and never ask about an ADR or add its line to the plan.
 - **Autonomous lane:**
   1. Before publishing, confirm the commit's `git rev-parse <commit>^{tree}` equals `reviewed_tree`. Publish that commit if CI needs it under existing authority; do not integrate remote changes. Wait for green CI covering it. Stop without cleanup if CI fails.
   2. With credit recorded, take the snapshot again and stop unless it still matches `reviewed_tree`. Keep the ADR decision that `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <plan>` prints; stop on refusal.

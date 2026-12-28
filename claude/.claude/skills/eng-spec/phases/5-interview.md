@@ -87,7 +87,7 @@ A conversation about what the feature should be: never a list of questions, neve
     what still runs only when the user must wait for it or act. Call a made-up example made up. A lane sends each one
     to its `report-to` session.
 
-12d. **Write each answer down first.** Under `## Intent`, dated: the user's words or the relayed answer,
+12d. **Write each answer down first.** Under `## Intent`, dated, attributed: the user's words or relayed answer,
     and `Read as:` the narrowest reading and what it changes. Look up what it touches.
 
     No picked area left, "go" or a yes to all → end it without a question. Say briefly what gets built and
