@@ -149,11 +149,11 @@ class ReviewSnapshotTest(LoggerRepoCase):
         self.assertEqual(self.snapshot_refs(), [f"refs/review-snapshots/{run_row['run_id']}"])
 
 
-REFLECT_RUN_ARGS = ["kind=run", "gate=reflect", "run_id=run-1", "n_findings=1"]
+REFLECT_RUN_ARGS = ["kind=run", "gate=reflect", "run_id=0123456789abcdef", "n_findings=1"]
 REFLECT_FINDING_ARGS = [
     "kind=finding",
     "gate=reflect",
-    "run_id=run-1",
+    "run_id=0123456789abcdef",
     "category=naming",
     "component=agent/coder",
     "file=kept.txt",
@@ -423,6 +423,20 @@ class TestAuditRowTest(LoggerRepoCase):
 
         self.assertEqual(done.returncode, 1, done.stderr)
         self.assertIn("desc=- read nothing from stdin", done.stderr)
+        self.assertEqual(row_files.local_rows(self.row_env), [])
+
+    def test_wrong_shaped_finding_or_run_id_is_refused_and_no_row_is_sent(self):
+        cases = (
+            [*FINDING_ARGS, "finding_id=finding_id=dd4814e3d2a71196", "ask_outcome=accepted"],
+            [*FINDING_ARGS, "finding_id="],
+            [*RUN_ARGS, "run_id=run_id=dd4814e3d2a71196"],
+            [*RUN_ARGS, "run_id=not-hex"],
+        )
+        for args in cases:
+            with self.subTest(args=args):
+                done = self.log(args, expected_exit=1)
+
+                self.assertIn("hex", done.stderr)
         self.assertEqual(row_files.local_rows(self.row_env), [])
 
 
