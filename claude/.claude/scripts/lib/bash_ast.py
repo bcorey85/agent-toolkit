@@ -1,5 +1,6 @@
 """Typed Bash AST parser backed by tree-sitter-bash (in-process wheel primary, CLI fallback)."""
 
+import contextlib
 import functools
 import itertools
 import re
@@ -52,7 +53,9 @@ from bash_ast_parse import (  # noqa: F401  (re-exported: callers import them fr
     BashNode,
     bash_grammar_path,
     encode_source,
+    lines_were_split,
     parse_bash,
+    set_line_splitting,
 )
 from bash_ast_steps import (  # noqa: F401  (re-exported: callers import the step relations from bash_ast)
     and_step_texts,
@@ -535,6 +538,19 @@ def read_command(text):
         root,
         types.MappingProxyType(reader.node_statements),
     )
+
+
+@contextlib.contextmanager
+def lines_unsplit():
+    """Read commands as the grammar alone does, merged lines and all. A gate judges a command whose lines were split
+    this way too and blocks when either reading does, so splitting never lets a command through."""
+    set_line_splitting(False)
+    read_command.cache_clear()
+    try:
+        yield
+    finally:
+        set_line_splitting(True)
+        read_command.cache_clear()
 
 
 def and_steps(command):
