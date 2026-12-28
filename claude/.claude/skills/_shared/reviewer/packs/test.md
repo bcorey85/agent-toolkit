@@ -16,7 +16,7 @@ Read every file in place with Read, Grep, Glob or `git show`. Never copy the tre
 
 ### Pack rules
 
-These rules cover tests and fixtures, and changed behavior that no test catches. Hand-offs: a source bug that a test exposes goes to the code seat, even when the finding would ask only for a test. A false comment in a test goes to the docs seat. Duplication in the source goes to the smell seat; duplication inside test code stays here. Max level: must-fix, through test:M1 (a test that cannot fail lets a defect ship unseen) and test:M2 (a cull: a test the branch added that no bug would fail).
+These rules cover tests and fixtures, and changed behavior that no test catches. Hand-offs: a source bug that a test exposes goes to the code seat, even when the finding would ask only for a test. A false comment in a test goes to the docs seat. Duplication in the source goes to the smell seat. Max level: must-fix, through test:M1 (a test that cannot fail lets a defect ship unseen) and test:M2 (a cull: a test the branch added that no bug would fail).
 
 Owned rules: core:N and every test rule below.
 
