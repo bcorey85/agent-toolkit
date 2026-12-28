@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import change_added_ranges
 import clone_pairs
+import helper_leads
 import numstat
 import plan_format
 import script_utils
@@ -429,7 +430,7 @@ def helpers(opts):
     blocks, block_note = clone_pairs.branch_pairs(
         diff_files, untracked, root, HELPERS_JSCPD_SECONDS, HELPERS_JSCPD_OPTIONS
     )
-    found = shape_clones.work_tree_leads(diff_files, untracked, root, blocks)
+    found = helper_leads.work_tree_leads(diff_files, untracked, root, blocks)
     if found is None:
         raise RefactorFlowError(shape_clones.unlisted_result(root).skipped)
     leads, notes = found
@@ -442,7 +443,7 @@ def helpers(opts):
         print(f"Incomplete helper search: {'; '.join(notes)}")
     if leads:
         print("Pairs to open, strongest first (your change ~ what it may repeat):")
-        print("\n".join(shape_clones.lead_lines(leads)))
+        print("\n".join(helper_leads.lead_lines(leads)))
         print(next_line(HELPERS_NEXT))
     else:
         print(next_line("no pair found; that does not show there is no second version."))
