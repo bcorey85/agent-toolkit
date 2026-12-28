@@ -16,8 +16,7 @@ The caller gives you:
 - `<plan>` and `<N>` when a plan exists (`<N>` only for a phase).
 - Notes: in `phase` scope read `<run folder>/run-notes.txt` when present. This is the run notes file `/code`
   passes, not a second set of caller notes. Keep any separate caller notes.
-- Caller observations: save `HELPER TRIAL:` lines from the caller, reviewers and fix coders in `<state>` as they
-  arrive. Restore them on resume. Keep them local, out of `<notes>`, agent prompts, findings, verification and credit.
+- Caller observations: save the caller's `HELPER TRIAL:` lines in `<state>`. Restore them on resume. Keep them local, out of `<notes>`, agent prompts, findings, verification and credit.
 - `<lane>`: the caller’s lane, else `none`.
 - `<state>`: the loop's state file the caller names; `<run folder>/review-loop.md` when the caller names none.
 - Seeded findings (/review findings=): a findings file the caller wrote, each finding with `file`, `line`, `severity` (`fix`, `ask`
@@ -100,12 +99,13 @@ Inspect git diff <base> and read any untracked new files in: <the round's files,
 ```
 
 In the first round that sends code reviewers, give **one** reviewer the helper lookup below: the smell-reviewer if
-present, otherwise the code-reviewer. Skip it when no Python, TypeScript/TSX, Rust or SQL source files were added or edited.
+present, otherwise the code-reviewer. Skip it when no source files were added or edited.
 
 ```
 After your independent pass, from the repo root run:
 python3 ~/.claude/skills/refactor/scripts/refactor_flow.py helpers --base <base> -- <those repo-relative files>
-Follow NEXT:. On failure report HELPER TRIAL: incomplete with the reason and continue.
+Open each pair it lists. Report each real copy as a finding and edit nothing; NEXT: speaks to the builder.
+If the command fails, say why and continue.
 ```
 
 Then, for the code-reviewer only: `Churn: run git log --since=30.days --oneline -- <the round's files> and weigh the
