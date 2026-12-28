@@ -191,6 +191,8 @@ When it returns an `extra_files` name the last message did not list, stop, a lan
 
 Never delete by hand after a refusal. Run `python3 ~/.claude/scripts/lib/close_state.py done .`, with `--adr <committed ADR path>` for `adr: yes`. Report done only from its `action: done` and committed boundary.
 
+**Branch diff in hunk.** After the final commit, cleanup included, once `git status` is clean, make one `hunk-notes --base <base>` call with the walk's stops at their committed lines: the original ranges, rechecked against each file. After a commit by hand, make it on your next turn that finds the tree clean. A failed call, as with no hunk session, never blocks the close.
+
 ## Arguments
 
 $ARGUMENTS

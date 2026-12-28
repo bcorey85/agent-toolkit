@@ -40,6 +40,7 @@ import log_escape
 import loop_end
 import reflect_rows
 import script_utils
+import stop_file_names
 import worktree_snapshot
 
 EXIT_BAD_INPUT = 2
@@ -48,8 +49,6 @@ STAGE_CC = "cc"
 STAGE_PR_BOT = "pr-bot"
 STAGE_PR_HUMAN = "pr-human"
 BOT_USER_TYPE = "Bot"
-LOOP_END_PREFIX = "loop-end-"
-SEEDED_PREFIX = "seeded-findings-"
 SEEDED_STEM_SUFFIX = "-seeded-findings.json"
 
 
@@ -201,8 +200,9 @@ def command_seed(args):
 def seeded_findings_path(state_path):
     """The seeded findings file that sits beside a loop-end state file."""
     state = pathlib.Path(state_path)
-    if state.name.startswith(LOOP_END_PREFIX):
-        return state.with_name(SEEDED_PREFIX + state.name[len(LOOP_END_PREFIX) :])
+    prefix = stop_file_names.LOOP_END_PREFIX
+    if state.name.startswith(prefix):
+        return state.with_name(stop_file_names.SEEDED_FINDINGS_PREFIX + state.name[len(prefix) :])
 
     return state.with_name(state.stem + SEEDED_STEM_SUFFIX)
 

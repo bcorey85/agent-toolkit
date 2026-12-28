@@ -2,18 +2,21 @@
 """Write a skill-owned file in the current worktree's /code run folder (<git dir>/code-phase).
 
 Fallback when the harness's worktree-isolation check refuses Write to a bare-layout worktree's run folder.
-Accepts only a file name from ALLOWED_FILES (never a path) and writes atomically from stdin.
+Accepts only a file name from ALLOWED_FILES, or a /review findings= run's stamped findings or loop-end file (never a
+path), and writes atomically from stdin. --repo writes into the run folder of <path>.
 
+    write_stop.py <file> [--repo <path>]
     write_stop.py --start <file> [<file>] [--repo <path>]
 
 moves a review run's old files to their .prev.md names (stop_file_names.REVIEW_RUN_FILES), so the run's next Write of
 each name is new. It reads no stdin. Any other name exits 2 and nothing moves; a failed move exits 1. --repo moves the
-files of the run folder of <path> in place of the current directory's. A write takes no --repo (exit 2).
+files of the run folder of <path> in place of the current directory's.
 """
 
 import argparse
 import os
 import pathlib
+import re
 import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
@@ -36,6 +39,9 @@ ALLOWED_FILES = frozenset(
         "pr-findings.json",
     }
 )
+# The stamp is `date -u +%Y%m%dT%H%M%SZ`.
+STAMPED_PREFIXES = (stop_file_names.SEEDED_FINDINGS_PREFIX, stop_file_names.LOOP_END_PREFIX)
+STAMPED_FILE = re.compile(rf"(?:{'|'.join(map(re.escape, STAMPED_PREFIXES))})[0-9]{{8}}T[0-9]{{6}}Z\.json")
 
 
 def move_review_run_files_aside(names, repo):
@@ -74,19 +80,18 @@ def main(argv=None):
         help=f"run-folder file name to write (default: {stop_file_names.STOP_FILE})",
     )
     parser.add_argument("--start", nargs="+", metavar="FILE", help="move a review run's old files aside")
-    parser.add_argument("--repo", metavar="PATH", help="with --start: the reviewed repo (default: the current one)")
+    parser.add_argument("--repo", metavar="PATH", help="the reviewed repo (default: the current one)")
     args = parser.parse_args(argv)
-    if args.repo is not None and not args.start:
-        parser.error("--repo is valid only with --start")
+    repo = os.getcwd() if args.repo is None else args.repo
     if args.start:
-        repo = os.getcwd() if args.repo is None else args.repo
         return move_review_run_files_aside(args.start, repo)
-    if args.name not in ALLOWED_FILES:
-        allowed = ", ".join(sorted(ALLOWED_FILES))
+    if args.name not in ALLOWED_FILES and not STAMPED_FILE.fullmatch(args.name):
+        stamped = (f"{prefix}<stamp>.json" for prefix in STAMPED_PREFIXES)
+        allowed = ", ".join(sorted([*ALLOWED_FILES, *stamped]))
         print(f"write_stop: {args.name!r} is not an allowed run-folder file name (allowed: {allowed})", file=sys.stderr)
         return 2
 
-    folder = code_run_folder.phase_dir(os.getcwd(), caller="write_stop")
+    folder = code_run_folder.phase_dir(repo, caller="write_stop")
     folder.mkdir(parents=True, exist_ok=True)
     target = (folder / args.name).resolve()
     content = sys.stdin.read()

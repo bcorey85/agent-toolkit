@@ -1,5 +1,5 @@
-"""The names of the stop files, the loop-dir file, the review state files and the run notes files in a /code run
-folder. Imports nothing."""
+"""The names of the stop files, the loop-dir file, the review state files, the run notes files and the stamped
+/review findings= files in a /code run folder. Imports nothing."""
 
 STOP_FILE = "stop.md"
 REVIEW_STOP_FILE = "review-stop.md"
@@ -10,6 +10,9 @@ REVIEW_RUN_STATE_FILE = "review-run-loop.md"  # /review's own, so it never write
 SEEDED_STATE_FILE = "seeded-loop.md"
 CLOSE_REVIEW_STOP_FILE = "close-review-stop.md"
 RUN_NOTES_FILE = "run-notes.txt"  # the run's notes the fork wrote, and the copy in each review loop's folder
+# /review findings= names these two <prefix><stamp>.json.
+LOOP_END_PREFIX = "loop-end-"
+SEEDED_FINDINGS_PREFIX = "seeded-findings-"
 # Each run file -> the name it is moved aside to.
 PREVIOUS_NAMES = {
     STOP_FILE: "stop.prev.md",
