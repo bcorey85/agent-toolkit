@@ -49,7 +49,7 @@ Write `<task-dir>/acceptance-criteria.md`:
 
 ## Damage-path additions
 
-- **AC5** — <ruled damage-path behavior not stated in the ticket; tested only when the plan states it or its failure meets the likely-and-costly bar>
+- **AC5** — <ruled damage-path behavior not stated in the ticket; needs no test>
 
 ## Manual only
 

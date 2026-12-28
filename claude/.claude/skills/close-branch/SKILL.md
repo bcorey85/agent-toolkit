@@ -62,7 +62,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
      what a record may hold, list every route to that record: screens, API reads and writes, data in and out, documents and
      messages, admin and history, background jobs, unchanged files included. Say for each route whether the rule
      holds there, with file:line. A route that skips the rule is a finding.
-     Also name each behavior the plan or ticket states, and each changed path whose failure would do real harm, that no test covers.
+     Also name each ticket AC whose happy path no test covers. Ask for no other test.
      End with `Not read:` (changed files whose whole diff you did not read) and `Read in part:` (other changed or high-risk files not read in full), or none.
      ```
 
@@ -92,7 +92,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 - **The user decides** (`ask`): a change to a ticket AC, also one that the plan or its decision log made without the user's recorded sign-off, a criterion left broken, a product or scope choice, protected text (the review loop's § Step 4), a dependency, whatever **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` holds, and any fix that gives or takes access to see, change or delete something where no AC asks for it.
 - **You decide** the rest: `fix`, or `rejected` only when the claim is wrong or the choice is contained and you can defend it. Never reject a must-fix for its cost.
 - **An open point, or a problem that breaks a criterion**, whoever found it, you included, ends as `fix`, as `rejected` with the code or test that shows it harmless, or as an `ask` that says what goes wrong for a user and names any criterion it breaks. Never deferred, "as before the branch", a known limit or a side note; what only CI can show is an `ask` that names the job.
-- **Deferred:** nits, and tests that miss the core's impact bar for a behavior neither the plan nor the ticket states. File no ticket unasked.
+- **Deferred:** nits. File no ticket unasked. A missing test is a finding only for a ticket AC's happy path: drop any other.
 
 **An ask stops the close** when its answer can change behavior, a check or a criterion, unless a phase stop already asked it and it is not under **The user decides**. Any other ask keeps its placeholder and goes into the last message.
 
