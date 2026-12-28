@@ -1,7 +1,8 @@
 """Shape clones for /refactor branch-prep: compare function bodies with names, attribute names and literals
 stripped, which jscpd's token runs miss.
 
-Two lists for the smell-reviewer, no model call:
+Two lists for the smell-reviewer, and one list of pairs to open (`work_tree_leads`) for a builder, no model call.
+The reviewer's lists:
 - candidate pairs: a function the branch changed against every function in the repo. The same normalized body is a
   renamed copy; a body a few tokens away (`<` against `<=`, one extra guard) is a near match.
 - a catalog: for each function the branch added, the nearest other functions. The smell-reviewer judges whether
@@ -40,11 +41,14 @@ NEIGHBOUR_FLOOR = 0.65
 NGRAM_SIZE = 2
 # The builder's list (`helpers`): a neighbour is worth opening only when close and not a tiny accessor.
 MAX_LEADS = 30
+MAX_LEAD_SITES = 8
 LEAD_ALIKE_FLOOR = 0.8
 LEAD_ALIKE_MIN_TOKENS = 30
 LEAD_SAME_NAME_FLOOR = 0.5
-# Names a framework or an object literal hands out: sharing one says nothing.
-STOCK_NAMES = frozenset(["try", "catch", "run", "main", "render", "setUp", "tearDown", "handler", "loader"])
+# Names a framework or an object literal hands out: sharing one says nothing. An arrow under an Effect `try:` or
+# `catch:` key is not a function of its own at all.
+EFFECT_KEYS = ("try", "catch")
+STOCK_NAMES = frozenset([*EFFECT_KEYS, "run", "main", "render", "setUp", "tearDown", "handler", "loader"])
 ASSERT_PREFIXES = ("expect(", "await expect(", "assert", "self.assert")
 SHAPE_WIDTH = 12
 # (suffix, grammar file, tree-sitter language name)
@@ -545,22 +549,17 @@ def nearest_helpers(added, catalog, index):
     return scored[:MAX_NEIGHBOURS]
 
 
+def existing_helpers(functions, added_keys):
+    """The functions an added one could have reused."""
+    return [function for function in functions if is_comparable(function) and function_key(function) not in added_keys]
+
+
 def catalog_listings(added_functions, functions, branch_added_keys):
     """Rank every eligible addition against pre-existing helpers before limiting the report."""
-    catalog = [
-        function
-        for function in functions
-        if is_comparable(function)
-        and not source_paths.is_test_path(function.path)
-        and function_key(function) not in branch_added_keys
-    ]
-    return catalog_listings_of(added_functions, catalog)
-
-
-def catalog_listings_of(added_functions, catalog):
-    """The CatalogListing of each added function that has a neighbour in `catalog`."""
     if not added_functions:
         return []
+    existing = existing_helpers(functions, branch_added_keys)
+    catalog = [function for function in existing if not source_paths.is_test_path(function.path)]
     index = sequence_similarity.MultisetIndex(
         sequence_similarity.ngram_counts(function.tokens, NGRAM_SIZE) for function in catalog
     )
@@ -580,6 +579,7 @@ class ChangeRead(NamedTuple):
     changed: list  # the functions that overlap a changed line
     added: list  # the functions whose every line the change added
     notes: list  # strings: what was not read
+    changed_lines: dict  # {path: the line numbers the change added}
 
 
 def read_change(diff_files, untracked, root_dir):
@@ -596,7 +596,7 @@ def read_change(diff_files, untracked, root_dir):
         changed_functions.append(function)
         if changed_lines.range_added(changed, function.path, function.first_line, function.last_line):
             added_functions.append(function)
-    return ChangeRead(read.shapes, changed_functions, added_functions, read.notes)
+    return ChangeRead(read.shapes, changed_functions, added_functions, read.notes, changed)
 
 
 def unlisted_result(root_dir):
@@ -712,27 +712,34 @@ def print_candidates(result):
 
 class Lead(NamedTuple):
     rank: int  # lower is stronger
-    new_site: str
-    other_site: str
+    new: object  # a FunctionShape, or a jscpd site, which has no name
+    other: object
     why: str
-    group: str  # leads of one group print as one line
 
 
-def lead_site(function):
-    return f"{function.path}:{function.first_line} {function.name}"
+def lead_site(site):
+    return f"{site.path}:{site.first_line} {getattr(site, 'name', '')}".rstrip()
 
 
-def is_lead_function(function):
-    """Not a test itself, whose body repeats by design (a helper in a test file is not one), and not the arrow
-    under an Effect `try:` or `catch:` key."""
-    if function.name in ("try", "catch"):
+def is_fixture(root_dir, function):
+    lines = (Path(root_dir) / function.path).read_text(errors="replace").split("\n")
+    for line in reversed(lines[: function.first_line - 1]):
+        text = line.strip()
+        if not text or text.startswith(("def ", "async def ", "class ")):
+            return False
+        if text.startswith("@") and "fixture" in text:
+            return True
+    return False
+
+
+def is_lead_function(root_dir, function):
+    """Not a test itself, whose body repeats by design (a helper or a fixture in a test file is not one), and not a
+    quoted or computed object key, which is no name."""
+    if function.name in EFFECT_KEYS or function.name[0] in "'\"`[":
         return False
-    return not (function.name.startswith("test_") and source_paths.is_test_path(function.path))
-
-
-def function_lead(rank, new, other, why):
-    site = lead_site(new)
-    return Lead(rank, site, lead_site(other), why, site)
+    if not (function.name.startswith("test_") and source_paths.is_test_path(function.path)):
+        return True
+    return is_fixture(root_dir, function)
 
 
 def body_similarity(first, second):
@@ -742,14 +749,18 @@ def body_similarity(first, second):
     )
 
 
+def same_body_lead(new, other):
+    if new.name == other.name:
+        return Lead(0, new, other, "same name and body")
+    return Lead(1, new, other, "same body")
+
+
 def pair_leads(changed_functions, functions):
     for pair in find_pairs(changed_functions, functions, tests_pair=True):
         if pair.distance:
-            yield function_lead(4, pair.changed, pair.other, f"{pair.distance} edit(s) apart")
-        elif pair.changed.name == pair.other.name:
-            yield function_lead(0, pair.changed, pair.other, "same name and body")
+            yield Lead(4, pair.changed, pair.other, f"{pair.distance} edit(s) apart")
         else:
-            yield function_lead(1, pair.changed, pair.other, "same body")
+            yield same_body_lead(pair.changed, pair.other)
 
 
 def same_name_leads(added_functions, functions):
@@ -766,17 +777,15 @@ def same_name_leads(added_functions, functions):
             if source_paths.is_test_path(other.path) and not source_paths.is_test_path(added.path):
                 continue
             if added.tokens == other.tokens:
-                yield function_lead(0, added, other, "same name and body")
+                yield same_body_lead(added, other)
             else:
-                yield function_lead(2, added, other, "same name")
+                yield Lead(2, added, other, "same name")
 
 
 def alike_leads(added_functions, functions, added_keys):
-    """The closest existing function of each added one. A test helper is compared with tests and source, source code
-    with source alone."""
-    existing = [
-        function for function in functions if is_comparable(function) and function_key(function) not in added_keys
-    ]
+    """Every existing function close to an added one, by shape score alone. A test helper is compared with tests and
+    source, source code with source alone."""
+    existing = existing_helpers(functions, added_keys)
     source = [function for function in existing if not source_paths.is_test_path(function.path)]
     for in_tests, catalog in ((False, source), (True, existing)):
         wanted = [
@@ -784,21 +793,32 @@ def alike_leads(added_functions, functions, added_keys):
             for function in added_functions
             if len(function.tokens) >= LEAD_ALIKE_MIN_TOKENS and source_paths.is_test_path(function.path) == in_tests
         ]
-        for listing in catalog_listings_of(wanted, catalog):
-            neighbour, score = max(listing.neighbours, key=lambda entry: entry[1])
-            if score >= LEAD_ALIKE_FLOOR:
-                yield function_lead(5, listing.added, neighbour, f"{score:.2f} alike")
+        if not wanted:
+            continue
+        index = sequence_similarity.MultisetIndex(
+            sequence_similarity.ngram_counts(function.tokens, NGRAM_SIZE) for function in catalog
+        )
+        for added in wanted:
+            scores = index.scores(sequence_similarity.ngram_counts(added.tokens, NGRAM_SIZE))
+            for other, score in zip(catalog, scores, strict=True):
+                if score >= LEAD_ALIKE_FLOOR and not same_place(added, other):
+                    yield Lead(5, added, other, f"{score:.2f} alike")
 
 
 def is_mostly_asserts(root_dir, site):
     lines = (Path(root_dir) / site.path).read_text(errors="replace").split("\n")
     body = [line.strip() for line in lines[site.first_line - 1 : site.last_line] if line.strip()]
     asserts = sum(line.startswith(ASSERT_PREFIXES) for line in body)
-    return asserts * 4 > len(body)
+    return asserts * 2 > len(body)
 
 
-def block_leads(blocks, changed, root_dir):
-    """Leads from jscpd's repeated blocks. A block of one test's asserts repeated in another is left out."""
+def is_inside(inner, outer):
+    return inner.path == outer.path and outer.first_line <= inner.first_line and inner.last_line <= outer.last_line
+
+
+def block_leads(blocks, changed, root_dir, function_leads):
+    """Leads from jscpd's repeated blocks. Left out: a block of one test's asserts repeated in another, and a block
+    that lies inside an already listed pair of functions."""
     for block in sorted(blocks, key=lambda block: block.sites[0].first_line - block.sites[0].last_line):
         first, second = block.sites
         if not changed_lines.range_touched(changed, first.path, first.first_line, first.last_line):
@@ -806,50 +826,51 @@ def block_leads(blocks, changed, root_dir):
         both_tests = source_paths.is_test_path(first.path) and source_paths.is_test_path(second.path)
         if both_tests and is_mostly_asserts(root_dir, first):
             continue
+        if any(
+            is_inside(one, lead.new) and is_inside(two, lead.other)
+            for lead in function_leads
+            for one, two in ((first, second), (second, first))
+        ):
+            continue
         lines = first.last_line - first.first_line + 1
-        yield Lead(
-            3,
-            f"{first.path}:{first.first_line}",
-            f"{second.path}:{second.first_line}",
-            f"same block, {lines} lines",
-            first.path,
-        )
+        yield Lead(3, first, second, f"same block, {lines} lines")
 
 
 def work_tree_leads(diff_files, untracked, root_dir, blocks):
-    """(leads, notes): one Lead for each new place, the strongest first. None when git cannot list the files."""
+    """(leads, notes): one Lead for each pair of places, the strongest first. None when git cannot list the files."""
     change = read_change(diff_files, untracked, root_dir)
     if change is None:
         return None
-    functions = list(filter(is_lead_function, change.functions))
-    changed_functions = list(filter(is_lead_function, change.changed))
-    added_functions = list(filter(is_lead_function, change.added))
+    functions, changed_functions, added_functions = (
+        [function for function in found if is_lead_function(root_dir, function)]
+        for found in (change.functions, change.changed, change.added)
+    )
     added_keys = {function_key(function) for function in change.added}
-    changed = changed_lines.changed_line_sets(diff_files, untracked)
     leads = [
         *pair_leads(changed_functions, functions),
         *same_name_leads(added_functions, functions),
         *alike_leads(added_functions, functions, added_keys),
-        *block_leads(blocks, changed, root_dir),
     ]
+    leads += block_leads(blocks, change.changed_lines, root_dir, leads)
     strongest = {}
     for lead in sorted(leads, key=lambda lead: lead.rank):
         # Two new places that repeat each other are one pair.
-        strongest.setdefault(frozenset([lead.new_site, lead.other_site]), lead)
+        key = frozenset((site.path, site.first_line) for site in (lead.new, lead.other))
+        strongest.setdefault(key, lead)
     return list(strongest.values()), change.notes
 
 
 def lead_lines(leads):
-    """One line for each group: its strongest lead, and how many more it has."""
+    """One line for each new place, naming the places it may repeat."""
     groups = {}
     for lead in leads:
-        groups.setdefault(lead.group, []).append(lead)
+        groups.setdefault(lead_site(lead.new), []).append(lead)
     lines = []
-    for found in groups.values():
-        strongest = found[0]
-        more = f", and {len(found) - 1} more" if len(found) > 1 else ""
-        lines.append(f"- {strongest.new_site} ~ {strongest.other_site} ({strongest.why}{more})")
+    for new_site, found in groups.items():
+        others = ", ".join(f"{lead_site(lead.other)} ({lead.why})" for lead in found[:MAX_LEAD_SITES])
+        more = f", and {len(found) - MAX_LEAD_SITES} more not named" if len(found) > MAX_LEAD_SITES else ""
+        lines.append(f"- {new_site} ~ {others}{more}")
     listed = lines[:MAX_LEADS]
     if len(lines) > len(listed):
-        listed.append(f"{len(lines) - len(listed)} weaker pair(s) not listed")
+        listed.append(f"{len(lines) - len(listed)} weaker place(s) not listed")
     return listed

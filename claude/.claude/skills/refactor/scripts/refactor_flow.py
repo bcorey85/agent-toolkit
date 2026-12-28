@@ -112,6 +112,10 @@ def helper_trial(shapes):
     )
 
 
+HELPERS_JSCPD_SECONDS = 20
+# Markdown read as plain text: a plan's fenced copy of a function would hide the source it repeats. An `--ignore`
+# here would replace the repo's own jscpd ignore list.
+HELPERS_JSCPD_OPTIONS = ("--formats-exts", "txt:md,mdx")
 HELPERS_NEXT = (
     "open each pair. Keep one version and use it at every site, or name the rule that must be able to change for one "
     "and not the other. A pair shown is not proof of a copy."
@@ -406,7 +410,7 @@ def _branch_next():
 
 
 def helpers(opts):
-    """The same shape search as branch-prep, without a branch audit or reviewer dispatch."""
+    """The pairs to open before a change is done: shape matches, same names and repeated blocks."""
     root = require_repo()
     if Path(root).resolve() != Path.cwd():
         raise RefactorFlowError("run helpers from the repo root with repo-relative file names")
@@ -422,7 +426,9 @@ def helpers(opts):
     ]
     if not diff_files and not untracked:
         raise RefactorFlowError(f"helpers: no text changes for {sorted(paths)}; check the repo-relative files")
-    blocks, block_note = clone_pairs.branch_pairs(diff_files, untracked, root, clone_pairs.JSCPD_TIMEOUT_SECONDS)
+    blocks, block_note = clone_pairs.branch_pairs(
+        diff_files, untracked, root, HELPERS_JSCPD_SECONDS, HELPERS_JSCPD_OPTIONS
+    )
     found = shape_clones.work_tree_leads(diff_files, untracked, root, blocks)
     if found is None:
         raise RefactorFlowError(shape_clones.unlisted_result(root).skipped)

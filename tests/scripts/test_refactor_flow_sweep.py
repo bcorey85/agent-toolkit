@@ -577,6 +577,18 @@ class RefactorFlowSweepTest(RefactorFlowCase):
 
         self.assertIn("tests/test_first.py:1 make_user", done.stdout)
 
+    def test_helpers_names_every_file_a_copied_helper_stands_in(self):
+        helper = "def make_user(name):\n    user = {'name': name, 'active': True}\n    return user\n"
+        self.write("tests/test_first.py", helper)
+        self.write("tests/test_second.py", helper)
+        self.commit_all("two copies")
+        self.write("tests/test_third.py", helper)
+
+        done = self.flow("helpers", "--", "tests/test_third.py", extra_env=self.clone_stub([]))
+
+        self.assertIn("tests/test_first.py:1 make_user", done.stdout)
+        self.assertIn("tests/test_second.py:1 make_user", done.stdout)
+
     def test_audit_prep_untracked_target_stops(self):
         done = self.flow("audit-prep", "nothing-here")
         self.assertEqual(done.returncode, 0)

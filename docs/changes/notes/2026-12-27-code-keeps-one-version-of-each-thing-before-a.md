@@ -2,12 +2,12 @@
 type: "Change"
 change_type: "changed"
 title: "Code keeps one version of each thing before a phase stops"
-description: "/code ends each phase by opening every pair the helper search lists and keeping one version, or naming the rule that keeps two; the search now covers test helpers and prints one line for each pair."
+description: "/code ends each phase by opening every pair the helper search lists and keeping one version, or naming the rule that keeps two; the search now covers test helpers and prints one line for each new place, naming what it may repeat."
 generated: {"by": "claude-code/claude-sonnet-5-6", "at": "2026-12-27T19:48:55-06:00"}
-seq: 7
+seq: 8
 origin: "user"
 kind: "user-rule"
-components: ["skill/code", "skill/coder-core", "script/refactor-flow"]
+components: ["skill/code", "skill/coder-core", "script/refactor-flow", "shared/review-loop"]
 evidence: ["user ruling", "controlled replay"]
 watches: []
 asked: "2026-12-27: The user asked that code built through /code stop leaving second versions of things that already exist."
@@ -15,9 +15,10 @@ asked: "2026-12-27: The user asked that code built through /code stop leaving se
 
 ## Change
 
-- `/code` § Build the phase gets one step: a second version is a defect; keep one, or name the rule that must be able to change for one and not the other. The stop names each pair left as two.
-- `refactor_flow.py helpers` compares test helpers with test files, adds jscpd's repeated blocks, matches same names, and prints one line for each pair, strongest first, with no shape strings.
-- `coder-core` drops the `HELPER TRIAL` request after that search.
+- `/code` § Build the phase gets one step: a second version is a defect even when the tests pass. It runs the check and the definition of a copy in `agents/coder.md` at phase end, and adds: open every listed pair, change every named site, small size or an existing pattern is no reason to keep two, and the stop names each pair left as two with its rule.
+- `refactor_flow.py helpers` compares test helpers with test files, adds jscpd's repeated blocks, matches same names, and prints one line for each new place, naming each place it may repeat, strongest first, with no shape strings. Markdown is scanned as plain text, so a fenced copy in a plan does not stand in for the source.
+- `coder-core` drops the `HELPER TRIAL` request after that search, and passes it every source file the change touched.
+- The review loop's read-only reviewer reports each real copy from that search as a finding and edits nothing; the loop collects `HELPER TRIAL` lines from its caller only.
 
 ## Evidence
 

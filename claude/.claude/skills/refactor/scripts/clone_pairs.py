@@ -91,7 +91,7 @@ def read_pairs(report_file, prefix=""):
         return [], not_parsed_note(report_file, f"{type(error).__name__} {error}")
 
 
-def run_jscpd(target, timeout, min_tokens=AUDIT_MIN_TOKENS, cwd=None):
+def run_jscpd(target, timeout, min_tokens=AUDIT_MIN_TOKENS, cwd=None, options=()):
     """Returns (clone_pairs, note). Never raises: detector failure is a note, not a stop."""
     override = os.environ.get("REFACTOR_JSCPD_CMD")
     if override:
@@ -104,9 +104,10 @@ def run_jscpd(target, timeout, min_tokens=AUDIT_MIN_TOKENS, cwd=None):
         return [], NO_DETECTION_NOTE
 
     with tempfile.TemporaryDirectory() as work_dir:
+        report_options = ["--min-tokens", str(min_tokens), "--reporters", "json", "--output", work_dir]
         try:
             done = subprocess.run(
-                [*command, target, "--min-tokens", str(min_tokens), "--reporters", "json", "--output", work_dir],
+                [*command, target, *report_options, *options],
                 capture_output=True,
                 text=True,
                 timeout=timeout,
@@ -136,10 +137,10 @@ def pairs_on_changed_lines(pairs, changed):
     ]
 
 
-def branch_pairs(diff_files, untracked, root, timeout):
+def branch_pairs(diff_files, untracked, root, timeout, options=()):
     """(pairs, note): the pairs over the whole repo at `root` that have a site on a line the branch changed.
     `diff_files` are parsed diff files (source_text.FileDiff)."""
-    pairs, note = run_jscpd(".", timeout, BRANCH_MIN_TOKENS, cwd=root)
+    pairs, note = run_jscpd(".", timeout, BRANCH_MIN_TOKENS, cwd=root, options=options)
     if note:
         return [], note
 
