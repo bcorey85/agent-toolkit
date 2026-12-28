@@ -15,7 +15,7 @@ watches: []
 
 ## Change
 
-- `claude/.claude/skills/eng-spec/phases/5-interview.md` (step 12d): allowed recording "the user's words (or a relay's attributed paraphrase)" with the date under `## Intent`.
+- `claude/.claude/skills/eng-spec/phases/5-interview.md` (step 12d): `## Intent` now takes "the user's words or the relayed answer", dated.
 
 ## Evidence
 

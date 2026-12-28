@@ -15,7 +15,7 @@ watches: []
 
 ## Change
 
-- `claude/.claude/orchestration.md` (§ Git): narrowed "create every worktree as a sibling of the repo" to "in non-bare repos, create worktrees as siblings".
+- `claude/.claude/orchestration.md` (§ Git): narrowed "create every worktree as a sibling of the repo" to "in a repo that is not bare, create every worktree as a sibling".
 
 ## Evidence
 

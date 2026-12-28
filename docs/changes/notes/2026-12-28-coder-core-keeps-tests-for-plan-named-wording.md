@@ -15,7 +15,7 @@ watches: []
 
 ## Change
 
-- `claude/.claude/skills/coder-core/SKILL.md` (§ Tests are yours): kept markdown prose unconditionally banned and narrowed the message-wording clause to "pins message wording or constant/registry values no AC/plan/request names".
+- `claude/.claude/skills/coder-core/SKILL.md` (§ Tests are yours): a test that pins verbatim markdown still goes; one that pins message wording goes only when no AC, plan or request names that wording.
 
 ## Evidence
 
