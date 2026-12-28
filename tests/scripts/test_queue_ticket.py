@@ -14,7 +14,7 @@ sys.path.insert(0, str(toolkit_paths.LIB_DIR))
 import plan_format
 import queue_ticket_text
 
-SCRIPT = pathlib.Path(os.environ.get("QUEUE_TICKET_SCRIPT") or toolkit_paths.TOOLS_DIR / "queue_ticket.py")
+SCRIPT = pathlib.Path(os.environ.get("QUEUE_TICKET_SCRIPT") or toolkit_paths.TOOLS_DIR / "queue_ticket.py").absolute()
 REPO = "acme/widgets"
 ISSUE_ADVICE = "nothing written; fix the issue or check gh access, then rerun. Do not write the ticket by hand."
 LOGIN_ADVICE = "nothing written; run `gh auth login`, then rerun. Do not write the ticket by hand."
@@ -45,7 +45,7 @@ class IssueTicketTest(unittest.TestCase):
         command = [sys.executable, str(SCRIPT), str(target or self.target), *refs]
         if repo:
             command += ["--repo", repo]
-        return subprocess.run(command, env=env, capture_output=True, text=True)
+        return subprocess.run(command, cwd=self.home, env=env, capture_output=True, text=True)
 
     def build(self, *refs):
         done = self.run_tool(*refs)

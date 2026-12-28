@@ -81,7 +81,8 @@ def parse_issue_ref(ticket_path, line_number, arg, default_repo):
     where = f"{ticket_path}:{line_number}:"
     if not default_repo:
         raise plan_format.PlanFormatError(
-            f"{where} issue `{arg}` names no repo; pass --repo owner/name or set GH_QUEUE_REPO"
+            f"{where} issue `{arg}` names no repo and no GitHub origin could be found in the current checkout; "
+            "pass --repo owner/name or set GH_QUEUE_REPO"
         )
     if not REPO_FORM.match(default_repo):
         raise plan_format.PlanFormatError(f"{where} repo `{default_repo}` is not `owner/name`")

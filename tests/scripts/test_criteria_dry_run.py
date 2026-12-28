@@ -223,14 +223,20 @@ class EnvironmentFailureTest(unittest.TestCase):
         self.assertEqual(finished.returncode, 1)
 
     def test_a_missing_tool_behind_a_task_runner_needs_an_environment_fix(self):
+        for diagnostic in (
+            "sh: line 1: uv: command not found",
+            "mise ERROR uv is not a valid shim. This likely means you uninstalled a tool and the shim does not "
+            "point to anything. Run `mise use <TOOL>` to reinstall the tool.",
+        ):
+            with self.subTest(diagnostic=diagnostic):
+                self.assert_runner_env(diagnostic)
+
+    def assert_runner_env(self, diagnostic):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         repo = pathlib.Path(temp.name)
         runner = repo / "mise"
-        runner.write_text(
-            "#!/bin/sh\necho '[check] sh: line 1: uv: command not found' >&2\n"
-            "echo '[check] ERROR task failed' >&2\nexit 1\n"
-        )
+        runner.write_text(f"#!/bin/sh\necho '[check] {diagnostic}' >&2\necho '[check] ERROR task failed' >&2\nexit 1\n")
         runner.chmod(0o755)
         plan = repo / "plan.md"
         plan.write_text(

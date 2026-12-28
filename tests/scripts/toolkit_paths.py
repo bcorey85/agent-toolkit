@@ -1,8 +1,8 @@
 """Where the toolkit files under test live: the claude/.claude folder of the tree these tests sit in, or the folder
 TOOLKIT_CLAUDE_DIR names.
 
-Importing it also guards the real review row files (see guard_real_review_files), and sets MISE_OFFLINE (see
-set_mise_offline)."""
+Importing it also guards the real review row files (see guard_real_review_files), sets MISE_OFFLINE (see
+set_mise_offline) and turns gh telemetry off (see disable_gh_telemetry)."""
 
 import os
 import pathlib
@@ -168,7 +168,14 @@ def set_mise_offline():
     os.environ.setdefault("MISE_OFFLINE", "1")
 
 
+def disable_gh_telemetry():
+    """Turn gh telemetry off for every test process. With it on, gh can leave a detached `gh send-telemetry` child
+    that writes into the test's temp HOME after gh has exited, so the folder's cleanup fails as not empty."""
+    os.environ["GH_TELEMETRY"] = "false"
+
+
 guard_real_review_files()
 force_suites_setting_off()
 absolutize_import_paths()
 set_mise_offline()
+disable_gh_telemetry()

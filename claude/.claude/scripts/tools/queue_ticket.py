@@ -6,11 +6,11 @@ Usage: queue_ticket.py [<ticket path>] <issue>... [--repo owner/name]
 With no ticket path, the ticket is `00-ticket.md` in the folder `resolve-task-dir.sh --branch-home` names, which
 `resolve-task-dir.sh` with no argument resolves.
 
-An issue is a number, an issue url or `owner/name#n`; a bare number is read in --repo, else in $GH_QUEUE_REPO. The
-ticket gets one `Source:` line per issue, each issue's text under its title, one criteria list in ref order and the
-issue comments. Prints the ticket's owner record as one JSON line; when the issues hold no criteria, stderr names the
-step that drafts them. Exit 0 written; exit 2 nothing written (the ticket exists, no branch folder, gh cannot read an
-issue, a ref is not an issue or is repeated, or an issue breaks the form)."""
+An issue is a number, an issue url or `owner/name#n`. A bare number uses --repo, then $GH_QUEUE_REPO, then the
+current checkout's GitHub origin. The ticket gets one `Source:` line per issue, each issue's text under its title,
+one criteria list in ref order and the issue comments. Prints the ticket's owner record as one JSON line; when the
+issues hold no criteria, stderr names the step that drafts them. Exit 0 written; exit 2 nothing written (the ticket
+exists, no branch folder, gh cannot read an issue, a ref is invalid or repeated, or an issue breaks the form)."""
 
 import argparse
 import json
@@ -20,6 +20,7 @@ import subprocess
 import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[1] / "lib")]
+import lane_pr
 import plan_format
 import queue_ticket_text
 import script_utils
@@ -53,8 +54,20 @@ def read_arguments(argv):
         help="the ticket file to write (default: the branch's plan folder), then GitHub issues: a "
         "number, an issue url or owner/name#n",
     )
-    parser.add_argument("--repo", help=f"owner/name that a bare issue number is read in (default ${REPO_ENV})")
+    parser.add_argument("--repo", help=f"owner/name for bare numbers (default ${REPO_ENV}, then GitHub origin)")
     return parser.parse_args(argv)
+
+
+def default_issue_repo(repo, refs):
+    explicit = repo or os.environ.get(REPO_ENV)
+    if explicit or not any(queue_ticket_text.ISSUE_NUMBER_REF.match(ref) for ref in refs):
+        return explicit
+    origin = script_utils.git_output(os.getcwd(), "remote", "get-url", "origin")
+    try:
+        github = lane_pr.github_repo(origin) if origin else None
+    except lane_pr.LanePRError:
+        return None
+    return github.removeprefix("github.com/") if github else None
 
 
 def branch_ticket_path():
@@ -84,7 +97,7 @@ def main(argv):
             f"{ticket_path} already exists; keep it as the ticket, or move it away and rerun", "nothing written."
         )
 
-    default_repo = arguments.repo or os.environ.get(REPO_ENV)
+    default_repo = default_issue_repo(arguments.repo, refs)
     try:
         text, owner = queue_ticket_text.build_ticket(ticket_path, refs, default_repo)
     except plan_format.PlanFormatError as error:

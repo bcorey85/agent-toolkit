@@ -61,7 +61,8 @@ NOT_FOUND_LINE = re.compile("|".join(NOT_FOUND_BRANCHES), re.IGNORECASE | re.MUL
 SHELL_OR_SHIM_CANNOT_START = re.compile(
     "|".join(NOT_FOUND_BRANCHES)
     + (
-        r"|^mise ERROR (?:.*\bnot installed\b|.*not currently active|Failed to install )"
+        r"|^mise ERROR (?:.*\bnot installed\b|.*not currently active|Failed to install "
+        rf"|{PATH_LOOKUP_NAME} is not a valid shim\b)"
         r"|^pyenv: version `[^']*' is not installed"
         r"|^No version is set for (?:command|shim)"
         r"|^No preset version installed for command"
