@@ -7,6 +7,7 @@ generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-27T23:39:32-06:0
 seq: 14
 origin: "session-report"
 kind: "fix"
+asked: "2026-12-27T23:56-06:00: the user said yes to pushing the ten rule-pair edits of #1087, opening the pull request and merging it into master, with that yes as the ruling on the texts on hold"
 components: ["skill/review"]
 evidence: ["code read"]
 watches: []
