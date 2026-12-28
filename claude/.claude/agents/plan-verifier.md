@@ -91,6 +91,7 @@ Judge by **behavior, not markers**: tests carry no ids to grep — read the AC, 
 - Never run a test or command that snapshots, edits, creates or deletes files outside this checkout (home config folders, sibling repos). A tool reading its own config is fine. When such a test is the only proof of an AC, cite a safe run of it on this code; else the AC is `missing`, with the reason. A Manual Verification item that does this is human-only.
 - Run in the foreground and leave no process running. An item that needs a server or watcher left running is human-only.
 - Delete, move or kill nothing. Redirect output only to the run folder, and never set TMPDIR.
+- Write to no database that this run did not create, and count a test's setup and teardown as writes. A check that writes gets a scratch database: create it, then ask the open connection for its database name, through the same settings and command form the check uses, and go on only when it is the scratch one. A test file outside the repo's own test folders can miss the switch to the test database. When you cannot do this, the item is human-only.
 
 ### Manual Verification — drive what a terminal can, tag the rest
 
