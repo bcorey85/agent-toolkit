@@ -100,7 +100,7 @@ BRANCH_CANDIDATES = (
 
 
 def helper_trial(shapes):
-    """One reporting protocol for the coder and the branch reviewer."""
+    """The reporting protocol for the branch reviewer."""
     warning = shapes.skipped or "; ".join(shapes.notes)
     coverage = f"Incomplete helper search: {warning}. " if warning else ""
     return (
@@ -110,6 +110,12 @@ def helper_trial(shapes):
         "(misleading match) and miss (unlisted duplicate found independently) as observed, with both sites "
         "and why. Use none for no evidence. Include incomplete and the reason for a partial or failed scan."
     )
+
+
+HELPERS_NEXT = (
+    "open each pair. Keep one version and use it at every site, or name the rule that must be able to change for one "
+    "and not the other. A pair shown is not proof of a copy."
+)
 
 
 def parse_branch_diff(diff_text):
@@ -416,14 +422,24 @@ def helpers(opts):
     ]
     if not diff_files and not untracked:
         raise RefactorFlowError(f"helpers: no text changes for {sorted(paths)}; check the repo-relative files")
-    shapes = shape_clones.branch_shapes(diff_files, untracked, root)
+    blocks, block_note = clone_pairs.branch_pairs(diff_files, untracked, root, clone_pairs.JSCPD_TIMEOUT_SECONDS)
+    found = shape_clones.work_tree_leads(diff_files, untracked, root, blocks)
+    if found is None:
+        raise RefactorFlowError(shape_clones.unlisted_result(root).skipped)
+    leads, notes = found
     missing = paths.difference(file.path for file in diff_files).difference(entry.path for entry in untracked)
     if missing:
-        shapes.notes.append(f"no text changes for {sorted(missing)}")
-    shape_clones.print_candidates(shapes)
-    if not shapes.pairs and not shapes.listings and not shapes.skipped:
-        print("No helper candidates shown.")
-    print(next_line(helper_trial(shapes)))
+        notes.append(f"no text changes for {sorted(missing)}")
+    if block_note:
+        notes.append(block_note)
+    if notes:
+        print(f"Incomplete helper search: {'; '.join(notes)}")
+    if leads:
+        print("Pairs to open, strongest first (your change ~ what it may repeat):")
+        print("\n".join(shape_clones.lead_lines(leads)))
+        print(next_line(HELPERS_NEXT))
+    else:
+        print(next_line("no pair found; that does not show there is no second version."))
     return 0
 
 

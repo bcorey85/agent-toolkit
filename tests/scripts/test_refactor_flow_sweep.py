@@ -567,6 +567,16 @@ class RefactorFlowSweepTest(RefactorFlowCase):
         done = self.flow("audit-prep", "src", extra_env={"REFACTOR_JSCPD_CMD": command})
         self.assertIn("1 clone pair(s)", done.stdout)
 
+    def test_helpers_lists_a_helper_copied_from_one_test_file_into_another(self):
+        helper = "def make_user(name):\n    user = {'name': name, 'active': True}\n    return user\n"
+        self.write("tests/test_first.py", helper)
+        self.commit_all("first")
+        self.write("tests/test_second.py", helper)
+
+        done = self.flow("helpers", "--", "tests/test_second.py", extra_env=self.clone_stub([]))
+
+        self.assertIn("tests/test_first.py:1 make_user", done.stdout)
+
     def test_audit_prep_untracked_target_stops(self):
         done = self.flow("audit-prep", "nothing-here")
         self.assertEqual(done.returncode, 0)

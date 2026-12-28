@@ -79,7 +79,7 @@ Write one test per behavior the phase's plan (else the request) states, even wit
 
 ## Verify before you report
 
-After independent search, before checks or hand-back, run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py helpers -- <your added/edited .py/.ts/.tsx/.rs/.sql paths>` once from repo root. Skip if none. Follow `NEXT:`; on failure report `HELPER TRIAL: incomplete — <reason>` and continue.
+After independent search, before checks or hand-back, run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py helpers -- <your added/edited .py/.ts/.tsx/.rs/.sql paths>` once from repo root. Skip if none. Follow `NEXT:`; if it fails, report why and continue.
 
 Before hand-back, read your diff as its reviewer and delete every line the ticket, tests and rules do not need: a re-check of input already validated, a type nobody else names, a comment that restates the code, a test whose case another covers. Then rerun checks.
 
