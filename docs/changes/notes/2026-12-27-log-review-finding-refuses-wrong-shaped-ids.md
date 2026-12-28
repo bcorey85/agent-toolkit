@@ -8,7 +8,7 @@ seq: 12
 origin: "session-report"
 kind: "fix"
 queue: "1085"
-components: ["skill/review"]
+components: ["script/log-review-finding"]
 evidence: ["one malformed row", "reproduction"]
 test: "tests/scripts/test_log_review_finding.py::TestAuditRowTest.test_wrong_shaped_finding_or_run_id_is_refused_and_no_row_is_sent"
 watches: []
