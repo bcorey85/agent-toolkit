@@ -30,9 +30,9 @@ Owned rules: core:N and every test rule below.
 
 Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line an intent finding rests on. Name the mutation that survives, or the acceptance sentence the test must pin. Never run a mutation: name it. "Could be stronger" is not evidence.
 
-Never graded: a gap below the impact bar in a behavior that neither the plan nor the ticket states; a request for a case only to make a test more complete; a test that pins a detail the ticket leaves open (that is an `ask`).
+Never graded: a gap below the impact bar in a behavior that neither the plan nor the ticket states; a request for a case only to make a test more complete.
 
-Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL`, `CULL-COVERED` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is an `ask` at must-fix. `REQUIRES-MUTATION` is not graded until the mutation runs, then takes the verdict the run gives. `UNVERIFIABLE` = `ask`. `PINS-BUG` = test:S2 (the code half goes to the code seat). `WEAK` on a plan line that is not an acceptance sentence = test:S1. `WEAK` on an acceptance sentence = test:M1 when it is the only test, otherwise test:S1.
+Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL`, `CULL-COVERED` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is an `ask` at must-fix. `REQUIRES-MUTATION` is not graded until the mutation runs, then takes the verdict the run gives. `UNVERIFIABLE`, an added expected value that no ticket, criterion, plan line or derived intent backs, = `ask` in every scope but `cull-all`. `PINS-BUG` = test:S2 (the code half goes to the code seat). `WEAK` on a plan line that is not an acceptance sentence = test:S1. `WEAK` on an acceptance sentence = test:M1 when it is the only test, otherwise test:S1.
 
 ### Calibration — the bar for each finding
 
@@ -103,8 +103,8 @@ Always label each finding with its oracle strength: `spec-backed` or `derived-lo
 **Intent step 2: audit each changed assertion against the oracle.** For every changed assertion, classify it:
 
 - **PINS-INTENT** — the expected value is traceable to the ticket / success criteria (or the derived intent). Good; no action.
-- **PINS-BUG** — the expected value matches current output but **contradicts or is unsupported by** the oracle. This is the finding you exist to produce. State: the assertion, the value it pins, what the oracle says the value should be, and why they differ.
-- **UNVERIFIABLE** — the oracle says nothing about this behavior and you cannot derive it. Flag it as a _spec gap_, not a pass — the assertion may be fine, but nothing independent confirms it.
+- **PINS-BUG** — the expected value matches current output but **contradicts** the oracle. This is the finding you exist to produce. State: the assertion, the value it pins, what the oracle says the value should be, and why they differ.
+- **UNVERIFIABLE** — the oracle says nothing about this behavior and you cannot derive it. Flag it as a _spec gap_, not a pass — the assertion may be fine, but nothing independent confirms it. A modified expectation goes by step 3.
 
 **Intent step 3: changed expectations.** For every assertion the diff modifies in a test that existed before it: the expected value changed, an assertion was loosened or deleted, a failure was mocked away, a test was skipped, or a snapshot was refreshed. Backing is a ticket line, acceptance criterion, plan line, or a `prior findings:` entry that asked for the change. With no backing and no source change to the same behavior in the diff: a `fix` to restore the old expectation, naming the old value and the new one. With no backing but a source change to that behavior: an `ask` naming both, since only a person can say which is intended. A changed value that contradicts the oracle goes under Intent step 2 only.
 
