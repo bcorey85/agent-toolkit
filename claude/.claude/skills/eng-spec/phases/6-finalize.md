@@ -29,7 +29,7 @@
 
     Always write one `> ADR: yes|no` line in the plan header. Use the explicit plan decision when present; otherwise use `adr` from `python3 ~/.claude/scripts/lib/close_state.py adr-default .` in the repo.
 
-    Save without asking. After each write run `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <task dir>/spec.md`,
+    After each write run `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <task dir>/spec.md`,
     then `python3 ~/.claude/scripts/code/plan_check.py check <task dir>/spec.md`,
     then `python3 ~/.claude/scripts/code/spec_surfaces.py research <task dir>` and
     `python3 ~/.claude/scripts/code/spec_surfaces.py census <task dir>`
@@ -50,12 +50,11 @@
 
 16c. **Falsify factual claims before Phase 7.** Resolve misses as `DESIGN GAPS`.
     STANDARD checks counts and names everywhere, the rest only on architect-flagged
-    surfaces. Batch in at most two Bash calls (first three bullets, then remainder);
-    rerun ambiguous probes alone.
+    surfaces. Batch the probes in at most two Bash calls.
 
     - Counts and inventories: run each producing command; show actual beside claimed.
     - Names, spellings and paths: `rg` every quoted identifier, token, key, flag
-      and path against the tree (`--help` also works for flags).
+      and path against the tree.
     - Verify command, flag and library-version behavior and each new value's
       validator/parser with `--help` or a one-line run.
     - Reconcile repeated quantities and check later assertions against frozen literals.

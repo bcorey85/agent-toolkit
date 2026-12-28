@@ -55,9 +55,9 @@ lists them, no reply needed:
 - a name stored for good;
 - product behavior that the ticket leaves open.
 
-Everything else is yours too. Take your own recommendation, log it as yours and go on. Plan each ⚠ line on your
-recommendation as well, but act on none before the user rules. Never ask about work you leave out, and open no
-issue for it: Phase 7 lists it.
+Everything else is yours too: log it and go on. Plan each ⚠ line on your recommendation, but act on none before the
+user rules. Ask only in Phase 5's talk or Phase 7, never in a progress message. Never ask about work you leave out
+or open an issue for it.
 
 ## Persistence and order
 
