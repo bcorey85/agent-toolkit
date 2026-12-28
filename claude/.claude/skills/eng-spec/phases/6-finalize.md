@@ -75,10 +75,9 @@
     `## Direction & Constraints`. A ticket AC keeps the ticket's words while its
     ⚠ line is open.
 
-    **Coverage sweep.** Map each behavioral AC (including prose
-    the LLM reads) to a phase's `#### Automated Verification:` test. For grep-only,
-    manual or missing coverage, add a test-verified line. Place an AC
-    that only a person can check, or that no test can apply to, as
-    `~/.claude/skills/_shared/plan-format.md` says. Report `coverage: <n> mapped, <m> fixed of <total>`.
+    **Coverage sweep.** Map each AC that `~/.claude/skills/_shared/plan-format.md` wants a
+    test for (prose the LLM reads too) to a phase's `#### Automated Verification:`
+    test. For grep-only, manual or missing coverage, add a test-verified line. Place
+    every other AC as that file says. Report `coverage: <n> mapped, <m> fixed of <total>`.
 
 Carry `gaps` and `falsified` into Phase 6.5 (fresh-eyes review and planning log).
