@@ -181,6 +181,8 @@ def step_is_uncapped_test_run(words):
 def runs_tests_in(words):
     if words and words[0] in LOOKUP_PROGRAMS:
         return False
+    if words[:2] in (["npm", "view"], ["npm", "info"]):
+        return False
 
     import check_runners  # pylint: disable=import-outside-toplevel
 
