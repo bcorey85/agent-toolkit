@@ -29,6 +29,8 @@ Old against new toolkit on the finished diffs of four public changes, Opus, medi
 
 Known copies gone, counted blind: old 3 of 14, new 8 of 14 (5 more half gone: the new code uses the shared version, older test files keep theirs). Test helpers: old 1 of 10, new 4 of 10. Pairs that must stay apart: old merged one once; new merged none, but removed one unrequested pair of limits in both runs and asked about it. Type checks and tests: no new failure. Extra change lines: old 4,169, new 5,776. Cost: old 2.43 USD a run, new 2.65. Fourteen runs cannot separate the parts of this change. A blind read of every merge found unannounced behavior changes about even, old 18 and new 20. Four more runs with the later fixes removed no more copies, and one merged a pair that must stay apart. All four changed what a caller gets: two limits removed or tied together, one fallback dropped, an undo that waits for more. With the sentence above that shares only the same part, five runs on the same two cases kept both limits apart (3 of 3) and the fallback (3 of 3), and one of two undo changes stayed as it was; the other added a wait and said so.
 
+Five finished branches of a real project, read by two readers: no app behavior was lost where two versions became one, but two shared test helpers dropped a check that the old tests had. Hence "each test keeps every check it had", which has not been tried in a run.
+
 ## Watch
 
 Stops that list many pairs left as two, merges that change behavior, and phase ends that run out of budget.
