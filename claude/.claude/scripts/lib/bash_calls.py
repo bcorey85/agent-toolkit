@@ -12,6 +12,8 @@ from typing import NamedTuple
 
 import bash_ast
 import bash_known_values
+import bash_plain_form
+import bash_variables
 from bash_ast_file_writes import redirect_write_targets
 from bash_ast_nodes import _offset_converter, _walk
 from bash_ast_words import decode_ansi_c
@@ -26,7 +28,6 @@ UNREADABLE_VARIABLE = "variable-not-read"
 MAX_VARIANTS = 16
 # The tree nodes that run or assign something; each must come back from bash_ast as a statement.
 CALL_NODE_KINDS = frozenset({"command", "declaration_command", "test_command", "unset_command", "variable_assignment"})
-DECLARATION_NAMES = frozenset({"export", "local", "declare", "typeset", "readonly"})
 # A backslash-newline inside a word: the shell drops both, joining the two halves into one word.
 MIDWORD_CONTINUATION = re.compile(r"(?<=[^\s\\])\\\r?\n(?=\S)")
 
@@ -117,19 +118,77 @@ def read_calls(text):
     unreadable when a variant cannot be read, when there are too many to read, or when a program's name comes from a
     variable the command gives no plain value.
 
-    Where lines were split, the grammar's own reading adds its calls too, so splitting never lets a command through."""
-    reading = _read_one_way(text)
+    Where lines were split, the grammar's own reading adds its calls too, so splitting never lets a command through.
+    The command's plain form (`bash_plain_form`) is read as well and adds its calls, and it alone says which program
+    names the command cannot show."""
+    reading = _read_with_plain_forms(text)
+    ended = _with_escaped_returns(text)
+    if ended == text:
+        return reading
+    other = _read_with_plain_forms(ended)
+    return _merged(reading, other, reading.unreadable or other.unreadable)
+
+
+def _with_escaped_returns(text):
+    """`text` as both shells read a backslash before `\\r\\n`: an escaped carriage return, then a newline that ends the
+    command. The grammar reads the three as a line join."""
+    return text.replace("\\\r\n", "_\n")
+
+
+def _read_with_plain_forms(text):
+    reading = _read_both_splits(text, strict=False)
+    forms, filled = bash_plain_form.plain_readings(text, reading.calls, _prefixed_command, command_name)
+    if not forms:
+        return reading
+    strict = filled or bool(bash_plain_form.NEW_FORMS.search(text))
+    unreadable = "" if reading.unreadable == UNREADABLE_VARIABLE else reading.unreadable
+    for form in forms:
+        other = _read_both_splits(form, strict)
+        unreadable = unreadable or other.unreadable
+        reading = _merged(reading, other, unreadable)
+    return reading
+
+
+def equal_commands(text, judged):
+    """The commands that run what `text` runs and that a gate reading words alone must judge beside it: its plain
+    forms, and those with a value written where its variable stands in a program word. Only a variable whose program
+    word, value or following word matches `judged` is written in, so no other word of the command changes."""
+    ended = _with_escaped_returns(text)
+    if ended != text:
+        return (ended, *equal_commands(ended, judged))
+    reading = _read_both_splits(text, strict=False)
+    forms, _filled = bash_plain_form.plain_readings(text, reading.calls, _prefixed_command, command_name)
+    pairs = bash_variables.assigned_values(reading.calls)
+    last = bash_variables.last_values(pairs)
+    names = set()
+    for call in reading.calls:
+        names |= bash_variables.judged_program_variables(call, pairs, last, judged)
+    values = [{name: value} for name, value in pairs if name in names and bash_variables.is_plain(value)]
+    values.append({name: value for name, value in last.items() if name in names})
+    variants = []
+    for form in forms or (text,):
+        for value in values[-MAX_VARIANTS:]:
+            bash_variables.add_variant(variants, form, value)
+    return (*forms, *variants)
+
+
+def _merged(reading, other, unreadable):
+    calls = reading.calls + tuple(call for call in other.calls if call not in reading.calls)
+    targets = reading.write_targets
+    targets += tuple(target for target in other.write_targets if target not in targets)
+    return Reading(calls, targets, unreadable)
+
+
+def _read_both_splits(text, strict):
+    reading = _read_one_way(text, strict)
     if not bash_ast.lines_were_split():
         return reading
     with bash_ast.lines_unsplit():
-        unsplit = _read_one_way(text)
-    calls = reading.calls + tuple(call for call in unsplit.calls if call not in reading.calls)
-    targets = reading.write_targets
-    targets += tuple(target for target in unsplit.write_targets if target not in targets)
-    return Reading(calls, targets, reading.unreadable or unsplit.unreadable)
+        unsplit = _read_one_way(text, strict)
+    return _merged(reading, unsplit, reading.unreadable or unsplit.unreadable)
 
 
-def _read_one_way(text):
+def _read_one_way(text, strict):
     reader = _CallReader()
     reader.read_text(text, depth=0, handed_by="")
     joined = MIDWORD_CONTINUATION.sub("", text)
@@ -137,14 +196,16 @@ def _read_one_way(text):
         reader.read_text(joined, depth=0, handed_by="")
     if not reader.unreadable:
         _add_expanded_readings(reader, text)
-    if not reader.unreadable and any(_unresolved_program(call, reader.calls) for call in reader.calls):
+    if not reader.unreadable and any(
+        bash_variables.unresolved_program(call, reader.calls, text, strict) for call in reader.calls
+    ):
         reader.unreadable = UNREADABLE_VARIABLE
     return Reading(tuple(reader.calls), tuple(reader.write_targets), reader.unreadable)
 
 
 def _add_expanded_readings(reader, text):
     seen = {_call_key(call) for call in reader.calls}
-    variants = _variable_variants(text, reader.calls)
+    variants = bash_variables.variable_variants(text, reader.calls)
     if len(variants) > MAX_VARIANTS:
         reader.unreadable = UNREADABLE_VARIABLE
         return
@@ -163,74 +224,6 @@ def _add_expanded_readings(reader, text):
 
 def _call_key(call):
     return call.argv, call.redirects, call.input_texts
-
-
-def _variable_variants(text, calls):
-    """`text` with one variable replaced by one of the plain values the calls assign it, for each such pair the text
-    uses (`$NAME`, `${NAME}`, zsh's `${=NAME}`), then with every variable replaced by its last value at once."""
-    variants = []
-    pairs = _assigned_values(calls)
-    for name, value in pairs:
-        if _is_plain(value):
-            _add_variant(variants, text, {name: value})
-    _add_variant(variants, text, _last_values(pairs))
-    return variants
-
-
-def _add_variant(variants, text, values):
-    variant = text
-    for name, value in values.items():
-        variant = _variable_pattern(name).sub(lambda _match, value=value: value, variant)
-    if variant != text and variant not in variants:
-        variants.append(variant)
-
-
-def _variable_pattern(name):
-    return re.compile(rf"\$(?:\{{=?{name}\}}|{name}(?![A-Za-z0-9_]))")
-
-
-def _is_plain(value):
-    return "$" not in value and "`" not in value
-
-
-def _last_values(pairs):
-    """{name: value} with each name's last assigned value, a value built from other variables (`b=$a`) resolved."""
-    values = dict(pairs)
-    for _round in range(4):
-        for name, value in values.items():
-            for other, other_value in values.items():
-                if other != name and _is_plain(other_value):
-                    value = _variable_pattern(other).sub(lambda _match, v=other_value: v, value)
-            values[name] = value
-    return {name: value for name, value in values.items() if _is_plain(value)}
-
-
-def _assigned_values(calls):
-    """(name, value) for every value any call assigns, at any depth, in order; an array `(a b)` reads as `a b`."""
-    pairs = []
-    for call in calls:
-        assigned = list(call.assignments)
-        if call.name in DECLARATION_NAMES:
-            assigned.extend(tuple(word.split("=", 1)) for word in call.args if "=" in word)
-        for name, value in assigned:
-            if value.startswith("(") and value.endswith(")"):
-                value = value[1:-1]
-            if re.match(r"^[A-Za-z_]\w*$", name) and (name, value) not in pairs:
-                pairs.append((name, value))
-    return pairs
-
-
-def _unresolved_program(call, calls):
-    """True when the program a call runs comes from a variable the command gives no plain value (`$EDITOR`, `$1`,
-    `${c:-x}`, a `for` or `read` variable), so no reading shows what it runs."""
-    if call.handed_by == "$" or not call.argv or not re.search(r"[$`]", call.argv[0]):
-        return False
-    assigned = {name for name, value in _assigned_values(calls)}
-    words = re.fullmatch(r"(?:\$(?:\{=?([A-Za-z_]\w*)\}|([A-Za-z_]\w*)))+", call.argv[0])
-    if words is None:
-        return True
-    names = re.findall(r"\$\{?=?([A-Za-z_]\w*)", call.argv[0])
-    return any(name not in assigned for name in names)
 
 
 class _CallReader:
