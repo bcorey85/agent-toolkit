@@ -15,7 +15,7 @@ queue: "1087"
 
 ## Change
 
-Pair 18 of agent-evals #1087. `claude/.claude/skills/_shared/fork-runner.md` § Ending the run hands back: the stop is cut to one screen as `display.md` says, and names the loop's state file for the rest. Both review skills end through this section. The relay stays word for word.
+Pair 18 of agent-evals #1087. `claude/.claude/skills/_shared/fork-runner.md` § Ending the run hands back: a stop that overflows a screen is saved whole under `## Stop` in the loop's state file, then cut as `display.md` says, and names that file. Both review skills end through this section. The relay stays word for word.
 
 ## Evidence
 
