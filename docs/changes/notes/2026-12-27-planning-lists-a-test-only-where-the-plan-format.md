@@ -17,8 +17,8 @@ queue: "1087"
 
 Pairs 12 and 13 of agent-evals #1087.
 
-- **12** `phases/6-finalize.md` step 17: the coverage sweep maps each criterion that `plan-format.md` wants a test for, no longer each behavioral one, and places every other as that file says. The builder still tests every behavior the plan states.
-- **13** `agents/spec-criteria.md`: a behavior from the interview's `## Intent` still becomes a criterion of the ticket, but the words "in the top section" are gone, so one that only a person can check goes under `## Manual only` like any other.
+- **12** `claude/.claude/skills/eng-spec/phases/6-finalize.md` step 17: the coverage sweep maps each criterion that `plan-format.md` wants a test for, no longer each behavioral one, and places every other as that file says. The builder still tests every behavior the plan states.
+- **13** `claude/.claude/agents/spec-criteria.md`: a behavior from the interview's `## Intent` still becomes a criterion of the ticket, but the words "in the top section" are gone, so one that only a person can check goes under `## Manual only` like any other.
 
 ## Evidence
 
