@@ -1,6 +1,7 @@
 """standing_rulings.py: the one form and the one reader for a standing ruling, an order that covers a whole class of
 changes (`covers: rewords`, by the user or the orchestrating session for an AC whose owner is `session` or
-`plan`; `covers: owner-lines`, by the user or the orchestrating session).
+`plan`, and for any AC when the new words let no other result pass; `covers: owner-lines`, by the user or the
+orchestrating session).
 
 A standing ruling is one line in the plan's `## Plan Deviations` section or in `03-decisions.md` beside the plan:
 
