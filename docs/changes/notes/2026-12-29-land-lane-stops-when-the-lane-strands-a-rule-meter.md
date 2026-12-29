@@ -16,7 +16,7 @@ queue: "1115"
 
 ## Change
 
-- `land_lane.py` run directly stops before the push when the rule-text check refuses the lane: the lane strands a scenario that the base does not already strand, or the check could not run. The message names each scenario and what ends the stop.
+- `land_lane.py` run directly stops before the push when the rule-text check refuses the lane: the lane strands a scenario that the base does not already strand, or the check could not run. The message names each scenario and the section of agent-evals `METHOD.md` that says what to do and in which order to land.
 - A scenario that the base already strands stays a printed line.
 - `merge_gate.py` and the check itself are unchanged.
 

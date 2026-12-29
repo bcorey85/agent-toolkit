@@ -5,9 +5,9 @@
 #                                      test_quality, plus C901 and duplicates touching the named toolkit scripts;
 #                                      other arguments are skipped
 # The whole lint is the ruff rules in ruff.toml, ruff format --check, the repo-wide C901 complexity gate across all
-# toolkit scripts, toolkit_lint.py (owner rules, hook safety, scripts/CLAUDE.md hygiene, dead scripts, per-folder line
-# ratchet), test_quality.py, and duplicate_code.py. A failing run ends with `lint failed: <step> (<count>), ...`,
-# where <count> is `N errors`, `1 error` or `failed, no error count`.
+# toolkit scripts, toolkit_lint.py (owner rules, hook safety, scripts/CLAUDE.md hygiene, dead scripts, prompt headers,
+# per-folder line ratchet), test_quality.py, and duplicate_code.py. A failing run ends with
+# `lint failed: <step> (<count>), ...`, where <count> is `N errors`, `1 error` or `failed, no error count`.
 # Exit: 0 clean, 1 a lint failure, 2 ruff is not installed (run.sh stops the run on 2).
 set -euo pipefail
 

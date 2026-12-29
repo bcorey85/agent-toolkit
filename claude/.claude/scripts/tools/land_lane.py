@@ -740,7 +740,7 @@ def stop_on_stranded_scenarios(lane, remote_base, _vouched, _repo):
     base_ref = git_calls.remote_base_ref(remote_base)
     paths = script_utils.diff_paths(lane, f"{base_ref}..HEAD")
     if paths is None:
-        return print_land(f"rule texts not checked: git diff {base_ref}..HEAD failed in {lane}")
+        raise LandError(f"rule texts not checked: git diff {base_ref}..HEAD failed in {lane}; nothing was pushed")
     report = rule_text_check.check_lane(lane, base_ref, paths)
     for note in report.notes:
         print_land(note)
@@ -749,8 +749,8 @@ def stop_on_stranded_scenarios(lane, remote_base, _vouched, _repo):
     refusals = "\n".join(report.refusals)
     raise LandError(
         f"the rule-text check stops this landing; nothing was pushed:\n{refusals}\n"
-        "a stranded scenario needs its new text, or `retired`, in rule_meter_scenarios.json on agent-evals master; "
-        f"pull that into {script_utils.agent_evals_dir()}, then rerun"
+        f"what to do, and in which order to land: {script_utils.agent_evals_dir()}/METHOD.md, "
+        "section `Each rule keeps one home`"
     )
 
 
