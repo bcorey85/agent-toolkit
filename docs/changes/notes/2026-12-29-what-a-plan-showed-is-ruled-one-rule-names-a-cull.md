@@ -52,7 +52,7 @@ The rows and their verdicts come from a judge that wrote none of the texts. The 
 
 ## Result
 
-Not measured. The agents, skills and rules, `CLAUDE.md`, `display.md` and `orchestration.md` together go from 90,199 to 88,142 words. They stood at 89,073 before the round that gave each rule one home.
+Not measured. The agents, skills and rules, `CLAUDE.md`, `display.md` and `orchestration.md` together go from 90,199 to 88,256 words. They stood at 89,073 before the round that gave each rule one home.
 
 ## Watch
 

@@ -31,7 +31,7 @@ queue: "1111"
 - A defect that a PR comment reports counts as reported, a bot's comment too, by each route.
 - One word for two meanings is no finding when each meaning stays in its own area.
 - `/drive` calls `nvim-jump` with the note it needs. `/glossary` finds only files named `glossary.md`, as the review loop does.
-- A queue item with no ticket follows the AC rule for its owner. The second rule for it is gone.
+- A queue item that a session wrote has owner `session`, with or without a ticket file. The second rule for it is gone.
 
 **Second homes taken out**
 - The frontend rules point to the helper rule for a small calculation. The lines on early returns and on splitting a component stand in the global `CLAUDE.md` only.
@@ -49,7 +49,7 @@ The rows and their verdicts come from a judge that wrote none of the texts. The 
 
 ## Result
 
-Not measured. The agents, skills and rules, `CLAUDE.md`, `display.md` and `orchestration.md` together stand at 88316 words.
+Not measured. The agents, skills and rules, `CLAUDE.md`, `display.md` and `orchestration.md` together stand at 88452 words.
 
 ## Watch
 
