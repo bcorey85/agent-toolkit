@@ -25,9 +25,15 @@ A review deleted four tests that compared a screen's labels and limits with the 
 
 ## Result
 
-`test-reviewer` alone, three runs a side, the old text against the new. On a small public tree with two such tests and two plain repeats of a constant, where drift costs little: the two tests were kept in 0 of 6 readings without the rule and in 6 of 6 with the rule; both texts cull the plain repeats in 6 of 6. On a first tree where drift blocked a download, both texts kept the tests, so that one could not show it.
+`test-reviewer` alone, eight runs a side, the old text against the new, by hand and not in the rule meter. On a small public tree with two such tests and two plain repeats of a constant, where drift costs little:
 
-On a larger branch, five of the six tests that the old text culls in at least two of three runs are still culled, among them a copy of a constant. All culls together: 21 with the old text, 19 with the new.
+- The two tests were kept in 0 of 16 readings without the rule and in 16 of 16 with the rule.
+- Both texts cull the plain repeats in 16 of 16.
+- The first three runs a side (0 of 6 against 6 of 6) were seen before the mark for all eight was set. The next five (0 of 10 against 10 of 10) came after it.
+
+On a first tree where drift blocked a download, both texts kept the tests, so that one could not show it.
+
+On a larger branch, three runs a side, five of the six tests that the old text culls in at least two of three runs are still culled, among them a copy of a constant. All culls together: 21 with the old text, 19 with the new.
 
 ## Watch
 
