@@ -65,9 +65,9 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
      ```
 
    - `name-reviewer`: `<repo>`, `<base>`, `part: app code` and the ticket's path.
-   - `copy-reviewer`, two: `<repo>`, `<base>`, `branch-prep`'s pairs, `part: app code, not the tests`, and `server code only` or `screens and docs only`.
+   - `copy-reviewer`, three: `<repo>`, `<base>`, `branch-prep`'s pairs, and `part: tests` or `part: app code, not the tests` with `server code only` or `screens and docs only`.
    - `smell-reviewer`: the prompt `branch-prep` printed, without its pairs, then: `Also judge the branch against each line of ~/.claude/skills/coder-core/quality-read.md. Leave out smell:S1, S2 and S5. File no nit: a cost to a maintainer is a Fix.`
-   - `test-reviewer`, when the branch changes a test file or the task has criteria: the review loop's § Step 3 prompt with its `scope: cull` lines. A test that holds a wrong value in place comes first, then a weak assertion, then a cull. Add `branch-prep`'s pairs and: `Then do ~/.claude/agents/copy-reviewer.md, part: tests, with the same care.`
+   - `test-reviewer`, when the branch changes a test file or the task has criteria: the review loop's § Step 3 prompt with its `scope: cull` lines. A test that holds a wrong value in place comes first, then a weak assertion, then a cull.
    - `docs-reviewer`, when the branch changes app code, config or a doc, and `domain-language-reviewer`, with a tracked glossary: the same review-loop prompt.
    - `plan-verifier`, with criteria: this prompt. Never check them yourself. Keep each verdict in `<state>`.
 
@@ -107,10 +107,10 @@ For an ask that stops it, hold the finding and every fix that depends on the ans
 
 ## Step 4: what the fixes broke or left
 
-Check your own repair, `git diff <pre-pass tree> <after-pass tree>`, against § What a repair must hold and `~/.claude/agents/copy-reviewer.md` § The repair. Fix what shows; retake the after-pass snapshot. Then send in ONE message, fresh:
+Check your own repair, `git diff <pre-pass tree> <after-pass tree>`, against § What a repair must hold. Fix what shows; retake the after-pass snapshot. Then send in ONE message, fresh:
 
 - `repair-reviewer`: `<repo>`, both trees, the fixes, the ticket, and how its app starts.
-- `copy-reviewer`: `<repo>`, `part: repair`, both trees, the ticket, `branch-prep`'s pairs and the pairs left apart, never earlier finds.
+- `name-reviewer`, `smell-reviewer` and the app code's two `copy-reviewer`s as in Step 2, plus the pairs left apart and the repair's diff, never earlier finds.
 
 Take finds through Step 3. Check a later repair likewise and send `repair-reviewer` alone, until nothing is broken.
 
@@ -142,7 +142,7 @@ Before Step 5, reread every answer and `<state>`: a problem still `open` or `fix
 - Failed checks, criteria not met and the subjects of the asks come first, then the rest by harm.
 - Never leave one out or join two. With more than 12, give one row to a group, with its number.
 - A case that only a fake or the docs of an outside service showed gets a row: the case, and what goes wrong if the real one acts otherwise.
-- An open upkeep fault makes it `not finished`. Show each with both places' code. Never say clean, but that one look read the branch and misses at least one such fault in six. `resume`: one more.
+- An open upkeep fault makes it `not finished`. Show each with both places' code. Never say clean, but that two looks read the app code, one the tests, and miss about one such fault in six. `resume`: one more.
 - Older repeats, last and counted apart, do not hold back `ready`: what, how many places, two of them, `worth its own ticket`.
 
 The parts of the report:

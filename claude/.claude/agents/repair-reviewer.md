@@ -20,6 +20,7 @@ The session that repairs reads these lines before it edits. Check its repair aga
 2. Before two places become one, name a change that should reach only one of them. If there is one, or the join needs a dummy value or a flag for one caller, they stay apart.
 3. Search the whole repo for each new or changed name, in both word orders: it may not mean a second thing, nor sit beside another word for the same thing.
 4. No wrapper or export without a rule of its own, and none only for a test. One decision stands in one function, in the module that owns it.
+5. A new helper leaves no old place that does the same by hand, and no name, comment or doc line is left untrue.
 
 ## Read all of it
 
