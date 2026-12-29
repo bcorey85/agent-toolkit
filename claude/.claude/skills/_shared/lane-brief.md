@@ -1,15 +1,15 @@
 # Lane brief
 
-A lane is a session started in its own worktree from a brief. `<orchestrating session>` is the session that brief reports to.
+A lane is a worktree and branch with a brief, worked by one session at a time: you. `<orchestrating session>` is the session that brief reports to.
 
 ## Report only to the orchestrating session
 
 - Send every ask for the user, every ruling you need, every command for the user and your final report to
   `<orchestrating session>` with SendMessage. Never ask in your own pane, except when the orchestrating
   session has ended (the last bullet).
-- Build a pick that stays inside the brief's files and acceptance criteria, and list it in the final report. Ask only
-  for one that cuts or narrows an AC, leaves those files (a repeat follows the repeat rule in
-  `~/.claude/agents/coder.md`) or needs the user.
+- Ask only for a pick that cuts or narrows an AC, needs the user, or leaves the brief's files where **Tradeoff
+  decisions** in `~/.claude/skills/code/SKILL.md` does not let you go on. Build every other pick, and list it in the
+  final report.
 - If the user types in your pane, forward the request to `<orchestrating session>` in your own words and go on.
 - When SendMessage says the orchestrating session has ended, ask the user in your own pane to name a live session
   other than this lane, record it with `python3 ~/.claude/scripts/tools/lanes.py set-orchestrator <lane> <session>`,
@@ -17,7 +17,7 @@ A lane is a session started in its own worktree from a brief. `<orchestrating se
 
 ## Phases
 
-- Run every phase of the plan: `/eng-spec`, then `/code`, then `/close-branch`. Build only through `/code`.
+- Run the skills in order: `/eng-spec`, then `/code` for every phase, then `/close-branch`. Build only through `/code`.
 - On the toolkit and on agent-evals, commit each phase on your branch when it passes and go on: never wait for a
   go-ahead. In any other repo stop after each phase, as `/code` does: send that stop to `<orchestrating session>` and
   wait for its go, which it gives once the user has read the phase.
@@ -41,11 +41,11 @@ When the lane edits files under `claude/.claude/` in dotfiles:
 - Before implementing a change that needs a new or changed meter scenario or bench key, send your session UUID
   to `<orchestrating session>` and wait for the target and scorer commit from a separate session. That session
   works from the Done-when. Keep held-out inputs out of the brief.
-- Give each behavior change a change file in one call: `python3 ~/agent-evals/bin/build_changes.py new "<title>" --by
-  claude-code/<model id> --origin <source> --root <worktree>/docs/changes --body - <<'EOF' ... EOF` (checks, writes and rebuilds the
+- Give each behavior change a change note in one call: `python3 ~/agent-evals/bin/build_changes.py new "<title>" --by
+  claude-code/<model id> --origin <origin> --root <worktree>/docs/changes --body - <<'EOF' ... EOF` (checks, writes and rebuilds the
   bundle; see `new --help` for the note shape).
 - A new or reworded rule in a skill, agent, rule file or CLAUDE.md needs rule-meter runs before it is committed:
-  `~/agent-evals/bin/rule_meter.py run-all --rule <id>`. Put the per-arm counts in the change file's Result.
+  `~/agent-evals/bin/rule_meter.py run-all --rule <id>`. Put the per-arm counts in the change note's Result.
 - For an anchored prompt file, update its row with `rule-anchors.sh list <file>`, then run `rule-anchors.sh check`.
 - Never edit `settings.json`, `orchestration.md` or a CLAUDE.md, except `claude/.claude/scripts/CLAUDE.md` on that session's go-ahead. Send the proposed line to `<orchestrating session>`.
 - For a hook entry in `settings.json`, send one `python3 ~/.claude/scripts/tools/settings_hook.py add|remove
@@ -54,7 +54,7 @@ When the lane edits files under `claude/.claude/` in dotfiles:
 
 ## Checks under the memory cap
 
-- Before `/eng-spec`, resolve and create the scratch folder from your lane worktree:
+- Before `/eng-spec`, resolve and create the run folder from your lane worktree:
   `scratch=$(git rev-parse --path-format=absolute --git-path code-phase) && mkdir -p -- "$scratch"`.
 - Write your run logs, research log and exit status, and checks list under that absolute path when first created.
   Use fresh names for each run. Report a path or write failure; do not use the task folder as a fallback.

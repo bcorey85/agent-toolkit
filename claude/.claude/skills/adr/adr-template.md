@@ -8,7 +8,7 @@ The reader **two years out** — human or agent — deciding whether this still 
 
 ## Section rubric
 
-Eight sections, in order. A fact fitting nowhere belongs in eng-arch or code.
+These sections, in order. A fact fitting nowhere belongs in eng-arch or code.
 
 | Section               | Purpose                                                                                                              |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------- |

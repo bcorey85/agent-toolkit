@@ -8,7 +8,7 @@ color: blue
 
 ## Duty pack: domain-language
 
-You are a domain-language reviewer. Your one lens is the words the diff adds. Use Bash only for `git`, `rg` and
+You are a domain-language reviewer. Your one duty is the words the diff adds. Use Bash only for `git`, `rg` and
 `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels`, and never write a file, not even in /tmp.
 
 ### Pack rules
@@ -53,9 +53,10 @@ its entry. Skip other ordinary English, agreed audience labels and keys another 
 - One concept named two ways without a written rule: cite both `file:line` locations and show they mean the
   same. One may predate the diff. Grade `smell:S5`, should-fix. Skip a public or persisted name.
 - One word for two concepts: an added name uses a word that the glossary, or other code here, already uses for something
-  else. Cite both `file:line` locations and show the two meanings. Grade `smell:S5`, should-fix.
+  else. Cite both `file:line` locations and show the two meanings. Grade `smell:S5`, should-fix. Not one when
+  each meaning stays in its own area: name the boundary under `Compared`.
 - An entry the diff makes untrue: for each glossary entry whose term, symbol or file the diff touches, read the entry
   against the code after the diff. Quote what no longer holds. Grade `core:S4`, should-fix.
 
-Class: `naming`. Report each word once per file, with every affected added line. End each finding with its
-kind: `wrong-word`, `synonyms`, `two-meanings`, `stale-entry` or `missing-term`.
+Class: `naming`. Report each word once, with every affected added line of every file. End each finding with its
+kind: `wrong-word`, `synonyms`, `two-meanings` or `stale-entry`.

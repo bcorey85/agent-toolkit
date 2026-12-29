@@ -28,7 +28,7 @@ Waste, where tokens, calls or time bought nothing:
 - `search`: calls that search for what the brief or an earlier result already gave, or many calls to find one file or fact
 - `oversized`: a large result read for one line, or a call that cost far more than it returned
 - `unused agent`: an agent whose result nobody used, two agents on one question, a report copied on unchanged
-- `rework`: a rework round, or a review round or fix pass that changed nothing, or only wording
+- `rework`: work done again because it was wrong, or a round that changed only wording
 - `no-change pass`: a stage, lane or agent pass that ran and changed nothing (a review with no fix, a lane whose change was dropped)
 - `poll`: a poll, a sleep, a wait on work that was already done
 - `failed`: a hook block, a retry, a failed approach, a blocked or failed call sent again unchanged
@@ -47,6 +47,5 @@ Defects, where the work is wrong or its report is:
 - a bug or uncovered case in code that a reviewer passed. Check that code yourself, whatever the reviewer said.
 - a finding that is false, and a finding closed by a change that does not fix it
 - a test that cannot fail on the bug it names
-- rework: the same thing done again after it was wrong
 
 Return only the line `group <group>: done, <count> moments`, or `group <group>: stopped at page <n>: <reason>`.

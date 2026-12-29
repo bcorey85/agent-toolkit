@@ -63,7 +63,7 @@ Run the same test command as the baseline. Then classify, reading these in order
   and the named test's presence against the baseline. A test that was not collected, was
   skipped, filtered out, or marker-gated did not execute. Check every time.
 
-- **EQUIVALENT — the mutant is not observably different.** Before reporting a survivor, ask:
+- **EQUIVALENT — the mutant is not observably different.** Before reporting `SURVIVED`, ask:
   _is there any input reachable through the public surface that distinguishes the mutant from
   the original?_ If not, the mutant is semantically identical. Typical shapes: a guard on a condition the caller already guarantees; a
   branch unreachable given the argument's type or construction; an error path a callee can
@@ -72,7 +72,7 @@ Run the same test command as the baseline. Then classify, reading these in order
   (`file:line`). Do NOT report it as a gap.
 
 - **SURVIVED** — the suite is green, the expected test genuinely ran, and you can name a
-  concrete input that distinguishes mutant from original. State that input. A survivor you
+  concrete input that distinguishes mutant from original. State that input. A surviving mutant you
   cannot distinguish by example is an `EQUIVALENT` you have not finished analyzing.
 
 ## Step 4 — Restore, on every path
@@ -94,7 +94,7 @@ python3 ~/.claude/scripts/tools/mutation_lock.py restore --owner-pid "$PPID" --r
 
 - **Never fix anything.** Not the mutant's survival, not a bug you noticed while reading, not
   a failing baseline test.
-- **Never write, rename, or delete a test.** If a survivor implies missing coverage, say where
+- **Never write, rename, or delete a test.** If a surviving mutant implies missing coverage, say where
   the coverage belongs.
 - **Never commit, never stage, never stash.**
 - **One dispatch, the named mutation(s) only.** Do not expand to "while I'm here."

@@ -65,7 +65,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    **After coders complete**, summarize: what, why, structural changes, each deleted test with the code it tested, concerns. Save any `HELPER TRIAL:` lines with the finder’s. On an earlier stop, relay the distinct observations once yourself.
 
-   **Test audit (conditional)**: dispatch `test-reviewer` (pinned; omit `model`) when the refactor could change test guarantees (moved/split/merged logic, behavior-adjacent paths, touched test files, coder uncertainty). SKIP for purely mechanical refactors with green checks. Weakened/altered tests flagged, outside the test rule's exception → test-rule violation: stop, alert the user.
+   **Test audit (conditional)**: dispatch `test-reviewer` (pinned; omit `model` unless `+fast`) when the refactor could change test guarantees (moved/split/merged logic, behavior-adjacent paths, touched test files, coder uncertainty). SKIP for purely mechanical refactors with green checks. Weakened/altered tests flagged, outside the test rule's exception → test-rule violation: stop, alert the user.
 
    **Log.** Read `~/.claude/skills/_shared/refactor-rows.md`. Run the run row the prep printed and one finding row per finder finding; `lane` from conversation or planning artifacts; targeted mode has no finder and logs nothing.
 
@@ -91,7 +91,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    d. **Triage before offering**: drop oracle-failures, under-floor, and irreducible-complexity collapses. `[design-decision]` (contracts, migrations, test-assertion changes) → user, never a coder list.
 
-   e. **Present survivors for the user to choose** (sites, quantified disappearance, enabling change, cost). Nothing found → say so, log the run row empty-handed, and stop. The user picks none → log the run row and every finder finding anyway (declined survivors `actioned=none`, triage drops `actioned=skipped_fp`), and stop. Empty-handed means the finder returned nothing.
+   e. **Present the findings that are left for the user to choose** (sites, quantified disappearance, enabling change, cost). Nothing found → say so, log the run row empty-handed, and stop. The user picks none → log the run row and every finder finding anyway (declined ones `actioned=none`, triage drops `actioned=skipped_fp`), and stop. Empty-handed means the finder returned nothing.
 
    f. **Dispatch chosen findings** via step 5 with two changes: test audit **mandatory**; after the coder and test audit, before `/review`, run the `Growth check` command `simplify-prep` printed. On `STOP:` tell the user the files and counts and do not call the pass a collapse pass until they rule. No growth command printed (no base) → skip it.
 

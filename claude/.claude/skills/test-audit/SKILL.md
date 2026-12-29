@@ -1,6 +1,6 @@
 ---
 name: test-audit
-description: 'The cross-phase test check: culls test spam and sweeps weak or absent assertions against the plan at branch scope; routes findings to /review findings=, reports its receipt line. `review [be|fe|fs|branch] [focus]` instead reviews a test suite for coverage gaps, weak assertions and stale tests. `cull-all <test paths>` judges every test in those paths, not only the branch''s, and lists cuts for the user. Use for "test audit", "review the tests", "test suite health", "coverage check", "cull the branch''s tests".'
+description: 'The cross-phase test check: culls test spam and sweeps weak or absent assertions against the ticket''s ACs at branch scope; routes findings to /review findings=, reports its receipt line. `review [be|fe|fs|branch] [focus]` instead reviews a test suite for coverage gaps, weak assertions and stale tests. `cull-all <test paths>` judges every test in those paths, not only the branch''s, and lists cuts for the user. Use for "test audit", "review the tests", "test suite health", "coverage check", "cull the branch''s tests".'
 allowed-tools: [Bash, Read, Glob, Grep, Agent, Skill]
 ---
 
@@ -22,11 +22,11 @@ Hand it branch diff + oracle (spec + AC). Cull, WEAK and PINS-BUG findings → `
 
 Verdicts are defined in `mutation-tester.md` — read them there, never restate. Only KILLED (test earns its place) and SURVIVED (cull stands) settle the cull. The other two misread as:
 
-- **EQUIVALENT** is not a survivor. The mutant is unobservable, so the cull question was
+- **EQUIVALENT** is not `SURVIVED`. The mutant is unobservable, so the cull question was
   malformed and no test could ever settle it. Do **not** commission coverage to chase it.
 - **INDETERMINATE** is still open. Report it open; do not downgrade it to a pass.
 
-Receipt line (in your report): `test audit: <n> culled, <n> weak of <N> plan promises checked | clean | skipped — no test files`.
+Receipt line (in your report): `test audit: <n> culled, <n> weak of <N> ticket ACs checked | clean | skipped — no test files`.
 
 ## Logging
 
@@ -41,7 +41,7 @@ Log the firing (non-blocking; skip if audit skipped):
   result=<clean|findings>
 ```
 
-Then log the per-finding rows with `gate=test-reviewer lane=test-audit scope=branch-exit`, after dispositions are known (`actioned` real, not predicted). Zero-finding audits still log `kind=run`. Write each finding row as `~/.claude/skills/_shared/refactor-rows.md` § Finding row says, with `iter=<N>` as in the run row the class by the first line below, and `blocker=yes` on a must-fix.
+Then log the per-finding rows with `gate=test-reviewer lane=test-audit scope=branch-exit`, after dispositions are known (`actioned` real, not predicted). Zero-finding audits still log `kind=run`. Write each finding row as `~/.claude/skills/_shared/refactor-rows.md` § Finding row says, with `iter=<N>` as in the run row the class by the first line below, and `blocker=yes` on a must-fix `fix`.
 
 ```bash
 # One plain command per row, all rows in one Bash call: no $HOME, variable, array or $(...).
@@ -55,12 +55,12 @@ Then log the per-finding rows with `gate=test-reviewer lane=test-audit scope=bra
 
 - `class=` is one that `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --help` lists, such as `test-gap` or `weak-assertion`. Do not invent values — unknown ones store as `other` and are counted in the yield header.
 - **`other` is a last resort.** Reach for `docs` when the prose is wrong about the code (stale comment, wrong quantity, contradicting doc, over-cap volume).
-- **`result=` is the reviewer's verdict, one of the four tokens above, with underscores.** The tool refuses any other value. Use `PASS` clean/intent-aligned, `NEEDS_CHANGES` gaps/residue, `NOT_DISPATCHED` surface-unmatched.
+- **`result=` is the reviewer's verdict, one of the four tokens above, with underscores.** Use `PASS` clean/intent-aligned, `NEEDS_CHANGES` gaps/residue, `NOT_DISPATCHED` surface-unmatched.
 - Leave `desc=` off ask-outcome calls.
 - **Asks:** log an `actioned=ask` finding row with the same `file=` and `line=` as the ask's `file_line`. The caller reads the printed `finding_id=<id>` from the transcript and logs the outcome under it with `ask_outcome=`, which supersedes the ask row. The writer refuses an ask outcome with no `finding_id`.
 - Full field reference lives in the script's header.
 - The metrics row above takes no diff field.
-- Each finding row passes the test `file=` and `line=` the auditor's finding names. A finding that names only a plan promise, such as an `absent` WEAK, passes `file=unlocated` and no line. Never guess a file.
+- Each finding row passes the test `file=` and `line=` the auditor's finding names. A finding that names only a ticket AC, such as an `absent` WEAK, passes `file=unlocated` and no line. Never guess a file.
 
 ## Review mode: `review [be|fe|fs|branch] [focus]`
 

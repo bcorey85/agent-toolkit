@@ -6,7 +6,7 @@ allowed-tools: [Bash, Read, Glob, Grep, Edit]
 
 # Log an Escape
 
-An escape is a defect that the user, or `/glossary drift`, reports after a qualifying review credit on the branch. Without that credit, the writer logs a pre-credit finding instead. `/cc`, `/pr-comments`, `/review findings=` and `/glossary drift` log their own through `log_escape.py`; this is the manual channel for everything else (PR reads, prod bugs, late-noticed smells). `/refactor` and `/close-branch` no longer log escapes.
+An escape is a defect that the user, a PR comment or `/glossary drift` reports after a qualifying review credit on the branch. Without that credit, the writer logs a pre-credit finding instead. `/cc`, `/pr-comments`, `/review findings=` and `/glossary drift` log their own through `log_escape.py`; this is the manual channel for everything else (PR reads, prod bugs, late-noticed smells). `/refactor` and `/close-branch` no longer log escapes.
 
 ## Instructions
 
@@ -21,7 +21,7 @@ An escape is a defect that the user, or `/glossary drift`, reports after a quali
 
    If the description is too vague to classify, ask ONE clarifying question. A new requirement or changed mind is NOT an escape.
 
-2. **Write and check** the findings JSON per `~/.claude/skills/review-findings/SKILL.md` step 1 to `<scratch>/escape-findings.json`, then run:
+2. **Write and check** the findings JSON per `~/.claude/skills/review-findings/SKILL.md` step 1 to `escape-findings.json` in your scratchpad, then run:
 
    ```bash
    python3 ~/.claude/scripts/telemetry/log_escape.py --findings <file> --check

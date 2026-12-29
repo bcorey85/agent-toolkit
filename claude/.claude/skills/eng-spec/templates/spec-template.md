@@ -52,11 +52,11 @@ One paragraph on what this accomplishes and what it is for. Then, from the decis
 
 <!-- Fixed-before-design non-negotiables: platform limits, existing contracts. A "decision" with no real alternative belongs HERE.
 
-Self-sufficient: probe-verified facts an implementation step needs go here with evidence (coders don't read the decision log), each tagged `exercised` (observed) or `declared-only` (asserted). -->
+Self-sufficient: probe-verified facts an implementation step needs go here with evidence (a fix coder gets no decision log), each tagged `exercised` (observed) or `declared-only` (asserted). -->
 
 ## External Contracts
 
-<!-- Mandatory: every touched provider/API/platform contract + its invariant + what breaks if violated, claims tagged `exercised`/`declared-only`. Accepted-by-the-tool claims may NOT rest on declared-only: upgrade the evidence or add a plan step that runs the real tool before rollout, and say which. Wide-blast-radius internal invariants too. "None" stated explicitly. -->
+<!-- Mandatory: every touched provider/API/platform contract + its invariant + what breaks if violated, claims tagged `exercised`/`declared-only`. Accepted-by-the-tool claims may NOT rest on declared-only: upgrade the evidence or add a check to the phase that needs it, one that runs the real tool before rollout, and say which. Wide-blast-radius internal invariants too. "None" stated explicitly. -->
 
 ## Approach
 

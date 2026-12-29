@@ -48,11 +48,11 @@ The gates need Python 3.12, `ripgrep`, `jq`, `git` and the `gh` CLI. The bash sa
 ## Updating
 
 `master` moves often. Releases are semver tags, `vMAJOR.MINOR.PATCH`, cut on demand from a `master` commit whose full
-suite passed, each with a GitHub Release. The release reads the change files added under `docs/changes/notes` since the
-newest `v*` tag and picks the level from them: any new change file with `breaking: true` is a major release; otherwise any
+suite passed, each with a GitHub Release. The release reads the change notes added under `docs/changes/notes` since the
+newest `v*` tag and picks the level from them: any new change note with `breaking: true` is a major release; otherwise any
 added, changed, deprecated or removed note, or a note whose `kind` is not `fix` or `procedure-rule`, is a minor release;
 otherwise it is a patch release. The `bump` input defaults to `auto`; a level you give can only raise the computed one, and a lower one is refused. A tip
-with no new change file is not released. The Release notes list the note titles under Added, Changed, Deprecated,
+with no new change note is not released. The Release notes list the note titles under Added, Changed, Deprecated,
 Removed, Fixed and Security, in that order. Set `breaking: true` for a removed or renamed skill, command or agent, or a
 new required install or config step. dotfiles pins a release, so `git pull` in `~/dotfiles` moves you to the pinned
 tag, not to the newest `master` commit. Standalone, `git pull` follows `master`; check out a tag to stay on a release.
