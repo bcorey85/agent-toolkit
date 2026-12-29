@@ -1,28 +1,29 @@
 # Phase 3: Scope
 
-7. **Determine scope** (frontend / backend / fullstack) from the ticket, the
-   research, and the codebase.
+7. **Determine scope** (frontend / backend / fullstack) from ticket,
+   research and codebase.
 
-8. **Pick the depth.** Default is STANDARD. State it in one line.
+8. **Pick the depth**, STANDARD by default. State it in one line.
 
-   - GO-LEAN: skip Phases 4–5b and step 15 only if ALL of these hold:
+   - GO-LEAN: skip Phases 4–5b and step 15 only if ALL hold:
      - Pure configuration with zero implementation choices (install an approved
        package, add an env var, flip a flag)
      - No new files, no changed service/module signatures
-     - No data-model, API-contract, or state-management decisions
+     - No data-model, API-contract, access or state-management decisions
      - The whole change is under 5 lines of diff; err downward when the diff is near it
    - STANDARD: real decisions but bounded — single-layer OR ≤3 phases, no
-     migration/endpoint/dependency the ticket did not imply, nothing destructive
+     migration/endpoint/dependency the ticket did not imply, no new or changed access
+     boundary, nothing destructive
      (reclaim/expire/evict/revoke/invalidate). The `architect` runs; step 16b full,
      step 16c counts + names only; max 1 review round.
    - DEEP: anything else. Full Phases 4–6b.
 
-   Upgrade mid-run: queue >5 decisions, or a migration, index, table, endpoint or dependency
-   the ticket did not imply → DEEP, say so.
+   Upgrade mid-run: queue >5 decisions, a changed access boundary, or a migration, index, table, endpoint or
+   dependency the ticket did not imply → DEEP, say so.
 
-   A well-written ticket, or one with an approach, still has to meet every GO-LEAN condition.
+   A well-written ticket, or one with an approach, still must meet every GO-LEAN condition.
 
-   Go-lean handling: draft the plan from existing patterns, then enter Phase 6 at
+   Go-lean: draft the plan from existing patterns, then enter Phase 6 at
    step 16. Use STANDARD's checks and rounds. With no rulings, `## Decisions` reads
    `None — pure configuration; see Constraints.` and
    `## Approaches Considered and Not Taken` reads `N/A — go-lean path (no architect ran)`.

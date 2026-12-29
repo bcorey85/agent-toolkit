@@ -86,7 +86,6 @@ ALLOWED_HITS = [
     ("scripts/lib/suites_on_github.py", "python3 ~/.claude/scripts/tools/push_branch.py {quoted}", PRINTED),
     ("skills/refactor/scripts/flow_common.py", "RUN_ROW_WRITER = ", PRINTED),
     ("skills/refactor/scripts/simplify_flow.py", "GROWTH_COMMAND = ", PRINTED),
-    ("scripts/tools/claude-doctor.sh", "CLAUDE.md is newer than opencode", PRINTED),
     ("scripts/tools/claude-doctor.sh", "shellcheck reported issues", PRINTED),
     ("scripts/tools/merge_gate.py", "python3 ~/.claude/scripts/tools/land_lane.py", PRINTED),
     ("scripts/tools/rule-anchors.sh", 'rel="${rel#"$HOME"/.claude/}"', "strips the home prefix to print a path"),

@@ -64,10 +64,8 @@ Stop the moment you can name them.
 
 ### Depth — `/eng-spec` routes only, appended to the route
 
-- **DEEP** for a migration, new dependency, or destructive action (reclaim/expire/evict/revoke/invalidate).
-- A new endpoint forces **DEEP** unless it is read-only and matches a sibling's permissions, callers and scope.
-  This exception affects only the endpoint trigger. Still size new data/API shapes and design forks by the table.
-- Unless DEEP is forced, use **STANDARD** for a single layer or ≤3 phases, **DEEP** otherwise.
+- Pick **STANDARD** or **DEEP** by step 8 of `~/.claude/skills/eng-spec/phases/3-scope.md`. A migration,
+  dependency or endpoint that the ticket itself asks for does not force DEEP.
 - Triage never emits GO-LEAN (trivial surface routes `/code`; leanness is
   `/eng-spec` Phase 3's call).
 

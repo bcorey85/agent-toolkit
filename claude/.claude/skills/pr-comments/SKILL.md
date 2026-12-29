@@ -64,12 +64,12 @@ Pull every review comment on the branch PR (inline plus top-level, any author), 
 
    On seed exit 2, fix the file and rerun. `lane` from planning artifacts; ask when ambiguous. If the user reverses a Valid rating and a live escape (not a pre-credit finding) was written, retract it in the same checkout: `python3 ~/.claude/scripts/telemetry/log_escape.py --retract --file <path> --line <n> --reason "<why reversed>"`. Escape counts skip withdrawn rows.
 
-   **Reply to every Aikido comment, always, with or without `+fix`.** An Aikido comment has author `aikido-pr-checks[bot]` (or its body carries `@AikidoSec` / `app.aikido.dev`). Every one gets exactly one reply, by its `id` from the fetch output. Post the triage replies right after this step:
+   **Reply to every Aikido comment, always, with or without `+fix`.** An Aikido comment has author `aikido-pr-checks[bot]` (or its body carries `@AikidoSec` / `app.aikido.dev`). Every one gets exactly one reply, by its `id` from the fetch output. Write the triage replies right after this step:
 
    - **Already Fixed** → `Fixed.` plus a one-line note naming what changed.
    - **Invalid** → `@AikidoSec ignore: <the Why Invalid reason>`.
    - **Low Priority** → `@AikidoSec ignore: low priority — <the Reason>`.
-   - **Valid** → no triage reply. `/review findings=` replies after the fix (`+fix`, or a later `/review findings=` given the `comment_id`). When `+fix` is absent, pass the `comment_id`s in the step-6 line so a later `/review findings=` carries them.
+   - **Valid** → no triage reply. The stop of `/review findings=` holds the line that posts its reply after the fix (`+fix`, or a later `/review findings=` given the `comment_id`). When `+fix` is absent, pass the `comment_id`s in the step-6 line so a later `/review findings=` carries them.
 
    A hook blocks every mutating `gh api` call from a session, so never run the replies yourself. Under `### Aikido replies`, list each reply and hand the user one `!` line that posts them all, with the literal `<owner>/<name>` from `gh repo view --json nameWithOwner --jq '.nameWithOwner'` run in the PR's checkout:
 

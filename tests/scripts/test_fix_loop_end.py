@@ -1,4 +1,5 @@
-"""Tests for review/fix_loop_end.py: seeding escape findings, logging them after the loop ends, Aikido replies."""
+"""Tests for review/fix_loop_end.py: seeding escape findings, logging them after the loop ends, the line that posts the
+Aikido replies."""
 
 import json
 import os
@@ -47,7 +48,7 @@ def finding_item(**overrides):
 
 
 class FixFollowUpTest(unittest.TestCase):
-    """The Aikido replies, each written once however often the step reruns."""
+    """The line the user runs to post the Aikido replies. The command itself posts nothing."""
 
     def make_repo(self, extra_files=None):
         tmp = tempfile.TemporaryDirectory()
@@ -79,21 +80,19 @@ class FixFollowUpTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return json.loads(proc.stdout)
 
-    def test_reply_posts_each_aikido_comment_once_across_reruns(self):
+    def test_reply_prints_the_line_that_posts_and_posts_nothing_itself(self):
         root, state = self.fixed_state()
         calls = os.path.join(root, "gh-calls.txt")
         fake_gh = os.path.join(root, "gh")
         write_text(fake_gh, f'#!/bin/sh\necho "$*" >> {calls}\necho owner/repo\n')
         os.chmod(fake_gh, 0o755)
         env = {**os.environ, "REVIEW_CORE_GH": fake_gh}
-        for _ in range(2):
-            out = self.run_core_env(env, "reply", "--state", state, "--aikido", "app.py:2=123", "--pr", "7")
+        out = self.run_core_env(env, "reply", "--state", state, "--aikido", "app.py:2=123", "--pr", "7")
         self.assertEqual(out["failures"], [])
         with open(calls, encoding="utf-8") as handle:
-            posts = [line for line in handle if line.startswith("api --method POST")]
-        self.assertEqual(len(posts), 1)
-        self.assertIn("repos/owner/repo/pulls/7/comments/123/replies", posts[0])
-        self.assertIn("body=Fixed", posts[0])
+            self.assertNotIn("POST", handle.read())
+        endpoint = "repos/owner/repo/pulls/7/comments/123/replies"
+        self.assertEqual(out["command"], f"! gh api --method POST {endpoint} -f 'body=Fixed — Wrong op'")
 
     def test_reply_ignores_rejected_and_skipped_findings_and_reports_open_ones(self):
         root, repo = self.make_repo()
@@ -105,20 +104,17 @@ class FixFollowUpTest(unittest.TestCase):
         ]
         loop_end = {"repo": repo, "reason": "max_rounds_reached", "blocker": None, "findings": findings}
         write_text(state, json.dumps(loop_end))
-        calls = os.path.join(root, "gh-calls.txt")
         fake_gh = os.path.join(root, "gh")
-        write_text(fake_gh, f'#!/bin/sh\necho "$*" >> {calls}\necho owner/repo\n')
+        write_text(fake_gh, "#!/bin/sh\necho owner/repo\n")
         os.chmod(fake_gh, 0o755)
         env = {**os.environ, "REVIEW_CORE_GH": fake_gh}
         args = ["reply", "--state", state, "--pr", "7"]
         for target in ("app.py:2=1", "other.py:1=2", "app.py:1=3"):
             args += ["--aikido", target]
-        self.run_core_env(env, *args)
-        with open(calls, encoding="utf-8") as handle:
-            posts = [line for line in handle if line.startswith("api --method POST")]
+        posts = self.run_core_env(env, *args)["command"].split(" && ")
         self.assertEqual(len(posts), 3)
-        self.assertIn("body=@AikidoSec ignore: false positive\n", posts[0])
-        self.assertIn("body=@AikidoSec ignore: skipped in review\n", posts[1])
+        self.assertIn("'body=@AikidoSec ignore: false positive'", posts[0])
+        self.assertIn("'body=@AikidoSec ignore: skipped in review'", posts[1])
         self.assertIn("body=Not fixed in this pass: max_rounds_reached", posts[2])
 
 

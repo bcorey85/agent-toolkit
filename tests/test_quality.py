@@ -24,7 +24,7 @@ import spec_budget_gate
 
 NAMEDTUPLE_PUBLIC = frozenset({"_asdict", "_replace", "_make", "_fields"})
 TOOLKIT_MD_SIGNAL = re.compile(
-    r"(CLAUDE_DIR|OPENCODE_AGENTS_DIR|CODE_SKILL_FILE|CODE_FORK_AGENT_FILE|CODE_PHASE_END_FILE"
+    r"(CLAUDE_DIR|CODE_SKILL_FILE|CODE_FORK_AGENT_FILE|CODE_PHASE_END_FILE"
     r"|SKILL\.md|CLAUDE\.md|orchestration\.md|agents/|skills/_shared/)"
 )
 PROSE_ASSERT_METHODS = frozenset({"assertIn", "assertNotIn", "assertEqual"})

@@ -12,13 +12,11 @@
 #   4d. at least one reviewer agent still references reviewer-calibration.md
 #   4e. every heading block of an anchored prompt file has a docs/rule-anchors.md row
 #   5. skill frontmatter: name matches directory, allowed-tools contains no unknown tool names
-#   6. opencode sync: agent filename diff, CLAUDE.md vs AGENTS.md mtime drift
-#   7. shellcheck over scripts/ and hooks/ (if installed)
+#   6. shellcheck over scripts/ and hooks/ (if installed)
 #
 # Exit 0 = clean (warnings allowed), exit 1 = at least one error.
 
 CLAUDE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-OPENCODE_DIR="$HOME/.config/opencode"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -236,32 +234,7 @@ for f in "$CLAUDE_DIR"/skills/*/SKILL.md; do
 done
 print_success "skill frontmatter scan complete ($(ls "$CLAUDE_DIR"/skills/*/SKILL.md 2>/dev/null | wc -l) files)"
 
-# --- 6. opencode sync -------------------------------------------------------
-print_info "opencode sync"
-if [[ -d "$OPENCODE_DIR/agents" ]]; then
-  claude_agents=$(ls "$CLAUDE_DIR"/agents/*.md 2>/dev/null | xargs -n1 basename | sort)
-  oc_agents=$(ls "$OPENCODE_DIR"/agents/*.md 2>/dev/null | xargs -n1 basename | sort)
-  missing_in_oc=$(comm -23 <(echo "$claude_agents") <(echo "$oc_agents"))
-  extra_in_oc=$(comm -13 <(echo "$claude_agents") <(echo "$oc_agents"))
-  if [[ -n "$missing_in_oc" ]]; then
-    print_warn "agents in claude but not opencode: $(echo "$missing_in_oc" | tr '\n' ' ')"
-  fi
-  if [[ -n "$extra_in_oc" ]]; then
-    print_warn "agents in opencode but not claude: $(echo "$extra_in_oc" | tr '\n' ' ')"
-  fi
-  [[ -z "$missing_in_oc" && -z "$extra_in_oc" ]] && print_success "agent sets match"
-  if [[ -f "$CLAUDE_DIR/CLAUDE.md" && -f "$OPENCODE_DIR/AGENTS.md" ]]; then
-    if [[ "$CLAUDE_DIR/CLAUDE.md" -nt "$OPENCODE_DIR/AGENTS.md" ]]; then
-      print_warn "~/.claude/CLAUDE.md is newer than opencode AGENTS.md — global rules may have drifted"
-    else
-      print_success "AGENTS.md is not older than CLAUDE.md"
-    fi
-  fi
-else
-  print_warn "opencode not found at ${OPENCODE_DIR/#$HOME/~} — skipping sync check"
-fi
-
-# --- 7. shellcheck (optional) -----------------------------------------------
+# --- 6. shellcheck (optional) -----------------------------------------------
 print_info "shellcheck"
 if command -v shellcheck &>/dev/null; then
   sc_globs=('scripts/*.sh' 'scripts/*/*.sh' 'hooks/*.sh')

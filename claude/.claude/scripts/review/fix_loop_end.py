@@ -10,7 +10,8 @@
                                record the outcomes of the seeded /reflect violations, then log the seeded findings
                                through log_escape.py; exits with the writer's code
   reply   --state FILE --aikido "<path>:<line>=<comment id>"... [--pr N]
-                               reply to each Aikido PR comment on the finished loop's outcome, once
+                               print the one `!` line that replies to each Aikido PR comment on the finished loop's
+                               outcome; the user runs it, and nothing is posted here
 
 escape and reply read the `loop-end-<stamp>.json` file /review writes:
 
@@ -29,6 +30,7 @@ import datetime
 import json
 import os
 import pathlib
+import shlex
 import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent / folder) for folder in (".", "../lib", "../telemetry")]
@@ -275,43 +277,32 @@ def pr_slug_and_number(gh, repo, pr_number):
     return slug, number, ""
 
 
-def run_reply(args):
+def reply_report(state, targets, pr_number):
+    """{command, replies, failures}: the `!` line the user runs to post every reply, or None when gh names no PR."""
+    gh = os.environ.get("REVIEW_CORE_GH", "gh")
+    slug, pr_number, failure = pr_slug_and_number(gh, state["repo"], pr_number)
+    if failure:
+        return {"command": None, "replies": [], "failures": [f"No Aikido reply line: {failure}"]}
+
+    replies = []
+    posts = []
+    for target in targets:
+        reply = aikido_reply(state, target)
+        replies.append(f"{target['path']}:{target['line']}: {reply}")
+        endpoint = f"repos/{slug}/pulls/{pr_number}/comments/{target['comment_id']}/replies"
+        posts.append(shlex.join(["gh", "api", "--method", "POST", endpoint, "-f", f"body={reply}"]))
+    return {"command": "! " + " && ".join(posts), "replies": replies, "failures": []}
+
+
+def command_reply(args):
     try:
         state = loop_end.load_loop_end(args.state)
     except loop_end.LoopEndError as error:
         print(f"fix_loop_end: {error}", file=sys.stderr)
         return EXIT_BAD_INPUT
-    payload = command_reply(state, args)
-    script_utils.write_json_atomically(args.state, state)
-    print(json.dumps(payload, indent=2))
+
+    print(json.dumps(reply_report(state, args.aikido, args.pr), indent=2))
     return 0
-
-
-def command_reply(state, args):
-    """The replies and failures."""
-    posted = state.setdefault("aikido_posted", {})
-    replies = [f"{posted[t['comment_id']]} (already posted)" for t in args.aikido if t["comment_id"] in posted]
-    pending = [target for target in args.aikido if target["comment_id"] not in posted]
-    failures = []
-    if pending:
-        gh = os.environ.get("REVIEW_CORE_GH", "gh")
-        slug, pr_number, failure = pr_slug_and_number(gh, state["repo"], args.pr)
-        if failure:
-            pending = []
-            failures.append(f"Aikido replies NOT posted: {failure}. Report it and continue.")
-        for target in pending:
-            reply = aikido_reply(state, target)
-            where = f"{target['path']}:{target['line']}"
-            endpoint = f"repos/{slug}/pulls/{pr_number}/comments/{target['comment_id']}/replies"
-            code, output = script_utils.run_command(
-                [gh, "api", "--method", "POST", endpoint, "-f", f"body={reply}"], cwd=state["repo"]
-            )
-            if code != 0:
-                failures.append(f"{where} reply FAILED: {script_utils.one_line(output, 160)}")
-                continue
-            posted[target["comment_id"]] = f"{where}: {reply}"
-            replies.append(posted[target["comment_id"]])
-    return {"replies": replies, "failures": failures}
 
 
 def main(argv=None):
@@ -329,11 +320,11 @@ def main(argv=None):
     p_seed.add_argument("--pr-comments", default=None, help="the fetch-pr-comments output the items' ids refer to")
     p_seed.set_defaults(func=command_seed)
 
-    p_reply = sub.add_parser("reply", help="/review findings=: reply to each Aikido PR comment on the loop's outcome")
+    p_reply = sub.add_parser("reply", help="/review findings=: print the line that replies to each Aikido PR comment")
     p_reply.add_argument("--state", required=True)
     p_reply.add_argument("--aikido", action="append", required=True, type=aikido_target)
     p_reply.add_argument("--pr", default=None, type=pr_number_arg, help="the comments' PR; default: the branch's")
-    p_reply.set_defaults(func=run_reply)
+    p_reply.set_defaults(func=command_reply)
 
     args = parser.parse_args(argv)
     return args.func(args)
