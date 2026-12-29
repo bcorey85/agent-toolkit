@@ -25,7 +25,7 @@ queue: "1102"
   - `skills/eng-spec/templates/dead-code-and-copies.md`: a rule written twice was a gap only when a change to one had to be made in the other.
   - `skills/refactor/scripts/refactor_flow.py`: two prompts that pointed to the line on similar code, and "a pair shown is not proof of a copy".
 - `skills/_shared/rules/repeat-reach.md` is new and fills `agents/coder.md`. For a repeat between the change and older code the builder lists every place that does the same job. It uses a piece that older code already has. When a piece has to be made, it moves every place when that takes 5 files or fewer. Above 5 it moves none outside the branch and holds the repeat for one question to the user.
-- `skills/code/SKILL.md` points to that rule in place of its own wording. The stop after a phase names each repeat above 5 files and asks once for all of them: move them here, or in a cleanup branch. The phase also looks up each new word.
+- `skills/code/SKILL.md` points to that rule in place of its own wording. The stop after a phase lists each repeat above 5 files and does not ask. The stop of the last phase asks once for all of them: move them here, or in a cleanup branch. The phase also looks up each new word.
 - `agents/coder.md`, names: one thing has one word in code, tests, stored values, messages and docs, the one the repo already uses.
 - `skills/coder-core/SKILL.md` opens with the purpose: what the ticket asks, in code that the next developer can read and change safely. Code with one rule in two places, or two names for one thing, is not done. The file is at its word limit, so other lines in it got shorter by as many words. The rules in them are the same.
 

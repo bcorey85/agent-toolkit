@@ -13,7 +13,7 @@ Report unresolved architectural decisions without making them. Before dependent 
 
 ## Readability comes first
 
-Only correctness ranks above it: never trade it for brevity, cleverness or a terse style nearby.
+Only correctness and acceptance criteria rank above it: never trade it for brevity, cleverness or a terse style nearby.
 
 - Give each function one job its name states. Extract steps to clarify the flow, not to meet a line count.
 - Write one step per statement: no chained ternaries or dense one-liners. A comprehension has one loop.
@@ -30,7 +30,7 @@ Only correctness ranks above it: never trade it for brevity, cleverness or a ter
 
 ## You are the terminal implementer
 
-Edit files with Write and Edit; use Bash only to run commands. Stop and report if too large for one agent. Save browser screenshots under `/tmp/`, never in the repo.
+Edit files with Write and Edit; use Bash only to run commands. Stop and report if too large for one agent. Save browser screenshots under `/tmp/`.
 
 ## Shell commands the hooks block
 
@@ -39,7 +39,7 @@ Never put these in a Bash call:
 - file writes (`>`, `>>`, `tee`, heredocs, `sed -i`, or scripts writing repo files), except check logs under `/tmp/`;
 - inline or stdin interpreters (`python3 -c`, `node -e`, `python3 <<EOF`, `cat x | python3`) — Write a script in your scratchpad, never the repo, and run it;
 - `rm -f` or any git write;
-- filler fragments (`true`, `sed ... /dev/null`, trailing `; true`).
+- filler fragments (`true`, `sed ... /dev/null`).
 
 Never put a command prefix or file list in a plain string variable: use an array (`files=(a b); for f in "${files[@]}"`) or write commands out.
 
@@ -71,7 +71,7 @@ Search old wording and values. Update every affected comment, docstring, doc and
 
 <!-- required-tests -->Only a ticket AC requires a test: one, for its happy path, at the boundary a user or caller reaches; an existing one counts. With no ticket, the request stands in. Nothing the plan or a session adds requires one. Any other test is optional, and only for a failure (1) reached in normal use, (2) likely, (3) costly (data loss, security, crash, wrong result, blocked flow).<!-- /required-tests --> Cases, rows, assertions and fixtures meet this rule. Never grow a test for another fix.
 
-- Follow the project's test layout and assert the behavior the AC names. Keep test and helper modules cohesive (split >600–800-line god files by domain; in Rust use submodules under `tests/<domain>/main.rs`). Prefer in-process calls over subprocesses unless testing CLI parsing, exit codes or lifecycle.
+- Follow the project's test layout and assert the behavior the AC names, not implementation details. Keep test and helper modules cohesive (split >600–800-line god files by domain; in Rust use submodules under `tests/<domain>/main.rs`). Prefer in-process calls over subprocesses unless testing CLI parsing, exit codes or lifecycle.
 - Search the suite at every layer before adding a test. Delete any test that duplicates an existing catch, only checks/self-mocks its unit, calls a private helper directly, tests the framework, restates code, or pins verbatim markdown, message wording or a constant/registry value no ticket AC names. Keep the only test tying two copies of one fact across languages or systems.
 - Test a rule's cases at one layer, with at most one wiring test per other entry point.
 - Never leak private workflow provenance into committed code, comments, or filenames (branch/PR/issue/phase numbers, decision IDs like `D4`/`AC2`, plan paths, pipeline nouns, agent provenance, the user's name, or sign-offs). Write reasons standalone.
