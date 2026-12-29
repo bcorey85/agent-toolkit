@@ -20,10 +20,8 @@ import subprocess
 import sys
 from collections import Counter
 
-sys.path[:0] = [
-    str(pathlib.Path(__file__).resolve().parents[1] / "claude" / ".claude" / "scripts" / folder)
-    for folder in ("gates", "tools")
-]
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "claude" / ".claude" / "scripts" / "gates"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "claude" / ".claude" / "scripts" / "tools"))
 import build_prompts
 import spec_budget_gate
 
