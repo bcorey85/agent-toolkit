@@ -85,7 +85,7 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
    ```
 
 
-6. **Resolve handled entries.** Fire when **every entry is terminal** (`change` fixed, `question` answered, `skip` triaged) — even if `/review` still runs, even if it never ran. Never wait on a `/review` handoff.
+6. **Resolve handled entries** once `/review` has handed back, or at once when it never ran.
 
    Using the ids and sources recorded in step 4, call each script with ONLY its own source's ids:
 
@@ -94,6 +94,6 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
    bash "${CLAUDE_SKILL_DIR}/hunk-comments-consume" resolve "<repo-root>" <hunk-id>...
    ```
 
-   Skip a call entirely when that source has no ids. Pass the `id` of every entry that was **fixed**, **answered**, or **skipped after triage** (note skip reasons in the summary). Do **NOT** pass ids of **deferred** entries — they stay in the queue for next time.
+   Skip a call entirely when that source has no ids. Pass the `id` of every entry that was **fixed**, **answered**, or **skipped after triage** (note skip reasons in the summary). Never pass the id of a **deferred** entry or of a `change` still open: it stays in the queue.
 
 7. **Summarize** for the user: which comments were fixed, which were answered (and how many were saved to the learning log), which were skipped (with reasons, and the id of any violation left open), which were deferred and why, and the stale-dropped count (if any). State that the resolve happened.

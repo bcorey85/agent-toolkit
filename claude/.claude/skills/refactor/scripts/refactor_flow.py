@@ -105,8 +105,8 @@ HELPERS_JSCPD_SECONDS = 20
 # here would replace the repo's own jscpd ignore list.
 HELPERS_JSCPD_OPTIONS = ("--formats-exts", "txt:md,mdx")
 HELPERS_NEXT = (
-    "open each pair. Keep one version and use it at every site, or name the rule that must be able to change for one "
-    "and not the other."
+    "open each pair. Keep one version and use it at every site that the repeat rule in agents/coder.md lets you "
+    "move, or name the rule that must be able to change for one and not the other."
 )
 
 
@@ -323,10 +323,10 @@ def _branch_next():
     return next_line(
         "in /close-branch, go on with its Step 2 and leave out the rest of this line. In /refactor, "
         "dispatch ONE smell-reviewer with the prompt above; make the work list = findings + sweep "
-        "matches (`[design-decision]` and every `### Ask` finding go to the user); then dispatch the "
-        "coder, run the step-5 test audit when the refactor could change test guarantees, log the "
-        "run row above and the finding and escape rows (refactor-rows.md), and hand off to /review. "
-        "Nothing found: log the run row with n_findings=0 and stop."
+        "matches (`[design-decision]` goes to the user; rule each `### Ask` finding by who-rules.md); "
+        "then dispatch the coder, run the step-5 test audit when the refactor could change test "
+        "guarantees, log the run row above and the finding rows (refactor-rows.md), and hand off to "
+        "/review. Nothing found: log the run row with n_findings=0 and stop."
     )
 
 

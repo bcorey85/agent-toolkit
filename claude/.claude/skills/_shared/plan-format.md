@@ -54,9 +54,8 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
   or interaction plus expected result. Items only a human can judge (visual
   polish, UX feel) must say so explicitly so they route to the human-only
   list.
-- Every plan ends with the mandatory Close pass phase from
-  `~/.claude/skills/_shared/closing-phases.md`, appended after the last feature
-  phase and numbered continuously — in `## Phase Status` and as a full Phase section.
+- Every plan ends with the Close pass phase from `~/.claude/skills/_shared/closing-phases.md`, in `## Phase Status`
+  and as a full Phase section.
 - A feature phase lists only its own tests: those it adds or changes, and the named tests of the callers and
   screens it can affect. A wider regression run (a whole app, a whole suite, every browser test of a file) goes in
   the Close pass section. The close runs only its changed parts and leaves the rest to CI, or reports it as not run.

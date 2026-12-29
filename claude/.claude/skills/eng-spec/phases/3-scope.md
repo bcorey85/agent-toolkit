@@ -15,7 +15,7 @@
      migration/endpoint/dependency the ticket did not imply, no new or changed access
      boundary, nothing destructive
      (reclaim/expire/evict/revoke/invalidate). The `architect` runs; step 16b full,
-     step 16c counts + names only; max 1 review round.
+     step 16c as it says for STANDARD; max 1 review round.
    - DEEP: anything else. Full Phases 4–6b.
 
    Upgrade mid-run: queue >5 decisions, a changed access boundary, or a migration, index, table, endpoint or
