@@ -15,10 +15,11 @@ Steps, in order:
      verified github.com/bcorey85/agent-evals PR on the requested base. Incoming paths are read against <main>'s
      HEAD so commits <main> has not pulled count too.
   4. Merge <remote>/<base> into the lane if needed; resolve any reported
-     conflict there, commit the merge and rerun. After caller checks (run directly: a report only), push the lane
-     branch and require green GitHub CI on that exact commit. A run red when the wait starts gets one failed-job rerun.
-     With --local-tests (fast-track hotfix lanes only), use a green suite receipt for the tree or run the local
-     suite under a memory cap when available. A corrupt receipt or failed suite stops publication.
+     conflict there, commit the merge and rerun. After caller checks (run directly: the lane strands no rule-meter
+     scenario), push the lane branch and require green GitHub CI on that exact commit. A run red when the wait starts
+     gets one failed-job rerun. With --local-tests (fast-track hotfix lanes only), use a green suite receipt for the
+     tree or run the local suite under a memory cap when available. A corrupt receipt or failed suite stops
+     publication.
   5. The main-on-<base> check and the preflight run again, since <main> may have changed during the wait for the test
      result. The lane must still be clean, on the same branch and at the same commit as after the merge in step 4;
      else the run stops, since the test result is not for what would be pushed.
@@ -734,15 +735,23 @@ def print_land(text):
         print(f"land_lane: {line}")
 
 
-def print_direct_rule_text_findings(lane, remote_base, _vouched, _repo):
-    """Print rule-text findings on a direct run without stopping the user-approved landing."""
+def stop_on_stranded_scenarios(lane, remote_base, _vouched, _repo):
+    """The check_pass of a direct run: stop on what the rule-text check refuses, print what it only notes."""
     base_ref = git_calls.remote_base_ref(remote_base)
     paths = script_utils.diff_paths(lane, f"{base_ref}..HEAD")
     if paths is None:
         return print_land(f"rule texts not checked: git diff {base_ref}..HEAD failed in {lane}")
     report = rule_text_check.check_lane(lane, base_ref, paths)
-    for text in (*report.notes, *report.refusals):
-        print_land(text)
+    for note in report.notes:
+        print_land(note)
+    if not report.refusals:
+        return
+    refusals = "\n".join(report.refusals)
+    raise LandError(
+        f"the rule-text check stops this landing; nothing was pushed:\n{refusals}\n"
+        "a stranded scenario needs its new text, or `retired`, in rule_meter_scenarios.json on agent-evals master; "
+        f"pull that into {script_utils.agent_evals_dir()}, then rerun"
+    )
 
 
 def main(argv):
@@ -776,7 +785,7 @@ def main(argv):
             main_checkout,
             args.remote,
             args.base,
-            check_pass=print_direct_rule_text_findings,
+            check_pass=stop_on_stranded_scenarios,
             test_source=test_source_for(args.local_tests),
             suite_command=args.suite,
         )

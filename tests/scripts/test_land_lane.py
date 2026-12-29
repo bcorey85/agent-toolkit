@@ -375,6 +375,34 @@ class LandLaneTest(LandLaneFixture):
         landed_plans = self.git(self.remote, "ls-tree", "-r", "--name-only", "master", "--", "docs/plans")
         self.assertEqual(landed_plans.splitlines(), ["docs/plans/mine/plan.md", "docs/plans/other/plan.md"])
 
+    def test_a_scenario_the_lane_strands_stops_before_the_push_and_one_stranded_at_the_base_is_printed(self):
+        agent_evals = self.tmp / "agent-evals"
+        (agent_evals / "bin").mkdir(parents=True)
+        # TC01 is stranded in every tree; TC02 only in a tree that holds the lane's new skill.
+        self.write(
+            agent_evals / "bin",
+            "rule_meter.py",
+            "import json, pathlib, sys\n"
+            "skill = pathlib.Path(sys.argv[-1]) / 'claude/.claude/skills/x/SKILL.md'\n"
+            "stranded = ['TC01', 'TC02'] if skill.exists() else ['TC01']\n"
+            "print(json.dumps([{'id': name, 'reason': 'lost the rule text'} for name in stranded]))\n"
+            "sys.exit(1)\n",
+        )
+        for folder in (self.main, self.lane):
+            (folder / "claude/.claude/skills/x").mkdir(parents=True)
+        self.write(self.main, "claude/.claude/README.txt", "runtime\n")
+        self.git(self.main, "add", "claude")
+        self.git(self.main, "commit", "-qm", "runtime tree")
+        self.git(self.main, "push", "-q", "origin", "HEAD:master")
+        self.lane_commit("claude/.claude/skills/x/SKILL.md", "# Skill\n")
+        before = self.origin_master()
+        finished = self.land(extra_env={"AGENT_EVALS_DIR": str(agent_evals)})
+        self.assertEqual(finished.returncode, 1, finished.stdout + finished.stderr)
+        self.assertEqual(self.origin_master(), before)
+        self.assertIn("land_lane: TC02: lost the rule text", finished.stdout)
+        self.assertRegex(finished.stdout, r"already stranded at \S+: TC01")
+        self.assertNotIn("land_lane: TC01:", finished.stdout)
+
     def test_rejected_push_retries_and_lands_both_commits(self):
         self.lane_commit("lane.txt", "lane\n")
         self.push_from_elsewhere("first.txt", "1\n")
