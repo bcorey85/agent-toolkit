@@ -110,9 +110,9 @@ After each batch of fixes send in ONE message, all fresh:
 
 - `repair-reviewer`: `<repo>`, `<pre-pass tree>`, `<after-pass tree>`, the fixes, the ticket, and how its app starts.
 - The next look: `smell-reviewer` and one `copy-reviewer` for each part, as in Step 2, plus the pairs left apart. Never mention earlier finds.
-- `code-reviewer`, once: only for changed files left unread.
+- For each changed file left unread or read in part: another reviewer of that kind, until none is left.
 
-Save each report as `<run folder>/look-<n>-<reviewer>.md`. Take the finds through Step 3 and repeat until a look names nothing. Step 2 was look one. After the third, fix its finds and send `repair-reviewer` alone. Near a limit, stop and say what is unread.
+Save each report as `<run folder>/look-<n>-<reviewer>.md`. Take the finds through Step 3 and repeat until a look names nothing. Step 2 was look one. After the third, fix its finds and send `repair-reviewer` alone.
 
 Before Step 5, reread every report and `<state>`: a problem that is still `open` or `fix` there, or not in it, goes back to Step 3.
 
