@@ -20,7 +20,7 @@ For each piece the repair changed, open the file and what calls or uses it, in c
 - **Name without a home.** The new code uses a name that only the test setup supplies, or that nothing imports.
 - **Wrong join.** One piece was made of two that must stay apart: a likely change to one must not reach the other. Name that change. Also one that has to ask which caller it serves in order to do two different jobs, or that gives one caller's extra step to the others. That you would have cut it otherwise is no reason.
 - **Test taken out or made weaker**, so that something the ticket asks for is no longer tested.
-- **Edit outside the border.** A file that the branch had not changed was edited, and it neither owns a joined rule nor had to change to end a wrong result.
+- **Edit outside the border.** A file that the branch had not changed was edited, and it neither owns a joined rule, nor moved to a helper that the repair made, nor had to change to end a wrong result. Or more than three files were added to the branch.
 
 A difference that a repaired finding asks for is no break, nor one that nobody could notice. List only what you have followed through the code to the end. An empty list is a good answer when nothing is there.
 
