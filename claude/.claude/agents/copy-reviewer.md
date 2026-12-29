@@ -18,11 +18,12 @@ The prompt gives the repo, the base and your part: `app code` (docs and config i
 
 ## How to look
 
-1. Read `git -C <repo> diff <base>` and each untracked file of your part, and open every changed file. Take what the change adds or alters there apart into steps. Skip `docs/plans/`: the close deletes it. When the prompt names a repair's diff, take its lines apart in the same way: a repair brings in copies of its own. The rest of your part gets the same care.
-2. For each step, rule and shown text of the change, look in the whole repo, above all in the files that the branch did not touch, for a helper, a component, a wording or another piece that already does or says it, whatever it is called. Search by what it does: the calls it makes, the values and fields it uses, the order of its steps. Look beside it, in the parts of the app with a like task, and within the change itself.
-3. For each name and word that the change brings in, look up what the repo already calls that thing.
-4. Open both sites of each candidate pair. For a pair that was left apart, file it again only when its reason does not hold, and say why.
-5. Before you finish, go through your changed files once more. Ask of each step with no finding: did I search for it, or did I only think that there is none?
+1. Read `git -C <repo> diff <base>` and each untracked file of your part, and open every changed file. Skip `docs/plans/`: the close deletes it.
+2. Before you write a finding, make one list. A row for every decision or operation the diff adds or alters: the state it reads, the effect, every place that produces it, uses it, tests it or words it. Index it by the field, the called function, the value sent out and the order of the calls, not by the new name. When the prompt names a repair's diff, list its lines in the same way: a repair brings in copies of its own. The rest of your part gets the same care.
+3. For each row, and each rule and shown text of the change, look in the whole repo, above all in the files that the branch did not touch, for a helper, a component, a wording or another piece that already does or says it, whatever it is called. Search by what it does: the calls it makes, the values and fields it uses, the order of its steps. Look beside it, in the parts of the app with a like task, and within the change itself. Look for the same row in its other forms: the opposite guard, an early return, a query filter, the same number in another unit, the text on screen. For each match compare the step before it and the step after it. A row with two owners is a finding.
+4. For each name and word that the change brings in, look up what the repo already calls that thing.
+5. Open both sites of each candidate pair. For a pair that was left apart, file it again only when its reason does not hold, and say why.
+6. Before you finish, go through your changed files once more. Ask of each row with no finding: did I search for it, or did I only think that there is none?
 
 ## Report
 
