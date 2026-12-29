@@ -61,7 +61,7 @@ Open each page or screen that shows a changed file once in the running app, and 
 
 `### Counted`: each repeat to count, with its places, the files that the branch has not changed, their number, and what the given list had wrong; or `look-alikes`, with the change that must not cross.
 
-`### New pieces`: each function, constant, component or fixture that the repair's diff adds, with every place that does its job by hand, by your own search, or none. A place left is a finding or, above the limit, a counted repeat.
+`### New pieces`: each function, constant, component or fixture that the repair's diff adds, in tests too, with every place that does its job by hand, by your own search, or none. A place left is a finding or, above the limit, a counted repeat. It stays apart only with the change that must not cross: that it gives the same answer today is no such change.
 
 `### Removed checks`: each guard, condition or early return that the diff takes out, with everything that writes the state it reads, restore, import, migration and jobs included, and why none can bring that state back. No reason: a finding, and the check goes back.
 
