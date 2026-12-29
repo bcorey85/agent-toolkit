@@ -69,7 +69,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
    - `copy-reviewer`, two for `part: app code` and two for `part: tests`, each with `<repo>`, `<base>` and the pairs that `branch-prep` printed. Join their lists.
    - `smell-reviewer`: the prompt `branch-prep` printed, without its pairs, then: `Also judge the branch against each line of ~/.claude/skills/coder-core/quality-read.md. Leave smell:S1, S2 and S5 to other readers. File no nit: a cost to a maintainer is a Fix.`
    - `test-reviewer`, when the branch changes a test file or the task has criteria: the review loop's § Step 3 prompt with its `scope: cull` lines. A test that holds a wrong value in place comes first, then a weak assertion, then a cull.
-   - `docs-reviewer`, only when the branch changes an API, a config, a command or a doc: the review loop's prompt.
+   - `docs-reviewer`, only when the branch changes an API, a config, a command or a doc, and `domain-language-reviewer`, only when the repo tracks a glossary: the same review-loop prompt.
    - `plan-verifier`, with criteria: this prompt. Never check the criteria yourself in its place. Keep its agent id and each verdict in `<state>`.
 
      ```
