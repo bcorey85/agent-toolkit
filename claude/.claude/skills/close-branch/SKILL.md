@@ -33,7 +33,7 @@ Run `clear-review-notes` first, even after a user commit. Report removals; stop 
 - Any other `stop`: resolve the exact folder first; a legacy plan needs a deletable folder under `docs/plans`.
 
 When the user sends this task straight from a phase stop to close, mark that stop answered as `~/.claude/skills/code/SKILL.md` § Phase end says.
-Keep the returned plan, folder and criteria target through cleanup. Only a null `task_dir` means no folder to clean up. `extra_files` are the folder's files that are not plan files: move each one worth keeping out with `git mv`, unchanged. A lane commits the move before Step 2, a user close in Step 7.
+Only a null `task_dir` means no folder to clean up. `extra_files` are the folder's files that are not plan files: move each one worth keeping out with `git mv`, unchanged. A lane commits the move before Step 2, a user close in Step 7.
 
 **Ticket.** With a `00-ticket.md` in the task dir, refetch the ticket from the source it names (Jira per `~/.claude/skills/_shared/jira-ticket.md`) and rewrite that file's `## Comments` section. When git tracks it, commit it at the same time as such a move. A ticket held only in a file has nothing to refetch. With a `prior-work.md`, run `/escape prod`.
 
@@ -52,7 +52,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
    - from `<run folder>/stop.md`, when it is of this task: each point under `Still uncertain:` (without that heading, every limit, untested part or open point), each unanswered ask and each check only a person can do;
    - from a list of this task that was just moved: each line still `open` or `fix`, and each `ask` without a ruling.
 
-   Write `<state>` after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding with its status (`open`, `fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`, `deferred: <reason>`), each ruling with who and when, each check result, each stray, and each unread or partly read file with its reviewer.
+   Write `<state>` after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding on a line of its own, never a group, with its status (`open`, `fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`, `deferred: <reason>`), each ruling with who and when, each check result, each stray, and each unread or partly read file with its reviewer.
 3. Take the **snapshot**: `python3 ~/.claude/scripts/lib/worktree_snapshot.py` from `<repo>` prints the tree id of all work, untracked files included. Keep it as `<first tree>`. Edit nothing until every report is in.
 4. Send these in ONE message, with no `model`. Give `code-reviewer` the `open` points of `<state>` to confirm or disprove. Long text may go by path. Tell each, here and in Step 4: `Write your whole report to <run folder>/look-<n>-<reviewer>.md. Answer with one line a find, 30 words at most: file:line, rule, what is wrong. End with Not read: (changed files whose whole diff you did not read) and Read in part: (other changed or high-risk files), or none.`
    - `code-reviewer`: the review loop's § Step 3 prompt for `branch-exit`, both lenses as two angles, over every changed file, with `Ticket criteria:` and the ticket's criteria and comment rulings word for word, the run notes, and the repo's test and scope limits. Add this block:
@@ -114,7 +114,7 @@ Check your own repair, `git diff <pre-pass tree> <after-pass tree>`, against § 
 
 Take finds through Step 3. Check a later repair likewise and send `repair-reviewer` alone, until nothing is broken.
 
-Before Step 5, reread every answer and `<state>`: a problem still `open` or `fix`, or not in it, goes back to Step 3.
+Before Step 5, hold every report against `<state>` and the code: a find that is still `open` or `fix`, not in the list, or `fixed` but still there goes back to Step 3.
 
 ## Step 5: criteria, then the checks
 
@@ -146,7 +146,7 @@ Before Step 5, reread every answer and `<state>`: a problem still `open` or `fix
 
 The parts of the report:
 
-- **Findings:** each line of the list in `<state>`, with its end: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, open, or an ask. Then each effect on a user that stays, also when its criterion counts as met. Say if `stop.md` was missing or of another task.
+- **Findings:** each line of the list in `<state>`, with its end: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, open, or an ask. Then each effect on a user that stays, also when its criterion counts as met.
 - **Criteria:** each as plan-verifier last answered it. What only a person can check, or was not run for its wait, stays open: say how to check it, and start no work on it after the commit. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.
 - **Checks:** each command and its result, and whether credit was recorded, or why not. Then each case never seen on the real service, and what stood in for it.
 - **Not reviewed:** each file unread or read in part, by which reviewer, and the fixes no reviewer read; or none.
