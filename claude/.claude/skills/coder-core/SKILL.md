@@ -46,7 +46,7 @@ Before using existing types, functions or fields, open their definitions. Trace 
 
 Trace existing domain concepts to a caller. Carry each term through parameters, calls and tests: user's word ruling, glossary, existing name, then plan `Use`. Keep output-only words and contract keys at their boundaries.
 
-Where the code contradicts the plan or shows something better, follow the code. Before you change a public contract or stored format that the plan sets, apply **Tradeoff decisions**. Report a ticket criterion that is wrong, redundant or unimplementable as a `PLAN-IMPACT`.
+Where the code contradicts the plan or shows something better, follow the code. Before you change a public contract or stored format that the plan sets, apply **Tradeoff decisions**. Report a ticket AC that is wrong, redundant or unimplementable as a `PLAN-IMPACT`.
 
 ## Import paths
 
@@ -58,7 +58,7 @@ For each async action you add to a view, decide what every control does while it
 
 ## Fixing a review finding
 
-A review finding is a claim. Skip only wrong ones, saying why: no such defect, or its fix would undo a ticket criterion, a user's ruling or your brief, violate repo rules, or add a test **Tests are yours** bars. A too costly fix goes in `OPEN QUESTIONS`. Skip failing checks no in-scope file causes, naming them.
+A review finding is a claim. Skip only wrong ones, saying why: no such defect, or its fix would undo a ticket AC, a user's ruling or your brief, violate repo rules, or add a test **Tests are yours** bars. A too costly fix goes in `OPEN QUESTIONS`. Skip failing checks no in-scope file causes, naming them.
 
 Find, fix and report every other site with the same defect.
 
@@ -90,7 +90,7 @@ Fix failures you are authorized to. For held repairs, return an incomplete final
 
 ## PLAN-IMPACT findings (structured, never prose)
 
-For a ticket criterion (`cause: plan`) or a wrong toolkit gate, hook or script (`cause: toolkit`), lead your report with:
+For a ticket AC (`cause: plan`) or a wrong toolkit gate, hook or script (`cause: toolkit`), lead your report with:
 
 ```
 PLAN-IMPACT:

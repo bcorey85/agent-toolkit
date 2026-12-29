@@ -1,4 +1,4 @@
-# Phase 6.5: Fresh-eyes plan review
+# Phase 6b: Fresh-eyes plan review
 
 When findings or repairs expose new costs or dependency changes, apply
 **Scope warning** (`5-interview.md`) and **Dependency approval** (`5b-decisions.md`) before
@@ -60,7 +60,7 @@ the prior findings plus the repair diff: it verifies the diff and what it touche
     One finding row per blocker and GAP, never an `ALT`; `actioned` is `fixed`, `deferred` (open) or `skipped_fp` (ruled out):
 
     ```bash
-    ~/.claude/skills/review/log-review-finding kind=finding lane=eng-spec scope=standalone iter=<round> gate=plan-reviewer disposition=fix class=<correctness|test-gap|security|perf|other> 'file=unlocated' actioned=<fixed|deferred|skipped_fp> level=<must-fix|should-fix|nit> desc=- <<'DESC'
+    ~/.claude/skills/review/log-review-finding kind=finding lane=eng-spec scope=standalone iter=<round> gate=plan-reviewer disposition=fix class=<correctness|test-gap|security|perf|duplication|other> 'file=unlocated' actioned=<fixed|deferred|skipped_fp> level=<must-fix|should-fix|nit> desc=- <<'DESC'
     <finding title, as written>
 
     <finding body, never a summary>

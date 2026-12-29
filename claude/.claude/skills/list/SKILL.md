@@ -24,12 +24,12 @@ Inside each tier, higher confidence first.
 ## Format
 
 ```
-1. `<path:line>` — <the change, imperative, before → after when short>. Gate: <direct | meter | user>.
+1. `<path:line>` — <the change, imperative, before → after when short>. Needs: <direct | meter | user>.
 ```
 
 - One line each. No sub-bullets, no evidence, no rationale.
 - Number continuously, flags included, so every item has one number.
-- `Gate` is what it takes to ship: `direct` (a path or typo fix, edit plus change file), `meter` (a new or reworded rule, needs rule-meter runs first), `user` (the user decides).
+- `Needs` is what it takes to ship: `direct` (a path or typo fix, edit plus change note), `meter` (a new or reworded rule, needs rule-meter runs first), `user` (the user decides).
 - Merge changes that must ship together into one item and name every location in it.
 - Name the file that holds the full text (report, diff) once, on the line after the list and before the closing line.
 

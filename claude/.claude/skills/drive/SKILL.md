@@ -26,7 +26,7 @@ Learning mode. I write each change, the user reads it in their editor, and nothi
    1. **Frame** in 2–3 lines: what the file is for, the one concept it introduces, and how it connects to the previous step.
    2. **Design call**, only when the step picks a shape (a name, a table layout, a boundary): ask the user to make the call in one line first, then give yours and why. "You pick" is a valid answer; then state your choice and its one tradeoff.
    3. **Predict**, for steps with logic: ask what they expect the code to do before you show it.
-   4. **Write** the change with Write or Edit, then `nvim-jump <path>:<first changed line>` per `~/.claude/skills/_shared/nvim-jump.md`.
+   4. **Write** the change with Write or Edit, then `nvim-jump --note '<what to look at>' <path>:<first changed line>` per `~/.claude/skills/_shared/nvim-jump.md`.
    5. **Walk it** top to bottom by line number. Name every symbol and piece of syntax that is new to them: operators, casts, placeholders, decorators, generics.
    6. **Explain back.** Ask the user to explain the change back in 1–3 sentences, in their own words.
       - Correct: run the step's check (compile, test, curl or query) if it has one, show the output, and advance.

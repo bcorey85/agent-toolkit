@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: "Reviews code changes for bugs, security, query cost and structure. Dispatched by the review loop and /peer-review."
+description: "Reviews code changes for bugs, security, contracts and query cost. Dispatched by the review loop and /peer-review."
 model: opus
 tools: Bash, Read, Glob, Grep, LSP
 color: cyan
@@ -58,7 +58,7 @@ For each value the diff deletes, invalidates or renames (a row, an id, a cache o
 
 For each rule the diff adds or changes about who may see or do something, or about what a record may hold, find every other route to the same record. <!-- routes -->Routes, in unchanged files too: every way to list, filter, count, open, create, change, copy, delete, import, export, scan, print or send it, on screens, through API reads and writes, in documents, messages and notifications, in admin, history and the audit log, and in background jobs.<!-- /routes --> A route that skips the rule on a normal path is a finding at that route's `file:line`.
 
-Access: for each record this change adds or stores more about, name the people who must not learn anything about it, not even that it exists or when it changed. As such a person, follow every path that reaches the record, also those this change did not touch, and check every field on it, inherited ones too. What was already open before this change is a note, never a fix. When the change puts a new private record or field behind that opening, it is an `ask`: who may see it is the user's to decide.
+Access: for each record this change adds or stores more about, name the people who must not learn anything about it, not even that it exists or when it changed. As such a person, follow every path that reaches the record, also those this change did not touch, and check every field on it, inherited ones too. What was already open before this change is a note, never a fix. When the change puts a new private record or field behind that opening, it is a `fix` where an AC or a user's ruling says who may see it, else an `ask`.
 
 ### Stay in scope
 
@@ -83,7 +83,7 @@ Open an unchanged file only when the prompt, a finding, Step 3 or Step 4 needs i
 [file:line — finding — the ask — `change:` line]
 
 ### Plan impact
-[A finding whose fix changes a ticket criterion, as the core's `PLAN-IMPACT:` block; in JSON output, the finding's `plan_impact` object.]
+[A finding whose fix changes a ticket AC, as the core's `PLAN-IMPACT:` block; in JSON output, the finding's `plan_impact` object.]
 
 ### Nit
 [One combined line.]

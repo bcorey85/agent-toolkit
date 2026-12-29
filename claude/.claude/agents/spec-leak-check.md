@@ -11,7 +11,7 @@ You audit a questions file for goal leakage using rewrite-and-diff.
 
 ## Process
 
-1. Read ONLY the questions file at the path you were given. Do NOT read any other file in its directory — especially not `*-00-ticket.md`.
+1. Read ONLY the questions file at the path you were given. Do NOT read any other file in its directory — especially not `00-ticket.md`.
 2. For each question, rewrite it into the most intent-free form you can produce that still requests the same factual information. Strip: goal words ("so we can…", "for the new…"), solution shapes ("how would X support…"), and any phrasing that presupposes a change is coming.
 3. Diff each rewrite against its original:
    - Identical or trivially reworded → clean.

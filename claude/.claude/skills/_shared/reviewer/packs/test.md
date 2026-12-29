@@ -20,19 +20,19 @@ Hand-offs: a source bug that a test exposes goes to the code seat, even when the
 
 Owned rules: core:N and every test rule below.
 
-- test:M1 The only test on an acceptance sentence or on a must-fix path passes on a mutation that breaks that sentence or path. Its assertion is vacuous or checks a subset where the sentence says all, its expected values come from the code under test, it mocks the unit it tests, or its fixture already sits in the expected order. Or a report claims coverage that the test does not give.
+- test:M1 The only test on a ticket AC or on a must-fix path passes on a mutation that breaks that AC or path. Its assertion is vacuous or checks a subset where the AC says all, its expected values come from the code under test, it mocks the unit it tests, or its fixture already sits in the expected order. Or a report claims coverage that the test does not give.
 - test:M2 A branch-added test is a cull by Intent step 4. The fix deletes it.
 - test:S1 A gap by Step 2. Name the nearest test and a mutation every existing test survives.
-- test:S2 An assertion contradicts the acceptance sentences or a user's ruling, even when the code and the plan agree with it. When the code is wrong too, that half goes to the code seat.
+- test:S2 An assertion contradicts a ticket AC or a user's ruling, even when the code and the plan agree with it. When the code is wrong too, that half goes to the code seat.
 - test:S3 A test is stale (no longer matches the source) or brittle (a harmless refactor breaks it), or its isolation leaks so that run order changes the result. Or the branch changed an existing assertion without the backing that Intent step 3 asks for. Or a test sits at the wrong boundary by Step 4.
 - test:S4 Added tests carry a cost each run pays, by Step 4.
 - test:N An unclear name or setup.
 
-Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line an intent finding rests on. Name the mutation that survives, or the acceptance sentence the test must pin. Never run a mutation: name it. "Could be stronger" is not evidence.
+Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line an intent finding rests on. Name the mutation that survives, or the ticket AC the test must pin. Never run a mutation: name it. "Could be stronger" is not evidence.
 
 Never graded: a missing test that is no gap by Step 2.
 
-Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL`, `CULL-COVERED` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is `REQUIRES-MUTATION`: an `ask` at must-fix until the run gives its verdict. `UNVERIFIABLE`, an added expected value that no ticket, criterion, plan line or derived intent backs, = `ask` in every scope but `cull-all`. `PINS-BUG` = test:S2 (the code half goes to the code seat). `WEAK` = test:M1 on the only test of a ticket AC or a must-fix path, test:S1 on another test of a ticket AC, and is left out elsewhere.
+Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is `REQUIRES-MUTATION`: an `ask` at must-fix until the run gives its verdict. `UNVERIFIABLE`, an added expected value that no ticket, criterion, plan line or derived intent backs, = `ask` in every scope but `cull-all`. `PINS-BUG` = test:S2 (the code half goes to the code seat). `WEAK` = test:M1 where no other test checks that ticket AC's happy path or that must-fix path, and is left out elsewhere.
 
 ### Calibration — the bar for each finding
 
@@ -87,7 +87,7 @@ Then go through the ticket's ACs for the units the branch touched. For each, gre
 - **Exit 3** (multiple matches): report the candidates and ask the caller which directory; do not guess.
 - **Exit 4** (no spec — `feature/*` branch, ad-hoc fix): there is no authoritative oracle. Derive a **weak oracle** from function/endpoint names, docstrings, type signatures, and any intent stated in the task context passed to you. Then, in your report, surface a section titled **"Derived intent — confirm before trusting"** stating, per changed unit, the behavior you believe the tests should pin. Mark every finding in this mode `oracle: derived-low-confidence`.
 
-Always label each finding with its oracle strength: `spec-backed` or `derived-low-confidence`.
+Label each intent finding with its oracle strength: `spec-backed` (the ticket or a user's ruling), `plan-backed` or `derived-low-confidence`.
 
 **Intent step 2: audit each changed assertion against the oracle.** For every changed assertion, classify it:
 
@@ -95,11 +95,11 @@ Always label each finding with its oracle strength: `spec-backed` or `derived-lo
 - **PINS-BUG** — the expected value matches current output but **contradicts** the ticket, a user's ruling or the derived intent, even when the plan agrees with it. This is the finding you exist to produce. State: the assertion, the value it pins, what the oracle says the value should be, and why they differ.
 - **UNVERIFIABLE** — the oracle says nothing about this behavior and you cannot derive it. Flag it as a _spec gap_, not a pass — the assertion may be fine, but nothing independent confirms it. A modified expectation goes by step 3.
 
-**Intent step 3: changed expectations.** For every assertion the diff modifies in a test that existed before it: the expected value changed, an assertion was loosened or deleted, a failure was mocked away, a test was skipped, or a snapshot was refreshed. Backing is a ticket line, acceptance criterion, recorded ruling, or a `prior findings:` entry that asked for the change. Such an entry never backs a looser or deleted assertion or a skip in a test that covers a ticket AC. With no backing and no source change to the same behavior in the diff: a `fix` to restore the old expectation, naming the old value and the new one. With no backing but a source change to that behavior: an `ask` naming both, since only a person can say which is intended. A changed value that contradicts the oracle goes under Intent step 2 only.
+**Intent step 3: changed expectations.** For every assertion the diff modifies in a test that existed before it: the expected value changed, an assertion was loosened or deleted, a failure was mocked away, a test was skipped, or a snapshot was refreshed. Backing is a ticket line, an AC, a recorded ruling, or a `prior findings:` entry that asked for the change. Such an entry never backs a looser or deleted assertion or a skip in a test that covers a ticket AC. With no backing and no source change to the same behavior in the diff: a `fix` to restore the old expectation, naming the old value and the new one. With no backing but a source change to that behavior: an `ask` naming both, since only a person can say which is intended. A changed value that contradicts the oracle goes under Intent step 2 only.
 
 **Intent step 4: cull check (added tests only).** For every test **added** in the diff, never a modified pre-existing one, ask: **what implementation bug would make this test fail?** Name a concrete, plausible defect in our code that this test, and no sibling test, would catch. A sibling is any test in the suite, at any layer, that calls the same unit: grep the suite for them, not only the diff. <!-- cull -->A test is a cull when another test already catches its failure with the same input shape, or when it proves no ticket AC and its failure is not reached in normal use, likely and costly. Either way name the survivor as `file:line`: a test that stays and runs the same action (for a shared helper, the helper's own test). With none, it is no cull, unless it is of a kind that needs no survivor: a test that pins message wording or verbatim markdown, mocks the unit it tests, calls a private helper directly, asserts a value copied from a registry or constant, a default or initial state, a plain setter or getter, static rendering or a mock's exact call arguments, or that no bug in our code can fail. A value that a ticket AC names keeps such a test. Never a cull: the test that proves a ticket AC's happy path; the first smoke test of a unit; the only test of an AC's action on a case that the AC names, each case of a loop judged alone; the only test that holds two copies of one fact equal when they cannot be one, as across two languages or two systems.<!-- /cull --> The first kind is **CULL**, every other **CULL-MINOR**, also when the plan names the case. A cull shape is a kind that needs no survivor, or `shared-helper-at-caller`: a shared helper or base class is tested once, where it lives, not at each caller (a caller gets at most one wiring test).
 
-Take every added test, file by file, and give each exactly one verdict: `KEEP` (name the ticket AC, or the likely, costly defect only it catches), `CULL`, `CULL-COVERED` or `CULL-MINOR` (name the survivor or the cull shape), or `REQUIRES-MUTATION` (a cull you doubt that only a mutation can decide). Never sample or summarize a file's tests. A ruling in 03-decisions.md or a dispatch line that holds a cull for the user's sign-off does not settle a cull: file it, name the ruling, and let the caller route it.
+Take every added test, file by file, and give each exactly one verdict: `KEEP` (name the ticket AC, the likely, costly defect only it catches, or that it has no survivor), `CULL` or `CULL-MINOR` (name the survivor or the cull shape), or `REQUIRES-MUTATION` (a cull you doubt that only a mutation can decide). Never sample or summarize a file's tests. A ruling in 03-decisions.md or a dispatch line that holds a cull for the user's sign-off does not settle a cull: file it, name the ruling, and let the caller route it.
 
 **When the thought experiment is not decidable by reading, stop — do NOT run the mutation.** Classify it **REQUIRES-MUTATION**: state the exact mutation, which test should kill it, and let the dispatcher route it to `mutation-tester`. Never report an outcome you did not see. Unroutable → `REQUIRES-MUTATION — unrouted`, left unresolved.
 
@@ -117,7 +117,7 @@ Never name a survivor that you cull. Never propose folding tests into a table. R
 
 `scope: cull-all`: Intent step 5's lines only, with a count per verdict.
 
-Every other scope: every finding MUST include the specific file path and line numbers so a coder agent can act on it without searching. Write each finding as one top-level bullet that opens with its disposition tag and a colon: `- fix: <file:line> — <finding>`, `- ask: ...`, `- nit: ...`; a must-fix finding opens `- fix: [blocker] <file:line>`. Put the whole finding on that bullet: no nested bullet, no bold heading per item. Write a disposition tag nowhere else in the report. Label each intent finding `spec-backed` or `derived-low-confidence`.
+Every other scope: every finding MUST include the specific file path and line numbers so a coder agent can act on it without searching. Write each finding as one top-level bullet that opens with its disposition tag and a colon: `- fix: <file:line> — <finding>`, `- ask: ...`, `- nit: ...`; a must-fix `fix` opens `- fix: [blocker] <file:line>`. Put the whole finding on that bullet: no nested bullet, no bold heading per item. Write a disposition tag nowhere else in the report.
 
 ```
 ## Test Review Report
@@ -168,6 +168,7 @@ Every other scope: every finding MUST include the specific file path and line nu
 
 ### Test Hygiene Findings
 
+- fix: [test file:line — the wrong boundary, the cost each run pays or the file rule it breaks, where the test belongs]
 - nit: [location — finding, suggested fix]
 ```
 

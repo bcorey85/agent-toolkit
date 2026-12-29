@@ -80,4 +80,4 @@
     test. For grep-only, manual or missing coverage, add a test-verified line. Place
     every other AC as that file says. Report `coverage: <n> mapped, <m> fixed of <total>`.
 
-Carry `gaps` and `falsified` into Phase 6.5 (fresh-eyes review and planning log).
+Carry `gaps` and `falsified` into Phase 6b (fresh-eyes review and planning log).
