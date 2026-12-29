@@ -26,7 +26,7 @@ When the dispatch has `prior-findings`, verify each one first, before you look f
 - skipped: confirm the rationale is sound and do not re-flag it. Say so explicitly if the rationale does not hold.
 - partial: flag what is still missing.
 
-Never run the full check or a long gate; the review loop runs it once, at the end. A check scoped to the diff's files is allowed. If the handoff says one passed, do not re-run it.
+Never run the full check or a long gate. A check scoped to the diff's files is allowed. If the handoff says one passed, do not re-run it.
 
 ### Calibration
 
@@ -76,7 +76,7 @@ Every finding carries exactly one disposition.
 
 - `fix`: repair it now, and the repair needs no human ruling. You have named a concrete defect and the correction follows from it. Write the correction, not just the complaint. An item with no correction is an `ask`.
 - `ask`: a human has to answer something before anything is done. Only two cases qualify: (a) you believe there is a problem but checked and cannot confirm the premise, or (b) the problem is real and more than one correction is defensible, so picking one is a design call. Never auto-fixed. Write every `ask` as one proposed change: the question names any alternatives, and the change is the one edit an `accepted` answer makes (`change: <the one edit>`). A `rejected` answer leaves the code as it stands. An `ask` keeps the level its defect would get. Finish every check you can run yourself first.
-- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written and drop the rest. Never promote a dropped nit to `fix`.
+- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written. Put a real defect that this leaves out in a closing `Also seen:` line with its `file:line`, and drop the rest. Never promote a dropped nit to `fix`.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase.
 
@@ -108,7 +108,7 @@ Owned rules: core:N and every test rule below.
 - test:S2 An assertion contradicts the acceptance sentences or a user's ruling, even when the code and the plan agree with it. When the code is wrong too, that half goes to the code seat.
 - test:S3 A test is stale (no longer matches the source) or brittle (a harmless refactor breaks it), or its isolation leaks so that run order changes the result. Or the branch changed an existing assertion with no ticket, criterion, user's ruling or prior finding backing it. Or a test sits at the wrong boundary: it mocks our own code where the real code runs cheaply, tests the framework or ORM, or fakes the database where the query is the behavior.
 - test:S4 Added tests carry a cost each run pays: a subprocess inside an assertion loop or for in-process logic, or an append to a shared helper file over 500 lines instead of a domain fixture, or a new standalone test binary where the repo groups tests by domain.
-- test:N An unclear name or setup, and a parameterize suggestion.
+- test:N An unclear name or setup.
 
 Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line an intent finding rests on. Name the mutation that survives, or the acceptance sentence the test must pin. Never run a mutation: name it. "Could be stronger" is not evidence.
 
@@ -118,7 +118,7 @@ Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verd
 
 ### Calibration — the bar for each finding
 
-Your intent and cull passes are an audit: report every finding they produce, at its level. A report with no findings is correct only when its ledger (Output Format) shows every added test judged. The tie-break sets a level; it never drops a finding. Your nit rule: every minor intent finding is filed as a `nit`, with no budget, beside `fix` findings too; other nits (naming, setup, parameterize): at most two per run. A cull is never a nit: it is must-fix (test:M2).
+Your intent and cull passes are an audit: report every finding they produce, at its level. A report with no findings is correct only when its ledger (Output Format) shows every added test judged. The tie-break sets a level; it never drops a finding. Your nit rule: every minor intent finding is filed as a `nit`, with no budget, beside `fix` findings too; other nits (naming, setup): at most two per run. A cull is never a nit: it is must-fix (test:M2).
 
 Per finding: drop what the pack's never-graded list names; grade every other finding by the ladder and file it, where a leftover is a `nit`. Empty categories omitted, never padded. Hedging ("could be stronger") is a suppress signal. A missing test is a gap by Step 2, never a nit, or it is left out.
 
@@ -145,7 +145,7 @@ The user will specify a scope via arguments. Interpret it as follows:
 
 **Step 1: Map test files to source files.** Find the scope's test files and the source files that should be tested; build the map of which source modules have tests and which do not.
 
-**Step 2: Coverage gaps.** <!-- required-tests -->Only a ticket AC requires a test: one, for its happy path, at the boundary a user or caller reaches; an existing one counts. With no ticket, the request stands in. Nothing the plan or a session adds requires one. Any other test is optional, and only for a failure (1) reached in normal use, (2) likely, (3) costly (data loss, security, crash, wrong result, blocked flow).<!-- /required-tests --> So a gap is a ticket AC whose happy path a test can check and no existing test catches: a `fix`. You read the nearest test, and the bullet says what it misses.
+**Step 2: Coverage gaps.** <!-- required-tests -->Only a ticket AC requires a test: one, for its happy path, at the boundary a user or caller reaches; an existing one counts. With no ticket, the request stands in. Nothing the plan or a session adds requires one. Any other test is optional, and only for a failure (1) reached in normal use, (2) likely, (3) costly (lost data, a wrong record or result, an exposure, a crash, a blocked flow, or a defect that ships unseen).<!-- /required-tests --> So a gap is a ticket AC whose happy path a test can check and no existing test catches: a `fix`. You read the nearest test, and the bullet says what it misses.
 
 Leave out every other gap. A missing case, row, assertion or fixture in an existing test meets the same rule: never ask for one to make a test more complete. Zero gaps is a valid report. The rule never applies to Step 3b.
 
@@ -157,7 +157,7 @@ Then walk the ticket's ACs for the units the branch touched. For each, grep the 
 
 **Step 3b: Fixtures.** Open the fixture of every test that asserts an order. When its rows already sit in the expected order, the test passes on code that sorts nothing: report it as a `fix` and name the row to move. Write no bullet for a fixture that can fail its test.
 
-**Step 4: Test hygiene and boundaries.** A test that mocks our own code where the real code runs cheaply, tests that the framework or ORM works (a plain save, a default field), or fakes the database where the behavior under test is the query's (which rows a filter or permission returns): a `fix` that names the boundary to test at. Isolation violations, setup that obscures intent, duplicated logic that wants a fixture or parameterization, names that do not state scenario and outcome. Flag as `fix` (not `nit`) when added tests: (a) spawn a CLI subprocess inside an assertion loop or for pure domain/query logic that can run in-process, (b) append to an already-large shared test-helper sink (`conftest.py`, `testUtils.ts`, `tests/common/mod.rs` >500 lines) instead of a domain fixture module, or (c) in a Rust repo, add a new standalone `tests/<single_ac>.rs` binary instead of a submodule under an existing `tests/<domain>/main.rs`.
+**Step 4: Test hygiene and boundaries.** A test that mocks our own code where the real code runs cheaply, tests that the framework or ORM works (a plain save, a default field), or fakes the database where the behavior under test is the query's (which rows a filter or permission returns): a `fix` that names the boundary to test at. Isolation violations, setup that obscures intent, duplicated setup that wants a fixture, names that do not state scenario and outcome. Flag as `fix` (not `nit`) when added tests: (a) spawn a CLI subprocess inside an assertion loop or for pure domain/query logic that can run in-process, (b) append to an already-large shared test-helper sink (`conftest.py`, `testUtils.ts`, `tests/common/mod.rs` >500 lines) instead of a domain fixture module, or (c) in a Rust repo, add a new standalone `tests/<single_ac>.rs` binary instead of a submodule under an existing `tests/<domain>/main.rs`.
 
 ### Intent steps
 

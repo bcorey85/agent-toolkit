@@ -60,12 +60,12 @@ Classify each mistake first. A mechanical one (a fixed pattern, a banned API, a 
 | --- | --- |
 | Slow lookup | A pointer in a toolkit file the agent already reads (global CLAUDE.md, a rule, the toolkit skill that ran) |
 | Mechanical mistake (wrong API, path, shape, command form) | A check: gate under `scripts/gates/`, test under `tests/`, lint rule |
-| Judgment-call miss | A rule for the reviewer (`rules/*.md`, the reviewer agent), never the implementer or CLAUDE.md |
+| Judgment-call miss | A rule in the text that makes the thing: the planner's (`architect-core`), the builder's (`coder-core`, `agents/coder.md`) or a `rules/*.md` file. A reviewer's rule comes last, never CLAUDE.md |
 | A check exists but did not run | Wire it (`settings.json` hook, `tests/run.sh`, CI); never build a second one |
 | Expensive tool call | Streamline or replace the tool or script |
 | No-op rule line | A cut, or a shorter line, under the cut rule below; test a cut with `~/agent-evals/bin/rule_meter.py` |
 | Fact out of reach | Widen access (tee a log to a file, a read-only command) |
-| Large steering file | Move its lines into a check or a reviewer rule; keep only navigation pointers |
+| Large steering file | Move its lines into a check or the file of the agent that acts on them; keep only navigation pointers |
 | Stage or pass that changed nothing | A cut, or a cheaper step, under the cut rule below; bench a cut as a removal round |
 | Step in the wrong owner | Move the step between main session, subagent, lane and script in the skill or `orchestration.md` |
 | Model or context mismatch | Change the agent's `model`, what its brief carries, or the loop's interval |

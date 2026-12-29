@@ -17,7 +17,7 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
   - unless the task text already holds the release, as `/code` defines it: then the phase starts, and its stop names that release.
 - A phase moved to another ticket is marked `- [-] Phase N: <title> — moved to <KEY>`. A `## Plan Deviations` line names `Phase N` and `<KEY>` with the user's sign-off (who and when). `/code` never runs it, and `/close-branch` does not check it.
 - Before planning a ticket AC's check, read `~/.claude/skills/_shared/ac-proof.md` for the proof it needs. One a unit test can practically check gets one test in the plan, an existing one where that file accepts it. One only an integration or end-to-end test can check gets that test. One only a person can check is listed under `## Manual only` in `acceptance-criteria.md` with the reason, and its phase's Manual Verification holds the scenario. One no test can apply to stays in its section with `No test applies: <reason>` on the next indented line. Non-ticket criteria there (such as damage-path additions) get no test. A phase with no behavior keeps its checks in Automated Verification.
-- <!-- required-tests -->Only a ticket AC requires a test: one, for its happy path, at the boundary a user or caller reaches; an existing one counts. With no ticket, the request stands in. Nothing the plan or a session adds requires one. Any other test is optional, and only for a failure (1) reached in normal use, (2) likely, (3) costly (data loss, security, crash, wrong result, blocked flow).<!-- /required-tests --> A plan lists the required tests and no others.
+- <!-- required-tests -->Only a ticket AC requires a test: one, for its happy path, at the boundary a user or caller reaches; an existing one counts. With no ticket, the request stands in. Nothing the plan or a session adds requires one. Any other test is optional, and only for a failure (1) reached in normal use, (2) likely, (3) costly (lost data, a wrong record or result, an exposure, a crash, a blocked flow, or a defect that ships unseen).<!-- /required-tests --> A plan lists the required tests and no others.
 - Every other behavior of a phase is stated in Changes Required, with no test listed. A test checks one behavior: a second input on the same path is not a test, and a case table never holds one. The exact value where a rule flips, such as an upload of exactly the size limit, is a behavior of its own: state it.
 - A rule is tested at one layer. Each other entry point that applies it gets at most one wiring test.
 - Plan one working commit per review: trigger → result → proof. First only the happy path or simplest ticket criterion. Prove the actual effect then (for a write, inspect saved contents, not just the reply). Prevent wrong writes, sends, deletions and disclosures now or block safely. Show what waits, why safe and any rollout limit.
@@ -90,7 +90,7 @@ Header links: whichever upstream artifacts exist. Do not invent links.
 
 - **Criteria file**: `acceptance-criteria.md` beside the plan
 
-A test covers an AC by its behavior, never by a marker: it asserts at the public boundary a user or caller reaches, never an internal function. **No mocks inside such a test.**
+A test covers an AC by its behavior, never by a marker: it asserts at the public boundary a user or caller reaches, never an internal function. It fakes nothing but an outside service, at the HTTP boundary.
 
 ## Phase 1: [Name]
 

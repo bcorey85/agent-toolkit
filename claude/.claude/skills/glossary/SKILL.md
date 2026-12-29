@@ -118,7 +118,7 @@ Output, worst first (most uses split across names):
 1. <concept> — <name A> (n uses), <name B> (n uses). Canonical: <name>. Kind: <noun | verb | …>. Evidence: `file:line`, `file:line`.
 ```
 
-- Pick the canonical name by the glossary first, then the ticket and user-facing words, then the most uses.
+- Pick the canonical name by the glossary first, then the code's word with the most uses.
 - No clear winner: say `Canonical: user decides` and give the trade.
 - Never rename code here. A rename across files goes to `/refactor`; adding the canonical name and its aliases to the
   glossary is the only edit this mode offers.

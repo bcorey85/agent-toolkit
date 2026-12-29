@@ -25,7 +25,7 @@ without reading the code.
 Derive from the **ticket**, using the plan only for reach. Ticket/plan divergence → write the ticket's, flag it.
 An answer under the ledger's `## Intent` counts as the ticket's: each behavior it names gets an AC.
 
-Copy each ticket AC verbatim into one AC; a split or reworded one needs a sign-off.
+Copy each ticket AC verbatim into one AC; a split, or a reword that lets another result pass, needs a sign-off.
 
 ## Damage-path sweep — before you finish
 

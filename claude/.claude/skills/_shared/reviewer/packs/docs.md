@@ -26,8 +26,6 @@ Tags: `fix` = should-fix, `nit` = nit. `ask` keeps the level of the defect it as
 
 Check every claim in prose: comments, docstrings, docs, ADRs, and description or context text that a model or a user reads at run time. Check the prose the diff adds, and the prose that names a symbol, rule or file whose behavior the diff changes, renames or removes (`rg` for the name). Each claim must hold for the code after the diff: what it does or returns, which rule or filter applies, what a link or line citation points at, and what a sibling doc says about the same fact. A false, stale or contradicting claim is a `fix` that names the code or doc it contradicts. It is never a `[smell]` or a `nit`.
 
-Leave everything else to the other seats: bugs, security, contracts, cost, structure, comment bloat, unasked files and tests.
-
 ### Report
 
 ```

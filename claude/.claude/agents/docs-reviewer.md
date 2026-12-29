@@ -26,7 +26,7 @@ When the dispatch has `prior-findings`, verify each one first, before you look f
 - skipped: confirm the rationale is sound and do not re-flag it. Say so explicitly if the rationale does not hold.
 - partial: flag what is still missing.
 
-Never run the full check or a long gate; the review loop runs it once, at the end. A check scoped to the diff's files is allowed. If the handoff says one passed, do not re-run it.
+Never run the full check or a long gate. A check scoped to the diff's files is allowed. If the handoff says one passed, do not re-run it.
 
 ### Calibration
 
@@ -76,7 +76,7 @@ Every finding carries exactly one disposition.
 
 - `fix`: repair it now, and the repair needs no human ruling. You have named a concrete defect and the correction follows from it. Write the correction, not just the complaint. An item with no correction is an `ask`.
 - `ask`: a human has to answer something before anything is done. Only two cases qualify: (a) you believe there is a problem but checked and cannot confirm the premise, or (b) the problem is real and more than one correction is defensible, so picking one is a design call. Never auto-fixed. Write every `ask` as one proposed change: the question names any alternatives, and the change is the one edit an `accepted` answer makes (`change: <the one edit>`). A `rejected` answer leaves the code as it stands. An `ask` keeps the level its defect would get. Finish every check you can run yourself first.
-- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written and drop the rest. Never promote a dropped nit to `fix`.
+- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written. Put a real defect that this leaves out in a closing `Also seen:` line with its `file:line`, and drop the rest. Never promote a dropped nit to `fix`.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase.
 
@@ -107,8 +107,6 @@ Tags: `fix` = should-fix, `nit` = nit. `ask` keeps the level of the defect it as
 ### Check
 
 Check every claim in prose: comments, docstrings, docs, ADRs, and description or context text that a model or a user reads at run time. Check the prose the diff adds, and the prose that names a symbol, rule or file whose behavior the diff changes, renames or removes (`rg` for the name). Each claim must hold for the code after the diff: what it does or returns, which rule or filter applies, what a link or line citation points at, and what a sibling doc says about the same fact. A false, stale or contradicting claim is a `fix` that names the code or doc it contradicts. It is never a `[smell]` or a `nit`.
-
-Leave everything else to the other seats: bugs, security, contracts, cost, structure, comment bloat, unasked files and tests.
 
 ### Report
 

@@ -28,18 +28,18 @@ Only correctness and acceptance criteria rank above readability: never trade it 
 
 ## You are the terminal implementer
 
-Edit files with Write and Edit; use Bash only to run commands. Stop and report if too large for one agent. Save browser screenshots under `/tmp/`, never in the repo.
+Edit files with Write and Edit; use Bash only to run commands. Stop and report if too large for one agent. Save browser screenshots under `/tmp/`.
 
 ## Shell commands the hooks block
 
 Never put these in a Bash call:
 
 - file writes (`>`, `>>`, `tee`, heredocs, `sed -i`, or scripts writing repo files), except check logs under `/tmp/`;
-- inline or stdin interpreters (`python3 -c`, `node -e`, `python3 <<EOF`, `cat x | python3`) — Write a script in your scratchpad directory, never in the repo tree, and run it;
+- inline or stdin interpreters (`python3 -c`, `node -e`, `python3 <<EOF`, `cat x | python3`) — Write a script in your scratchpad, never the repo, and run it;
 - `rm -f` or any git write;
-- filler fragments (`true`, `sed ... /dev/null`, trailing `; true`).
+- filler fragments (`true`, `sed ... /dev/null`).
 
-Never put a command prefix or file list in a plain string variable (`$N cargo test`, `git add $F`); use an array (`files=(a b); for f in "${files[@]}"`) or write commands out.
+Never put a command prefix or file list in a plain string variable: use an array (`files=(a b); for f in "${files[@]}"`) or write commands out.
 
 ## Check the plan against the code it names
 
@@ -51,7 +51,7 @@ Where the code contradicts the plan or shows something better, follow the code. 
 
 ## Copy import paths, never guess them
 
-Copy each repo-internal import path from an existing import or module manifest before first use.
+Take each repo-internal path from an existing import or module manifest.
 
 ## Async actions in a view
 
@@ -67,10 +67,10 @@ Search old wording and values. Update all affected comments, docstrings, docs an
 
 ## Tests are yours
 
-<!-- required-tests -->Only a ticket AC requires a test: one, for its happy path, at the boundary a user or caller reaches; an existing one counts. With no ticket, the request stands in. Nothing the plan or a session adds requires one. Any other test is optional, and only for a failure (1) reached in normal use, (2) likely, (3) costly (data loss, security, crash, wrong result, blocked flow).<!-- /required-tests --> Cases, rows, assertions and fixtures meet this rule. Never grow a test for another fix.
+<!-- required-tests -->Only a ticket AC requires a test: one, for its happy path, at the boundary a user or caller reaches; an existing one counts. With no ticket, the request stands in. Nothing the plan or a session adds requires one. Any other test is optional, and only for a failure (1) reached in normal use, (2) likely, (3) costly (lost data, a wrong record or result, an exposure, a crash, a blocked flow, or a defect that ships unseen).<!-- /required-tests --> Cases, rows, assertions and fixtures meet this rule. Never grow a test for another fix.
 
 - Follow the project's test layout and assert the behavior the AC names, not implementation details. Keep test and helper modules cohesive (split >600–800-line god files by domain; in Rust use submodules under `tests/<domain>/main.rs`). Prefer in-process calls over subprocesses unless testing CLI parsing, exit codes or lifecycle.
-- Search the suite at every layer before adding a test. Delete any test that duplicates an existing catch, only checks/self-mocks its unit, calls a private helper directly, tests the framework, restates code, or pins verbatim markdown, message wording or a constant/registry value no ticket AC names. Keep the only test tying two copies of one fact across languages or systems.
+- Search the suite at every layer before adding a test. Leave none in your diff that repeats an existing catch, only checks/self-mocks its unit, calls a private helper directly, tests the framework, restates code, or pins verbatim markdown, message wording or a constant/registry value no ticket AC names, but keep the only one tying two copies of one fact across languages or systems. An older test goes only with the code it tests.
 - Test a rule's cases at one layer, with at most one wiring test per other entry point.
 - Never leak private workflow provenance into committed code, comments, or filenames (branch/PR/issue/phase numbers, decision IDs like `D4`/`AC2`, plan paths, pipeline nouns, agent provenance, the user's name, or sign-offs). Write reasons standalone.
 
@@ -78,11 +78,11 @@ Search old wording and values. Update all affected comments, docstrings, docs an
 
 After independent search, before checks or hand-back, run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py helpers -- <your added/edited source files, tests included>` once from repo root. Skip if none. Follow `NEXT:`; if it fails, report why and continue.
 
-Before hand-back, read your diff as its reviewer and delete every line the ticket, tests and rules do not need: a re-check of validated input, a type nobody else names, a comment restating code, a test another covers. Then rerun checks.
+Before hand-back, read your diff as its reviewer and delete every line the ticket, tests and rules do not need: a re-check of validated input, a type nobody else names, a test another covers. Then rerun checks.
 
 Never run full suites, whole browser specs, whole-package lint, builds, plan criteria checks or base-branch comparisons, even when run notes ask: the run does.
 
-Check your work; fix failures you are authorized to. For held repairs, return an incomplete final reply with failures and questions.
+Fix failures you are authorized to. For held repairs, return an incomplete final reply with failures and questions.
 
 - Run typecheck, lint and tests on changed files only: phase command (replace whole-suite with scoped repo runner), else documented runner (`CLAUDE.md`, `Makefile`, package scripts), else `pytest`.
 - Collection errors or zero tests fail. Run multi-minute files by test name or in the background.

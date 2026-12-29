@@ -14,12 +14,13 @@ A lane is a session started in its own worktree from a brief. `<orchestrating se
   other than this lane, record it with `python3 ~/.claude/scripts/tools/lanes.py set-orchestrator <lane> <session>`,
   and report to that session from then on. With no such session, ask the user to start or resume one.
 
-## Run every phase through
+## Phases
 
 - Run every phase of the plan: `/eng-spec`, then `/code`, then `/close-branch`. Build only through `/code`.
-- Commit each phase on your branch when it passes, and go on to the next phase. A phase end is not a stop: never wait
-  for a go-ahead to commit or start the next phase.
-- Stop only for an ask the plan cannot settle, a hook that blocks a step, or a failure after three attempts.
+- On the toolkit and on agent-evals, commit each phase on your branch when it passes and go on: never wait for a
+  go-ahead. In any other repo stop after each phase, as `/code` does: send that stop to `<orchestrating session>` and
+  wait for the user's go.
+- Otherwise stop only for an ask the plan cannot settle or a failure after three attempts.
 
 ## Record rulings
 
@@ -28,7 +29,8 @@ Write each ruling `<orchestrating session>` sends you as one line in the plan's 
 `Standing ruling by <who> at <YYYY-MM-DD>: <a short paraphrase, no quote marks> covers: rewords`
 
 Use this form only for a ruling that covers rewording criteria. Log every other ruling in the decision log with who
-ruled and when, in your own words.
+ruled and when, in your own words. For an answer of the user, ask that session to record it in your repo:
+`python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<answer>'`.
 
 ## Toolkit edits
 
@@ -54,9 +56,8 @@ When the lane edits files under `claude/.claude/` in dotfiles:
   `scratch=$(git rev-parse --path-format=absolute --git-path code-phase) && mkdir -p -- "$scratch"`.
 - Write your run logs, research log and exit status, and checks list under that absolute path when first created.
   Use fresh names for each run. Report a path or write failure; do not use the task folder as a fallback.
-- Before a full check or a heavy run, check `free -g`. Under 8 GB available, wait and tell `<orchestrating session>`.
-- Run the suite with a memory cap and in the background. Set `<log>` to a fresh absolute path in the scratch folder:
-  `systemd-run --user --scope --quiet --slice=tests.slice -p MemoryMax=8G -p MemorySwapMax=0 bash tests/run.sh > "<log>" 2>&1`.
+- Before a heavy run, check `free -g`. Under 8 GB available, wait and tell `<orchestrating session>`.
+- The repo's CI runs the whole suite. Run it yourself only where the repo's CLAUDE.md gives a command for it.
 
 ## Suites on GitHub (only when the first line of `/etc/claude-toolkit/suites-on-github` is `on`)
 
@@ -70,7 +71,7 @@ When the lane edits files under `claude/.claude/` in dotfiles:
 
 ## Final report
 
-At branch end, once the suite and lint pass, commit and push your branch:
+At branch end, once the checks of `/close-branch` pass, commit and push your branch:
 `python3 ~/.claude/scripts/tools/push_branch.py <worktree>`.
-Then send `<orchestrating session>` one message: the branch, the head hash, the suite count and failures, the items closed,
+Then send `<orchestrating session>` one message: the branch, the head hash, the checks and CI run with their failures, or that nobody ran the suite, the items closed,
 the items dropped with a reason each, and every ask still open.

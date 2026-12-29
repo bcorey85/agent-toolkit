@@ -5,7 +5,7 @@ title: "The only test of a case the ticket names stays"
 description: "A close no longer deletes the only test that runs an action on a case the ticket names, and every cull names a test that stays and runs the same action. The cull rule stands once, for test-reviewer and plan-verifier."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-29T07:51:35-06:00"}
 seq: 3
-origin: "session"
+origin: "session-report"
 kind: "fix"
 components: ["agent/test-reviewer", "agent/plan-verifier"]
 evidence: ["real run"]
