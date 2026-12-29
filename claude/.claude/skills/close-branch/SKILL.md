@@ -6,7 +6,7 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, LSP, Agent, SendMessage, As
 
 # Close branch
 
-You lead. Reviewers never edit; don't prime them beyond the open points.
+You lead. Reviewers never edit; prime them only with the open points.
 
 At each wait write `<run folder>/close-review-stop.md` with `Waiting: yes` per `~/.claude/skills/code/SKILL.md` § Phase end (`close` for commit and cleanup approval, otherwise `hold`), `Task: <this task>` and the question. On any reply ending the wait, even refusal, change only `yes` to `no`. Check every write with `waiting-stops --check '<run folder>/close-review-stop.md'`.
 "The review loop" below means the parts of `~/.claude/skills/_shared/review-loop.md` that this prints. Run it before Step 2, on a resume and after a compaction. Read the whole file only when a part is missing:
@@ -54,7 +54,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
    Write `<state>` after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding with its status (`open`, `fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`, `deferred: <reason>`), each ruling with who and when, each check result, each stray, and each unread or partly read file with its reviewer.
 3. Take the **snapshot**: `python3 ~/.claude/scripts/lib/worktree_snapshot.py` from `<repo>` prints the tree id of all work, untracked files included. Keep it as `<first tree>`. Edit nothing until every report is in.
-4. Send these in ONE message, with no `model`. Give `code-reviewer` the `open` points of `<state>` to confirm or disprove. Word-for-word text may go as a file path. Tell each, here and in Step 4: `Write your whole report to <run folder>/look-<n>-<reviewer>.md. Answer with one line a find, 30 words at most: file:line, rule, what is wrong. End with Not read: (changed files whose whole diff you did not read) and Read in part: (other changed or high-risk files), or none.`
+4. Send these in ONE message, with no `model`. Give `code-reviewer` the `open` points of `<state>` to confirm or disprove. Long text may go by path. Tell each, here and in Step 4: `Write your whole report to <run folder>/look-<n>-<reviewer>.md. Answer with one line a find, 30 words at most: file:line, rule, what is wrong. End with Not read: (changed files whose whole diff you did not read) and Read in part: (other changed or high-risk files), or none.`
    - `code-reviewer`: the review loop's § Step 3 prompt for `branch-exit`, both lenses as two angles, over every changed file, with `Ticket criteria:` and the ticket's criteria and comment rulings word for word, the run notes, and the repo's test and scope limits. Add this block:
 
      ```
@@ -101,18 +101,18 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 For an ask that stops it, hold the finding and every fix that depends on the answer, and take the other fixes through Step 4. Stop before Step 5, or at once when nothing can be fixed: save the snapshot as `ask_tree` in `<state>`, list every ask with its context, what waits on it and your recommendation, and end with `To go on: /close-branch resume <your ruling>`. A lane puts the list to its orchestrating session.
 
-**Fix the batch.** Delete the culls first, only tests that the branch added. Then fix app code, then the tests that stay. You make the edits, by `~/.claude/skills/coder-core/SKILL.md` § Fixing a review finding and § Tests are yours. With a plan, first run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'`; its first line says which words bind. Take the snapshot before and after: `<pre-pass tree>` and `<after-pass tree>`. Touch only what a finding asks for, and update every caller. A new question goes back to **Decide before any edit**.
+**Fix the batch.** First delete the culls, only tests that the branch added; then fix app code, then tests. You make the edits, by `~/.claude/agents/repair-reviewer.md` § What a repair must hold and `~/.claude/skills/coder-core/SKILL.md` § Fixing a review finding and § Tests are yours. With a plan, first run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'`; its first line says which words bind. Take the snapshot before and after: `<pre-pass tree>` and `<after-pass tree>`. Touch only what a finding asks for, and update every caller. A new question goes back to **Decide before any edit**.
 
-**Check the batch** with the review loop's § Step 5, items 1 to 3. A removed lock or transaction, or a gutted change, stops the close. Then run only tests the fixes added or changed, once, with the output in `<run folder>/close-check.log`, and fix what is red. Run no other test, lint or type check before Step 5, except the query plan of a changed query.
+**Check the batch** with the review loop's § Step 5, items 1 to 3. A removed lock or transaction, or a gutted change, stops the close. Then run only tests the fixes added or changed, once, with the output in `<run folder>/close-check.log`, and fix what is red. Run no other test, lint or type check before Step 5, but the query plan of a changed query.
 
 ## Step 4: what the fixes broke or left
 
-Read your own repair, `git diff <pre-pass tree> <after-pass tree>`, against `~/.claude/agents/copy-reviewer.md` § The repair, fix what it shows and take the after-pass snapshot again. Then send in ONE message, both fresh:
+Check your own repair, `git diff <pre-pass tree> <after-pass tree>`, against the same section and `~/.claude/agents/copy-reviewer.md` § The repair. Fix what shows and retake the after-pass snapshot. Then send in ONE message, both fresh:
 
 - `repair-reviewer`: `<repo>`, both trees, the fixes, the ticket, and how its app starts.
 - `copy-reviewer`: `<repo>`, `part: repair`, both trees, the ticket, `branch-prep`'s pairs and the pairs left apart, never earlier finds.
 
-Take finds through Step 3. Read a later repair likewise and send `repair-reviewer` alone, until it finds nothing broken.
+Take finds through Step 3. Check a later repair likewise and send `repair-reviewer` alone, until nothing is broken.
 
 Before Step 5, reread every answer and `<state>`: a problem still `open` or `fix`, or not in it, goes back to Step 3.
 
@@ -136,13 +136,13 @@ Before Step 5, reread every answer and `<state>`: a problem still `open` or `fix
 
 ## Step 6: walk and last message
 
-**Walk the change** per `~/.claude/skills/_shared/walk.md`. Save the full parts below in `<state>` under `## Close report`. Send the final block on one screen (`~/.claude/display.md`), one row per label, ≤75 characters per row. For `Left in the code:`:
+**Walk the change** per `~/.claude/skills/_shared/walk.md`. Save the full parts below in `<state>` under `## Close report`. Send the final block on one screen (`~/.claude/display.md`), one row of ≤75 characters per label. For `Left in the code:`:
 
 - One row each: what goes wrong, and for whom. Why and where stand in the report.
 - Failed checks, criteria not met and the subjects of the asks come first, then the rest by harm.
 - Never leave one out or join two. With more than 12, give one row to a group, with its number.
 - A case that only a fake or the docs of an outside service showed gets a row: the case, and what goes wrong if the real one acts otherwise.
-- An open upkeep fault makes it `not finished`. Show each with both places' code. Never say clean, but that one look read the whole branch and passes over at least one such fault in six. `resume`: one more.
+- An open upkeep fault makes it `not finished`. Show each with both places' code. Never say clean, but that one look read the branch and misses at least one such fault in six. `resume`: one more.
 - Older repeats, last and counted apart, do not hold back `ready`: what, how many places, two of them, `worth its own ticket`.
 
 The parts of the report:

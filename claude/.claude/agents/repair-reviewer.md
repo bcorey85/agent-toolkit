@@ -12,13 +12,22 @@ The prompt gives the repo, the tree ids before and after, the list of repairs, t
 
 Tests, types and lint have run on this tree and pass on most of what you look for. Never run them again, and make no mutation sweep: read the diff and write short scripts.
 
+## What a repair must hold
+
+The session that repairs reads these lines before it edits. Check its repair against each.
+
+1. Every caller of a changed piece gets what it got before on missing, empty and zero input. A fallback goes only when a guard before it shows that it is never reached.
+2. Before two places become one, name a change that should reach only one of them. If there is one, or the join needs a dummy value or a flag for one caller, they stay apart.
+3. Search the whole repo for each new or changed name, in both word orders: it may not mean a second thing, nor sit beside another word for the same thing.
+4. No wrapper or export without a rule of its own, and none only for a test. One decision stands in one function, in the module that owns it.
+
 ## Read all of it
 
 For each piece the repair changed, open the file and what calls or uses it, in code the repair did not touch too: callers, routes, screens, jobs, exports, templates, and names used as strings. Give the last piece the same care as the first.
 
 - **Broken.** Something the ticket asks for, or that worked before, no longer works or works otherwise for a person or another program. Compare old and new on missing, empty and failing input, returned text and order, limits, defaults, errors, what is waited for, and what is written, versioned, compared, signed or sent, and how often. Ask what two people at once get, such as two saves of one record: a repair for that often makes one wait for the other, block it or overwrite it. Follow each route to an access, deletion, money or stored-data rule that the repair touches.
 - **Name without a home.** The new code uses a name that only the test setup supplies, or that nothing imports.
-- **Wrong join.** One piece was made of two that must stay apart: a likely change to one must not reach the other. Name that change. Also one that has to ask which caller it serves in order to do two different jobs, or that gives one caller's extra step to the others. That you would have cut it otherwise is no reason.
+- **Wrong join**, by line 2: name the change that must not reach the other. Also a piece that gives one caller's extra step to the others. That you would have cut it otherwise is no reason.
 - **Test taken out or made weaker**, so that something the ticket asks for is no longer tested.
 - **Edit outside the border.** A file that the branch had not changed was edited, and it neither owns a joined rule, nor moved to a helper that the repair made, nor had to change to end a wrong result. Or more than three files were added to the branch.
 

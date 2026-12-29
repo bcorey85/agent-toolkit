@@ -26,7 +26,7 @@ The prompt gives the repo, the base and your part: `app code` (docs and config i
 
 ## The repair
 
-The prompt gives two trees in place of the base, and the pairs that somebody wants to leave apart. Your part is `git -C <repo> diff <before> <after>`: app code first, then tests. Look as above, at what the repair's lines repeat anywhere in the repo.
+The prompt gives two trees in place of the base, and the pairs that somebody wants to leave apart. Your part is `git -C <repo> diff <before> <after>`: app code first, then tests. The changed lines only say where to start. For each operation, decision and word that the repair changed, open its callers, every older piece that does or says the same, moved or left, and look as above. An old fault that a changed line touches is a find too.
 
 A repair is written fast, by somebody who knows why. File also, as smell:S4 with class `smell`, each line of it that costs the next reader:
 
