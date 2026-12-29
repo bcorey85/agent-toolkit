@@ -112,8 +112,8 @@ Each phase runs this sequence:
 1. The main session builds the phase and writes its tests. It stays the builder for the next phases.
 2. It reads its own diff as the next maintainer, then runs the repo's own tests, lint and type
    checks for what it changed. No agent reviews a phase: `/close-branch`
-   reviews the whole branch with `code-reviewer`, `smell-reviewer`, `plan-verifier` and two `copy-reviewer`s (app code
-   and tests), and with `test-reviewer`, `docs-reviewer` and `domain-language-reviewer` when they apply. After each batch of fixes a `repair-reviewer` looks for what
+   reviews the whole branch with `code-reviewer`, `smell-reviewer`, `plan-verifier` and `copy-reviewer`s (names, server
+   copies, screen copies, tests), and with `test-reviewer`, `docs-reviewer` and `domain-language-reviewer` when they apply. After each batch of fixes a `repair-reviewer` looks for what
    they broke, and fresh `copy-reviewer`s look again, three looks at most. Those two are plain agent files. Every other
    reviewer agent is built from one shared core (`skills/_shared/reviewer/core.md`) and its duty pack
    (`skills/_shared/reviewer/packs/`) by
