@@ -211,7 +211,7 @@ MAX_CLAUDE_MD_LINES = 59
 MAX_CODER_CORE_WORDS = 1421
 RULE_TEXT_FILES = ("CLAUDE.md", "display.md", "orchestration.md")
 # Only ever lowered: a change that adds words to a rule text takes as many out of the rule texts.
-MAX_RULE_TEXT_WORDS = 71486
+MAX_RULE_TEXT_WORDS = 70820
 
 
 def check_size_caps(repo_root):
