@@ -93,7 +93,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 - **The user decides** (`ask`): a change to a ticket AC, also one that the plan or its decision log made without the user's recorded sign-off, a criterion left broken, a product or scope choice, protected text (the review loop's § Step 4), a dependency, whatever **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` holds, and any fix that gives or takes access to see, change or delete something where no AC asks for it.
 - **You decide** the rest: `fix`, or `rejected` only when the code shows the claim wrong. The plan, a planner's choice and the cost are no reasons: only the ticket and the user's own rulings settle one.
 - **A copy, second name or other upkeep fault** is a `fix`, however small. It stays only by a user ruling that names it, or as `left apart` with the change that must not cross, when Step 4's `copy-reviewer` agrees.
-- **How far a repair goes:** to one piece, in as many files as it takes, older code included. First search the repo for every place by what it does, not by name, and list them in `<state>`. Then move each to the helper that exists, else to a new one; only a `left apart` place stays. Make none for older code that repeats itself with no side from the branch.
+- **How far a repair goes:** `~/.claude/agents/repair-reviewer.md` § What a repair must hold, line 5. Keep its lists in `<state>`. Its held repeats are ONE `ask` that stops the close before Step 5: a line each with what, places, files, and your recommendation: here, or in a cleanup branch right after. Never ask again once `<state>` holds the answer. Ruled to the cleanup branch, they go in the last message and hold nothing back.
 - **An open point, or a problem that breaks a criterion**, whoever found it, you included, ends as `fix`, as `rejected` with the code or test that shows it harmless, or as an `ask` that says what goes wrong for a user and names any criterion it breaks. Never deferred, "as before the branch", a known limit or a side note; what only CI can show is an `ask` that names the job.
 - **Deferred:** nits of `code-reviewer` and `docs-reviewer`. File no ticket unasked. A missing test is a finding only for a ticket AC's happy path: drop any other.
 
@@ -101,16 +101,16 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 For an ask that stops it, hold the finding and every fix that depends on the answer, and take the other fixes through Step 4. Stop before Step 5, or at once when nothing can be fixed: save the snapshot as `ask_tree` in `<state>`, list every ask with its context, what waits on it and your recommendation, and end with `To go on: /close-branch resume <your ruling>`. A lane puts the list to its orchestrating session.
 
-**Fix the batch.** First delete the culls, only tests that the branch added; then fix app code, then tests. You make the edits, by `~/.claude/agents/repair-reviewer.md` § What a repair must hold and `~/.claude/skills/coder-core/SKILL.md` § Fixing a review finding and § Tests are yours. With a plan, first run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'`; its first line says which words bind. Take the snapshot before and after: `<pre-pass tree>` and `<after-pass tree>`. Touch only what a finding asks for, and update every caller. A new question goes back to **Decide before any edit**.
+**Fix the batch.** First delete the culls, only tests that the branch added; then fix app code, then tests. You make the edits, by § What a repair must hold and `~/.claude/skills/coder-core/SKILL.md` § Fixing a review finding and § Tests are yours. With a plan, first run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'`; its first line says which words bind. Take the snapshot before and after: `<pre-pass tree>` and `<after-pass tree>`. Touch only what a finding asks for, and update every caller. A new question goes back to **Decide before any edit**.
 
-**Check the batch** with the review loop's § Step 5, items 1 to 3. A removed lock or transaction, or a gutted change, stops the close. Then run only tests the fixes added or changed and those of each moved place, once, with the output in `<run folder>/close-check.log`, and fix what is red. Run no other test, lint or type check before Step 5, but the query plan of a changed query.
+**Check the batch** with the review loop's § Step 5, items 1 to 3. A removed lock or transaction, or a gutted change, stops the close. Then run only tests the fixes added or changed and those of each moved place, once, with the output in `<run folder>/close-check.log`, and fix what is red. Nothing else runs before Step 5, but the query plan of a changed query.
 
 ## Step 4: what the fixes broke or left
 
 Check your own repair, `git diff <pre-pass tree> <after-pass tree>`, against § What a repair must hold. Fix what shows; retake the after-pass snapshot. Then send in ONE message, fresh:
 
 - `repair-reviewer`: `<repo>`, both trees, the fixes, the lists of places, the ticket, and how its app starts.
-- `name-reviewer`, `smell-reviewer` and the app code's two `copy-reviewer`s as in Step 2, plus the pairs left apart and the repair's diff, never earlier finds.
+- `name-reviewer`, `smell-reviewer` and the app code's two `copy-reviewer`s as in Step 2, plus the pairs left apart, the held repeats and the repair's diff, never earlier finds.
 
 Take finds through Step 3. Check a later repair likewise and send `repair-reviewer` alone, until nothing is broken.
 

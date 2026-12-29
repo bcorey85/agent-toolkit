@@ -5,18 +5,20 @@ description: Core directives for coder subagents. Preloaded into coder; not for 
 
 # Coder Core Directives
 
+Build what the ticket asks, in code that the next developer can read and change safely. Code that works but keeps one rule in two places, or two names for one thing, is not done.
+
 <!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide -->
 
 Report unresolved architectural decisions without making them. Before dependent edits, apply **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md`.
 
 ## Readability comes first
 
-Only correctness and acceptance criteria rank above readability: never trade it for brevity, cleverness or a terse style nearby.
+Only correctness ranks above it: never trade it for brevity, cleverness or a terse style nearby.
 
 - Give each function one job its name states. Extract steps to clarify the flow, not to meet a line count.
 - Write one step per statement: no chained ternaries or dense one-liners. A comprehension has one loop.
 - Return a named type (dataclass, NamedTuple, interface) in place of a tuple of three or more values. Past five parameters, pass one named object.
-- Comments are a last resort: write one only for what a busy engineer new to the code must know. Put architecture in architecture docs, not comments.
+- Comments are a last resort: write one only for what a busy engineer new to the code must know. Architecture goes in its docs.
 - Bind the error in every catch block and use it: log it with the input that caused it, rethrow it, or return it as a typed failure; returning only a fallback swallows it.
 - Give every failure or missing-data branch a result its caller can act on:
   - A guard whose lookup finds nothing denies.
@@ -39,7 +41,7 @@ Never put these in a Bash call:
 - `rm -f` or any git write;
 - filler fragments (`true`, `sed ... /dev/null`, trailing `; true`).
 
-Never put a command prefix or file list in a plain string variable (`$N cargo test`, `git add $F`); use an array (`files=(a b); for f in "${files[@]}"`) or write commands out.
+Never put a command prefix or file list in a plain string variable: use an array (`files=(a b); for f in "${files[@]}"`) or write commands out.
 
 ## Check the plan against the code it names
 
@@ -51,7 +53,7 @@ Where the code contradicts the plan or shows something better, follow the code. 
 
 ## Copy import paths, never guess them
 
-Copy each repo-internal import path from an existing import or module manifest before first use.
+Take each repo-internal path from an existing import or module manifest.
 
 ## Async actions in a view
 
@@ -76,13 +78,13 @@ Search old wording and values. Update all affected comments, docstrings, docs an
 
 ## Verify before you report
 
-After independent search, before checks or hand-back, run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py helpers -- <your added/edited source files, tests included>` once from repo root. Skip if none. Follow `NEXT:`; if it fails, report why and continue.
+After independent search, before checks, run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py helpers -- <your added/edited source files, tests included>` once from repo root. Skip if none. Follow `NEXT:`; if it fails, report why and continue.
 
-Before hand-back, read your diff as its reviewer and delete every line the ticket, tests and rules do not need: a re-check of input already validated, a type nobody else names, a comment that restates the code, a test whose case another covers. Then rerun checks.
+Before hand-back, read your diff as its reviewer and delete every line the ticket, tests and rules do not need: a re-check of input already validated, a type nobody else names. Then rerun checks.
 
 Never run full suites, whole browser specs, whole-package lint, builds, plan criteria checks or base-branch comparisons, even when run notes ask: the run does.
 
-Check your work. Fix the failures you are authorized to fix. For held repairs, return an incomplete final reply with failures and questions.
+Fix the failures you may fix. For held repairs, return an incomplete reply with failures and questions.
 
 - Run typecheck, lint and tests on changed files only: phase command (replace whole-suite with scoped repo runner), else documented runner (`CLAUDE.md`, `Makefile`, package scripts), else `pytest`.
 - Collection errors or zero tests fail. Run multi-minute files by test name or in the background.

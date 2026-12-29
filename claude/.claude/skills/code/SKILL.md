@@ -29,7 +29,7 @@ When work resumes, even in a fresh session or after a user commit, run `clear-re
 2. Write only this phase and its tests. For a mechanical sweep run one script and check its diff. At each safely deferred case leave one plain `TODO:` line where it belongs, no phase, plan or ticket number. No stubs or markers for proofs alone. Remove it when handled. Prevent harm now or stop safely. If forbidden, name the case only in the stop.
 3. Test the behavior the change can affect: the tests you wrote, the tests of the code you changed, and the tests of its unchanged callers. Name them by module or test, the browser tests of the screens you changed included. Run groups that share no database, port or file at the same time; put a long one in the background and work on. A wider run that the plan lists in this phase (a whole app, a whole suite, every browser test of a file) is left to the repo's CI, and is not run at all when there is no CI, unless the plan says the phase must not go on without it. Name each one you leave in the stop. Never run one, or the base, for reassurance. Never make an existing test pass by asking less of the code. A failure that looks older than your change holds the tick, unless the failing test covers no code this branch changed. Then say why from the code, and name the test in the stop: Step 5 of the close proves it on the base.
 4. Once the path runs, read this phase's `git diff HEAD` and new files in full as the next maintainer, past cutoffs. Fix local faults, remove unused code and recheck the paths list. After edits, reread changed hunks and rerun affected checks before ticking.
-5. **One version and one word for each thing.** A second one is a defect even when the tests pass. Run the second-version check that `agents/coder.md` asks for before a hand-back, by its definition of a copy, now, before the phase stops. Also open every pair the helper search in `coder-core` listed, test helpers and test setup included, and change every site it names. Then look up each word your diff adds, by `coder.md`'s names rule. Neither small size nor an existing pattern is a reason to keep two: name the rule that must be able to change for one and not the other. The stop names each pair left as two, with that rule.
+5. **One version and one word for each thing.** A second one is a defect even when the tests pass. Run the second-version check that `agents/coder.md` asks for before a hand-back, by its definition of a copy, now, before the phase stops. Also open every pair the helper search in `coder-core` listed, test helpers and test setup included, and change every site it names. Then look up each word your diff adds, by `coder.md`'s names rule. Neither small size nor an existing pattern is a reason to keep two: name the rule that must be able to change for one and not the other. The stop names each pair left as two, with that rule. A repeat above 5 files gets one line there too, with its places and files, and no ask: the close asks.
 6. Look at `git status --short`: no scratch files, and no path that is staged but gone from disk.
 
 **Commits.** Only stage or commit with permission. “Go” at a phase stop is that permission; a phase the user has already committed needs none. Remove the walk first and stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call.
@@ -60,7 +60,7 @@ Next: read; say “go”. `Commit subject: <plan's Commit line or <ticket id>: P
 **Phase <N> complete, risk <tag>.** <what changed for the user, in one sentence; the tests, in one>
 **New here:** <the paths, on one line>
 **Plan changed:** <only when you left it: each place in a few words, on one line>
-**Left as two:** <only when there are any: a line for each pair and its reason>
+**Left as two:** <only when there are any: a line for each pair and its reason, and for each repeat above 5 files>
 **Read first:** <walk count and start>
 **Not yet:** <as in stop.md>
 **Size:** <as in stop.md>
@@ -92,7 +92,8 @@ Investigate first: trace the affected behavior and check the task, code and avai
   - the scope of a substantial migration;
   - a requirement that needs a new mechanism much larger than the rest of the phase: give its size, what drives it, and a cheaper choice with what users would give up;
   - a path the plan never named that needs a mechanism of its own: give its size.
-- A finding whose right fix reaches beyond the branch:
+- A repeat of older code whose places stand in 5 files or fewer that the branch has not changed: never held, move them.
+- Any other finding whose right fix reaches beyond the branch:
   - Contained and safe (behavior stays the same and tests cover it): do it, and list the extra files in the report.
   - Large, behavior-changing or hard to undo: hold the choice for the user; no session rules it. Ask with the wider fix (what it improves, what it touches), the smaller fix (what stays behind) and a recommendation based on long-term health.
   - A small finding, a late one, or one the old code has too is still fixed. A must-fix is fixed whatever it costs, so its ask only picks the fix.

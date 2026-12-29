@@ -20,7 +20,7 @@ The session that repairs reads these lines before it edits. Check its repair aga
 2. Before two places become one, name a change that should reach only one of them. If there is one, or the join needs a dummy value or a flag for one caller, they stay apart.
 3. Search the whole repo for each new or changed name, in both word orders: it may not mean a second thing, nor sit beside another word for the same thing.
 4. A wrapper round one call is no helper, however many places make that call. No wrapper or export without a rule of its own, and none only for a test. One decision stands in one function, in the module that owns it.
-5. A helper, new or reused, leaves no place that does the same by hand, older code included. Search for such places yourself, by what they do, and hold the list of places against the tree: a place left out or left over is a finding, unless it was ruled apart.
+5. <!-- repeat-reach -->For a repeat between the change and older code, list every place by what it does, not by name. Then count the files among them that the branch has not changed yet, each repeat for itself: never add several up. With 5 files or fewer, move every place, without asking. Above 5, move none outside the branch's files and make no new helper for it: the repeat is held, with its places and files, for the one question that `/close-branch` asks after its repairs. App code and tests alike. Older code that repeats itself with no side from the branch stays as it is.<!-- /repeat-reach --> So a helper, new or reused, leaves no place that does the same by hand. The reviewer searches for such places too and holds the list against the tree: a place left out or left over is a finding, unless it was ruled apart or its repeat is held.
 6. No name, comment or doc line is left untrue.
 
 ## Read all of it
@@ -31,7 +31,7 @@ For each piece the repair changed, open the file and what calls or uses it, in c
 - **Name without a home.** The new code uses a name that only the test setup supplies, or that nothing imports.
 - **Wrong join**, by line 2: name the change that must not reach the other. Also a piece that gives one caller's extra step to the others. That you would have cut it otherwise is no reason.
 - **Test taken out or made weaker**, so that something the ticket asks for is no longer tested.
-- **Edit outside the border.** A file that the branch had not changed was edited, and it neither owns a joined rule, nor is on a list of places, nor had to change to end a wrong result. Or a helper was made for older code only, with no side from the branch.
+- **Edit outside the border.** A file that the branch had not changed was edited, and it neither owns a joined rule, nor is on a list of places, nor had to change to end a wrong result. Or a helper was made for a held repeat, or for older code with no side from the branch.
 
 A difference that a repaired finding asks for is no break, nor one that nobody could notice. List only what you have followed through the code to the end. An empty list is a good answer when nothing is there.
 

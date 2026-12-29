@@ -2,12 +2,12 @@
 type: "Change"
 change_type: "changed"
 title: "The close removes copies and second names until none is left"
-description: "The close of a branch sends reviewers that look only for copies and second names, moves every older place that does the same to one piece, looks once more after the repair, and never says ready while a fault is open."
+description: "The close of a branch sends reviewers that look only for copies and second names, moves the older places that do the same to one piece or asks once, looks once more after the repair, and never says ready while a fault is open."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-28T20:30:26-06:00"}
 seq: 32
 origin: "user"
 kind: "user-rule"
-components: ["skill/close-branch", "agent/copy-reviewer", "agent/name-reviewer", "agent/repair-reviewer", "agent/smell-reviewer"]
+components: ["skill/close-branch", "skill/code", "skill/coder-core", "agent/coder", "agent/copy-reviewer", "agent/name-reviewer", "agent/repair-reviewer", "agent/smell-reviewer"]
 evidence: ["user rule", "controlled replay"]
 watches: []
 asked: "2026-12-28: the user wants no copy, second name or other upkeep fault left in a closed branch, and does not accept a target above zero"
@@ -18,11 +18,12 @@ queue: "1102"
 ## Change
 
 - `skills/close-branch/SKILL.md`, Step 2: the first look at the whole branch. In the app code a `name-reviewer` with the ticket, a `copy-reviewer` for the server code and one for the screens and docs, and a third `copy-reviewer` for the tests. `test-reviewer` names what to delete. `smell-reviewer` keeps the structure rules and files no nits. `docs-reviewer` goes out whenever app code changes. Each reviewer writes its report to a file and answers in one line a find.
-- Step 3: a copy, second name or other upkeep fault is fixed whatever its size. It stays only by a ruling of the user that names it, or when a fresh reviewer agrees that a change to one must not reach the other. A repeat between the branch and older code is a fault too: the close first lists every place that does the same, by what it does, then moves each one to one piece, in as many files as it takes. Older code that repeats itself with no side from the branch is left alone. A wrapper round one call is no helper, however many places make that call.
+- Step 3: a copy, second name or other upkeep fault is fixed whatever its size. It stays only by a ruling of the user that names it, or when a fresh reviewer agrees that a change to one must not reach the other. A repeat between the branch and older code is a fault too: the close first lists every place that does the same, by what it does, then moves each one to one piece when that takes 5 files or fewer that the branch has not changed, counted for each repeat alone (user, 2026-12-28). Above 5 it moves none and makes no new helper: it asks once, after its repairs, with the places, the files and its recommendation, here or in a cleanup branch. It is not ready before the answer and never asks it twice. The limit has one home, `skills/_shared/rules/repeat-reach.md`, filled into `agents/coder.md` and `agents/repair-reviewer.md`. Older code that repeats itself with no side from the branch is left alone. A wrapper round one call is no helper, however many places make that call.
 - Step 4: the session repairs by five lines on callers, joins, names, wrappers and what is left over, and reads its own repair against them. Then a fresh `repair-reviewer` asks what the repair broke, and fresh reviewers for names, copies and structure read the branch's app code a second time. The tests get one look and one repair. There is no third look. Every later repair gets a `repair-reviewer`.
 - Step 5: a fresh `plan-verifier` judges only the criteria that a fix touched and drives the plan's manual items, with at most a minute's wait each. A longer one goes to the person, with how to check it.
 - Step 6: with a fault open, the close says "not finished" and shows both places. It never calls a branch clean, and says that the app code had two looks and the tests one, and that these miss about one such fault in six.
-- `/code`, at the end of a phase, also looks up each new word: one thing has one word in code, tests, messages and docs.
+- `skills/coder-core/SKILL.md` opens with the purpose, what the ticket asks in code that the next developer can read and change safely, and says that code with one rule in two places or two names for one thing is not done. Not measured. The words it cost came out of repeats in the same file.
+- `/code` follows the same limit of 5 files at the end of a phase: above it, the stop names the repeat under "Left as two" and does not ask. It also looks up each new word: one thing has one word in code, tests, messages and docs.
 - `refactor_flow.py branch-prep` runs jscpd from npm's cache when it can and gives up after 3 seconds with no network, not 70.
 - `agents/copy-reviewer.md`, `agents/name-reviewer.md` and `agents/repair-reviewer.md` are new.
 
@@ -38,7 +39,7 @@ queue: "1102"
 
 ## Result
 
-A first whole close, with an earlier text, took 66 minutes and 35 dollars on a practice build and ended "not finished": its third look still named copies. The check after each repair found two breaks that no test saw. The full recheck of the criteria, a second judge, test runs by the repair reviewer and waits for npm took about 27 of the minutes and found nothing, so they are cut or shortened. Two more, with a later text, cost 41 and 45 dollars before their last checks. The text above is the cheaper form; its first whole run comes next.
+A first whole close, with an earlier text, took 66 minutes and 35 dollars on a practice build and ended "not finished": its third look still named copies. The check after each repair found two breaks that no test saw. The full recheck of the criteria, a second judge, test runs by the repair reviewer and waits for npm took about 27 of the minutes and found nothing, so they are cut or shortened. Two more, with a later text, cost 41 and 45 dollars before their last checks. The cheaper form, still without the rule on older repeats, ran whole once on the same build: 30 dollars, 44 minutes, 54 files for 47, and ready to commit after one question. One of its repairs took out a guard that was needed; a repair reviewer found it. With every older repeat moved, that branch would have had about 137 files, hence the limit. The text with the limit has not run.
 
 ## Watch
 
