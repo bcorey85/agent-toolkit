@@ -17,7 +17,7 @@ sed -n -e '/^Build `<notes>`/,/^## Step 1/p' -e '/^## Step 3/,/^## Step 5/p' -e 
 
 ## Step 1: scripts first
 
-Run `clear-review-notes` first, even after a user commit. Report removals; stop on conflict. Recheck edits. Run `python3 ~/.claude/scripts/lib/close_state.py status .` in the checkout. On `stop`, give the reason and stop. Follow `action`; never default to a full review:
+Run `clear-review-notes` first, even after a user commit. Report removals; stop on conflict. Recheck edits. Run `python3 ~/.claude/scripts/lib/close_state.py status .` in the checkout. On `stop`, give the reason and stop. Follow `action`:
 
 - `done`: report the branch already done at `commit` and stop.
 - `addendum`: run `/review base=<base>` on the committed delta, report it as an addendum, without a close check or credit, and stop. The original done commit stays the base.
@@ -54,7 +54,7 @@ Only a null `task_dir` means no folder to clean up. `extra_files` are the folder
 
    Write `<state>` after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding on a line of its own, never a group, with its status (`open`, `fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`, `deferred: <reason>`), each ruling with who and when, each check result, each stray, and each unread or partly read file with its reviewer.
 3. Take the **snapshot**: `python3 ~/.claude/scripts/lib/worktree_snapshot.py` from `<repo>` prints the tree id of all work, untracked files included. Keep it as `<first tree>`. Edit nothing until every report is in.
-4. Send these in ONE message, with no `model`. Give `code-reviewer` the `open` points of `<state>` to confirm or disprove. Long text may go by path. Tell each, here and in Step 4: `Write your whole report to <run folder>/look-<n>-<reviewer>.md. Answer with one line a find, 30 words at most: file:line, rule, what is wrong. End with Not read: (changed files whose whole diff you did not read) and Read in part: (other changed or high-risk files), or none.`
+4. Send these in ONE message, with no `model`. Give `code-reviewer` the `open` points of `<state>` to confirm or disprove. Tell each, here and in Step 4: `Write your whole report to <run folder>/look-<n>-<reviewer>-<number>.md. Answer with one line a find, 30 words at most: file:line, rule, what is wrong. End with Not read: (changed files whose whole diff you did not read) and Read in part: (other changed or high-risk files), or none.`
    - `code-reviewer`: the review loop's § Step 3 prompt for `branch-exit`, both lenses as two angles, over every changed file, with `Ticket criteria:` and the ticket's criteria and comment rulings word for word, the run notes, and the repo's test and scope limits. Add this block:
 
      ```
@@ -64,8 +64,8 @@ Only a null `task_dir` means no folder to clean up. `extra_files` are the folder
      holds there, with file:line. A route that skips the rule is a finding.
      ```
 
-   - `name-reviewer`: `<repo>`, `<base>`, `part: app code` and the ticket's path.
-   - `copy-reviewer`, three: `<repo>`, `<base>`, `branch-prep`'s pairs, and `part: tests` or `part: app code, not the tests` with `server code only` or `screens and docs only`.
+   - `name-reviewer`, two: `<repo>`, `<base>`, `part: app code` and the ticket's path.
+   - `copy-reviewer`, four: `<repo>`, `<base>`, `branch-prep`'s pairs, and `part: tests` or `part: app code, not the tests` with `server code only` (two) or `screens and docs only`. The second of two: `Start from the last changed file and work backwards.`
    - `smell-reviewer`: the prompt `branch-prep` printed, without its pairs, then: `Also judge the branch against each line of ~/.claude/skills/coder-core/quality-read.md. Leave out smell:S1, S2 and S5. File no nit: a cost to a maintainer is a Fix.`
    - `test-reviewer`, when the branch changes a test file or the task has criteria: the review loop's § Step 3 prompt with its `scope: cull` lines. A test that holds a wrong value in place comes first, then a weak assertion, then a cull.
    - `docs-reviewer`, when the branch changes app code, config or a doc, and `domain-language-reviewer`, with a tracked glossary: the same review-loop prompt.
@@ -110,7 +110,7 @@ For an ask that stops it, hold the finding and every fix that depends on the ans
 Check your own repair, `git diff <pre-pass tree> <after-pass tree>`, against § What a repair must hold. Fix what shows; retake the after-pass snapshot. Then send in ONE message, fresh:
 
 - `repair-reviewer`: `<repo>`, both trees, the fixes, the lists of places, the repeats to count, the ticket, and how its app starts.
-- `name-reviewer`, `smell-reviewer` and the app code's two `copy-reviewer`s as in Step 2, plus the pairs left apart, the held repeats and the repair's diff, never earlier finds.
+- One `name-reviewer`, `smell-reviewer` and `copy-reviewer` for server and for screens as in Step 2, plus the pairs left apart, the held repeats and the repair's diff, never earlier finds.
 
 Take finds through Step 3. Check a later repair likewise and send `repair-reviewer` alone, until nothing is broken.
 
@@ -132,7 +132,7 @@ Before Step 5, hold every report against `<state>` and the code: a find that is 
 3. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`, `iter=1` for Step 2 and one more per round of Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The `smell-reviewer` run uses the row `branch-prep` printed, per `~/.claude/skills/_shared/refactor-rows.md`. Log each deferred finding with `scope=branch-exit gate=branch-exit actioned=deferred`.
 4. **Credit**, after logging rows. Repeat Hygiene on the final tree with `branch-prep`; stop on scan failure, unresolved cases or added TODO comments or review notes. Snapshot as `reviewed_tree`. Credit only this checked tree, with changed-part checks passing, no open must-fix or upkeep fault, unmet criterion or unread file:
    `python3 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --scope branch-exit --reviewers <each reviewer sent, without plan-verifier and the copy, name and repair reviewers>`.
-   A part only a person can check is unmet until the user says it passed (typed, or listed by `phase_rulings.py` as in Step 1). Then record that in `<state>` and, if the snapshot is still `reviewed_tree`, write the row. A lane sends the check to its orchestrating session and waits here.
+   A part only a person can check is unmet until the user says it passed (as in Step 1). Then record that in `<state>` and, if the snapshot is still `reviewed_tree`, write the row. A lane sends the check to its orchestrating session and waits here.
 
 ## Step 6: walk and last message
 
