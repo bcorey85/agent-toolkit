@@ -32,7 +32,7 @@ When work resumes, even in a fresh session or after a user commit, run `clear-re
 5. **One version of each thing.** A second version is a defect even when the tests pass. Run the second-version check that `agents/coder.md` asks for before a hand-back, by its definition of a copy, now, before the phase stops. Also open every pair the helper search in `coder-core` listed, test helpers and test setup included, and change every site it names. Neither small size nor an existing pattern is a reason to keep two: name the rule that must be able to change for one and not the other. The stop names each pair left as two, with that rule.
 6. Look at `git status --short`: no scratch files, and no path that is staged but gone from disk.
 
-**Commits.** Only stage or commit with permission. On “commit and continue”, remove the walk first and stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call. Go alone never authorizes a commit.
+**Commits.** Only stage or commit with permission. “Go” at a phase stop is that permission; a phase the user has already committed needs none. Remove the walk first and stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call.
 
 ## Phase end
 
@@ -53,7 +53,7 @@ Size: <branch feature lines added plus deleted; tests separately; file count; pl
 Not yet: <regenerate `rg TODO` matches on lines added since the merge base, staged, unstaged and new files included: path:line and text. Where forbidden, reconcile this task's previous stop and carry outstanding cases here only. Say why safe and what cannot ship>
 Still uncertain: <a sentence each: every problem you found and left open, then what you could not settle or no test covers and what would settle it, then, as points of this same part marked `Not checked:`, up to three more cases of a changed rule that you did not check, likeliest to break first; or "nothing">
 <only those that exist: each pair left as two versions and the rule that keeps them apart; plan impacts adopted; AC changes ruled, or awaiting sign-off (assumed → found → what changes); asks, with your recommendation; checks only a person can do; what is left for the close>
-Next: read; say “commit and continue” or run `clear-review-notes`, stage, commit and say go. `Commit subject: <plan's Commit line or <ticket id>: Phase <N>: <title>>`. Then <phase and gate, or /close-branch>. Changes: reply here. After a /clear: `/code resume <absolute plan path>`.
+Next: read; say “go”. `Commit subject: <plan's Commit line or <ticket id>: Phase <N>: <title>>`. Then <phase and gate, or /close-branch>. Changes: reply here. After a /clear: `/code resume <absolute plan path>`.
 ```
 
 ```
@@ -79,7 +79,7 @@ An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too, 
 
 **Size.** Count from the default branch's merge base, including uncommitted and new files. Exclude tests, docs, config and generated files from feature size. When the first commit, the first two or the first result hold more than half of the forecast and the plan did not say so, tell the user at the stop and propose another cut of what is left. Forecast what is left as its estimates times built over planned so far, when that is above 1. When the branch will pass the top of the forecast (2,000 lines without one), ask once what can ship now and what follows. After the user goes on, the size line carries the number; ask again only when the forecast grows by another fifth. Never cut a ticket line yourself.
 
-**The user's reply.** "Go" starts the next phase at § Start or go on. A commit alone does not. Feedback on the phase that just stopped is more work on it, as an edit after the tick. When feedback decides something, record it before you act: `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<their decision>'`. Record as `user` only what the user typed. A relayed approval counts only when `phase_rulings.py list '<repo>' --task '<task>' --by user` shows it.
+**The user's reply.** "Go" commits the phase per § Commits and starts the next at § Start or go on. A commit of the user's alone starts nothing. Feedback on the phase that just stopped is more work on it, as an edit after the tick. When feedback decides something, record it before you act: `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<their decision>'`. Record as `user` only what the user typed. A relayed approval counts only when `phase_rulings.py list '<repo>' --task '<task>' --by user` shows it.
 
 **Heavy context.** When the session has compacted, or you start reading again what you read before, finish the phase, and name /clear, then `/code resume <plan path>`, as the next step in the stop. The files in § Start or go on carry the run over.
 
