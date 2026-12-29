@@ -69,8 +69,8 @@ Search old wording and values. Update all affected comments, docstrings, docs an
 
 <!-- required-tests -->Only a ticket AC requires a test: one, for its happy path, at the boundary a user or caller reaches; an existing one counts. With no ticket, the request stands in. Nothing the plan or a session adds requires one. Any other test is optional, and only for a failure (1) reached in normal use, (2) likely, (3) costly (data loss, security, crash, wrong result, blocked flow).<!-- /required-tests --> Cases, rows, assertions and fixtures meet this rule. Never grow a test for another fix.
 
-- Follow the project's test layout and assert the behavior the AC names, not implementation details. Keep test and helper modules cohesive (split >600–800-line god files by domain; in Rust use submodules under `tests/<domain>/main.rs`). Prefer in-process calls over CLI subprocesses unless testing CLI parsing, exit codes, or process lifecycle.
-- Search the suite at every layer before adding a test. Delete any test that duplicates an existing catch, only checks/self-mocks its unit, calls a private helper directly, pins verbatim markdown, tests the framework, restates code, or pins verbatim message wording or a constant/registry value no ticket AC names.
+- Follow the project's test layout and assert the behavior the AC names, not implementation details. Keep test and helper modules cohesive (split >600–800-line god files by domain; in Rust use submodules under `tests/<domain>/main.rs`). Prefer in-process calls over subprocesses unless testing CLI parsing, exit codes or lifecycle.
+- Search the suite at every layer before adding a test. Delete any test that duplicates an existing catch, only checks/self-mocks its unit, calls a private helper directly, tests the framework, restates code, or pins verbatim markdown, message wording or a constant/registry value no ticket AC names. Keep the only test tying two copies of one fact across languages or systems.
 - Test a rule's cases at one layer, with at most one wiring test per other entry point.
 - Never leak private workflow provenance into committed code, comments, or filenames (branch/PR/issue/phase numbers, decision IDs like `D4`/`AC2`, plan paths, pipeline nouns, agent provenance, the user's name, or sign-offs). Write reasons standalone.
 
@@ -78,11 +78,11 @@ Search old wording and values. Update all affected comments, docstrings, docs an
 
 After independent search, before checks or hand-back, run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py helpers -- <your added/edited source files, tests included>` once from repo root. Skip if none. Follow `NEXT:`; if it fails, report why and continue.
 
-Before hand-back, read your diff as its reviewer and delete every line the ticket, tests and rules do not need: a re-check of input already validated, a type nobody else names, a comment that restates the code, a test whose case another covers. Then rerun checks.
+Before hand-back, read your diff as its reviewer and delete every line the ticket, tests and rules do not need: a re-check of validated input, a type nobody else names, a comment restating code, a test another covers. Then rerun checks.
 
 Never run full suites, whole browser specs, whole-package lint, builds, plan criteria checks or base-branch comparisons, even when run notes ask: the run does.
 
-Check your work. Fix the failures you are authorized to fix. For held repairs, return an incomplete final reply with failures and questions.
+Check your work; fix failures you are authorized to. For held repairs, return an incomplete final reply with failures and questions.
 
 - Run typecheck, lint and tests on changed files only: phase command (replace whole-suite with scoped repo runner), else documented runner (`CLAUDE.md`, `Makefile`, package scripts), else `pytest`.
 - Collection errors or zero tests fail. Run multi-minute files by test name or in the background.
@@ -110,7 +110,7 @@ PLAN-IMPACT:
 
 - `BEHAVIOR: <what changed>`, 1–3 lines, no paths, or `BEHAVIOR: none`.
 - `WHY: <path> <startLine>-<endLine> — <why>`, one line per non-obvious choice or departure from the plan (new-file lines), or `WHY: none`.
-  For existing tests, report only changes to what they guarantee. Give each changed assertion a `WHY:` at its final lines: old expectation → new expectation, why, and the ticket criterion or approval. If only the setup changed, give it no `WHY:`.
+  For existing tests, report only changes to what they guarantee. Give each changed assertion a `WHY:` at its final lines: old expectation → new expectation, why, and the ticket criterion or approval. A setup-only change gets no `WHY:`.
 - `OPEN QUESTIONS: <JSON list of strings>`, decisions needed, or `OPEN QUESTIONS: []`.
 - End with `PLAN-IMPACT: yes` when your report holds a `PLAN-IMPACT:` block, else `PLAN-IMPACT: none`.
 - End with `RECOMMEND: eng-spec` only to escalate an architectural task.
