@@ -9,9 +9,10 @@ The builder, before the repair of a row and after it:
     phase_log.py check [--close]                         the count and the rows not done; exit 1 while a row is open
 
 A review, once the report of its structure reviewer is in:
-    phase_log.py show --after AGENT-ID                   the rows nobody has judged; refused while that agent works
+    phase_log.py show --after AGENT-ID                   every row, and which to rule; refused while that agent works
     phase_log.py show                                    the same, for the reviewer itself
     phase_log.py rule N stands|open --why TEXT           `open` hands the row back to the builder
+    phase_log.py row --missed ...                        one the reviewer found and the builder did not log
 
 A PLACE is PATH:LINE or PATH:FIRST-LAST from the root of the repo. One log for the whole branch, in the /code run
 folder, never in the repo."""
@@ -41,6 +42,7 @@ HEAD_LETTERS = 40  # of a place's first line, since its line number ages
 LOCK_SECONDS = 30
 DONE, LEFT, ABOVE_REACH = "done", "left", "above-5"
 STANDS, OPEN = "stands", "open"
+NO_REPORT = "no review has reported yet: `phase_log.py show --after AGENT-ID` comes first"
 
 
 class LogError(ValueError):
@@ -135,19 +137,25 @@ def told(number, row):
     wanted = row["ruling"] is not None and row["ruling"]["ruling"] == OPEN
     objection = f" [the reviewer wants it repaired: {row['ruling']['why']}]" if wanted else ""
     places = ", ".join(f"{place['at']} `{place['starts']}`" for place in row["places"])
-    return f"{row['end']}: R{number} {row['what']} ({places}; keep {row['keep']}): {row['why']}{objection}"
+    return f"{row['end'] or OPEN}: R{number} {row['what']} ({places}; keep {row['keep']}): {row['why']}{objection}"
 
 
 def summary(log):
     """The lines a stop carries: the whole count of the branch, then each row that is not done."""
     not_done = [told(number, row) for number, row in enumerate(log.rows, 1) if row["end"] != DONE]
     count = f"Second versions: {len(log.rows)} listed, {len(log.rows) - len(not_done)} done, {len(not_done)} left"
+    if log.log["reviewer"] is not None:
+        count += f", {sum(row['missed'] for row in log.rows)} not seen by the builder"
     return [count, *not_done]
 
 
 def add_row(log, args):
+    """A row the builder missed counts as one the reviewer wants repaired."""
+    if args.missed and log.log["reviewer"] is None:
+        raise LogError(NO_REPORT)
+    ruling = {"ruling": OPEN, "why": "the builder did not log it"} if args.missed else None
     row = {"what": args.what, "keep": args.keep, "places": [read_place(log, place) for place in args.places]}
-    log.rows.append(row | {"tree": log.tree, "end": None, "why": "", "ruling": None})
+    log.rows.append(row | {"tree": log.tree, "end": None, "why": "", "ruling": ruling, "missed": args.missed})
     print(f"R{len(log.rows)}")
 
 
@@ -178,13 +186,14 @@ def show_rows(log, args):
             raise LogError(f"agent {args.after} has not reported yet; the rows are shown after its report")
         log.log["reviewer"] = args.after
     if log.log["reviewer"] is None:
-        raise LogError("no review has reported yet: `phase_log.py show --after AGENT-ID` comes first")
+        raise LogError(NO_REPORT)
     unjudged = [
-        told(number, row)
+        f"R{number}"
         for number, row in enumerate(log.rows, 1)
         if row["end"] in (LEFT, ABOVE_REACH) and row["ruling"] is None
     ]
-    print("\n".join([*unjudged, f"{len(unjudged)} rows to rule"]))
+    rows = [told(number, row) for number, row in enumerate(log.rows, 1)]
+    print("\n".join([*rows, f"To rule: {', '.join(unjudged) or 'none'}"]))
 
 
 def rule_row(log, args):
@@ -212,6 +221,7 @@ def parsed():
         made[name].set_defaults(run=run)
     made["row"].add_argument("--what", required=True, type=words)
     made["row"].add_argument("--keep", required=True, type=words)
+    made["row"].add_argument("--missed", action="store_true")
     made["row"].add_argument("places", nargs="+")
     made["done"].add_argument("numbers", nargs="+", type=int)
     made["done"].add_argument("--kept")

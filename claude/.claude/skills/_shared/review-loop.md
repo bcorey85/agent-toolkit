@@ -199,17 +199,21 @@ Recheck it:
 Keep the reviewer, `file:line` and checked labels with each finding.
 
 **The builder's log of second versions.** No prompt names it before the smell-reviewer's report has passed the checks
-above. In round 1, then run `python3 ~/.claude/scripts/code/phase_log.py show --after <its agent id>` in `<repo>`. With rows to rule,
-continue that reviewer once:
+above. In round 1, then run `python3 ~/.claude/scripts/code/phase_log.py show --after <its agent id>` in `<repo>`. With
+rows to rule, or a copy or second word in its report, continue that reviewer once:
 
 ```
-The builder left these second versions in the code. Run `python3 ~/.claude/scripts/code/phase_log.py show`, open every
-place of each row, and judge its reason by your rule on copies. For above-5, count the files yourself. Then record each:
+The builder logged the second versions it found. Run `python3 ~/.claude/scripts/code/phase_log.py show`. For each row to
+rule, open every place and judge its reason by your rule on copies. For above-5, count the files yourself. Record it:
 `python3 ~/.claude/scripts/code/phase_log.py rule <N> stands|open --why "<what the code shows>"`.
+Then log each copy and second word of your report that no row holds, one row each, with every place that must go:
+`python3 ~/.claude/scripts/code/phase_log.py row --missed --what "<what>" --keep "<what stays>" <path:first-last>...`.
+Return each new row's number with the finding it belongs to.
 ```
 
-A row ruled `open` is a `fix` from that reviewer (class `duplication`, rule `smell:S1`). After its repair run
-`phase_log.py done <N>`, which refuses while a named place still stands. When the finding ends without a repair, `leave`
+A row ruled `open` is a `fix` from that reviewer (class `duplication`, rule `smell:S1`); a row it
+adds belongs to the finding it already reported. After the repair run `phase_log.py done <N>`, which refuses while a
+named place still stands. When the finding ends without a repair, `leave`
 the row with who decided that and why: it keeps the reviewer's objection, and nobody rules it again.
 
 - A finding on a file that does not exist in the repo is dropped, unless the diff deleted that file and the finding

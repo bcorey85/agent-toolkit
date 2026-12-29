@@ -21,12 +21,13 @@ queue: "1102"
 - `waiting-stops --check` refuses a finished phase while a row is open, or when the stop lacks a line that `phase_log.py check` prints. A stop marked `hold` is not checked.
 - `/code`: the stop and the reply carry **Second versions** with the whole count. The line "Left as two" is gone.
 - The review loop, § Step 4: once the structure reviewer's report is in, it gets the rows that were left and rules each one. The script shows no row before that agent has reported. This covers a plain `/review` and the close. `/review` with `phase=` sends no reviewer, as before.
+- The reviewer also logs each second version of its report that the builder had not logged. From then on the count says how many the builder did not see.
 - A row the reviewer wants repaired can still be left, but its line then shows the objection.
 - The close gives no credit while a row that was left has no ruling, and lists each row that stays.
 
 ## Evidence
 
-A user rule. In eight test builds the builders never mentioned 72 of 107 second versions left in the code. This log cannot show those: it shows what the builder saw.
+A user rule. In eight test builds the builders never mentioned 72 of 107 second versions left in the code. The builder's own rows cannot show those; the rows a reviewer adds count the ones that reviewer finds.
 
 ## Result
 
