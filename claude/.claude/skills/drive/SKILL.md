@@ -28,9 +28,9 @@ Learning mode. I write each change, the user reads it in their editor, and nothi
    3. **Predict**, for steps with logic: ask what they expect the code to do before you show it.
    4. **Write** the change with Write or Edit, then `nvim-jump <path>:<first changed line>` per `~/.claude/skills/_shared/nvim-jump.md`.
    5. **Walk it** top to bottom by line number. Name every symbol and piece of syntax that is new to them: operators, casts, placeholders, decorators, generics.
-   6. **Gate.** Ask the user to explain the change back in 1–3 sentences, in their own words.
+   6. **Explain back.** Ask the user to explain the change back in 1–3 sentences, in their own words.
       - Correct: run the step's check (compile, test, curl or query) if it has one, show the output, and advance.
-      - Gap: ask which kind — a missing prerequisite, or a bad explanation? Teach the prerequisite, or re-explain with a different framing. Gate again. Never advance past a failed gate.
+      - Gap: ask which kind — a missing prerequisite, or a bad explanation? Teach the prerequisite, or re-explain with a different framing. Ask again. Never advance until the explanation is right.
 
 4. **Commands the user can give at any time:**
    - `why`: go deeper on the current line.

@@ -1,10 +1,10 @@
 ---
 name: test-audit
-description: 'The cross-phase test gate: culls test spam and sweeps weak or absent assertions against the plan at branch scope; routes findings to /review findings=, reports its receipt line. `review [be|fe|fs|branch] [focus]` instead reviews a test suite for coverage gaps, weak assertions and stale tests. `cull-all <test paths>` judges every test in those paths, not only the branch''s, and lists cuts for the user. Use for "test audit", "review the tests", "test suite health", "coverage check", "cull the branch''s tests".'
+description: 'The cross-phase test check: culls test spam and sweeps weak or absent assertions against the plan at branch scope; routes findings to /review findings=, reports its receipt line. `review [be|fe|fs|branch] [focus]` instead reviews a test suite for coverage gaps, weak assertions and stale tests. `cull-all <test paths>` judges every test in those paths, not only the branch''s, and lists cuts for the user. Use for "test audit", "review the tests", "test suite health", "coverage check", "cull the branch''s tests".'
 allowed-tools: [Bash, Read, Glob, Grep, Agent, Skill]
 ---
 
-# Test audit — the cross-phase test gate
+# Test audit — the cross-phase test check
 
 The one test question no phase answers locally: do the branch's tests, taken whole, pin intent without spam or loose oracles?
 
@@ -16,7 +16,7 @@ Output: findings to `/review findings=`, a flywheel log row, a receipt line in i
 
 Dispatch `test-reviewer` (pinned; omit `model`) — `scope: cull` in its contract.
 
-Hand it branch diff + oracle (spec + AC). Cull, WEAK and PINS-BUG findings → `/review`, with args that start with `findings=` and hold `lane: test-audit` after the findings. Then run the execution gate once, after the last change, unless that change came through `/review`: its loop already ran the gate.
+Hand it branch diff + oracle (spec + AC). Cull, WEAK and PINS-BUG findings → `/review`, with args that start with `findings=` and hold `lane: test-audit` after the findings. Then run the checks of the changed parts once, after the last change, unless that change came through `/review`: its loop already ran them.
 
 **`REQUIRES-MUTATION` → `mutation-tester`, not `/review`.** Dispatch with the named mutation (pinned; omit `model`); resolve the cull only after. Never resolve by judgement — unrouted stays open and reported open. Several → dispatch SEQUENTIALLY (global lock; concurrent runs abort).
 
@@ -26,7 +26,7 @@ Verdicts are defined in `mutation-tester.md` — read them there, never restate.
   malformed and no test could ever settle it. Do **not** commission coverage to chase it.
 - **INDETERMINATE** is still open. Report it open; do not downgrade it to a pass.
 
-Receipt line (in your report): `test audit: <n> culled, <n> weak of <N> plan promises walked | clean | skipped — no test files`.
+Receipt line (in your report): `test audit: <n> culled, <n> weak of <N> plan promises checked | clean | skipped — no test files`.
 
 ## Logging
 
@@ -55,7 +55,7 @@ Then log the per-finding rows with `gate=test-reviewer lane=test-audit scope=bra
 
 - `class=` is one that `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --help` lists, such as `test-gap` or `weak-assertion`. Do not invent values — unknown ones store as `other` and are counted in the yield header.
 - **`other` is a last resort.** Reach for `docs` when the prose is wrong about the code (stale comment, wrong quantity, contradicting doc, over-cap volume).
-- **`result=` is the gate's verdict, one of the four tokens above, with underscores.** The tool refuses any other value. Use `PASS` clean/intent-aligned, `NEEDS_CHANGES` gaps/residue, `NOT_DISPATCHED` surface-unmatched.
+- **`result=` is the reviewer's verdict, one of the four tokens above, with underscores.** The tool refuses any other value. Use `PASS` clean/intent-aligned, `NEEDS_CHANGES` gaps/residue, `NOT_DISPATCHED` surface-unmatched.
 - Leave `desc=` off ask-outcome calls.
 - **Asks:** log an `actioned=ask` finding row with the same `file=` and `line=` as the ask's `file_line`. The caller reads the printed `finding_id=<id>` from the transcript and logs the outcome under it with `ask_outcome=`, which supersedes the ask row. The writer refuses an ask outcome with no `finding_id`.
 - Full field reference lives in the script's header.

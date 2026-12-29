@@ -62,7 +62,7 @@ For each value the diff deletes, invalidates or renames (a row, an id, a cache o
 
 #### Step 4: Follow each new rule to every route
 
-For each rule the diff adds or changes about who may see or do something, or about what a record may hold, find every other way to the same record, unchanged files included: list, filter, export, import, scan, print, notification, admin, audit log, copy, background job. A route that skips the rule on a normal path is a finding at that route's `file:line`.
+For each rule the diff adds or changes about who may see or do something, or about what a record may hold, find every other route to the same record. <!-- routes -->Routes, in unchanged files too: every way to list, filter, count, open, create, change, copy, delete, import, export, scan, print or send it, on screens, through API reads and writes, in documents, messages and notifications, in admin, history and the audit log, and in background jobs.<!-- /routes --> A route that skips the rule on a normal path is a finding at that route's `file:line`.
 
 Access: for each record this change adds or stores more about, name the people who must not learn anything about it, not even that it exists or when it changed. As such a person, follow every path that reaches the record, also those this change did not touch, and check every field on it, inherited ones too. What was already open before this change is a note, never a fix. When the change puts a new private record or field behind that opening, it is an `ask`: who may see it is the user's to decide.
 

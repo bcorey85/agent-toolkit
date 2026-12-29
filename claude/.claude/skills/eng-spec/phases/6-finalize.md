@@ -22,10 +22,10 @@
     - `## Approaches Considered and Not Taken`: only the architect's rejected
       approaches and failure modes. Include their count if under three; never pad.
     - `## Decisions`: one line per resolved block (number, Choice, `user <date>` if theirs, code-affecting
-      Trade-off). Explain an empty list. Keep research and ledger beside the spec.
+      Trade-off). Explain an empty list. Keep research and decision log beside the spec.
     - State facts once. Put edge cases in their owning phase, user-only facts
       in sibling files. Refer back by path.
-    - `## Constraints` holds the ledger's `## Direction & Constraints`.
+    - `## Constraints` holds the decision log's `## Direction & Constraints`.
 
     Always write one `> ADR: yes|no` line in the plan header. Use the explicit plan decision when present; otherwise use `adr` from `python3 ~/.claude/scripts/lib/close_state.py adr-default .` in the repo.
 

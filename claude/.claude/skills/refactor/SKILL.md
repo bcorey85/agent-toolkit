@@ -1,12 +1,12 @@
 ---
 name: refactor
-description: 'Smart refactorer — specialist finds, coders fix, `/review` gates. Four modes, by args: branch audit (default, sweeps the branch diff), targeted ("refactor X"), `audit <dir|module>` (pre-existing DRY violations and pattern drift, report-only), `simplify <dir|module>` (what a module could DELETE if reshaped, via complexity-reviewer). Use for "refactor X", "clean up X", "second pass", end-of-branch cleanup, "DRY audit of <module>", "simplify X / this is too complex".'
+description: 'Smart refactorer — specialist finds, coders fix, `/review` checks. Four modes, by args: branch audit (default, sweeps the branch diff), targeted ("refactor X"), `audit <dir|module>` (pre-existing DRY violations and pattern drift, report-only), `simplify <dir|module>` (what a module could DELETE if reshaped, via complexity-reviewer). Use for "refactor X", "clean up X", "second pass", end-of-branch cleanup, "DRY audit of <module>", "simplify X / this is too complex".'
 allowed-tools: [Agent, Bash, Read, Glob, Grep, Skill]
 ---
 
 # Refactor
 
-Specialist agents find; coders fix; `/review` gates. Two finders:
+Specialist agents find; coders fix; `/review` checks. Two finders:
 
 - `smell-reviewer` — **what repeats or sits wrong** (duplication, placement, naming, dead weight, cohesion). Bound: a diff. Modes 3, 4, 6.
 - `complexity-reviewer` — **what need not exist** (branching a data model collapses, forwarding layers without a job, configurability nothing configures, guards a boundary kills, values with several owners). Bound: a whole module, or with `--diff` the added lines the prompt lists. Mode 7.
@@ -52,7 +52,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 4. **Targeted mode** — when the argument names specific code or a specific goal:
    - Read the referenced files; name the goal (structure, readability, perf, maintainability, pattern alignment)
    - **Ask the deletion question before the extraction question**: a different data model, moved decision, or stronger invariant making the complexity unnecessary (boundary checks, unrepresentable illegal states, one canonical owner).
-   - **Every change must earn its keep**: state what it deletes or what bug class it kills. Shape-only moves aren't worth the diff — drop them. Redesign (not refactor) → `/eng-spec`.
+   - **Every change must earn its keep**: state what it deletes, what bug class it kills, or which smell:S4 finding (logic in the wrong module, `~/.claude/skills/_shared/reviewer/packs/smell.md`) it settles. Drop any other move that changes only the shape. Redesign (not refactor) → `/eng-spec`.
 
 5. **Dispatch the coder** (branch-audit and targeted modes only — audit mode never dispatches coders):
 

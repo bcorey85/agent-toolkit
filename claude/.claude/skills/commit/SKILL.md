@@ -11,9 +11,7 @@ Commit staged changes and push. NOT complete until push succeeds (or `+no-push`)
 
 The USER stages; Claude NEVER stages (contract-staged files, e.g. task-dir removals, arrive staged — expected). Message from staged diff only.
 
-Use `JIRAPROJECT-TICKETNUMBER: description` if the branch has a ticket key, otherwise use conventional commits (`type(scope): description`).
-
-**First commit on a branch matches the branch slug verbatim.** Later commits describe their own change.
+With a ticket key in the branch, use the subject that § Git of `~/.claude/orchestration.md` gives, otherwise conventional commits (`type(scope): description`). Each commit, the first too, describes its own change.
 
 ## Modifiers
 

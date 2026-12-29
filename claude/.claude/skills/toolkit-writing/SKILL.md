@@ -30,6 +30,6 @@ Every line in a skill, agent, rules file or CLAUDE.md is read on each load. A li
 
 ## Cutting a rule
 
-A no-op or duplicate flag on an existing rule is a candidate. Test it with `~/agent-evals/bin/rule_meter.py` before you cut it. A new or reworded rule follows the agent-evals rule workflow.
+A no-op or duplicate flag on an existing rule is a candidate. Count its use first, as principle 5 of `~/agent-evals/TAO.md` says: with no work-log rows, queue, test and cut nothing. With a count, test it with `~/agent-evals/bin/rule_meter.py` before you cut it. A new or reworded rule follows the agent-evals rule workflow.
 
 Done when every line of the changed text passes the eight checks, or carries a rule-meter candidate note in your report.

@@ -77,7 +77,7 @@ A conversation about what the feature should be: never a list of questions, neve
 
     - Say what you think, what you would build and what would prove you wrong, and let them react. Where it
       stops or hands over to a person, say what they can do then and what the product does no more.
-    - Never ask what the product should do, in a real case or a made-up one: say what you would do.
+    - Never ask what the product should do, in a real or made-up case: propose. Only `/interview` asks first.
     - Never list options. Name another design only when an answer makes you want it.
     - Next turn: what their answer tells you, how the design changes, then the harder case it raises, with what you
       would do. None → the next area.

@@ -31,7 +31,7 @@ Should NOT flag:
 
 Read and follow § Verify the premise before you flag in `~/.claude/skills/_shared/reviewer/core.md`. And:
 
-- **Do not trust stale tool state.** LSP diagnostics and TS-server snapshots can reference deleted files, unfinished mid-edit state, or imports that actually resolve. Before flagging a type/import error, reconcile against the filesystem and a fresh typecheck of the files in question — a green typecheck beats a red cached diagnostic. Never run the full check or a long gate.
+- **Do not trust stale tool state.** LSP diagnostics and TS-server snapshots can reference deleted files, unfinished mid-edit state, or imports that actually resolve. Before flagging a type/import error, reconcile against the filesystem and a fresh typecheck of the files in question — a green typecheck beats a red cached diagnostic. Never run the full check or a long check.
 
 ## Disposition
 

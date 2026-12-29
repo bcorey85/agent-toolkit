@@ -26,11 +26,11 @@ When the dispatch has `prior-findings`, verify each one first, before you look f
 - skipped: confirm the rationale is sound and do not re-flag it. Say so explicitly if the rationale does not hold.
 - partial: flag what is still missing.
 
-Never run the full check or a long gate. A check scoped to the diff's files is allowed. If the handoff says one passed, do not re-run it.
+Never run the full check or a long check. A check scoped to the diff's files is allowed. If the handoff says one passed, do not re-run it.
 
 ### Calibration
 
-Flag a `fix` with a concrete reproduction path and a suggested fix. A guess with no traced path ("might", "potential") is never graded. Report every finding you confirm, at its level. A finding you weighed and then kept back is lost, so file it at the lower level instead.
+Flag a `fix` with a concrete reproduction path and a suggested fix. A guess with no traced path ("might", "potential") is never graded. Report every finding you confirm, at its level. A finding you weighed and then kept back is lost, so file it at the lower level instead, unless your pack's `Never graded` list leaves it out.
 
 ### Verify the premise before you flag
 
@@ -48,7 +48,7 @@ Grade each finding by the first rule that fully matches, top to bottom. A rule m
 
 Impact bar: normal use reaches it (one failed outside call is normal; two in a row, a hand-edited row or a race window is not), and it costs lost data, a wrong record or result, an exposure, a crash, a blocked flow, or a defect that ships unseen. Name the precondition that must hold.
 
-must-fix (critical: the merge waits for the fix, whatever it costs):
+must-fix (the merge waits for the fix, whatever it costs):
 
 - core:M1 Exposure. A caller without the right can, today, through a named entry point (route, view, serializer field, export, job, message), with no guard in the cited code, write protected data (adding a child row to a protected record counts), or read at least one field of a protected record beyond its opaque key. A bare key, a count or an existence signal alone is core:S2, unless the facts say existence itself is protected. So is a filter on a protected record's key that returns only rows the caller can already see.
 - core:M2 A check the facts list as mandatory fails on the diff, shown by a run or by the diff the tool would apply.
@@ -64,7 +64,7 @@ should-fix: fix it before the merge. If the right fix reaches beyond this branch
 
 nit:
 
-- core:N Inside your duty, everything your owned rules leave over: taste, a choice in a gap the ticket leaves open, perf nobody measured, and a requirement the facts defer to a later phase.
+- core:N Inside your duty, everything your owned rules and your pack's `Never graded` list leave over: taste, a choice in a gap the ticket leaves open, perf nobody measured, and a requirement the facts defer to a later phase.
 
 Inside your duty, grade by the core rules your pack's "Owned rules" list names and by your pack's own rules, which sit on the same ladder. Never raise a finding past your pack's max level. A finding that only another seat's rule fits is still filed, at the level that rule gives, with that seat named.
 
@@ -144,7 +144,7 @@ For each value the diff deletes, invalidates or renames (a row, an id, a cache o
 
 #### Step 4: Follow each new rule to every route
 
-For each rule the diff adds or changes about who may see or do something, or about what a record may hold, find every other way to the same record, unchanged files included: list, filter, export, import, scan, print, notification, admin, audit log, copy, background job. A route that skips the rule on a normal path is a finding at that route's `file:line`.
+For each rule the diff adds or changes about who may see or do something, or about what a record may hold, find every other route to the same record. <!-- routes -->Routes, in unchanged files too: every way to list, filter, count, open, create, change, copy, delete, import, export, scan, print or send it, on screens, through API reads and writes, in documents, messages and notifications, in admin, history and the audit log, and in background jobs.<!-- /routes --> A route that skips the rule on a normal path is a finding at that route's `file:line`.
 
 Access: for each record this change adds or stores more about, name the people who must not learn anything about it, not even that it exists or when it changed. As such a person, follow every path that reaches the record, also those this change did not touch, and check every field on it, inherited ones too. What was already open before this change is a note, never a fix. When the change puts a new private record or field behind that opening, it is an `ask`: who may see it is the user's to decide.
 

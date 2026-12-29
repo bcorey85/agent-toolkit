@@ -1,7 +1,7 @@
 # Spec template
 
-The spec has two layers in ONE file: a judgment layer (what a human reads at the
-gate) and an implementation layer (what `/code` executes, in the shared plan
+The spec has two layers in ONE file: a judgment layer (what a human reads before
+the build) and an implementation layer (what `/code` executes, in the shared plan
 format so its phase gates work).
 
 **`## Phase Status` is hoisted to the top, above both layers** — the one deviation
@@ -14,16 +14,16 @@ Everything below the fence is the file to write.
 
 > Jira: JIRAPROJECT-TICKETNUMBER (if applicable)
 > Research: ./02-research.md (goal-blind, produced before design began)
-> Decisions: ./03-decisions.md (the design-resolution ledger)
+> Decisions: ./03-decisions.md (the decision log)
 > Date: YYYY-MM-DD
 > Size: <low>–<high> lines of feature code added plus deleted, without tests, docs, config or generated files
 > ADR: yes|no
 
-<!-- Source precedence: the user's rulings in the ledger win; on anything else concrete, THIS file wins over the ledger (which records why, not what). A disagreement between them is a spec bug — report it. -->
+<!-- Source precedence: the user's rulings in the decision log win; on anything else concrete, THIS file wins over the log (which records why, not what). A disagreement between them is a spec bug — report it. -->
 
 ## Summary
 
-One paragraph on what this accomplishes and what it is for. Then, from the ledger's `## Intent`: one line per `Read as:`, what is not built, and each ticket line that changed, with who ruled and when.
+One paragraph on what this accomplishes and what it is for. Then, from the decision log's `## Intent`: one line per `Read as:`, what is not built, and each ticket line that changed, with who ruled and when.
 
 ## Phase Status
 
@@ -35,7 +35,7 @@ One paragraph on what this accomplishes and what it is for. Then, from the ledge
 
 ## Decisions
 
-<!-- One line per block in 03-decisions.md's ## Resolved: `N. [Topic] — [Choice]`, `(user <date>)` when the user ruled it, plus `Trade-off: …` only where it changes code. Reasoning and alternatives stay in the ledger's four-field blocks. -->
+<!-- One line per block in 03-decisions.md's ## Resolved: `N. [Topic] — [Choice]`, `(user <date>)` when the user ruled it, plus `Trade-off: …` only where it changes code. Reasoning and alternatives stay in the decision log's four-field blocks. -->
 
 ## Approaches Considered and Not Taken
 
@@ -52,7 +52,7 @@ One paragraph on what this accomplishes and what it is for. Then, from the ledge
 
 <!-- Fixed-before-design non-negotiables: platform limits, existing contracts. A "decision" with no real alternative belongs HERE.
 
-Self-sufficient: probe-verified facts an implementation step needs go here with evidence (coders don't read the ledger), each tagged `exercised` (observed) or `declared-only` (asserted). -->
+Self-sufficient: probe-verified facts an implementation step needs go here with evidence (coders don't read the decision log), each tagged `exercised` (observed) or `declared-only` (asserted). -->
 
 ## External Contracts
 

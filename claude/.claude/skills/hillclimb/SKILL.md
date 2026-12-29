@@ -1,6 +1,6 @@
 ---
 name: hillclimb
-description: Reads a session and its subagents, and queues the Claude toolkit fixes (skills, agents, rules, hooks, gates, scripts, global CLAUDE.md) that would have made it go better. Fixes to the project repo the session worked in are listed in the report, never queued. When it hands back, present its report verbatim to the user; the fork already queued the toolkit candidates.
+description: Reads a session and its subagents, and queues the Claude toolkit fixes (skills, agents, rules, hooks, gates, scripts, global CLAUDE.md) that would have made it go better. Fixes to the project repo the session worked in are listed in the report, never queued. When it hands back, save its report whole in a file and show it as `~/.claude/display.md` says; the fork already queued the toolkit candidates.
 context: fork
 disable-model-invocation: true
 allowed-tools: [Bash, Read, Glob, Grep, Skill, Agent]

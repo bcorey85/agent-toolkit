@@ -50,13 +50,13 @@ Exception: genuinely NO design decisions (exactly one reasonable approach) → s
 
 Trace callers. Give each shared operation one implementation. Keep distinct validation, freshness and lifecycle rules with their owners. Preserve independently maintained domain entry points even when they share an implementation.
 
-Place logic by what it knows, not by caller count. <!-- helper-placement -->Generic logic is a function or inline block of more than two lines that would work unchanged on another module's data: it takes and returns plain values (strings, numbers, dates, arrays or any record) and reads no module type, table or rule. From its first use it goes in a **domain-named** module in the repo's shared utility directory (e.g. `utils/date.ts`, `utils/sql.py`, `util/time.rs`). A one- or two-line expression stays inline until a second caller needs it. Never append to a catch-all `util`/`utils`/`helpers` file that already exceeds ~400 lines or mixes unrelated domains: split a cohesive sibling module instead. When one step mixes generic logic with a module rule, only the generic part goes to the shared module; the rule, its error codes and its limits stay in the feature module.<!-- /helper-placement --> Export with generic types what the plan puts there.
+Place logic by what it knows, not by caller count. <!-- helper-placement -->Generic logic is a function or inline block of more than two lines that would work unchanged on another module's data: it takes and returns plain values (strings, numbers, dates, arrays or any record) and reads no module type, table or rule. From its first use it goes in a **domain-named** module in the repo's shared utility directory (e.g. `utils/date.ts`, `utils/sql.py`, `util/time.rs`). A util, hook or api helper joins the concept module that its domain already has, in the code or in a project rule, and never starts a one-function folder beside it. A one- or two-line expression stays inline until a second caller needs it. Never append to a catch-all `util`/`utils`/`helpers` file that already exceeds ~400 lines or mixes unrelated domains: split a cohesive sibling module instead. When one step mixes generic logic with a module rule, only the generic part goes to the shared module; the rule, its error codes and its limits stay in the feature module.<!-- /helper-placement --> Export with generic types what the plan puts there.
 
 Before proposing costly machinery for a common path, check how often it works under representative conditions, including fallbacks. If the benefit is uncertain, recommend the simpler complete design.
 
 Speculative infrastructure needs explicit user approval. Mark the proposal ⚠ in the exploration brief or as a ⚠ `DESIGN GAP` if it first arises in Stage 2.
 
-## Reuse Map: the Accretion gate (`~/dotfiles/docs/glossary.md`, the **accretion** entry)
+## Reuse Map: the accretion check (`~/dotfiles/docs/glossary.md`, the **accretion** entry)
 
 Seed the plan's `## Reuse Map` from `02-research.md`'s `## Reuse Inventory` when the research doc has one, THEN add what your own search found.
 

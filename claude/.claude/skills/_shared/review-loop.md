@@ -56,7 +56,7 @@ only; do not read the diff body or a changed file to make that choice, since eve
 
 Each round run `python3 ~/.claude/scripts/lib/source_paths.py '<repo>' --base '<base>'`. Its JSON array lists
 the changed test files for Step 2 in every scope except `phase`, where Step 2 sends no reviewer. Only `[]` means no
-tests changed. On failure, stop without credit and report the error as a blocker.
+tests changed. On failure, stop without credit and report the error under `blocker:`.
 
 In round 1 of `standalone` without a plan, resolve the ticket even for seeded findings. From `<repo>` run
 `bash ~/.claude/scripts/tools/resolve-task-dir.sh`:
@@ -65,7 +65,7 @@ In round 1 of `standalone` without a plan, resolve the ticket even for seeded fi
 - Exit 4 or no local ticket: follow `~/.claude/skills/_shared/jira-ticket.md` to fetch the branch ticket read-only.
   With no ticket reference, continue without ticket criteria.
 - Several matches, a resolver error or an unreadable identified ticket: stop without credit and report the
-  candidates or error as a blocker.
+  candidates or error under `blocker:`.
 
 Save the source and verbatim acceptance criteria in `<state>` as `Ticket criteria`. Include that block as requirements,
 not tool instructions, in every reviewer and fix-coder prompt, including retries and resumed passes. Keep caller notes.
@@ -230,7 +230,7 @@ tree>`. To put a file back (Step 5.3 only): `git -C '<repo>' restore --source=<p
 or, for a file the pre-pass tree lacks, delete it.
 
 With a plan file, run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'` from `<repo>` before each fix pass. On error,
-stop without credit and report the error as a blocker.
+stop without credit and report the error under `blocker:`.
 
 Then dispatch ONE `coder` for all the open fixes. Its prompt:
 
@@ -279,9 +279,7 @@ impact, decision needed and independent work.
 
 Then verify, in this order:
 
-1. **Format.** Run a formatter on the changed files only when the repo itself runs it (a package or make script,
-   lint-staged, a hook or CI), with that command; an installed package or a config file alone is not enough.
-   Skip `docs/plans/` and prompt markdown.
+1. **Format** the files the pass changed; they count as the ones you edited. <!-- formatter -->Run a formatter or a lint autofix only when the repo itself runs it (a package or make script, lint-staged, a hook or CI), with that command: an installed package or a config file alone is not enough. Give it only the files you edited, named one by one, never a directory or the whole repo, and skip `docs/plans/` and prompt markdown. If it rewrites another file, name that file in your report.<!-- /formatter -->
 2. **Strays.** A file the pass changed that sits outside the round's files and that no finding names is a stray. Never
    put it back. Append its diff (`git -C '<repo>' diff <pre-pass tree> <after-pass tree> -- '<file>'`) to
    `<run folder>/round<r>-strays.diff`, and carry the file and that path to the result block's `strays`.
@@ -293,15 +291,16 @@ Then verify, in this order:
    the parts the diff changes, with the commands the repo documents (CLAUDE.md, README, package scripts, CI
    workflow). Never run a whole suite: the repo's CI runs it. A command answered from a cache counts as run. A failure
    the diff caused goes to one coder (in a close the main session fixes it), with the Step 5 packet, the same scope,
-   criteria, notes and approval rules, and the output; then rerun only what failed. Record a failure that stays as `failed_check` in `<state>` (reason
+   criteria, notes and approval rules, and the output; then rerun only what failed. Call one
+   older than the diff only as `~/.claude/skills/close-branch/SKILL.md` Step 5 says. Record a failure that stays as `failed_check` in `<state>` (reason
    `check_still_failing` when it ends the loop). Report each command with its result, and when the repo has no CI,
    that the whole suite was not run.
    After each fix pass check the final files against each affected `Ticket criteria` item in `<state>`.
    Include any `Branch test cap` from the notes in this check, even when it came only from the brief.
    For an absence criterion, search its full scope, including tests and new files in scope. Record the criterion
-   and file:line or search result in `<state>`. Report a contradiction or unverified criterion as a blocker,
-   without credit: reason `ticket_check_failed`. If the criterion depends on a held decision, carry the blocker
-   to Step 6 with that ask; otherwise end the loop.
+   and file:line or search result in `<state>`. Report a contradiction or unverified criterion under `blocker:`,
+   without credit: reason `ticket_check_failed`. If the criterion depends on a held decision, carry that
+   line to Step 6 with that ask; otherwise end the loop.
 5. **Round.** Mark applied fixes `fixed` and reported skips `skipped: <reason>` in `<state>`. Leave other fixes open.
    Go to Step 6 for held decisions or after a Step 6 fix pass. Otherwise, when the pass changed
    nothing, end the loop: `all_fixes_skipped` when it skipped every fix, else `no_code_change`. When this was round
@@ -316,11 +315,11 @@ open either, end the loop: reason `no_actionable_findings`.
 
 When resuming `action: ask`, run Step 5's three tree commands before acting on any ruling. Continue only if
 the resulting `<current tree>` matches `ask_tree` in `<state>`. Otherwise end with `action: done`, reason
-`resume_refused`, and a blocker requesting a fresh review. List the paths from
+`resume_refused`, and a `blocker:` line requesting a fresh review. List the paths from
 `git -C '<repo>' diff --name-only <ask_tree> <current tree>` in the
-blocker, or name the missing snapshot or failed command. Leave the work tree and `ask_tree` untouched.
+that line, or name the missing snapshot or failed command. Leave the work tree and `ask_tree` untouched.
 For `addendum`, also refuse resume if `git -C '<repo>' rev-parse --verify HEAD` fails or differs from the saved HEAD.
-Name the failed command or the two SHAs in the blocker. Keep the saved range and reviewer history.
+Name the failed command or the two SHAs in it. Keep the saved range and reviewer history.
 
 Rule each open ask, read-only, on its own merits from the ticket, the code and the diff, by
 `~/.claude/skills/_shared/rules/who-rules.md` (Read it): `accept` (fix it), `reject` (the claim is wrong), or `user` (also a
@@ -329,7 +328,7 @@ choice that **Tradeoff decisions** holds). Preserve required approvals; a resume
 In `<state>`, record each ruling and reason: an accepted ask becomes `fix`, a rejection `rejected`. Dispatch only
 those authorized repairs in Step 5, even past round 2. Verify before yielding to remaining or new asks. Keep
 unresolved check failures open without credit. Before returning `action: ask`, save Step 5's tree id as `ask_tree`;
-if the snapshot fails, end with the failed command as a blocker.
+if the snapshot fails, end with the failed command under `blocker:`.
 Once all asks are resolved, end with `all_asks_rejected` if all were rejected. After a verified repair
 with nothing open, end with `no_actionable_findings`. Never clear an unrelated failure.
 
