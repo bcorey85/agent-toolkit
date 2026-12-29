@@ -36,7 +36,7 @@ When work resumes, even in a fresh session or after a user commit, run `clear-re
 
 ## Phase end
 
-1. **Change file.** Only in a repo that has `.githooks/change-file-check`, run `python3 ~/.claude/scripts/code/phase_change_file.py`. On exit 1 write the change file it asks for and run it again. On exit 2 stop.
+1. **Change note.** Only in a repo that has `.githooks/change-file-check`, run `python3 ~/.claude/scripts/code/phase_change_file.py`. On exit 1 write the change note it asks for and run it again. On exit 2 stop.
 2. **Lint and types**, on the finished tree: run the repo's own checks for what you changed, with the commands the repo documents, and any ban the phase sets, such as a search that must find nothing. Fix a real failure.
 3. **Tick** only with every started test result, each `agent-verified` result and no hold, failure or unanswered ask. Change this `## Phase Status` row from `- [ ]` to `- [x]`; otherwise leave it open and say why. Any later edit except adding or removing intact walk notes reopens the phase: restore `- [ ]` and repeat phase end.
 4. **Stop.** Prepare `<run folder>/stop.md` (first block) and a one-screen reply (second block, `~/.claude/display.md`). Copy the commit subject exactly. Give each uncertainty, ask and human check its own line in both. Only unchanged earlier points needing no answer now may share a count pointing to `stop.md` in the reply. Follow `~/.claude/skills/_shared/walk.md` last, then send. One `/code` run builds one phase: start no other until the user has answered. The one exception is a lane on the toolkit or on agent-evals: it writes the same block, no walk notes, commits and goes on.
@@ -100,7 +100,7 @@ Investigate first: trace the affected behavior and check the task, code and avai
   - Contained and safe (behavior stays the same and tests cover it): do it, and list the extra files in the report.
   - Large, behavior-changing or hard to undo: hold the choice for the user; no session rules it. Ask with the wider fix (what it improves, what it touches), the smaller fix (what stays behind) and a recommendation based on long-term health.
   - A small finding, a late one, or one that the changed code already had is still fixed. A must-fix is fixed whatever it costs, so its ask only picks the fix.
-- Before choosing or building on it, pause dependent work; continue independent work. An agent reports evidence, impact and the decision needed in `OPEN QUESTIONS`, plus `PLAN-IMPACT` for a changed ticket criterion.
+- Before choosing or building on it, pause dependent work; continue independent work. An agent reports evidence, impact and the decision needed in `OPEN QUESTIONS`, plus `PLAN-IMPACT` for a changed ticket AC.
 - Surface the decision before dependent work, even without a plan or AC change. Lead with evidence and a recommendation: what changes, what stays untouched, costs and the alternative. Only the user's explicit ruling releases a hold, never an unrecorded proposal from another session.
 - Before an irreversible or off-machine step, stop and name it.
 - **A check against an outside account, or with a secret key,** needs the user's own yes, typed in this run or dated in the plan's `03-decisions.md`. The yes covers every such run in the phases it names, reruns after a fix included: make the run without asking again, save its output in the run folder, and name that file on the item's line. With no yes, for a live or paid account, or for more than the yes names: hold the phase and ask.
@@ -109,9 +109,8 @@ Investigate first: trace the affected behavior and check the task, code and avai
 
 - You left the planner's choice: log one line, what it said → what you built and why, with `python3 ~/.claude/scripts/code/plan_edit.py deviation '<plan>' '<line>'`, and name it in the stop. Edit the plan body when its text is now wrong. A phase that replaces earlier work also deletes every symbol, helper and test that work leaves unused.
 - The toolkit is wrong: stop, and say what you found and what it changes.
-- A ticket criterion would change: settle who may decide it before dependent work. Run `python3 ~/.claude/scripts/code/plan_check.py owner '<plan>'`:
+- A ticket AC would change: settle who may decide it before dependent work. Run `python3 ~/.claude/scripts/code/plan_check.py owner '<plan>'`:
   - Wording, note text or order only, with the same pass/fail result, whoever the owner; owner `session`; or owner `plan` while the ticket's own words stay met: the run's orchestrating session rules. That is you, unless another session started this run or this is a lane that reports to one; then stop for its ruling. Log it with `plan_edit.py deviation` on one line that holds `ruling`, names `Ticket #<n>` or `ACn`, and says who and the date.
-  - A queue item with no ticket: an AC that only restates its done-clause changes on a ruling the item or the brief records.
   - Anything else stays unapplied. List it in the stop as `assumed → found → what changes`; the phase does not tick until the user signs off. Log who signed off and the date.
 
 ## Task

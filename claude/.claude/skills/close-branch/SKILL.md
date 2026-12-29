@@ -60,7 +60,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
      ```
      This is also the security review. For each rule of your Step 4, list every route and say whether the rule holds
      there, with file:line. A route that skips the rule is a finding.
-     Also name each ticket AC whose happy path no test covers. Ask for no other test.
+     Also name each ticket AC, or with no ticket each part of the request, whose happy path no test covers. Ask for no other test.
      End with `Not read:` (changed files whose whole diff you did not read) and `Read in part:` (other changed or high-risk files not read in full), or none.
      ```
 
@@ -90,7 +90,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 - **Who decides.** Read `~/.claude/skills/_shared/rules/who-rules.md`. What the user decides is an `ask`; so is a criterion left broken, an AC that the plan changed without the sign-off it needs, and whatever **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` holds. The rest is yours: `fix`, or `rejected` when the code shows the claim wrong.
 - **An open point, or a problem that breaks a criterion**, whoever found it, you included, ends as `fix`, as `rejected` with the code or test that shows it harmless, or as an `ask` that says what goes wrong for a user and names any criterion it breaks. Never deferred, "as before the branch", a known limit or a side note; what only CI can show is an `ask` that names the job.
-- **Deferred:** nits. File no ticket unasked. A missing test is a finding only for a ticket AC's happy path: drop any other.
+- **Deferred:** nits. File no ticket unasked. A missing test is a finding only for the happy path of a ticket AC, or with no ticket of the request: drop any other.
 
 **An ask stops the close** when its answer can change behavior, a check or a criterion, unless a phase stop already asked it and it is not the user's to decide. Any other ask keeps its placeholder and goes into the last message.
 
@@ -132,7 +132,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
    - Never run a whole suite. Narrow a command that would, a plan's included, to the changed parts. The last message says the suite is left to CI, or, in a repo without CI, that nobody ran it.
    - A cached answer counts as run; never clear or move a cache. So does a test Step 3 ran, when nothing changed since.
    - Add the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the failed command. Call a failure older than the branch only after the same test fails on a copy of the base.
-3. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`, `iter=1` for Step 2 and `iter=2` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The `smell-reviewer` run uses the row `branch-prep` printed, per `~/.claude/skills/_shared/refactor-rows.md`. Log each deferred finding with `scope=branch-exit gate=branch-exit actioned=deferred`.
+3. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`, `iter=1` for Step 2 and `iter=2` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The `smell-reviewer` run uses the row `branch-prep` printed, per `~/.claude/skills/_shared/refactor-rows.md`. The row of a deferred finding has `actioned=deferred` and keeps its reviewer as `gate`; one that no reviewer raised has `gate=branch-exit`.
 4. **Credit**, after logging rows. Repeat Hygiene on the final tree with `branch-prep`; stop on scan failure, unresolved cases or added TODO comments or review notes. Snapshot as `reviewed_tree`. Credit only this checked tree, with changed-part checks passing, no open must-fix, unmet criterion or unread file:
    `python3 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --scope branch-exit --reviewers <each reviewer sent, without plan-verifier>`.
    A part only a person can check is unmet until the user says it passed (typed, or listed by `phase_rulings.py` as in Step 1). Then record that in `<state>` and, if the snapshot is still `reviewed_tree`, write the row. A lane sends the check to its orchestrating session and waits here.
@@ -166,14 +166,14 @@ The parts of the report:
 **Left in the code:**
 - <a row each: every finding open, deferred or ruled to stay, every criterion not met, every effect on a user that stays, every case never seen on the real service; or "nothing">
 
-<the asks, two rows each: what to decide, and your recommendation with its reason; the last is the yes to Step 7: the commit, and every file cleanup deletes>
+<the asks, one row each: what to decide → your recommendation; the reasons stand in the report; the last is the yes to Step 7: the commit, and every file cleanup deletes>
 ```
 
 ## Step 7: commit and guarded cleanup
 
 Before any edit, staging, commit or cleanup after the walk, run `clear-review-notes`; stop on conflict. When it says that notes are still staged, stage the reviewed changes again.
 
-- **User close:** Never commit or delete anything before the user approves, after the last message. When the branch is pushed, read CI status for the reviewed commit with `gh run list --branch <branch> --json headSha,status,conclusion` and report it. Never ask the user to wait, push, or open a PR. Write no evidence or tick in the plan, run no `check-plan`, and never ask about an ADR or add its line to the plan.
+- **User close:** Never commit or delete anything before the user approves, after the last message. When the branch is pushed, read CI status for the reviewed commit with `gh run list --branch <branch> --json headSha,status,conclusion` and report it. Never ask the user to wait, push, or open a PR. Write no evidence or tick of your own in the plan (plan-verifier's Manual Verification lines stay), run no `check-plan`, and never ask about an ADR or add its line to the plan.
 - **Autonomous lane:**
   1. Before publishing, confirm the commit's `git rev-parse <commit>^{tree}` equals `reviewed_tree`. Publish that commit if CI needs it under existing authority, with `python3 ~/.claude/scripts/tools/push_branch.py <repo> --no-pull`; when the remote refuses it, stop. Wait for green CI covering it. Stop without cleanup if CI fails.
   2. With credit recorded, take the snapshot again and stop unless it still matches `reviewed_tree`. Keep the ADR decision that `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <plan>` prints; stop on refusal.

@@ -25,7 +25,7 @@ Assist a human peer review of a PR: a colleague's, or the user's own branch befo
 ## Modifiers
 
 - `+deep` — dispatch `code-reviewer` with no `model`, so its frontmatter's Opus pin applies. For security-sensitive, concurrent, or architecturally complex PRs.
-- `+comment` — after the walkthrough, draft GitHub review comments and post ONLY after the user approves the exact text. Without it, nothing ever leaves the terminal.
+- `+comment` — after the walkthrough, draft GitHub review comments and post ONLY after the user approves the exact text. Without it, nothing is posted on the PR.
 - `+ephemeral` — skip the vault save below.
 
 ## Persist orientation to vault (default — `+ephemeral` skips)
@@ -57,7 +57,7 @@ Then fetch the Jira ticket per `~/.claude/skills/_shared/jira-ticket.md` (read i
 
 ### 2. Materialize the head without touching the working tree
 
-Never `gh pr checkout` in the main tree, never stash. Use an isolated worktree:
+Never `gh pr checkout` in the main tree, never stash. Use an isolated, temporary worktree; the ask and the sibling folder of `~/.claude/orchestration.md` § Git do not apply to it:
 
 ```bash
 git fetch origin "pull/<number>/head"

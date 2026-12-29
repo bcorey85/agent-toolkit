@@ -22,7 +22,7 @@ out ordinary English, framework vocabulary and implementation details. `Avoid` a
 ## Find the glossary
 
 Search the repo for `glossary.md`, any case, skipping `node_modules`, `vendor`, `.git` and build output:
-`rg --files -g '!node_modules' -g '!vendor' --iglob '*glossary*.md'`. Several hits: use `docs/glossary.md` if present,
+`rg --files -g '!node_modules' -g '!vendor' --iglob 'glossary.md'`. Several hits: use `docs/glossary.md` if present,
 else the one nearest the repo root, and name the others.
 
 Write every entry you add to an existing glossary in that file's own format, never the format below.
@@ -125,7 +125,7 @@ Output, worst first (most uses split across names):
 
 On a branch, log each clash that the branch itself brought in: it uses a word against its glossary meaning, or makes an
 entry untrue. Leave out clashes older than the branch and concepts the glossary does not cover. Skip this when none is
-left. Write `<scratch>/drift-findings.json`, with one item per clash, at the branch's first line that has it. The writer
+left. Write `drift-findings.json` in your scratchpad, with one item per clash, at the branch's first line that has it. The writer
 keeps one item per line, so give a second clash on that line another of its lines. Start each title with the kind:
 
 ```json

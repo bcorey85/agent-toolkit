@@ -20,20 +20,19 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
 - <!-- required-tests -->Only a ticket AC requires a test: one, for its happy path, at the boundary a user or caller reaches; an existing one counts. With no ticket, the request stands in. Nothing the plan or a session adds requires one. Any other test is optional, and only for a failure (1) reached in normal use, (2) likely, (3) costly (lost data, a wrong record or result, an exposure, a crash, a blocked flow, or a defect that ships unseen).<!-- /required-tests --> A plan lists the required tests and no others.
 - Every other behavior of a phase is stated in Changes Required, with no test listed. A test checks one behavior: a second input on the same path is not a test, and a case table never holds one. The exact value where a rule flips, such as an upload of exactly the size limit, is a behavior of its own: state it.
 - A rule is tested at one layer. Each other entry point that applies it gets at most one wiring test.
-- Plan one working commit per review: trigger → result → proof. First only the happy path or simplest ticket criterion. Prove the actual effect then (for a write, inspect saved contents, not just the reply). Prevent wrong writes, sends, deletions and disclosures now or block safely. Show what waits, why safe and any rollout limit.
+- Plan one working commit per review: trigger → result → proof. First only the happy path or simplest ticket AC. Prove the actual effect then (for a write, inspect saved contents, not just the reply). Prevent wrong writes, sends, deletions and disclosures now or block safely. Show what waits, why safe and any rollout limit.
 - Group later cases by decision and consequence, costliest when wrong first. Combine tiny variants; split by state or caller, never layer. Later proofs may show distinct outcomes, never substitute for the first proof. No parallel builds before the first result.
 - Bring shared pieces with first use. Only a rollout, parallel lane or public promise needing them earlier warrants a prerequisite: prove compatibility, then actual use.
 - If existing code blocks the first loop, first reshape one rule with current callers. Prove unchanged outcomes and failures. No future helpers.
 - Once the files are listed, estimate feature additions plus deletions per file from the real length of a like file, never backwards from a limit. Status rows add them up; a branch stays under 2,000. Aim for ~200 per sitting, prep included through loop one. Tests separately; fit both in one read. Recut past ~10 substantive files or half the branch in commit one, the first two or through the first result. Trim to one caller and outcome, never safeguards. If inseparable, append `— atomic: <size and why>`. Never pad.
 - Verify infrastructure-only steps fully in Automated Verification; state `Manual Verification: N/A (infra-only)`.
 - Success Criteria give observable assertions and real project commands.
-- Each Automated Verification item takes one of three shapes:
+- Each Automated Verification item takes one of four shapes:
   - One backticked command that starts with a program on PATH plus at least one argument, or with an executable file in the repo (`./check`, `scripts/check`). Write the command plainly, never wrapped in `sh -c` or `bash -c`: the shell hook blocks the wrapper, and `/code` refuses it. A check that needs a pipeline goes in an executable repo script.
   - `N/A` with the reason.
   - A `**CI-verified**:` or `Human-only:` tag for a check that runs in another place.
   - An `**Agent-run**:` tag for a check an agent runs locally that the plan check must not run (real-data timing that waits on an orchestrating session slot, a run against the live home):
-    - `/code` never runs it.
-    - An Agent-run item is run by the session or by `/close-branch`, which records its output.
+    - The orchestrating session or `/close-branch` runs it and records its output, never a `/code` phase.
     - A `done` verifier row for it needs non-empty evidence.
     - `/code`'s close needs an evidence text for its open box.
 - An `rg`/`grep`/`git grep` item:

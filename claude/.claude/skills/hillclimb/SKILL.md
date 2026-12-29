@@ -25,7 +25,7 @@ $ARGUMENTS
 2. Run `python3 ~/agent-evals/bin/tao_scoreboard.py --json` and take every entry of `collapse_candidates`: keys `dotfiles` and `agent_evals`, each a list of `{"path", "fix_commits"}`, or null when that repo could not be read. Write each path in its live form: `~/.claude/<rest>` for a dotfiles `claude/.claude/<rest>` path, `~/agent-evals/<path>` for an agent-evals path.
 3. Run `python3 ~/.claude/scripts/tools/hillclimb_waste.py <run>` with one `--collapse-file <live path>` for each candidate. Each line is a moment, saved in the run's moments file as a `mechanical` row; its file, row and target stand for its quote. A `collapse` line is the first call of a transcript that names that file. You decide whether a repeat was needed. A question about a line goes to each reader that holds pages of that transcript. Keep the harness lines apart. When it exits above 0, report its message and go on with the readers.
 4. Dispatch one `general-purpose` agent with `model: sonnet` for each group, all in one message (or `invoke_subagent` with `TypeName: self` and `Model: flash` or `inherit` in `agy`). Its prompt is one line: `Read ~/.claude/skills/hillclimb/reader-brief.md and follow it for run <run> group <group>.`
-5. When the readers are back, run `hillclimb_reads.py check <run>`. For each group it names unread pages of, dispatch one new reader on that group. When it says an item is new or a page is in group `none`, run `list --run <run>` and dispatch a reader on each new group. For each group it says has no moments list, ask that group's reader to save it with `SendMessage` (`send_message` in `agy`); when the reader is gone, launch a new one on the group. Launch each round's readers in one message. Then run `check` again.
+5. When the readers are back, run `hillclimb_reads.py check <run>`. For each group it names unread pages of, dispatch one new reader on that group. When it says an item is new or a page is in group `none`, run `list --run <run>` and dispatch a reader on each new group. For each group it says has no moments list, ask that group's reader to save it with `SendMessage` (`send_message` in `agy`); when the reader is gone, dispatch a new one on the group. Dispatch each round's readers in one message. Then run `check` again.
 6. Done when `check` exits 0. When it still exits 1 after one round of new readers, the run is incomplete.
 
 Never open a transcript of the run yourself, before or after `check`: no page, and no script, `jq` or `rg` over its file. The one exception is `hillclimb_waste.py`. When a moment needs more than its line gives, ask the reader of its `group` with `SendMessage` (`send_message` in `agy`).
@@ -97,6 +97,8 @@ A candidate clears the bar when one of these holds (skip the rest):
 - The moment lost work, wrote a wrong record or let a defect through unseen.
 - The fix is a few lines, the moment stops or misleads a normal run, and it is seen twice or fires on every run.
 
+Queue at most 7, in the order of the log below. Count the rest under `Skipped` as `over the limit <n>`.
+
 When a candidate's `same idea` match is still open:
 
 - If it clears the bar above, record a new sighting with `python3 ~/agent-evals/bin/gh_queue.py progress <num> "Sighting: <price line or unpriced: reason>"` (on the work machine, pass no work text) and list it under `Raised`.
@@ -137,7 +139,7 @@ With no `collapse` moment, the section is the line `Collapse: none touched`. For
 
 The log:
 
-- `Queued`: each candidate you queued, at most 7. The list holds the waste first, then the rest, and each part is ordered by the `tokens` total of the price line, largest first; a line marked `unpriced` goes last in its part. In the rest, work defects come before the others. Every kind (waste, work defects, the rest) that has a candidate you queue is in the list. Each line: title, its row in the table above, the moment (file, row and quote), its price line, then the issue number it printed. An environment finding has no moment: its price line is `unpriced: no moment`.
+- `Queued`: each candidate you queued. The list holds the waste first, then the rest, and each part is ordered by the `tokens` total of the price line, largest first; a line marked `unpriced` goes last in its part. In the rest, work defects come before the others. Every kind (waste, work defects, the rest) that has a candidate you queue is in the list. Each line: title, its row in the table above, the moment (file, row and quote), its price line, then the issue number it printed. An environment finding has no moment: its price line is `unpriced: no moment`.
 - `Raised`: each open issue you raised or recorded a sighting on, with its issue number. Leave the list out when you raised none.
 - `Skipped`: one line with a count for each reason, `fleet-only` among them, such as `fleet-only 3, one repo 1, one-time slip 2, open match 1`. After the counts: one line for each skipped defect in the work (file, row, quote and skip reason); then one line for each of the three costliest skipped waste moments (moment, skip reason, open match issue number if any, and price line; price only these three). Every other skipped moment stays a count.
 - `Project repo`: fixes that land only in the project repo. Each line: title, the moment (file, row and quote), the file it would change. These are never queued.

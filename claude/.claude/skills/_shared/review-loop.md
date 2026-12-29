@@ -22,7 +22,7 @@ The caller gives you:
 - Seeded findings (/review findings=): a findings file the caller wrote, each finding with `file`, `line`, `severity` (`fix`, `ask`
   or `advisory`), `title`, `detail`, `level`, `rule_id` and `class`.
 - `<round budget>`: 2, or 1 when the caller names 1.
-- A coder model, when the caller names one: pass it as `model` to every coder you dispatch.
+- A model, when the caller names one: pass it as `model` to every reviewer and coder you dispatch.
 
 Keep `<state>`: write the round number, the reviewers sent, every stray file with its diff path, every unread
 or partly read file with its reviewer, every finding with its status (`fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`,
@@ -40,7 +40,7 @@ phase notes from disk before dispatch. Include each nonempty block once, with or
   `CLAUDE.md` § Tests are not free.
 - `Branch test cap:` when the ticket, the user or the brief sets one, give the limit, source and count already added
   across the branch, including untracked files. Recount before each fix dispatch, including check retries.
-- `Standing rulings:` then each ask ruled in this loop with its outcome and reason. Start with no ruled asks
+- `Rulings in this loop:` then each ask ruled, with its outcome and reason. Start with no ruled asks
   on a fresh loop; restore them from `<state>` only on resume of that loop.
 
 ## Step 1: the diff of this round
@@ -63,7 +63,7 @@ In round 1 of `standalone` without a plan, resolve the ticket even for seeded fi
 
 - Exit 0: read the folder's `00-ticket.md`, else its sole `*-00-ticket.md`. Exit 5: read the printed flat file.
 - Exit 4 or no local ticket: follow `~/.claude/skills/_shared/jira-ticket.md` to fetch the branch ticket read-only.
-  With no ticket reference, continue without ticket criteria.
+  With no ticket reference, continue without ticket ACs.
 - Several matches, a resolver error or an unreadable identified ticket: stop without credit and report the
   candidates or error under `blocker:`.
 
@@ -162,8 +162,7 @@ with the other kind's text.
 End every reviewer prompt with:
 
 ```
-You are read-only: do NOT edit any files and do NOT dispatch subagents.
-Every finding carries file:line, class and rule_id under a Fix, Ask or Nit heading. Grade by the Severity section and the Pack rules in your own instructions.
+Every finding carries file:line, class and rule_id, under a Fix, Ask or Nit heading or with that tag where your report form uses tags.
 Use a listed rule_id (examples: core:M3, code:S1). A Fix takes an M or S rule, a Nit an N rule. Give no level.
 class: one of bug, smell, duplication, complexity, plan-drift, test-gap, weak-assertion, security, perf, correctness, docs, naming, other. test-gap and weak-assertion take a test: rule or core:M2.
 Before you hand back, check every finding in one call, with fix, ask or advisory for Fix, Ask or Nit, and correct your report until it exits 0:
@@ -192,7 +191,7 @@ Recheck it:
 
 - If the corrected report is absent or missing any non-nit finding, STOP with the report and error, without credit.
 - If the corrected report is complete and only `check-labels` still fails on one or more findings, keep every finding
-  under its reported heading (`Fix`, `Ask` or `Nit`, keeping at most two nits and none beside a `fix`), drop `level`
+  under its reported heading (`Fix`, `Ask` or `Nit`; nits by the pack's own nit rule, else at most two and none beside a `fix`), drop `level`
   and `rule_id` on each rejected finding (replacing any invalid or missing `class` with `other`), re-run `check-labels`
   once on the remaining findings if any, record the label error in `<state>`, and continue to Step 5.
 
@@ -332,7 +331,7 @@ with nothing open, end with `no_actionable_findings`. Never clear an unrelated f
 
 ## Rows
 
-Write the rows from `<state>` even for `lane=none` at the loop's end, all rows of a round in one Bash call, one plain command per row, each path and free-text value single-quoted. A ruled ask's second call needs the id its ask row printed, so it goes in a later call.
+Write the rows from `<state>` even for `lane=none` at the loop's end, all rows of a round in one Bash call (after `EnterWorktree`: one call per row, the text on one line in `'desc=…'`, no heredoc), one plain command per row, each path and free-text value single-quoted. A ruled ask's second call needs the id its ask row printed, so it goes in a later call.
 Use the saved scope and base in the applicable rows below. A seeded finding gets no row and a round with no reviewer gets no run row:
 
 - Each reviewer dispatch of each round: `~/.claude/skills/review/log-review-finding kind=run 'root=<repo>' lane=<lane>

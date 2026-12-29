@@ -1,6 +1,6 @@
 # Refactor finder rows
 
-One plain command per row, all rows of a round in one Bash call; no `$HOME`, variable or `$(...)`; single-quote each path and each free-text value (`'file=<path>'`), and write no `'` inside it. A writer that refuses a row says why: fix that row and rerun only it. Check each value list against the writers' own vocabulary (`--help`) before writing it.
+One plain command per row, all rows of a round in one Bash call (after `EnterWorktree`, as the review loop's § Rows says); no `$HOME`, variable or `$(...)`; single-quote each path and each free-text value (`'file=<path>'`), and write no `'` inside it. A writer that refuses a row says why: fix that row and rerun only it. Check each value list against the writers' own vocabulary (`--help`) before writing it.
 
 ## Run row
 
@@ -20,4 +20,4 @@ DESC
 
 Add `level` and `rule_id` only when you graded the finding by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`; otherwise omit both.
 
-`class` is `duplication` for scope item 1, otherwise `smell`, always `complexity` in simplify mode.
+`class` is the one the finding carries; always `complexity` in simplify mode.

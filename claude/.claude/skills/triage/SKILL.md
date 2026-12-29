@@ -44,7 +44,7 @@ Stop the moment you can name them.
 
 | Bucket | Shape | Default route |
 | --- | --- | --- |
-| **XS** | One value, string, flag, or line. Files already named. | `/code +fast` |
+| **XS** | One value, string, flag, or line. Files already named. | `/code` |
 | **S** | One file or one layer. No new interface. | `/code` |
 | **M** | Several files, interfaces already exist, approach is obvious. | `/code` |
 | **L** | Crosses layers, or a new data/API shape, or an unresolved design fork. | `/eng-spec` + depth (below) |
@@ -99,7 +99,7 @@ End with this line, including depth only for `/eng-spec`:
 
 Offer the recommended route first, an adjacent one second, and `just the estimate` (stop). On choice:
 
-- `/code`: offer and invoke a fresh task, not `resume` or a bare key. Use `/code Implement in <absolute repo root>: <resolved task details and constraints>. Acceptance criteria: <all supplied ACs>. <ticket key if any>`. For XS put `+fast` immediately after `/code`.
+- `/code`: offer and invoke a fresh task, not `resume` or a bare key. Use `/code Implement in <absolute repo root>: <resolved task details and constraints>. Acceptance criteria: <all supplied ACs>. <ticket key if any>`.
 - `/eng-spec`: pass the key or issue text and depth.
 - `/debug`: pass the key or issue text.
 

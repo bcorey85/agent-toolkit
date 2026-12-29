@@ -85,7 +85,7 @@
 
     Otherwise commit only `<task dir>` on the ticket branch before handoff:
     `git add -- <task dir> && git commit -m "<ticket>: add plan" -- <task dir>`
-    (no ticket id: `-m "add plan"`). Run neither command, and say why, when:
+    (two calls after `EnterWorktree`; no ticket id: `-m "add plan"`). Run neither command, and say why, when:
 
     - the branch is the trunk;
     - `git status --porcelain -- <task dir>` prints nothing: the folder is ignored or
