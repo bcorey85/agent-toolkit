@@ -20,6 +20,7 @@ sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
 import import_guard
 
 import_guard.guard("bash-safety-gate", __name__)
+import bash_ast
 import bash_calls
 import bash_gate_pilot
 import bash_safety_rules
@@ -115,6 +116,7 @@ def judge(event):
     command = (event.get("tool_input") or {}).get("command") or ""
     if not command:
         return print_block("Could not parse command from hook input — denying for safety", "")
+    bash_ast.start_command(command)
     reading = bash_calls.read_calls(command)
     if reading.unreadable:
         return print_block(UNREADABLE_MESSAGE.format(reason=reading.unreadable), command)

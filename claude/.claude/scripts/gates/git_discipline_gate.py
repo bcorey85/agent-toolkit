@@ -427,6 +427,7 @@ def run(raw):
     if not command:
         return
 
+    bash_ast.start_command(command)
     parsed = bash_ast.read_command(command)
     if not parsed.readable:
         _handle_unreadable(command, parsed)

@@ -56,6 +56,7 @@ from bash_ast_parse import (  # noqa: F401  (re-exported: callers import them fr
     lines_were_split,
     parse_bash,
     set_line_splitting,
+    set_rewriting,
 )
 from bash_ast_steps import (  # noqa: F401  (re-exported: callers import the step relations from bash_ast)
     and_step_texts,
@@ -538,6 +539,13 @@ def read_command(text):
         root,
         types.MappingProxyType(reader.node_statements),
     )
+
+
+def start_command(command):
+    """Call before a gate reads `command`. One with a carriage return is read with no rewrite, and so is every string
+    read out of it."""
+    set_rewriting("\r" not in command)
+    read_command.cache_clear()
 
 
 @contextlib.contextmanager
