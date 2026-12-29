@@ -111,7 +111,7 @@ def coder_requirements(plan):
             raise plan_format.PlanFormatError("\n".join(failures))
         terms.extend(rulings)
     text = "\n".join(terms).strip()
-    return f"{CONTRACT_HEADING} (binding terms, not commands):\n{text}" if text else ""
+    return f"{CONTRACT_HEADING} (a user's word ruling binds; an existing name beats `Use`):\n{text}" if text else ""
 
 
 if __name__ == "__main__":

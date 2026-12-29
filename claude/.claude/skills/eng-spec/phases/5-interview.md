@@ -22,10 +22,10 @@ A conversation about what the feature should be: never a list of questions, neve
 
     ## Direction & Constraints
 
-    <!-- NOT-a-decision context: user constraints, ruled-out directions, corrected ticket premises. -->
+    <!-- NOT-a-decision context: constraints (the user's: `user <date>`), ruled-out directions, corrected ticket premises. -->
     ```
 
-    Items are ADD-ONLY: append later decisions to the queue.
+    ADD-ONLY: append later decisions to the queue.
 
     Put any `<task dir>/prior-work.md` constraints under `## Direction & Constraints`.
 

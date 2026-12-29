@@ -19,7 +19,7 @@ Everything below the fence is the file to write.
 > Size: <low>–<high> lines of feature code added plus deleted, without tests, docs, config or generated files
 > ADR: yes|no
 
-<!-- Source precedence: on anything concrete, THIS file wins over the ledger (which records why, not what). A disagreement between them is a spec bug — report it. -->
+<!-- Source precedence: the user's rulings in the ledger win; on anything else concrete, THIS file wins over the ledger (which records why, not what). A disagreement between them is a spec bug — report it. -->
 
 ## Summary
 
@@ -35,7 +35,7 @@ One paragraph on what this accomplishes and what it is for. Then, from the ledge
 
 ## Decisions
 
-<!-- One line per block in 03-decisions.md's ## Resolved: `N. [Topic] — [Choice]`, plus `Trade-off: …` only where it changes code. Reasoning and alternatives stay in the ledger's four-field blocks. -->
+<!-- One line per block in 03-decisions.md's ## Resolved: `N. [Topic] — [Choice]`, `(user <date>)` when the user ruled it, plus `Trade-off: …` only where it changes code. Reasoning and alternatives stay in the ledger's four-field blocks. -->
 
 ## Approaches Considered and Not Taken
 

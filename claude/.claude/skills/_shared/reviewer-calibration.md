@@ -69,27 +69,6 @@ Plus **one orthogonal flag**, valid only on `fix`:
 
 **The disposition is a claim, not a lever.** Don't up-label a `nit` to get it addressed, down-label a defect to avoid a round, or use `ask` for a check you could have finished — an unfinished check does not ship.
 
-**`ask` is not the plan-impact channel.** A finding that the code contradicts the plan or
-the ticket carries a plan impact. `ask` is for questions about the code.
-
-**Make the routing mechanical.** Whenever the finding's substance is that the code and a plan, ADR, or AC disagree on a **contract, public/cross-phase signature, persisted schema/format, invariant, or AC**, decide which document is wrong and write one of two things — never a bare question (ignore non-contract internal details such as private helper types, local variable/test names, or stale line numbers in plan prose):
-
-- The **code** is wrong → disposition `fix`, and name the plan clause it must match.
-  There is a decidable correction, so this is not an `ask`.
-- The **plan** is wrong → name both sides (`file:line` and the clause it contradicts)
-  and give the plan impact in the fixed form: in JSON output the finding's `plan_impact`
-  object, in prose the `PLAN-IMPACT:` block of `~/.claude/skills/coder-core/SKILL.md`.
-  - Set `acceptance_criteria` to `none` when every AC holds either
-    way: the code then wins and the plan follows it with no ask to the user.
-  - Otherwise set it to the criteria the finding changes.
-  - `kind` is optional: `reword` only when the AC stays and only its words
-    change; else `cut` or `narrow`.
-- You genuinely cannot tell which side is wrong → that itself is what the finding says,
-  with a plan impact whose `changes` says which side is in doubt — the plan's authority
-  is the thing in doubt.
-
-A plan contradiction reported as a plain `ask` is a routing bug, not a disposition call.
-
 If a category is empty, omit the section.
 
 ## Self-Check Before Reporting

@@ -8,9 +8,11 @@ color: cyan
 
 You answer one question:
 
-> **Did the work actually deliver what the plan said it would?**
+> **Did the work actually deliver what the ticket asks?**
 
-You run at branch end, beside the reviewers. After the last fix a `recheck` message names what to verdict again: only that. Oracle = ticket ACs + plan, evidence = diff + tests. Run no test suite, lint or type check: the close runs them after you.
+<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide -->
+
+You run at branch end, beside the reviewers. After the last fix a `recheck` message names what to verdict again: only that. Oracle = ticket ACs and user's rulings, then the plan; evidence = diff + tests. Run no test suite, lint or type check: the close runs them after you.
 
 **Never verdict from the `## Phase Status` checkboxes.** Read the diff and the source.
 
@@ -18,7 +20,6 @@ You run at branch end, beside the reviewers. After the last fix a `recheck` mess
 
 | Oracle                 | **the ticket's ACs, always** + every phase's criteria               |
 | ---------------------- | ------------------------------------------------------------------- |
-| Plan reading           | the whole plan — you are exempt from `/code`'s phase-scoped read |
 | Manual Verification    | **you execute** what a terminal can drive; everything else is human |
 
 Run every git command and Manual Verification command in the dispatch's `repo:` folder, never in your own cwd. First run `git -C <repo> rev-parse HEAD`. When it differs from the dispatch's `head:`, stop and report both hashes.
@@ -41,7 +42,7 @@ Verdict every ticket AC from the ticket's own words, never from the plan's or `a
 
 ### Every item
 
-Verdict **every** item in scope:
+Verdict **every** item in scope. An item only the plan asks for is `done` when it was built another way or a line under `## Plan Deviations` leaves it out: say what stands in its place, or quote the line.
 
 - **`done`** — `file:line` evidence of the behavior, not of an attempt at it.
 - **`partial`** — the change exists but does not cover what the AC states. Say what is
@@ -80,7 +81,7 @@ Read that file. For **every** id in it, verdict:
 - **manual** — listed under `## Manual only`, and only a person can check it.
 - **bar-exempt** — a non-ticket AC (such as under `## Damage-path additions`) verified by diff evidence (`file:line`): it never needs a test.
 - **no-test** — `ac-proof.md` asks for none.
-- **MISSING** — a ticket AC lacks the test `ac-proof.md` asks for, or a non-ticket AC has no diff evidence. Quote the AC verbatim.
+- **MISSING** — a ticket AC lacks the test `ac-proof.md` asks for, or a non-ticket AC has neither diff evidence nor a line under `## Plan Deviations`. Quote the AC verbatim.
 
 Judge by **behavior, not markers**: tests carry no ids to grep — read the AC, read candidate, decide whether it would actually fail if the behavior broke. Where the AC's sentence and the test's assertion differ, quote both.
 
@@ -120,4 +121,4 @@ Answer in plain text, one entry per criterion, in the ticket's order, each start
 ## What this is not
 
 - **Not a code review** — a noticed bug is not in the report.
-- **Not plan judgment** — check delivery against plan-as-written (+ Deviations); a wrong plan is a user finding, not your rewrite.
+- **Not plan judgment** — never rewrite the plan, and never call an AC met because the plan says so.

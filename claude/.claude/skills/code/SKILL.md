@@ -16,12 +16,12 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 When work resumes, even in a fresh session or after a user commit, run `clear-review-notes` separately before edits or staging. Report removals; stop on conflict. Recheck user edits. Include removal of committed notes in the next authorized change; never rewrite history.
 
 1. **Find the task.** A plan path or folder names it. With no argument, run `bash ~/.claude/scripts/tools/resolve-task-dir.sh`: exit 0 or 5 prints it; exit 3 or 4 means no run started, so say what it printed and how to name the work. With no plan file, the request is one phase: leave the plan arguments and plan steps out, and unless the thread already holds a size, estimate and say it before the first edit, as step 4 of `~/.claude/skills/pull-ticket/SKILL.md` does.
-2. **Pick the phase**: the number after the plan path, else the first `- [ ]` under `## Phase Status`. Read the plan as `~/.claude/skills/coder-core/SKILL.md` § Read the plan phase-scoped says, plus the sections the phase cites, Testing Strategy, `acceptance-criteria.md` beside the plan and `03-decisions.md`. If `acceptance-criteria.md` is missing for a task with behavior to prove, stop and report a plan defect; never write it yourself.
+2. **Pick the phase**: the number after the plan path, else the first `- [ ]` under `## Phase Status`. Read the plan's shared sections up to the first phase, this phase, the sections it cites, Testing Strategy, `acceptance-criteria.md` beside the plan and `03-decisions.md`; a sibling phase when you need it. If `acceptance-criteria.md` is missing for a task with behavior to prove, stop and report a plan defect; never write it yourself.
    - A Phase Status line with `— gate:` needs a release: who gave it, when, and for what. Without one, stop and name the condition.
    - A closing phase goes to its named skill: `~/.claude/skills/_shared/closing-phases.md`. When the skill reports an open finding, stop with it. `/close-branch` owns its own tick: do not tick its phase here. After any other closing skill ends with no open finding, tick its boxes as that file says, then its Phase Status line, and stop as after any phase.
 3. **Run notes.** Write the user's own words that bind the run (not the path, the phase number or `resume`) verbatim to `<run folder>/run-notes.txt`: a new run replaces the file, a later message adds to it. The first line is `Task: <task>`: the plan's absolute path, else the ticket id, else a short name with the date. A recorded ruling counts only for its own `<task>`.
 4. **After a /clear or in a new session**, first read `<run folder>/stop.md`, `run-notes.txt`, Phase Status, `git status --short` and `git diff HEAD`. The code and those files are the state. A `stop.md` or `run-notes.txt` whose `Task:` line names another task is not: take nothing from it. When `stop.md` has no such line, its plan path or commit subject tells the task. Held work, unanswered asks and failed checks stay open until the user or a check settles them.
-5. **Word rulings.** With a plan, once per session and again after a new word ruling, run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'` and use the words it prints. Stop on an error. Log a new word ruling from the user with `plan_edit.py deviation` in the form `~/.claude/skills/_shared/plan-format.md` gives.
+5. **Word rulings.** With a plan, once per session and again after a new word ruling, run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'` and follow its first line on which words bind. Stop on an error. Log a new word ruling from the user with `plan_edit.py deviation` in the form `~/.claude/skills/_shared/plan-format.md` gives.
 
 ## Build the phase
 
@@ -52,14 +52,14 @@ Read first: <walk count and starting point; paths without notes or none>
 Size: <branch feature lines added plus deleted; tests separately; file count; planned or estimated range; amount remaining>
 Not yet: <regenerate `rg TODO` matches on lines added since the merge base, staged, unstaged and new files included: path:line and text. Where forbidden, reconcile this task's previous stop and carry outstanding cases here only. Say why safe and what cannot ship>
 Still uncertain: <a sentence each: every problem you found and left open, then what you could not settle or no test covers and what would settle it, then, as points of this same part marked `Not checked:`, up to three more cases of a changed rule that you did not check, likeliest to break first; or "nothing">
-<only those that exist: each pair left as two versions and the rule that keeps them apart; plan impacts adopted; AC changes ruled, or awaiting sign-off (assumed → found → what changes); asks, with your recommendation; checks only a person can do; what is left for the close>
+<only those that exist: each pair left as two versions and the rule that keeps them apart; each departure from the plan and why; AC changes ruled, or awaiting sign-off (assumed → found → what changes); asks, with your recommendation; checks only a person can do; what is left for the close>
 Next: read; say “go”. `Commit subject: <plan's Commit line or <ticket id>: Phase <N>: <title>>`. Then <phase and gate, or /close-branch>. Changes: reply here. After a /clear: `/code resume <absolute plan path>`.
 ```
 
 ```
 **Phase <N> complete, risk <tag>.** <what changed for the user, in one sentence; the tests, in one>
 **New here:** <the paths, on one line>
-**Plan changed:** <only when it did: each impact in a few words, on one line>
+**Plan changed:** <only when you left it: each place in a few words, on one line>
 **Left as two:** <only when there are any: a line for each pair and its reason>
 **Read first:** <walk count and start>
 **Not yet:** <as in stop.md>
@@ -96,18 +96,16 @@ Investigate first: trace the affected behavior and check the task, code and avai
   - Contained and safe (behavior stays the same and tests cover it): do it, and list the extra files in the report.
   - Large, behavior-changing or hard to undo: hold the choice for the user; no session rules it. Ask with the wider fix (what it improves, what it touches), the smaller fix (what stays behind) and a recommendation based on long-term health.
   - A small finding, a late one, or one the old code has too is still fixed. A must-fix is fixed whatever it costs, so its ask only picks the fix.
-- Before choosing or building on it, pause dependent work; continue independent work. An agent reports evidence, impact and the decision needed in `OPEN QUESTIONS`, plus `PLAN-IMPACT` for a design mismatch.
+- Before choosing or building on it, pause dependent work; continue independent work. An agent reports evidence, impact and the decision needed in `OPEN QUESTIONS`, plus `PLAN-IMPACT` for a changed ticket criterion.
 - Surface the decision before dependent work, even without a plan or AC change. Lead with evidence and a recommendation: what changes, what stays untouched, costs and the alternative. Only the user's explicit ruling releases a hold, never an unrecorded proposal from another session.
 - Take a reversible, authorized step without asking and report it. Before an irreversible or off-machine step, stop and name it.
 - **A check against an outside account, or with a secret key,** needs the user's own yes, typed in this run or dated in the plan's `03-decisions.md`. The yes covers every such run in the phases it names, reruns after a fix included: make the run without asking again, save its output in the run folder, and name that file on the item's line. With no yes, for a live or paid account, or for more than the yes names: hold the phase and ask.
 
 ## Plan impacts
 
-A plan impact is a place where the plan does not fit the code. Write each one down in the form of `~/.claude/skills/coder-core/SKILL.md` § PLAN-IMPACT findings, and check who may decide it before dependent work.
-
-- `cause: toolkit`: never adopted. Stop with its `found` and `changes`.
-- `acceptance_criteria: none`: adopt it unless **Tradeoff decisions** holds it. Run `python3 ~/.claude/scripts/code/plan_edit.py deviation '<plan>' '<line>'`, and edit the plan body when its text is now wrong. A phase that replaces earlier work also deletes every symbol, helper and test that work leaves unused.
-- Any other value changes an AC. Run `python3 ~/.claude/scripts/code/plan_check.py owner '<plan>'`:
+- You left the planner's choice: log one line, what it said → what you built and why, with `python3 ~/.claude/scripts/code/plan_edit.py deviation '<plan>' '<line>'`, and name it in the stop. Edit the plan body when its text is now wrong. A phase that replaces earlier work also deletes every symbol, helper and test that work leaves unused.
+- The toolkit is wrong: stop, and say what you found and what it changes.
+- A ticket criterion would change: settle who may decide it before dependent work. Run `python3 ~/.claude/scripts/code/plan_check.py owner '<plan>'`:
   - Owner `session`, or owner `plan` while the ticket's own words stay met: the run's orchestrating session rules. That is you, unless another session started this run or this is a lane that reports to one; then stop for its ruling. Log it with `plan_edit.py deviation` on one line that holds `ruling`, names `Ticket #<n>` or `ACn`, and says who and the date.
   - A queue item with no ticket: an AC that only restates its done-clause changes on a ruling the item or the brief records.
   - Anything else stays unapplied. List it in the stop as `assumed → found → what changes`; the phase does not tick until the user signs off. Log who signed off and the date.

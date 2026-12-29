@@ -47,7 +47,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    c. Keep the finder’s `HELPER TRIAL:` line outside the work list and findings. Relay it if stopping here, even on an empty list. Otherwise save it for step 5.
 
-   **Work list** = finder findings + the sweep matches; present as a statement, not a question. `[design-decision]` and every `### Ask` finding → user, never coder list. Log a `[plan-structure]` ask per `~/.claude/skills/_shared/refactor-rows.md`; step 5 logs only its ruling row: `actioned=fixed ask_decided_by=<user|session>` with the `finding_id` the ask row printed (`refactor-rows.md`). Nothing found → say so, log the run row empty-handed, and stop.
+   **Work list** = finder findings + the sweep matches; present as a statement, not a question. `[design-decision]` and every `### Ask` finding → user, never coder list. Nothing found → say so, log the run row empty-handed, and stop.
 
 4. **Targeted mode** — when the argument names specific code or a specific goal:
    - Read the referenced files; name the goal (structure, readability, perf, maintainability, pattern alignment)

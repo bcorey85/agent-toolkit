@@ -18,7 +18,7 @@ specific ruling and source under **Reasoning**.
 
     Record each decision as one block headed `### N. [Topic]` with:
     - **Choice:** what was picked.
-    - **Reasoning:** why it wins here, and who ruled: you, the user with the date, or `open`.
+    - **Reasoning:** why it wins here, and who ruled: `planner`, `user <date>` or `open`.
     - **Alternatives rejected:** each with the user-visible failure mode it would cause.
     - **Trade-off accepted:** what this choice costs.
 

@@ -182,18 +182,6 @@ def _collect_entry_paths(line, in_list, paths):
     return not ends_list
 
 
-def required_structure(plan_lines):
-    """What the plan requires a refactor to keep: {"files": every path its phases' Changes Required entries name,
-    sorted, "deviations": the non-blank lines of its `## Plan Deviations` section, in file order}."""
-    spans, _ = phase_spans(plan_lines)
-    files = set()
-    for _, section in spans:
-        files |= file_entry_paths(plan_lines, section)
-    deviation_indexes = script_utils.heading_section_indexes(plan_lines, DEVIATIONS_HEADING)
-    deviations = [plan_lines[index] for index in deviation_indexes if plan_lines[index].strip()]
-    return {"files": sorted(files), "deviations": deviations}
-
-
 def phase_status_rows(lines):
     """Yield (line index, match) for unfenced Phase Status checkbox candidates at the start of a line.
     Keep duplicates and use None for malformed candidates."""

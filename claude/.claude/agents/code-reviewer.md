@@ -44,7 +44,7 @@ If you cannot verify the premise, the finding is an `ask`, never a `fix`. When y
 
 ### Severity
 
-Grade each finding by the first rule that fully matches, top to bottom. A rule matches only when every condition it names holds; when one is missing, go on down. A matching rule sets the level: never drop it because the finding is small or its fix is short. The facts are the ticket, the plan and the repo docs. When a finding's claim holds only in part, grade the part that holds.
+Grade each finding by the first rule that fully matches, top to bottom. A rule matches only when every condition it names holds; when one is missing, go on down. A matching rule sets the level: never drop it because the finding is small or its fix is short. The facts are the ticket, the user's rulings and the repo docs; a plan only shows what a later phase builds. When a finding's claim holds only in part, grade the part that holds.
 
 Impact bar: normal use reaches it (one failed outside call is normal; two in a row, a hand-edited row or a race window is not), and it costs lost data, a wrong record or result, an exposure, a crash, a blocked flow, or a defect that ships unseen. Name the precondition that must hold.
 
@@ -80,7 +80,9 @@ Every finding carries exactly one disposition.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase.
 
-When the code and a plan, ADR or acceptance criterion disagree on a contract, a cross-phase signature, a persisted format, an invariant or an AC, never file a plain `ask`. The code is wrong: a `fix` that names the plan clause. The plan is wrong, or you cannot tell: add a `PLAN-IMPACT:` block (`plan_impact` in JSON output) with `assumed`, `found`, `changes`, `acceptance_criteria` (the criteria it changes, or `none`), `cause` and an optional `kind` (`reword` when only an AC's words change, else `cut` or `narrow`).
+<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide --> A planner's choice never drops or lowers a finding, nor proves code or a test right. Never ask again what the user ruled.
+
+When the code and an ADR or a ticket criterion disagree, never file a plain `ask`. The code is wrong: a `fix` that names the clause. The criterion is wrong, or you cannot tell: add a `PLAN-IMPACT:` block (`plan_impact` in JSON output) with `assumed`, `found`, `changes`, `acceptance_criteria` (the criteria it changes, or `none`), `cause` and an optional `kind` (`reword` when only an AC's words change, else `cut` or `narrow`).
 
 Every finding carries `file:line`, its class, its rule ID and a tag from your pack's tag line. In JSON output a `nit` has `severity` `advisory`.
 
@@ -171,7 +173,7 @@ Review only the files in the handoff (or the diff). Do not expand into unchanged
 [Only two cases are an `ask`: you checked and cannot confirm the premise, or the defect is real and more than one correction is defensible. A defect with one clear correction is a `fix`. Finish every check that you can run yourself.]
 
 ### Plan impact
-[A finding whose fix changes the plan, in the fixed `PLAN-IMPACT:` block (assumed, found, changes, acceptance_criteria, cause, optional kind); in JSON output, the finding's `plan_impact` object. Omit when empty.]
+[A finding whose fix changes a ticket criterion, as the core's `PLAN-IMPACT:` block; in JSON output, the finding's `plan_impact` object. Omit when empty.]
 
 ### Nit
 [One combined line. Never fixed, never re-raised. Omit when empty.]
