@@ -35,7 +35,7 @@ Run `clear-review-notes` first, even after a user commit. Report removals; stop 
 When the user sends this task straight from a phase stop to close, mark that stop answered as `~/.claude/skills/code/SKILL.md` § Phase end says.
 Keep the returned plan, folder and criteria target through cleanup. Only a null `task_dir` means no folder to clean up. `extra_files` are the folder's files that are not plan files: move each one worth keeping out with `git mv`, unchanged. A lane commits the move before Step 2, a user close in Step 7.
 
-**Ticket.** With a `00-ticket.md` in the task dir, refetch the ticket from the source it names (Jira per `~/.claude/skills/_shared/jira-ticket.md`) and rewrite that file's `## Comments` section. When git tracks it, commit it at the same time as such a move. A ticket that only a local file or this folder holds has nothing to refetch: keep it as it is. With a `prior-work.md`, run `/escape prod`.
+**Ticket.** With a `00-ticket.md` in the task dir, refetch the ticket from the source it names (Jira per `~/.claude/skills/_shared/jira-ticket.md`) and rewrite that file's `## Comments` section. When git tracks it, commit it at the same time as such a move. A ticket held only in a file has nothing to refetch. With a `prior-work.md`, run `/escape prod`.
 
 `<criteria>` is the ticket, task dir or plan resolved here or named by the caller; the ticket's ACs always count. For a ticket-only run with no task dir, pass GitHub issues as they are (each its url or `owner/name#n`, space-separated) and write no `00-ticket.md`. Fetch any other ticket per `jira-ticket.md` into `00-ticket.md` in the folder `bash ~/.claude/scripts/tools/resolve-task-dir.sh --branch-home` prints: then task dir and `<criteria>`.
 
@@ -91,9 +91,9 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 **Decide before any edit.** Give every line of the list one end:
 
 - **The user decides** (`ask`): a change to a ticket AC, also one that the plan or its decision log made without the user's recorded sign-off, a criterion left broken, a product or scope choice, protected text (the review loop's § Step 4), a dependency, whatever **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` holds, and any fix that gives or takes access to see, change or delete something where no AC asks for it.
-- **You decide** the rest: `fix`, or `rejected` only when the code shows the claim wrong. The plan, a planner's choice and the cost are no reasons: only the ticket and the user's own rulings settle one.
+- **You decide** the rest: `fix`, or `rejected` only when the code shows the claim wrong. The plan, a planner's choice, the cost and that older code does the same are no reasons: only the ticket and the user's own rulings settle one.
 - **A copy, second name or other upkeep fault** is a `fix`, however small. It stays only by a user ruling that names it, or as `left apart` with the change that must not cross, when Step 4's `copy-reviewer` agrees.
-- **How far a repair goes:** `~/.claude/agents/repair-reviewer.md` § What a repair must hold, line 5. Keep its lists in `<state>`. Its held repeats are ONE `ask` that stops the close before Step 5: a line each with what, places, files, and your recommendation: here, or in a cleanup branch right after. Never ask again once `<state>` holds the answer. Ruled to the cleanup branch, they go in the last message and hold nothing back.
+- **How far a repair goes:** `~/.claude/agents/repair-reviewer.md` § What a repair must hold, line 5. Keep its lists in `<state>`. A repeat you count at 4 files or more waits for Step 4, where `repair-reviewer`'s own count decides. The held repeats are ONE `ask` that stops the close before Step 5: a line each with what, places, files, and your recommendation: here, or in a cleanup branch right after. Never ask again once `<state>` holds the answer. Ruled to the cleanup branch, they go in the last message and hold nothing back.
 - **An open point, or a problem that breaks a criterion**, whoever found it, you included, ends as `fix`, as `rejected` with the code or test that shows it harmless, or as an `ask` that says what goes wrong for a user and names any criterion it breaks. Never deferred, "as before the branch", a known limit or a side note; what only CI can show is an `ask` that names the job.
 - **Deferred:** nits of `code-reviewer` and `docs-reviewer`. File no ticket unasked. A missing test is a finding only for a ticket AC's happy path: drop any other.
 
@@ -109,7 +109,7 @@ For an ask that stops it, hold the finding and every fix that depends on the ans
 
 Check your own repair, `git diff <pre-pass tree> <after-pass tree>`, against § What a repair must hold. Fix what shows; retake the after-pass snapshot. Then send in ONE message, fresh:
 
-- `repair-reviewer`: `<repo>`, both trees, the fixes, the lists of places, the ticket, and how its app starts.
+- `repair-reviewer`: `<repo>`, both trees, the fixes, the lists of places, the repeats to count, the ticket, and how its app starts.
 - `name-reviewer`, `smell-reviewer` and the app code's two `copy-reviewer`s as in Step 2, plus the pairs left apart, the held repeats and the repair's diff, never earlier finds.
 
 Take finds through Step 3. Check a later repair likewise and send `repair-reviewer` alone, until nothing is broken.
@@ -125,7 +125,7 @@ Before Step 5, reread every answer and `<state>`: a problem still `open` or `fix
    - the plan's Manual Verification items, each with at most a minute's wait.
 
    Ask once more for one its answer skips. Fix what is not met by Step 3, and through Step 4, then have it recheck that.
-2. **Checks, once, last.** Run the tests, lint and type checks of the parts `git diff --name-only <base>` shows, with the commands the repo documents (CLAUDE.md, README, package scripts, CI workflow), and each plan Automated Verification command those do not cover.
+2. **Checks, once, last.** Run the tests, lint and type checks of the parts `git diff --name-only <base>` shows, with the repo's documented commands, and each plan Automated Verification command those do not cover.
    - Never run a whole suite. Narrow a command that would, a plan's included, to the changed parts.
    - A cached answer counts as run; never clear or move a cache. So does a test Step 3 ran, when nothing changed since.
    - Add the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the failed command. Call a failure older than the branch only after the same test fails on a copy of the base.
@@ -140,7 +140,7 @@ Before Step 5, reread every answer and `<state>`: a problem still `open` or `fix
 
 - One row each: what goes wrong, and for whom. Why and where stand in the report.
 - Failed checks, criteria not met and the subjects of the asks come first, then the rest by harm.
-- Never leave one out or join two. With more than 12, give one row to a group, with its number.
+- Leave none out, join none. Above 12, one row a group, with its number.
 - A case that only a fake or the docs of an outside service showed gets a row: the case, and what goes wrong if the real one acts otherwise.
 - An open upkeep fault makes it `not finished`. Show each with both places' code. Never say clean, but that two looks read the app code, one the tests, and miss about one such fault in six. `resume`: one more.
 
@@ -169,7 +169,7 @@ The parts of the report:
 
 ## Step 7: commit and guarded cleanup
 
-Before any edit, staging, commit or cleanup after the walk, run `clear-review-notes`; stop on conflict. When it says that notes are still staged, stage the reviewed changes again.
+Before any edit, staging, commit or cleanup after the walk, run `clear-review-notes`; stop on conflict. If notes are still staged, restage the reviewed changes.
 
 - **User close:** Never commit or delete anything before the user approves, after the last message. When the branch is pushed, read CI status for the reviewed commit with `gh run list --branch <branch> --json headSha,status,conclusion` and report it. Never ask the user to wait, push, or open a PR. Write no evidence or tick in the plan, run no `check-plan`, and never ask about an ADR or add its line to the plan.
 - **Autonomous lane:**
