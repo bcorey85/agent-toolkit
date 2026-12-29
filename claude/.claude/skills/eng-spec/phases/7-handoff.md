@@ -46,7 +46,7 @@
     - End on `Reply by number, or say yes to all.` A yes to all never covers a line that needs
       its own yes: mark it as Q7 is marked, and name it beside the yes to all. Offer none when each line needs its own.
 
-    Before you send it, add `Listed under Check these on <date>` to the block and the spec line of each choice and word on the lines of **Check these**, topics apart.
+    Before you send it, add `Listed under Check these on <date>` to the block and the spec line of each choice and word in **Check these**, topics apart; in a word ruling, after `<who>`.
 
     No open ⚠ → ask nothing; continue to 18a and send the message at handoff.
 

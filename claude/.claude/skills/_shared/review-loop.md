@@ -250,7 +250,7 @@ Acceptance criteria: <plan folder>/acceptance-criteria.md      (when it exists)
 <Applicable dependency approvals and sources not already in the notes, if any>
 Before editing, Read only **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` (from that heading to **Plan impacts**).
 
-Fix only the findings listed below. Do not refactor, rename, restructure, abstract or improve anything the fix does not need: a focused 5-line fix is the right output, not a 50-line cleanup PR. When the right fix reaches beyond this branch, **Tradeoff decisions** says whether to do it or ask. Leaving one version of what the fix adds or changes, per the check for second versions in your agent instructions, is part of the fix.
+Fix only the findings listed below, other sites as `coder-core` says. Do not refactor, rename, restructure, abstract or improve anything the fix does not need. When the right fix reaches beyond this branch, **Tradeoff decisions** says whether to do it or ask. Leaving one version of what the fix adds or changes, per the check for second versions in your agent instructions, is part of the fix.
 
 When a fix changes a signature, a return type or a behavior that callers rely on, update every caller and consumer in the same pass.
 

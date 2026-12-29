@@ -19,7 +19,7 @@ queue: "1111"
 ## Change
 
 **Orders that a normal session meets**
-- Old code with the same defect that the branch has no part in is reported, not fixed. The builder's core now says so, and the close no longer has a line of its own.
+- Old code with the same defect that the branch has no part in is reported, not fixed. The builder's core now says so, and the close and the fix packet point to it: a fix still reaches every other site inside the branch.
 - What a plan's handoff lists under **Check these** is ruled, the glossary words on their shared line too. The handoff marks those choices in the decision log, so the builder and the reviewers can see it. A choice named only by topic stays the planner's, and nobody asks about it.
 - `/refactor` keeps nits out of the work list and names them in the report; an ask that the session accepts goes in. It says that a coder builds there in place of `/code`.
 - `/reflect` does not count a repeat that the build had to move as work out of scope.
