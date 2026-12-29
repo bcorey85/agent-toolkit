@@ -107,7 +107,7 @@ For an ask that stops it, hold the finding and every fix that depends on the ans
 
 ## Step 4: what the fixes broke or left
 
-Check your own repair, `git diff <pre-pass tree> <after-pass tree>`, against the same section and `~/.claude/agents/copy-reviewer.md` § The repair. Fix what shows and retake the after-pass snapshot. Then send in ONE message, both fresh:
+Check your own repair, `git diff <pre-pass tree> <after-pass tree>`, against § What a repair must hold and `~/.claude/agents/copy-reviewer.md` § The repair. Fix what shows and retake the after-pass snapshot. Then send in ONE message, fresh:
 
 - `repair-reviewer`: `<repo>`, both trees, the fixes, the ticket, and how its app starts.
 - `copy-reviewer`: `<repo>`, `part: repair`, both trees, the ticket, `branch-prep`'s pairs and the pairs left apart, never earlier finds.
