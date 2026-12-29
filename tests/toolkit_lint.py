@@ -49,7 +49,8 @@ LIST_ENTRY = rf"(?:{QUOTED}|\w[\w.-]*)"
 GAP = r"[ \n]*"
 INLINE_LIST = rf"\[{GAP}{LIST_ENTRY}(?:{GAP},{GAP}{LIST_ENTRY})*{GAP},?{GAP}\]"
 BLOCK_LIST = rf"(?:\n  - (?:{QUOTED}|{UNQUOTED}))+"
-HEADER_FIELD = re.compile(rf"[\w-]+:(?: (?:{QUOTED}|{UNQUOTED}|{INLINE_LIST})|\n  {INLINE_LIST}|{BLOCK_LIST})(?:\n|\Z)")
+FIELD_VALUE = rf"(?: (?:{QUOTED}|{UNQUOTED}|{INLINE_LIST})|\n  {INLINE_LIST}|{BLOCK_LIST})"
+HEADER_FIELD = re.compile(rf"([\w-]+):{FIELD_VALUE}(?:\n|\Z)")
 
 
 def _is_hook_script(rel_path):
@@ -225,12 +226,14 @@ def check_unreferenced_scripts(repo_root):
 
 
 def unreadable_header_line(header):
-    """The first line of the header text at which a field of no known form starts, or None."""
+    """The first line of the header text at which a field of no known form or with a repeated key starts, or None."""
+    keys = set()
     position = 0
     while position < len(header):
         field = HEADER_FIELD.match(header, position)
-        if field is None:
+        if field is None or field.group(1) in keys:
             return header[position:].partition("\n")[0]
+        keys.add(field.group(1))
         position = field.end()
     return None
 
@@ -246,7 +249,9 @@ def check_prompt_headers(repo_root):
             continue
         line = unreadable_header_line(header.group(1))
         if line is not None:
-            message = f"{rel}: header line is no valid YAML, or a form TL009 does not know: {line[:100]}"
+            message = (
+                f"{rel}: header line repeats a key, is no valid YAML or has a form TL009 does not know: {line[:100]}"
+            )
             violations.append((1, "TL009", message))
     return violations
 

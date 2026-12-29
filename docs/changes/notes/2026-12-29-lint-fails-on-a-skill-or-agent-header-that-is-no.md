@@ -16,7 +16,7 @@ queue: "1117"
 
 ## Change
 
-- `tests/toolkit_lint.py` has a check TL009. It reads the header of each agent, rule, skill and reviewer pack file, and fails on a line that is no valid YAML.
+- `tests/toolkit_lint.py` has a check TL009. It reads the header of each agent, rule, skill and reviewer pack file, and fails on a line that is no valid YAML or repeats a key.
 - The toolkit has no YAML parser, so TL009 knows only the header forms the toolkit uses. It also refuses a valid form that is new here, until that form is added.
 
 ## Evidence

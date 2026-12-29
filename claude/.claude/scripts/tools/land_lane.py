@@ -749,7 +749,7 @@ def stop_on_stranded_scenarios(lane, remote_base, _vouched, _repo):
     refusals = "\n".join(report.refusals)
     raise LandError(
         f"the rule-text check stops this landing; nothing was pushed:\n{refusals}\n"
-        f"what to do, and in which order to land: {script_utils.agent_evals_dir()}/METHOD.md, "
+        f"for a stranded scenario, what to do and in which order to land: {script_utils.agent_evals_dir()}/METHOD.md, "
         "section `Each rule keeps one home`"
     )
 
