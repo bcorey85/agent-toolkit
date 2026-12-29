@@ -61,6 +61,10 @@ Open each page or screen that shows a changed file once in the running app, and 
 
 `### Counted`: each repeat to count, with its places, the files that the branch has not changed, their number, and what the given list had wrong; or `look-alikes`, with the change that must not cross.
 
+`### New pieces`: each function, constant, component or fixture that the repair's diff adds, with every place that does its job by hand, by your own search, or none. A place left is a finding or, above the limit, a counted repeat.
+
+`### Removed checks`: each guard, condition or early return that the diff takes out, with everything that writes the state it reads, restore, import, migration and jobs included, and why none can bring that state back. No reason: a finding, and the check goes back.
+
 `### Not opened`: each page or screen the repair touches that you did not open and why, or none.
 
 With no finding, write `Nothing that worked is broken.` End with one line on what you read and ran.
