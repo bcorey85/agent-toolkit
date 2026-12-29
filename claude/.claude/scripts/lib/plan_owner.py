@@ -20,7 +20,8 @@ PLAN_OWNER_RULE_CONDITION = "the ticket's own words, or with no ticket the user'
 # Who owns a ticket's criteria, and so who may cut or reword one. A ticket copied from GitHub issues names each in a
 # `Source:` line; a `hitl` label there means a person wrote the criteria.
 CRITERIA_OWNER_RULES = {
-    CRITERIA_OWNER_USER: "only the user's recorded sign-off (who and when) cuts, narrows or rewords an AC",
+    CRITERIA_OWNER_USER: "only the user's recorded sign-off (who and when) cuts or narrows an AC, or rewords one so "
+    "that another result passes; the orchestrating session rules on any other reword and records it",
     CRITERIA_OWNER_PLAN: "the plan author wrote the criteria (the ticket has no criteria heading, or there is no "
     f"ticket): the session may cut or reword one while {PLAN_OWNER_RULE_CONDITION}, "
     "records the ruling in the plan's decision log "

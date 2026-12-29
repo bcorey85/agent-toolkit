@@ -705,9 +705,16 @@ def drift_from_entries(ticket_entries, criteria_text, spec_text, criteria_name, 
                 f"`Ticket #{entry['number']}` in `--ruling`)"
             )
             continue
-        failures.append(
+        failure = (
             f"{criteria_name}: ticket AC {entry['number']} reads {entry['text'][:100]!r}: no AC in "
             f"the criteria file carries this wording and no sign-off names it. Copy it verbatim into one "
             f"AC, or record the user's sign-off (who and when) naming it"
         )
+        if names_ticket_ac(ac_lines, entry):
+            failure += (
+                ". When the new words let no other result pass, the orchestrating session's line in "
+                "`03-decisions.md` is enough: `Standing ruling by <who> at <YYYY-MM-DD>: <a short paraphrase, "
+                "no quote marks> covers: rewords`"
+            )
+        failures.append(failure)
     return failures
