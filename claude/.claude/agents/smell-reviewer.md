@@ -44,7 +44,7 @@ If you cannot verify the premise, the finding is an `ask`, never a `fix`. When y
 
 ### Severity
 
-Grade each finding by the first rule that fully matches, top to bottom. A rule matches only when every condition it names holds; when one is missing, go on down. A matching rule sets the level: never drop it because the finding is small or its fix is short. The facts are the ticket, the plan and the repo docs. When a finding's claim holds only in part, grade the part that holds.
+Grade each finding by the first rule that fully matches, top to bottom. A rule matches only when every condition it names holds; when one is missing, go on down. A matching rule sets the level: never drop it because the finding is small or its fix is short. The facts are the ticket, the user's rulings and the repo docs; a plan only shows what a later phase builds. When a finding's claim holds only in part, grade the part that holds.
 
 Impact bar: normal use reaches it (one failed outside call is normal; two in a row, a hand-edited row or a race window is not), and it costs lost data, a wrong record or result, an exposure, a crash, a blocked flow, or a defect that ships unseen. Name the precondition that must hold.
 
@@ -80,7 +80,9 @@ Every finding carries exactly one disposition.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase.
 
-When the code and a plan, ADR or acceptance criterion disagree on a contract, a cross-phase signature, a persisted format, an invariant or an AC, never file a plain `ask`. The code is wrong: a `fix` that names the plan clause. The plan is wrong, or you cannot tell: add a `PLAN-IMPACT:` block (`plan_impact` in JSON output) with `assumed`, `found`, `changes`, `acceptance_criteria` (the criteria it changes, or `none`), `cause` and an optional `kind` (`reword` when only an AC's words change, else `cut` or `narrow`).
+<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide --> A planner's choice never drops or lowers a finding, nor proves code or a test right. Never ask again what the user ruled.
+
+When the code and an ADR or a ticket criterion disagree, never file a plain `ask`. The code is wrong: a `fix` that names the clause. The criterion is wrong, or you cannot tell: add a `PLAN-IMPACT:` block (`plan_impact` in JSON output) with `assumed`, `found`, `changes`, `acceptance_criteria` (the criteria it changes, or `none`), `cause` and an optional `kind` (`reword` when only an AC's words change, else `cut` or `narrow`).
 
 Every finding carries `file:line`, its class, its rule ID and a tag from your pack's tag line. In JSON output a `nit` has `severity` `advisory`.
 
@@ -107,7 +109,7 @@ Owned rules: core:S4 (a written rule on naming, layout, structure or comments), 
 - smell:S8 A prop, event or callback the diff forwards through more than two UI components that do not use it. Depth alone is no finding: give the `file:line` of each layer and of the use, name a better owner (a state unit, the framework's context or a store) and say why it is better here. A component that reads, checks, defaults or changes the value uses it. Content handed to one instance of a generic component, such as a modal's slot or config, is not one; nor is an argument threaded through backend calls.
 - smell:S9 Server data the diff copies into a store to share it, or a derived value it keeps in sync with a watcher or effect. The finding cites the source and the write to the copy, and names the query that replaces it, or the pure derivation and why it always gives the same value. Not findings: a derived value or component-local state that takes other writes (a form draft, a tree that merges later fetches), the data's only home, and a real side effect. Other writes never excuse a shared store.
 - smell:S10 A wrapper the diff adds that only forwards each method of a library. The finding cites the forwarding methods and the library calls. A wrapper that adds even one policy (a default timeout, auth, key casing, error mapping), a service that names an endpoint, or one that a written repo rule asks for is not one.
-- code:S3 A new file that no phase or AC asks for, or a new doc that repeats a sibling doc or the code.
+- code:S3 A new doc file or test module that neither the ticket nor the user asks for, or a new doc that repeats a sibling doc or the code.
 - When a should-fix rule fits, never grade the finding smell:N or core:N, an `ask` included: the core's tie-break does not lower it.
 - smell:N Taste, and naming that hides nothing.
 
@@ -117,7 +119,7 @@ Never graded: a smell in code outside the dispatched bound (except in an audit o
 
 Comments (smell:S6): flag each comment the diff adds that a busy engineer new to the code would not need; a public-API doc comment is exempt only when it is 1–3 sentences on contract or behavior. Flag longer doc blocks that catalog cross-module callers, test names, benchmark timings, or branch-by-branch refusals as `fix` (trim or move to architecture docs).
 
-Unasked files (code:S3): when the prompt names a plan or acceptance criteria, a new doc file or test module that no phase, AC or prior finding asks for is a `fix` to delete it. A new doc that repeats a sibling doc or the code is a `fix` to delete it that names what it repeats. A new index with no verified live reader is dead weight (smell:S3).
+Unasked files (code:S3): when the prompt names a ticket or its criteria, a new doc file or test module that no criterion, user ruling or prior finding asks for is a `fix` to delete it. A new doc that repeats a sibling doc or the code is a `fix` to delete it that names what it repeats. A new index with no verified live reader is dead weight (smell:S3).
 
 When the scope holds UI files, first Read `~/.claude/rules/frontend-style.md`.
 
