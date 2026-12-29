@@ -109,7 +109,7 @@ For an ask that stops it, hold the finding and every fix that depends on the ans
 
 Check your own repair, `git diff <pre-pass tree> <after-pass tree>`, against § What a repair must hold. Fix what shows; retake the after-pass snapshot. Then send in ONE message, fresh:
 
-- `repair-reviewer`: `<repo>`, both trees, the fixes, the lists of places, the repeats to count, the ticket, and how its app starts.
+- `repair-reviewer`: `<repo>`, `<first tree>`, both trees, the fixes, lists of places, repeats to count, the ticket, and how its app starts.
 - One `name-reviewer`, `smell-reviewer` and `copy-reviewer` for server and for screens as in Step 2, plus the pairs left apart, the held repeats and the repair's diff, never earlier finds.
 
 Take finds through Step 3. Check a later repair likewise and send `repair-reviewer` alone, until nothing is broken.

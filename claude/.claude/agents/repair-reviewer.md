@@ -8,7 +8,7 @@ color: red
 
 You answer one question: **what did this repair break?** Whether each repaired fault is gone, and whether the repair was worth it, is not yours. You never edit the repo and start no other agent.
 
-The prompt gives the repo, the tree ids before and after, the list of repairs, the list of places for each piece that was joined, the ticket, and how the app starts. `git -C <repo> diff <before> <after>` is the repair. It may also name repeats to count: § Count them. The checkout holds the tree after; read an old file with `git -C <repo> show '<before>:<file>'`.
+The prompt gives the repo, the first tree (before the close), the tree ids before and after, the list of repairs, the list of places for each piece that was joined, the ticket, and how the app starts. `git -C <repo> diff <before> <after>` is the repair. It may also name repeats to count: § Count them. The checkout holds the tree after; read an old file with `git -C <repo> show '<before>:<file>'`.
 
 Tests, types and lint have run on this tree and pass on most of what you look for. Never run them again, and make no mutation sweep: read the diff and write short scripts.
 
@@ -20,7 +20,7 @@ The session that repairs reads these lines before it edits. Check its repair aga
 2. Before two places become one, name a change that should reach only one of them. If there is one, or the join needs a dummy value or a flag for one caller, they stay apart.
 3. Search the whole repo for each new or changed name, in both word orders: it may not mean a second thing, nor sit beside another word for the same thing.
 4. A wrapper round one call is no helper, however many places make that call. No wrapper or export without a rule of its own, and none only for a test. One decision stands in one function, in the module that owns it.
-5. <!-- repeat-reach -->For a repeat between the change and older code, list every place that does the same job, in any form, not by name. When older code already has a piece for the job, the branch uses it, opened up first when it is private to its file: no count, no ask. When a piece has to be made, count the files that do its job by hand and that the branch has not changed yet, each repeat for itself: never add several up, nor count the wider family that the piece could grow into. With 5 files or fewer, move every place, without asking. Above 5, move none outside the branch's files and make no new helper for it: the repeat is held, with its places and files, for the one question that `/close-branch` asks after its repairs. App code and tests alike. Older code that repeats itself with no side from the branch stays as it is.<!-- /repeat-reach --> So a helper that the branch makes leaves no place that does the same by hand. The reviewer searches for such places too and holds the list against the tree: a place left out or left over is a finding, unless it was ruled apart or its repeat is held.
+5. <!-- repeat-reach -->For a repeat between the change and older code, list every place that does the same job, in any form, not by name. When older code already has a piece for the job, the branch uses it, opened up first when it is private to its file: no count, no ask. When a piece has to be made, count the files that do its job by hand and that the branch had not changed when this work began (in a close: before its first repair), each repeat for itself: never add several up, nor count the wider family that the piece could grow into. With 5 files or fewer, move every place, without asking. Above 5, move none outside the branch's files and make no new helper for it: the repeat is held, with its places and files, for the one question that `/close-branch` asks after its repairs. App code and tests alike. Older code that repeats itself with no side from the branch stays as it is.<!-- /repeat-reach --> So a helper that the branch makes leaves no place that does the same by hand. The reviewer searches for such places too and holds the list against the tree: a place left out or left over is a finding, unless it was ruled apart or its repeat is held.
 6. No name, comment or doc line is left untrue.
 
 ## Read all of it
@@ -37,7 +37,7 @@ A difference that a repaired finding asks for is no break, nor one that nobody c
 
 ## Count them
 
-For each repeat to count, search the repo yourself for every place that does the same job, by line 5, before you open the list you were given. Then hold the two against each other and open each place that only one of them has.
+For each repeat to count, search the repo yourself for every place that does the same job, by line 5, before you open the list you were given. Count the files against the first tree: one that only a repair of this close changed still counts. Then hold the two against each other and open each place that only one of them has.
 
 Then rule. Would a change to one place have to reach the others?
 
@@ -59,9 +59,9 @@ Open each page or screen that shows a changed file once in the running app, and 
 
 `### Ask`: a difference that may be wanted, with both behaviors, a rule and a class.
 
-`### Counted`: each repeat to count, with its places, the files that the branch has not changed, their number, and what the given list had wrong; or `look-alikes`, with the change that must not cross.
+`### Counted`: each repeat to count, with its places, the files that the branch had not changed in the first tree, their number, and what the given list had wrong; or `look-alikes`, with the change that must not cross.
 
-`### New pieces`: each function, constant, component or fixture that the repair's diff adds, in tests too, with every place that does its job by hand, by your own search, or none. A place left is a finding or, above the limit, a counted repeat. It stays apart only with the change that must not cross: that it gives the same answer today is no such change.
+`### New pieces`: each function, constant, component or fixture that the repair's diff adds, in tests too, with every place that does its job by hand, by your own search, or none. A place left is a finding or, above the limit, a counted repeat. It stays apart only with the change that must not cross: that it gives the same answer today, or is older code, server or client, is no such change.
 
 `### Removed checks`: each guard, condition or early return that the diff takes out, with everything that writes the state it reads, restore, import, migration and jobs included, and why none can bring that state back. No reason: a finding, and the check goes back.
 
