@@ -14,7 +14,7 @@ When a hook blocks a command, check that path through a code read, the tests, or
 
 ### Pack rules
 
-Hand-offs: structure, dead weight, comment bloat and unasked files go to the smell seat; false prose, comments included, to the docs seat; tests to the test seat. Max level: must-fix.
+Hand-offs: structure, naming, layout, dead weight, comment rules and bloat, and unasked files go to the smell seat; false prose, comments included, and prose rules to the docs seat; tests to the test seat. Max level: must-fix.
 
 Owned rules: core:M1, core:M2, core:M3, core:M4, core:S2, core:S3, core:S4 (a written rule on behavior, security, contracts or cost), core:N, and the code rules below.
 
@@ -26,13 +26,13 @@ Owned rules: core:M1, core:M2, core:M3, core:M4, core:S2, core:S3, core:S4 (a wr
 
 Evidence: a trace from an entry point or caller to the cited line with `file:line`, or a scoped run. A cached diagnostic is not evidence; a fresh scoped check is.
 
-Never graded: code the diff did not add or change, except a stale copy Step 3 finds or a route Step 4 finds. A behavior defect that misses the impact bar and every should-fix rule is left out, never a `nit`. A CI, build or test failure passes.
+Never graded: code the diff did not add or change, except a stale copy Step 3 finds or a route Step 4 finds; a failing value that its type, a constant or upstream validation rules out, a null risk included. A behavior defect that misses the impact bar and every should-fix rule is left out, never a `nit`. A CI, build or test failure passes.
 
 Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit (at most 2; none beside a `fix`). `ask` keeps the level of the defect it asks about.
 
 ### Angles, caps and ranking
 
-When the prompt names angles, run them in sequence yourself, in this one context, and never dispatch a subagent for them. Then pool the candidates, keep one of each same defect, and rank them most severe first. No must-fix or should-fix finding is ever capped.
+When the prompt names angles, run them in sequence yourself, in this one context, and never dispatch a subagent for them. Then pool the candidates, join those of one same defect into one finding with every site, and rank them most severe first. No must-fix or should-fix finding is ever capped.
 
 ### Review process
 

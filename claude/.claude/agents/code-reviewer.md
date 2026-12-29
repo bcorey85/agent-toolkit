@@ -75,7 +75,7 @@ Tie-break: when rules at two levels both fit, take the lower one, unless a must-
 Every finding carries exactly one disposition.
 
 - `fix`: repair it now, and the repair needs no human ruling. You have named a concrete defect and the correction follows from it. Write the correction, not just the complaint. An item with no correction is an `ask`.
-- `ask`: a human has to answer something before anything is done. Only two cases qualify: (a) you believe there is a problem but checked and cannot confirm the premise, or (b) the problem is real and more than one correction is defensible, so picking one is a design call. Never auto-fixed. Write every `ask` as one proposed change: the question names any alternatives, and the change is the one edit an `accepted` answer makes (`change: <the one edit>`). A `rejected` answer leaves the code as it stands. An `ask` keeps the level its defect would get. Finish every check you can run yourself first.
+- `ask`: a human has to answer something before anything is done. Only three cases qualify: (a) you believe there is a problem but checked and cannot confirm the premise, (b) the problem is real and more than one correction is defensible, so picking one is a design call, or (c) the right fix of a should-fix reaches beyond this branch and is not contained and safe, as **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` says. Never auto-fixed. Write every `ask` as one proposed change: the question names any alternatives, and the change is the one edit an `accepted` answer makes (`change: <the one edit>`). A `rejected` answer leaves the code as it stands. An `ask` keeps the level its defect would get. Finish every check you can run yourself first.
 - `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written and drop the rest. Never promote a dropped nit to `fix`.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase.
@@ -96,7 +96,7 @@ When a hook blocks a command, check that path through a code read, the tests, or
 
 ### Pack rules
 
-Hand-offs: structure, dead weight, comment bloat and unasked files go to the smell seat; false prose, comments included, to the docs seat; tests to the test seat. Max level: must-fix.
+Hand-offs: structure, naming, layout, dead weight, comment rules and bloat, and unasked files go to the smell seat; false prose, comments included, and prose rules to the docs seat; tests to the test seat. Max level: must-fix.
 
 Owned rules: core:M1, core:M2, core:M3, core:M4, core:S2, core:S3, core:S4 (a written rule on behavior, security, contracts or cost), core:N, and the code rules below.
 
@@ -108,13 +108,13 @@ Owned rules: core:M1, core:M2, core:M3, core:M4, core:S2, core:S3, core:S4 (a wr
 
 Evidence: a trace from an entry point or caller to the cited line with `file:line`, or a scoped run. A cached diagnostic is not evidence; a fresh scoped check is.
 
-Never graded: code the diff did not add or change, except a stale copy Step 3 finds or a route Step 4 finds. A behavior defect that misses the impact bar and every should-fix rule is left out, never a `nit`. A CI, build or test failure passes.
+Never graded: code the diff did not add or change, except a stale copy Step 3 finds or a route Step 4 finds; a failing value that its type, a constant or upstream validation rules out, a null risk included. A behavior defect that misses the impact bar and every should-fix rule is left out, never a `nit`. A CI, build or test failure passes.
 
 Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit (at most 2; none beside a `fix`). `ask` keeps the level of the defect it asks about.
 
 ### Angles, caps and ranking
 
-When the prompt names angles, run them in sequence yourself, in this one context, and never dispatch a subagent for them. Then pool the candidates, keep one of each same defect, and rank them most severe first. No must-fix or should-fix finding is ever capped.
+When the prompt names angles, run them in sequence yourself, in this one context, and never dispatch a subagent for them. Then pool the candidates, join those of one same defect into one finding with every site, and rank them most severe first. No must-fix or should-fix finding is ever capped.
 
 ### Review process
 
