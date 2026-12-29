@@ -5,12 +5,12 @@ title: "The only test that ties two copies of one fact is kept"
 description: "The test reviewer no longer deletes the only test that holds two copies of one fact equal, such as a label map or a limit that a screen repeats from the server."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-28T23:04:01-06:00"}
 seq: 35
-origin: "user"
-kind: "user-rule"
+origin: "session-report"
+kind: "structured"
+proof: ["2026-12-28-told-to-keep-the-only-test-that-ties-two-copies-of"]
 components: ["agent/test-reviewer"]
-evidence: ["user rule", "seeded round"]
+evidence: ["seeded round"]
 watches: []
-asked: "2026-12-28: one fact in two places must be fixed, so the last check that keeps two copies equal must not go"
 unmeasured: "Measured on one small branch and one guard branch, with planted tests. Real branches will show whether a test is kept as a tie although its two copies could be one."
 queue: "1108"
 ---
