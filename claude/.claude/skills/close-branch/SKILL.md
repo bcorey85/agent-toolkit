@@ -49,7 +49,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 1. Run `python3 ~/.claude/scripts/lib/close_state.py preflight . --base <base>`. Stop on refusal.
 2. Run `python3 ~/.claude/scripts/code/write_stop.py --start close-review-loop.md --repo '<repo>'`. Start the findings list in `<state>` with these, status `open`:
-   - from `<run folder>/stop.md`, when it is of this task: each point under `Still uncertain:` (without that heading, every limit, untested part or open point), each unanswered ask and each check only a person can do;
+   - from `<run folder>/stop.md`, when it is of this task: each point under `Still uncertain:` (without that heading, every limit, untested part or open point), each unanswered ask and each check only a person can do. An ask about second versions goes in no reviewer's prompt;
    - from a list of this task that was just moved: each line still `open` or `fix`, and each `ask` without a ruling.
 
    Write `<state>` after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding with its status (`open`, `fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`, `deferred: <reason>`), each ruling with who and when, each check result, each stray, and each unread or partly read file with its reviewer.
@@ -133,7 +133,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
    - A cached answer counts as run; never clear or move a cache. So does a test Step 3 ran, when nothing changed since.
    - Add the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the failed command. Call a failure older than the branch only after the same test fails on a copy of the base.
 3. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`, `iter=1` for Step 2 and `iter=2` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The `smell-reviewer` run uses the row `branch-prep` printed, per `~/.claude/skills/_shared/refactor-rows.md`. Log each deferred finding with `scope=branch-exit gate=branch-exit actioned=deferred`.
-4. **Credit**, after logging rows. Repeat Hygiene on the final tree with `branch-prep`; stop on scan failure, unresolved cases or added TODO comments or review notes. Snapshot as `reviewed_tree`. Credit only this checked tree, with changed-part checks passing, no open must-fix, unmet criterion or unread file:
+4. **Credit**, after logging rows. Repeat Hygiene on the final tree with `branch-prep`; stop on scan failure, unresolved cases or added TODO comments or review notes. `python3 ~/.claude/scripts/code/phase_log.py check --close` must exit 0; each row it prints after the count goes under `Left in the code:`. Snapshot as `reviewed_tree`. Credit only this checked tree, with changed-part checks passing, no open must-fix, unmet criterion or unread file:
    `python3 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --scope branch-exit --reviewers <each reviewer sent, without plan-verifier>`.
    A part only a person can check is unmet until the user says it passed (typed, or listed by `phase_rulings.py` as in Step 1). Then record that in `<state>` and, if the snapshot is still `reviewed_tree`, write the row. A lane sends the check to its orchestrating session and waits here.
 

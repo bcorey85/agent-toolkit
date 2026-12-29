@@ -3,7 +3,7 @@
 You run the review loop yourself: you dispatch the reviewers and the fix coder with the Agent tool, read their reports,
 run the checks, and decide each step. You never edit code or tests yourself, beyond Step 5's formatter run and put-back. Dispatch every agent in the foreground
 (omit `run_in_background`), so its Agent call returns its report; an id alone is waited on per `~/.claude/skills/_shared/fork-runner.md` § Waiting on an Agent. Dispatch a fresh agent for every step;
-continue an earlier one only for Step 4's two retries.
+continue an earlier one only for Step 4's two retries and its log of second versions.
 
 ## Inputs
 
@@ -197,6 +197,20 @@ Recheck it:
   once on the remaining findings if any, record the label error in `<state>`, and continue to Step 5.
 
 Keep the reviewer, `file:line` and checked labels with each finding.
+
+**The builder's log of second versions.** No prompt names it before the smell-reviewer's report has passed the checks
+above. In round 1, then run `python3 ~/.claude/scripts/code/phase_log.py show --after <its agent id>` in `<repo>`. With rows to rule,
+continue that reviewer once:
+
+```
+The builder left these second versions in the code. Run `python3 ~/.claude/scripts/code/phase_log.py show`, open every
+place of each row, and judge its reason by your rule on copies. For above-5, count the files yourself. Then record each:
+`python3 ~/.claude/scripts/code/phase_log.py rule <N> stands|open --why "<what the code shows>"`.
+```
+
+A row ruled `open` is a `fix` from that reviewer (class `duplication`, rule `smell:S1`). After its repair run
+`phase_log.py done <N>`, which refuses while a named place still stands. When the finding ends without a repair, `leave`
+the row with who decided that and why: it keeps the reviewer's objection, and nobody rules it again.
 
 - A finding on a file that does not exist in the repo is dropped, unless the diff deleted that file and the finding
   names a definition elsewhere that the deletion strands: then put it at that definition.

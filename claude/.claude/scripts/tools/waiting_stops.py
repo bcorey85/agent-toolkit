@@ -10,9 +10,11 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "code")]
 
 import code_run_folder
+import phase_log
 import script_core
 import script_utils
 from git_calls import REPO_ENVIRONMENT_NAMES
@@ -197,12 +199,29 @@ def show(stops, unmarked, errors):
         print(f"Unmarked: {len(unmarked)} (current branches: {display(', '.join(sorted(set(unmarked))))})")
 
 
+def check_second_versions(stop, checkout):
+    """Refuse a finished phase while its log of second versions has an open row, or a waiting stop lacks its lines."""
+    if stop.path.name != STOP_FILE or stop.label == "hold":
+        return
+    log = phase_log.PhaseLog(checkout)
+    held = phase_log.open_rows(log)
+    if held:
+        raise ValueError(f"a finished phase leaves no row open (else line 1 says hold): {'; '.join(held)}")
+    if not stop.waiting:
+        return
+    _written, lines = read_file(stop.path)
+    missing = [line for line in phase_log.summary(log) if line not in lines]
+    if missing:
+        raise ValueError(f"put each line of `phase_log.py check` into the stop; not there: {' | '.join(missing)}")
+
+
 def check_stop(path):
     try:
         stop = read_stop(path.absolute())
         if not stop:
             raise ValueError("missing stop file")
-        check_worktree(stop)
+        checkout = check_worktree(stop)
+        check_second_versions(stop, checkout)
     except (ValueError, OSError, RuntimeError) as error:
         print(display(f"{path}: {error}"), file=sys.stderr)
         return 1
