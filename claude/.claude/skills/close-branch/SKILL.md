@@ -90,16 +90,15 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 **Decide before any edit.** Give every line of the list one end:
 
-- **The user decides** (`ask`): a change to a ticket AC, also one that the plan or its decision log made without the user's recorded sign-off, a criterion left broken, a product or scope choice, protected text (the review loop's § Step 4), a dependency, whatever **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` holds, and any fix that gives or takes access to see, change or delete something where no AC asks for it.
-- **You decide** the rest: `fix`, or `rejected` only when the code shows the claim wrong. The plan, a planner's choice and the cost are no reasons: only the ticket and the user's own rulings settle one.
+- **Who decides.** Read `~/.claude/skills/_shared/rules/who-rules.md`. What the user decides is an `ask`; so is a criterion left broken, an AC that the plan changed without the sign-off it needs, and whatever **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` holds. The rest is yours: `fix`, or `rejected` when the code shows the claim wrong.
 - **An open point, or a problem that breaks a criterion**, whoever found it, you included, ends as `fix`, as `rejected` with the code or test that shows it harmless, or as an `ask` that says what goes wrong for a user and names any criterion it breaks. Never deferred, "as before the branch", a known limit or a side note; what only CI can show is an `ask` that names the job.
 - **Deferred:** nits. File no ticket unasked. A missing test is a finding only for a ticket AC's happy path: drop any other.
 
-**An ask stops the close** when its answer can change behavior, a check or a criterion, unless a phase stop already asked it and it is not under **The user decides**. Any other ask keeps its placeholder and goes into the last message.
+**An ask stops the close** when its answer can change behavior, a check or a criterion, unless a phase stop already asked it and it is not the user's to decide. Any other ask keeps its placeholder and goes into the last message.
 
 For an ask that stops it, hold the finding and every fix that depends on the answer, and take the other fixes through Step 4. Stop before Step 5, or at once when nothing can be fixed: save the snapshot as `ask_tree` in `<state>`, list every ask with its context, what waits on it and your recommendation, and end with `To go on: /close-branch resume <your ruling>`. A lane puts the list to its orchestrating session.
 
-**Fix the batch.** You make the edits, by `~/.claude/skills/coder-core/SKILL.md` § Fixing a review finding and § Tests are yours. With a plan, first run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'` and follow its first line on which words bind. Take the snapshot before and after: they are `<pre-pass tree>` and `<after-pass tree>`, in place of the loop's own tree commands. Touch only what a finding asks for, at every site with the same defect, and update every caller. In an older decision record that is one dated line, by `~/.claude/skills/adr/adr-template.md` § Discipline, and nothing above it changes; the words of a glossary entry are an `ask`. A new question goes back to **Decide before any edit**.
+**Fix the batch.** You make the edits, by `~/.claude/skills/coder-core/SKILL.md` § Fixing a review finding and § Tests are yours. With a plan, first run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'` and follow its first line on which words bind. Take the snapshot before and after: they are `<pre-pass tree>` and `<after-pass tree>`, in place of the loop's own tree commands. Touch only what a finding asks for, at every site with the same defect, and update every caller. In an older decision record that is one dated line, by `~/.claude/skills/adr/adr-template.md` § Discipline, and nothing above it changes. A new question goes back to **Decide before any edit**.
 
 **Check the batch** with the review loop's § Step 5, items 1 to 3. A removed lock or transaction, or a gutted change, stops the close. Read your own diff once against `~/.claude/skills/coder-core/quality-read.md` and fix what it shows. Then, when Step 4 will send a reviewer, run the tests the fixes added or changed, those only and once, with the output in `<run folder>/close-check.log`, and fix what is red. Run no other test, lint or type check before Step 5, except the query plan of a changed query.
 
@@ -127,12 +126,12 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 1. **Criteria.** With criteria, continue the same `plan-verifier` with SendMessage. If unreachable, send a new one the Step 2 prompt plus this message:
    - `recheck` and the head;
    - each criterion not yet met, and each whose code or tests changed since its answer;
-   - every item not fixed or disproved, asked and ruled ones too, with each criterion it breaks (not met without the user's sign-off);
+   - every item not fixed or disproved, asked and ruled ones too, with each criterion it breaks (not met without the sign-off it needs);
    - the tests the fixes changed, and the plan's Manual Verification items.
 
    Ask once more for one its answer skips. Fix what is not met by Step 3, and through Step 4 when round 2 has not run. Then have it recheck that and the Manual Verification items.
 2. **Checks, once, last.** Run the tests, lint and type checks of the parts `git diff --name-only <base>` shows, with the commands the repo documents (CLAUDE.md, README, package scripts, CI workflow), and each plan Automated Verification command those do not cover.
-   - Never run a whole suite. Narrow a command that would, a plan's included, to the changed parts. The last message says the suite is left to CI, or not run without CI.
+   - Never run a whole suite. Narrow a command that would, a plan's included, to the changed parts. The last message says the suite is left to CI, or, in a repo without CI, that nobody ran it.
    - A cached answer counts as run; never clear or move a cache. So does a test Step 3 ran, when nothing changed since.
    - Add the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the failed command. Call a failure older than the branch only after the same test fails on a copy of the base.
 3. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`, `iter=1` for Step 2 and `iter=2` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The `smell-reviewer` run uses the row `branch-prep` printed, per `~/.claude/skills/_shared/refactor-rows.md`. Log each deferred finding with `scope=branch-exit gate=branch-exit actioned=deferred`.
@@ -152,7 +151,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 The parts of the report:
 
 - **Findings:** each line of the list in `<state>`, with what happened to it: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, still open, or an ask. Then each effect on a user that stays, also when its criterion counts as met. Say if `stop.md` was missing or of another task.
-- **Criteria:** each as plan-verifier last answered it. What only a person can check stays open: say how to check it, and start no work on it after the commit. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.
+- **Criteria:** each as plan-verifier last answered it. What only a person can check stays open: say how to check it, and start no work on it after the commit. An overridden one names who signed and when; where only the user could sign and did not, write `not the user's sign-off: the AC stands`.
 - **Checks:** each command and its result, and whether credit was recorded, or why not. Then each case never seen on the real outside service, and what stood in for it.
 - **Not reviewed:** each file unread or read in part, by which reviewer, and the fixes no reviewer read; or none.
 - **Files:** what cleanup deletes (the plan folder, and each of `extra_files` by name; or none), each file `write_stop.py` moved, and the `excluded` files of `lane_check.py`.

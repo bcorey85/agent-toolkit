@@ -12,8 +12,8 @@ Per escape: _cheapest structural guard that would have caught it?_ First applica
    unrepresentable (e.g. token union turns `xxs` vs `2xs` into a compile error).
 2. **`convention`** — one line where coders/reviewers already look (project CLAUDE.md).
 3. **`gotcha`** — one dated line in the owning SKILL.md's `## Gotchas` (create if absent); for workflow defects, not code conventions.
-4. **`rule`** — a calibration line in the relevant agent file. Weakest rung —
-   use only when 1–3 are impossible.
+4. **`rule`** — one line in the planner's or the builder's text, only when 1–3 are impossible. A line in a
+   reviewer's file is the last resort.
 
 **Plan-stage escapes take a different rung** (code matched spec; no reviewer could catch): rungs 1–4 mostly don't apply. Take:
 

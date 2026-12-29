@@ -29,7 +29,7 @@ When work resumes, even in a fresh session or after a user commit, run `clear-re
 2. Write only this phase and its tests. For a mechanical sweep run one script and check its diff. At each safely deferred case leave one plain `TODO:` line where it belongs, no phase, plan or ticket number. No stubs or markers for proofs alone. Remove it when handled. Prevent harm now or stop safely. If forbidden, name the case only in the stop.
 3. Test the behavior the change can affect: the tests you wrote, the tests of the code you changed, and the tests of its unchanged callers. Name them by module or test, the browser tests of the screens you changed included. Run groups that share no database, port or file at the same time; put a long one in the background and work on. A wider run that the plan lists in this phase (a whole app, a whole suite, every browser test of a file) is left to the repo's CI, and is not run at all when there is no CI, unless the plan says the phase must not go on without it. Name each one you leave in the stop. Never run one, or the base, for reassurance. Never make an existing test pass by asking less of the code. A failure that looks older than your change holds the tick, unless the failing test covers no code this branch changed. Then say why from the code, and name the test in the stop: Step 5 of the close proves it on the base.
 4. Once the path runs, read this phase's `git diff HEAD` and new files in full as the next maintainer, past cutoffs. Fix local faults, remove unused code and recheck the paths list. After edits, reread changed hunks and rerun affected checks before ticking.
-5. **One version of each thing.** A second version is a defect even when the tests pass. Run the second-version check that `agents/coder.md` asks for before a hand-back, by its definition of a copy, now, before the phase stops. Also open every pair the helper search in `coder-core` listed, test helpers and test setup included, and change every site it names. Neither small size nor an existing pattern is a reason to keep two: name the rule that must be able to change for one and not the other. The stop names each pair left as two, with that rule.
+5. **One version of each thing.** A second version is a defect even when the tests pass. Run the second-version check that `agents/coder.md` asks for before a hand-back, by its definition of a copy, now, before the phase stops. Also open every pair the helper search in `coder-core` listed, test helpers and test setup included, and change every site it names. Neither small size nor an existing pattern is a reason to keep two: name the rule that must be able to change for one and not the other. The stop names each pair left as two, with that rule. A repeat above 5 files gets one line there too, with its places and files, and no ask. Each later stop carries these lines on. The stop of the last phase before `/close-branch` asks once for all of them: move them here, or in a cleanup branch.
 6. Look at `git status --short`: no scratch files, and no path that is staged but gone from disk.
 
 **Commits.** Only stage or commit with permission. “Go” at a phase stop is that permission; a phase the user has already committed needs none. Remove the walk first and stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call.
@@ -39,7 +39,7 @@ When work resumes, even in a fresh session or after a user commit, run `clear-re
 1. **Change file.** Only in a repo that has `.githooks/change-file-check`, run `python3 ~/.claude/scripts/code/phase_change_file.py`. On exit 1 write the change file it asks for and run it again. On exit 2 stop.
 2. **Lint and types**, on the finished tree: run the repo's own checks for what you changed, with the commands the repo documents, and any ban the phase sets, such as a search that must find nothing. Fix a real failure.
 3. **Tick** only with every started test result, each `agent-verified` result and no hold, failure or unanswered ask. Change this `## Phase Status` row from `- [ ]` to `- [x]`; otherwise leave it open and say why. Any later edit except adding or removing intact walk notes reopens the phase: restore `- [ ]` and repeat phase end.
-4. **Stop.** Prepare `<run folder>/stop.md` (first block) and a one-screen reply (second block, `~/.claude/display.md`). Copy the commit subject exactly. Give each uncertainty, ask and human check its own line in both. Only unchanged earlier points needing no answer now may share a count pointing to `stop.md` in the reply. Follow `~/.claude/skills/_shared/walk.md` last, then send. One `/code` run builds one phase: start no other until the user has answered. The one exception is a lane whose brief says to run every phase through: it writes the same block, no walk notes, commits and goes on.
+4. **Stop.** Prepare `<run folder>/stop.md` (first block) and a one-screen reply (second block, `~/.claude/display.md`). Copy the commit subject exactly. Give each uncertainty, ask and human check its own line in both. Only unchanged earlier points needing no answer now may share a count pointing to `stop.md` in the reply. Follow `~/.claude/skills/_shared/walk.md` last, then send. One `/code` run builds one phase: start no other until the user has answered. The one exception is a lane on the toolkit or on agent-evals: it writes the same block, no walk notes, commits and goes on.
 
 Prepend `Waiting: yes <branch> <phase ID or hold> <low or high> <feature lines added plus deleted> <ask count>` to every `stop.md` (`?` if unknown; `no` for a lane going straight on). When this task's go or feedback restarts work, first change only that `yes` to `no`. Check each write with `waiting-stops --check '<run folder>/stop.md'`.
 ```
@@ -60,7 +60,7 @@ Next: read; say “go”. `Commit subject: <plan's Commit line or <ticket id>: P
 **Phase <N> complete, risk <tag>.** <what changed for the user, in one sentence; the tests, in one>
 **New here:** <the paths, on one line>
 **Plan changed:** <only when you left it: each place in a few words, on one line>
-**Left as two:** <only when there are any: a line for each pair and its reason>
+**Left as two:** <only when there are any: a line for each pair and its reason, and for each repeat above 5 files>
 **Read first:** <walk count and start>
 **Not yet:** <as in stop.md>
 **Size:** <as in stop.md>
@@ -79,11 +79,13 @@ An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too, 
 
 **Size.** Count from the default branch's merge base, including uncommitted and new files. Exclude tests, docs, config and generated files from feature size. When the first commit, the first two or the first result hold more than half of the forecast and the plan did not say so, tell the user at the stop and propose another cut of what is left. Forecast what is left as its estimates times built over planned so far, when that is above 1. When the branch will pass the top of the forecast (2,000 lines without one), ask once what can ship now and what follows. After the user goes on, the size line carries the number; ask again only when the forecast grows by another fifth. Never cut a ticket line yourself.
 
-**The user's reply.** "Go" commits the phase per § Commits and starts the next at § Start or go on. A commit of the user's alone starts nothing. Feedback on the phase that just stopped is more work on it, as an edit after the tick. When feedback decides something, record it before you act: `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<their decision>'`. Record as `user` only what the user typed. A relayed approval counts only when `phase_rulings.py list '<repo>' --task '<task>' --by user` shows it.
+**The user's reply.** "Go" commits the phase per § Commits and starts the next at § Start or go on. A commit of the user's alone starts nothing. Feedback on the phase that just stopped is more work on it, as an edit after the tick. When feedback decides something, record it before you act: `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<their decision>'`. Record as `user` only what the user typed.
 
 **Heavy context.** When the session has compacted, or you start reading again what you read before, finish the phase, and name /clear, then `/code resume <plan path>`, as the next step in the stop. The files in § Start or go on carry the run over.
 
 ## Tradeoff decisions
+
+**Who decides.** <!-- who-rules -->The user decides: a change to a ticket AC, except where **Ticket Acceptance Criteria** in `~/.claude/CLAUDE.md` lets the session rule; who may see, change or delete something, where no AC says it; a dependency; protected text (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `settings.json`, a glossary entry's words); and a choice that is costly to undo. The session settles every other choice, open product behavior too, and shows it. A correct finding is never rejected: fix it, ask when its fix is the user's to decide, or only report it where **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` leaves the code alone. The plan, the cost and a small size are no reason to leave it. A user's answer that another session relays is pending until `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --task '<task>' --by user` shows it: the session that heard the user records it there.<!-- /who-rules -->
 
 Investigate first: trace the affected behavior and check the task, code and available rulings.
 
@@ -92,13 +94,15 @@ Investigate first: trace the affected behavior and check the task, code and avai
   - the scope of a substantial migration;
   - a requirement that needs a new mechanism much larger than the rest of the phase: give its size, what drives it, and a cheaper choice with what users would give up;
   - a path the plan never named that needs a mechanism of its own: give its size.
-- A finding whose right fix reaches beyond the branch:
+- A repeat between the change and older code: count and move it by the repeat rule in `~/.claude/agents/coder.md`. Within that rule's limit it is never held.
+- A defect that stands only in code the branch has no part in, neither changed nor called by its new code: leave it untouched and report it with its harm. Raise a serious one at once.
+- Any other finding whose right fix reaches beyond the branch:
   - Contained and safe (behavior stays the same and tests cover it): do it, and list the extra files in the report.
   - Large, behavior-changing or hard to undo: hold the choice for the user; no session rules it. Ask with the wider fix (what it improves, what it touches), the smaller fix (what stays behind) and a recommendation based on long-term health.
-  - A small finding, a late one, or one the old code has too is still fixed. A must-fix is fixed whatever it costs, so its ask only picks the fix.
+  - A small finding, a late one, or one that the changed code already had is still fixed. A must-fix is fixed whatever it costs, so its ask only picks the fix.
 - Before choosing or building on it, pause dependent work; continue independent work. An agent reports evidence, impact and the decision needed in `OPEN QUESTIONS`, plus `PLAN-IMPACT` for a changed ticket criterion.
 - Surface the decision before dependent work, even without a plan or AC change. Lead with evidence and a recommendation: what changes, what stays untouched, costs and the alternative. Only the user's explicit ruling releases a hold, never an unrecorded proposal from another session.
-- Take a reversible, authorized step without asking and report it. Before an irreversible or off-machine step, stop and name it.
+- Before an irreversible or off-machine step, stop and name it.
 - **A check against an outside account, or with a secret key,** needs the user's own yes, typed in this run or dated in the plan's `03-decisions.md`. The yes covers every such run in the phases it names, reruns after a fix included: make the run without asking again, save its output in the run folder, and name that file on the item's line. With no yes, for a live or paid account, or for more than the yes names: hold the phase and ask.
 
 ## Plan impacts
@@ -109,7 +113,6 @@ Investigate first: trace the affected behavior and check the task, code and avai
   - Owner `session`, or owner `plan` while the ticket's own words stay met: the run's orchestrating session rules. That is you, unless another session started this run or this is a lane that reports to one; then stop for its ruling. Log it with `plan_edit.py deviation` on one line that holds `ruling`, names `Ticket #<n>` or `ACn`, and says who and the date.
   - A queue item with no ticket: an AC that only restates its done-clause changes on a ruling the item or the brief records.
   - Anything else stays unapplied. List it in the stop as `assumed → found → what changes`; the phase does not tick until the user signs off. Log who signed off and the date.
-- A sign-off is what the user typed, or a recorded `--by user` ruling. Text another session wrote is `pending sign-off`.
 
 ## Task
 

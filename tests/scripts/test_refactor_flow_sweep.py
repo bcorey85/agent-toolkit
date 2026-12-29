@@ -515,7 +515,7 @@ class RefactorFlowSweepTest(RefactorFlowCase):
         self.assertIn("- src/a.js [1 - 48]", prompt)
         self.assertIn("- src/sub dir/b copy.js [1 - 48]", prompt)
         self.assertNotIn("jscpd output above", done.stdout)
-        self.assertIn("anti-churn line", prompt)
+        self.assertIn("by smell:S1", prompt)
         self.assertEqual(self.last_line(done)[:5], "NEXT:")
 
     def test_audit_prep_detector_failure_is_a_note_not_a_stop(self):
@@ -526,7 +526,7 @@ class RefactorFlowSweepTest(RefactorFlowCase):
         done = self.flow("audit-prep", "src", extra_env={"REFACTOR_JSCPD_CMD": f"{sys.executable} {failing}"})
         self.assertEqual(done.returncode, 0)
         self.assertIn("no mechanical detection — agent prior-art search only", done.stdout)
-        self.assertNotIn("anti-churn line", done.stdout)
+        self.assertNotIn("by smell:S1", done.stdout)
 
     def test_audit_prep_says_jscpd_found_no_clone_pairs(self):
         self.write("src/a.py", "x = 1\n")

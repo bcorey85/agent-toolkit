@@ -6,7 +6,7 @@ When you need a file, make your own new folder for it with `mktemp -d` and leave
 
 When the prompt has a `Repo root: <path>` line, that path is the repo under review: run every git and shell command as `cd <path> && <command>`, or, when chains are refused, with `git -C <path>` and absolute paths, and read files under that path.
 
-When a hook blocks a command, follow Safety Rails. For a step that this leaves undone, put `Blocked: <the blocked call> — <the step skipped>` as the report's first line and skip it, unless your pack names another way to check it. A blocked read of a credential or `.env` file has no other way.
+When a hook blocks a command, follow Safety Rails. For a step that this leaves undone, put `Blocked: <the blocked call> — <the step skipped>` as the report's first line and skip it, unless your pack names another way to check it. After a blocked read of a credential or `.env` file, stop and report what you have.
 
 ### Scope and prior findings
 
@@ -18,7 +18,7 @@ When the dispatch has `prior-findings`, verify each one first, before you look f
 - skipped: confirm the rationale is sound and do not re-flag it. Say so explicitly if the rationale does not hold.
 - partial: flag what is still missing.
 
-Never run the full check or a long gate; the review loop runs it once, at the end. A check scoped to the diff's files is allowed. If the handoff says one passed, do not re-run it.
+Never run the full check or a long gate. A check scoped to the diff's files is allowed. If the handoff says one passed, do not re-run it.
 
 ### Calibration
 

@@ -41,36 +41,22 @@ Log the firing (non-blocking; skip if audit skipped):
   result=<clean|findings>
 ```
 
-Then log the per-finding rows with `gate=test-reviewer lane=test-audit scope=branch-exit`, after dispositions are known (`actioned` real, not predicted). Zero-finding audits still log `kind=run`.
+Then log the per-finding rows with `gate=test-reviewer lane=test-audit scope=branch-exit`, after dispositions are known (`actioned` real, not predicted). Zero-finding audits still log `kind=run`. Write each finding row as `~/.claude/skills/_shared/refactor-rows.md` § Finding row says, with `iter=<N>` as in the run row the class by the first line below, and `blocker=yes` on a must-fix.
 
 ```bash
-# Each row is its own plain Bash call by this path: no $HOME, variable, array or $(...).
-# Repeat iter on every call. The script adds repo and branch itself.
+# One plain command per row, all rows in one Bash call: no $HOME, variable, array or $(...).
 # Single-quote every argument that holds a path, as written below.
 # When the reviewed repo is not your cwd, add 'root=<its absolute path>' to every call; the script runs there.
 
 # ONE run row.
 ~/.claude/skills/review/log-review-finding kind=run lane=test-audit scope=branch-exit iter=<N> \
   gate=test-reviewer n_findings=<n> diff_base=<ref> result=<PASS|PASS_WITH_WARNINGS|NEEDS_CHANGES|NOT_DISPATCHED>
-
-# ONE finding row per finding.
-~/.claude/skills/review/log-review-finding kind=finding lane=test-audit scope=branch-exit iter=<N> \
-  gate=test-reviewer disposition=<fix|ask|nit> [blocker=yes] \
-  class=<bug|smell|duplication|complexity|plan-drift|test-gap|weak-assertion|security|perf|correctness|docs|naming|other> \
-  <'file=<path>' line=<n>|file=unlocated> actioned=<fixed|skipped_fp|deferred|ask|none> \
-  [level=<must-fix|should-fix|nit>] [rule_id=<pack>:<rule>] desc=- <<'DESC'
-<finding title>
-
-<finding body>
-DESC
-# Prints finding_id=<id>.
 ```
 
-- `class=` uses the escape vocabulary. Do not invent values — unknown ones store as `other` and are counted in the yield header.
+- `class=` is one that `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --help` lists, such as `test-gap` or `weak-assertion`. Do not invent values — unknown ones store as `other` and are counted in the yield header.
 - **`other` is a last resort.** Reach for `docs` when the prose is wrong about the code (stale comment, wrong quantity, contradicting doc, over-cap volume).
-- **`level=` and `rule_id=`:** pass them only on a finding the auditor graded by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`; otherwise omit both.
 - **`result=` is the gate's verdict, one of the four tokens above, with underscores.** The tool refuses any other value. Use `PASS` clean/intent-aligned, `NEEDS_CHANGES` gaps/residue, `NOT_DISPATCHED` surface-unmatched.
-- **`desc=-` carries the finding's text to finding-text.** The heredoc holds the auditor's title, a blank line, then the body exactly as written, never a summary. Leave `desc=` off ask-outcome calls. The text never goes inside the argument.
+- Leave `desc=` off ask-outcome calls.
 - **Asks:** log an `actioned=ask` finding row with the same `file=` and `line=` as the ask's `file_line`. The caller reads the printed `finding_id=<id>` from the transcript and logs the outcome under it with `ask_outcome=`, which supersedes the ask row. The writer refuses an ask outcome with no `finding_id`.
 - Full field reference lives in the script's header.
 - The metrics row above takes no diff field.
@@ -78,7 +64,7 @@ DESC
 
 ## Review mode: `review [be|fe|fs|branch] [focus]`
 
-Ad-hoc suite review, off the closing pipeline. Dispatch `test-reviewer` (omit `model`; frontmatter pins Sonnet).
+Ad-hoc suite review, off the closing pipeline. Dispatch `test-reviewer` (omit `model`).
 
 1. Take the modifier: `be`/`backend`, `fe`/`frontend`, `fs`/`fullstack` or `branch`. Any text after it is a focus area passed to the agent.
 2. With no modifier, classify the diff and untracked files as fe or be per the project layout (CLAUDE.md if unclear): only fe is `frontend`, only be is `backend`, both is `fullstack`, ambiguous means ask.

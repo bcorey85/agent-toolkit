@@ -1,8 +1,8 @@
 # Phase 7: Handoff
 
 18. **Compare each promise in `00-ticket.md` and `## Intent` with the final plan.**
-    Correct `## Summary`. Each change without the user's dated ruling on it (in a lane, or its `report-to`
-    session's) gets its own ⚠ in `03-decisions.md`, even a ticked `show`.
+    Correct `## Summary`. Each change to `## Intent` without the user's dated ruling, or to a ticket line
+    without the ruling that `~/.claude/CLAUDE.md` § Ticket Acceptance Criteria asks for, gets its own ⚠ in `03-decisions.md`, even a ticked `show`.
 
     **One message, one screen** (`~/.claude/display.md`), aiming at 26 lines. In order, omitting empty parts:
 
@@ -48,8 +48,8 @@
 
     No open ⚠ → ask nothing; continue to 18a and send the message at handoff.
 
-    A lane sends this to its `report-to` session (`_shared/lane-brief.md`). That session may rule a ticket
-    line itself. It passes every other ⚠ line and the lines to check on to the user.
+    A lane sends this to its `report-to` session (`_shared/lane-brief.md`). That session rules a
+    ticket line only where that section lets it, and passes the rest and the lines to check on to the user.
 
     On the reply, log who ruled and when, tick each line it answers, and update the spec.
     Settle a changed answer or a correction as a `DESIGN GAP`, and re-check what its repair

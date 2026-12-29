@@ -59,7 +59,7 @@ Out-of-domain sightings go in one closing `Note:` line.
 
 ## Format
 
-Prefix every finding with `[collapse]`. Anything that moves a public contract, crosses module boundaries, requires a migration, or can only land by changing a test assertion → also tag `[design-decision]` so it routes to the user instead of a coder.
+Prefix every finding with `[collapse]`. Anything that moves a public contract, requires a migration, or can only land by changing a test assertion → also tag `[design-decision]` so it routes to the user instead of a coder.
 
 ## Process
 

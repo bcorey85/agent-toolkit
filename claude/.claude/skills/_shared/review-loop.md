@@ -78,7 +78,7 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
 - Other scopes, round 1: `code-reviewer` and `docs-reviewer`; plus `test-reviewer` when any test file changed or the
   scope is `branch-exit`; plus
   `domain-language-reviewer` when the repo tracks a glossary (`git ls-files ':(icase,glob)**/glossary.md'`); plus
-  `smell-reviewer`. The code-reviewer files no structure, comment, repo-rule or unasked-file findings, so these reach no one
+  `smell-reviewer`. The code-reviewer files no structure, comment or unasked-file findings, nor breaks of repo rules on them, so these reach no one
   else. When the round has
   more than one file and 10 or more added lines, send one `code-reviewer` that runs the state lens, then the inputs
   lens (below), in sequence as two angles.
@@ -322,11 +322,10 @@ blocker, or name the missing snapshot or failed command. Leave the work tree and
 For `addendum`, also refuse resume if `git -C '<repo>' rev-parse --verify HEAD` fails or differs from the saved HEAD.
 Name the failed command or the two SHAs in the blocker. Keep the saved range and reviewer history.
 
-Rule each open ask yourself, read-only, on its own merits from the ticket, the code and the diff, never rejected because the plan says so: `accept` (fix it),
-`reject` (leave it: only when the claim is wrong, or for a contained choice you can defend; never a must-fix because of
-its cost, nor a fix **Tradeoff decisions** holds for the user), or `user` only for a product, scope or acceptance-criteria choice the code and the plan do not
-answer, or a held choice under **Tradeoff decisions**. An ask on protected text (Step 4) is always `user`. Preserve required approvals; a resume applies only the user's
-explicit rulings on user asks (typed by the user or verified via `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --task '<plan, else ticket id, else the Task: name in run-notes.txt>' --by user`), after checking `ask_tree`. Leave unanswered asks held; an unrecorded proposal from another session is not a ruling.
+Rule each open ask, read-only, on its own merits from the ticket, the code and the diff, by
+`~/.claude/skills/_shared/rules/who-rules.md` (Read it): `accept` (fix it), `reject` (the claim is wrong), or `user` (also a
+choice that **Tradeoff decisions** holds). Preserve required approvals; a resume applies only the user's own rulings on user asks
+(typed, or listed by `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --task '<plan, else ticket id, else the Task: name in run-notes.txt>' --by user`), after checking `ask_tree`. Leave unanswered asks held.
 In `<state>`, record each ruling and reason: an accepted ask becomes `fix`, a rejection `rejected`. Dispatch only
 those authorized repairs in Step 5, even past round 2. Verify before yielding to remaining or new asks. Keep
 unresolved check failures open without credit. Before returning `action: ask`, save Step 5's tree id as `ask_tree`;

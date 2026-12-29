@@ -70,12 +70,12 @@ AUDIT_BOUND = (
 )
 AUDIT_ASK = (
     "Find duplication across files, pattern/idiom drift between sibling modules, and wrong-altitude code. "
-    "Each finding carries both `file:line` sites and the consolidation it proposes. Cross-module "
-    "consolidations or anything moving a public contract are `[design-decision]`."
+    "Each finding carries both `file:line` sites and the consolidation it proposes. Anything "
+    "moving a public contract is a `[design-decision]`."
 )
 AUDIT_CANDIDATES = (
-    "Judge each candidate against the anti-churn line — must-stay-in-sync (flag, name the "
-    "extraction) vs looks-a-bit-similar (suppress)."
+    "Judge each candidate by smell:S1: flag it and name the extraction, unless you can name a "
+    "change that must reach one and not the other."
 )
 AUDIT_NO_PAIRS_TEXT = "jscpd ran and found no clone pairs"
 BRANCH_PAIR_SCOPE = " on changed lines"
@@ -83,7 +83,7 @@ BRANCH_NO_PAIRS_TEXT = "jscpd found no clone pair on changed lines"
 BRANCH_CANDIDATES = (
     "Each pair has a site on a line this branch changed. A new helper that repeats a helper "
     "elsewhere in the repo is a duplication finding: name the existing one to reuse. "
-    "Apply the anti-churn line before you flag a pair."
+    "Leave a pair apart only with a change you can name that must reach one and not the other."
 )
 
 
@@ -106,7 +106,7 @@ HELPERS_JSCPD_SECONDS = 20
 HELPERS_JSCPD_OPTIONS = ("--formats-exts", "txt:md,mdx")
 HELPERS_NEXT = (
     "open each pair. Keep one version and use it at every site, or name the rule that must be able to change for one "
-    "and not the other. A pair shown is not proof of a copy."
+    "and not the other."
 )
 
 

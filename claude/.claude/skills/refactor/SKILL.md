@@ -47,7 +47,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    c. Keep the finder’s `HELPER TRIAL:` line outside the work list and findings. Relay it if stopping here, even on an empty list. Otherwise save it for step 5.
 
-   **Work list** = finder findings + the sweep matches; present as a statement, not a question. `[design-decision]` and every `### Ask` finding → user, never coder list. Nothing found → say so, log the run row empty-handed, and stop.
+   **Work list** = finder findings + the sweep matches; present as a statement, not a question. `[design-decision]` → user, never coder list. Rule each `### Ask` finding by `~/.claude/skills/_shared/rules/who-rules.md`. Nothing found → say so, log the run row empty-handed, and stop.
 
 4. **Targeted mode** — when the argument names specific code or a specific goal:
    - Read the referenced files; name the goal (structure, readability, perf, maintainability, pattern alignment)
@@ -77,7 +77,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    b. **Judgment dispatch**: ONE `smell-reviewer` (omit `model` unless `+fast`) with the printed prompt.
 
-   c. **Report the work list.** For each surviving finding: the sites, the proposed consolidation, and its route — small single-module extraction → a follow-up **targeted `/refactor`** invocation; `[design-decision]` / cross-module / public-contract → **`/eng-spec`**.
+   c. **Report the work list.** For each surviving finding: the sites, the proposed consolidation, and its route — an extraction in 5 files or fewer → a follow-up **targeted `/refactor`** invocation; `[design-decision]`, public-contract or more files → **`/eng-spec`**.
 
    d. Log the run row `audit-prep` printed and one finding row per finding (`~/.claude/skills/_shared/refactor-rows.md`).
 
@@ -89,7 +89,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    c. **Finder dispatch**: ONE `complexity-reviewer` (pinned; omit `model`) with the printed prompt. Add any project constraint you already know that makes a shape mandatory (a required layer, a framework seam, a public contract).
 
-   d. **Triage before offering**: drop oracle-failures, under-floor, and irreducible-complexity collapses. `[design-decision]` (contracts, cross-module, migrations, test-assertion changes) → user, never a coder list.
+   d. **Triage before offering**: drop oracle-failures, under-floor, and irreducible-complexity collapses. `[design-decision]` (contracts, migrations, test-assertion changes) → user, never a coder list.
 
    e. **Present survivors for the user to choose** (sites, quantified disappearance, enabling change, cost). Nothing found → say so, log the run row empty-handed, and stop. The user picks none → log the run row and every finder finding anyway (declined survivors `actioned=none`, triage drops `actioned=skipped_fp`), and stop. Empty-handed means the finder returned nothing.
 

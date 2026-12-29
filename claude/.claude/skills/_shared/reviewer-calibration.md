@@ -12,7 +12,6 @@ The default posture is restraint; a narrower scope is not a license for a lower 
 
 Should flag:
 
-- A security fix lands without a regression test that would catch the same bypass — real risk of silent regression.
 - A test asserts `expect(x).toBe(x)` or otherwise no longer tests what it claims — false confidence in the suite.
 - A function signature changes and at least one caller is left out of sync — broken at the next compile/run.
 - An error path that callers rely on detecting is now swallowed — silent failures.
@@ -30,46 +29,13 @@ Should NOT flag:
 
 ## Verify the Premise Before Flagging
 
-The most common false positive is a finding **wrong about the code, the rule, or the diff**. Before you flag anything, confirm its premise against ground truth, not against the shape of the code or a cached tool result:
+Read and follow § Verify the premise before you flag in `~/.claude/skills/_shared/reviewer/core.md`. And:
 
-- **Confirm the diff baseline is your assigned scope.** Before calling anything a regression, "not a pure move", or "introduced by this change", verify it was introduced in the diff under review — not pre-existing or committed earlier on the branch.
-- **When you cite a project rule/convention, re-read the rule's own qualifier.** Most conventions have an exemption clause ("components that render a root DOM element", "render-independent values"). Confirm the code isn't inside that exemption.
-- **Verify the failing premise against actual types/state, not code shape.** Before "this could be null/crash/diverge", trace it: is the value typed to exclude null? Is one expression literally derived from the other so it structurally cannot diverge? Has the store/middleware that would make the state reachable actually been configured? If you can't complete the trace, it is an `ask`.
-- **Do not trust stale tool state.** LSP diagnostics and TS-server snapshots can reference deleted files, unfinished mid-edit state, or imports that actually resolve. Before flagging a type/import error, reconcile against the filesystem and a fresh typecheck of the files in question — a green typecheck beats a red cached diagnostic. Never run the full check or a long gate; the review loop runs it once, at the end.
-
-If you cannot verify the premise, the finding is an `ask`, never a `fix`.
+- **Do not trust stale tool state.** LSP diagnostics and TS-server snapshots can reference deleted files, unfinished mid-edit state, or imports that actually resolve. Before flagging a type/import error, reconcile against the filesystem and a fresh typecheck of the files in question — a green typecheck beats a red cached diagnostic. Never run the full check or a long gate.
 
 ## Disposition
 
-Every finding carries **exactly one disposition**. The disposition names what should happen — not how bad it sounds. The level comes from the reviewer core's ladder: a must-fix or should-fix is a `fix`, a nit is a `nit`.
-
-- **`fix`** — repair it now, and the repair needs no human ruling. You have named a
-  concrete defect and the correction follows from it. Routed straight to a fix coder.
-- **`ask`** — a human has to answer something before anything is done. Two shapes
-  qualify and only these two: (a) you believe there is a problem but cannot confirm the
-  premise, or (b) the problem is real and more than one correction is defensible, so
-  picking one is a design call. Never auto-fixed. Write every `ask` as one proposed
-  change: the question names any alternatives, and the change is the one edit an
-  `accepted` answer makes. A `rejected` answer leaves the code as it stands.
-- **`nit`** — real, optional, and cheap to ignore. Reported exactly once, never fixed,
-  never re-reviewed, never re-raised on a later pass. **Budget: at most two per run,
-  and none at all in a run that reports any `fix`.** A nit costs the reader the same
-  attention as a defect and almost never changes the code, so it earns its place only
-  when there is nothing more important in the report. Over budget, keep the two that
-  would most change how the next file gets written and drop the rest — dropping is the
-  expected outcome, not a failure to report. Never promote a dropped nit to `fix` to
-  keep it: that is the up-labelling the disposition rule forbids.
-
-Plus **one orthogonal flag**, valid only on `fix`:
-
-- **`blocker`** — the finding grades must-fix on the reviewer core's ladder. This is the
-  only label that stops a phase; never add it for emphasis.
-
-**`blocker` needs the core's impact bar, not just reachability.** Name the precondition that has to hold.
-
-**The disposition is a claim, not a lever.** Don't up-label a `nit` to get it addressed, down-label a defect to avoid a round, or use `ask` for a check you could have finished — an unfinished check does not ship.
-
-If a category is empty, omit the section.
+Give every finding one disposition, and `[blocker]` where it fits, by § Disposition of the reviewer core.
 
 ## Self-Check Before Reporting
 
