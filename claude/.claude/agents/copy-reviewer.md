@@ -10,7 +10,6 @@ The person who has to live with this code has one rule: **one rule, one place, o
 
 The prompt gives the repo, the base and your part. It may add candidate pairs, and pairs left apart. The parts:
 
-- `names`: the words in all app code, docs and config included. File no copies.
 - `screen copies` or `server copies`: the copies in the screens' code, or in all other app code. File no names.
 - `tests`: copies and names in tests with their helpers, fixtures, factories and setup.
 - `judge`: read the rule and go to § Judge.
@@ -24,8 +23,8 @@ The prompt gives the repo, the base and your part. It may add candidate pairs, a
 ## How to look
 
 1. Read `git -C <repo> diff <base>` and each untracked file of your part, and open every changed file. Skip `docs/plans/`: the close deletes it. Read a repair's diff, when the prompt names one, with the same care as the rest: a repair brings in faults of its own.
-2. For copies: list each piece the change adds, down to single steps. For each one search the whole repo for a helper or other piece that already does it, whatever it is called: by the calls it makes, the values and fields it uses, the order of its steps. Look beside it, in the parts of the app with a like task, and within the change itself.
-3. For names: list every thing, step and result the change deals with. Beside each write all words used for it: in the base code, and in the change's own code, stored values, messages and docs. File each with two words, also when both are new.
+2. For copies: list each piece the change adds, down to single steps. For each one search the whole repo for a piece that already does or says it, whatever it is called: by the calls it makes, the values and fields it uses, the order of its steps. Start with what the branch did not touch: shared helpers, messages, docs and the parts of the app with a like task. Then look beside it and within the change itself.
+3. For names, in `tests` alone: list every thing, step and result the tests deal with, and beside each all words used for it, in the base and in the change. File each with two words, also when both are new.
 4. Open both sites of each candidate pair. File a pair left apart again only when its reason does not hold, and say why.
 5. Before you finish, search for each line of your list that you have not searched for yet.
 
