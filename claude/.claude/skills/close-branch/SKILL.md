@@ -93,7 +93,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 - **The user decides** (`ask`): a change to a ticket AC, also one that the plan or its decision log made without the user's recorded sign-off, a criterion left broken, a product or scope choice, protected text (the review loop's § Step 4), a dependency, whatever **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` holds, and any fix that gives or takes access to see, change or delete something where no AC asks for it.
 - **You decide** the rest: `fix`, or `rejected` only when the code shows the claim wrong. The plan, a planner's choice and the cost are no reasons: only the ticket and the user's own rulings settle one.
 - **A copy, second name or other upkeep fault** is a `fix`, however small. It stays only by a user ruling that names it, or as `left apart` with the change that must not cross, when Step 4's `copy-reviewer` agrees.
-- **How far a repair goes:** at most three files added to the branch. Always merge copies inside the branch's files and use a helper that exists. Make a new one only when every old place moves to it within that limit. Else write it as the old places do: an `older repeat`, no fault.
+- **How far a repair goes:** to one piece, in as many files as it takes, older code included. First search the repo for every place by what it does, not by name, and list them in `<state>`. Then move each to the helper that exists, else to a new one; only a `left apart` place stays. Make none for older code that repeats itself with no side from the branch.
 - **An open point, or a problem that breaks a criterion**, whoever found it, you included, ends as `fix`, as `rejected` with the code or test that shows it harmless, or as an `ask` that says what goes wrong for a user and names any criterion it breaks. Never deferred, "as before the branch", a known limit or a side note; what only CI can show is an `ask` that names the job.
 - **Deferred:** nits of `code-reviewer` and `docs-reviewer`. File no ticket unasked. A missing test is a finding only for a ticket AC's happy path: drop any other.
 
@@ -103,13 +103,13 @@ For an ask that stops it, hold the finding and every fix that depends on the ans
 
 **Fix the batch.** First delete the culls, only tests that the branch added; then fix app code, then tests. You make the edits, by `~/.claude/agents/repair-reviewer.md` § What a repair must hold and `~/.claude/skills/coder-core/SKILL.md` § Fixing a review finding and § Tests are yours. With a plan, first run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'`; its first line says which words bind. Take the snapshot before and after: `<pre-pass tree>` and `<after-pass tree>`. Touch only what a finding asks for, and update every caller. A new question goes back to **Decide before any edit**.
 
-**Check the batch** with the review loop's § Step 5, items 1 to 3. A removed lock or transaction, or a gutted change, stops the close. Then run only tests the fixes added or changed, once, with the output in `<run folder>/close-check.log`, and fix what is red. Run no other test, lint or type check before Step 5, but the query plan of a changed query.
+**Check the batch** with the review loop's § Step 5, items 1 to 3. A removed lock or transaction, or a gutted change, stops the close. Then run only tests the fixes added or changed and those of each moved place, once, with the output in `<run folder>/close-check.log`, and fix what is red. Run no other test, lint or type check before Step 5, but the query plan of a changed query.
 
 ## Step 4: what the fixes broke or left
 
 Check your own repair, `git diff <pre-pass tree> <after-pass tree>`, against § What a repair must hold. Fix what shows; retake the after-pass snapshot. Then send in ONE message, fresh:
 
-- `repair-reviewer`: `<repo>`, both trees, the fixes, the ticket, and how its app starts.
+- `repair-reviewer`: `<repo>`, both trees, the fixes, the lists of places, the ticket, and how its app starts.
 - `name-reviewer`, `smell-reviewer` and the app code's two `copy-reviewer`s as in Step 2, plus the pairs left apart and the repair's diff, never earlier finds.
 
 Take finds through Step 3. Check a later repair likewise and send `repair-reviewer` alone, until nothing is broken.
@@ -143,7 +143,6 @@ Before Step 5, reread every answer and `<state>`: a problem still `open` or `fix
 - Never leave one out or join two. With more than 12, give one row to a group, with its number.
 - A case that only a fake or the docs of an outside service showed gets a row: the case, and what goes wrong if the real one acts otherwise.
 - An open upkeep fault makes it `not finished`. Show each with both places' code. Never say clean, but that two looks read the app code, one the tests, and miss about one such fault in six. `resume`: one more.
-- Older repeats, last and counted apart, do not hold back `ready`: what, how many places, two of them, `worth its own ticket`.
 
 The parts of the report:
 
