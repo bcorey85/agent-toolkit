@@ -49,7 +49,7 @@ Form ONE hypothesis and prove it with evidence: a failing assertion at the origi
 
 - **One change, at the original trigger**, with nothing else bundled in.
 - Where the bad value crossed layers, add one check, at the boundary where it came in.
-- `/debug` **diagnoses**, `/review findings=` **repairs**: hand the fix to it so the review gate runs.
+- `/debug` **diagnoses**, `/review findings=` **repairs**: hand the fix to it so that it gets reviewed.
 - **Count attempts.** A failed fix under 3 attempts → back to phase 1 with the new information and a NEW hypothesis. **At 3, STOP**: the architecture is usually wrong (each fix reveals fresh coupling). Raise it with the user as a design question.
 
 ## Output

@@ -58,10 +58,8 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
    - `code-reviewer`: the review loop's § Step 3 prompt for `branch-exit`, both lenses as two angles, over every changed file, with `Ticket criteria:` and the ticket's criteria and comment rulings word for word, the run notes, and the repo's test and scope limits. Add this block:
 
      ```
-     This is also the security review. For each rule the branch adds or changes about who may see or do something, or
-     what a record may hold, list every route to that record: screens, API reads and writes, data in and out, documents and
-     messages, admin and history, background jobs, unchanged files included. Say for each route whether the rule
-     holds there, with file:line. A route that skips the rule is a finding.
+     This is also the security review. For each rule of your Step 4, list every route and say whether the rule holds
+     there, with file:line. A route that skips the rule is a finding.
      Also name each ticket AC whose happy path no test covers. Ask for no other test.
      End with `Not read:` (changed files whose whole diff you did not read) and `Read in part:` (other changed or high-risk files not read in full), or none.
      ```

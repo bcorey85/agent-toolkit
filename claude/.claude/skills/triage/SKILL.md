@@ -88,7 +88,7 @@ what the code confirms. If evidence is missing, name the gap rather than inventi
 List the affected paths with each one's responsibility. Group mechanical repeats.
 
 **Decisions and risks:** State the trade-off, who owns any open decision and what could change the
-estimate. Omit this section if none applies. If blocked, lead with the question that unblocks sizing.
+estimate. Omit this section if none applies. If blocked, the question that unblocks sizing comes last, just before the route line.
 
 **Verification:** Describe one observable check that distinguishes the requested outcome from today's
 behavior. Do not run it or claim a result.

@@ -2,14 +2,14 @@
 
 The boundary between private workflow and shipped tree. Read before writing or editing any project source or test file.
 
-Consumers: `spec-criteria`, `code-reviewer` (its opencode port only), and the gate `scripts/gates/comment_bloat_gate.py`, which cites this file in its block messages. The coders carry a one-sentence ban of their own and do not load this file.
+Consumers: `spec-criteria`, `code-reviewer` (its opencode port only), and the gate `scripts/gates/comment_bloat_gate.py`, which cites this file in its block messages. The coders get the rule's first two sentences filled into their core and do not load this file.
 
 ## The rule
 
-The planning pipeline (phases, ledgers, specs, friction logs, review loops) is the private operator workflow — none of its vocabulary belongs in committed source or tests.
+<!-- private-words -->Never leak private workflow provenance into committed code, comments, or filenames (branch/PR/issue/phase numbers, decision IDs like `D4`/`AC2`, plan paths, pipeline nouns, process narration, agent provenance, the user's name, or sign-offs). Write reasons standalone.<!-- /private-words --> The planning pipeline (phases, decision logs, specs, friction logs, review loops) is the private operator workflow.
 
-Banned in `src/`, `tests/`, and every other committed code path — in comments,
-docstrings, test names, section banners, fixture names, and **filenames**:
+The rule holds in `src/`, `tests/`, and every other committed code path: comments, docstrings, test names, section
+banners, fixture names, and **filenames**. Examples:
 
 | Banned | Example of the leak |
 | --- | --- |

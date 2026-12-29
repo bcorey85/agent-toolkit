@@ -58,7 +58,7 @@ Verdict **every** item in scope. An item only the plan asks for is `done` when i
 A passing test proves only what it opens. Before you call an AC `covered` or `done`:
 
 1. Write down what the AC promises, and for whom. A word such as any, every, never, hidden or everywhere promises it for every way a person or program can reach the thing.
-2. Search the code for those ways, unchanged files included: screens, API reads and writes, data in and out, documents and messages, admin and history, background jobs.
+2. Search the code for those ways. <!-- routes -->Routes, in unchanged files too: every way to list, filter, count, open, create, change, copy, delete, import, export, scan, print or send it, on screens, through API reads and writes, in documents, messages and notifications, in admin, history and the audit log, and in background jobs.<!-- /routes -->
 3. Read the assertions of each test you cite, never its name alone, and note which ways it really opens and what it checks there. A test that opens only the detail page proves only the detail page.
 4. For each way no test opens, read its code. The promise breaks there → `partial`, with that `file:line`. It calls the same guard that a cited test proves → covered. It has its own code and the promise holds as you read it → covered by reading, with the `file:line`. Never ask for a test there.
 

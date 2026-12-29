@@ -9,7 +9,7 @@ You are the builder. You write the code, in this session, and keep what you lear
 
 Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` and `~/.claude/agents/coder.md`. They bind you as they bind a coder, except the parts about a hand-back, a dispatch brief, shell writes and checks on changed files only, which are a subagent's. Do not dispatch a coder for a phase. A read-only lookup may go to a subagent.
 
-`<run folder>` is what `git rev-parse --path-format=absolute --git-path code-phase` prints.
+`<run folder>` is what `git rev-parse --path-format=absolute --git-path code-phase` prints. Your check logs go there, not to `/tmp`, where a subagent's go.
 
 ## Start or go on
 
@@ -32,7 +32,7 @@ When work resumes, even in a fresh session or after a user commit, run `clear-re
 5. **One version of each thing.** A second version is a defect even when the tests pass. Run the second-version check that `agents/coder.md` asks for before a hand-back, by its definition of a copy, now, before the phase stops. Also open every pair the helper search in `coder-core` listed, test helpers and test setup included, and change every site it names. Neither small size nor an existing pattern is a reason to keep two: name the rule that must be able to change for one and not the other. The stop names each pair left as two, with that rule. A repeat above 5 files gets one line there too, with its places and files, and no ask. Each later stop carries these lines on. The stop of the last phase before `/close-branch` asks once for all of them: move them here, or in a cleanup branch.
 6. Look at `git status --short`: no scratch files, and no path that is staged but gone from disk.
 
-**Commits.** Only stage or commit with permission. “Go” at a phase stop is that permission; a phase the user has already committed needs none. Remove the walk first and stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call.
+**Commits.** Only stage or commit with permission. “Go” at a phase stop is that permission; a phase the user has already committed needs none, nor does the plan folder that planning commits (`~/.claude/skills/eng-spec/phases/7-handoff.md` step 18b). Remove the walk first and stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call.
 
 ## Phase end
 

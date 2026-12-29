@@ -76,7 +76,7 @@ Present, in this order:
 - **Risk surface**: only what's present — migrations, auth/permissions, public API or contract changes, concurrency, deleted code/guards, dependency bumps, config defaults flipped.
 - **State**: CI status, draft/ready, who has already reviewed and how many open threads.
 
-Then proceed directly to the full review (step 4) — no gate, no prompt.
+Then proceed directly to the full review (step 4) — no stop, no prompt.
 
 ### 4. Dispatch the review
 
@@ -87,7 +87,7 @@ Dispatch `code-reviewer` (no `model` with `+deep`; otherwise `model: "sonnet"`) 
 - The worktree path as code root + exact changed-file list (never rediscover scope). >5 files → split on the largest natural boundary, parallel dispatch.
 - PR description + ticket summary/AC when found, as intent context. (AC _reconciliation_ stays in 4b.)
 - Existing review-thread locations from step 1, tagged: "already raised by another reviewer — do not re-report; note only if your disposition differs materially".
-- Framing: "Report-only peer review. Use `~/.claude/skills/peer-review/comment-bar.md` after grading. For a blocker, give the precondition and exact input or steps that reproduce it. No findings is a valid result."
+- Framing: "Report-only peer review. Use `~/.claude/skills/peer-review/comment-bar.md` after grading. For a must-fix, give the precondition and exact input or steps that reproduce it. No findings is a valid result."
 
 ### 4b. Check the ticket and PR claims (main agent)
 
@@ -118,13 +118,13 @@ Answer these three questions. Use a short table only for ACs.
 2. **Maintainability** — for each, name the next change and the work or risk this structure adds.
 3. **Critical omissions** — for each, name the entry point, triggering input or event, and the concrete consequence.
 
-Number findings across the report, blockers first within each section. Give each once, in short prose with a `file:line` anchor. Put each ask beside the finding it affects. Link an existing thread instead of repeating its comment.
+Number findings across the report, must-fix first within each section. Give each once, in short prose with a `file:line` anchor. Put each ask beside the finding it affects. Link an existing thread instead of repeating its comment.
 
 If nothing warrants a comment, give the AC verdicts, say so and go to step 7. Otherwise offer **Walk through the findings** (step 6) or **Done for now** (step 7).
 
 ### 6. Walkthrough (on "walk through")
 
-One finding per turn, blockers first. **Never batch.** Before each, jump the user's editor to its anchors with `nvim-jump` (`~/.claude/skills/_shared/nvim-jump.md`; main-checkout path, not worktree). Replies are conversation, not menu selection.
+One finding per turn, must-fix first. **Never batch.** Before each, jump the user's editor to its anchors with `nvim-jump` (`~/.claude/skills/_shared/nvim-jump.md`; main-checkout path, not worktree). Replies are conversation, not menu selection.
 
 Recheck the evidence with the enclosing function and callers in the worktree (LSP; `rg` fallback). Withdraw a refuted finding and skip it in step 7. Otherwise show the trace, AC gap or maintenance cost.
 
@@ -135,7 +135,7 @@ The user can also name numbers (`walk 1 3 5`) to walk a subset, or type `next` /
 ### 7. Wrap up
 
 - `+comment`: draft one GitHub comment per comment-marked finding (never dismissed; describe, suggest, don't command). No niceties or human-sounding filler: no thanks, greetings, praise, sign-offs, or softeners ("Thanks for this", "Nice work", "Just a thought"). Start each comment and the review body with the substance. Show the full draft; only after explicit approval prepare one review per step 8.
-- `own-branch` only: each `blocker`, `ask` or `fix` the user kept as a real defect (not dismissed, not REFUTED) got past the loop's gates. Invoke `/escape` once per defect with `stage: pr-human`. Skip nits, and code the branch never sent through the loop. A `teammate` run logs no escape.
+- `own-branch` only: each `fix` or `ask` the user kept as a real defect (not dismissed, not REFUTED) got past the loop's reviewers. Invoke `/escape` once per defect with `stage: pr-human`. Skip nits, and code the branch never sent through the loop. A `teammate` run logs no escape.
 - Always: `git worktree remove "${TMPDIR:-/tmp}/peer-review-<number>" --force` and confirm removal.
 
 ### 8. Post the accepted comments (`+comment` only)

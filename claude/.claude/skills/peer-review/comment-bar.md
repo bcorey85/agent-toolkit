@@ -2,7 +2,7 @@
 ## Scope
 For `/peer-review`, decide what warrants a comment after grading, including the main agent's own findings.
 ## max_level
-Inherited. Keep the original level; a structural concern alone never blocks the merge.
+Inherited. Keep the original level: § Severity of `~/.claude/skills/_shared/reviewer/core.md` says what holds the merge, structure included.
 ## evidence_gate
 Keep a must-fix finding, and a should-fix copy, rewritten helper or unused code (smell:S1, smell:S2, smell:S3), with the proof its rule asks for. Keep any other finding only if it answers one of these questions:
 - Which requirement is missing or cannot be verified? Cite the AC or the promised behavior.

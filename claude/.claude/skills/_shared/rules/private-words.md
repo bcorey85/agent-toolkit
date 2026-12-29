@@ -1,0 +1,1 @@
+Never leak private workflow provenance into committed code, comments, or filenames (branch/PR/issue/phase numbers, decision IDs like `D4`/`AC2`, plan paths, pipeline nouns, process narration, agent provenance, the user's name, or sign-offs). Write reasons standalone.

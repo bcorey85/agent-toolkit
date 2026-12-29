@@ -22,7 +22,7 @@ Read the dispatched paths (plan, ticket, acceptance criteria when present) from 
 
 **Contract disagreement between phases.** The same endpoint, function signature, config key, column, or literal described two ways in two places. Quote both.
 
-**Uncovered ticket requirements.** Walk the ticket line by line: each ask needs an owning phase + AC. Ownerless asks AND ticketless phases are both findings.
+**Uncovered ticket requirements.** Read the ticket line by line: each ask needs an owning phase + AC. Ownerless asks AND ticketless phases are both findings.
 
 **Two-reading instructions.** Name two plausible readings and the behavior, scope, constraint or shared contract they settle differently. Equivalent implementations are not a gap.
 

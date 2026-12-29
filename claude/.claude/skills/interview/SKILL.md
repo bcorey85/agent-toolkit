@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Interview
 
-Run in this conversation. Discover what the user wants; do not implement it. With no topic, ask what decision or experience to explore. On `pause`, go straight to the checkpoint.
+Run in this conversation. Discover what the user wants; do not implement it. This is for a wish or a taste that nobody has written down, so ask first and recommend after. For a ticket's plan, `/eng-spec` proposes first. With no topic, ask what decision or experience to explore. On `pause`, go straight to the checkpoint.
 
 ## Find the record
 

@@ -10,12 +10,12 @@ Covers `/eng-spec` features and small changes with a real decision but no spec.
 
 ## Close invocation
 
-When the first argument token is exactly `close`, use this procedure instead of the standalone gate and process below:
+When the first argument token is exactly `close`, use this procedure instead of the standalone steps below:
 
 1. Run `python3 ~/.claude/skills/adr/scripts/adr_flow.py prep-close '<absolute plan or task dir>'`. Use the selected plan file when supplied, otherwise the exact task folder; omit the argument only when close supplied no folder. Read the named plan and decision sources before drafting. With no plan, read the ticket and reviewed branch diff instead. Follow the template; never invent an alternative, assumption or URL. Stop on ambiguity or collision. On an `OWN RECORD:` line, draft nothing: use that record as `<draft>` in step 2.
 2. Write the ADR to the prep target. Run `python3 ~/.claude/skills/adr/scripts/adr_flow.py finish-close <draft>` with `--task-dir <exact path from close>` when supplied, and `--extra-file <name>` for each extra file the close recap named. It validates the ADR and guards deletion. On a path refusal, resolve the exact folder and retry `finish-close` with it; never omit a known folder. For freshness or staged entries, follow Step 6 below without retention or no-ADR options. Return the checked ADR path to the caller for commit.
 
-## Gate: is there a decision here?
+## First: is there a decision here?
 
 An ADR records a decision with alternatives — name one a reasonable engineer might have picked. No-decision ADRs bury the load-bearing ones.
 
@@ -23,7 +23,7 @@ When there is no real decision (or the repo forbids `docs/decisions/`), skip dra
 
 ## Sources (best-first)
 
-1. An `/eng-spec` task dir, from `$ARGUMENTS` or branch/ticket key: `spec.md` decisions; `03-decisions.md` richer ledger plus Direction and Constraints, and each Intent answer that later work must keep, in the user's words; `02-research.md` facts.
+1. An `/eng-spec` task dir, from `$ARGUMENTS` or branch/ticket key: `spec.md` decisions; `03-decisions.md`, the fuller decision log, with Direction and Constraints, and each Intent answer that later work must keep, in the user's words; `02-research.md` facts.
 2. A legacy flat plan file (or the old `docs/eng-specs/`).
 3. The conversation — design decisions discussed and resolved above.
 4. The branch diff — what shipped plus uncovered anti-patterns. Not a code tour: ADR explains the decision, eng-arch the code.
@@ -31,7 +31,7 @@ When there is no real decision (or the repo forbids `docs/decisions/`), skip dra
 
 ## Process
 
-1. Apply the gate above. If no ADR is needed, run the no-ADR plan-folder delete above (when a plan folder exists) and stop.
+1. Answer the question above. If no ADR is needed, run the no-ADR plan-folder delete above (when a plan folder exists) and stop.
 2. Run `python3 ~/.claude/skills/adr/scripts/adr_flow.py prep "$ARGUMENTS"`. One call resolves the task dir (via `resolve-task-dir.sh`) and prints the ticket key, the absolute target path `docs/decisions/<KEY>-<slug>.md` with any COLLISION flagged, the PR url or `(pending)` (no PR found), the ticket URL, the absolute task dir, the path and line count of each source (or the legacy plan, the old-style plan dir, `no spec`, or the ambiguous matches with a rerun command), and the ADR template. It never prints source bodies. Follow the template in full — structure, section line caps, skimmability, mutation discipline. On `AMBIGUOUS` or `COLLISION`, ask the user. On `not a task dir`, ask the user for the right path. On `prep takes one path or ticket key`, ask the user which one they meant. Never invent a URL.
 3. Read the listed sources with Read. Add the conversation, the branch diff and the ticket where the sources are thin.
 4. Draft honestly and short where sources are thin — but `Alternatives rejected` plus `Assumptions` must be real; unfillable means **ask, never invent.**

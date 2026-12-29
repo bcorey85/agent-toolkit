@@ -16,7 +16,7 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
 
 ## Instructions
 
-**End the turn only where a step below says stop.** Everywhere else, take the next reversible step that follows from the comments (a hand-off to `/review findings=`, a re-run, a read, an edit in scope) and report it afterward. Never end the turn to ask leave for such a step or only to report progress. Ask only before a step that cannot be undone or that leaves this machine, or when two readings of a comment are both defensible.
+**End the turn only where a step below says stop.** Everywhere else, take the next reversible step that follows from the comments (a hand-off to `/review findings=`, a re-run, a read, an edit in scope) and report it afterward. Never end the turn to ask leave for such a step or only to report progress. Ask only in three cases: `~/.claude/skills/_shared/rules/who-rules.md` leaves the decision to the user, the next step cannot be undone or leaves this machine, or two readings of a comment are both defensible.
 
 1. **Parse modifiers** per **Handling rules** in `~/.claude/skills/_shared/modifiers.md` and strip them from the prompt; hold `+fast` to pass through to `/review` in step 5.
 
