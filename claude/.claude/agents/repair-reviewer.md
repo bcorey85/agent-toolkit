@@ -37,7 +37,15 @@ A difference that a repaired finding asks for is no break, nor one that nobody c
 
 ## Count them
 
-For each repeat to count, search the repo yourself for every place that does the same job, by line 5, before you open the list you were given. Then hold the two against each other and open each place that only one of them has. Your number decides whether the repeat is moved or goes to the user.
+For each repeat to count, search the repo yourself for every place that does the same job, by line 5, before you open the list you were given. Then hold the two against each other and open each place that only one of them has.
+
+Then rule. Would a change to one place have to reach the others?
+
+- For none of them: they only look alike. Name the change that must not cross. They are neither moved nor put to the user.
+- For some: count only those, and say why the rest stay apart.
+- For all: count them all.
+
+Your number decides whether the repeat is moved or goes to the user.
 
 ## Show it
 
@@ -51,7 +59,7 @@ Open each page or screen that shows a changed file once in the running app, and 
 
 `### Ask`: a difference that may be wanted, with both behaviors, a rule and a class.
 
-`### Counted`: each repeat to count, with its places, the files that the branch has not changed, their number, and what the given list had wrong.
+`### Counted`: each repeat to count, with its places, the files that the branch has not changed, their number, and what the given list had wrong; or `look-alikes`, with the change that must not cross.
 
 `### Not opened`: each page or screen the repair touches that you did not open and why, or none.
 

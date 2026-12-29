@@ -93,7 +93,7 @@ Only a null `task_dir` means no folder to clean up. `extra_files` are the folder
 - **The user decides** (`ask`): a change to a ticket AC, also one that the plan or its decision log made without the user's recorded sign-off, a criterion left broken, a product or scope choice, protected text (the review loop's § Step 4), a dependency, whatever **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` holds, and any fix that gives or takes access to see, change or delete something where no AC asks for it.
 - **You decide** the rest: `fix`, or `rejected` only when the code shows the claim wrong. The plan, a planner's choice, the cost and that older code does the same are no reasons: only the ticket and the user's own rulings settle one.
 - **A copy, second name or other upkeep fault** is a `fix`, however small. It stays only by a user ruling that names it, or as `left apart` with the change that must not cross, when Step 4's `copy-reviewer` agrees.
-- **How far a repair goes:** `~/.claude/agents/repair-reviewer.md` § What a repair must hold, line 5. Keep its lists in `<state>`. A repeat you count at 4 files or more waits for Step 4, where `repair-reviewer`'s own count decides. The held repeats are ONE `ask` that stops the close before Step 5: a line each with what, places, files, and your recommendation: here, or in a cleanup branch right after. Never ask again once `<state>` holds the answer. Ruled to the cleanup branch, they go in the last message and hold nothing back.
+- **How far a repair goes:** `~/.claude/agents/repair-reviewer.md` § What a repair must hold, line 5. Keep its lists in `<state>`. A repeat you count at 4 files or more waits for Step 4, where `repair-reviewer` rules and counts. What it rules look-alikes is never asked: one line with its reason in the last message. The held repeats are ONE `ask` that stops the close before Step 5: a line each with what, places, files, and your recommendation, never to leave it: here, or in a cleanup branch right after. Ask once. Ruled to the cleanup branch, they go in the last message and hold nothing back.
 - **An open point, or a problem that breaks a criterion**, whoever found it, you included, ends as `fix`, as `rejected` with the code or test that shows it harmless, or as an `ask` that says what goes wrong for a user and names any criterion it breaks. Never deferred, "as before the branch", a known limit or a side note; what only CI can show is an `ask` that names the job.
 - **Deferred:** nits of `code-reviewer` and `docs-reviewer`. File no ticket unasked. A missing test is a finding only for a ticket AC's happy path: drop any other.
 
@@ -138,7 +138,7 @@ Before Step 5, hold every report against `<state>` and the code: a find that is 
 
 **Walk the change** per `~/.claude/skills/_shared/walk.md`. Save the full parts below in `<state>` under `## Close report`. Send the final block on one screen (`~/.claude/display.md`), one row of ≤75 characters per label. For `Left in the code:`:
 
-- One row each: what goes wrong, and for whom. Why and where stand in the report.
+- One row each: what goes wrong, and for whom.
 - Failed checks, criteria not met and the subjects of the asks come first, then the rest by harm.
 - Leave none out, join none. Above 12, one row a group, with its number.
 - A case that only a fake or the docs of an outside service showed gets a row: the case, and what goes wrong if the real one acts otherwise.
@@ -149,7 +149,7 @@ The parts of the report:
 - **Findings:** each line of the list in `<state>`, with its end: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, open, or an ask. Then each effect on a user that stays, also when its criterion counts as met.
 - **Criteria:** each as plan-verifier last answered it. What only a person can check, or was not run for its wait, stays open: say how to check it, and start no work on it after the commit. An overridden one names who signed and when; a sign-off another session wrote is `not the user's sign-off: the AC stands`.
 - **Checks:** each command and its result, and whether credit was recorded, or why not. Then each case never seen on the real service, and what stood in for it.
-- **Not reviewed:** each file unread or read in part, by which reviewer, and the fixes no reviewer read; or none.
+- **Not reviewed:** each file unread or read in part, by which reviewer, and the fixes no reviewer read.
 - **Files:** what cleanup deletes (the plan folder, and each of `extra_files` by name; or none), each file `write_stop.py` moved, and the `excluded` files of `lane_check.py`.
 
 ```
@@ -186,7 +186,7 @@ When it returns an `extra_files` name the last message did not list, stop, a lan
 
 Never delete by hand after a refusal. Run `python3 ~/.claude/scripts/lib/close_state.py done .`, with `--adr <committed ADR path>` for `adr: yes`. Report done only from its `action: done` and committed boundary.
 
-**Branch diff in hunk.** After the final commit, cleanup included, once `git status` is clean, make one `hunk-notes --base <base>` call with the walk's stops at their committed lines: the original ranges, rechecked against each file. After a commit by hand, make it on your next turn that finds the tree clean. A failed call, as with no hunk session, never blocks the close.
+**Branch diff in hunk.** After the final commit, cleanup included, once `git status` is clean, make one `hunk-notes --base <base>` call with the walk's stops at their committed lines: the original ranges, rechecked against each file. After a commit by hand, make it on your next turn that finds the tree clean. A failed call never blocks the close.
 
 ## Arguments
 
