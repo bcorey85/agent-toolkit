@@ -22,7 +22,6 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 import change_added_ranges
 import clone_pairs
 import helper_leads
