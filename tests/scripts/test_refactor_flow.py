@@ -29,47 +29,6 @@ class RefactorFlowTest(RefactorFlowCase):
         self.assertIn("cross-phase smells", done.stdout)
         self.assertEqual(self.last_line(done)[:5], "NEXT:")
 
-    def test_branch_prep_hands_the_plan_structure_and_deviations_to_the_smell_reviewer(self):
-        # The shape of real /code plans: Changes Required entries with **File**: lines, and a Plan Deviations
-        # section that records a re-export the plan kept on purpose.
-        plan = (
-            "# Plan\n\n## Phase Status\n\n- [x] Phase 1: package\n\n## Phase 1: package\n\n"
-            "### Changes Required:\n\n#### 1. Re-exports\n\n**File**: `pkg/__init__.py`\n\n"
-            "Re-export `parse` and `render` from the package root.\n\n"
-            "## Plan Deviations\n\n- 2026-10-30, Phase 1: keep the `render` re-export though one caller "
-            "uses it. Owner: the user.\n"
-        )
-        self.branch_with({"pkg/__init__.py": "from .core import parse, render\n", "docs/plans/T-1-pkg/spec.md": plan})
-        done = self.flow("branch-prep")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        prompt = done.stdout.split("## smell-reviewer dispatch prompt", 1)[1].split("\nNEXT:", 1)[0]
-        self.assertIn("## Plan-required structure (`docs/plans/T-1-pkg/spec.md`)", prompt)
-        self.assertIn("- pkg/__init__.py", prompt)
-        self.assertIn("keep the `render` re-export though one caller uses it", prompt)
-        self.assertIn("`### Ask` with the `[plan-structure]` tag, never under `### Fix`", prompt)
-
-    def test_branch_prep_without_a_plan_on_the_branch_prints_no_plan_section(self):
-        self.branch_with({"a.py": "x = 1\n"})
-        done = self.flow("branch-prep")
-        self.assertNotIn("Plan-required structure", done.stdout)
-        self.assertNotIn("[plan-structure]` tag", done.stdout)
-
-    def test_branch_prep_says_plan_structure_not_read_when_plans_dir_is_git_ignored(self):
-        self.branch_with({".gitignore": "docs/plans/\n", "a.py": "x = 1\n"})
-        done = self.flow("branch-prep")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("Plan structure was not read", done.stdout)
-
-    def test_branch_prep_reads_git_ignored_branch_plan_when_resolvable(self):
-        self.branch_with({".gitignore": "/docs/plans/\n", "a.py": "x = 1\n"})
-        plan = self.repo / "docs" / "plans" / "feature" / "plan.md"
-        plan.parent.mkdir(parents=True)
-        plan.write_text("# Plan\n\n## Phase 1\n- `a.py`\n")
-        done = self.flow("branch-prep")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("## Plan-required structure (`docs/plans/feature/plan.md`)", done.stdout)
-        self.assertIn("- a.py", done.stdout)
-
     def test_branch_prep_next_names_test_audit_and_the_nothing_found_case(self):
         self.branch_with({"a.py": "x = 1\n"})
         done = self.flow("branch-prep")
@@ -296,29 +255,6 @@ class RefactorFlowTest(RefactorFlowCase):
         bound_line = after_bound.split("\n", 1)[0]
         self.assertIn("untracked", bound_line)
         self.assertNotIn("main...HEAD", done.stdout)
-
-    def test_branch_prep_reads_an_untracked_plan_from_the_work_tree(self):
-        plan = (
-            "# Plan\n\n## Phase 1: package\n\n### Changes Required:\n\n#### 1. Re-exports\n\n"
-            "**File**: `pkg/__init__.py`\n\nRe-export `parse`.\n"
-        )
-        self.branch_with({"pkg/__init__.py": "from .core import parse\n"})
-        self.write("docs/plans/T-1-pkg/spec.md", plan)
-        done = self.flow("branch-prep")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("## Plan-required structure (`docs/plans/T-1-pkg/spec.md`)", done.stdout)
-
-    @unittest.skipIf(os.geteuid() == 0, "root reads a mode-000 file")
-    def test_branch_prep_names_an_unreadable_untracked_plan(self):
-        self.branch_with({"pkg/__init__.py": "x = 1\n"})
-        plan_path = "docs/plans/T-1-pkg/spec.md"
-        self.write(plan_path, "# Plan\n")
-        (self.repo / plan_path).chmod(0)
-        self.addCleanup((self.repo / plan_path).chmod, 0o644)
-        done = self.flow("branch-prep")
-        self.assertNotEqual(done.returncode, 0)
-        self.assertNotIn("Traceback", done.stderr)
-        self.assertIn(plan_path, done.stderr)
 
     def test_branch_prep_lists_unreadable_and_non_text_untracked_files_as_binary(self):
         self.git("checkout", "-q", "-b", "feature")

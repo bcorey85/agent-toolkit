@@ -180,7 +180,6 @@ from plan_sections import (
     phase_spans,
     phase_status_entries,
     phase_status_rows,
-    required_structure,
 )
 
 
@@ -525,7 +524,6 @@ __all__ = [
     "plan_author_criteria_missing",
     "plan_criteria_owner",
     "plan_file_of",
-    "required_structure",
     "runs_no_command",
     "section_body",
     "sign_off_names",

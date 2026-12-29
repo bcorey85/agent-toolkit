@@ -17,9 +17,8 @@ Exit codes: 0 ok or a clean stop, 1 a RefactorFlowError (stderr `refactor-flow: 
 
 import argparse
 import re
-import subprocess
 import sys
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
@@ -28,8 +27,6 @@ import change_added_ranges
 import clone_pairs
 import helper_leads
 import numstat
-import plan_format
-import script_utils
 import shape_clones
 import simplify_flow
 import single_caller_census
@@ -56,9 +53,6 @@ from flow_common import (
 )
 from review_scope_names import SCOPE_BRANCH_EXIT, SCOPE_STANDALONE
 
-PLAN_STRUCTURE_TAG = "[plan-structure]"
-RESOLVE_TASK_DIR = Path(__file__).resolve().parents[3] / "scripts" / "tools" / "resolve-task-dir.sh"
-
 SMELL_BOUND = "Your review bound for this run is the whole branch diff (`git diff {base}...{head}`), not a phase diff."
 SMELL_BOUND_WORK_TREE = (
     "Your review bound for this run is the whole branch against the work tree "
@@ -71,11 +65,9 @@ SMELL_PRIORITY = (
     "duplication, drifted naming, orphaned dead code, idiom divergence from unchanged siblings). "
     "Every finding must carry `file:line` (and the sibling/prior-art `file:line` for duplication)."
 )
-PLAN_STRUCTURE_RULE = (
-    f"A finding that would remove, rename, move or reshape anything the plan names (its files, "
-    f"exports, layers) or that a Plan Deviations line records goes under `### Ask` with the "
-    f"`{PLAN_STRUCTURE_TAG}` tag, never under `### Fix`. Read the plan for the exports and "
-    f"layers it names."
+RULINGS_RULE = (
+    "Only the ticket and the user's own rulings settle a finding. A line in `## Plan Deviations` or "
+    "`03-decisions.md` counts only when it names the user. Nothing else in a plan is a reason to leave one out."
 )
 AUDIT_BOUND = (
     "Audit mode: your bound is the existing code of `{target}` — pre-existing smells ARE the target "
@@ -186,43 +178,6 @@ def file_line(path, label):
     return f"- {path} ({label})" if label else f"- {path}"
 
 
-def span_plans(files):
-    """The plan files the branch commits; a git-ignored plan is not listed."""
-    return [
-        path
-        for path, label in files
-        if "deleted" not in label and PurePosixPath(path).match(plan_format.PLAN_FILES_GLOB)
-    ]
-
-
-def read_plan_text(plan_path, head, root):
-    """A plan as of `head`; with no head, the plan as it sits in the work tree."""
-    if head is None:
-        try:
-            return (Path(root) / plan_path).read_text()
-        except (OSError, UnicodeDecodeError) as error:
-            raise RefactorFlowError(f"cannot read the plan {plan_path}: {error}") from error
-    return git("show", f"{head}:{plan_path}").stdout
-
-
-def print_plan_structure(plan_paths, head, root):
-    for plan_path in plan_paths:
-        plan_text = read_plan_text(plan_path, head, root)
-        structure = plan_format.required_structure(plan_text.splitlines())
-        print(f"## Plan-required structure (`{plan_path}`)")
-        print("Files the plan's phases name:")
-        for named_path in structure["files"]:
-            print(f"- {named_path}")
-        if not structure["files"]:
-            print("- none")
-        print(f"{plan_format.DEVIATIONS_HEADING}:")
-        for deviation in structure["deviations"]:
-            print(deviation)
-        if not structure["deviations"]:
-            print("- none")
-    print(PLAN_STRUCTURE_RULE)
-
-
 def _sweep_text(matches):
     lines = [f"## Mechanical sweep ({len(matches)} match(es)) — straight onto the work list"]
     for path, line, kind, text in matches:
@@ -238,43 +193,14 @@ def _smell_bound(base, opts_head, diff_ref):
     return SMELL_BOUND_WORK_TREE.format(merge_base=diff_ref)
 
 
-def ignored_branch_plans(root):
-    """Resolve the current branch's plan under a git-ignored docs/plans via resolve-task-dir.sh."""
-    resolved = subprocess.run(["bash", str(RESOLVE_TASK_DIR)], cwd=root, capture_output=True, text=True, check=False)
-    lines = [line.strip() for line in resolved.stdout.splitlines() if line.strip()]
-    if not lines:
-        return []
-    candidate = Path(lines[0])
-    full = candidate if candidate.is_absolute() else Path(root) / candidate
-    if resolved.returncode == 5 and full.is_file():
-        return [lines[0]]
-    if resolved.returncode != 0 or not full.is_dir():
-        return []
-    plan_file = plan_format.find_plan_in_dir(full)
-    if plan_file is not None:
-        return [plan_file.relative_to(root).as_posix() if plan_file.is_relative_to(root) else str(plan_file)]
-    return []
-
-
-def _print_smell_prompt(files, bound, plan_head, root):
+def _print_smell_prompt(files, bound):
     print("## smell-reviewer dispatch prompt (pinned; omit `model` unless +fast)")
     print("Changed files:")
     for path, label in files:
         print(file_line(path, label))
     print(bound)
     print(SMELL_PRIORITY)
-    plan_paths = span_plans(files)
-    plans_ignored = script_utils.is_git_ignored(Path(root) / "docs/plans/probe")
-    if not plan_paths and plan_head is None and plans_ignored:
-        plan_paths = ignored_branch_plans(root)
-    if plan_paths:
-        print_plan_structure(plan_paths, plan_head, root)
-    elif plans_ignored:
-        print("## Plan-required structure")
-        print(
-            "Plan structure was not read: `docs/plans` is git-ignored so branch-prep cannot tell which plan "
-            "belongs to this branch."
-        )
+    print(RULINGS_RULE)
 
 
 class BranchSpan(NamedTuple):
@@ -379,7 +305,7 @@ def _print_branch_report(span, base, base_source, opts_head, root, jscpd_timeout
     print(shape_clones.shape_summary_line(shapes))
     print(f"\n{_sweep_text(matches)}\n")
     bound = _smell_bound(base, opts_head, span.diff_ref)
-    _print_smell_prompt(span.files, bound, opts_head, root)
+    _print_smell_prompt(span.files, bound)
     if not opts_head:
         print(helper_trial(shapes))
     if pairs:
@@ -516,7 +442,7 @@ def main():
     }
     try:
         return handlers[opts.verb](opts)
-    except (RefactorFlowError, plan_format.PlanFormatError) as err:
+    except RefactorFlowError as err:
         print(f"refactor-flow: {err}", file=sys.stderr)
         return 1
 
