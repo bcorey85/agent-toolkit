@@ -16,7 +16,7 @@ queue: "784"
 
 ## Change
 
-- A heredoc body line that starts with the closing word is read as body, up to the line where the shell closes the heredoc.
+- In a command with a single plain heredoc (`<<E`, `<< 'E'` or `<<"E"`, outside substitutions and functions, no carriage return, no body line ending in a backslash), a body line that starts with the closing word is read as body. Every other heredoc form is read as before.
 - A bare `==` word is read as an ordinary word, and no longer takes the text after it into that word.
 
 ## Evidence

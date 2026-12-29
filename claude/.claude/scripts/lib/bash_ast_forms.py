@@ -7,13 +7,30 @@ from bash_ast_walk import has_error
 
 # A test's brackets, or a bare `==` word.
 TEST_OR_EQUALS = re.compile(rb"\[\[|\]\]|\(\(|\)\)|(?<=[ \t])==(?=[\s;|&)<>]|\Z)")
-# A carriage return after the word is part of the closing word, so such a heredoc is not matched.
-HEREDOC_WORD = re.compile(
-    rb"""(?<!<)<<(-?)[ \t]*(?:'([A-Za-z_]\w*)'|"([A-Za-z_]\w*)"|\\?([A-Za-z_]\w*))(?=[ \t\n;|&<>()]|\Z)"""
+# The one heredoc form whose look-alike lines are hidden: `<<E`, `<< 'E'` or `<<"E"`.
+PLAIN_HEREDOC = re.compile(rb"""(?<![<\\])<< ?(["']?)(\w+)\1(?=[ \t\n;|&<>()]|\Z)""")
+# A heredoc under any other kind of node, such as a substitution or a function body, is read as written.
+PLAIN_ANCESTORS = frozenset(
+    {
+        "program",
+        "redirected_statement",
+        "list",
+        "pipeline",
+        "negated_command",
+        "subshell",
+        "compound_statement",
+        "if_statement",
+        "elif_clause",
+        "else_clause",
+        "for_statement",
+        "while_statement",
+        "do_group",
+        "case_statement",
+        "case_item",
+    }
 )
-# The heredoc steps read the whole command once for each heredoc, so a command with more is left as it is.
+# The `==` step reads the command once for each heredoc, so a command with more is left as it is.
 MAX_HEREDOCS = 64
-SUBSTITUTION_MARKS = (b"$(", b"<(", b">(", b"`")
 SUBSTITUTION_NODES = frozenset({"command_substitution", "process_substitution"})
 
 
@@ -32,46 +49,14 @@ def equals_blanked(source):
     return bytes(patched)
 
 
-def heredoc_look_alikes(source):
-    """{offset: (delimiter, True when the line may end the heredoc inside a substitution)} for the first letter of
-    each line that begins with a heredoc's closing word, after any blanks, and is not the closing line itself.
-
-    Only lines the shell still reads as the body count: the text alone says where the body ends, since the grammar can
-    put that end further down."""
-    found = {}
-    for opener in HEREDOC_WORD.finditer(source):
-        dash = opener.group(1)
-        delimiter = opener.group(2) or opener.group(3) or opener.group(4)
-        head = source[: opener.start()]
-        may_be_substituted = any(mark in head for mark in SUBSTITUTION_MARKS)
-        lines = re.compile(rb"^[ \t\r]*" + delimiter + rb"[^\n]*", re.MULTILINE)
-        for match in lines.finditer(source, opener.end()):
-            start, line = match.start(), match[0]
-            exact = line.lstrip(b"\t") if dash else line
-            if exact == delimiter:
-                break
-            stripped = line.lstrip(b" \t\r")
-            # A trailing backslash joins the next line, which can spell the closing word.
-            if not stripped.startswith(delimiter) or line.endswith(b"\\"):
-                continue
-            # bash ends a heredoc inside `$(...)`, `<(...)` or backticks at a closing word that a `)` follows.
-            closes_substitution = b")" in line or b"`" in line
-            found[start + len(line) - len(stripped)] = (delimiter, closes_substitution)
-            if may_be_substituted and closes_substitution and exact.startswith(delimiter):
-                break
-    return found
-
-
 def _heredoc_bodies(node, substituted):
-    """(opening word offset, body start, closing line offset, delimiter, inside a substitution) for each closed
-    heredoc under `node`."""
+    """(heredoc node, closing line offset, inside a substitution) for each closed heredoc under `node`."""
     substituted = substituted or node.kind in SUBSTITUTION_NODES
     if node.kind == "heredoc":
         parts = {child.kind: child for child in node.children}
         marker, body, end = (parts.get(kind) for kind in ("heredoc_start", "heredoc_body", "heredoc_end"))
         if marker and body and end and end.end > end.start:
-            delimiter = marker.text.strip("'\"").lstrip("\\").encode("utf-8", errors="replace")
-            yield marker.start, body.start, end.start, delimiter, substituted
+            yield node, marker, end.start, substituted
     for child in node.children:
         yield from _heredoc_bodies(child, substituted)
 
@@ -79,9 +64,10 @@ def _heredoc_bodies(node, substituted):
 def _ends_where_the_shell_does(source, root):
     """False when a heredoc the grammar closed holds its own closing line before that end: the grammar then reads as
     body what the shell runs. Inside a substitution a line that starts with the word and has a `)` closes it too."""
-    for marker, _start, end, delimiter, substituted in _heredoc_bodies(root, False):
-        dash = source[max(0, marker - 80) : marker].rstrip(b" \t").endswith(b"<<-")
-        line_end = source.find(b"\n", marker)
+    for node, marker, end, substituted in _heredoc_bodies(root, False):
+        delimiter = marker.text.strip("'\"").lstrip("\\").encode("utf-8", errors="replace")
+        dash = any(token == "<<-" for token, _start, _end in node.tokens)
+        line_end = source.find(b"\n", marker.start)
         for line in source[line_end + 1 : end].split(b"\n")[:-1]:
             exact = line.lstrip(b"\t") if dash else line
             closes = substituted and exact.startswith(delimiter) and (b")" in line or b"`" in line)
@@ -90,21 +76,42 @@ def _ends_where_the_shell_does(source, root):
     return True
 
 
-def _in_their_body(root, look_alikes):
-    bodies = list(_heredoc_bodies(root, False))
-    kept = {}
-    for offset, (delimiter, closes_substitution) in look_alikes.items():
-        for _marker, start, end, word, substituted in bodies:
-            if start <= offset < end and word == delimiter and not (substituted and closes_substitution):
-                kept[offset] = (delimiter, closes_substitution)
-    return kept
+def plain_heredoc_look_alikes(source):
+    """(opener match, closing line offset, offsets of the first letter of each body line that begins with the closing
+    word) for a command in the plain heredoc form, else None. The text alone says where the body ends."""
+    if source.count(b"<<") != 1 or b"\r" in source:
+        return None
+    opener = PLAIN_HEREDOC.search(source)
+    if opener is None:
+        return None
+    word = opener.group(2)
+    closer = re.compile(rb"^" + word + rb"$", re.MULTILINE).search(source, opener.end())
+    if closer is None or b"\\\n" in source[opener.end() : closer.start()]:
+        return None
+    body_start = source.find(b"\n", opener.end()) + 1
+    begins_with_word = re.compile(rb"^[ \t]*(" + word + rb")", re.MULTILINE)
+    offsets = [match.start(1) for match in begins_with_word.finditer(source, body_start, closer.start())]
+    return (opener, closer.start(), offsets) if offsets else None
 
 
-def _with_look_alikes_hidden(source, look_alikes):
-    patched = bytearray(source)
-    for offset, (delimiter, _closes) in look_alikes.items():
-        patched[offset] = ord("z") if delimiter.startswith(b"_") else ord("_")
-    return bytes(patched)
+def _is_plain_in_tree(root, opener, closing_line, offsets):
+    """True when `root` holds the heredoc the text shows: under plain nodes, closed on that line, around `offsets`."""
+    nodes = [(root, frozenset())]
+    heredocs = []
+    while nodes:
+        node, above = nodes.pop()
+        if node.kind == "heredoc":
+            heredocs.append((node, above))
+        below = above | {node.kind}
+        nodes.extend((child, below) for child in node.children)
+    if len(heredocs) != 1 or not heredocs[0][1] <= PLAIN_ANCESTORS:
+        return False
+    parts = {child.kind: child for child in heredocs[0][0].children}
+    marker, body, end = (parts.get(kind) for kind in ("heredoc_start", "heredoc_body", "heredoc_end"))
+    if not (marker and body and end):
+        return False
+    same_marker = opener.start() < marker.start < opener.end()
+    return same_marker and end.start == closing_line and body.start <= offsets[0]
 
 
 def readable_source(source, root, parse):
@@ -124,17 +131,16 @@ def readable_source(source, root, parse):
         readable = has_error(root) or not has_error(tree)
         if readable and _ends_where_the_shell_does(source, tree):
             base, root = blanked, tree
-    look_alikes = heredoc_look_alikes(source)
-    if not look_alikes:
+    plain = plain_heredoc_look_alikes(source)
+    if plain is None:
         return base, root
-    for _round in range(3):
-        patched = _with_look_alikes_hidden(base, look_alikes)
-        tree = parse(patched)
-        kept = _in_their_body(tree, look_alikes)
-        if kept == look_alikes:
-            if not _ends_where_the_shell_does(source, tree):
-                return base, root
-            # A tree with an error where `root` had none stands: the hidden lines showed text the shell cannot read.
-            return (base, root) if has_error(root) and has_error(tree) else (patched, tree)
-        look_alikes = kept
-    return base, root
+    opener, closing_line, offsets = plain
+    patched = bytearray(base)
+    for offset in offsets:
+        patched[offset] = ord("z") if opener.group(2).startswith(b"_") else ord("_")
+    patched = bytes(patched)
+    tree = parse(patched)
+    if not _is_plain_in_tree(tree, opener, closing_line, offsets):
+        return base, root
+    # A tree with an error where `root` had none stands: the hidden lines showed text the shell cannot read.
+    return (base, root) if has_error(root) and has_error(tree) else (patched, tree)
