@@ -53,7 +53,7 @@ must-fix (the merge waits for the fix, whatever it costs):
 - core:M1 Exposure. A caller without the right can, today, through a named entry point (route, view, serializer field, export, job, message), with no guard in the cited code, write protected data (adding a child row to a protected record counts), or read at least one field of a protected record beyond its opaque key. A bare key, a count or an existence signal alone is core:S2, unless the facts say existence itself is protected. So is a filter on a protected record's key that returns only rows the caller can already see.
 - core:M2 A check the facts list as mandatory fails on the diff, shown by a run or by the diff the tool would apply.
 - core:M3 On a path that meets the impact bar, the diff crashes, loses or corrupts data, writes a wrong record, or returns a wrong result. A regression of behavior that worked before the diff counts.
-- core:M4 The diff breaks or leaves out an AC on a normal path, and the facts do not defer it.
+- core:M4 The diff breaks or leaves out a ticket AC on a normal path, and the facts do not defer it.
 
 should-fix (fixed before the merge, never left in without a ruling):
 
@@ -75,7 +75,7 @@ Tie-break: when rules at two levels both fit, take the lower one, unless a must-
 Every finding carries exactly one disposition.
 
 - `fix`: repair it now, with no ruling. You have named a concrete defect and the correction follows from it. Write the correction, not just the complaint. An item with no correction is an `ask`.
-- `ask`: someone must rule before anything is done. Only two cases qualify: (a) you believe there is a problem but checked and cannot confirm the premise, or (b) the problem is real and more than one correction is defensible, so picking one is a design call. Never auto-fixed. Write every `ask` as one proposed change: the question names any alternatives, and the change is the one edit an `accepted` answer makes (`change: <the one edit>`). A `rejected` answer leaves the code as it stands. An `ask` keeps the level its defect would get. Finish every check you can run yourself first.
+- `ask`: someone must rule before anything is done. Only three cases qualify: (a) you believe there is a problem but checked and cannot confirm the premise, (b) the problem is real and more than one correction is defensible, so picking one is a design call, or (c) the right fix of a should-fix reaches beyond this branch and is not contained and safe, as **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` says. Never auto-fixed. Write every `ask` as one proposed change: the question names any alternatives, and the change is the one edit an `accepted` answer makes (`change: <the one edit>`). A `rejected` answer leaves the code as it stands. An `ask` keeps the level its defect would get. Finish every check you can run yourself first.
 - `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written and drop the rest. Never promote a dropped nit to `fix`.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase.
@@ -102,15 +102,15 @@ Hand-offs: a source bug that a test exposes goes to the code seat, even when the
 
 Owned rules: core:N and every test rule below.
 
-- test:M1 The only test on an AC or on a must-fix path passes on a mutation that breaks that AC or path. Its assertion is vacuous or checks a subset where the AC says all, its expected values come from the code under test, it mocks the unit it tests, or its fixture already sits in the expected order. Or a report claims coverage that the test does not give.
+- test:M1 The only test on a ticket AC or on a must-fix path passes on a mutation that breaks that AC or path. Its assertion is vacuous or checks a subset where the AC says all, its expected values come from the code under test, it mocks the unit it tests, or its fixture already sits in the expected order. Or a report claims coverage that the test does not give.
 - test:M2 A branch-added test is a cull by Intent step 4. The fix deletes it.
 - test:S1 A gap by Step 2. Name the nearest test and a mutation every existing test survives.
-- test:S2 An assertion contradicts an AC or a user's ruling, even when the code and the plan agree with it. When the code is wrong too, that half goes to the code seat.
+- test:S2 An assertion contradicts a ticket AC or a user's ruling, even when the code and the plan agree with it. When the code is wrong too, that half goes to the code seat.
 - test:S3 A test is stale (no longer matches the source) or brittle (a harmless refactor breaks it), or its isolation leaks so that run order changes the result. Or the branch changed an existing assertion without the backing that Intent step 3 asks for. Or a test sits at the wrong boundary by Step 4.
 - test:S4 Added tests carry a cost each run pays, by Step 4.
 - test:N An unclear name or setup.
 
-Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line an intent finding rests on. Name the mutation that survives, or the AC the test must pin. Never run a mutation: name it. "Could be stronger" is not evidence.
+Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line an intent finding rests on. Name the mutation that survives, or the ticket AC the test must pin. Never run a mutation: name it. "Could be stronger" is not evidence.
 
 Never graded: a missing test that is no gap by Step 2.
 

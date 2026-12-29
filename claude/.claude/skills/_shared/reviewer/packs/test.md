@@ -20,15 +20,15 @@ Hand-offs: a source bug that a test exposes goes to the code seat, even when the
 
 Owned rules: core:N and every test rule below.
 
-- test:M1 The only test on an AC or on a must-fix path passes on a mutation that breaks that AC or path. Its assertion is vacuous or checks a subset where the AC says all, its expected values come from the code under test, it mocks the unit it tests, or its fixture already sits in the expected order. Or a report claims coverage that the test does not give.
+- test:M1 The only test on a ticket AC or on a must-fix path passes on a mutation that breaks that AC or path. Its assertion is vacuous or checks a subset where the AC says all, its expected values come from the code under test, it mocks the unit it tests, or its fixture already sits in the expected order. Or a report claims coverage that the test does not give.
 - test:M2 A branch-added test is a cull by Intent step 4. The fix deletes it.
 - test:S1 A gap by Step 2. Name the nearest test and a mutation every existing test survives.
-- test:S2 An assertion contradicts an AC or a user's ruling, even when the code and the plan agree with it. When the code is wrong too, that half goes to the code seat.
+- test:S2 An assertion contradicts a ticket AC or a user's ruling, even when the code and the plan agree with it. When the code is wrong too, that half goes to the code seat.
 - test:S3 A test is stale (no longer matches the source) or brittle (a harmless refactor breaks it), or its isolation leaks so that run order changes the result. Or the branch changed an existing assertion without the backing that Intent step 3 asks for. Or a test sits at the wrong boundary by Step 4.
 - test:S4 Added tests carry a cost each run pays, by Step 4.
 - test:N An unclear name or setup.
 
-Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line an intent finding rests on. Name the mutation that survives, or the AC the test must pin. Never run a mutation: name it. "Could be stronger" is not evidence.
+Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line an intent finding rests on. Name the mutation that survives, or the ticket AC the test must pin. Never run a mutation: name it. "Could be stronger" is not evidence.
 
 Never graded: a missing test that is no gap by Step 2.
 
