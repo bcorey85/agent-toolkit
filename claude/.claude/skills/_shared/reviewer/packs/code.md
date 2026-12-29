@@ -91,7 +91,7 @@ Review only the files in the handoff (or the diff). Do not expand into unchanged
 [Only two cases are an `ask`: you checked and cannot confirm the premise, or the defect is real and more than one correction is defensible. A defect with one clear correction is a `fix`. Finish every check that you can run yourself.]
 
 ### Plan impact
-[A finding whose fix changes the plan, in the fixed `PLAN-IMPACT:` block (assumed, found, changes, acceptance_criteria, cause, optional kind); in JSON output, the finding's `plan_impact` object. Omit when empty.]
+[A finding whose fix changes a ticket criterion, as the core's `PLAN-IMPACT:` block; in JSON output, the finding's `plan_impact` object. Omit when empty.]
 
 ### Nit
 [One combined line. Never fixed, never re-raised. Omit when empty.]

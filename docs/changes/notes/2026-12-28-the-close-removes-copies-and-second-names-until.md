@@ -20,7 +20,9 @@ queue: "1102"
 - `skills/close-branch/SKILL.md`, Step 2: in the app code two looks by `name-reviewer`, by a `copy-reviewer` for the server code and by one for the screens and docs; two `copy-reviewer`s for the tests. Only the second names look gets the ticket, and only a name that a criterion asks for is settled by it. `smell-reviewer` keeps the structure rules, leaves copies and names to them and files no nits. `docs-reviewer` goes out whenever app code changes.
 - Step 3: a copy, second name or other upkeep fault is fixed whatever its size. It stays only by a ruling of the user that names it, or when a fresh `copy-reviewer` as judge agrees that a change to one must not reach the other. App code is fixed before tests.
 - Step 4: after every batch of fixes a new `repair-reviewer` compares the tree before with the tree after and asks only what the repair broke. Fresh reviewers look again, at the repair's lines too, three looks at most. The looks end when each part is read whole and every line has its end, not when a look names nothing.
+- Step 5: a fresh `plan-verifier` judges only the criteria that a fix touched and drives the plan's manual items, with at most a minute's wait each. A longer one goes to the person, with how to check it.
 - Step 6: with one left, the close says "not finished" and shows both places. It never calls a branch clean, and names how many looks the list rests on.
+- `refactor_flow.py branch-prep` runs jscpd from npm's cache when it can and gives up after 3 seconds with no network, not 70.
 - `agents/copy-reviewer.md`, `agents/name-reviewer.md` and `agents/repair-reviewer.md` are new.
 
 ## Evidence
@@ -32,7 +34,7 @@ queue: "1102"
 
 ## Result
 
-A first whole close, with an earlier text, runs on a practice build. What is left is not counted yet.
+A first whole close, with an earlier text, took 66 minutes and 35 dollars on a practice build and ended "not finished": its third look still named copies. The check after each repair found two breaks that no test saw. The full recheck of the criteria, a second judge, test runs by the repair reviewer and waits for npm took about 27 of the minutes and found nothing, so they are cut or shortened. What is left in that build is not counted yet.
 
 ## Watch
 

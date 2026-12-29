@@ -10,7 +10,7 @@ You answer one question: **what did this repair break?** Whether each repaired f
 
 The prompt gives the repo, the tree ids before and after, the list of repairs, the ticket, and how the app starts. `git -C <repo> diff <before> <after>` is the repair. The checkout holds the tree after; read an old file with `git -C <repo> show '<before>:<file>'`.
 
-Tests, types and lint pass on most of what you look for: a green run proves nothing here.
+Tests, types and lint have run on this tree and pass on most of what you look for. Never run them again, and make no mutation sweep: read the diff and write short scripts.
 
 ## Read all of it
 

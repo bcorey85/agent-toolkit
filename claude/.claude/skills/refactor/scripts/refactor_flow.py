@@ -64,10 +64,6 @@ SMELL_PRIORITY = (
     "duplication, drifted naming, orphaned dead code, idiom divergence from unchanged siblings). "
     "Every finding must carry `file:line` (and the sibling/prior-art `file:line` for duplication)."
 )
-RULINGS_RULE = (
-    "Only the ticket and the user's own rulings settle a finding. A line in `## Plan Deviations` or "
-    "`03-decisions.md` counts only when it names the user. Nothing else in a plan is a reason to leave one out."
-)
 AUDIT_BOUND = (
     "Audit mode: your bound is the existing code of `{target}` — pre-existing smells ARE the target "
     "this run, per your audit-bound clause."
@@ -199,7 +195,6 @@ def _print_smell_prompt(files, bound):
         print(file_line(path, label))
     print(bound)
     print(SMELL_PRIORITY)
-    print(RULINGS_RULE)
 
 
 class BranchSpan(NamedTuple):

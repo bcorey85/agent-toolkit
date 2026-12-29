@@ -24,6 +24,8 @@ BRANCH_MIN_TOKENS = 40
 JSCPD_TIMEOUT_SECONDS = 120
 # The version whose JSON report read_pairs reads; a newer release may write another shape.
 JSCPD_PACKAGE = "jscpd@5.4.3"
+# npm waits 70 seconds before it gives up with no network, unless its retries are short.
+NPX_RETRIES = {"npm_config_fetch_retry_mintimeout": "1000", "npm_config_fetch_retry_maxtimeout": "2000"}
 REPORT_NAME = "jscpd-report.json"
 # Prompt-text ports repeat prose on purpose; those pairs would fill the listing cap.
 PROSE_FORMATS = {"markdown", "text", "txt"}
@@ -99,7 +101,7 @@ def run_jscpd(target, timeout, min_tokens=AUDIT_MIN_TOKENS, cwd=None, options=()
         if not command:
             return [], NO_DETECTION_NOTE
     elif shutil.which("npx"):
-        command = ["npx", "--yes", JSCPD_PACKAGE]
+        command = ["npx", "--yes", "--prefer-offline", JSCPD_PACKAGE]
     else:
         return [], NO_DETECTION_NOTE
 
@@ -112,6 +114,7 @@ def run_jscpd(target, timeout, min_tokens=AUDIT_MIN_TOKENS, cwd=None, options=()
                 text=True,
                 timeout=timeout,
                 cwd=cwd,
+                env={**NPX_RETRIES, **os.environ},
             )
         except (subprocess.TimeoutExpired, OSError):
             return [], NO_DETECTION_NOTE

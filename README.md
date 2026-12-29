@@ -126,8 +126,8 @@ Each phase runs this sequence:
 5. After checks it adds 3–6 temporary numbered review comments for the walk. Close does the same for the whole branch.
    Read the diff and leave your remarks in hunk. Where comments cannot go, the walk uses hunk notes instead.
 
-At every phase stop run the human checks. Say **commit and continue**, or run `clear-review-notes` in the checkout before
-staging and committing yourself, then say go. To resume after `/clear`, use `/code resume <plan>`. `clear-review-notes` uses
+At every phase stop run the human checks, then say **go**: it commits the phase and starts the next. To commit yourself, run
+`clear-review-notes` in the checkout first, then say go. To resume after `/clear`, use `/code resume <plan>`. `clear-review-notes` uses
 the worktree's Git run folder. It removes only intact recorded comments and stops on conflicts. If you already
 committed them, resuming removes them in the working tree for the next commit, not from history.
 

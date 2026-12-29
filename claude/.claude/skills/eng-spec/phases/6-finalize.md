@@ -21,7 +21,7 @@
       fail and an equivalent rewrite pass? Replace misleading checks.
     - `## Approaches Considered and Not Taken`: only the architect's rejected
       approaches and failure modes. Include their count if under three; never pad.
-    - `## Decisions`: one line per resolved block (number, Choice, code-affecting
+    - `## Decisions`: one line per resolved block (number, Choice, `user <date>` if theirs, code-affecting
       Trade-off). Explain an empty list. Keep research and ledger beside the spec.
     - State facts once. Put edge cases in their owning phase, user-only facts
       in sibling files. Refer back by path.

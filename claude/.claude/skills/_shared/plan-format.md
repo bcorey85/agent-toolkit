@@ -22,7 +22,7 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
 - A rule is tested at one layer. Each other entry point that applies it gets at most one wiring test.
 - Plan one working commit per review: trigger → result → proof. First only the happy path or simplest ticket criterion. Prove the actual effect then (for a write, inspect saved contents, not just the reply). Prevent wrong writes, sends, deletions and disclosures now or block safely. Show what waits, why safe and any rollout limit.
 - Group later cases by decision and consequence, costliest when wrong first. Combine tiny variants; split by state or caller, never layer. Later proofs may show distinct outcomes, never substitute for the first proof. No parallel builds before the first result.
-- Bring shared pieces with first use. Only a rollout, parallel lane or public promise needing them earlier warrants a prerequisite: prove compatibility, then actual use. Freeze agreed contracts at approval; surface changes as Plan Deviations.
+- Bring shared pieces with first use. Only a rollout, parallel lane or public promise needing them earlier warrants a prerequisite: prove compatibility, then actual use.
 - If existing code blocks the first loop, first reshape one rule with current callers. Prove unchanged outcomes and failures. No future helpers.
 - Once the files are listed, estimate feature additions plus deletions per file from the real length of a like file, never backwards from a limit. Status rows add them up; a branch stays under 2,000. Aim for ~200 per sitting, prep included through loop one. Tests separately; fit both in one read. Recut past ~10 substantive files or half the branch in commit one, the first two or through the first result. Trim to one caller and outcome, never safeguards. If inseparable, append `— atomic: <size and why>`. Never pad.
 - Verify infrastructure-only steps fully in Automated Verification; state `Manual Verification: N/A (infra-only)`.
@@ -49,7 +49,7 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
   - The plan check refuses any other form.
 - With a tracked glossary, `spec.md` has `## Domain Language`; a word ruling is ``Word ruling by <who> at <YYYY-MM-DD>: use `<word>`[, not `<retired>`[, `<retired>`...]][ in output]``. `plan_check.py` checks both.
 - Each new unit's `## Reuse Map` line carries its search (architect-core Reuse Map); `plan_check.py` reruns it and fails a count that differs.
-- Name every file a phase changes in a `**File**:` or `**Files**:` entry of its own section: a file only a later phase's entries name is closed to this phase's coders.
+- Name every file a phase changes in a `**File**:` or `**Files**:` entry of its own section.
 - Manual Verification items are DRIVEABLE scenarios — exact command, request,
   or interaction plus expected result. Items only a human can judge (visual
   polish, UX feel) must say so explicitly so they route to the human-only
@@ -61,10 +61,6 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
   screens it can affect. A wider regression run (a whole app, a whole suite, every browser test of a file) goes in
   the Close pass section. The close runs only its changed parts and leaves the rest to CI, or reports it as not run.
   `plan_check.py check --final` refuses a whole app or suite in a feature phase.
-
-## Reading a plan
-
-Rule: the `## Read the plan phase-scoped` section of `~/.claude/skills/coder-core/SKILL.md`.
 
 ## Template
 
@@ -111,8 +107,6 @@ A test covers an AC by its behavior, never by a marker: it asserts at the public
 
 Separate tests to run unchanged from tests to add or change. Reuse coverage that catches the failure. For gaps meeting the Format rules, name the test file and observable result. Prefer existing fixtures over new machinery. Pin helper internals, syntax or wording only when contractual.
 
-The coder must deliver all planned tests.
-
 ### Success Criteria
 
 A phase that delivers an AC states the behavior in its own
@@ -142,7 +136,7 @@ Expected red: `<Quality check step>` until Phase <later id>
 
 ## Plan Deviations
 
-<!-- Created on first deviation; absent until then. One dated entry per resolved PLAN-IMPACT (assumed → found, decision, owner). `/close-branch` reconciles against the plan AS AMENDED here. -->
+<!-- Created on first deviation; absent until then. One dated line per place where the build left the plan or a criterion changed, and who decided. `/close-branch` reconciles against the plan AS AMENDED here. -->
 
 ## References
 

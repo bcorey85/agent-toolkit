@@ -17,8 +17,8 @@ queue: "1104"
 
 ## Change
 
-- `skills/close-branch/SKILL.md`, Step 3: a finding is rejected only when the code shows it wrong. The plan, a planner's choice and the cost are no reasons.
-- `skills/refactor/scripts/refactor_flow.py`, `branch-prep`: the block that listed the files a plan names, and turned each finding that would reshape one into a question, is gone. The prompt now says that a line in the plan's log counts only when it names the user. The `[plan-structure]` tag is gone from `skills/refactor/SKILL.md` and `skills/_shared/refactor-rows.md`, and `required_structure` from `scripts/lib/plan_sections.py`.
+- `skills/close-branch/SKILL.md`, Step 3: a finding is rejected only when the code shows it wrong. The plan, a planner's choice and the cost are no reasons. The last message no longer counts structure points that a plan keeps.
+- `skills/refactor/scripts/refactor_flow.py`, `branch-prep`: the block that listed the files a plan names, and turned each finding that would reshape one into a question, is gone. The reviewer's own text holds the rule on what binds. The `[plan-structure]` tag is gone from `skills/refactor/SKILL.md` and `skills/_shared/refactor-rows.md`, and `required_structure` from `scripts/lib/plan_sections.py`.
 - Six tests in `tests/scripts/test_refactor_flow.py` went with that block, their only subject. Ruled by the orchestrating session on 2026-12-28.
 - The structure reviewer judges an unasked file by the ticket and the user's rulings, not by the plan's phases.
 
