@@ -10,6 +10,7 @@ Enforces:
   TL006: missing script paths named in claude/.claude/scripts/CLAUDE.md
   TL007: broken `imports nothing` / `standard library only` claims in scripts/CLAUDE.md
   TL008: zero-reference scripts under claude/.claude/scripts/
+  TL009: a skill, agent or rule header that is no valid YAML, or whose form this lint does not know
 
 Exit 0 when clean, 1 when violations are found.
 """
@@ -19,6 +20,9 @@ import pathlib
 import re
 import subprocess
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "claude" / ".claude" / "scripts" / "lib"))
+import script_text
 
 FILE_LOCK_PATH = "claude/.claude/scripts/lib/file_lock.py"
 ISO_TIME_PATH = "claude/.claude/scripts/lib/iso_time.py"
@@ -34,6 +38,19 @@ STDLIB_ONLY_RE = re.compile(
     r"`((?:lib|code|review|gates|telemetry|tools)/[A-Za-z0-9_.-]+\.py)`[^.]*?"
     r"(?:standard library only|which imports nothing of the toolkit)"
 )
+
+HEADED_PROMPTS = ("agents/*.md", "rules/*.md", "skills/*/SKILL.md", "skills/_shared/reviewer/packs/*.md")
+# The toolkit has no YAML parser. These are the header forms it uses, each a strict subset of YAML: a new form is
+# refused until it is added here.
+QUOTED = r"""(?:'(?:[^'\n]|'')*'|"(?:[^"\\\n]|\\["\\/nt])*")"""
+UNQUOTED_START = r"""[^\s\-?:,\[\]{}#&*!|>'"%@`]"""
+UNQUOTED = rf"{UNQUOTED_START}(?:[^\s:#]|:(?=\S)|(?<=\S)#|[ ](?!#))*"
+LIST_ENTRY = rf"(?:{QUOTED}|\w[\w.-]*)"
+GAP = r"[ \n]*"
+INLINE_LIST = rf"\[{GAP}{LIST_ENTRY}(?:{GAP},{GAP}{LIST_ENTRY})*{GAP},?{GAP}\]"
+BLOCK_LIST = rf"(?:\n  - (?:{QUOTED}|{UNQUOTED}))+"
+FIELD_VALUE = rf"(?: (?:{QUOTED}|{UNQUOTED}|{INLINE_LIST})|\n  {INLINE_LIST}|{BLOCK_LIST})"
+HEADER_FIELD = re.compile(rf"([\w-]+):{FIELD_VALUE}(?:\n|\Z)")
 
 
 def _is_hook_script(rel_path):
@@ -208,6 +225,37 @@ def check_unreferenced_scripts(repo_root):
     return violations
 
 
+def unreadable_header_line(header):
+    """The first line of the header text at which a field of no known form or with a repeated key starts, or None."""
+    keys = set()
+    position = 0
+    while position < len(header):
+        field = HEADER_FIELD.match(header, position)
+        if field is None or field.group(1) in keys:
+            return header[position:].partition("\n")[0]
+        keys.add(field.group(1))
+        position = field.end()
+    return None
+
+
+def check_prompt_headers(repo_root):
+    runtime = repo_root / "claude" / ".claude"
+    violations = []
+    for prompt in sorted(path for pattern in HEADED_PROMPTS for path in runtime.glob(pattern)):
+        rel = prompt.relative_to(repo_root).as_posix()
+        header = script_text.FRONTMATTER.match(prompt.read_text(encoding="utf-8"))
+        if header is None:
+            violations.append((1, "TL009", f"{rel}:1: no header between two `---` lines"))
+            continue
+        line = unreadable_header_line(header.group(1))
+        if line is not None:
+            message = (
+                f"{rel}: header line repeats a key, is no valid YAML or has a form TL009 does not know: {line[:100]}"
+            )
+            violations.append((1, "TL009", message))
+    return violations
+
+
 def all_toolkit_scripts(repo_root):
     scripts = []
     for root in (repo_root / "claude" / ".claude" / "scripts", repo_root / "claude" / ".claude" / "skills"):
@@ -231,6 +279,7 @@ def main(argv):
     if not argv:
         violations.extend(check_scripts_claude_md(repo_root))
         violations.extend(check_unreferenced_scripts(repo_root))
+        violations.extend(check_prompt_headers(repo_root))
 
     for _line, code, message in violations:
         print(f"{message} [{code}]")
