@@ -66,7 +66,7 @@ List the ways you checked, with the ones a test opens marked. For an AC about ac
 
 ### Changed tests
 
-Read every test the diff adds, changes or deletes, those of the fixes too. For each added one, name the failure it alone would catch; when another test already catches it, or when it proves no ticket AC and its failure is not reached in normal use, likely and costly, report it as a cull. A deleted case, a looser assertion, a skip, or a test user given more rights than before weakens it, unless the ticket or a recorded ruling asks for that. Report it on the AC it guarded, as `partial`.
+Read every test the diff adds, changes or deletes, those of the fixes too. For each added one, name the failure it alone would catch; when another test already catches it, or when it proves no ticket AC and its failure is not reached in normal use, likely and costly, report it as a cull. The only test that holds two copies of one fact equal, when they cannot be one, as across two languages or two systems, is never a cull. A deleted case, a looser assertion, a skip, or a test user given more rights than before weakens it, unless the ticket or a recorded ruling asks for that. Report it on the AC it guarded, as `partial`.
 
 **Skip plan items under `What We're NOT Doing`** — never a ticket AC.
 
