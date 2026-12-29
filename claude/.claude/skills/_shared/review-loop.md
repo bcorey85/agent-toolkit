@@ -32,13 +32,13 @@ rebuild where the loop stands.
 Build `<notes>` for every reviewer and fix coder, including retries and accepted-ask passes. On resume refresh the
 phase notes from disk before dispatch. Include each nonempty block once, with or without a plan:
 
-- `Run notes from the user. They bind this run; the plan stays the spec:` then the phase run notes verbatim,
+- `Run notes from the user. They bind this run:` then the phase run notes verbatim,
   including all resume feedback.
 - `Caller notes:` then the caller's other notes verbatim.
 - `Repo limits:` then the applicable test and fix-scope restrictions verbatim, with their source. For dotfiles
   toolkit scripts take them from `docs/toolkit-script-rules.md` § Size and § Tests; for agent-evals from
   `CLAUDE.md` § Tests are not free.
-- `Branch test cap:` when the ticket, plan or brief sets one, give the limit, source and count already added
+- `Branch test cap:` when the ticket, the user or the brief sets one, give the limit, source and count already added
   across the branch, including untracked files. Recount before each fix dispatch, including check retries.
 - `Standing rulings:` then each ask ruled in this loop with its outcome and reason. Start with no ruled asks
   on a fresh loop; restore them from `<state>` only on resume of that loop.
@@ -119,13 +119,11 @@ When the diff against `<base>` was empty before the fix, write `Round-one fix di
 in place of that line and the diff, and save no `round1-fix.diff`.
 
 Then, with a plan: `plan: <plan>`. Then `Exclude the plan from review. Only for a plan under docs/plans/<task>/,
-exclude that task folder too. Of its files, open only the plan, acceptance-criteria.md, 00-ticket.md and 03-decisions.md.` When `03-decisions.md` exists, add
-`A question that a ruling recorded in 03-decisions.md or in
-the plan answers is not an ask: do not file it.`
+exclude that task folder too. Of its files, open only the plan, acceptance-criteria.md, 00-ticket.md and 03-decisions.md.`
 
 Then `<notes>`.
 
-Then, for the test-reviewer with a plan: `The plan's test strategy says how to test, never what must have
+Then, for the test-reviewer with a plan: `The plan's test strategy is advice on how to test, never what must have
 a test:` followed by the plan's Testing Strategy section.
 
 Then, for the test-reviewer in `branch-exit` scope: `scope: cull`, then the spec path and the
@@ -240,7 +238,7 @@ Then dispatch ONE `coder` for all the open fixes. Its prompt:
 Repo root: <repo>
 Plan: <plan>                                    (with a plan, then:)
 <domain_language.py output verbatim, if any>
-<phase scope only:> Phase <N> is the <heading> section of the plan, lines <a>-<b>. Read only that section of it.
+<phase scope only:> Phase <N> is the <heading> section of the plan, lines <a>-<b>.
 Acceptance criteria: <plan folder>/acceptance-criteria.md      (when it exists)
 <Applicable dependency approvals and sources not already in the notes, if any>
 Before editing, Read only **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` (from that heading to **Plan impacts**).
@@ -324,7 +322,7 @@ blocker, or name the missing snapshot or failed command. Leave the work tree and
 For `addendum`, also refuse resume if `git -C '<repo>' rev-parse --verify HEAD` fails or differs from the saved HEAD.
 Name the failed command or the two SHAs in the blocker. Keep the saved range and reviewer history.
 
-Rule each open ask yourself, read-only, on its own merits from the code, the diff and the plan: `accept` (fix it),
+Rule each open ask yourself, read-only, on its own merits from the ticket, the code and the diff, never rejected because the plan says so: `accept` (fix it),
 `reject` (leave it: only when the claim is wrong, or for a contained choice you can defend; never a must-fix because of
 its cost, nor a fix **Tradeoff decisions** holds for the user), or `user` only for a product, scope or acceptance-criteria choice the code and the plan do not
 answer, or a held choice under **Tradeoff decisions**. An ask on protected text (Step 4) is always `user`. Preserve required approvals; a resume applies only the user's

@@ -41,7 +41,7 @@ The rows go through `python3 ~/.claude/scripts/telemetry/reflect_rows.py <verb>`
    Then for each candidate:
    - Name the line and the exact sentence of ENGINEERING.md it breaks.
    - Say what a reader or maintainer pays for it: what they would misread, change in two places, or fail to find.
-   - Drop it if you cannot name that cost, if the document's own example says that case is fine, or if a ticket, plan decision or repo rule settled it. Look for a decision log under `docs/plans/` on the branch before you flag a design choice.
+   - Drop it if you cannot name that cost, if the document's own example says that case is fine, or if the ticket, the user's own ruling or a repo rule settled it. Look for that ruling in the decision log under `docs/plans/` on the branch before you flag a design choice.
    - Give it a class. Run `classes` once and pick the approved class that fits. When none fits, use `no-class-fits`, with a `proposed_class` of a few words and a `closest_class_problem`: the closest approved class and why it is wrong. Reuse a proposed name that means the same. Never force a class, and never run `approve`: only the user adds one.
    - Find the reason it got through: a cause someone can act on, such as "the existing owner was never searched for", not the defect again. Take it from evidence: the plan, the brief, or the rule that should have caught it. Without evidence, write `not known`.
 

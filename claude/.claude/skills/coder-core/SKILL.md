@@ -5,7 +5,9 @@ description: Core directives for coder subagents. Preloaded into coder; not for 
 
 # Coder Core Directives
 
-Implement the plan; report unresolved architectural decisions without making them. Before dependent edits, apply **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md`.
+<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide -->
+
+Report unresolved architectural decisions without making them. Before dependent edits, apply **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md`.
 
 ## Readability comes first
 
@@ -39,17 +41,13 @@ Never put these in a Bash call:
 
 Never put a command prefix or file list in a plain string variable (`$N cargo test`, `git add $F`); use an array (`files=(a b); for f in "${files[@]}"`) or write commands out.
 
-## Read the plan phase-scoped
-
-Read shared sections before the first phase, any `Phase 0: Contracts`, your `## Phase N:` and `## Testing Strategy` only. Skip siblings; needing their internals is a `PLAN-IMPACT`.
-
 ## Check the plan against the code it names
 
 Before using existing types, functions or fields, open their definitions. Trace what sets fields you branch, match, parse or compute on.
 
-Trace existing domain concepts to a caller. Carry each term through parameters, calls and tests: applicable word ruling, plan `Use`, glossary, then existing name. Keep output-only words and contract keys at their boundaries.
+Trace existing domain concepts to a caller. Carry each term through parameters, calls and tests: user's word ruling, glossary, existing name, then plan `Use`. Keep output-only words and contract keys at their boundaries.
 
-Even with a workaround, report `PLAN-IMPACT` for **contract, public/cross-phase signature, persisted schema/format, invariant or AC** mismatches. For non-contract internals (private types, local/test names, stale line numbers), follow the code and continue.
+Where the code contradicts the plan or shows something better, follow the code. Before you change a public contract or stored format that the plan sets, apply **Tradeoff decisions**. Report a ticket criterion that is wrong, redundant or unimplementable as a `PLAN-IMPACT`.
 
 ## Copy import paths, never guess them
 
@@ -61,7 +59,7 @@ For each async action you add to a view, decide what every control does while it
 
 ## Fixing a review finding
 
-A review finding is a claim. Skip only wrong ones, saying why: no such defect, or its fix would cut, narrow or undo the plan, its ACs or brief, violate repo rules, or add a test **Tests are yours** bars. A too costly fix goes in `OPEN QUESTIONS`. Skip failing checks no in-scope file causes.
+A review finding is a claim. Skip only wrong ones, saying why: no such defect, or its fix would undo a ticket criterion, a user's ruling or your brief, violate repo rules, or add a test **Tests are yours** bars. A too costly fix goes in `OPEN QUESTIONS`. Skip failing checks no in-scope file causes.
 
 Find, fix and report every other site with the same defect.
 
@@ -74,7 +72,6 @@ Search old wording and values. Update all affected comments, docstrings, docs an
 - Follow the project's test layout and assert the behavior the AC names, not implementation details. Keep test and helper modules cohesive (split >600–800-line god files by domain; in Rust use submodules under `tests/<domain>/main.rs`). Prefer in-process calls over CLI subprocesses unless testing CLI parsing, exit codes, or process lifecycle.
 - Search the suite at every layer before adding a test. Delete any test that duplicates an existing catch, only checks/self-mocks its unit, calls a private helper directly, pins verbatim markdown, tests the framework, restates code, or pins verbatim message wording or a constant/registry value no ticket AC names.
 - Test a rule's cases at one layer, with at most one wiring test per other entry point.
-- Acceptance criteria (`acceptance-criteria.md`) are the spec; if one is wrong, redundant, or unimplementable, stop and report.
 - Never leak private workflow provenance into committed code, comments, or filenames (branch/PR/issue/phase numbers, decision IDs like `D4`/`AC2`, plan paths, pipeline nouns, agent provenance, the user's name, or sign-offs). Write reasons standalone.
 
 ## Verify before you report
@@ -94,7 +91,7 @@ Check your work. Fix the failures you are authorized to fix. For held repairs, r
 
 ## PLAN-IMPACT findings (structured, never prose)
 
-Lead your report with:
+For a ticket criterion (`cause: plan`) or a wrong toolkit gate, hook or script (`cause: toolkit`), lead your report with:
 
 ```
 PLAN-IMPACT:
@@ -107,13 +104,12 @@ PLAN-IMPACT:
 ```
 
 - The header alone on its line, unmarked; each key on one line, indented two spaces; one block per impact.
-- `acceptance_criteria: none`: build to the code unless **Tradeoff decisions** holds it. Otherwise stop dependent work and report it; build only unaffected work.
-- `cause`: `toolkit` when a toolkit gate/hook/script is wrong; else `plan`.
+- Build only unaffected work.
 
 ## Review handoff (last lines of your report)
 
 - `BEHAVIOR: <what changed>`, 1–3 lines, no paths, or `BEHAVIOR: none`.
-- `WHY: <path> <startLine>-<endLine> — <why>`, one line per non-obvious choice (new-file lines), or `WHY: none`.
+- `WHY: <path> <startLine>-<endLine> — <why>`, one line per non-obvious choice or departure from the plan (new-file lines), or `WHY: none`.
   For existing tests, report only changes to what they guarantee. Give each changed assertion a `WHY:` at its final lines: old expectation → new expectation, why, and the ticket criterion or approval. If only the setup changed, give it no `WHY:`.
 - `OPEN QUESTIONS: <JSON list of strings>`, decisions needed, or `OPEN QUESTIONS: []`.
 - End with `PLAN-IMPACT: yes` when your report holds a `PLAN-IMPACT:` block, else `PLAN-IMPACT: none`.
