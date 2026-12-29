@@ -2,7 +2,7 @@
 
 The boundary between private workflow and shipped tree. Read before writing or editing any project source or test file.
 
-Consumers: `spec-criteria`, `code-reviewer` (its opencode port only), and the gate `scripts/gates/comment_bloat_gate.py`, which cites this file in its block messages. The coders get the rule's first two sentences filled into their core and do not load this file.
+Consumers: `spec-criteria` and the gate `scripts/gates/comment_bloat_gate.py`, which cites this file in its block messages. The coders get the rule's first two sentences filled into their core and do not load this file.
 
 ## The rule
 

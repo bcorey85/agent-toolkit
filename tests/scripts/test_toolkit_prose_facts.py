@@ -6,7 +6,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from toolkit_paths import CLAUDE_DIR, OPENCODE_AGENTS_DIR
+from toolkit_paths import CLAUDE_DIR
 
 
 def markdown_files(*folders):
@@ -31,8 +31,7 @@ def consumer_token(relative_path):
 
 
 def citing_tokens(cited_name, own_file):
-    """The consumer token of every toolkit file under the claude dir, and every opencode agent port,
-    that names `cited_name`."""
+    """The consumer token of every toolkit file under the claude dir that names `cited_name`."""
     tokens = set()
     for folder in ("agents", "skills", "scripts"):
         for file in sorted((CLAUDE_DIR / folder).rglob("*")):
@@ -41,16 +40,13 @@ def citing_tokens(cited_name, own_file):
             if cited_name not in file.read_text(errors="ignore"):
                 continue
             tokens.add(consumer_token(file.relative_to(CLAUDE_DIR).as_posix()))
-    for port in sorted(OPENCODE_AGENTS_DIR.glob("*.md")):
-        if cited_name in port.read_text(errors="ignore"):
-            tokens.add(port.stem)
     return tokens
 
 
 class ToolkitProseFactsTest(unittest.TestCase):
     def test_every_claude_skill_and_agent_pointer_names_a_file_that_exists(self):
         pointer = re.compile(r"~/\.claude/((?:skills|agents)/[A-Za-z0-9_./-]+\.md)")
-        all_files = markdown_files(CLAUDE_DIR, OPENCODE_AGENTS_DIR)
+        all_files = markdown_files(CLAUDE_DIR)
         plugin_dir = CLAUDE_DIR / "plugins"
         files = [file for file in all_files if not file.is_relative_to(plugin_dir)]
         self.assertTrue(files)

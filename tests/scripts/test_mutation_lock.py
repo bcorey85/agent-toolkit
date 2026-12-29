@@ -26,10 +26,7 @@ SCRIPT = pathlib.Path(os.environ.get("MUTATION_LOCK_PATH") or toolkit_paths.TOOL
 GUARD = toolkit_paths.GATES_DIR / "calibration_guard.py"
 STAMP_FORM = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
 DEAD_PID = 99999999
-MUTATION_TESTER_PROMPTS = (
-    toolkit_paths.CLAUDE_DIR / "agents" / "mutation-tester.md",
-    toolkit_paths.REPO_ROOT / "opencode" / ".config" / "opencode" / "agents" / "mutation-tester.md",
-)
+MUTATION_TESTER_PROMPT = toolkit_paths.CLAUDE_DIR / "agents" / "mutation-tester.md"
 
 spec = importlib.util.spec_from_file_location("mutation_lock_under_test", str(SCRIPT))
 mutation_lock = importlib.util.module_from_spec(spec)
@@ -732,7 +729,7 @@ class MutationLockTest(unittest.TestCase):
         self.assertIn(f"rm {word(self.lock_file)}", finished.stdout)
         self.assertEqual(self.target.read_bytes(), self.original)
 
-    def test_both_mutation_tester_prompts_call_only_verbs_and_flags_the_script_takes(self):
+    def test_the_mutation_tester_prompt_calls_only_verbs_and_flags_the_script_takes(self):
         call_pattern = re.compile(r"mutation_lock\.py (\w[\w-]*)([^\n`]*)")
         placeholders = (
             ("<run-id>", "0123456789abcdef"),
@@ -741,50 +738,42 @@ class MutationLockTest(unittest.TestCase):
             ('"$PPID"', "1"),
             ('"<one-line description>"', "x"),
         )
-        for prompt_file in MUTATION_TESTER_PROMPTS:
-            calls = call_pattern.findall(prompt_file.read_text())
-            with self.subTest(str(prompt_file)):
-                self.assertEqual({verb for verb, _ in calls}, {"check", "lock", "restore"})
-                for verb, rest in calls:
-                    for placeholder, value in placeholders:
-                        rest = rest.replace(placeholder, value)
-                    argv = [verb, *shlex.split(rest)]
-                    try:
-                        mutation_lock.mutation_lock_parser().parse_args(argv)
-                    except SystemExit:
-                        self.fail(f"the script rejects the prompt's call: {argv}")
+        calls = call_pattern.findall(MUTATION_TESTER_PROMPT.read_text())
+        self.assertEqual({verb for verb, _ in calls}, {"check", "lock", "restore"})
+        for verb, rest in calls:
+            for placeholder, value in placeholders:
+                rest = rest.replace(placeholder, value)
+            argv = [verb, *shlex.split(rest)]
+            try:
+                mutation_lock.mutation_lock_parser().parse_args(argv)
+            except SystemExit:
+                self.fail(f"the script rejects the prompt's call: {argv}")
 
-    def test_both_mutation_tester_prompts_name_no_lock_path_hash_tool_or_count(self):
+    def test_the_mutation_tester_prompt_names_no_lock_path_hash_tool_or_count(self):
         banned = ("claude-calibration", "calibration-lock.json", "sha256sum", "all four", "all five")
-        for prompt_file in MUTATION_TESTER_PROMPTS:
-            text = prompt_file.read_text()
-            with self.subTest(str(prompt_file)):
-                for banned_text in banned:
-                    self.assertNotIn(banned_text, text)
-                self.assertNotRegex(text, r"\bjq\b")
-                # Step 0 keeps as prose only the two preconditions the script cannot check.
-                bullets = [line for line in prompt_section(text, "## Step 0").splitlines() if line.startswith("- ")]
-                prose = [line for line in bullets if "mutation_lock.py check" not in line]
-                self.assertEqual(len(bullets) - len(prose), 1, bullets)
-                self.assertEqual(len(prose), 2, bullets)
+        text = MUTATION_TESTER_PROMPT.read_text()
+        for banned_text in banned:
+            self.assertNotIn(banned_text, text)
+        self.assertNotRegex(text, r"\bjq\b")
+        # Step 0 keeps as prose only the two preconditions the script cannot check.
+        bullets = [line for line in prompt_section(text, "## Step 0").splitlines() if line.startswith("- ")]
+        prose = [line for line in bullets if "mutation_lock.py check" not in line]
+        self.assertEqual(len(bullets) - len(prose), 1, bullets)
+        self.assertEqual(len(prose), 2, bullets)
 
-    def test_mutation_tester_prompts_restore_by_the_script_only(self):
-        for prompt_file in MUTATION_TESTER_PROMPTS:
-            step_four = prompt_section(prompt_file.read_text(), "## Step 4")
-            with self.subTest(str(prompt_file)):
-                for forbidden_route in ("`git checkout`", "`Write`", "`Edit`"):
-                    self.assertIn(forbidden_route, step_four)
-                self.assertIn("MISMATCH", step_four)
-                self.assertIn("STOP:", step_four)
+    def test_the_mutation_tester_prompt_restores_by_the_script_only(self):
+        step_four = prompt_section(MUTATION_TESTER_PROMPT.read_text(), "## Step 4")
+        for forbidden_route in ("`git checkout`", "`Write`", "`Edit`"):
+            self.assertIn(forbidden_route, step_four)
+        self.assertIn("MISMATCH", step_four)
+        self.assertIn("STOP:", step_four)
 
-    def test_mutation_tester_prompts_pass_the_run_id_from_lock_to_restore(self):
+    def test_the_mutation_tester_prompt_passes_the_run_id_from_lock_to_restore(self):
         call_pattern = re.compile(r"mutation_lock\.py (lock|restore)([^\n`]*)")
-        for prompt_file in MUTATION_TESTER_PROMPTS:
-            calls = dict(call_pattern.findall(prompt_file.read_text()))
-            with self.subTest(str(prompt_file)):
-                self.assertNotIn("--run-id", calls["lock"])
-                self.assertIn("--run-id <run-id>", calls["restore"])
-                self.assertIn("--owner-pid", calls["restore"])
+        calls = dict(call_pattern.findall(MUTATION_TESTER_PROMPT.read_text()))
+        self.assertNotIn("--run-id", calls["lock"])
+        self.assertIn("--run-id <run-id>", calls["restore"])
+        self.assertIn("--owner-pid", calls["restore"])
 
 
 def prompt_section(text, heading_start):
