@@ -87,8 +87,8 @@ AUDIT_ASK = (
     "consolidations or anything moving a public contract are `[design-decision]`."
 )
 AUDIT_CANDIDATES = (
-    "Judge each candidate against the anti-churn line — must-stay-in-sync (flag, name the "
-    "extraction) vs looks-a-bit-similar (suppress)."
+    "Judge each candidate by smell:S1: flag it and name the extraction, unless a change to one must not "
+    "reach the other."
 )
 AUDIT_NO_PAIRS_TEXT = "jscpd ran and found no clone pairs"
 BRANCH_PAIR_SCOPE = " on changed lines"
@@ -96,7 +96,7 @@ BRANCH_NO_PAIRS_TEXT = "jscpd found no clone pair on changed lines"
 BRANCH_CANDIDATES = (
     "Each pair has a site on a line this branch changed. A new helper that repeats a helper "
     "elsewhere in the repo is a duplication finding: name the existing one to reuse. "
-    "Apply the anti-churn line before you flag a pair."
+    "Leave a pair apart only when a change to one must not reach the other."
 )
 
 
