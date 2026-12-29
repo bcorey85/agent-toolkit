@@ -113,7 +113,7 @@ After each batch send in ONE message, all fresh:
 - `repair-reviewer`: `<repo>`, `<pre-pass tree>`, `<after-pass tree>`, the fixes, the ticket, and how its app starts.
 - The next look: `smell-reviewer`, `name-reviewer` with the ticket and one `copy-reviewer` a part, plus the pairs left apart and the repair's diff, never earlier finds.
 
-Save each report as `<run folder>/look-<n>-<reviewer>.md`. Take the finds through Step 3. Repeat until each part is read whole as it now stands, by another reviewer if need be, and every line has its end. Step 2 was look one. After the third, fix its finds and send `repair-reviewer` alone.
+Save each report verbatim as `<run folder>/look-<n>-<reviewer>.md`. Take finds through Step 3. Repeat until each part is read whole as it now stands, by another reviewer if need be, and every line has its end. Step 2 was look one. After the third, fix its finds and send `repair-reviewer` alone.
 
 Before Step 5, reread every report and `<state>`: a problem that is still `open` or `fix` there, or not in it, goes back to Step 3.
 
@@ -143,7 +143,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 - Failed checks, criteria not met and the subjects of the asks come first, then the rest by harm.
 - Never leave one out or join two. With more than 12, give one row to a group, with its number.
 - A case that only a fake or the docs of an outside service showed, never the real service, gets a row: the case, and what goes wrong if the service acts otherwise. Several may share one row with their number and the service's name.
-- An open upkeep fault, or one the third look named, makes it `not finished`, never ready with a number. Show each open one with both places' code. Never say clean, but how many looks the list rests on. `resume` gives three more.
+- An open upkeep fault, or one the third look named, makes it `not finished`, never ready with a number. Show each open one with both places' code. Never say clean, but how many looks the list rests on. `resume`: three more.
 
 The parts of the report:
 
