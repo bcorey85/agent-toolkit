@@ -45,6 +45,7 @@ def locates_code_through_home(line):
 PRINTED = "command or message printed to a person, not a lookup"
 DATA_FILE = "data file under the home folder"
 ALLOWED_HITS = [
+    ("scripts/code/phase_log.py", "FULL_ROWS = ", PRINTED),
     (
         "scripts/gates/bash_safety_gate.py",
         'return pathlib.Path.home() / ".claude"',

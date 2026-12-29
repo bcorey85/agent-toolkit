@@ -212,7 +212,7 @@ def check_second_versions(stop, checkout):
     _written, lines = read_file(stop.path)
     missing = [line for line in phase_log.summary(log) if line not in lines]
     if missing:
-        raise ValueError(f"put each line of `phase_log.py check` into the stop; not there: {' | '.join(missing)}")
+        raise ValueError(f"the stop lacks {len(missing)} lines of the log; run `phase_log.py check --into-stop`")
 
 
 def check_stop(path):

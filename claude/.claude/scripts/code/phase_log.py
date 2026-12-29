@@ -7,6 +7,8 @@ The builder, before the repair of a row and after it:
                                                          that is itself the shared piece now, as the row names it
     phase_log.py leave N left|above-5 --why TEXT         left: which change to one place must not reach the other
     phase_log.py check [--close]                         the count and the rows not done; exit 1 while a row is open
+    phase_log.py check --into-stop                       the same, and writes these lines into the run folder's stop.md
+    phase_log.py check --places                          the rows not done in full, with every place
 
 A review, once the report of its structure reviewer is in:
     phase_log.py show --after AGENT-ID                   every row, and which to rule; refused while that agent works
@@ -21,6 +23,7 @@ import argparse
 import posixpath
 import re
 import sys
+import textwrap
 from functools import cached_property
 from pathlib import Path
 
@@ -32,6 +35,7 @@ import diff_ranges
 import file_lock
 import loop_transcript
 import script_utils
+import stop_file_names
 import worktree_snapshot
 from change_added_ranges import DIFF_ARGS
 
@@ -39,6 +43,11 @@ LOG_FILE = "phase-log.json"  # {branch: {"rows": [...], "reviewer": agent id or 
 PLACE = re.compile(r"(?P<file>[^:]+):(?P<first>\d+)(?:-(?P<last>\d+))?")
 REACH = 5  # a repeat in more files than this waits for the user
 HEAD_LETTERS = 40  # of a place's first line, since its line number ages
+LINE_LETTERS = 160  # of a row at a stop, of which its name takes NAME_LETTERS at most
+NAME_LETTERS = 60
+COUNT_START = "Second versions: "
+STOP_LINE = re.compile(rf"{COUNT_START}|- R\d+ |Every place: ")
+FULL_ROWS = "Every place: `python3 ~/.claude/scripts/code/phase_log.py check --places`"
 LOCK_SECONDS = 30
 DONE, LEFT, ABOVE_REACH = "done", "left", "above-5"
 STANDS, OPEN = "stands", "open"
@@ -140,13 +149,38 @@ def told(number, row):
     return f"{row['end'] or OPEN}: R{number} {row['what']} ({places}; keep {row['keep']}): {row['why']}{objection}"
 
 
+def not_done_rows(log):
+    return [(number, row) for number, row in enumerate(log.rows, 1) if row["end"] != DONE]
+
+
+def told_short(number, row):
+    against = " against the reviewer" if row["ruling"] and row["ruling"]["ruling"] == OPEN else ""
+    name = textwrap.shorten(row["what"], NAME_LETTERS, placeholder="…")
+    line = f"- R{number} {row['end']}{against}, {len(row['places'])} places: {name}: {row['why']}"
+    return textwrap.shorten(line, LINE_LETTERS, placeholder="…")
+
+
 def summary(log):
-    """The lines a stop carries: the whole count of the branch, then each row that is not done."""
-    not_done = [told(number, row) for number, row in enumerate(log.rows, 1) if row["end"] != DONE]
-    count = f"Second versions: {len(log.rows)} listed, {len(log.rows) - len(not_done)} done, {len(not_done)} left"
+    """The lines a stop carries: the whole count of the branch, then a short line for each row that is not done."""
+    not_done = not_done_rows(log)
+    count = f"{COUNT_START}{len(log.rows)} listed, {len(log.rows) - len(not_done)} done, {len(not_done)} left"
     if log.log["reviewer"] is not None:
         count += f", {sum(row['missed'] for row in log.rows)} not seen by the builder"
-    return [count, *not_done]
+    if not not_done:
+        return [count]
+    return [count, *(told_short(number, row) for number, row in not_done), FULL_ROWS]
+
+
+def write_into_stop(log):
+    """Drop the lines the stop has of the log, then put today's before `Still uncertain:`, else at its end."""
+    stop = log.file.with_name(stop_file_names.STOP_FILE)
+    if not stop.is_file():
+        raise LogError(f"there is no {stop} yet: write the stop first")
+    old = stop.read_text(encoding="utf-8").splitlines()
+    kept = [line for line in old if not STOP_LINE.match(line)]
+    before = [number for number, line in enumerate(kept) if line.startswith("Still uncertain:")]
+    at = before[0] if before else len(kept)
+    script_utils.write_text_atomically(stop, "\n".join([*kept[:at], *summary(log), *kept[at:]]) + "\n")
 
 
 def add_row(log, args):
@@ -206,8 +240,13 @@ def rule_row(log, args):
 
 
 def check(log, args):
+    if args.places:
+        print("\n".join(told(number, row) for number, row in not_done_rows(log)))
+        return 0
     held = open_rows(log, args.close)
     print("\n".join(held or summary(log)))
+    if args.into_stop and not held:
+        write_into_stop(log)
     return int(bool(held))
 
 
@@ -228,7 +267,8 @@ def parsed():
     made["leave"].add_argument("number", type=int)
     made["leave"].add_argument("end", choices=(LEFT, ABOVE_REACH))
     made["leave"].add_argument("--why", required=True, type=words)
-    made["check"].add_argument("--close", action="store_true")
+    for flag in ("--close", "--into-stop", "--places"):
+        made["check"].add_argument(flag, action="store_true")
     made["show"].add_argument("--after")
     made["rule"].add_argument("number", type=int)
     made["rule"].add_argument("ruling", choices=(STANDS, OPEN))

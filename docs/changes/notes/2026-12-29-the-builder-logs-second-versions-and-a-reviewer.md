@@ -18,7 +18,7 @@ queue: "1102"
 ## Change
 
 - New script `scripts/code/phase_log.py`. A row holds every place that must go, the piece that stays, and its end: `done`, or `left` or `above-5` with a reason. `done` is refused while no line of a named place has changed since the row was written.
-- `waiting-stops --check` refuses a finished phase while a row is open, or when the stop lacks a line that `phase_log.py check` prints. A stop marked `hold` is not checked.
+- `waiting-stops --check` refuses a finished phase while a row is open, or when the stop lacks a line that `phase_log.py check` prints. A stop marked `hold` is not checked. `phase_log.py check --into-stop` writes the lines, at most 160 characters for each row; `check --places` prints the rows in full.
 - `/code`: the stop and the reply carry **Second versions** with the whole count. The line "Left as two" is gone.
 - The review loop, § Step 4: once the structure reviewer's report is in, it gets the rows that were left and rules each one. The script shows no row before that agent has reported. This covers a plain `/review` and the close. `/review` with `phase=` sends no reviewer, as before.
 - The reviewer also logs each second version of its report that the builder had not logged. From then on the count says how many the builder did not see.
