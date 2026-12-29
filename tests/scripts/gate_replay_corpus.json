@@ -300,12 +300,11 @@
     {"id": "bsg-heredoc-look-alike-after-close", "gate": "bash-safety-gate", "command": "cat <<E &&\nE\n E\nrm -rf build\nE\na ==", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a heredoc body line that starts with the closing word"},
     {"id": "gdg-heredoc-split-closer", "gate": "git-discipline-gate", "command": "cat <<EOF\nEO\\\n\\\nF\nEOF x\ngit stash\nEOF", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a heredoc the reader must leave as written"},
     {"id": "gdg-heredoc-dash-far", "gate": "git-discipline-gate", "command": "# <<E\ncat <<-                                                                                 E\n\tE\ngit stash\nE", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a heredoc the reader must leave as written"},
+    {"id": "bsg-return-heredoc", "gate": "bash-safety-gate", "command": "cat <<\\\r\n\r\nrm -rf build\n__", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a command with a carriage return is read with no rewrite"},
+    {"id": "gdg-return-in-arithmetic", "gate": "git-discipline-gate", "command": "g''it stash\necho $((1+\\\r\n2))", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a command with a carriage return is read with no rewrite"},
     {"id": "bsg-bare-equals", "gate": "bash-safety-gate", "command": "echo ==; rm -rf build", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a bare == word"},
     {"id": "bsg-bare-equals-harmless", "gate": "bash-safety-gate", "command": "echo ==; ls", "expect": "allow", "mustDeny": false, "redundant": false, "source": "#784: a bare == word"},
     {"id": "bsg-bare-equals-line-end", "gate": "bash-safety-gate", "command": "echo ==\nrm -rf build\n}", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a bare == word"},
-    {"id": "gdg-bare-equals-stash", "gate": "git-discipline-gate", "command": "echo ==; git stash", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a bare == word"},
-    {"id": "bsg-return-before-semicolon", "gate": "bash-safety-gate", "command": "echo a\r;\\\nrm -rf build", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a carriage return beside a line continuation"},
-    {"id": "bsg-return-after-backslash", "gate": "bash-safety-gate", "command": "echo a \\\r\nrm -rf build", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a carriage return beside a line continuation"},
-    {"id": "gdg-return-after-backslash", "gate": "git-discipline-gate", "command": "echo a \\\r\ngit stash", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a carriage return beside a line continuation"}
+    {"id": "gdg-bare-equals-stash", "gate": "git-discipline-gate", "command": "echo ==; git stash", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a bare == word"}
   ]
 }

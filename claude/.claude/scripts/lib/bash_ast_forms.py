@@ -79,7 +79,7 @@ def _ends_where_the_shell_does(source, root):
 def plain_heredoc_look_alikes(source):
     """(opener match, closing line offset, offsets of the first letter of each body line that begins with the closing
     word) for a command in the plain heredoc form, else None. The text alone says where the body ends."""
-    if source.count(b"<<") != 1 or b"\r" in source:
+    if source.count(b"<<") != 1:
         return None
     opener = PLAIN_HEREDOC.search(source)
     if opener is None:
@@ -116,13 +116,9 @@ def _is_plain_in_tree(root, opener, closing_line, offsets):
 
 def readable_source(source, root, parse):
     """(the bytes the grammar should read, their tree) for command bytes `source` that `parse` read as `root`."""
-    # Both shells read a backslash before `\r\n` as an escaped carriage return, so the newline ends the command.
-    # The grammar reads the three as a line join.
-    base = source.replace(b"\\\r\n", b"__\n")
-    if base != source:
-        root = parse(base)
-    if source.count(b"<<") > MAX_HEREDOCS:
-        return base, root
+    if b"\r" in source or source.count(b"<<") > MAX_HEREDOCS:
+        return source, root
+    base = source
     # The grammar can read what follows a bare `==` as part of that word, or fail on it.
     blanked = equals_blanked(base)
     if blanked != base:

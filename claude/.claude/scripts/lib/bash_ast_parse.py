@@ -39,6 +39,7 @@ MULTILINE_KINDS = frozenset({"arithmetic_expansion", "array", "expansion", "test
 BLANK_BYTES = (b" ", b"\t", b"\r", b"\n")
 _PY_PARSER = None
 _PY_PARSER_CHECKED = False
+_REWRITE = True
 _SPLIT_LINES = True
 _SPLIT_A_LINE = False
 
@@ -115,10 +116,9 @@ def _ts_to_node(ts_node, source_bytes, field=""):
 
 
 def _line_offsets(source_bytes):
-    # A row ends at `\n` alone for tree-sitter; `splitlines` would also end one at a lone `\r`.
     offsets, pos = [0], 0
-    for line in source_bytes.split(b"\n")[:-1]:
-        pos += len(line) + 1
+    for line in source_bytes.splitlines(keepends=True):
+        pos += len(line)
         offsets.append(pos)
     return offsets
 
@@ -203,11 +203,6 @@ def _parse_via_cli(source_bytes, text_bytes):
     return root
 
 
-# Each backslash before `\r\n` ends a command, and the gates' time grows with the square of the command count, so a
-# command with more is unreadable.
-MAX_ENDED_BY_RETURN = 200
-
-
 def encode_source(command):
     """The bytes tree-sitter reads for `command`: UTF-8 with a final newline. Every BashNode offset indexes them."""
     return (command if command.endswith("\n") else command + "\n").encode("utf-8", errors="replace")
@@ -280,7 +275,7 @@ def _with_lines_split(root, source_bytes, grammar_bytes):
     that carries an error marker, so the command reads as unreadable."""
     patched = bytearray(grammar_bytes)
     while root is not None and not has_error(root):
-        positions = set(merged_line_positions(root, grammar_bytes))
+        positions = set(merged_line_positions(root, source_bytes))
         if not positions:
             break
         stuck = any(patched[at : at + 1] not in BLANK_BYTES for at in positions)
@@ -298,16 +293,21 @@ def parse_bash(command):
     global _SPLIT_A_LINE
     source_bytes = encode_source(command)
     root = _parse_source(source_bytes, source_bytes)
-    if root is None:
-        return None
-    if source_bytes.count(b"\\\r\n") > MAX_ENDED_BY_RETURN:
-        return _with_error_marker(root)
-    grammar_bytes, root = readable_source(source_bytes, root, lambda patched: _parse_source(patched, source_bytes))
+    grammar_bytes = source_bytes
+    if _REWRITE and root is not None:
+        grammar_bytes, root = readable_source(source_bytes, root, lambda patched: _parse_source(patched, source_bytes))
     if not _SPLIT_LINES:
         return root
     split = _with_lines_split(root, source_bytes, grammar_bytes)
     _SPLIT_A_LINE = _SPLIT_A_LINE or split is not root
     return split
+
+
+def set_rewriting(rewrite):
+    """Turn the rewrites of `bash_ast_forms` on or off for the trees parsed from here on."""
+    global _REWRITE
+    _REWRITE = rewrite
+    parse_bash.cache_clear()
 
 
 def set_line_splitting(split):
