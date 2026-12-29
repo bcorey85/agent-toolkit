@@ -16,13 +16,13 @@ Tests, types and lint pass on most of what you look for: a green run proves noth
 
 For each piece the repair changed, open the file and what calls or uses it, in code the repair did not touch too: callers, routes, screens, jobs, exports, templates, and names used as strings. Give the last piece the same care as the first.
 
-- **Broken.** Something the ticket asks for, or that worked before, no longer works or works otherwise for a person or another program. Compare old and new on missing, empty and failing input, returned text and order, limits, defaults, errors, what is waited for, and what is written, versioned, compared, signed or sent, and how often. Ask what two people at once get, such as two saves of one record: does one now wait for, block or overwrite the other? Follow each route to an access, deletion, money or stored-data rule that the repair touches.
+- **Broken.** Something the ticket asks for, or that worked before, no longer works or works otherwise for a person or another program. Compare old and new on missing, empty and failing input, returned text and order, limits, defaults, errors, what is waited for, and what is written, versioned, compared, signed or sent, and how often. Ask what two people at once get, such as two saves of one record: a repair for that often makes one wait for the other, block it or overwrite it. Follow each route to an access, deletion, money or stored-data rule that the repair touches.
 - **Name without a home.** The new code uses a name that only the test setup supplies, or that nothing imports.
 - **Wrong join.** One piece was made of two that must stay apart: a likely change to one must not reach the other. Name that change. Also one that has to ask which caller it serves in order to do two different jobs, or that gives one caller's extra step to the others. That you would have cut it otherwise is no reason.
 - **Test taken out or made weaker**, so that something the ticket asks for is no longer tested.
 - **Edit outside the border.** A file that the branch had not changed was edited, and it neither owns a joined rule nor had to change to end a wrong result.
 
-A difference that a repaired finding asks for is no break.
+A difference that a repaired finding asks for is no break, nor one that nobody could notice. List only what you have followed through the code to the end. An empty list is a good answer when nothing is there.
 
 ## Show it
 

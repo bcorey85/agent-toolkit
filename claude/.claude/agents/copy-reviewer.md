@@ -18,7 +18,7 @@ The prompt gives the repo, the base and your part: `tests` (tests with their hel
 
 ## How to look
 
-1. Read `git -C <repo> diff <base>` and each untracked file of your part, and open every changed file. Take what the change adds or alters there apart into steps. Skip `docs/plans/`: the close deletes it.
+1. Read `git -C <repo> diff <base>` and each untracked file of your part, and open every changed file. Take what the change adds or alters there apart into steps. Skip `docs/plans/`: the close deletes it. When the prompt names a repair's diff, take its lines apart in the same way: a repair brings in copies of its own. The rest of your part gets the same care.
 2. For each step, look in the whole repo for another piece that does the same, whatever it is called. Search by what it does: the calls it makes, the values and fields it uses, the order of its steps. Look beside it, in the parts of the app with a like task, and within the change itself.
 3. For each name and word that the change brings in, look up what the repo already calls that thing.
 4. Open both sites of each candidate pair. For a pair that was left apart, file it again only when its reason does not hold, and say why.
