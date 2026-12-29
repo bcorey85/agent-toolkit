@@ -56,7 +56,6 @@ import import_guard
 
 import_guard.guard("git-discipline-gate", __name__)
 import bash_ast
-import bash_calls
 import directory_emptying_deletes
 import docker_run_names
 import git_destructive_calls
@@ -97,7 +96,7 @@ from git_subcommand_options import (
 )
 from hook_input import JqError, jq_get, jq_str
 
-JUDGED_WORDS = re.compile(
+UNREADABLE_BLOCK_WORDS = re.compile(
     r"\b(?:git|gh|rm|" + "|".join(re.escape(name) for name in land_lane_calls.LANDING_SCRIPT_NAMES) + r")\b",
     re.I,
 )
@@ -409,7 +408,7 @@ def _handle_unreadable(command, parsed):
             file=sys.stderr,
         )
         return
-    if JUDGED_WORDS.search(command):
+    if UNREADABLE_BLOCK_WORDS.search(command):
         raise BlockError(
             f"[git-discipline-gate] command could not be parsed ({parsed.unreadable_reason}) and names a git, gh, "
             "rm or land-lane command — failing closed. Fix the shell syntax and retry."
@@ -614,32 +613,16 @@ def check_branch(call):
         check_review_notes(call.directory)
 
 
-def judge_each_reading(raw):
-    run(raw)
-    if bash_ast.lines_were_split():
-        with bash_ast.lines_unsplit():
-            run(raw)
-
-
-def equal_payloads(raw):
-    """The hook input again for each command `bash_calls.equal_commands` says the call's command also runs."""
-    payload = payload_of(raw)
-    command = command_of(payload)
-    if not command:
-        return []
-    others = bash_calls.equal_commands(command, JUDGED_WORDS)
-    return [json.dumps({**payload, "tool_input": {**payload["tool_input"], "command": other}}) for other in others]
-
-
 def main():
     if os.environ.get("CLAUDE_SKIP_HOOKS"):
         return 0
     internal = False
     try:
         raw = sys.stdin.buffer.read().decode("utf-8", "replace")
-        judge_each_reading(raw)
-        for other in equal_payloads(raw):
-            judge_each_reading(other)
+        run(raw)
+        if bash_ast.lines_were_split():
+            with bash_ast.lines_unsplit():
+                run(raw)
     except BlockError as blocked:
         hook_input.emit_decision("deny", str(blocked))
     except Exception as error:

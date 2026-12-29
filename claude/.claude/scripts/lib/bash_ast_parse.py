@@ -1,8 +1,8 @@
 """Load tree-sitter-bash (in-process wheel primary, CLI fallback) and turn its tree into `BashNode`s.
 
-`bash_ast_forms` first rewrites what the grammar cannot read. The grammar can read a later line as more words of the
-command above it. `parse_bash` puts a `;` where such a newline
-is and parses again; node offsets and texts stay those of the original command."""
+`bash_ast_forms` first rewrites what the grammar misreads. The grammar can also read a later line as more words of
+the command above it: `parse_bash` puts a `;` where such a newline is and parses again. Node offsets and texts stay
+those of the original command."""
 
 import functools
 import os
@@ -203,6 +203,11 @@ def _parse_via_cli(source_bytes, text_bytes):
     return root
 
 
+# Each backslash before `\r\n` ends a command, and the gates' time grows with the square of the command count, so a
+# command with more is unreadable.
+MAX_ENDED_BY_RETURN = 200
+
+
 def encode_source(command):
     """The bytes tree-sitter reads for `command`: UTF-8 with a final newline. Every BashNode offset indexes them."""
     return (command if command.endswith("\n") else command + "\n").encode("utf-8", errors="replace")
@@ -275,7 +280,7 @@ def _with_lines_split(root, source_bytes, grammar_bytes):
     that carries an error marker, so the command reads as unreadable."""
     patched = bytearray(grammar_bytes)
     while root is not None and not has_error(root):
-        positions = set(merged_line_positions(root, source_bytes))
+        positions = set(merged_line_positions(root, grammar_bytes))
         if not positions:
             break
         stuck = any(patched[at : at + 1] not in BLANK_BYTES for at in positions)
@@ -295,6 +300,8 @@ def parse_bash(command):
     root = _parse_source(source_bytes, source_bytes)
     if root is None:
         return None
+    if source_bytes.count(b"\\\r\n") > MAX_ENDED_BY_RETURN:
+        return _with_error_marker(root)
     grammar_bytes, root = readable_source(source_bytes, root, lambda patched: _parse_source(patched, source_bytes))
     if not _SPLIT_LINES:
         return root
