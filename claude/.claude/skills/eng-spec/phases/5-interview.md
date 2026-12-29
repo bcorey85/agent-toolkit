@@ -85,7 +85,7 @@ A conversation about what the feature should be: never a list of questions, neve
     The first message says which product it is and what the ticket adds; a later one only after a long gap. No
     message has file names or code terms, or promises something to approve: starting the build accepts the plan. Say
     what still runs only when the user must wait for it or act. Call a made-up example made up. A lane sends each one
-    to its `report-to` session.
+    to its orchestrating session.
 
 12d. **Write each answer down first.** Under `## Intent`, dated, attributed: the user's words, or a relayed answer
     as `phase_rulings.py` lists it, and `Read as:` the narrowest reading and what it changes. Look up what it touches.

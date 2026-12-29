@@ -120,9 +120,10 @@ const TEST_RE =
 const LOCKFILE_RE = /(^|\/)(pnpm-lock\.yaml|package-lock\.json|yarn\.lock|Cargo\.lock|poetry\.lock|Gemfile\.lock)$/;
 const MANIFEST_RE = /(^|\/)(package\.json|Cargo\.toml|pyproject\.toml|Gemfile)$/;
 
-// A barrel line that needs no human read: re-export, blank, or comment.
+// A barrel line that needs no human read: re-export, named import, blank, or comment. An import of a bare path
+// (`import './register'`) runs code, so it is none of these.
 const REEXPORT_LINE_RE =
-  /^\s*(export\s+(type\s+)?(\*|\{[^}]*\})\s*(from\s+['"][^'"]+['"])?\s*;?|import\s+[^;]+;?|\/\/.*|\/\*[^*]*(?:\*(?!\/)[^*]*)*\*\/|\/\*[^*]*(?:\*(?!\/)[^*]*)*|\*(?!\/)[^*]*(?:\*(?!\/)[^*]*)*(?:\*\/)?|\*\/|)\s*$/;
+  /^\s*(export\s+(type\s+)?(\*|\{[^}]*\})\s*(from\s+['"][^'"]+['"])?\s*;?|import\s+[^\s;'"][^;]*;?|\/\/.*|\/\*[^*]*(?:\*(?!\/)[^*]*)*\*\/|\/\*[^*]*(?:\*(?!\/)[^*]*)*|\*(?!\/)[^*]*(?:\*(?!\/)[^*]*)*(?:\*\/)?|\*\/|)\s*$/;
 
 // Tripwires on ADDED lines, any file type but prose: a markdown or text line that names
 // a suppression or a bypass flag suppresses nothing.
@@ -368,8 +369,9 @@ for (const [path, meta] of changed) {
     }
   }
 
-  // Content tripwires — skip pure deletions of non-test files (nothing added).
-  const lines = meta.status === "D" && !isTest ? null : diffLines(path, meta);
+  // Content tripwires — skip pure deletions (nothing added), except of a test or a barrel, whose removed lines count.
+  const isBarrel = BARREL_RE.test(path);
+  const lines = meta.status === "D" && !isTest && !isBarrel ? null : diffLines(path, meta);
 
   // Hash the exact change and check the verdict cache. cachedClean means a
   // prior reviewer pass cleared this identical diff — the skill can skip
@@ -407,14 +409,12 @@ for (const [path, meta] of changed) {
     continue;
   }
 
-  // SAFE: invariant-verified mechanical classes. Deletions of barrels are
+  // SAFE: invariant-verified mechanical classes. A removed re-export is
   // safe too — a broken import is the type-checker's catch, not a human's.
-  if (BARREL_RE.test(path)) {
-    const ok =
-      meta.status === "D" ||
-      (lines && !lines.binary && lines.added.every((l) => REEXPORT_LINE_RE.test(l)));
-    if (ok) {
-      entry.verified = "every added line is a bare re-export/import/comment";
+  if (isBarrel) {
+    const changedLines = [...lines.added, ...lines.removed];
+    if (!lines.binary && changedLines.every((l) => REEXPORT_LINE_RE.test(l))) {
+      entry.verified = "every changed line is a bare re-export/import/comment";
       tiers.safe.push(entry);
       continue;
     }

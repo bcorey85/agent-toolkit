@@ -104,8 +104,8 @@ Find concepts the code names more than one way, and names that mean more than on
 - **Verb drift**: one action, several verbs (`create`, `add`, `new`, `register` for the same insert).
 - **Layer drift**: one field named differently across layers (column `amt_cents`, API `amount`, UI "Total").
 - **Overloaded word**: one word, two concepts (`order` as purchase and as sort order).
-- **Stale entry**: a glossary term the code no longer uses, a symbol or file an entry names that is gone, or a listed
-  alias the code still uses.
+- **Stale entry**: a glossary term the code no longer uses, or a symbol or file an entry names that is gone.
+- **Retired word**: a listed alias the code still uses.
 
 Trace the value or action between the defining code and its callers. Count uses by meaning, not spelling.
 For competing names show where both denote the same concept; for an overloaded name show both domain meanings.

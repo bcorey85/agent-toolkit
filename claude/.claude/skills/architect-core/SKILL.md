@@ -42,7 +42,7 @@ The Stage 1 exploration brief has seven items:
 6. **Decision points** — every place two or more viable approaches exist, each with options, pros/cons, and your recommendation.
 7. **Open questions** — ambiguities neither the ticket nor the code settles.
 
-Exception: genuinely NO design decisions (exactly one reasonable approach) → say so and write the full plan at once per Output Format, with item 5 still REQUIRED in it.
+Exception: genuinely NO design decisions and no open question (exactly one reasonable approach) → say so and write the full plan at once per Output Format, with item 5 still REQUIRED in it.
 
 **In Stage 2, do not settle NEW decisions silently:** forced choices with user-visible consequences get your best call in the plan plus an entry under `DESIGN GAPS` in your reply (section, options, call, breakage). Tactical detail (imports, test placement, names, wording) is yours — do not flag. `DESIGN GAPS: none` is normal; state it.
 

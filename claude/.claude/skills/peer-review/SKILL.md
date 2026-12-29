@@ -19,7 +19,7 @@ allowed-tools:
 
 Assist a human peer review of a PR: a colleague's, or the user's own branch before others read it. Two hard differences from `/review`:
 
-1. **Report-only.** NEVER dispatch `/review` or a coder, never edit files, never run the convergence loop, never log review metrics (that flywheel measures OUR loop).
+1. **Report-only.** NEVER dispatch `/review` or a coder, never edit files, never run the review loop, never log review metrics (that flywheel measures OUR loop).
 2. **Orientation before judgment** — what changed and why, before any finding.
 
 ## Modifiers
@@ -57,7 +57,7 @@ Then fetch the Jira ticket per `~/.claude/skills/_shared/jira-ticket.md` (read i
 
 ### 2. Materialize the head without touching the working tree
 
-Never `gh pr checkout` in the main tree, never stash. Use an isolated, temporary worktree; the ask and the sibling folder of `~/.claude/orchestration.md` § Git do not apply to it:
+Never `gh pr checkout` in the main tree, never stash. Use an isolated, temporary worktree; the ask and the sibling folder of `~/.claude/orchestration.md` § Git and the folder rule of `~/.claude/CLAUDE.md` do not apply to it:
 
 ```bash
 git fetch origin "pull/<number>/head"
@@ -108,7 +108,7 @@ Across reviewer boundaries, trace changed behavior from a real caller through th
 
 Verify each claim yourself in the worktree, including AC verdicts and prior threads. Read the cited lines, callers and guards. Check counts and look for a test, contract or ticket decision that settles the question. Drop refuted claims silently.
 
-Grade what holds by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching pack in `~/.claude/skills/_shared/reviewer/packs/` (`code.md` for behavior, `docs.md` for prose, `smell.md` for structure, `test.md` for tests). Then apply the comment bar before presenting anything, regardless of source or severity.
+Grade what holds by <!-- graded-by -->the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`<!-- /graded-by --> (`code.md` for behavior, `docs.md` for prose, `smell.md` for structure, `test.md` for tests). Then apply the comment bar before presenting anything, regardless of source or severity.
 
 ### 5. Report the review
 

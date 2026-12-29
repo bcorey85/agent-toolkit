@@ -27,11 +27,11 @@ One paragraph on what this accomplishes and what it is for. Then, from the decis
 
 ## Phase Status
 
-<!-- Hoisted from below so the first screen answers "where are the agents?". The one section that changes after writing (/code ticks it) — source of truth for "which phase is next". Do not move it back down. -->
+<!-- Hoisted from below so the first screen answers "where are the agents?". `/code` ticks it — source of truth for "which phase is next". Do not move it back down. -->
 
 - [ ] Phase 1: [first working result; estimated feature lines] (risk: low|high)
 - [ ] Phase 2: [related cases; estimated feature lines] (risk: low|high)
-- [ ] Phase N: Close pass (closing-phases.md)
+- [ ] Phase N: Close pass (copy the row in plan-format.md)
 
 ## Decisions
 

@@ -23,7 +23,7 @@ Pull every review comment on the branch PR (inline plus top-level, any author), 
    bash "${CLAUDE_SKILL_DIR}/fetch-pr-comments"
    ```
 
-   Save its output to `<run folder>/pr-comments.json`. Its `inline` entries exclude replies and keep the latest comment per file, line and author. Its `reviews` entries are nonempty review bodies, sorted by submission time. A no-PR exit means tell the user and stop. Never re-fetch or re-dedup by hand.
+   Save its output to `<run folder>/pr-comments.json`; `<run folder>` is what `git rev-parse --path-format=absolute --git-path code-phase` prints in the PR's checkout (`mkdir -p` it). Its `inline` entries exclude replies and keep the latest comment per file, line and author. Its `reviews` entries are nonempty review bodies, sorted by submission time. A no-PR exit means tell the user and stop. Never re-fetch or re-dedup by hand.
 
 2. Run `clear-review-notes`; stop on conflict. **Triage each comment** by reading the file at the referenced path and line:
    - **Already fixed** (code moved past it)
@@ -81,7 +81,7 @@ Pull every review comment on the branch PR (inline plus top-level, any author), 
 
 5. **If `+fix` modifier is present** and there are valid actionable items:
    - For Aikido thread replies, pass the fetch output’s `pr` number. Keep each inline `comment_id` in the seeded JSON.
-   - Call the Skill tool with skill `review-findings` and args that start with `findings=`, then the seeded `<run folder>/pr-findings.json` and `<run folder>/pr-comments.json`. Pass `--repo <absolute PR checkout>` and any +fast modifier. If step 0 reused an earlier triage, pass that triage’s seeded artifacts; if they are unavailable, start at step 1. Let it run its full pipeline. When it hands back, run `python3 ~/.claude/scripts/code/code_relay.py --repo '<absolute PR checkout>'` and do what it prints. When the user replies to its stop, run the stop's `To go on:` line with their reply.
+   - Call the Skill tool with skill `review-findings` and args that start with `findings=`, then the seeded `<run folder>/pr-findings.json` and `<run folder>/pr-comments.json`. Pass `--repo <absolute PR checkout>` and any +fast modifier. If step 0 reused an earlier triage, pass that triage’s seeded artifacts; if they are unavailable, start at step 1. Let it run its full pipeline. When it hands back, run `python3 ~/.claude/scripts/code/code_relay.py --repo '<absolute PR checkout>'` and <!-- relay-stop -->do what it prints. When the user replies to its stop, run the stop's `To go on:` line with their reply.<!-- /relay-stop -->
 6. **If `+fix` is NOT present**, end with:
    > Run `/pr-comments +fix` to auto-fix the valid items, or `/review findings=<the valid items>` manually after reviewing.
 

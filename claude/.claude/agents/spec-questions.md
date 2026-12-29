@@ -43,10 +43,10 @@ costs a round trip.
 ```
 # Research Questions
 
-1. How does the [component] system work? Trace the data flow from [entry] to [exit].
-2. What types and interfaces exist for [entity]? Where are they defined?
+1. How does the [component] system work, from [entry] to [exit]?
+2. What types and interfaces exist for [entity], and where are they defined?
 3. How do existing [similar feature] implementations handle [pattern]?
-4. What test patterns exist for [area]? Where are the test files?
+4. What test patterns exist for [area], and where are the test files?
 ...
 
 ## Exploration Map

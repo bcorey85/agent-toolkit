@@ -6,7 +6,7 @@ In a review run, `<repo>` is the repo its `repo=` or `--repo` argument names, on
 
 ## Moving an earlier run's files aside
 
-Before a new run first writes its state file, run `python3 ~/.claude/scripts/code/write_stop.py --start <file names the skill gives> --repo '<repo>'`. Never run it on a resume that goes on from the saved state.
+Before a new run first writes its state file, run `python3 ~/.claude/scripts/code/write_stop.py --start <the file names of `<state>` and the stop file> --repo '<repo>'`, and put its `moved` line about a state file in the stop. Never run it on a resume that goes on from the saved state.
 
 ## Waiting on an Agent
 

@@ -5,8 +5,7 @@ A lane is a worktree and branch with a brief, worked by one session at a time: y
 ## Report only to the orchestrating session
 
 - Send every ask for the user, every ruling you need, every command for the user and your final report to
-  `<orchestrating session>` with SendMessage. Never ask in your own pane, except when the orchestrating
-  session has ended (the last bullet).
+  `<orchestrating session>` with SendMessage. Never ask in your own pane, except by the last bullet.
 - Ask only for a pick that cuts or narrows an AC, needs the user, or leaves the brief's files where **Tradeoff
   decisions** in `~/.claude/skills/code/SKILL.md` does not let you go on. Build every other pick, and list it in the
   final report.
@@ -31,8 +30,7 @@ Write each ruling `<orchestrating session>` sends you as one line in the plan's 
 `Standing ruling by <who> at <YYYY-MM-DD>: <a short paraphrase, no quote marks> covers: rewords`
 
 Use this form only for a ruling that covers rewording criteria. Log every other ruling in the decision log with who
-ruled and when, in your own words. For an answer of the user, ask that session to record it in your repo:
-`python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<answer>'`.
+ruled and when, in your own words. That session records the user's answers in your repo; ask when one is missing.
 
 ## Toolkit edits
 
@@ -59,7 +57,7 @@ When the lane edits files under `claude/.claude/` in dotfiles:
 - Write your run logs, research log and exit status, and checks list under that absolute path when first created.
   Use fresh names for each run. Report a path or write failure; do not use the task folder as a fallback.
 - Before a heavy run, check `free -g`. Under 8 GB available, wait and tell `<orchestrating session>`.
-- Never run the whole suite: the repo's CI runs it.
+- Never run the whole suite, even when the plan orders it: the repo's CI runs it.
 
 ## Suites on GitHub (only when the first line of `/etc/claude-toolkit/suites-on-github` is `on`)
 
@@ -75,5 +73,5 @@ When the lane edits files under `claude/.claude/` in dotfiles:
 
 At branch end, once the checks of `/close-branch` pass, commit and push your branch:
 `python3 ~/.claude/scripts/tools/push_branch.py <worktree>`.
-Then send `<orchestrating session>` one message: the branch, the head hash, the checks and CI run with their failures, or that nobody ran the suite, the items closed,
+Then send `<orchestrating session>` one message: the branch, the head hash, `/close-branch` done or why not, the result of the repo's non-negotiables check, if it has one, the checks and CI run with their failures, or that nobody ran the suite, the items closed,
 the items dropped with a reason each, and every ask still open.

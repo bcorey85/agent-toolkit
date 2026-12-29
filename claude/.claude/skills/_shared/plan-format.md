@@ -34,7 +34,7 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
   - An `**Agent-run**:` tag for a check an agent runs locally that the plan check must not run (real-data timing that waits on an orchestrating session slot, a run against the live home):
     - The orchestrating session or `/close-branch` runs it and records its output, never a `/code` phase.
     - A `done` verifier row for it needs non-empty evidence.
-    - `/code`'s close needs an evidence text for its open box.
+    - An autonomous close needs an evidence text for its open box; a user close puts it in its report.
 - An `rg`/`grep`/`git grep` item:
   - is a ban (exit 1, no match, holds it);
   - unless its text says it checks presence ("present", "exists", "contains", "finds"), where exit 0 passes;
@@ -134,7 +134,7 @@ Expected red: `<Quality check step>` until Phase <later id>
 
 ## Plan Deviations
 
-<!-- Created on first deviation; absent until then. One dated line per place where the build left the plan or a criterion changed, and who decided. `/close-branch` reconciles against the plan AS AMENDED here. -->
+<!-- Created on first deviation; absent until then. One dated line per place where the build left the plan or an AC changed, and who decided. `/close-branch` reconciles against the plan AS AMENDED here. -->
 
 ## References
 

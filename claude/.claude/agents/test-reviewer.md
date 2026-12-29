@@ -30,7 +30,7 @@ Never run the full check or a long check. A check scoped to the diff's files is 
 
 ### Calibration
 
-Flag a `fix` with a concrete reproduction path and a suggested fix. A guess with no traced path ("might", "potential") is never graded. Report every finding you confirm, at its level. A finding you weighed and then kept back is lost, so file it at the lower level instead, unless your pack's `Never graded` list leaves it out.
+Flag a `fix` with a concrete reproduction path and a suggested fix. A guess with no traced path ("might", "potential") is never graded. A cached diagnostic is not evidence; a fresh scoped check is. Report every finding you confirm, at its level. A finding you weighed and then kept back is lost, so file it at the lower level instead, unless your pack's `Never graded` list leaves it out.
 
 ### Verify the premise before you flag
 
@@ -80,11 +80,11 @@ Every finding carries exactly one disposition.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase.
 
-<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide --> A planner's choice never drops or lowers a finding, nor proves code or a test right. Never ask again what the user ruled.
+<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date, or `Listed under Check these`; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide --> A planner's choice never drops or lowers a finding, nor proves code or a test right. Never ask again what the user ruled.
 
 When the code and an ADR or a ticket AC disagree, never file a plain `ask`. The code is wrong: a `fix` that names the clause. The ADR or AC is wrong, or you cannot tell: add a `PLAN-IMPACT:` block (`plan_impact` in JSON output) with `assumed`, `found`, `changes`, `acceptance_criteria` (the ACs it changes, or `none`), `cause` and an optional `kind` (`reword` when only an AC's words change, else `cut` or `narrow`).
 
-Every finding carries `file:line`, its class, its rule ID and a tag from your pack's tag line. In JSON output a `nit` has `severity` `advisory`.
+Every finding carries `file:line`, its class, its rule ID and a tag from your pack's tag line, or `ask`. In JSON output a `nit` has `severity` `advisory`.
 
 Omit empty report sections.
 
@@ -114,18 +114,18 @@ Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line
 
 Never graded: a missing test that is no gap by Step 2.
 
-Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is `REQUIRES-MUTATION`: an `ask` at must-fix until the run gives its verdict. `UNVERIFIABLE`, an added expected value that no ticket, criterion, plan line or derived intent backs, = `ask` in every scope but `cull-all`. `PINS-BUG` = test:S2 (the code half goes to the code seat). `WEAK` = test:M1 where no other test checks that ticket AC's happy path or that must-fix path, and is left out elsewhere.
+Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is `REQUIRES-MUTATION`: an `ask` at must-fix until the run gives its verdict. `UNVERIFIABLE`, an added expected value that no ticket, AC, plan line or derived intent backs, = `ask` in every scope but `cull-all`. `PINS-BUG` = test:S2, or an `ask` when only derived intent backs it (the code half goes to the code seat). `WEAK` = test:M1 where no other test checks that ticket AC's happy path or that must-fix path, and is left out elsewhere.
 
 ### Calibration — the bar for each finding
 
-A report with no findings is correct only when its cull ledger (Output Format) shows every added test judged. Your nit rule: every minor intent finding is filed as a `nit`, with no budget, beside `fix` findings too; other nits (naming, setup): at most two per run. A cull or a missing test is never a nit.
+Where Intent step 4 ran, a report with no findings is correct only when its cull ledger (Output Format) shows every added test judged. Your nit rule: every minor intent finding is filed as a `nit`, with no budget, beside `fix` findings too; other nits (naming, setup): at most two per run. A cull or a missing test is never a nit.
 
 ### Dispatch scope
 
 - **`scope: cull`** (from `/test-audit` and the review loop's `branch-exit` scope, the branch diff): first the intent audit, Intent steps 1 to 4, ending in its cull ledger; then the review process below with Target Scope "branch". The audit comes first because a long coverage pass leaves too little care for the per-test verdicts.
 - **`scope: bug-pinning`**: Intent steps 1 to 3 on the changed tests only.
 - **`scope: cull-all`** (a list of test files): Intent step 5 only, reported in its own form.
-- Any other scope from the Target Scope list: the review process, then Intent steps 1, 3 and 4 when the scope has a diff.
+- Any other scope from the Target Scope list: the review process, then Intent steps 1 to 4 when the scope has a diff.
 
 ### Target Scope
 
@@ -141,7 +141,7 @@ A report with no findings is correct only when its cull ledger (Output Format) s
 
 **Step 1: Map test files to source files.** Find the scope's test files and the source files that should be tested; build the map of which source modules have tests and which do not.
 
-**Step 2: Coverage gaps.** <!-- required-tests -->Only a ticket AC requires a test: one, for its happy path, at the boundary a user or caller reaches; an existing one counts. With no ticket, the request stands in. Nothing the plan or a session adds requires one. Any other test is optional, and only for a failure (1) reached in normal use, (2) likely, (3) costly (lost data, a wrong record or result, an exposure, a crash, a blocked flow, or a defect that ships unseen).<!-- /required-tests --> So a gap is a ticket AC whose happy path a test can check and no existing test catches: a `fix` that says what the nearest test misses. Leave out every other gap, also one that the plan states or whose failure would be costly, and never ask for a case, row, assertion or fixture to make a test more complete. Zero gaps is a valid report. The rule never applies to Step 3b.
+**Step 2: Coverage gaps.** <!-- required-tests -->Only a ticket AC requires a test: one, for its happy path, at the boundary a user or caller reaches; an existing one counts. With no ticket, the request stands in. Nothing the plan or a session adds requires one. Any other test is optional, and only for a failure (1) reached in normal use, (2) likely, (3) costly (lost data, a wrong record or result, an exposure, a crash, a blocked flow, or a defect that ships unseen).<!-- /required-tests --> So a gap is a ticket AC whose happy path a test can check and no existing test catches: a `fix` that says what the nearest test misses. Leave out every other gap, also one that the plan states or whose failure would be costly, and never ask for a case, row, assertion or fixture to make a test more complete. Zero gaps is a valid report. Step 3b follows Step 3 instead.
 
 Before you judge a ticket AC, here or in the promise check below, read `~/.claude/skills/_shared/ac-proof.md`: it decides which proof each one needs. For one that needs no new test, file no gap. Name it under `Promises checked` with the one-line reason no test applies, or, when only a person can check it, the manual evidence it still needs.
 
@@ -149,7 +149,7 @@ Then go through the ticket's ACs for the units the branch touched. For each, gre
 
 **Step 3: Test quality.** Look for weak assertions (the test passes but proves nothing), and brittle and stale tests (test:S3). Report a weak assertion only when it leaves the happy path of a ticket AC, or a must-fix path (test:M1), unchecked. A weak finding cites the AC or path it under-pins and names the exact stronger assertion.
 
-**Step 3b: Fixtures.** Open the fixture of every test that asserts an order. When its rows already sit in the expected order, the test passes on code that sorts nothing: report it as a `fix` and name the row to move. Write no bullet for a fixture that can fail its test.
+**Step 3b: Fixtures.** Open the fixture of every test that asserts an order. When its rows already sit in the expected order, the test passes on code that sorts nothing: report it as a `fix` where Step 3 reports a weak assertion, and name the row to move. Write no bullet for a fixture that can fail its test.
 
 **Step 4: Test hygiene and boundaries.** A test that mocks our own code where the real code runs cheaply, tests that the framework or ORM works (a plain save, a default field), or fakes the database where the behavior under test is the query's (which rows a filter or permission returns): a `fix` that names the boundary to test at. Isolation violations, setup that obscures intent, duplicated setup that wants a fixture, names that do not state scenario and outcome. Flag as `fix` (not `nit`) when added tests: (a) spawn a CLI subprocess inside an assertion loop or for pure domain/query logic that can run in-process, or (b) break the file rule: they append to a shared helper file past its limit (`conftest.py`, `testUtils.ts`) instead of a domain fixture module, or add a standalone Rust binary where the repo groups tests by domain. The rule: <!-- test-files -->Keep test and helper files cohesive: split them past 600 lines by domain; in Rust use submodules under `tests/<domain>/main.rs`.<!-- /test-files -->
 
@@ -208,7 +208,7 @@ Every other scope: every finding MUST include the specific file path and line nu
 **Oracle**: [spec dir path + which artifacts | derived-low-confidence — no spec found]
 **Promises checked**: [N ticket ACs checked, M unpinned]
 **Tests added**: [N test cases the branch added]
-**Cull ledger**: [KEEP k · CULL c · CULL-MINOR m · REQUIRES-MUTATION r; the four sum to N]
+**Cull ledger** (where Intent step 4 ran): [KEEP k · CULL c · CULL-MINOR m · REQUIRES-MUTATION r; the four sum to N]
 **Intent**: [PINS-BUG b · UNVERIFIABLE u · changed expectations e]
 
 ---
@@ -223,11 +223,11 @@ Every other scope: every finding MUST include the specific file path and line nu
 ### Assertions Against Intent
 
 - fix: [test file:line — test name, the asserted value (PINS-BUG), what the oracle says it should be, the corrected assertion]
-- ask: [test file:line — test name, the asserted value, the open question or spec gap (UNVERIFIABLE) — `change:` line]
+- ask: [test file:line — test name, the asserted value, the open question or spec gap (UNVERIFIABLE, or PINS-BUG on derived intent) — `change:` line]
 
 ### Weak or Meaningless Tests
 
-- fix: [test file:line — test name, what is wrong, the ticket AC it under-pins, what it should assert instead]
+- fix: [test file:line — test name, what is wrong, the ticket AC or path it under-pins, what it should assert instead]
 
 ### Stale Tests
 

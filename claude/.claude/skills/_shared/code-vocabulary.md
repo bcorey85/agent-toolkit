@@ -24,7 +24,7 @@ The test: **would a corporate-team reviewer with no knowledge of this workflow a
 
 ## Comment rule
 
-The comment rule is in `skills/coder-core/SKILL.md`. The rationale, the alternatives, and who decided live in
+The comment rule is in `~/.claude/CLAUDE.md` § Engineering Judgment. The rationale, the alternatives, and who decided live in
 `docs/plans/` and the ADR, which are not shipped code.
 
 ## Sweep before handing back

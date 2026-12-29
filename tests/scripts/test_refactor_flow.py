@@ -113,6 +113,13 @@ class RefactorFlowTest(RefactorFlowCase):
         done = self.flow("branch-prep")
         self.assertEqual(self.diff_loc(done), "2")
 
+    def test_branch_prep_run_row_counts_uncommitted_and_untracked_lines(self):
+        self.branch_with({"a.py": "x = 1\n"})
+        self.write("a.py", "x = 1\ny = 2\n")
+        self.write("new.py", "z = 3\n")
+        done = self.flow("branch-prep")
+        self.assertEqual(self.diff_loc(done), "3")
+
     def test_branch_prep_run_row_counts_added_and_deleted_lines_of_the_named_head(self):
         self.write("a.py", "a = 1\nb = 2\nc = 3\n")
         self.commit_all("base")

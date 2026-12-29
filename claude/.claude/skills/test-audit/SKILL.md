@@ -16,7 +16,7 @@ Output: findings to `/review findings=`, a flywheel log row, a receipt line in i
 
 Dispatch `test-reviewer` (pinned; omit `model`) — `scope: cull` in its contract.
 
-Hand it branch diff + oracle (spec + AC). Cull, WEAK and PINS-BUG findings → `/review`, with args that start with `findings=` and hold `lane: test-audit` after the findings. Then run the checks of the changed parts once, after the last change, unless that change came through `/review`: its loop already ran them.
+Hand it branch diff + oracle (spec + AC). Cull, WEAK and PINS-BUG `fix` findings → `/review`, with args that start with `findings=` and hold `lane: test-audit` after the findings. Then run the checks of the changed parts once, after the last change, unless that change came through `/review`: its loop already ran them.
 
 **`REQUIRES-MUTATION` → `mutation-tester`, not `/review`.** Dispatch with the named mutation (pinned; omit `model`); resolve the cull only after. Never resolve by judgement — unrouted stays open and reported open. Several → dispatch SEQUENTIALLY (global lock; concurrent runs abort).
 
@@ -54,7 +54,7 @@ Then log the per-finding rows with `gate=test-reviewer lane=test-audit scope=bra
 ```
 
 - `class=` is one that `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --help` lists, such as `test-gap` or `weak-assertion`. Do not invent values — unknown ones store as `other` and are counted in the yield header.
-- **`other` is a last resort.** Reach for `docs` when the prose is wrong about the code (stale comment, wrong quantity, contradicting doc, over-cap volume).
+- **`other` is a last resort.** Reach for `docs` when the prose is wrong about the code (stale comment, wrong quantity, contradicting doc).
 - **`result=` is the reviewer's verdict, one of the four tokens above, with underscores.** Use `PASS` clean/intent-aligned, `NEEDS_CHANGES` gaps/residue, `NOT_DISPATCHED` surface-unmatched.
 - Leave `desc=` off ask-outcome calls.
 - **Asks:** log an `actioned=ask` finding row with the same `file=` and `line=` as the ask's `file_line`. The caller reads the printed `finding_id=<id>` from the transcript and logs the outcome under it with `ask_outcome=`, which supersedes the ask row. The writer refuses an ask outcome with no `finding_id`.
@@ -68,7 +68,7 @@ Ad-hoc suite review, off the closing pipeline. Dispatch `test-reviewer` (omit `m
 
 1. Take the modifier: `be`/`backend`, `fe`/`frontend`, `fs`/`fullstack` or `branch`. Any text after it is a focus area passed to the agent.
 2. With no modifier, classify the diff and untracked files as fe or be per the project layout (CLAUDE.md if unclear): only fe is `frontend`, only be is `backend`, both is `fullstack`, ambiguous means ask.
-3. Dispatch `frontend` or `backend` as one agent, `fullstack` as two in parallel. `branch` is one agent with scope `branch` (it diffs the merge-base itself) and reviews only branch-added or modified tests plus a cull check. Never run `branch` on a pipeline branch: this audit already judges those tests.
+3. Dispatch `frontend` or `backend` as one agent, `fullstack` as two in parallel. `branch` is one agent with scope `branch` (it diffs the merge-base itself) and reviews only branch-added or modified tests plus the intent audit. Never run `branch` on a pipeline branch: this audit already judges those tests.
 4. Present the report and ask about dispatching coders for fixes. Log nothing.
 
 ## Cull-all mode: `cull-all <test paths>`

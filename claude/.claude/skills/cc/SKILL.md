@@ -74,7 +74,7 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
    - Note these are **user-authored review comments** (explicit requests, not suggestions). Never pass source to `/review` or let it rank work. Mark each `change` entry user-reported, except a new requirement or change of direction.
    - Any `+fast` modifier parsed in step 1.
 
-   Let it run its full pipeline. When it hands back, run `python3 ~/.claude/scripts/code/code_relay.py` in the same directory and do what it prints. When the user replies to its stop, run the stop's `To go on:` line with their reply.
+   Let it run its full pipeline. When it hands back, run `python3 ~/.claude/scripts/code/code_relay.py` in the same directory and <!-- relay-stop -->do what it prints. When the user replies to its stop, run the stop's `To go on:` line with their reply.<!-- /relay-stop -->
 
 5a. **Answer the `question` entries in conversation and log the concept.** Answer at the depth asked. An answer that sends the user to the docs has not handled the comment. This is the whole handling for those entries; nothing is dispatched and no file changes.
 
@@ -96,4 +96,4 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
 
    Skip a call entirely when that source has no ids. Pass the `id` of every entry that was **fixed**, **answered**, or **skipped after triage** (note skip reasons in the summary). Never pass the id of a **deferred** entry or of a `change` still open: it stays in the queue.
 
-7. **Summarize** for the user: which comments were fixed, which were answered (and how many were saved to the learning log), which were skipped (with reasons, and the id of any violation left open), which were deferred and why, and the stale-dropped count (if any). State that the resolve happened.
+7. **Summarize** for the user: which comments were fixed, which were answered (and how many were saved to the learning log), which were skipped (with reasons, and the id of any violation left open), which were deferred and why, and the stale count (if any). State which comments were resolved.

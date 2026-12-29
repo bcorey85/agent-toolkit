@@ -27,7 +27,7 @@ The classifier is the single source of truth for tier + risk — never reclassif
 
 The `jump-queue` block holds one JSON row per queue entry that has a `line` (`tier`, `path`, `line`, `reason`), in reading order. Entries without a `line` (deleted files) are not in it.
 
-Read `~/.claude/skills/_shared/nvim-jump.md`, then make one `hunk-notes` call for the whole list: each row at its `line` with `--note "<TIER>: <note>"`. Write the note in plain words from the diff and the coder's handoff:
+Read `~/.claude/skills/_shared/nvim-jump.md`, then make one `hunk-notes` call for the whole list: each row at its `line` with `--note "<TIER>: <note>"`. Write the note in plain words from the diff and the builder's report:
 
 - **READ and ESCALATE**: up to three short sentences: what the file is for and what changed in it; why it needs a human read (the decision, risk or assumption in it, and for ESCALATE the row's `reason`); what to check.
 - **SKIM**: what changed, in a few words.
@@ -35,7 +35,7 @@ Read `~/.claude/skills/_shared/nvim-jump.md`, then make one `hunk-notes` call fo
 
 ### Phase 3: Report
 
-Print the `## Stage` report from the script as is, leading the reply. Add one line per disagreement with a tier. If M is small, say so plainly. Do not recompute N, M or the log row.
+Print the `## Stage` report from the script as is, however long, leading the reply. Add one line per disagreement with a tier. If M is small, say so plainly. Do not recompute N, M or the log row.
 
 ### Phase 4: Calibration hook
 

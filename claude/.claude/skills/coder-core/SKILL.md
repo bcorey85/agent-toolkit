@@ -5,7 +5,7 @@ description: Core directives for coder subagents. Preloaded into coder; not for 
 
 # Coder Core Directives
 
-<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide -->
+<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date, or `Listed under Check these`; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide -->
 
 Before dependent edits, apply **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md`.
 
@@ -58,9 +58,9 @@ For each async action you add to a view, decide what every control does while it
 
 ## Fixing a review finding
 
-A review finding is a claim. Skip only wrong ones, saying why: no such defect, or its fix would undo a ticket AC, a user's ruling or your brief, violate repo rules, or add a test **Tests are yours** bars. A too costly fix goes in `OPEN QUESTIONS`. Skip failing checks no in-scope file causes, naming them.
+A review finding is a claim. Skip only wrong ones, saying why: no such defect, or its fix would add a test **Tests are yours** bars. One whose fix would undo a ticket AC, a user's ruling or your packet, violate repo rules or cost too much goes in `OPEN QUESTIONS`. Skip failing checks no in-scope file causes, naming them.
 
-Find, fix and report every other site with the same defect.
+Find and report every other site with the same defect. Fix it too, except where **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` leaves that code alone.
 
 Search old wording and values. Update all affected comments, docstrings, docs and user-facing messages in the same change; report each.
 
@@ -69,7 +69,7 @@ Search old wording and values. Update all affected comments, docstrings, docs an
 <!-- required-tests -->Only a ticket AC requires a test: one, for its happy path, at the boundary a user or caller reaches; an existing one counts. With no ticket, the request stands in. Nothing the plan or a session adds requires one. Any other test is optional, and only for a failure (1) reached in normal use, (2) likely, (3) costly (lost data, a wrong record or result, an exposure, a crash, a blocked flow, or a defect that ships unseen).<!-- /required-tests --> Cases, rows, assertions and fixtures meet this rule. Never grow a test for another fix.
 
 - Follow the project's test layout and assert the behavior the AC names, not implementation details. <!-- test-files -->Keep test and helper files cohesive: split them past 600 lines by domain; in Rust use submodules under `tests/<domain>/main.rs`.<!-- /test-files --> Prefer in-process calls over subprocesses unless testing CLI parsing, exit codes or lifecycle.
-- Search the suite at every layer before adding a test. Leave no cull in your diff: Read `~/.claude/skills/_shared/rules/cull.md` before you add one. An older test goes only with the code it tests, or when your brief lists it as a cut the user accepted.
+- Search the suite at every layer before adding a test. Leave no cull in your diff: Read `~/.claude/skills/_shared/rules/cull.md` before you add one. An older test goes only with the code it tests, or when your packet lists it as a cut the user accepted.
 - Test a rule's cases at one layer, with at most one wiring test per other entry point.
 - <!-- private-words -->Never leak private workflow provenance into committed code, comments, or filenames (branch/PR/issue/phase numbers, decision IDs like `D4`/`AC2`, plan paths, pipeline nouns, process narration, agent provenance, the user's name, or sign-offs). Write reasons standalone.<!-- /private-words -->
 
