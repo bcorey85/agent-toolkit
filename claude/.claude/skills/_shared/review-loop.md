@@ -270,8 +270,8 @@ After each coder reply, including a check repair, read `OPEN QUESTIONS` and any 
 dispatching dependent work. Apply **Tradeoff decisions**, Step 4's plan-impact routing, and required approvals.
 Check required approvals against new information, even for an accepted fix. Give a settled answer and source to a fresh coder
 once if an edit remains. When a coder says a fix costs too much, check that cost in the code yourself: if it holds, the
-finding becomes an `ask`; if not, send the finding to a fresh coder. So does a skip for size, timing or older code, unless
-**Tradeoff decisions** leaves that code alone. Keep decisions that still require the user as `ask` in `<state>`, not skipped or fixed. For a
+finding becomes an `ask`; if not, send the finding to a fresh coder. A skip for size, timing or older code
+also goes to a fresh coder, unless **Tradeoff decisions** leaves that code alone. Keep decisions that still require the user as `ask` in `<state>`, not skipped or fixed. For a
 check repair without a finding, add a seeded ask at the affected file:line. Its detail carries the discovery,
 impact, decision needed and independent work.
 
@@ -320,7 +320,7 @@ For `addendum`, also refuse resume if `git -C '<repo>' rev-parse --verify HEAD` 
 Name the failed command or the two SHAs in it. Keep the saved range and reviewer history.
 
 Rule each open ask, read-only, on its own merits from the ticket, the code and the diff, by
-`who-rules.md`: `accept` (fix it), `reject` (the claim is wrong), or `user` (also a
+`~/.claude/skills/_shared/rules/who-rules.md` (Read it): `accept` (fix it), `reject` (the claim is wrong), or `user` (also a
 choice that **Tradeoff decisions** holds). Preserve required approvals; a resume applies only the user's own rulings on user asks
 (typed, or listed by `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --task '<plan, else ticket id, else the Task: name in run-notes.txt>' --by user`), after checking `ask_tree`. Leave unanswered asks held.
 In `<state>`, record each ruling and reason: an accepted ask becomes `fix`, a rejection `rejected`. Dispatch only

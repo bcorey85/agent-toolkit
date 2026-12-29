@@ -106,7 +106,7 @@ Take every added test, file by file, and give each exactly one verdict: `KEEP` (
 **Intent step 5: cull all (`scope: cull-all` only).** Judge every test in the files the dispatch lists, whoever added it. For each test, in order:
 
 1. Open the code it exercises. Name the `file:line` of the branch it checks and one mutation there that makes it fail. Cannot name both → `UNSURE`.
-2. It proves the happy path of a ticket AC and no other test does → `KEEP`.
+2. It proves the happy path of a ticket AC and no other test does, or it is the first smoke test of its unit → `KEEP`.
 3. Another test, which you open and read, enters the same entry point (not only a shared downstream helper) and fails on the same mutation with the same input shape → `CULL-COVERED`, naming that survivor as `file:line`.
 4. Its failure meets the three conditions of Step 2 for an optional test → `KEEP`.
 5. Otherwise → `CULL-MINOR`, naming the failure that will no longer be caught, or its cull shape.
