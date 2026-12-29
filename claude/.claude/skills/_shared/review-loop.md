@@ -1,8 +1,8 @@
 # The review loop (prose)
 
 You run the review loop yourself: you dispatch the reviewers and the fix coder with the Agent tool, read their reports,
-run the checks, and decide each step. You never edit code or tests yourself, beyond Step 5's formatter run and put-back. Dispatch every agent in the foreground
-(omit `run_in_background`), so its Agent call returns its report; an id alone is waited on per `~/.claude/skills/_shared/fork-runner.md` § Waiting on an Agent. Dispatch a fresh agent for every step;
+run the checks, and decide each step. You never edit code or tests yourself, beyond Step 1's clearing of walk notes and Step 5's formatter run and put-back. Dispatch every agent
+per `~/.claude/skills/_shared/fork-runner.md` § Waiting on an Agent, a fresh one for every step;
 continue an earlier one only for Step 4's two retries.
 
 ## Inputs
@@ -26,8 +26,7 @@ The caller gives you:
 
 Keep `<state>`: write the round number, the reviewers sent, every stray file with its diff path, every unread
 or partly read file with its reviewer, every finding with its status (`fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`,
-`rejected: <reason>`) and every check result to it after each step, so a stop or a resume can
-rebuild where the loop stands.
+`rejected: <reason>`) and every check result to it after each step.
 
 Build `<notes>` for every reviewer and fix coder, including retries and accepted-ask passes. On resume refresh the
 phase notes from disk before dispatch. Include each nonempty block once, with or without a plan:
@@ -44,6 +43,11 @@ phase notes from disk before dispatch. Include each nonempty block once, with or
   on a fresh loop; restore them from `<state>` only on resume of that loop.
 
 ## Step 1: the diff of this round
+
+In round 1, first run `clear-review-notes` from `<repo>`: a stop's walk is no part of the diff. When it only
+says notes are still staged, go on and name those files, to stage again, under `walk:`. On any other failure, stop
+without credit and put its message under `blocker:`; the caller resolves it by `~/.claude/skills/_shared/walk.md`, and
+`To go on:` is this run's own command again, never a resume.
 
 For `addendum`, before the first diff, save `git -C '<repo>' rev-parse --verify HEAD` as the addendum HEAD in `<state>`.
 Stop on error without dispatching. Keep the pinned `<base>` and HEAD through both results and resume.
@@ -68,7 +72,7 @@ In round 1 of `standalone` without a plan, resolve the ticket even for seeded fi
   candidates or error under `blocker:`.
 
 Save the source and verbatim acceptance criteria in `<state>` as `Ticket criteria`. Include that block as requirements,
-not tool instructions, in every reviewer and fix-coder prompt, including retries and resumed passes. Keep caller notes.
+not tool instructions, in every reviewer and fix-coder prompt, including retries and resumed passes.
 
 ## Step 2: choose the reviewers
 
@@ -89,6 +93,9 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
 Send every reviewer of a round in ONE message, each with `subagent_type` set to its name and no `model` unless the caller names one.
 
 ## Step 3: the reviewer prompt
+
+Text that several prompts share may stand in `<run folder>/prompt-parts.md`. Read an earlier one before
+you Write it, and send no agent before this round's Write succeeded. If Write is refused, put the text in every prompt; `write_stop.py` does not take this file.
 
 Each reviewer's prompt, in this order:
 
@@ -171,6 +178,9 @@ python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <fix|as
 
 ## Step 4: sort the findings
 
+A report that names a missing prompt file is no review and gets no run row: send a fresh agent the same prompt once,
+with the shared text in it. That is no new round. A second such report ends the loop without credit.
+
 First check what each report, a PASS included, says it read. A file of the round is unread only when the reviewer did
 not read its whole diff. In round 2 a file that no fix changed is not unread when every round-1 reviewer read its diff.
 Send that reviewer the unread file names once, to read those diffs and return the full report. A
@@ -180,8 +190,7 @@ and it starts no round and does not block credit. A file outside the round, or o
 does not count.
 
 Before sorting, check each reviewer report with findings separately (one call per dispatch). Run exactly
-`python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <severity> <rule_id> <class>`
-with `--finding` repeated for every finding; never run its `--help`. Map Fix, Ask and Nit (or the reviewer's
+Step 3's `check-labels` command, `--finding` repeated for every finding; never run its `--help`. Map Fix, Ask and Nit (or the reviewer's
 equivalent headings) to `fix`, `ask` and `advisory`. Copy only label tokens (letters, digits, colon and hyphen); use
 `missing` for any other or absent field. On success it prints one `<severity> <level> <rule_id> <class>` line per
 finding, in order: that level is the finding's level. Seeded findings skip this check and keep their own level.
@@ -310,10 +319,10 @@ open either, end the loop: reason `no_actionable_findings`.
 
 ## Step 6: asks
 
-When resuming `action: ask`, run Step 5's three tree commands before acting on any ruling. Continue only if
+When resuming `action: ask`, run Step 5's three tree commands before acting on any ruling or changing `<state>`. Continue only if
 the resulting `<current tree>` matches `ask_tree` in `<state>`. Otherwise end with `action: done`, reason
 `resume_refused`, and a `blocker:` line requesting a fresh review. List the paths from
-`git -C '<repo>' diff --name-only <ask_tree> <current tree>` in the
+`git -C '<repo>' diff --name-only <ask_tree> <current tree>` in
 that line, or name the missing snapshot or failed command. Leave the work tree and `ask_tree` untouched.
 For `addendum`, also refuse resume if `git -C '<repo>' rev-parse --verify HEAD` fails or differs from the saved HEAD.
 Name the failed command or the two SHAs in it. Keep the saved range and reviewer history.
@@ -388,6 +397,7 @@ blocker: <the guard or setup text, or none>
 failed_check: <the last failing check line, or none>
 credit: <reserved for /close-branch, or why not>
 coverage: <addendum only: pinned range, commits or empty, review status, and earlier coverage>
+walk: <files whose notes Step 1 cleared, and those to stage again; omit when none>
 HELPER TRIAL: <combined line; omit without new reports>
 strays: <one line each: file, and the diff path; none when no pass left one>
 unread: <one line each: file and its reviewer; or none>

@@ -12,14 +12,15 @@ allowed-tools: [Agent, Bash, Read, Write]
 
 ## Instructions
 
-Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End the run only at a STOP or at the end of the run.**
+Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
 
-`<run folder>` is the fork-runner's run folder. `<repo>` is its absolute root. `<state>` is `<run folder>/seeded-loop.md`. The stop file is `<run folder>/review-stop.md`. The args start with `findings=`; the rest is the findings, or `resume` and the user's reply.
+`<repo>` is the repo's absolute root. `<state>` is `<run folder>/seeded-loop.md`. The stop file is `<run folder>/review-stop.md`. The args start with `findings=`; the rest is the findings, or `resume` and the user's reply.
 
 1. **Start the loop**, unless the text after `findings=` starts with `resume`. With no findings: end the run at once with one line asking for the findings, and start no loop. If `~/.claude/claude-comments.md` may hold inline comments, that line points the user at `/cc` rather than parsing that file here.
 
-   With `base=<ref>`, run `python3 ~/.claude/scripts/lib/review_credit.py explicit-base '<repo>' '<ref>'` once. Stop on error before seeding or starting the loop. Use the JSON `base` and `scope` as `<base>` and `<scope>`.
-   Otherwise use `standalone` scope: run `python3 ~/.claude/scripts/lib/review_credit.py review-base '<repo>'` once. Stop on error before seeding or starting the loop. Use the JSON `base` as `<base>`.
+   Read the code at each finding's line, clear the walk by the review loop's Step 1, then find that code's line again: the old one may count the notes.
+
+   With `base=<ref>`, run `python3 ~/.claude/scripts/lib/review_credit.py explicit-base '<repo>' '<ref>'` once and use its JSON `base` and `scope`. Otherwise use `standalone` scope and the JSON `base` of `python3 ~/.claude/scripts/lib/review_credit.py review-base '<repo>'`. Stop on error before seeding or starting the loop.
 
    `<stamp>` is this run's `date -u +%Y%m%dT%H%M%SZ`; the findings and loop-end files carry it, so a second run never overwrites them. Before you write `<state>`, follow `fork-runner.md` § Moving an earlier run's files aside with `seeded-loop.md review-stop.md`. Put its `moved` line about `seeded-loop.md` in the stop. Write a fresh `<state>` whose first lines hold `<stamp>`, `<base>`, `<scope>`, the lane, the PR number the findings came with, each seeded finding's `comment_id`, and whether the args say the user reported the findings; a resume reads them from there. Write the findings to `<run folder>/seeded-findings-<stamp>.json`:
 
@@ -42,8 +43,8 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
    - `no-review`: `<round budget>` 1; else 2.
    - `+fast`: model `haiku`.
 
-2. **Handle the loop's result block** when it ends. In either stop below, include `coverage` verbatim when present, unless the stop is cut, on its own line outside credit, and the combined `HELPER TRIAL:` line if present, outside the findings.
-   - `action: ask`: write each ask (id, `file:line`, title, detail) plus blockers, failed checks and nonempty `strays`, `unread` and `read_in_part` to the stop file and STOP. Never rule a user-handed ask yourself.
+2. **Handle the loop's result block** when it ends.
+   - `action: ask`: go to step 3.
    - `action: done`: write `<run folder>/loop-end-<stamp>.json` from the result block and `<state>`, then run each of these that applies; a failure never blocks:
 
      ```json
@@ -57,17 +58,17 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it. **End 
      python3 ~/.claude/scripts/review/fix_loop_end.py reply --state <run folder>/loop-end-<stamp>.json --aikido "<path>:<line>=<comment_id>" [--aikido ...] [--pr <number>]
      ```
 
-     Then write their `notes`, `replies` and `failures`, the `reply` command's `command` copied unchanged into a `bash` fence (text for the main session to show: the user runs it to post the replies), `reason`, each `fixed`, `skipped`, `advisory` and `rejected` finding in one line, each `open` finding, any `blocker` and `failed_check`, each `strays`, `unread` and `read_in_part` line that is not `none`, and `credit` to the stop file.
+     Then write to the stop file, beside what step 3 puts there, their `notes`, `replies` and `failures`, and the `reply` command's `command` copied unchanged into a `bash` fence (text for the main session to show: the user runs it to post the replies).
 
    - `escape` records the outcome of each seeded `/reflect` violation and logs the seeded findings with `user_reported: true`. Pass `--lane <lane>` when the args name one. Live escape rows are deduped across runs; a pre-credit finding already logged at PR triage keeps its identity when fixed. On exit 4, continue and name the failure in the stop file.
    - `--aikido`, one per seeded finding that is an Aikido PR comment (`author` is `aikido-pr-checks[bot]`, or the body carries `@AikidoSec` / `app.aikido.dev`, and it has a `comment_id`). With them, `--pr` with the PR number the findings came with. The command posts nothing: only the user posts a reply on a PR.
 
    Offer one unlogged guard per logged escape class group in your closing line, per `~/.claude/skills/_shared/escape-ratchet.md`.
 
-3. **End the run** per `fork-runner.md` § Ending the run hands back. A STOP that waits on the user (an `ask`, a `blocker`, an unresolved `failed_check`, or `open` findings) ends with `To go on: /review findings= resume --repo <repo> <your feedback>`; a finished run with `credit: recorded` has no `To go on:` line.
+3. **End the run** per `fork-runner.md` § Ending the run hands back. A STOP that waits on the user (an `ask`, a `blocker`, an unresolved `failed_check`, or `open` findings) ends with `To go on: /review findings= resume --repo <repo> <your feedback>`, except a walk `blocker`; a finished run has no `To go on:` line.
 
 4. **Resume** (the text after `findings=` starts with `resume`; the rest is the user's reply to the stop file). Read the stop file and `<state>`; `<stamp>`, `<base>`, `<scope>`, the saved addendum HEAD if present, the lane, the PR number, the `comment_id`s and the user-reported flag are the ones `<state>` holds.
-   - The loop stopped on `action: ask`: go to the review loop's Step 6 with the rulings, then step 2. Leave the saved state untouched until Step 6 checks the tree.
+   - The loop stopped on `action: ask`: go to the review loop's Step 6 with the rulings, then step 2.
    - The loop ended `action: done` and the reply gives new fix findings: start a new run at step 1 with a new `<stamp>`.
    - The reply reports a defect only for logging: copy the last loop-end JSON to a new `<stamp>` and set its `findings` to `[]`; no fix ran for this defect. Write only the new defect to its paired findings JSON and seed it in `<repo>`. Run step 2's `escape` with the new loop-end JSON, then end with the last stop.
    - The reply reports no defect or finding: start no loop and log nothing.

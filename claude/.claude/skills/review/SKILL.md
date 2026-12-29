@@ -12,17 +12,14 @@ allowed-tools: [Agent, Bash, Read, Write, Skill]
 
 0. **Findings hand-off.** When the text under § Arguments starts with `findings=`, or holds `findings=` after modifiers such as `+fast`, call the Skill tool with skill `review-findings` and that text as its args, with `findings=` moved to the front. Skip step 1 and go to step 2.
 
-1. **Start**, unless the arguments start with `resume`. Resolve the loop's inputs here from the arguments and the commands below only; never read the source diff or the review loop's text in this session. Map the arguments to the loop's inputs:
+1. **Start**, unless the arguments start with `resume`. Resolve the loop's inputs here from the arguments and the commands below only; never read the source diff or the review loop's text in this session. Run the command of `phase=`, `base=` or `standalone` once and stop on its error; its JSON fields are the loop's inputs. Map the arguments:
    - From `/refactor`, pass `HELPER TRIAL:` lines before `handoff:` to the loop as caller observations, not notes.
    - a `handoff:` block or a brief file in the session scratchpad: Write its text to `<run folder>/review-notes.txt`; it is the loop's notes
    - a file path, with no handoff block: list each under `Review these files closely:` in that same notes file
    - `phase=<N>` runs the checks of a committed `/code` phase again, with no reviewer: for a review give `base=<ref>`. Require `plan=<path>` and no `base=`; otherwise stop.
-     From `<repo>` run `python3 ~/.claude/scripts/code/plan_edit.py review-base '<path>' '<N>'`. Stop on error.
-     Use the JSON `base`, `scope`, `plan` and `phase` as `<base>`, `<scope>`, `<plan>` and `<N>`.
-   - `base=<ref>`: run `python3 ~/.claude/scripts/lib/review_credit.py explicit-base '<repo>' '<ref>'` once.
-     Stop on error before starting the loop. Use the JSON `base` and `scope` as `<base>` and `<scope>`.
-   - Otherwise use `standalone` scope. Run `python3 ~/.claude/scripts/lib/review_credit.py standalone-base '<repo>'` once.
-     Stop on error. Use the JSON `base` as `<base>`.
+     From `<repo>` run `python3 ~/.claude/scripts/code/plan_edit.py review-base '<path>' '<N>'`.
+   - `base=<ref>`: run `python3 ~/.claude/scripts/lib/review_credit.py explicit-base '<repo>' '<ref>'`.
+   - Otherwise use `standalone` scope. Run `python3 ~/.claude/scripts/lib/review_credit.py standalone-base '<repo>'`.
    - `plan=<path>` without `phase=`: the plan
    - `+fast`: model `haiku`
 
