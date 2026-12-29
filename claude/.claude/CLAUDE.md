@@ -18,7 +18,7 @@ Clone new repos with `git-bare-clone <url> [dir]` so worktrees live inside `<dir
 
 ## Quality Checks
 
-- The user never waits on tests or lint. Before you hand the user an install command, run the full suite and lint yourself on the files it installs, and do not say done until they pass. The install command only writes files: it never runs tests or lint.
+- The user never waits on tests or lint. Before you hand the user an install command, have a green full run and lint of the files it installs, CI's where the repo's CI runs the suite, and do not say done until they pass. The install command only writes files: it never runs tests or lint.
 
 ## Bugs and Inefficiencies You Notice
 
