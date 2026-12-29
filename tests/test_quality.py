@@ -16,10 +16,13 @@ Exit 0 when clean, 1 when violations are found.
 import ast
 import pathlib
 import re
+import subprocess
 import sys
 from collections import Counter
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "claude" / ".claude" / "scripts" / "gates"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "claude" / ".claude" / "scripts" / "tools"))
+import build_prompts
 import spec_budget_gate
 
 NAMEDTUPLE_PUBLIC = frozenset({"_asdict", "_replace", "_make", "_fields"})
@@ -206,6 +209,9 @@ def check_file(path, repo_root):
 MAX_SCRIPT_LOC = 1000
 MAX_CLAUDE_MD_LINES = 59
 MAX_CODER_CORE_WORDS = 1421
+RULE_TEXT_FILES = ("CLAUDE.md", "display.md", "orchestration.md")
+# Only ever lowered: a change that adds words to a rule text takes as many out of the rule texts.
+MAX_RULE_TEXT_WORDS = 70820
 
 
 def check_size_caps(repo_root):
@@ -235,6 +241,31 @@ def check_size_caps(repo_root):
     return violations
 
 
+def rule_text_words(claude_dir):
+    """The words of every rule text a person writes: no built reviewer, and nothing that build_prompts.py fills in."""
+    built = {f"agents/{pack.stem}-reviewer.md" for pack in build_prompts.PACKS_DIR.glob("*.md")}
+    listing = ["git", "-C", str(claude_dir), "ls-files", "--cached", "--others", "--exclude-standard", "--"]
+    paths = [*RULE_TEXT_FILES, *(f"{folder}/*.md" for folder in build_prompts.SCANNED_DIRS)]
+    listed = subprocess.run([*listing, *paths], capture_output=True, text=True, check=True)
+    words = 0
+    for name in listed.stdout.splitlines():
+        text_file = claude_dir / name
+        if name in built or not text_file.is_file():
+            continue
+        unfilled = build_prompts.MARKER_PAIR.sub(r"\g<opening>\g<closing>", text_file.read_text(encoding="utf-8"))
+        words += spec_budget_gate.word_count(unfilled)
+    return words
+
+
+def check_rule_text_cap(repo_root):
+    words = rule_text_words(repo_root / "claude" / ".claude")
+    if words <= MAX_RULE_TEXT_WORDS:
+        return []
+    over = words - MAX_RULE_TEXT_WORDS
+    msg = f"all rule texts written by hand: {words} words (max {MAX_RULE_TEXT_WORDS}); take {over} words out of them"
+    return [(1, "size-cap", msg)]
+
+
 def check_planning_text_caps(repo_root):
     """spec_budget_gate.py sees only an edit through Write or Edit; a text that a script changed is measured here."""
     claude_dir = str(repo_root / "claude" / ".claude")
@@ -255,7 +286,11 @@ def main(argv):
     repo_root = pathlib.Path(__file__).resolve().parent.parent
     paths = [pathlib.Path(arg) for arg in argv] if argv else sorted((repo_root / "tests" / "scripts").glob("test_*.py"))
 
-    all_violations = [] if argv else check_size_caps(repo_root) + check_planning_text_caps(repo_root)
+    all_violations = []
+    if not argv:
+        all_violations = (
+            check_size_caps(repo_root) + check_planning_text_caps(repo_root) + check_rule_text_cap(repo_root)
+        )
     for path in paths:
         if path.is_dir():
             for child in sorted(path.glob("test_*.py")):
