@@ -19,8 +19,9 @@ A lane is a session started in its own worktree from a brief. `<orchestrating se
 - Run every phase of the plan: `/eng-spec`, then `/code`, then `/close-branch`. Build only through `/code`.
 - On the toolkit and on agent-evals, commit each phase on your branch when it passes and go on: never wait for a
   go-ahead. In any other repo stop after each phase, as `/code` does: send that stop to `<orchestrating session>` and
-  wait for the user's go.
-- Otherwise stop only for an ask the plan cannot settle or a failure after three attempts.
+  wait for its go, which it gives once the user has read the phase.
+- Otherwise stop only for an ask the plan cannot settle, a blocked step that has no approved path, or a failure after
+  three attempts.
 
 ## Record rulings
 
@@ -57,7 +58,7 @@ When the lane edits files under `claude/.claude/` in dotfiles:
 - Write your run logs, research log and exit status, and checks list under that absolute path when first created.
   Use fresh names for each run. Report a path or write failure; do not use the task folder as a fallback.
 - Before a heavy run, check `free -g`. Under 8 GB available, wait and tell `<orchestrating session>`.
-- The repo's CI runs the whole suite. Run it yourself only where the repo's CLAUDE.md gives a command for it.
+- Never run the whole suite: the repo's CI runs it.
 
 ## Suites on GitHub (only when the first line of `/etc/claude-toolkit/suites-on-github` is `on`)
 

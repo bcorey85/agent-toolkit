@@ -41,7 +41,7 @@ Log the firing (non-blocking; skip if audit skipped):
   result=<clean|findings>
 ```
 
-Then log the per-finding rows with `gate=test-reviewer lane=test-audit scope=branch-exit`, after dispositions are known (`actioned` real, not predicted). Zero-finding audits still log `kind=run`. Write each finding row as `~/.claude/skills/_shared/refactor-rows.md` § Finding row says, with `iter=<N>` as in the run row.
+Then log the per-finding rows with `gate=test-reviewer lane=test-audit scope=branch-exit`, after dispositions are known (`actioned` real, not predicted). Zero-finding audits still log `kind=run`. Write each finding row as `~/.claude/skills/_shared/refactor-rows.md` § Finding row says, with `iter=<N>` as in the run row the class by the first line below, and `blocker=yes` on a must-fix.
 
 ```bash
 # One plain command per row, all rows in one Bash call: no $HOME, variable, array or $(...).
@@ -53,7 +53,7 @@ Then log the per-finding rows with `gate=test-reviewer lane=test-audit scope=bra
   gate=test-reviewer n_findings=<n> diff_base=<ref> result=<PASS|PASS_WITH_WARNINGS|NEEDS_CHANGES|NOT_DISPATCHED>
 ```
 
-- `class=` uses the escape vocabulary. Do not invent values — unknown ones store as `other` and are counted in the yield header.
+- `class=` is one that `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --help` lists, such as `test-gap` or `weak-assertion`. Do not invent values — unknown ones store as `other` and are counted in the yield header.
 - **`other` is a last resort.** Reach for `docs` when the prose is wrong about the code (stale comment, wrong quantity, contradicting doc, over-cap volume).
 - **`result=` is the gate's verdict, one of the four tokens above, with underscores.** The tool refuses any other value. Use `PASS` clean/intent-aligned, `NEEDS_CHANGES` gaps/residue, `NOT_DISPATCHED` surface-unmatched.
 - Leave `desc=` off ask-outcome calls.

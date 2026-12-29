@@ -70,8 +70,8 @@ AUDIT_BOUND = (
 )
 AUDIT_ASK = (
     "Find duplication across files, pattern/idiom drift between sibling modules, and wrong-altitude code. "
-    "Each finding carries both `file:line` sites and the consolidation it proposes. Cross-module "
-    "consolidations or anything moving a public contract are `[design-decision]`."
+    "Each finding carries both `file:line` sites and the consolidation it proposes. Anything "
+    "moving a public contract is a `[design-decision]`."
 )
 AUDIT_CANDIDATES = (
     "Judge each candidate by smell:S1: flag it and name the extraction, unless you can name a "

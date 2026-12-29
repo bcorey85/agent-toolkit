@@ -1,8 +1,8 @@
 # Phase 7: Handoff
 
 18. **Compare each promise in `00-ticket.md` and `## Intent` with the final plan.**
-    Correct `## Summary`. Each change without the dated ruling that **Ticket Acceptance Criteria** in
-    `~/.claude/CLAUDE.md` asks for gets its own ⚠ in `03-decisions.md`, even a ticked `show`.
+    Correct `## Summary`. Each change to `## Intent` without the user's dated ruling, or to a ticket line
+    without the ruling that `~/.claude/CLAUDE.md` § Ticket Acceptance Criteria asks for, gets its own ⚠ in `03-decisions.md`, even a ticked `show`.
 
     **One message, one screen** (`~/.claude/display.md`), aiming at 26 lines. In order, omitting empty parts:
 

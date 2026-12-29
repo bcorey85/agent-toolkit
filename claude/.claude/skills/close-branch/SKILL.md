@@ -126,7 +126,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 1. **Criteria.** With criteria, continue the same `plan-verifier` with SendMessage. If unreachable, send a new one the Step 2 prompt plus this message:
    - `recheck` and the head;
    - each criterion not yet met, and each whose code or tests changed since its answer;
-   - every item not fixed or disproved, asked and ruled ones too, with each criterion it breaks (not met without the user's sign-off);
+   - every item not fixed or disproved, asked and ruled ones too, with each criterion it breaks (not met without the sign-off it needs);
    - the tests the fixes changed, and the plan's Manual Verification items.
 
    Ask once more for one its answer skips. Fix what is not met by Step 3, and through Step 4 when round 2 has not run. Then have it recheck that and the Manual Verification items.

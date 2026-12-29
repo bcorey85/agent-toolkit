@@ -25,7 +25,7 @@ queue: "1111"
 - Planning keeps its own list of what it asks and what it only shows.
 
 **Ticket criteria** (`CLAUDE.md` § Ticket Acceptance Criteria is the home)
-- Planning, its handoff, `spec-criteria` and `plan-verifier` follow it: an orchestrating session rules only on criteria that a session wrote, and a reword that lets no other result pass needs no sign-off.
+- Planning, its handoff, the close and `plan-verifier` follow it: an orchestrating session rules only on criteria that a session wrote, and a reword that lets no other result pass needs no sign-off.
 
 **Copies** (`copies.md` new text, `repeat-reach.md` new)
 - A repeat of any size is a copy until someone names a change that must reach one place and not the other. The builder moves every place when that takes 5 files or fewer, and asks once above that. `/refactor` and `complexity-reviewer` no longer send a move to the user only because it crosses modules.
@@ -40,7 +40,7 @@ queue: "1111"
 - A real defect below the bar is filed as a nit. One that the limit on nits leaves out stands in a closing `Also seen:` line. Before, the code reviewer left it out.
 - `plan-verifier` names a bug it notices in one line. The docs and structure reviewers name the owner of a finding outside their duty by the core's rule only.
 - The core and the calibration file no longer say that the review loop runs the full check at the end. It never does.
-- `reviewer-calibration.md` points to the core for the premise check and the dispositions in place of its own version.
+- `reviewer-calibration.md` points to the core for the premise check and the dispositions in place of its own version. Its two readers, `complexity-reviewer` and the opencode code reviewer, now also look for every other site of a defect they find.
 
 **Lanes, commits and the rest**
 - A lane stops for the user after each phase, except on the toolkit and on agent-evals. A blocked hook step no longer stops a lane that has an approved path. CI runs the whole suite, and the last message says when nobody did.
@@ -56,7 +56,7 @@ One session read every live text and listed 48 pairs that give different orders 
 
 ## Result
 
-Not measured. The agents, skills and rules, `CLAUDE.md`, `display.md` and `orchestration.md` together go from 89,413 to 88,667 words.
+Not measured. The agents, skills and rules, `CLAUDE.md`, `display.md` and `orchestration.md` together go from 89,413 to 88,826 words.
 
 ## Watch
 
