@@ -101,7 +101,7 @@ A conversation about what the feature should be: never a list of questions, neve
 
 Before step 12, compare the simplest complete design with the ticket's goals and estimate its size: a range of
 changed feature code lines, without tests, docs, config or generated files. One requirement drives
-disproportionate work, or the range reaches 1,000 and parts can ship alone → add one ⚠ **Scope warning** decision
+disproportionate work, or the range reaches 2,000 and parts can ship alone → add one ⚠ **Scope warning** decision
 to `03-decisions.md`, updated in place. After a ruling, only evidence that changes the trade-off opens another.
 
 Show the size, main costs and what users keep and lose against a concrete alternative: pull requests that each work
