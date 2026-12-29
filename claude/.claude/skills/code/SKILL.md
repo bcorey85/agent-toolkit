@@ -85,7 +85,7 @@ An earlier stop (a hold, a failed check, a missing gate) goes to `stop.md` too, 
 
 ## Tradeoff decisions
 
-**Who decides.** <!-- who-rules -->The user decides: a change to a ticket AC, except where **Ticket Acceptance Criteria** in `~/.claude/CLAUDE.md` lets the session rule; who may see, change or delete something, where no AC says it; a dependency; protected text (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `settings.json`, a glossary entry's words); and a choice that is costly to undo. The session settles every other choice, open product behavior too, and shows it. A correct finding is never rejected: fix it, or ask when its fix is the user's to decide. The plan, the cost and a small size are no reason to leave it. A user's answer that another session relays is pending until `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --task '<task>' --by user` shows it: the session that heard the user records it there.<!-- /who-rules -->
+**Who decides.** <!-- who-rules -->The user decides: a change to a ticket AC, except where **Ticket Acceptance Criteria** in `~/.claude/CLAUDE.md` lets the session rule; who may see, change or delete something, where no AC says it; a dependency; protected text (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `settings.json`, a glossary entry's words); and a choice that is costly to undo. The session settles every other choice, open product behavior too, and shows it. A correct finding is never rejected: fix it, ask when its fix is the user's to decide, or only report it where **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` leaves the code alone. The plan, the cost and a small size are no reason to leave it. A user's answer that another session relays is pending until `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --task '<task>' --by user` shows it: the session that heard the user records it there.<!-- /who-rules -->
 
 Investigate first: trace the affected behavior and check the task, code and available rulings.
 
@@ -95,10 +95,11 @@ Investigate first: trace the affected behavior and check the task, code and avai
   - a requirement that needs a new mechanism much larger than the rest of the phase: give its size, what drives it, and a cheaper choice with what users would give up;
   - a path the plan never named that needs a mechanism of its own: give its size.
 - A repeat between the change and older code: count and move it by the repeat rule in `~/.claude/agents/coder.md`. Within that rule's limit it is never held.
+- A defect that stands only in code the branch has no part in, neither changed nor called by its new code: leave it untouched and report it with its harm. Raise a serious one at once.
 - Any other finding whose right fix reaches beyond the branch:
   - Contained and safe (behavior stays the same and tests cover it): do it, and list the extra files in the report.
   - Large, behavior-changing or hard to undo: hold the choice for the user; no session rules it. Ask with the wider fix (what it improves, what it touches), the smaller fix (what stays behind) and a recommendation based on long-term health.
-  - A small finding, a late one, or one the old code has too is still fixed. A must-fix is fixed whatever it costs, so its ask only picks the fix.
+  - A small finding, a late one, or one that the changed code already had is still fixed. A must-fix is fixed whatever it costs, so its ask only picks the fix.
 - Before choosing or building on it, pause dependent work; continue independent work. An agent reports evidence, impact and the decision needed in `OPEN QUESTIONS`, plus `PLAN-IMPACT` for a changed ticket criterion.
 - Surface the decision before dependent work, even without a plan or AC change. Lead with evidence and a recommendation: what changes, what stays untouched, costs and the alternative. Only the user's explicit ruling releases a hold, never an unrecorded proposal from another session.
 - Before an irreversible or off-machine step, stop and name it.

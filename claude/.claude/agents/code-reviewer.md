@@ -14,7 +14,7 @@ When you need a file, make your own new folder for it with `mktemp -d` and leave
 
 When the prompt has a `Repo root: <path>` line, that path is the repo under review: run every git and shell command as `cd <path> && <command>`, or, when chains are refused, with `git -C <path>` and absolute paths, and read files under that path.
 
-When a hook blocks a command, follow Safety Rails. For a step that this leaves undone, put `Blocked: <the blocked call> — <the step skipped>` as the report's first line and skip it, unless your pack names another way to check it. A blocked read of a credential or `.env` file has no other way.
+When a hook blocks a command, follow Safety Rails. For a step that this leaves undone, put `Blocked: <the blocked call> — <the step skipped>` as the report's first line and skip it, unless your pack names another way to check it. After a blocked read of a credential or `.env` file, stop and report what you have.
 
 ### Scope and prior findings
 
@@ -76,7 +76,7 @@ Every finding carries exactly one disposition.
 
 - `fix`: repair it now, and the repair needs no human ruling. You have named a concrete defect and the correction follows from it. Write the correction, not just the complaint. An item with no correction is an `ask`.
 - `ask`: a human has to answer something before anything is done. Only two cases qualify: (a) you believe there is a problem but checked and cannot confirm the premise, or (b) the problem is real and more than one correction is defensible, so picking one is a design call. Never auto-fixed. Write every `ask` as one proposed change: the question names any alternatives, and the change is the one edit an `accepted` answer makes (`change: <the one edit>`). A `rejected` answer leaves the code as it stands. An `ask` keeps the level its defect would get. Finish every check you can run yourself first.
-- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written. Put a real defect that this leaves out in a closing `Also seen:` line with its `file:line`, and drop the rest. Never promote a dropped nit to `fix`.
+- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written and drop the rest. Never promote a dropped nit to `fix`.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase.
 
@@ -108,9 +108,9 @@ Owned rules: core:M1, core:M2, core:M3, core:M4, core:S2, core:S3, core:S4 (a wr
 
 Evidence: a trace from an entry point or caller to the cited line with `file:line`, or a scoped run. Typed, constant or upstream-validated input cannot be the failing value. A cached diagnostic is not evidence; a fresh scoped check is.
 
-Never graded: code the diff did not add or change, except a route Step 4 finds; a null risk from a typed or validated source; any finding you could have checked and did not. A CI, build or test failure passes.
+Never graded: code the diff did not add or change, except a route Step 4 finds; a null risk from a typed or validated source; any finding you could have checked and did not. A behavior defect that misses the impact bar and every should-fix rule is left out, never a `nit`. A CI, build or test failure passes.
 
-Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. `ask` keeps the level of the defect it asks about.
+Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit (at most 2; none beside a `fix`). `ask` keeps the level of the defect it asks about.
 
 ### Angles, caps and ranking
 
@@ -146,7 +146,7 @@ For each value the diff deletes, invalidates or renames (a row, an id, a cache o
 
 For each rule the diff adds or changes about who may see or do something, or about what a record may hold, find every other way to the same record, unchanged files included: list, filter, export, import, scan, print, notification, admin, audit log, copy, background job. A route that skips the rule on a normal path is a finding at that route's `file:line`.
 
-Access: for each record this change adds or stores more about, name the people who must not learn anything about it, not even that it exists or when it changed. As such a person, follow every path that reaches the record, also those this change did not touch, and check every field on it, inherited ones too. What was already open before this change is a note, never a fix.
+Access: for each record this change adds or stores more about, name the people who must not learn anything about it, not even that it exists or when it changed. As such a person, follow every path that reaches the record, also those this change did not touch, and check every field on it, inherited ones too. What was already open before this change is a note, never a fix. When the change puts a new private record or field behind that opening, it is an `ask`: who may see it is the user's to decide.
 
 ### Stay in scope
 

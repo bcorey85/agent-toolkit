@@ -42,8 +42,8 @@ them ⚠:
   leaves to the user; a **Scope warning** (Phase 5); a dependency change; existing data deleted or rewritten;
   something posted outside the repo; money spent; the build's runs against an outside account or with a secret key.
 
-**"You decide", "you decide the rest" or "I don't care", before or in the talk, is a yes to all**, later lines too:
-tick each ⚠ line without its own yes on your recommendation, mark it `show`, log the words and date.
+**"You decide", "you decide the rest" or "I don't care", before or in the talk, is a yes to all**, later lines too,
+except those needing their own: tick each on your recommendation, mark it `show`, log the words and date.
 
 **You rule on these where Phase 5 left them open, and show them.** Mark their queue line `show`; Phase 7
 lists them, no reply needed:

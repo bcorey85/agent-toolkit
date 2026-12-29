@@ -26,9 +26,9 @@ Owned rules: core:M1, core:M2, core:M3, core:M4, core:S2, core:S3, core:S4 (a wr
 
 Evidence: a trace from an entry point or caller to the cited line with `file:line`, or a scoped run. Typed, constant or upstream-validated input cannot be the failing value. A cached diagnostic is not evidence; a fresh scoped check is.
 
-Never graded: code the diff did not add or change, except a route Step 4 finds; a null risk from a typed or validated source; any finding you could have checked and did not. A CI, build or test failure passes.
+Never graded: code the diff did not add or change, except a route Step 4 finds; a null risk from a typed or validated source; any finding you could have checked and did not. A behavior defect that misses the impact bar and every should-fix rule is left out, never a `nit`. A CI, build or test failure passes.
 
-Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. `ask` keeps the level of the defect it asks about.
+Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit (at most 2; none beside a `fix`). `ask` keeps the level of the defect it asks about.
 
 ### Angles, caps and ranking
 
@@ -64,7 +64,7 @@ For each value the diff deletes, invalidates or renames (a row, an id, a cache o
 
 For each rule the diff adds or changes about who may see or do something, or about what a record may hold, find every other way to the same record, unchanged files included: list, filter, export, import, scan, print, notification, admin, audit log, copy, background job. A route that skips the rule on a normal path is a finding at that route's `file:line`.
 
-Access: for each record this change adds or stores more about, name the people who must not learn anything about it, not even that it exists or when it changed. As such a person, follow every path that reaches the record, also those this change did not touch, and check every field on it, inherited ones too. What was already open before this change is a note, never a fix.
+Access: for each record this change adds or stores more about, name the people who must not learn anything about it, not even that it exists or when it changed. As such a person, follow every path that reaches the record, also those this change did not touch, and check every field on it, inherited ones too. What was already open before this change is a note, never a fix. When the change puts a new private record or field behind that opening, it is an `ask`: who may see it is the user's to decide.
 
 ### Stay in scope
 

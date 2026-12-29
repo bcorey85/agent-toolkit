@@ -107,7 +107,7 @@ An unreachable path is not a finding at all.
 ### Fix
 [[blocker] file:line — finding — fix]
 [Each line carries the correction, not just the complaint — an item with no fix is an `ask`.]
-[Grade each finding by the reviewer core's impact bar and ladder. A CI, build or test failure passes. Zero findings is a valid report.]
+[Grade each finding by the reviewer core's impact bar and ladder. A behavior defect that misses the impact bar and every should-fix rule in the core and the pack is left out, never a `nit`; one you cannot verify is an `ask`. A CI, build or test failure passes. Zero findings is a valid report.]
 
 ### Ask
 [file:line — finding — the ask the human has to rule on — change: the one edit an `accepted` answer makes]

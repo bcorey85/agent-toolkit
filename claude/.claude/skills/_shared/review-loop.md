@@ -78,7 +78,7 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
 - Other scopes, round 1: `code-reviewer` and `docs-reviewer`; plus `test-reviewer` when any test file changed or the
   scope is `branch-exit`; plus
   `domain-language-reviewer` when the repo tracks a glossary (`git ls-files ':(icase,glob)**/glossary.md'`); plus
-  `smell-reviewer`. The code-reviewer files no structure, comment, repo-rule or unasked-file findings, so these reach no one
+  `smell-reviewer`. The code-reviewer files no structure, comment or unasked-file findings, nor breaks of repo rules on them, so these reach no one
   else. When the round has
   more than one file and 10 or more added lines, send one `code-reviewer` that runs the state lens, then the inputs
   lens (below), in sequence as two angles.

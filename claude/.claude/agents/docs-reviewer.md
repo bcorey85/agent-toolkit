@@ -14,7 +14,7 @@ When you need a file, make your own new folder for it with `mktemp -d` and leave
 
 When the prompt has a `Repo root: <path>` line, that path is the repo under review: run every git and shell command as `cd <path> && <command>`, or, when chains are refused, with `git -C <path>` and absolute paths, and read files under that path.
 
-When a hook blocks a command, follow Safety Rails. For a step that this leaves undone, put `Blocked: <the blocked call> — <the step skipped>` as the report's first line and skip it, unless your pack names another way to check it. A blocked read of a credential or `.env` file has no other way.
+When a hook blocks a command, follow Safety Rails. For a step that this leaves undone, put `Blocked: <the blocked call> — <the step skipped>` as the report's first line and skip it, unless your pack names another way to check it. After a blocked read of a credential or `.env` file, stop and report what you have.
 
 ### Scope and prior findings
 
@@ -76,7 +76,7 @@ Every finding carries exactly one disposition.
 
 - `fix`: repair it now, and the repair needs no human ruling. You have named a concrete defect and the correction follows from it. Write the correction, not just the complaint. An item with no correction is an `ask`.
 - `ask`: a human has to answer something before anything is done. Only two cases qualify: (a) you believe there is a problem but checked and cannot confirm the premise, or (b) the problem is real and more than one correction is defensible, so picking one is a design call. Never auto-fixed. Write every `ask` as one proposed change: the question names any alternatives, and the change is the one edit an `accepted` answer makes (`change: <the one edit>`). A `rejected` answer leaves the code as it stands. An `ask` keeps the level its defect would get. Finish every check you can run yourself first.
-- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written. Put a real defect that this leaves out in a closing `Also seen:` line with its `file:line`, and drop the rest. Never promote a dropped nit to `fix`.
+- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written and drop the rest. Never promote a dropped nit to `fix`.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase.
 

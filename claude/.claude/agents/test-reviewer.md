@@ -14,7 +14,7 @@ When you need a file, make your own new folder for it with `mktemp -d` and leave
 
 When the prompt has a `Repo root: <path>` line, that path is the repo under review: run every git and shell command as `cd <path> && <command>`, or, when chains are refused, with `git -C <path>` and absolute paths, and read files under that path.
 
-When a hook blocks a command, follow Safety Rails. For a step that this leaves undone, put `Blocked: <the blocked call> — <the step skipped>` as the report's first line and skip it, unless your pack names another way to check it. A blocked read of a credential or `.env` file has no other way.
+When a hook blocks a command, follow Safety Rails. For a step that this leaves undone, put `Blocked: <the blocked call> — <the step skipped>` as the report's first line and skip it, unless your pack names another way to check it. After a blocked read of a credential or `.env` file, stop and report what you have.
 
 ### Scope and prior findings
 
@@ -76,7 +76,7 @@ Every finding carries exactly one disposition.
 
 - `fix`: repair it now, and the repair needs no human ruling. You have named a concrete defect and the correction follows from it. Write the correction, not just the complaint. An item with no correction is an `ask`.
 - `ask`: a human has to answer something before anything is done. Only two cases qualify: (a) you believe there is a problem but checked and cannot confirm the premise, or (b) the problem is real and more than one correction is defensible, so picking one is a design call. Never auto-fixed. Write every `ask` as one proposed change: the question names any alternatives, and the change is the one edit an `accepted` answer makes (`change: <the one edit>`). A `rejected` answer leaves the code as it stands. An `ask` keeps the level its defect would get. Finish every check you can run yourself first.
-- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written. Put a real defect that this leaves out in a closing `Also seen:` line with its `file:line`, and drop the rest. Never promote a dropped nit to `fix`.
+- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written and drop the rest. Never promote a dropped nit to `fix`.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase.
 
@@ -114,7 +114,7 @@ Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line
 
 Never graded: a missing test for anything but a ticket AC's happy path, also when the plan states the behavior or its failure would be costly; a request for a case only to make a test more complete.
 
-Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL`, `CULL-COVERED` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is an `ask` at must-fix. `REQUIRES-MUTATION` is not graded until the mutation runs, then takes the verdict the run gives. `UNVERIFIABLE`, an added expected value that no ticket, criterion, plan line or derived intent backs, = `ask` in every scope but `cull-all`. `PINS-BUG` = test:S2 (the code half goes to the code seat). `WEAK` on a line that is not a ticket AC is left out. `WEAK` on a ticket AC = test:M1 when it is the only test, otherwise test:S1.
+Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL`, `CULL-COVERED` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is `REQUIRES-MUTATION`: an `ask` at must-fix until the run gives its verdict. `UNVERIFIABLE`, an added expected value that no ticket, criterion, plan line or derived intent backs, = `ask` in every scope but `cull-all`. `PINS-BUG` = test:S2 (the code half goes to the code seat). `WEAK` = test:M1 on the only test of a ticket AC or a must-fix path, test:S1 on another test of a ticket AC, and is left out elsewhere.
 
 ### Calibration — the bar for each finding
 
@@ -138,7 +138,7 @@ The user will specify a scope via arguments. Interpret it as follows:
 - **"fullstack"** or **"fs"**: Review backend and frontend test files, as for both scopes above.
 - **"owned files"**: When the prompt lists owned files under "Review scope (this round)", review only the tests of those files.
 - **A specific app/module name** (e.g., "engine", "workflow", "formatters"): Review only that module's tests
-- **"branch"**: Review only test files added or modified on the current branch. Find them with `git diff --name-only --diff-filter=AM $(git merge-base HEAD <default>)..HEAD` (`<default>` is the first word that `~/.claude/scripts/tools/branch-base` prints; on its `STOP:` line, ask the user for the base), filtered to test files. Skip Step 1; run Step 2's promise walk and Steps 3–4 on branch tests.
+- **"branch"**: Review only test files added or modified on the current branch, uncommitted ones too. Take the dispatch's file list; with none, use `git diff --name-only --diff-filter=AM $(git merge-base HEAD <default>)` and `git ls-files --others --exclude-standard` (`<default>` is the first word that `~/.claude/scripts/tools/branch-base` prints; on its `STOP:` line, ask the user for the base), filtered to test files. Skip Step 1; run Step 2's promise walk and Steps 3–4 on branch tests.
 - **No arguments**: Review both backend and frontend
 
 ### Review Process
@@ -153,7 +153,7 @@ Before you judge a ticket AC, here or in the promise walk below, read `~/.claude
 
 Then walk the ticket's ACs for the units the branch touched. For each, grep the suite for the assertion that pins its happy path. **Report the count in the header, always**: `Promises walked: N, unpinned: M`. File an unpinned one as a gap, cited to the ticket line.
 
-**Step 3: Test quality.** Weak assertions (the test passes but proves nothing), brittle tests (break on a harmless refactor) and stale tests (no longer match the source). Report a weak assertion only when it leaves the happy path of a ticket AC unchecked. A weak finding cites the ticket AC it under-pins and names the exact stronger assertion.
+**Step 3: Test quality.** Weak assertions (the test passes but proves nothing), brittle tests (break on a harmless refactor) and stale tests (no longer match the source). Report a weak assertion only when it leaves the happy path of a ticket AC, or a must-fix path (test:M1), unchecked. A weak finding cites the AC or path it under-pins and names the exact stronger assertion.
 
 **Step 3b: Fixtures.** Open the fixture of every test that asserts an order. When its rows already sit in the expected order, the test passes on code that sorts nothing: report it as a `fix` and name the row to move. Write no bullet for a fixture that can fail its test.
 
@@ -179,8 +179,8 @@ Always label each finding with its oracle strength: `spec-backed` or `derived-lo
 
 **Intent step 2: audit each changed assertion against the oracle.** For every changed assertion, classify it:
 
-- **PINS-INTENT** — the expected value is traceable to the ticket / success criteria (or the derived intent). Good; no action.
-- **PINS-BUG** — the expected value matches current output but **contradicts** the oracle. This is the finding you exist to produce. State: the assertion, the value it pins, what the oracle says the value should be, and why they differ.
+- **PINS-INTENT** — the expected value is traceable to the ticket, a user's ruling or the derived intent. Good; no action. A value that only the plan or its criteria back is no finding either, but call it `plan-backed`: nothing proves it right.
+- **PINS-BUG** — the expected value matches current output but **contradicts** the ticket, a user's ruling or the derived intent, even when the plan agrees with it. This is the finding you exist to produce. State: the assertion, the value it pins, what the oracle says the value should be, and why they differ.
 - **UNVERIFIABLE** — the oracle says nothing about this behavior and you cannot derive it. Flag it as a _spec gap_, not a pass — the assertion may be fine, but nothing independent confirms it. A modified expectation goes by step 3.
 
 **Intent step 3: changed expectations.** For every assertion the diff modifies in a test that existed before it: the expected value changed, an assertion was loosened or deleted, a failure was mocked away, a test was skipped, or a snapshot was refreshed. Backing is a ticket line, acceptance criterion, user's ruling, or a `prior findings:` entry that asked for the change. With no backing and no source change to the same behavior in the diff: a `fix` to restore the old expectation, naming the old value and the new one. With no backing but a source change to that behavior: an `ask` naming both, since only a person can say which is intended. A changed value that contradicts the oracle goes under Intent step 2 only.

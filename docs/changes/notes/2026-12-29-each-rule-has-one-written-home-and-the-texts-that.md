@@ -22,7 +22,8 @@ queue: "1111"
 - A correct finding is never rejected. Before, the review loop could reject one for a choice it could defend.
 - `/refactor` settles a reviewer's question by the same rule. Before, each went to the user.
 - A user's answer that another session relays counts once that session has recorded it in the repo. Planning took a relayed answer as it came.
-- Planning keeps its own list of what it asks and what it only shows.
+- Planning keeps its own list of what it asks and what it only shows. "You decide" from the user never covers a line that needs its own yes, such as a new package.
+- A defect that stands only in code the branch has no part in stays untouched and goes into the report. Before, a contained one was fixed. A defect in code that the branch changes, or that its new code calls, is fixed as before.
 
 **Ticket criteria** (`CLAUDE.md` § Ticket Acceptance Criteria is the home)
 - Planning, its handoff, the close and `plan-verifier` follow it: an orchestrating session rules only on criteria that a session wrote, and a reword that lets no other result pass needs no sign-off.
@@ -37,13 +38,15 @@ queue: "1111"
 - Gone: the advice to turn like tests into a table, the example that flags a security fix without a test, and "no mocks" for a criterion's test. An outside service is answered at the HTTP boundary.
 
 **Reviewers**
-- A real defect below the bar is filed as a nit. One that the limit on nits leaves out stands in a closing `Also seen:` line. Before, the code reviewer left it out.
+- The code reviewer asks when a change puts a new private record or field behind an opening that was already there. Before, it only noted it.
+- `test-reviewer` calls a value that only the plan backs `plan-backed`, not proven, and a value that breaks the ticket a bug also when the plan agrees. It reports an empty check on a must-fix path without a criterion, reads uncommitted tests, and gives a cull that a mutation must decide one grade: an `ask` at must-fix.
+- A reviewer stops and reports after a blocked read of a credential, as `CLAUDE.md` says.
 - `plan-verifier` names a bug it notices in one line. The docs and structure reviewers name the owner of a finding outside their duty by the core's rule only.
 - The core and the calibration file no longer say that the review loop runs the full check at the end. It never does.
 - `reviewer-calibration.md` points to the core for the premise check and the dispositions in place of its own version. Its two readers, `complexity-reviewer` and the opencode code reviewer, now also look for every other site of a defect they find.
 
 **Lanes, commits and the rest**
-- A lane stops for the user after each phase, except on the toolkit and on agent-evals. A blocked hook step no longer stops a lane that has an approved path. CI runs the whole suite, and the last message says when nobody did.
+- A lane stops for the user after each phase, except on the toolkit and on agent-evals. It may fix a repeat outside its brief's files by the repeat rule, and edit the scripts' `CLAUDE.md` on the orchestrating session's go-ahead. A blocked hook step no longer stops a lane that has an approved path. CI runs the whole suite, and the last message says when nobody did.
 - `/debug` adds one check, where the bad value came in, not one per layer.
 - `/glossary` takes the glossary's word, then the code's most used word, before the ticket's.
 - `/commit` pushes a worktree's branch too.
@@ -52,11 +55,13 @@ queue: "1111"
 
 ## Evidence
 
-One session read every live text and listed 48 pairs that give different orders for one input. The orchestrating session ruled on each pair joined here.
+One session read every live text and listed 48 pairs that give different orders for one input. A second reader, without sight of that list, found 18. Seven of those are on both lists and match eight of the 48. The orchestrating session ruled on each pair joined here.
+
+The wider copy rule was tried on four phases, without the other changes here, and left no fewer faults than v2.22.0 in a small blind reading. It ships because the user ruled it, not because of a measured gain.
 
 ## Result
 
-Not measured. The agents, skills and rules, `CLAUDE.md`, `display.md` and `orchestration.md` together go from 89,413 to 88,826 words.
+Not measured. The agents, skills and rules, `CLAUDE.md`, `display.md` and `orchestration.md` together go from 89,413 to 89,019 words.
 
 ## Watch
 

@@ -8,7 +8,8 @@ A lane is a session started in its own worktree from a brief. `<orchestrating se
   `<orchestrating session>` with SendMessage. Never ask in your own pane, except when the orchestrating
   session has ended (the last bullet).
 - Build a pick that stays inside the brief's files and acceptance criteria, and list it in the final report. Ask only
-  for one that cuts or narrows an AC, leaves those files or needs the user.
+  for one that cuts or narrows an AC, leaves those files (a repeat follows the repeat rule in
+  `~/.claude/agents/coder.md`) or needs the user.
 - If the user types in your pane, forward the request to `<orchestrating session>` in your own words and go on.
 - When SendMessage says the orchestrating session has ended, ask the user in your own pane to name a live session
   other than this lane, record it with `python3 ~/.claude/scripts/tools/lanes.py set-orchestrator <lane> <session>`,
@@ -46,7 +47,7 @@ When the lane edits files under `claude/.claude/` in dotfiles:
 - A new or reworded rule in a skill, agent, rule file or CLAUDE.md needs rule-meter runs before it is committed:
   `~/agent-evals/bin/rule_meter.py run-all --rule <id>`. Put the per-arm counts in the change file's Result.
 - For an anchored prompt file, update its row with `rule-anchors.sh list <file>`, then run `rule-anchors.sh check`.
-- Never edit `settings.json`, any CLAUDE.md or `orchestration.md`. Send the proposed line to `<orchestrating session>`.
+- Never edit `settings.json`, `orchestration.md` or a CLAUDE.md, except `claude/.claude/scripts/CLAUDE.md` on that session's go-ahead. Send the proposed line to `<orchestrating session>`.
 - For a hook entry in `settings.json`, send one `python3 ~/.claude/scripts/tools/settings_hook.py add|remove
   ~/.claude/settings.json ...` line that carries every key the entry has (its `--help` lists them; omit `--matcher` for
   a group with none), never JSON or an installer script.
