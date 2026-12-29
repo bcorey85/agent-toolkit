@@ -19,7 +19,7 @@ The session that repairs reads these lines before it edits. Check its repair aga
 1. Every caller of a changed piece gets what it got before on missing, empty and zero input. A fallback goes only when a guard before it shows that it is never reached.
 2. Before two places become one, name a change that should reach only one of them. If there is one, or the join needs a dummy value or a flag for one caller, they stay apart.
 3. Search the whole repo for each new or changed name, in both word orders: it may not mean a second thing, nor sit beside another word for the same thing.
-4. No wrapper or export without a rule of its own, and none only for a test. One decision stands in one function, in the module that owns it.
+4. A wrapper round one call is no helper, however many places make that call. No wrapper or export without a rule of its own, and none only for a test. One decision stands in one function, in the module that owns it.
 5. A helper, new or reused, leaves no place that does the same by hand, older code included. Search for such places yourself, by what they do, and hold the list of places against the tree: a place left out or left over is a finding, unless it was ruled apart.
 6. No name, comment or doc line is left untrue.
 

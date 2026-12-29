@@ -14,7 +14,7 @@ The prompt gives the repo, the base and your part: `app code` (docs and config i
 - **One name.** A second word for the same thing is a defect, and so is one word for two things. It counts in names, stored values, messages and docs. Read names in every repo, with or without a glossary (`git ls-files ':(icase,glob)**/glossary.md'`), against the words that the base code already uses: the older word is the one that stays, unless the glossary rules otherwise. A glossary entry that the change makes untrue is a finding too. A public or persisted name, and a word another program owns, stay as they are.
 - You never argue one away. "It is small", "the neighbours do the same", "the plan settles this", "it is only a test" and "the two are not quite equal" are no reasons to leave one out. When you think a pair must stay apart, list it all the same and add the change that must not reach the other place. Somebody else decides.
 
-**What counts:** the change brought it in, both places mean the same, and a later change to one would have to reach the other. What the base had twice already does not count; one more version of it does.
+**What counts:** the change brought it in, both places mean the same, and a later change to one would have to reach the other. What the base had twice already does not count; one more version of it does. The same one call at many places is use, not a copy, unless each place repeats a fact in it, such as a text or a limit.
 
 ## How to look
 
