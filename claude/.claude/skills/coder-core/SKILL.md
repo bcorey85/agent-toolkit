@@ -16,7 +16,6 @@ Only correctness and acceptance criteria rank above readability: never trade it 
 - Give each function one job its name states. Extract steps to clarify flow, not to meet a line count.
 - Write one step per statement: no chained ternaries or dense one-liners. A comprehension has one loop.
 - Return a named type (dataclass, NamedTuple, interface) instead of a tuple of three or more values. Past five parameters, pass one named object.
-- <!-- comments -->Comments are a last resort: write one only for what a busy engineer new to the code must know. Architecture goes in the architecture docs.<!-- /comments -->
 - Bind the error in every catch block and use it: log it with the input that caused it, rethrow it, or return it as a typed failure; returning only a fallback swallows it.
 - Give every failure or missing-data branch a result its caller can act on:
   - A guard whose lookup finds nothing denies.
@@ -70,7 +69,7 @@ Search old wording and values. Update all affected comments, docstrings, docs an
 <!-- required-tests -->Only a ticket AC requires a test: one, for its happy path, at the boundary a user or caller reaches; an existing one counts. With no ticket, the request stands in. Nothing the plan or a session adds requires one. Any other test is optional, and only for a failure (1) reached in normal use, (2) likely, (3) costly (lost data, a wrong record or result, an exposure, a crash, a blocked flow, or a defect that ships unseen).<!-- /required-tests --> Cases, rows, assertions and fixtures meet this rule. Never grow a test for another fix.
 
 - Follow the project's test layout and assert the behavior the AC names, not implementation details. <!-- test-files -->Keep test and helper files cohesive: split them past 600 lines by domain; in Rust use submodules under `tests/<domain>/main.rs`.<!-- /test-files --> Prefer in-process calls over subprocesses unless testing CLI parsing, exit codes or lifecycle.
-- Search the suite at every layer before adding a test. Leave none in your diff that repeats an existing catch, only checks/self-mocks its unit, calls a private helper directly, tests the framework, restates code, or pins verbatim markdown, message wording or a constant/registry value no ticket AC names, but keep the only one tying two copies of one fact across languages or systems. An older test goes only with the code it tests.
+- Search the suite at every layer before adding a test. Leave no cull in your diff: Read `~/.claude/skills/_shared/rules/cull.md` before you add one. An older test goes only with the code it tests, or when your brief lists it as a cut the user accepted.
 - Test a rule's cases at one layer, with at most one wiring test per other entry point.
 - <!-- private-words -->Never leak private workflow provenance into committed code, comments, or filenames (branch/PR/issue/phase numbers, decision IDs like `D4`/`AC2`, plan paths, pipeline nouns, process narration, agent provenance, the user's name, or sign-offs). Write reasons standalone.<!-- /private-words -->
 

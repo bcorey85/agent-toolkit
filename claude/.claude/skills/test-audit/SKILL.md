@@ -55,7 +55,7 @@ Then log the per-finding rows with `gate=test-reviewer lane=test-audit scope=bra
 
 - `class=` is one that `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --help` lists, such as `test-gap` or `weak-assertion`. Do not invent values — unknown ones store as `other` and are counted in the yield header.
 - **`other` is a last resort.** Reach for `docs` when the prose is wrong about the code (stale comment, wrong quantity, contradicting doc, over-cap volume).
-- **`result=` is the reviewer's verdict, one of the four tokens above, with underscores.** The tool refuses any other value. Use `PASS` clean/intent-aligned, `NEEDS_CHANGES` gaps/residue, `NOT_DISPATCHED` surface-unmatched.
+- **`result=` is the reviewer's verdict, one of the four tokens above, with underscores.** Use `PASS` clean/intent-aligned, `NEEDS_CHANGES` gaps/residue, `NOT_DISPATCHED` surface-unmatched.
 - Leave `desc=` off ask-outcome calls.
 - **Asks:** log an `actioned=ask` finding row with the same `file=` and `line=` as the ask's `file_line`. The caller reads the printed `finding_id=<id>` from the transcript and logs the outcome under it with `ask_outcome=`, which supersedes the ask row. The writer refuses an ask outcome with no `finding_id`.
 - Full field reference lives in the script's header.

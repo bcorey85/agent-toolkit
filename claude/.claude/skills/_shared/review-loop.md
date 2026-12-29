@@ -78,8 +78,8 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
 - Other scopes, round 1: `code-reviewer` and `docs-reviewer`; plus `test-reviewer` when any test file changed or the
   scope is `branch-exit`; plus
   `domain-language-reviewer` when the repo tracks a glossary (`git ls-files ':(icase,glob)**/glossary.md'`); plus
-  `smell-reviewer`. The code-reviewer files no structure, comment or unasked-file findings, nor breaks of repo rules on them, so these reach no one
-  else. When the round has
+  `smell-reviewer`, the only one that looks for structure, comments, unasked files and breaks of repo rules on them.
+  When the round has
   more than one file and 10 or more added lines, send one `code-reviewer` that runs the state lens, then the inputs
   lens (below), in sequence as two angles.
 - Other scopes, round 2: choose again on the round-2 diff: `code-reviewer` (one, no lens), `docs-reviewer`, and
@@ -203,10 +203,10 @@ Keep the reviewer, `file:line` and checked labels with each finding.
 - The same file, the same code and nearly the same title as a finding already in `<state>` is one finding: keep the first, unless the
   earlier one was `fixed` and comes back (the fix did not hold): then it is a new `fix`. Seeded findings never merge
   with each other; a reviewer finding merges with a seeded one only on the same file and line.
-- `fix` → status `fix`, except on protected text, where it becomes an `ask`: `CLAUDE.md`, `CLAUDE.local.md`,
-  `AGENTS.md`, `settings.json`, and the words of a glossary entry (a path or symbol it names may follow the code).
-- A `fix` in a decision record that `<base>` already has gets the ruling `one dated line under ## Addenda, nothing above
-  it changes`, whatever edit the finding asks for.
+- `fix` → status `fix`, except on the protected text that `~/.claude/skills/_shared/rules/who-rules.md` (Read it)
+  names, where it becomes an `ask`. A path or symbol that a glossary entry names may follow the code.
+- A `fix` in a decision record that `<base>` already has gets the ruling `change it only as
+  ~/.claude/skills/adr/adr-template.md § Discipline allows`, whatever edit the finding asks for.
 - `ask` → status `ask`. Nit → `advisory`: never sent to a coder.
 - A seeded finding is marked `seeded` in `<state>`.
 - A finding with a `PLAN-IMPACT:` block goes to the caller's plan-impact rules with the block whole.
@@ -243,13 +243,11 @@ Acceptance criteria: <plan folder>/acceptance-criteria.md      (when it exists)
 <Applicable dependency approvals and sources not already in the notes, if any>
 Before editing, Read only **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` (from that heading to **Plan impacts**).
 
-Fix only the findings listed below. Do not refactor surrounding code. Do not "improve" things you notice along the way. Do not rename, restructure, or add abstractions that aren't required by the fix itself. A focused 5-line fix is the right output, not a 50-line cleanup PR. When the right fix reaches beyond this branch, **Tradeoff decisions** says whether to do it or ask. Leaving one version of what the fix adds or changes, per the check for second versions in your agent instructions, is part of the fix.
+Fix only the findings listed below, each at every site with the same defect. Do not refactor, rename, restructure, abstract or improve anything the fix does not need: a focused 5-line fix is the right output, not a 50-line cleanup PR. When the right fix reaches beyond this branch, **Tradeoff decisions** says whether to do it or ask. Leaving one version of what the fix adds or changes, per the check for second versions in your agent instructions, is part of the fix.
 
-After fixing each finding, check all callers and consumers of the changed code. If a fix changes a method signature, return type, or behavioral contract, update every caller in the same pass. Do not leave callers out of sync.
+When a fix changes a signature, a return type or a behavior that callers rely on, update every caller and consumer in the same pass.
 
-If a listed finding turns out to be a false positive on inspection, skip it and report why. Do not "fix" findings that aren't actually broken just because the reviewer flagged them.
-
-Two texts are never yours to reword, even when a search for old wording finds them. A decision record from before the branch gets one dated line under `## Addenda`, in the form `~/.claude/skills/adr/adr-template.md` § Discipline gives, and nothing above it changes. New words for a glossary entry go in `OPEN QUESTIONS`, unless its finding has a ruling on the words.
+Two texts are never yours to reword, even when a search for old wording finds them. A decision record from before the branch changes only as `~/.claude/skills/adr/adr-template.md` § Discipline allows. New words for a glossary entry go in `OPEN QUESTIONS`, unless its finding has a ruling on the words.
 
 ## Findings
 
@@ -272,8 +270,8 @@ After each coder reply, including a check repair, read `OPEN QUESTIONS` and any 
 dispatching dependent work. Apply **Tradeoff decisions**, Step 4's plan-impact routing, and required approvals.
 Check required approvals against new information, even for an accepted fix. Give a settled answer and source to a fresh coder
 once if an edit remains. When a coder says a fix costs too much, check that cost in the code yourself: if it holds, the
-finding becomes an `ask`; if not, send the finding to a fresh coder. Do the same with a skip whose reason is cost, size,
-timing or older code. Keep decisions that still require the user as `ask` in `<state>`, not skipped or fixed. For a
+finding becomes an `ask`; if not, send the finding to a fresh coder. So does a skip for size, timing or older code, unless
+**Tradeoff decisions** leaves that code alone. Keep decisions that still require the user as `ask` in `<state>`, not skipped or fixed. For a
 check repair without a finding, add a seeded ask at the affected file:line. Its detail carries the discovery,
 impact, decision needed and independent work.
 
@@ -322,7 +320,7 @@ For `addendum`, also refuse resume if `git -C '<repo>' rev-parse --verify HEAD` 
 Name the failed command or the two SHAs in it. Keep the saved range and reviewer history.
 
 Rule each open ask, read-only, on its own merits from the ticket, the code and the diff, by
-`~/.claude/skills/_shared/rules/who-rules.md` (Read it): `accept` (fix it), `reject` (the claim is wrong), or `user` (also a
+`who-rules.md`: `accept` (fix it), `reject` (the claim is wrong), or `user` (also a
 choice that **Tradeoff decisions** holds). Preserve required approvals; a resume applies only the user's own rulings on user asks
 (typed, or listed by `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --task '<plan, else ticket id, else the Task: name in run-notes.txt>' --by user`), after checking `ask_tree`. Leave unanswered asks held.
 In `<state>`, record each ruling and reason: an accepted ask becomes `fix`, a rejection `rejected`. Dispatch only
@@ -338,8 +336,7 @@ Write the rows from `<state>` even for `lane=none` at the loop's end, all rows o
 Use the saved scope and base in the applicable rows below. A seeded finding gets no row and a round with no reviewer gets no run row:
 
 - Each reviewer dispatch of each round: `~/.claude/skills/review/log-review-finding kind=run 'root=<repo>' lane=<lane>
-  scope=<scope> iter=<round> gate=<reviewer> source=round diff_base=<base> n_findings=<n> result=<PASS|PASS WITH
-  WARNINGS|NEEDS CHANGES>`.
+  scope=<scope> iter=<round> gate=<reviewer> source=round diff_base=<base> n_findings=<n> result=<PASS|PASS_WITH_WARNINGS|NEEDS_CHANGES>`.
 - Each finding, on its first row (the heredoc carries the reviewer's text, title then a blank line then the body exactly as written, never a summary):
 
   ```bash

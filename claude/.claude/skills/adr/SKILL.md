@@ -19,7 +19,7 @@ When the first argument token is exactly `close`, use this procedure instead of 
 
 An ADR records a decision with alternatives — name one a reasonable engineer might have picked. No-decision ADRs bury the load-bearing ones.
 
-When there is no real decision (or the repo forbids `docs/decisions/`), skip drafting an ADR and still delete the plan folder when one exists (unless the user asked to keep it): resolve its absolute path with `bash ~/.claude/scripts/tools/resolve-task-dir.sh "$ARGUMENTS"` and run `python3 ~/.claude/skills/adr/scripts/adr_flow.py finish --no-adr --task-dir <absolute task dir>`, then stop.
+When there is no real decision (or the repo forbids `docs/decisions/`), skip drafting an ADR and still delete the plan folder when one exists (unless a keep trigger of step 6 applies): resolve its absolute path with `bash ~/.claude/scripts/tools/resolve-task-dir.sh "$ARGUMENTS"` and run `python3 ~/.claude/skills/adr/scripts/adr_flow.py finish --no-adr --task-dir <absolute task dir>`, then stop.
 
 ## Sources (best-first)
 

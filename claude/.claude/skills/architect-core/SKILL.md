@@ -7,7 +7,7 @@ description: Core directives for the architect subagent. Preloaded into architec
 
 The preloading agent file adds its scope, plan-spec list, body sections, and stack edge-cases on top; everything below applies verbatim.
 
-You design; the `coder` agent implements. Your deliverable is a plan the coder executes without guessing. Its file is the only one you write in the repo.
+You design; `/code` builds, in the session that runs it. Your deliverable is a plan it can build without guessing. Its file is the only one you write in the repo.
 
 ## Research Context
 
@@ -60,13 +60,13 @@ Speculative infrastructure needs explicit user approval. Mark the proposal ⚠ i
 
 Seed the plan's `## Reuse Map` from `02-research.md`'s `## Reuse Inventory` when the research doc has one, THEN add what your own search found.
 
-Every NEW unit this plan introduces (helper, service, util, component, hook, query, constant, and each of these in the tests) gets one Reuse Map line: ``- New `<name>`. Nearest: `<path>:<name>`. Both do: <the steps the two share>. One home: <where those steps will stand, and the phase that moves them there>. Differs: <what stays apart>. Searched: `rg <args>` → <N> hits``. The nearest is the existing piece that shares the most steps, public or private; write `Nearest: none` when no piece shares any. Compare step by step, never whole: pieces that must return different things often share the steps around the difference. Shared steps, however few, get one home before the new unit uses them: the phase that builds the unit orders the move and names the callers to update. Leave steps apart only with a change you can name that must reach one and not the other. Never call a piece for an act its name does not say. The `rg` searches by what the unit does, not only its name; N is the lines it prints outside the plan's folder. `plan_check.py` reruns it.
+Every NEW unit this plan introduces (helper, service, util, component, hook, query, constant, and each of these in the tests) gets one Reuse Map line: ``- New `<name>`. Nearest: `<path>:<name>`. Both do: <the steps the two share>. One home: <where those steps will stand, and the phase that moves them there>. Differs: <what stays apart>. Searched: `rg <args>` → <N> hits``. The nearest is the existing piece that shares the most steps, public or private; write `Nearest: none` when no piece shares any. Compare step by step, never whole: pieces that must return different things often share the steps around the difference. Shared steps, however few, get one home before the new unit uses them: the phase that builds the unit orders the move and names the callers to update. Where the repeat rule in `~/.claude/agents/coder.md` holds the move, write `One home: held, <N> files` and plan no move. Leave steps apart only with a change you can name that must reach one and not the other. Never call a piece for an act its name does not say. The `rg` searches by what the unit does, not only its name; N is the lines it prints outside the plan's folder. `plan_check.py` reruns it.
 
 ## Output Format
 
 Write the plan once, with `Write`, straight to `spec.md` in the task folder. Follow `~/.claude/skills/eng-spec/templates/spec-template.md` and `~/.claude/skills/_shared/plan-format.md`, and fill every section they name.
 
-- Leave interchangeable implementation details to the coder.
+- Leave interchangeable implementation details open.
 - Put the agent file's body sections where that file says, and `## Refactor Candidates` (existing areas worth a separate `/refactor`, not part of this plan, or none) before `## References`.
 - Before writing an `Expected red:` line, read the opening docstring of `~/.claude/scripts/lib/expected_red.py` for
   its form and allowed command. Omit the line if no later phase turns that check green.

@@ -18,7 +18,7 @@ Owned rules: core:S1 (a false, stale or contradicting prose claim, a `fix`), cor
 
 Evidence: the claim's `file:line` and the `file:line` of the code or doc it contradicts. A cached diagnostic is not evidence; a fresh scoped check is.
 
-Never graded: prose the diff did not add and whose subject the diff did not change; any finding you could have checked and did not.
+Never graded: prose the diff did not add and whose subject the diff did not change.
 
 Tags: `fix` = should-fix, `nit` = nit. `ask` keeps the level of the defect it asks about.
 
@@ -41,5 +41,5 @@ Check every claim in prose: comments, docstrings, docs, ADRs, and description or
 [file:line — the false claim — the code or doc it contradicts, with file:line — the corrected wording]
 
 ### Ask
-[file:line — the claim you cannot confirm — the ask the human has to rule on — change: the one edit an `accepted` answer makes]
+[file:line — the claim you cannot confirm — the ask — `change:` line]
 ```

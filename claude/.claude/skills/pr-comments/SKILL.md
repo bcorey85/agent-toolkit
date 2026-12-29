@@ -64,7 +64,7 @@ Pull every review comment on the branch PR (inline plus top-level, any author), 
 
    On seed exit 2, fix the file and rerun. `lane` from planning artifacts; ask when ambiguous. If the user reverses a Valid rating and a live escape (not a pre-credit finding) was written, retract it in the same checkout: `python3 ~/.claude/scripts/telemetry/log_escape.py --retract --file <path> --line <n> --reason "<why reversed>"`. Escape counts skip withdrawn rows.
 
-   **Reply to every Aikido comment, always, with or without `+fix`.** An Aikido comment has author `aikido-pr-checks[bot]` (or its body carries `@AikidoSec` / `app.aikido.dev`). Every one gets exactly one reply, by its `id` from the fetch output. Write the triage replies right after this step:
+   **Reply to every inline Aikido comment, always, with or without `+fix`.** A review body has no thread: it gets none. An Aikido comment has author `aikido-pr-checks[bot]` (or its body carries `@AikidoSec` / `app.aikido.dev`). Every one gets exactly one reply, by its `id` from the fetch output. Write the triage replies right after this step:
 
    - **Already Fixed** → `Fixed.` plus a one-line note naming what changed.
    - **Invalid** → `@AikidoSec ignore: <the Why Invalid reason>`.

@@ -7,9 +7,9 @@ A lane is a session started in its own worktree from a brief. `<orchestrating se
 - Send every ask for the user, every ruling you need, every command for the user and your final report to
   `<orchestrating session>` with SendMessage. Never ask in your own pane, except when the orchestrating
   session has ended (the last bullet).
-- Build a pick that stays inside the brief's files and acceptance criteria, and list it in the final report. Ask only
-  for one that cuts or narrows an AC, leaves those files (a repeat follows the repeat rule in
-  `~/.claude/agents/coder.md`) or needs the user.
+- Ask only for a pick that cuts or narrows an AC, needs the user, or leaves the brief's files where **Tradeoff
+  decisions** in `~/.claude/skills/code/SKILL.md` does not let you go on. Build every other pick, and list it in the
+  final report.
 - If the user types in your pane, forward the request to `<orchestrating session>` in your own words and go on.
 - When SendMessage says the orchestrating session has ended, ask the user in your own pane to name a live session
   other than this lane, record it with `python3 ~/.claude/scripts/tools/lanes.py set-orchestrator <lane> <session>`,

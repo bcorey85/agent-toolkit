@@ -85,7 +85,7 @@ For each toolkit candidate run `python3 ~/agent-evals/bin/gh_queue.py prior "<ti
 
 Decide each toolkit candidate yourself. Never ask the user which to queue.
 
-Judge each moment by normal daily work: one or two sessions, one ticket each. Skip it when any of these holds:
+Judge each moment by normal daily work: one or two sessions, one ticket each. Skip it when any of these holds, and do not log it by the global CLAUDE.md § Bugs and Inefficiencies You Notice either:
 
 - Only one repo or a fleet of parallel sessions triggers it, however often or costly it was: name that as the skip reason.
 - It is a one-time model slip that no toolkit part caused.
@@ -119,7 +119,7 @@ Session count: <N>
 ## Context
 <the moment and what it cost>
 ## Done when
-<a command or a file read that shows the result; name a test only for a bug that loses work, writes a wrong record, crashes or ships a defect unseen>
+<a command or a file read that shows the result; name a test only for a bug that loses work, writes a wrong record or result, crashes or ships a defect unseen>
 EOF
 ```
 
