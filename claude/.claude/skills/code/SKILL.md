@@ -92,7 +92,7 @@ Investigate first: trace the affected behavior and check the task, code and avai
   - the scope of a substantial migration;
   - a requirement that needs a new mechanism much larger than the rest of the phase: give its size, what drives it, and a cheaper choice with what users would give up;
   - a path the plan never named that needs a mechanism of its own: give its size.
-- A repeat of older code whose places stand in 5 files or fewer that the branch has not changed: never held, move them.
+- A repeat between the change and older code: count and move it by the repeat rule in `~/.claude/agents/coder.md`. Within that rule's limit it is never held.
 - Any other finding whose right fix reaches beyond the branch:
   - Contained and safe (behavior stays the same and tests cover it): do it, and list the extra files in the report.
   - Large, behavior-changing or hard to undo: hold the choice for the user; no session rules it. Ask with the wider fix (what it improves, what it touches), the smaller fix (what stays behind) and a recommendation based on long-term health.
