@@ -1,6 +1,6 @@
 # Quality read
 
-What a maintainer pays for. `/close-branch` tests the branch and its own fixes against each line. An approved plan choice or ruling is settled: never reopen it because of this list. The coder-core directives and `agents/coder.md` still hold.
+What a maintainer pays for. `/close-branch` tests the branch and its own fixes against each line. A user ruling is settled: never reopen it because of this list. A plan that orders a second version or a second name does not excuse it. The coder-core directives and `agents/coder.md` still hold.
 
 1. **Owner.** The change extends the code that owns the rule today, as `agents/coder.md` says. One rule has one definition: not one for the query and another for the object, not one in the server and another in the page, not two places that set the same field. If two forms are unavoidable, one derives from the other.
 2. **Paths.** Before you judge the paths, Read the paths rule in `~/.claude/agents/coder.md`, make its list for this branch and check it.
