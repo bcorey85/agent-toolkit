@@ -69,43 +69,43 @@ class CloseStateTest(unittest.TestCase):
     def test_adr_default_and_plan_yes_no(self):
         repo = self.new_repo("my-app")
         rc, out, _ = self.run_state(repo, "adr-default", ".")
-        self.assertEqual((rc, out), (0, {"adr": "no"}))
-
-        self.set_local_md("- ADR default (my-app): yes\n")
-        rc, out, _ = self.run_state(repo, "adr-default", ".")
         self.assertEqual((rc, out), (0, {"adr": "yes"}))
+
+        self.set_local_md("- ADR default (my-app): no\n")
+        rc, out, _ = self.run_state(repo, "adr-default", ".")
+        self.assertEqual((rc, out), (0, {"adr": "no"}))
 
         # Linked worktree resolves the main checkout name for ADR default.
         wt = self.tmp / "my-app-linked"
         self.git(repo, "worktree", "add", "-q", "-b", "feature/wt", str(wt))
         rc, out, _ = self.run_state(wt, "adr-default", ".")
-        self.assertEqual((rc, out), (0, {"adr": "yes"}))
+        self.assertEqual((rc, out), (0, {"adr": "no"}))
 
         # check-plan prints the plan's yes/no; without a line it prints the repo's setting.
         for label, header, expected_adr in (
             ("yes", "# Plan\n\n> ADR: yes\n\n## Goal\n\nShip.\n", "yes"),
             ("no", "# Plan\n\n> ADR: no\n\n## Goal\n\nShip.\n", "no"),
-            ("missing", "# Plan\n\n## Goal\n\nShip.\n", "yes"),
+            ("missing", "# Plan\n\n## Goal\n\nShip.\n", "no"),
         ):
             with self.subTest(plan_header=label):
                 plan = self.write_and_commit(repo, f"docs/plans/t-{label}/spec.md", header, f"plan {label}")
                 rc, out, _ = self.run_state(repo, "check-plan", ".", "--plan", str(plan))
                 self.assertEqual((rc, out), (0, {"adr": expected_adr}))
 
-        # The plan's ADR line overrides the repo's setting; with neither there is no ADR.
-        for label, repo_says_yes, plan_adr, expected_adr in (
-            ("plan_yes_over_repo_no", False, "yes", "yes"),
-            ("plan_no_over_repo_yes", True, "no", "no"),
-            ("no_plan_repo_yes", True, None, "yes"),
-            ("no_plan_no_setting", False, None, "no"),
+        # The plan's ADR line overrides the repo's setting; with neither there is an ADR. No plan, no ADR.
+        for label, repo_says_no, plan_header, expected_adr in (
+            ("plan_yes_over_repo_no", True, "> ADR: yes\n\n", "yes"),
+            ("plan_no_over_default", False, "> ADR: no\n\n", "no"),
+            ("plan_without_line", False, "", "yes"),
+            ("no_plan", False, None, "no"),
         ):
             with self.subTest(prepare=label):
                 r = self.new_repo(f"proj-{label}")
-                self.set_local_md(f"- ADR default (proj-{label}): yes\n" if repo_says_yes else "")
+                self.set_local_md(f"- ADR default (proj-{label}): no\n" if repo_says_no else "")
                 extra = ["--no-task"]
-                if plan_adr is not None:
+                if plan_header is not None:
                     plan = self.write_and_commit(
-                        r, "docs/plans/task-1/spec.md", f"# Plan\n\n> ADR: {plan_adr}\n\n## Goal\n\nWork.\n", "plan"
+                        r, "docs/plans/task-1/spec.md", f"# Plan\n\n{plan_header}## Goal\n\nWork.\n", "plan"
                     )
                     extra = ["--task-dir", str(plan.parent), "--plan", str(plan)]
                 tree = self.git(r, "rev-parse", "HEAD^{tree}")
