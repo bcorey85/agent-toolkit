@@ -77,7 +77,9 @@ AUDIT_ASK = (
 )
 AUDIT_WHOLE_CHANGE = (
     "Repo root: {root}\n"
-    "This run is an audit, with no base and no ticket: take the existing code of `{target}` as the whole change."
+    "Run every command there. This run is an audit, with no base and no ticket: take the existing code of `{target}` "
+    "as the whole change.\n"
+    'End with "Not read:" and each file in your scope that you did not read whole, or none.'
 )
 AUDIT_CANDIDATES = "A clone search found these pairs. List each that counts as twice, beside what you find yourself."
 AUDIT_NO_PAIRS_TEXT = "jscpd ran and found no clone pairs"

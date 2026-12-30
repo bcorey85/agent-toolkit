@@ -12,7 +12,7 @@ evidence: ["user rule", "home evidence"]
 watches: []
 asked: "2026-12-30: the user ruled that names and words belong to the domain-language-reviewer alone and that copies get a reviewer of their own, passed on by the lead session of agent-evals #1102"
 proof: ["agent-evals #1102, both reviewers on two finished changes, two looks each: 14.0 known problems found a pair of looks, 45.0 items, 4 of 180 items in tests or docs, 2.60 dollars a pair; one reviewer for both: 16.75, 43.0, 0 of 172, 1.52 dollars"]
-unmeasured: "The glossary part of the domain-language-reviewer: neither practice change has a glossary. How a close handles the two lists. The fifteen changes made after the close test. The audit prompt of /refactor. The new hand-off lines."
+unmeasured: "The glossary part of the domain-language-reviewer: neither practice change has a glossary. How a close handles the two lists. The twenty changes made after the close test. The audit prompt of /refactor. The new hand-off lines."
 searched: {"by": "the session that wrote the change, with git grep for the reviewer names, naming, names and smell:S5", "others": ["agents/coder.md stays: the builder still writes by the names and copies rules", "skills/coder-core/quality-read.md stays: the builder reads its own names there", "skills/glossary/SKILL.md stays: the user runs it to set or unify terms", "opencode/.config/opencode/agents/smell-reviewer.md stays: the port is skipped on purpose"]}
 queue: "1102"
 ---
@@ -32,7 +32,7 @@ queue: "1102"
   4. In the close, the smell-reviewer leaves copies in app code out of the quality checklist too.
   5. A name fault that is no clash and breaks no written rule has the kind `bad-name`, a test file's name too.
   6. The copy-reviewer also takes a business rule of the app code that stands again in a skill or doc a model acts on. That is the only changed sentence in the two reviewers' texts.
-  7. The help of `log-review-finding` lists both reviewers.
+  7. The help of `log-review-finding` lists both reviewers and the kinds of a name finding.
   8. The names of test functions stay with the test-reviewer, the one exception to the rule on names. Its text says so.
   9. The domain-language-reviewer leaves the plan's own files out, as every other reviewer does: a plan that quotes a retired word is no finding.
   10. The loop's text says that neither reviewer gets the notes. It said so in one place and the opposite in another.
@@ -40,7 +40,12 @@ queue: "1102"
   12. `/refactor audit` from a folder below the root names the right folder to both.
   13. `/refactor audit` hands each pair of its clone search to the reviewer that may list it: a pair with test code to the smell-reviewer.
   14. `/refactor` has a way on for a finding that asks only for a new name.
-  15. Both get the commit where the branch left its base. With the base's name they also read what others had merged since.
+  15. Every row of a second look names the base and the tree, so that a later escape can say why the review missed it.
+  16. Both are told to run each command in the repo they review, which `/peer-review` keeps in a folder of its own.
+  17. In the second round of a close, a file left unread goes to a fresh reviewer of the kind that left it. Before, only the code-reviewer went.
+  18. A close logs an item that the ticket orders or that is no copy as settled, and one held for the user as an ask. Both read as open findings before.
+  19. In round 2 the domain-language-reviewer goes along on any change when the repo has a glossary or a written naming rule, and the copy-reviewer on a skill or doc that a model acts on.
+  20. Both get the commit where the branch left its base. With the base's name they also read what others had merged since.
 - `/refactor` and `/peer-review` lose sentences that only described what their scripts print or what other texts say, to stay under the word limit.
 - Files with changed text: `claude/.claude/skills/_shared/reviewer/copies-and-names.md`, `claude/.claude/skills/_shared/rules/graded-by.md`, `claude/.claude/skills/escape/SKILL.md`, `claude/.claude/skills/review-findings/SKILL.md`, `claude/.claude/agents/code-reviewer.md`, `claude/.claude/agents/complexity-reviewer.md`, `claude/.claude/agents/copy-reviewer.md`, `claude/.claude/agents/domain-language-reviewer.md`, `claude/.claude/agents/smell-reviewer.md`, `claude/.claude/agents/test-reviewer.md`, `claude/.claude/skills/_shared/fork-runner.md`, `claude/.claude/skills/_shared/refactor-rows.md`, `claude/.claude/skills/_shared/review-loop.md`, `claude/.claude/skills/_shared/reviewer/packs/code.md`, `claude/.claude/skills/_shared/reviewer/packs/domain-language.md`, `claude/.claude/skills/_shared/reviewer/packs/smell.md`, `claude/.claude/skills/_shared/reviewer/packs/test.md`, `claude/.claude/skills/close-branch/SKILL.md`, `claude/.claude/skills/peer-review/SKILL.md`, `claude/.claude/skills/refactor/SKILL.md`, `claude/.claude/skills/review-run/SKILL.md`, `claude/.claude/skills/review/SKILL.md`.
 

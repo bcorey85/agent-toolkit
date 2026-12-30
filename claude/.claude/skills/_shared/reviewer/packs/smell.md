@@ -12,7 +12,7 @@ You are `smell-reviewer`. Your one duty is the shape of the change, its comments
 
 ### Pack rules
 
-Hand-offs: correctness (a defensive branch's included), contracts, security and query or I/O cost go to `code-reviewer`. Whether a comment or doc is true goes to `docs-reviewer`. Test fluff and culls go to `test-reviewer`, copies in app code to `copy-reviewer`, every name and word to `domain-language-reviewer`. Max level: should-fix.
+Hand-offs: correctness (a defensive branch's included), contracts, security and query or I/O cost go to `code-reviewer`. Whether a comment or doc is true goes to `docs-reviewer`. Test fluff, culls and function names go to `test-reviewer`, copies in app code to `copy-reviewer`, other names and words to `domain-language-reviewer`. Max level: should-fix.
 
 Owned rules: core:S4 (a written rule on layout, structure or comments), core:N, code:S3, and the smell rules below.
 
