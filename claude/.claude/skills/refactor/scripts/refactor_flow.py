@@ -375,6 +375,7 @@ def audit_prep(opts):
     print(whole_change)
     print()
     print("## smell-reviewer dispatch prompt (omit `model` unless +fast)")
+    print(f"Repo root: {root}")
     print(AUDIT_BOUND.format(target=target_in_repo))
     print(AUDIT_ASK)
     if test_pairs:
