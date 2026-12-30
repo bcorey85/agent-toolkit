@@ -18,8 +18,8 @@ queue: "1111"
 
 ## Change
 
-- `CLAUDE.md` § Ticket Acceptance Criteria: "A criterion diff" is "An AC diff", the word that the rest of the rule uses.
-- `orchestration.md` § Git: after `EnterWorktree`, a heredoc or a chain that a skill orders means one command per call, with the text in a file.
+- `claude/.claude/CLAUDE.md` § Ticket Acceptance Criteria: "A criterion diff" is "An AC diff", the word that the rest of the rule uses.
+- `claude/.claude/orchestration.md` § Git: after `EnterWorktree`, a heredoc or a chain that a skill orders means one command per call, with the text in a file.
 
 ## Evidence
 
