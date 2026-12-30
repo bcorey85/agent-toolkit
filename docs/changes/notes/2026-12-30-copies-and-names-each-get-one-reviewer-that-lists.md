@@ -34,10 +34,10 @@ queue: "1102"
   6. The copy-reviewer also takes a business rule of the app code that stands again in a skill or doc a model acts on. That is the only changed sentence in the two reviewers' texts.
   7. The help of `log-review-finding` lists both reviewers and the kinds of a name finding.
   8. The names of test functions stay with the test-reviewer, the one exception to the rule on names. Its text says so.
-  9. The domain-language-reviewer leaves the plan's own files out, as every other reviewer does: a plan that quotes a retired word is no finding.
+  9. Both leave the plan's own files out, as every other reviewer does: a plan that quotes a retired word is no finding.
   10. The loop's text says that neither reviewer gets the notes. It said so in one place and the opposite in another.
   11. A helper with one place that belongs in a shared module is a finding on placement, listed once, and no copy.
-  12. `/refactor audit` from a folder below the root names the right folder to both.
+  12. `/refactor audit` from a folder below the root names the right folder to all three.
   13. `/refactor audit` hands each pair of its clone search to the reviewer that may list it: a pair with test code to the smell-reviewer.
   14. `/refactor` has a way on for a finding that asks only for a new name.
   15. Every row of a second look names the base and the tree, so that a later escape can say why the review missed it.
