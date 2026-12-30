@@ -27,7 +27,7 @@
       in sibling files. Refer back by path.
     - `## Constraints` holds the decision log's `## Direction & Constraints`.
 
-    Always write one `> ADR: yes|no` line in the plan header. Use the explicit plan decision when present. Write `no` for a tiny change: a few lines and no design choice. Otherwise use `adr` from `python3 ~/.claude/scripts/lib/close_state.py adr-default .` in the repo. Name each `no` in one line under **Left out** in Phase 7.
+    Write `> ADR: yes|no` in the header: explicit decision, else `no` for a tiny change (no design choice; listed under **Left out**), else `adr` from `python3 ~/.claude/scripts/lib/close_state.py adr-default .`.
 
     After each write run `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <task dir>/spec.md`,
     then `python3 ~/.claude/scripts/code/plan_check.py check <task dir>/spec.md`,
