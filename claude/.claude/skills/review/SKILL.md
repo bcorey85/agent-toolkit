@@ -10,7 +10,7 @@ allowed-tools: [Agent, Bash, Read, Write, Skill]
 
 `<repo>` is the absolute path `--repo` names, on a resume too; else the root of your cwd's repo. `<run folder>` is the path `git -C '<repo>' rev-parse --path-format=absolute --git-path code-phase` prints; create it with `mkdir -p`.
 
-0. **Findings hand-off.** When the text under § Arguments starts with `findings=`, or holds `findings=` after modifiers such as `+fast`, call the Skill tool with skill `review-findings` and that text as its args, with `findings=` moved to the front. Skip step 1 and go to step 2.
+0. **Findings hand-off.** When the text under § Arguments starts with `findings=`, or holds `findings=` after modifiers such as `+fast`, call the Skill tool with skill `review-findings` and that text as its args, with `findings=` moved to the front and `user:` before each request or ruling of the user's own, never before findings they pasted. Skip step 1 and go to step 2.
 
 1. **Start**, unless the arguments start with `resume`. Resolve the loop's inputs here from the arguments and the commands below only; never read the source diff or the review loop's text in this session. Run the command of `phase=`, `base=` or `standalone` once and stop on its error; its JSON fields are the loop's inputs. Map the arguments:
    - From `/refactor`, pass `HELPER TRIAL:` lines before `handoff:` to the loop as caller observations, not notes.
@@ -27,9 +27,9 @@ allowed-tools: [Agent, Bash, Read, Write, Skill]
 
    Then call the Skill tool with skill `review-run` and args of one `key=value` per line: `repo=<repo>`, `base=<base>`, `scope=<scope>`, and when set `plan=<plan>`, `phase=<N>`, `notes=<run folder>/review-notes.txt`, `model=haiku`, then the `HELPER TRIAL:` lines. It runs the review loop on a Sonnet code-fork. Make no edit in the repo until it hands back.
 
-2. **When it hands back**, run `python3 ~/.claude/scripts/code/code_relay.py --repo '<repo>'` and <!-- relay-stop -->do what it prints. When the user replies to its stop, run the stop's `To go on:` line with their reply.<!-- /relay-stop -->
+2. **When it hands back**, run `python3 ~/.claude/scripts/code/code_relay.py --repo '<repo>'` and <!-- relay-stop -->do what it prints. When the user replies to its stop, run the stop's `To go on:` line with their reply.<!-- /relay-stop --> When a finished run has no such line and they rule on a finding, run `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --by user --scope '<file>: <the finding>' --ruling '<their words, on one line>'`.
 
-3. **Resume** (the arguments start with `resume`; the rest is the user's ruling): call the Skill tool with skill `review-run` and args `resume repo=<repo> <the ruling>`, then step 2.
+3. **Resume** (the arguments start with `resume`; the rest is the ruling): call the Skill tool with skill `review-run` and args `resume repo=<repo> <the ruling>`, with `user:` before each line the user typed, then step 2.
 
 ## Arguments
 

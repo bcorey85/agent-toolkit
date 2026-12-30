@@ -111,8 +111,26 @@ class RefactorFlowCase(unittest.TestCase):
         self.assertEqual(len(rows), 1, done.stdout)
         return rows[0]
 
+    def run_writer(self, row, *flags):
+        env = {**os.environ, **GIT_ENV, **self.row_env, "HOME": str(self.home), "CLAUDE_TOOLKIT_TELEMETRY": "1"}
+        command = [
+            "bash",
+            str(LOG_REVIEW_FINDING),
+            *flags,
+            *row.split()[3:],
+            "lane=code",
+            "n_findings=0",
+            "result=PASS",
+        ]
+        logged = subprocess.run(command, cwd=self.repo, env=env, capture_output=True, text=True)
+        self.assertEqual(logged.returncode, 0, logged.stderr)
+
     def diff_loc(self, done):
-        return self.run_row(done).rsplit("diff_loc=", 1)[1]
+        row = self.run_row(done)
+        if "diff_loc=" in row:
+            return row.rsplit("diff_loc=", 1)[1]
+        self.run_writer(row)
+        return str(row_files.file_rows(self.row_env, "REVIEW_FINDINGS_FILE")[-1]["diff_loc"])
 
     def growth_args(self, prep):
         """The --merge-base and --before-tree arguments of the growth check a simplify-prep run printed."""

@@ -7,7 +7,7 @@ to_claude_shape='
       {used_percentage: ((1 - $bucket.remaining_fraction) * 100),
        resets_at: ($bucket.reset_time | fromdateiso8601)}
     else empty end;
-  (if (.model.id // "" | startswith("Gemini")) then "gemini" else "3p" end) as $family
+  (.model.quota_bucket // "" | sub("-(5h|weekly)$"; "")) as $family
   | .rate_limits = ({}
       + ({five_hour: window(.quota[$family + "-5h"])} // {})
       + ({seven_day: window(.quota[$family + "-weekly"])} // {}))

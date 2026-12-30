@@ -39,8 +39,13 @@ phase notes from disk before dispatch. Include each nonempty block once, with or
   `CLAUDE.md` § Tests are not free.
 - `Branch test cap:` when the ticket, the user or the brief sets one, give the limit, source and count already added
   across the branch, including untracked files. Recount before each fix dispatch, including check retries.
-- `Rulings in this loop:` then each ask ruled, with its outcome and reason. Start with no ruled asks
-  on a fresh loop; restore them from `<state>` only on resume of that loop.
+- `Rulings of the user:` then each row of `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --by user`, those of
+  earlier runs on this branch too. The newest wins, and what the user asks for now beats them all.
+- `Rulings in this loop:` then each ask ruled in it, with its outcome and reason: none in a fresh loop, on a resume those in `<state>`.
+
+Record what the user typed that settles a finding or asks for a change, a `/cc` comment too, before you act or stop on it:
+`python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --by user --scope '<file>: <the finding or request>' --ruling '<their words, on one line>'`,
+with `'\''` for each `'`. Put a failed record under `blocker:`. In a fork, only words marked `user:` in the args are `--by user`.
 
 ## Step 1: the diff of this round
 
@@ -48,10 +53,9 @@ For `addendum`, before the first diff, save `git -C '<repo>' rev-parse --verify 
 Stop on error without dispatching. Keep the pinned `<base>` and HEAD through both results and resume.
 
 Run `git -C <repo> diff --stat <base>`, `git -C <repo> diff --numstat <base>` and `git -C <repo> status --short -uall`.
-The round's files are every changed tracked file plus every untracked file. Added lines are the sum of the numstat
-first column, plus every line of an untracked file. A file is new when it is untracked or added. An empty diff ends the loop: reason
-`empty_diff`, except in round 1 with seeded findings. Choose reviewers and lenses from these counts and the file names
-only; do not read the diff body or a changed file to make that choice.
+The round's files are every changed and every untracked file. Added lines are the numstat first column plus every line
+of an untracked file. A new file is an added or untracked one. An empty diff ends the loop: reason `empty_diff`, except
+in round 1 with seeded findings. Choose reviewers and lenses from these counts and the file names, not from the diff body or a file.
 
 Each round run `python3 ~/.claude/scripts/lib/source_paths.py '<repo>' --base '<base>'`. Its JSON array lists
 the changed test files for Step 2 in every scope except `phase`, where Step 2 sends no reviewer. Only `[]` means no
@@ -177,7 +181,7 @@ with the shared text in it. That is no new round. A second such report ends the 
 
 First check what each report, a PASS included, says it read. A file of the round is unread only when the reviewer did
 not read its whole diff. In round 2 a file that no fix changed is not unread when every round-1 reviewer read its diff.
-Send that reviewer the unread file names once, to read those diffs and return the full report. A
+Send that reviewer the unread names once, to read those diffs and return the full report. A
 file still unread goes to a fresh reviewer of that kind when a round 2 runs. One left at the end goes under `unread` in the
 result, without credit. A file whose diff was read, but not the rest, goes under `read_in_part`: never ask for the rest,
 and it starts no round and does not block credit. A file outside the round, one the prompt excludes, or one the reviewer leaves to another seat's duty,
@@ -196,15 +200,17 @@ Recheck it:
 - If the corrected report is complete and only `check-labels` still fails on one or more findings, keep every finding
   under its reported heading (`Fix`, `Ask` or `Nit`; nits by the pack's own nit rule, else at most two and none beside a `fix`), drop `level`
   and `rule_id` on each rejected finding (replacing any invalid or missing `class` with `other`), re-run `check-labels`
-  once on the remaining findings if any, record the label error in `<state>`, and continue to Step 5.
+  once on the remaining findings if any, record the label error in `<state>`, and sort them by the list below.
 
 Keep the reviewer, `file:line` and checked labels with each finding.
 
-- A finding on a file that does not exist in the repo is dropped, unless the diff deleted that file: then put it at the
-  definition that the deletion strands, or with none at the deleted line.
-- The same file, the same code and nearly the same title as a finding already in `<state>` is one finding: keep the first, unless the
-  earlier one was `fixed` and comes back (the fix did not hold): then it is a new `fix`. Seeded findings never merge
-  with each other; a reviewer finding merges with a seeded one only on the same file and line.
+- A finding that the user already ruled on takes that ruling, never `ask`. One they said to leave, or whose fix would undo
+  what they asked for, a test too, is `skipped: <the ruling>`, row `actioned=none`. Another failure there is its own finding.
+- Drop a finding on a missing file, unless the diff deleted that file: then it goes to the definition the deletion strands,
+  else to the deleted line.
+- A finding with the file, the code, the failure and nearly the title of one in `<state>` is the same: keep the first, but one that comes
+  back after `fixed` is a new `fix`. Seeded findings never merge with each other; a reviewer finding merges with a
+  seeded one only on the same file and line.
 - `fix` → status `fix`, except on the protected text that `~/.claude/skills/_shared/rules/who-rules.md` (Read it)
   names, where it becomes an `ask`. A path or symbol that a glossary entry names may follow the code.
 - A `fix` in a decision record that `<base>` already has gets the ruling `change it only as
@@ -313,21 +319,20 @@ open either, end the loop: reason `no_actionable_findings`.
 
 ## Step 6: asks
 
-When resuming `action: ask`, run Step 5's three tree commands before acting on any ruling or changing `<state>`. Continue only if
-the resulting `<current tree>` matches `ask_tree` in `<state>`. Otherwise end with `action: done`, reason
-`resume_refused`, and a `blocker:` line requesting a fresh review. List the paths from
-`git -C '<repo>' diff --name-only <ask_tree> <current tree>` in
-that line, or name the missing snapshot or failed command. Leave the work tree and `ask_tree` untouched.
-For `addendum`, also refuse resume if `git -C '<repo>' rev-parse --verify HEAD` fails or differs from the saved HEAD.
-Name the failed command or the two SHAs in it. Keep the saved range and reviewer history.
+On a resume of `action: ask`, first compare the branch, or on a detached HEAD its commit, with the saved `ask_branch`; when they differ, record
+nothing and refuse as below. Else record the user's answers, then run Step 5's three tree commands before you act on one or change `<state>`. Go on only
+when `<current tree>` matches the saved `ask_tree` and, for `addendum`, `git -C '<repo>' rev-parse --verify HEAD` the saved
+HEAD. Otherwise leave the work tree and `ask_tree` untouched and end: `action: done`, reason `resume_refused`, and a
+`blocker:` line that asks for a fresh review and names the two branches, the missing snapshot, the failed command, the two SHAs, or the paths of
+`git -C '<repo>' diff --name-only <ask_tree> <current tree>`. Keep the saved range and reviewer history.
 
 Rule each open ask, read-only, on its own merits from the ticket, the code and the diff, by
 `~/.claude/skills/_shared/rules/who-rules.md` (Read it): `accept` (fix it), `reject` (the claim is wrong), or `user` (also a
 choice that **Tradeoff decisions** holds). <!-- mutation-ask -->`reject` a `REQUIRES-MUTATION` ask and keep the test, unless a `mutation-tester` run settles it<!-- /mutation-ask -->. Preserve required approvals; a resume applies only the user's own rulings on user asks
-<!-- user-rulings -->(typed, or listed by `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --task '<plan, else ticket id, else the Task: name in run-notes.txt>' --by user`)<!-- /user-rulings -->, after checking `ask_tree`. Leave unanswered asks held.
+<!-- user-rulings -->(typed, or listed by `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --by user`)<!-- /user-rulings -->, after checking `ask_tree`. Leave unanswered asks held.
 In `<state>`, record each ruling and reason: an accepted ask becomes `fix`, a rejection `rejected`. Dispatch only
 those authorized repairs in Step 5, even past round 2. Verify before yielding to remaining or new asks. Keep
-unresolved check failures open without credit. Before returning `action: ask`, save Step 5's tree id as `ask_tree`;
+unresolved check failures open without credit. Before returning `action: ask`, save Step 5's tree id as `ask_tree` and the branch (detached: HEAD's id) as `ask_branch`;
 if the snapshot fails, end with the failed command under `blocker:`.
 Once all asks are resolved, end with `all_asks_rejected` if all were rejected. After a verified repair
 with nothing open, end with `no_actionable_findings`. Never clear an unrelated failure.

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Record and verify relayed user rulings for a task.
+"""Record, list and verify the rulings of a task, or list those of the checked-out branch.
 
-    phase_rulings.py record <repo> --task <task> --by user|session --scope <scope> --ruling <text>
-    phase_rulings.py list <repo> --task <task> [--by user|session]
+    phase_rulings.py record <repo> [--task <task>] --by user|session --scope <scope> --ruling <text>
+    phase_rulings.py list <repo> [--task <task>] [--by user|session]
     phase_rulings.py verify <repo> --task <task> --by user|session [--id <id>]
 
-Rulings live in `<run folder>/rulings.jsonl` (`git rev-parse --git-path code-phase`), each with the task it was
-given for: the plan file, else the ticket id, else the name on the `Task:` line of run-notes.txt. A relayed user
-approval counts only when `list --by user` or `verify --by user` shows it for the same task. A row of another task, or
-an older row with no task, is never shown (empty / exit 1). A malformed `rulings.jsonl` fails loudly (exit 2).
+Rulings live in `<run folder>/rulings.jsonl` (`git rev-parse --git-path code-phase`), each with its branch and the
+task it was given for: the plan file, else the ticket id, else the name on the `Task:` line of run-notes.txt. `verify`,
+and `list` with a task, show only the rows of that task (empty / exit 1). `list` without a task shows every row of the
+checked-out branch; on main, on master and on a detached HEAD only those recorded at the commit that is checked out,
+because work there ends with a commit. A malformed `rulings.jsonl` fails loudly (exit 2).
 """
 
 import argparse
@@ -28,6 +29,7 @@ import script_utils
 
 CALLER = "phase_rulings"
 VALID_ACTORS = ("user", "session")
+TRUNK_BRANCHES = ("main", "master")
 REQUIRED_STR_FIELDS = ("id", "scope", "ruling", "recorded_at")
 
 
@@ -88,10 +90,27 @@ def _read_rulings(path):
     return rows
 
 
-def _rulings_of_task(repo, task, actor):
+def _rulings_by(repo, actor):
     rows = _read_rulings(_run_folder_or_raise(repo) / code_run_names.RULINGS_FILE)
+    return [row for row in rows if actor is None or row["by"] == actor]
+
+
+def _rulings_of_task(repo, task, actor):
     task_key = _task_key(repo, task)
-    return [row for row in rows if row.get("task") == task_key and (actor is None or row["by"] == actor)]
+    return [row for row in _rulings_by(repo, actor) if row.get("task") == task_key]
+
+
+def _head_commit(repo):
+    return script_utils.git_output(repo, "rev-parse", "--verify", "--quiet", "HEAD") or None
+
+
+def _rulings_of_branch(repo, actor):
+    branch = script_utils.current_branch(repo) or None
+    rows = [row for row in _rulings_by(repo, actor) if "branch" in row and row["branch"] == branch]
+    if branch and branch not in TRUNK_BRANCHES:
+        return rows
+    head = _head_commit(repo)
+    return [row for row in rows if row.get("head") == head]
 
 
 def _record(repo, task, actor, scope, ruling):
@@ -101,7 +120,9 @@ def _record(repo, task, actor, scope, ruling):
         "by": actor,
         "scope": _single_line(scope, "--scope"),
         "ruling": _single_line(ruling, "--ruling"),
-        "task": _task_key(repo, task),
+        "task": _task_key(repo, task) if task is not None else None,
+        "branch": script_utils.current_branch(repo) or None,
+        "head": _head_commit(repo),
         "session_id": os.environ.get("CLAUDE_CODE_SESSION_ID") or None,
         "recorded_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
     }
@@ -111,7 +132,8 @@ def _record(repo, task, actor, scope, ruling):
 
 
 def _list(repo, task, actor):
-    print(json.dumps(_rulings_of_task(repo, task, actor)))
+    rows = _rulings_of_branch(repo, actor) if task is None else _rulings_of_task(repo, task, actor)
+    print(json.dumps(rows))
     return 0
 
 
@@ -135,13 +157,13 @@ def _rulings_parser():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="verb", required=True)
 
-    rec = sub.add_parser("record", help="record a ruling for a task")
+    rec = sub.add_parser("record", help="record a ruling")
     rec.add_argument("repo", help="path inside the target git checkout")
     rec.add_argument("--by", required=True, choices=VALID_ACTORS)
     rec.add_argument("--scope", required=True, help="what the ruling covers (e.g. dependency, AC2)")
     rec.add_argument("--ruling", required=True, help="the decision text")
 
-    lst = sub.add_parser("list", help="list the verified rulings of a task")
+    lst = sub.add_parser("list", help="list the rulings of a task, else of the branch")
     lst.add_argument("repo", help="path inside the target git checkout")
     lst.add_argument("--by", choices=VALID_ACTORS)
 
@@ -152,7 +174,9 @@ def _rulings_parser():
 
     for verb in (rec, lst, ver):
         verb.add_argument(
-            "--task", required=True, help="the plan file, else the ticket id, else the `Task:` name in run-notes.txt"
+            "--task",
+            required=verb is ver,
+            help="the plan file, else the ticket id, else the `Task:` name in run-notes.txt",
         )
     return parser
 

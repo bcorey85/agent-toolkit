@@ -5,7 +5,7 @@ user-invocable: false
 context: fork
 agent: code-fork
 model: sonnet
-allowed-tools: [Agent, Bash, Read, Write]
+allowed-tools: [Agent, Bash, Read, Write, mcp__jira__getJiraIssue, mcp__jira__getAccessibleAtlassianResources]
 ---
 
 # Review run
@@ -26,7 +26,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
 2. **End the run** per `fork-runner.md` § Ending the run hands back when the loop ends. Add `round` on `action: done`. On `action: ask`, end with `To go on: /review resume --repo <repo> <your ruling>`; a finished run with nothing waiting on the user has no such line.
 
 3. **Resume** (the args start with `resume`, then `repo=<repo>`):
-   - The rest of the args is the user's ruling. When `<state>` does not exist, use `<run folder>/review-loop.md`, unless `review-run-loop.prev.md` exists: then end with one line saying that a /code phase started since and moved the state there, so run /review again.
+   - The rest of the args is the ruling. When `<state>` does not exist, use `<run folder>/review-loop.md`, unless `review-run-loop.prev.md` exists: then end with one line saying that a /code phase started since and moved the state there, so run /review again.
    - Read `<state>` and restore all saved inputs (`repo`, `base`, `scope`, `plan`, `phase`, `notes`, `model`, `lane`) and the saved addendum HEAD if present. Read the stop file. Go to `~/.claude/skills/_shared/review-loop.md` Step 6 with the rulings, then step 2.
 
 ## Arguments
