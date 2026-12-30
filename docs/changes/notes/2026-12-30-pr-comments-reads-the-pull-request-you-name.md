@@ -10,6 +10,7 @@ kind: "fix"
 components: ["skill/pr-comments"]
 evidence: ["code read"]
 watches: []
+searched: {"by": "a helper on Pi that did not write the text, with a search over the rule texts, the script guidance and the settings", "others": ["skills/peer-review/SKILL.md stays: it uses the same script and works in a temporary checkout of its own, read only", "orchestration.md stays: it says when to make a worktree, not which existing one to use", "skills/review-findings/SKILL.md stays: it keeps findings already handed over, not an earlier table of the conversation"]}
 unmeasured: "The script ran on real pull requests. The skill itself has not run on the new text."
 ---
 
