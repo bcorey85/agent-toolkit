@@ -312,10 +312,12 @@ def _redirect_children(node):
 
 
 def _redirect_operator(node):
-    if node.tokens:
-        return node.tokens[0][0]
     found = REDIRECT_OPERATOR.match(node.text)
-    return found.group(1) if found else ""
+    written = found.group(1) if found else ""
+    # `bash_ast_forms` may show the grammar a here-string as `<`.
+    if node.tokens and written != "<<<":
+        return node.tokens[0][0]
+    return written
 
 
 def _destinations(node, operator):

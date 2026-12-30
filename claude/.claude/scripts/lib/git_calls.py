@@ -224,8 +224,12 @@ def git_call(words, directory=".", context=NO_CONTEXT, resolved_words=None):
     `-C`, `--git-dir` and `--work-tree` values are read only when unquoted, so a quoted target stays unread."""
     if resolved_words is None:
         resolved_words = words
-    wrapper_moves = launched_command.wrapper_moves_directory(resolved_words)
-    argument_words = launched_command.command_after_wrappers(resolved_words)
+    wrapped_words = launched_command.command_after_wrappers(resolved_words)
+    # systemd-run starts the program in another folder unless told to stay.
+    wrapper_moves = launched_command.wrapper_moves_directory(resolved_words) or launched_command.is_systemd_run(
+        wrapped_words
+    )
+    argument_words = launched_command.program_words(resolved_words)
     if not argument_words or os.path.basename(argument_words[0]).lower() != "git":
         return None
     # The wrappers drop leading words only, so the tail of the blanked words lines up with the resolved ones.

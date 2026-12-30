@@ -164,6 +164,7 @@ def read_calls(text, outer_fed=False):
 
 
 def _read_one_way(text, outer_fed):
+    text = bash_known_values.arrays_written_out(bash_ast.read_command(text))
     reader = _CallReader()
     reader.read_text(text, depth=0, handed_by="", outer_fed=outer_fed)
     joined = MIDWORD_CONTINUATION.sub("", text)
