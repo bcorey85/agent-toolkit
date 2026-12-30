@@ -9,6 +9,8 @@ Every message to the user fits one laptop screen: at most 30 lines, blank ones i
 - Too many asks to fit → one line each with your recommendation, the costliest first.
 - Longer only when the user asks for it.
 
+A subagent's report to the session that started it has no such limit.
+
 ## Asks to the User
 
 When one message puts two or more asks to the user, start each on its own line with ❓ and its number, put ➡ before your recommendation, and put a `---` line between them.
