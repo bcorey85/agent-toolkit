@@ -17,7 +17,7 @@ sed -n -e '/^Build `<notes>`/,/^## Step 1/p' -e '/^## Step 3/,/^## Step 5/p' -e 
 
 ## Step 1: scripts first
 
-Run `clear-review-notes` first, even after a user commit. Report removals; stop on conflict. Recheck edits. Run `python3 ~/.claude/scripts/lib/close_state.py status .` in the checkout. On `stop`, give the reason and stop. Follow `action`; never default to a full review:
+Run `python3 ~/.claude/scripts/lib/close_state.py status .` in the checkout. On `stop`, give the reason and stop. Follow `action`; never default to a full review:
 
 - `done`: report the branch already done at `commit` and stop.
 - `addendum`: run `/review base=<base>` (it reads uncommitted changes too), report it as an addendum, without a close check or credit, and stop. The original done commit stays the base.
@@ -41,7 +41,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 **Base.** Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep` at root, adding `--base <ref>` for `base=<ref>`. Keep `<base>`, prompt, sweep and row. Ignore `NEXT:`.
 
-**Hygiene.** Seed Step 2 with `branch-prep`'s added TODOs in code and docs (actual gaps, not examples), plus this task's outstanding `Not yet:` cases. Implement and verify, or get scope approval and show the separate ticket before removing the comment. Hold on leftover numbered review notes; never guess at removal. Check changed docs on `<base>...HEAD` for `pending.*(gate|phase|run)|TBD|TODO|FIXME`, whole files, old lines too; list new `*<ticket-id>*` scripts under `scripts/` or `bin/`.
+**Hygiene.** Seed Step 2 with `branch-prep`'s added TODOs in code and docs (actual gaps, not examples), plus this task's outstanding `Not yet:` cases. Implement and verify, or get scope approval and show the separate ticket before removing the comment. Check changed docs on `<base>...HEAD` for `pending.*(gate|phase|run)|TBD|TODO|FIXME`, whole files, old lines too; list new `*<ticket-id>*` scripts under `scripts/` or `bin/`.
 
 **Landing.** When the repo's CLAUDE.md or the lane brief says `merge_gate.py` lands this branch, run `python3 ~/.claude/scripts/tools/lane_check.py .` here, and again before Step 6 if the branch changed since. A `settled` failure is an ask: never write its `asked` line without a ruling. Any other `FAIL` except `excluded` is a blocking finding for Step 3; one still failing before Step 6 stays open and stops cleanup.
 
@@ -133,7 +133,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
    - A cached answer counts as run; never clear or move a cache. So does a test Step 3 ran, when nothing changed since.
    - Add the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the failed command. Call a failure older than the branch only after the same test fails on a copy of the base.
 3. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`, `iter=1` for Step 2 and `iter=2` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The `smell-reviewer` run uses the row `branch-prep` printed, per `~/.claude/skills/_shared/refactor-rows.md`. The row of a deferred finding has `actioned=deferred`, of a reported one `actioned=none`, and keeps its reviewer as `gate`; one that no reviewer raised has `gate=branch-exit`.
-4. **Credit**, after logging rows. Repeat Hygiene on the final tree with `branch-prep`; stop on scan failure, unresolved cases or added TODO comments or review notes. Snapshot as `reviewed_tree`. Credit only this checked tree, with changed-part checks passing, no open must-fix, unmet AC or unread file:
+4. **Credit**, after logging rows. Repeat Hygiene on the final tree with `branch-prep`; stop on scan failure, unresolved cases or added TODO comments. Snapshot as `reviewed_tree`. Credit only this checked tree, with changed-part checks passing, no open must-fix, unmet AC or unread file:
    `python3 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --scope branch-exit --reviewers <each reviewer sent, without plan-verifier>`.
    A part only a person can check is unmet until the user says it passed (typed, or listed by `phase_rulings.py` as in Step 1). Then record that in `<state>` and, if the snapshot is still `reviewed_tree`, write the row. A lane sends the check to its orchestrating session and waits here.
 
@@ -160,7 +160,7 @@ The parts of the report:
 **Checks:** <what passed; each that failed; each not run or left to CI>
 **Not reviewed:** <each file and fix no reviewer read, or "nothing">
 **Only a person can check:** <how many checks, named by phase or AC; the report has the steps>
-**Walk:** <how many `NOTE: Review` comments, and where to start; stops only in hunk>
+**Walk:** <how many notes in hunk, and where to start; how many stops only in the report>
 **Full report:** <path of `<state>`, from the repo root when it is inside>
 
 **Left in the code:**
@@ -170,8 +170,6 @@ The parts of the report:
 ```
 
 ## Step 7: commit and guarded cleanup
-
-Before any edit, staging, commit or cleanup after the walk, run `clear-review-notes`; stop on conflict. When it says that notes are still staged, stage the reviewed changes again.
 
 - **User close:** Never commit or delete anything before the user approves, after the last message. When the branch is pushed, read CI status for the reviewed commit with `gh run list --branch <branch> --json headSha,status,conclusion` and report it. Never ask the user to wait, push, or open a PR. Write no evidence or tick of your own in the plan (plan-verifier's Manual Verification lines stay), run no `check-plan`, and never ask about an ADR or add its line to the plan. When the user keeps the plan folder: take the snapshot again and stop unless it still matches `reviewed_tree`, commit, skip the cleanup and `done`, and say that the folder stays, that the close is not recorded as done, and that `/adr` writes an ADR the plan asks for.
 - **Autonomous lane:**
@@ -188,7 +186,7 @@ When it returns an `extra_files` name the last message did not list, stop, a lan
 
 Never delete by hand after a refusal. Run `python3 ~/.claude/scripts/lib/close_state.py done .`, with `--adr <committed ADR path>` for `adr: yes`. Report done only from its `action: done` and committed boundary.
 
-**Branch diff in hunk.** After the final commit, cleanup included, once `git status` is clean, make one `hunk-notes --base <base>` call with the walk's stops at their committed lines: the original ranges, rechecked against each file. After a commit by hand, make it on your next turn that finds the tree clean. A failed call, as with no hunk session, never blocks the close.
+**Branch diff in hunk.** After the final commit, cleanup included, once `git status` is clean, make one `hunk-notes --base <base>` call with the walk's stops at their committed lines. After a commit by hand, make it on your next turn that finds the tree clean. A failed call, as with no hunk session, never blocks the close.
 
 ## Arguments
 

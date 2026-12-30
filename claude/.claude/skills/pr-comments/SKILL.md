@@ -23,7 +23,7 @@ allowed-tools: [Bash, Read, Glob, Grep, Skill]
 
    Save its output to `<run folder>/pr-comments.json`; `<run folder>` is what `git rev-parse --path-format=absolute --git-path code-phase` prints in the PR's checkout (`mkdir -p` it). Its `inline` entries exclude replies and keep the latest comment per file, line and author. Its `reviews` entries are nonempty review bodies, sorted by submission time. A no-PR exit means tell the user and stop. Never re-fetch or re-dedup by hand.
 
-2. Run `clear-review-notes`; stop on conflict. **Triage each comment** by reading the file at the referenced path and line:
+2. **Triage each comment** by reading the file at the referenced path and line:
    - **Already fixed** (code moved past it)
    - **Valid** (still present)
    - **Invalid** (commenter misunderstood)
