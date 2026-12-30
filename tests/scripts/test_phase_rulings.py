@@ -130,6 +130,15 @@ class PhaseRulingsTests(unittest.TestCase):
         self.assertEqual(close.returncode, 0, close.stderr)
         self.assertEqual(self._verify_user_ruling("docs/plans/a"), 0)
 
+    def test_a_list_with_no_task_holds_the_rulings_of_the_checked_out_branch(self):
+        for branch in ("feature/a", "feature/b"):
+            subprocess.run(["git", "switch", "-qc", branch], cwd=self.root, env=self.env, check=True)
+            self._record_user_ruling(f"ticket of {branch}")
+
+        listed = self._run(PHASE_RULINGS, "list", str(self.root), "--by", "user")
+
+        self.assertEqual([row["task"] for row in json.loads(listed.stdout)], ["ticket of feature/b"], listed.stderr)
+
     def test_malformed_rulings_file_fails_loudly(self):
         rulings_path = self.root / ".git" / "code-phase" / "rulings.jsonl"
         rulings_path.parent.mkdir()

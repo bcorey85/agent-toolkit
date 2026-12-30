@@ -70,7 +70,7 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
    Pass the id it prints as the entry's `reflect_id`. A failed `catch` never holds up the fix: name it in the summary.
 
 5. **Hand off the `change` entries to `/review findings=`.** Skip when the bucket is empty. Call the Skill tool with skill `review-findings` and `args` that start with `findings=`, then:
-   - The `change` entries — each with `path`, `line`, `body`, and its `id`. When a comment names a violation id, or `catch` printed one for it, pass it as `reflect_id`. Never pass a `question` entry to `/review`.
+   - The `change` entries — each with `path`, `line`, `user:` and the `body`, and its `id`. When a comment names a violation id, or `catch` printed one for it, pass it as `reflect_id`. Never pass a `question` entry to `/review`.
    - Never pass source to `/review` or let it rank work. Mark each `change` entry user-reported, except a new requirement or change of direction.
    - Any `+fast` modifier parsed in step 1.
 
