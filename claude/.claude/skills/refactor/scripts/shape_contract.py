@@ -11,8 +11,6 @@ LIST_END_TOKEN = "END"
 class FunctionShape(NamedTuple):
     path: str
     name: str
-    signature: str
     first_line: int
     last_line: int
     tokens: tuple
-    operations: frozenset = frozenset()

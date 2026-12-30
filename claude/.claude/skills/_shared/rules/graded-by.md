@@ -1,1 +1,1 @@
-the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`
+the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`, or, for a copy in app code, a name or a word, by `~/.claude/skills/_shared/reviewer/copies-and-names.md`

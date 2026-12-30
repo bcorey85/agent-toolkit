@@ -37,11 +37,7 @@
           "grep"
         ]
       },
-      "code-fork": {
-        "model": "openai-codex/gpt-6.2-sol",
-        "thinking": "medium"
-      },
-      "code-reviewer": {
+      "bug-reviewer": {
         "model": "openai-codex/gpt-6.3-astra",
         "thinking": "high",
         "tools": [
@@ -50,6 +46,10 @@
           "find",
           "grep"
         ]
+      },
+      "code-fork": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium"
       },
       "coder": {
         "model": "openai-codex/gpt-6.2-sol",
@@ -71,6 +71,16 @@
           "grep"
         ]
       },
+      "copy-reviewer": {
+        "model": "openai-codex/gpt-6.3-astra",
+        "thinking": "high",
+        "tools": [
+          "bash",
+          "read",
+          "find",
+          "grep"
+        ]
+      },
       "docs-reviewer": {
         "model": "openai-codex/gpt-6.2-sol",
         "thinking": "medium",
@@ -81,11 +91,12 @@
         ]
       },
       "domain-language-reviewer": {
-        "model": "openai-codex/gpt-6.2-sol",
-        "thinking": "medium",
+        "model": "openai-codex/gpt-6.3-astra",
+        "thinking": "high",
         "tools": [
           "bash",
           "read",
+          "find",
           "grep"
         ]
       },

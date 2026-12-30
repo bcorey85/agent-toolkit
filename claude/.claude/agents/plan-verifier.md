@@ -122,5 +122,5 @@ Answer in plain text, one entry per AC and phase criterion, the ticket's ACs fir
 
 ## What this is not
 
-- **Not a code review** — a bug you notice gets one closing line, for the code-reviewer.
+- **Not a code review** — a bug you notice gets one closing line, for the bug-reviewer.
 - **Not plan judgment** — never rewrite the plan, and never call an AC met because the plan says so.

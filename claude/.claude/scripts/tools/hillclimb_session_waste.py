@@ -19,6 +19,7 @@ import sys
 from typing import NamedTuple
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "lib")]
+import agent_names
 import code_context
 import reader_compaction
 import script_utils
@@ -180,7 +181,8 @@ def load_source_of_tool(name, tool_input):
         return f"skill:{skill or 'unknown'}"
     if name == "Agent":
         agent = tool_input.get("subagent_type") if isinstance(tool_input, dict) else None
-        return f"agent:{agent or 'general-purpose'}"
+        canonical = agent_names.canonical_agent_name(agent) if isinstance(agent, str) and agent else "general-purpose"
+        return f"agent:{canonical}"
     return None
 
 

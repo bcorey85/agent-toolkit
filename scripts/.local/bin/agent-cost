@@ -162,11 +162,28 @@ extract() {
   done
 }
 
-extract | awk -F'\t' -v col="$COL" -v by="$BY" -v repo="$REPO" -v cut="$cutoff" '
+script_path=$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")
+repo_root=$(cd -P "$(dirname "$script_path")/../../.." 2>/dev/null && pwd -P || true)
+agent_names_py="$repo_root/claude/.claude/scripts/lib/agent_names.py"
+alias_map=""
+if [ "$BY" = agent ] && [ -f "$agent_names_py" ] && command -v python3 >/dev/null 2>&1; then
+  alias_map=$(python3 "$agent_names_py" aliases 2>/dev/null || true)
+fi
+
+extract | awk -F'\t' -v col="$COL" -v by="$BY" -v repo="$REPO" -v cut="$cutoff" -v aliases="$alias_map" '
+BEGIN {
+  n_aliases = split(aliases, alias_lines, "\n")
+  for (i = 1; i <= n_aliases; i++) {
+    if (alias_lines[i] == "") continue
+    split(alias_lines[i], pair, "\t")
+    if (pair[1] != "" && pair[2] != "") alias[pair[1]] = pair[2]
+  }
+}
 repo != "" && $2 !~ repo { next }
 cut > 0 && $5 > 0 && $5 < cut { next }
 {
   k = $col
+  if (by == "agent" && (k in alias)) k = alias[k]
   n[k]++; s[k] += $4; b[k] += $7
   if ($4 > mx[k]) mx[k] = $4
   tot += $4; boot += $7; cnt++

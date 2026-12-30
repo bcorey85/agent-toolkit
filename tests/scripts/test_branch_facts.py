@@ -376,7 +376,7 @@ class BranchFactsTest(unittest.TestCase):
         subagent_stop = {
             "hook_event_name": "SubagentStop",
             "session_id": "s1",
-            "agent_type": "code-reviewer",
+            "agent_type": "bug-reviewer",
             "agent_transcript_path": str(unwritten),
             "cwd": str(self.repo),
         }

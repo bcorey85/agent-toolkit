@@ -30,11 +30,11 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(run_check(self.claude_dir).returncode, 0, "the shipped agents must match their core and packs")
 
     def test_check_refuses_an_agent_edited_apart_from_its_core(self):
-        agent = self.claude_dir / "agents" / "code-reviewer.md"
+        agent = self.claude_dir / "agents" / "bug-reviewer.md"
         agent.write_text(agent.read_text() + "A line edited into one copy.\n")
         finished = run_check(self.claude_dir)
         self.assertEqual(finished.returncode, 1)
-        self.assertIn("code-reviewer.md", finished.stderr)
+        self.assertIn("bug-reviewer.md", finished.stderr)
 
     def test_check_refuses_a_prompt_out_of_date_with_its_shared_rule(self):
         rule = self.claude_dir / "skills" / "_shared" / "rules" / "copies.md"

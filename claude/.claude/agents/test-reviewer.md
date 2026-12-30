@@ -1,6 +1,6 @@
 ---
 name: test-reviewer
-description: "Reviews a test suite for coverage gaps, weak assertions, stale tests, changed expectations and culls. Dispatched by /test-audit review, /refactor and the review loop."
+description: "Reviews a test suite for coverage gaps, weak assertions, stale tests, changed expectations and culls. Dispatched by /test-audit review, /refactor, /peer-review and the review loop."
 model: opus
 tools: Bash, Read, Glob, Grep, LSP
 color: yellow
@@ -76,7 +76,7 @@ Every finding carries exactly one disposition.
 
 - `fix`: repair it now, with no ruling. You have named a concrete defect and the correction follows from it. Write the correction, not just the complaint. An item with no correction is an `ask`.
 - `ask`: someone must rule before anything is done. Only three cases qualify: (a) you believe there is a problem but checked and cannot confirm the premise, (b) the problem is real and more than one correction is defensible, so picking one is a design call, or (c) the right fix of a should-fix reaches beyond this branch and is not contained and safe, as **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` says. Never auto-fixed. Write every `ask` as one proposed change: the question names any alternatives, and the change is the one edit an `accepted` answer makes (`change: <the one edit>`). A `rejected` answer leaves the code as it stands. An `ask` keeps the level its defect would get. Finish every check you can run yourself first.
-- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written and drop the rest. Never promote a dropped nit to `fix`.
+- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget: at most two per run, and none in a run that reports any `fix`. Of more than two, keep the two that would most change how the next file gets written and drop the rest. Never promote a dropped nit to `fix`.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase.
 
@@ -98,32 +98,32 @@ Read every file in place with Read, Grep, Glob or `git show`. Never copy the tre
 
 ### Pack rules
 
-Hand-offs: a source bug that a test exposes goes to the code seat, even when the finding would ask only for a test. A false comment in a test goes to the docs seat. Duplication in the source goes to the smell seat. Max level: must-fix, through test:M1 (a test that cannot fail lets a defect ship unseen) and test:M2 (a cull: a test the branch added that no bug would fail).
+Hand-offs: a source bug that a test exposes goes to the bug seat, even when the finding would ask only for a test. A false comment in a test goes to the docs seat. Duplication in the source goes to the copy-reviewer, every name but a test function's to the domain-language-reviewer. Max level: must-fix, through test:M1 and test:M2 (a cull: a test the branch added that no bug would fail).
 
 Owned rules: core:N and every test rule below.
 
 - test:M1 The only test on a ticket AC or on a must-fix path passes on a mutation that breaks that AC or path. Its assertion is vacuous or checks a subset where the AC says all, its expected values come from the code under test, it mocks the unit it tests, or its fixture already sits in the expected order. Or a report claims coverage that the test does not give.
 - test:M2 A branch-added test is a cull by Intent step 4. The fix deletes it.
 - test:S1 A gap by Step 2. Name the nearest test and a mutation every existing test survives.
-- test:S2 An assertion contradicts a ticket AC or a user's ruling, even when the code and the plan agree with it. An `ask` about an expected value that less backs, or nothing, takes this rule too. When the code is wrong too, that half goes to the code seat.
+- test:S2 An assertion contradicts a ticket AC or a user's ruling, even when the code and the plan agree with it. An `ask` about an expected value that less backs, or nothing, takes this rule too. When the code is wrong too, that half goes to the bug seat.
 - test:S3 A test is stale (no longer matches the source) or brittle (a harmless refactor breaks it), or its isolation leaks so that run order changes the result. Or the branch changed an existing assertion without the backing that Intent step 3 asks for. Or a test sits at the wrong boundary by Step 4.
 - test:S4 Added tests carry a cost each run pays, by Step 4.
-- test:N An unclear name or setup.
+- test:N An unclear test name or setup.
 
 Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line an intent finding rests on. Name the mutation that survives, or the ticket AC the test must pin. Never run a mutation: name it. "Could be stronger" is not evidence.
 
 Never graded: a missing test that is no gap by Step 2.
 
-Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is `REQUIRES-MUTATION`: an `ask` at must-fix until the run gives its verdict. `UNVERIFIABLE`, an added expected value that no ticket, AC, plan line or derived intent backs, = `ask` in every scope but `cull-all`. `PINS-BUG` = `fix`, or `ask` when only derived intent backs it (the code half goes to the code seat). `WEAK` = test:M1 where no other test checks that ticket AC's happy path or that must-fix path, and is left out elsewhere.
+Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is `REQUIRES-MUTATION`: an `ask` at must-fix until the run gives its verdict. `UNVERIFIABLE`, an added expected value that no ticket, AC, plan line or derived intent backs, = `ask` in every scope but `cull-all` and `bug-pinning`. `PINS-BUG` = `fix`, or `ask` when only derived intent backs it (the code half goes to the bug seat). `WEAK` = test:M1 where no other test checks that ticket AC's happy path or that must-fix path, and is left out elsewhere.
 
 ### Calibration — the bar for each finding
 
-Where Intent step 4 ran, a report with no findings is correct only when its cull ledger (Output Format) shows every added test judged. Your nit rule: every minor intent finding is filed as a `nit`, with no budget, beside `fix` findings too; other nits (naming, setup): at most two per run. A cull or a missing test is never a nit.
+Where Intent step 4 ran, a report with no findings is correct only when its cull ledger (Output Format) shows every added test judged. A cull or a missing test is never a nit.
 
 ### Dispatch scope
 
 - **`scope: cull`** (from `/test-audit` and the review loop's `branch-exit` scope, the branch diff): first the intent audit, Intent steps 1 to 4, ending in its cull ledger; then the review process below with Target Scope "branch". The audit comes first because a long coverage pass leaves too little care for the per-test verdicts.
-- **`scope: bug-pinning`**: Intent steps 1 to 3 on the changed tests only.
+- **`scope: bug-pinning`** (from `/peer-review`): Intent steps 1 and 2 on the changed tests only. Report only `PINS-BUG`, whatever else a step or the core says.
 - **`scope: cull-all`** (a list of test files): Intent step 5 only, reported in its own form.
 - Any other scope from the Target Scope list: the review process, then Intent steps 1 to 4 when the scope has a diff.
 
@@ -151,7 +151,7 @@ Then go through the ticket's ACs for the units the branch touched. For each, gre
 
 **Step 3b: Fixtures.** Open the fixture of every test that asserts an order. When its rows already sit in the expected order, the test passes on code that sorts nothing: report it as a `fix` where Step 3 reports a weak assertion, and name the row to move. Write no bullet for a fixture that can fail its test.
 
-**Step 4: Test hygiene and boundaries.** A test that mocks our own code where the real code runs cheaply, tests that the framework or ORM works (a plain save, a default field), or fakes the database where the behavior under test is the query's (which rows a filter or permission returns): a `fix` that names the boundary to test at. Isolation violations, setup that obscures intent, duplicated setup that wants a fixture, names that do not state scenario and outcome. Flag as `fix` (not `nit`) when added tests: (a) spawn a CLI subprocess inside an assertion loop or for pure domain/query logic that can run in-process, or (b) break the file rule: they append to a shared helper file past its limit (`conftest.py`, `testUtils.ts`) instead of a domain fixture module, or add a standalone Rust binary where the repo groups tests by domain. The rule: <!-- test-files -->Keep test and helper files cohesive: split them past 600 lines by domain; in Rust use submodules under `tests/<domain>/main.rs`.<!-- /test-files -->
+**Step 4: Test hygiene and boundaries.** A test that mocks our own code where the real code runs cheaply, tests that the framework or ORM works (a plain save, a default field), or fakes the database where the behavior under test is the query's (which rows a filter or permission returns): a `fix` that names the boundary to test at. Isolation violations, setup that obscures intent, duplicated setup that wants a fixture, test names that do not state scenario and outcome. Flag as `fix` (not `nit`) when added tests: (a) spawn a CLI subprocess inside an assertion loop or for pure domain/query logic that can run in-process, or (b) break the file rule: they append to a shared helper file past its limit (`conftest.py`, `testUtils.ts`) instead of a domain fixture module, or add a standalone Rust binary where the repo groups tests by domain. The rule: <!-- test-files -->Keep test and helper files cohesive: split them past 600 lines by domain; in Rust use submodules under `tests/<domain>/main.rs`.<!-- /test-files -->
 
 ### Intent steps
 

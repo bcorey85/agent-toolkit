@@ -1,4 +1,4 @@
-"""The smell-reviewer's helper catalog on a TypeScript tree, through `refactor_flow.py branch-prep`."""
+"""The helper search on a TypeScript tree, through `refactor_flow.py helpers`."""
 
 import os
 import pathlib
@@ -37,7 +37,7 @@ ADDED_TS = (
     tree_sitter_xml.tree_sitter_command() and (tree_sitter_xml.parser_dir() / "typescript.so").is_file(),
     "tree-sitter CLI or the typescript grammar is not installed",
 )
-class TypescriptCatalogTest(unittest.TestCase):
+class TypescriptHelperSearchTest(unittest.TestCase):
     def setUp(self):
         temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(temp_dir.cleanup)
@@ -57,7 +57,7 @@ class TypescriptCatalogTest(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", message)
 
-    def test_branch_prep_catalogs_typescript_helpers_when_a_source_holds_a_nul_byte(self):
+    def test_helpers_lists_a_typescript_helper_when_a_source_holds_a_nul_byte(self):
         # A NUL in a source file reaches tree-sitter's XML verbatim; the file sorts last, so its syntax error
         # summary line also follows the XML.
         self.git("init", "-q", "-b", "main")
@@ -74,12 +74,15 @@ class TypescriptCatalogTest(unittest.TestCase):
         }
 
         done = subprocess.run(
-            [sys.executable, str(SCRIPT), "branch-prep"], cwd=self.repo, env=env, capture_output=True, text=True
+            [sys.executable, str(SCRIPT), "helpers", "--base", "main", "--", "plan/nodes.ts"],
+            cwd=self.repo,
+            env=env,
+            capture_output=True,
+            text=True,
         )
 
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertNotIn("Incomplete helper search", done.stdout)
-        self.assertIn("    - zz/find.ts:3-13 findByKey(items: Item[], wanted: string)", done.stdout)
+        self.assertIn("- plan/nodes.ts:1 getNodeFromPlan ~ zz/find.ts:3 findByKey ", done.stdout)
 
 
 if __name__ == "__main__":

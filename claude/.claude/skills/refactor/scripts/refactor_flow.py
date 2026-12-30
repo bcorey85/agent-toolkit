@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """refactor-flow: the read-only prep steps of the /refactor skill, one call per mode.
 
-  refactor_flow.py branch-prep [--head REF] [--base REF] [--jscpd-timeout SECONDS]
+  refactor_flow.py branch-prep [--head REF] [--base REF]
   refactor_flow.py helpers [--base REF] -- <edited-file...>   work-tree helper search (default base HEAD)
   refactor_flow.py audit-prep <dir> [--jscpd-timeout SECONDS]
   refactor_flow.py simplify-prep <dir|file...> [--slice N] [--diff BASE]
@@ -10,12 +10,13 @@
 Every verb prints its report and ends with one `NEXT:` line naming what the model still does, or a `STOP:` line with
 the reason. Each prep verb prints a `Run row:` line: the run-row writer command with the review base or measured
 size. `simplify-prep` also prints the growth command that `simplify-growth` answers after the fixes.
-Read-only, except that `simplify-prep` (with a base) and `simplify-growth` write git objects (blobs and trees) for a
-snapshot of the work tree to the object store, and nothing else.
+Read-only, except that `branch-prep` (with no --head), `simplify-prep` (with a base) and `simplify-growth` write git
+objects (blobs and trees) for a snapshot of the work tree to the object store, and nothing else.
 Exit codes: 0 ok or a clean stop, 1 a RefactorFlowError (stderr `refactor-flow: <message>`), 2 an argparse error.
 """
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -26,9 +27,9 @@ import change_added_ranges
 import clone_pairs
 import helper_leads
 import numstat
-import shape_clones
 import simplify_flow
 import single_caller_census
+import source_paths
 import source_text
 import sweep_markers
 import ts_dead_weight
@@ -46,6 +47,7 @@ from flow_common import (
     ref_exists,
     require_repo,
     run_row_line,
+    snapshot_tree,
     target_files,
     target_line_count,
     work_tree_merge_base,
@@ -60,46 +62,27 @@ SMELL_BOUND_WORK_TREE = (
 )
 UNTRACKED_LABEL = "untracked"
 SMELL_PRIORITY = (
-    "Prioritize cross-phase smells — things no single-phase view could see (multi-task "
-    "duplication, drifted naming, orphaned dead code, idiom divergence from unchanged siblings). "
-    "Every finding must carry `file:line` (and the sibling/prior-art `file:line` for duplication)."
+    "Prioritize cross-phase smells — things no single-phase view could see (a test helper written "
+    "twice, orphaned dead code, idiom divergence from unchanged siblings). "
+    "Every finding must carry `file:line` (and every site's `file:line` for a copy in test code)."
 )
 AUDIT_BOUND = (
     "Audit mode: your bound is the existing code of `{target}` — pre-existing smells ARE the target "
     "this run, per your audit-bound clause."
 )
 AUDIT_ASK = (
-    "Find duplication across files, pattern/idiom drift between sibling modules, and wrong-altitude code. "
-    "Each finding carries both `file:line` sites and the consolidation it proposes. Anything "
+    "Find pattern/idiom drift between sibling modules, wrong-altitude code and copies in test code. "
+    "Each finding carries its `file:line` sites and the repair it proposes. Anything "
     "moving a public contract is a `[design-decision]`."
 )
-AUDIT_CANDIDATES = (
-    "Judge each candidate by smell:S1: flag it and name the extraction, unless you can name a "
-    "change that must reach one and not the other."
+AUDIT_WHOLE_CHANGE = (
+    "Repo root: {root}\n"
+    "Run every command there. This run is an audit, with no base and no ticket: take the existing code of `{target}` "
+    "as the whole change.\n"
+    'End with "Not read:" and each file in your scope that you did not read whole, or none.'
 )
+AUDIT_CANDIDATES = "A clone search found these pairs. List each that counts as twice, beside what you find yourself."
 AUDIT_NO_PAIRS_TEXT = "jscpd ran and found no clone pairs"
-BRANCH_PAIR_SCOPE = " on changed lines"
-BRANCH_NO_PAIRS_TEXT = "jscpd found no clone pair on changed lines"
-BRANCH_CANDIDATES = (
-    "Each pair has a site on a line this branch changed. A new helper that repeats a helper "
-    "elsewhere in the repo is a duplication finding: name the existing one to reuse. "
-    "Leave a pair apart only with a change you can name that must reach one and not the other."
-)
-
-
-def helper_trial(shapes):
-    """The reporting protocol for the branch reviewer."""
-    warning = shapes.skipped or "; ".join(shapes.notes)
-    coverage = f"Incomplete helper search: {warning}. " if warning else ""
-    return (
-        coverage + "Helper search trial: use the shape results alongside your own search, not as a checklist. "
-        "A match doesn't prove equivalence; silence doesn't rule out duplicates. Check behavior at both sites. "
-        "Before findings or handoff, give one HELPER TRIAL: line. Include useful (verified lead), false positive "
-        "(misleading match) and miss (unlisted duplicate found independently) as observed, with both sites "
-        "and why. Use none for no evidence. Include incomplete and the reason for a partial or failed scan."
-    )
-
-
 HELPERS_JSCPD_SECONDS = 20
 # Markdown read as plain text: a plan's fenced copy of a function would hide the source it repeats. An `--ignore`
 # here would replace the repo's own jscpd ignore list.
@@ -208,7 +191,7 @@ class BranchSpan(NamedTuple):
 
 
 def work_tree_change(root, base, paths=()):
-    """The tracked diff and untracked files for the shape search and branch audit."""
+    """The tracked diff and untracked files for the helper search and branch audit."""
     if paths:
         untracked = [untracked_listing.classify_untracked(root, path) for path in ls_files(paths, "--others")]
     else:
@@ -265,11 +248,11 @@ def branch_prep(opts):
         print("STOP: tell the user the branch diff is empty. Dispatch nothing.")
         return 0
 
-    _print_branch_report(span, base, base_source, opts.head, root, opts.jscpd_timeout)
+    _print_branch_report(span, base, base_source, opts.head, root)
     return 0
 
 
-def _print_branch_report(span, base, base_source, opts_head, root, jscpd_timeout):
+def _print_branch_report(span, base, base_source, opts_head, root):
     diff_files = parse_branch_diff(span.diff_text)
     read_post_image = post_image_reader(root, opts_head)
     try:
@@ -279,51 +262,49 @@ def _print_branch_report(span, base, base_source, opts_head, root, jscpd_timeout
         raise RefactorFlowError(f"the sweep cannot trust the file it read: {error}") from error
     matches = tracked_matches + untracked_matches
     scope_head = f"head `{opts_head}`" if opts_head else "the work tree"
-    if opts_head:
-        pairs, note = [], clone_pairs.HEAD_MODE_NOTE
-        shapes = shape_clones.skipped_result(clone_pairs.HEAD_MODE_NOTE)
-    else:
-        pairs, note = clone_pairs.branch_pairs(diff_files, span.untracked, root, jscpd_timeout)
-        shapes = shape_clones.branch_shapes(diff_files, span.untracked, root)
-    clone_line = clone_pairs.clone_summary_line(pairs, note, BRANCH_NO_PAIRS_TEXT, BRANCH_PAIR_SCOPE)
 
     print(f"## Branch audit scope (base `{base}` from {base_source}, {scope_head})")
     print(f"Changed files ({len(span.files)}); {span.shortstat}")
-    print(clone_line)
-    print(shape_clones.shape_summary_line(shapes))
     print(f"\n{_sweep_text(matches)}\n")
     bound = _smell_bound(base, opts_head, span.diff_ref)
     _print_smell_prompt(span.files, bound)
-    if not opts_head:
-        print(helper_trial(shapes))
-    if pairs:
-        clone_pairs.print_candidate_pairs(pairs, BRANCH_CANDIDATES)
-    shape_clones.print_candidates(shapes)
     if opts_head:
         print(single_caller_census.CENSUS_HEADING)
         print("The census reads only the work tree; it was not run for --head.")
         lines = sum(int(count) for count in re.findall(r"(\d+) (?:insertion|deletion)", span.shortstat))
-        print(run_row_line(SCOPE_BRANCH_EXIT, "smell-reviewer", lines))
+        print(run_row_line(SCOPE_BRANCH_EXIT, "smell-reviewer", f"diff_loc={lines}"))
     else:
         census_lines = single_caller_census.census_report_lines(root, span.diff_ref)
         print("\n".join(census_lines))
         ts_lines = ts_dead_weight.ts_dead_weight_lines(root, span.diff_ref)
         if ts_lines:
             print("\n".join(ts_lines))
-        print(run_row_line(SCOPE_BRANCH_EXIT, "smell-reviewer", diff_base=span.diff_ref))
+        size = _work_tree_row_size(root, span.diff_ref)
+        print(run_row_line(SCOPE_BRANCH_EXIT, "smell-reviewer", size))
     print()
     print(_branch_next())
+
+
+def _work_tree_row_size(root, diff_ref):
+    """The row's base, and the tree as it stands before any fix. A tree git cannot save leaves only the base."""
+    try:
+        tree = snapshot_tree(root)
+    except RefactorFlowError as error:
+        print(f"The run row below names no read_tree: {error}")
+        return f"diff_base={diff_ref}"
+    return f"diff_base={diff_ref} read_tree={tree}"
 
 
 def _branch_next():
     return next_line(
         "in /close-branch, go on with its Step 2 and leave out the rest of this line. In /refactor, "
-        "dispatch ONE smell-reviewer with the prompt above; make the work list = `fix` findings + the "
+        "dispatch ONE smell-reviewer with the prompt above, beside the copy-reviewer and the "
+        "domain-language-reviewer (step 3b); make the work list = `fix` findings + the "
         "asks you accept + sweep matches (`[design-decision]` goes to the user; rule each `### Ask` finding by "
         "who-rules.md); "
         "then dispatch the coder, run the step-5 test audit when the refactor could change test "
-        "guarantees, log the run row above and the finding rows (refactor-rows.md), and hand off to "
-        "/review. Nothing found: log the run row with n_findings=0 and stop."
+        "guarantees, log the run row above for each finder and the finding rows (refactor-rows.md), and "
+        "hand off to /review. Nothing found: log each run row with n_findings=0 and stop."
     )
 
 
@@ -349,7 +330,7 @@ def helpers(opts):
     )
     found = helper_leads.work_tree_leads(diff_files, untracked, root, blocks)
     if found is None:
-        raise RefactorFlowError(shape_clones.unlisted_result(root).skipped)
+        raise RefactorFlowError(f"git could not list the files in {root}")
     leads, notes = found
     missing = paths.difference(file.path for file in diff_files).difference(entry.path for entry in untracked)
     if missing:
@@ -368,31 +349,45 @@ def helpers(opts):
 
 
 def audit_prep(opts):
-    require_repo()
+    root = require_repo()
     target = opts.target
     files = target_files([target])
     if not files:
         print(f"STOP: `{target}` holds no tracked or untracked (not ignored) file; ask the user for a dir or module.")
         return 0
-    pairs, note = clone_pairs.run_jscpd(target, opts.jscpd_timeout)
+    target_in_repo = os.path.relpath(Path(target).resolve(), Path(root).resolve())
+    pairs, note = clone_pairs.run_jscpd(target_in_repo, opts.jscpd_timeout, cwd=root)
+    test_pairs = [pair for pair in pairs if any(source_paths.is_test_path(site.path) for site in pair.sites)]
+    app_pairs = [pair for pair in pairs if pair not in test_pairs]
 
     print(f"## Audit target `{target}` ({len(files)} file(s))")
     print()
     print(f"## Mechanical clone detection (jscpd, --min-tokens {clone_pairs.AUDIT_MIN_TOKENS})")
     print(clone_pairs.clone_summary_line(pairs, note, AUDIT_NO_PAIRS_TEXT))
     print()
+    print("## copy-reviewer dispatch prompt (omit `model` unless +fast)")
+    whole_change = AUDIT_WHOLE_CHANGE.format(root=root, target=target_in_repo)
+    print(whole_change)
+    if app_pairs:
+        clone_pairs.print_candidate_pairs(app_pairs, AUDIT_CANDIDATES)
+    print()
+    print("## domain-language-reviewer dispatch prompt (omit `model` unless +fast)")
+    print(whole_change)
+    print()
     print("## smell-reviewer dispatch prompt (omit `model` unless +fast)")
-    print(AUDIT_BOUND.format(target=target))
-    if pairs:
-        clone_pairs.print_candidate_pairs(pairs, AUDIT_CANDIDATES)
+    print(f"Repo root: {root}")
+    print(AUDIT_BOUND.format(target=target_in_repo))
     print(AUDIT_ASK)
-    print(run_row_line(SCOPE_STANDALONE, "smell-reviewer", target_line_count([target])))
+    if test_pairs:
+        clone_pairs.print_candidate_pairs(test_pairs, AUDIT_CANDIDATES)
+    lines = target_line_count([target])
+    print(run_row_line(SCOPE_STANDALONE, "smell-reviewer", f"diff_loc={lines}"))
     print()
     print(
         next_line(
-            "dispatch ONE smell-reviewer with the prompt above; report the work list with each "
-            "finding's route (targeted /refactor, or /eng-spec for design-decision); then log the run "
-            "row above and one finding row per finding (refactor-rows.md; no escape rows, no coders, "
+            "dispatch the three reviewers above, each with its prompt; report the work list with "
+            "each finding's route (targeted /refactor, or /eng-spec for design-decision); then log the run "
+            "row above for each finder and one finding row per finding (refactor-rows.md; no escape rows, no coders, "
             "no /review)."
         )
     )
@@ -405,7 +400,6 @@ def parse_arguments():
     branch = sub.add_parser("branch-prep")
     branch.add_argument("--head")
     branch.add_argument("--base")
-    branch.add_argument("--jscpd-timeout", type=int, default=clone_pairs.JSCPD_TIMEOUT_SECONDS)
     search = sub.add_parser("helpers")
     search.add_argument("--base")
     search.add_argument("paths", nargs="+")

@@ -19,7 +19,6 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
 1. **Start**, unless the args start with `resume`. The args hold one `key=value` per line:
    - Required: `repo`, `base`, `scope`.
    - Optional: `plan`, `phase`, `notes` (a notes file), `model`, `lane` (loop lane).
-   - Trailing `HELPER TRIAL:` lines (caller observations, never notes).
 
    Write all supplied inputs at the top of a fresh `<state>` for resume. Run the review loop in `~/.claude/skills/_shared/review-loop.md` with those inputs and `<state>`.
 
