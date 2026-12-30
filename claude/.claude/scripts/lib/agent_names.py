@@ -9,6 +9,17 @@ REVIEW_LOOP_AGENT_TYPE = "review-loop"
 
 BUG_REVIEWER_AGENT_TYPE = "bug-reviewer"
 
+# The reviewers a close can send; the credit names those that ran.
+CLOSE_REVIEWERS = (
+    BUG_REVIEWER_AGENT_TYPE,
+    "copy-reviewer",
+    "test-reviewer",
+    "test-intent-reviewer",
+    "docs-reviewer",
+    "domain-language-reviewer",
+    "smell-reviewer",
+)
+
 # Old agent names that still appear in existing logs and transcripts -> their current canonical name.
 # The one table that knows renamed agent names; every reader normalizes through canonical_agent_name.
 AGENT_NAME_ALIASES = {
