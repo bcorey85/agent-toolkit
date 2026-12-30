@@ -83,12 +83,16 @@ Then proceed directly to the full review (step 4) — no stop, no prompt.
 
 Read `~/.claude/skills/peer-review/comment-bar.md` before dispatch.
 
+Find changed tests with the `source_paths.py` check in `~/.claude/skills/_shared/review-loop.md` § Step 1. Use the PR worktree and its merge base (`git merge-base origin/<baseRefName> HEAD`). On error report it and stop.
+
 Dispatch `bug-reviewer` (no `model` with `+deep`; otherwise `model: "sonnet"`) and, in the same message, `docs-reviewer`, `smell-reviewer`, `copy-reviewer` and `domain-language-reviewer` (no `model`). The last two get only their prompt of `~/.claude/skills/_shared/review-loop.md` § Step 3, with the ticket or else the PR description, and their lists are labelled as § Step 4 there says. Each other one gets:
 
 - The worktree path as code root + exact changed-file list (never rediscover scope). >5 files → split on the largest natural boundary, parallel dispatch.
 - PR description + ticket summary/AC when found, as intent context. (AC _reconciliation_ stays in 4b.)
 - Existing review-thread locations from step 1, tagged: "already raised by another reviewer — do not re-report; note only if your disposition differs materially".
 - Framing: "Report-only peer review. Use `~/.claude/skills/peer-review/comment-bar.md` after grading. For a must-fix, give the precondition and exact input or steps that reproduce it. No findings is a valid result."
+
+In that same message add `test-reviewer` (no `model`) only for parts with a changed test file. Use the review loop's § Step 3 `branch-exit` prompt (`scope: cull`, PR merge base, that part's files) with the peer context and framing above. Tell it: check tests that hold a wrong value in place first, then weak assertions, then culls. Request missing tests only for the happy path of a ticket AC.
 
 ### 4b. Check the ticket and PR claims (main agent)
 

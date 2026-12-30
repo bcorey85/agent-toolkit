@@ -1,6 +1,6 @@
 ---
 name: test-reviewer
-description: "Reviews a test suite for coverage gaps, weak assertions, stale tests, changed expectations and culls. Dispatched by /test-audit review, /refactor and the review loop."
+description: "Reviews a test suite for coverage gaps, weak assertions, stale tests, changed expectations and culls. Dispatched by /test-audit review, /refactor, /peer-review and the review loop."
 model: opus
 tools: Bash, Read, Glob, Grep, LSP
 color: yellow
