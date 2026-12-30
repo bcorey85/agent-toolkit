@@ -10,9 +10,9 @@ kind: "user-rule"
 components: ["agent/copy-reviewer", "agent/domain-language-reviewer", "agent/smell-reviewer", "agent/code-reviewer", "agent/test-reviewer", "agent/complexity-reviewer", "skill/close-branch", "skill/refactor", "skill/review", "skill/review-run", "skill/peer-review", "shared/review-loop", "shared/fork-runner", "shared/refactor-rows"]
 evidence: ["user rule", "home evidence"]
 watches: []
-asked: "2026-12-30: the user ruled that names and words belong to the domain-language-reviewer alone and that copies get a reviewer of their own, passed on by the lead session of agent-evals #1102"
+asked: "2026-12-30T09:56-06:00: the user ruled that copy-reviewer, domain-language-reviewer and close-branch ship, knowing that the trial closes missed their pass lines on two test apps: far fewer copies and names left on one, few fewer on the other, with one wrong join, some deleted tests and a higher price; before that the user ruled that names and words belong to the domain-language-reviewer alone and that copies get a reviewer of their own"
 proof: ["agent-evals #1102, both reviewers on two finished changes, two looks each: 14.0 known problems found a pair of looks, 45.0 items, 4 of 180 items in tests or docs, 2.60 dollars a pair; one reviewer for both: 16.75, 43.0, 0 of 172, 1.52 dollars"]
-unmeasured: "The glossary part of the domain-language-reviewer: neither practice change has a glossary. How a close handles the two lists. The twenty changes made after the close test. The audit prompt of /refactor. The new hand-off lines."
+unmeasured: "The glossary part of the domain-language-reviewer: neither practice change has a glossary. The twenty changes made after the close test. The audit prompt of /refactor. The new hand-off lines."
 searched: {"by": "the session that wrote the change, with git grep for the reviewer names, naming, names and smell:S5", "others": ["agents/coder.md stays: the builder still writes by the names and copies rules", "skills/coder-core/quality-read.md stays: the builder reads its own names there", "skills/glossary/SKILL.md stays: the user runs it to set or unify terms", "opencode/.config/opencode/agents/smell-reviewer.md stays: the port is skipped on purpose"]}
 queue: "1102"
 ---
@@ -56,6 +56,8 @@ User rule: names and words have one reviewer.
 ## Result
 
 The pair missed the line set before the run: 14.0 known problems a look on average, line 15. One reviewer with both questions found 16.75. Nearly the whole loss is on one of the two changes, where the pair found 7 and 7 and the one reviewer 13 and 12; copies and names both fell there. The split stays by the user's rule. The full test suite passes.
+
+Two trial closes, one a side on each of two changes: clearly fewer known problems left on one, two fewer on the other, which missed the line set before the run. One wrong join, five deleted tests that left a gap, and a higher price. The user ruled to ship with these numbers in view.
 
 Both sides of the close test had two lines that this change does not ship: one that lifts the screen limit for a subagent's report, one that calls a fork's stop a message to the user. A meter found no effect of them (agent-evals #1129), and both reviewers' own texts say that their list has no limit.
 
