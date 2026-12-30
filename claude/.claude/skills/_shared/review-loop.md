@@ -89,6 +89,7 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
   `test-reviewer` when a test file changed, `domain-language-reviewer` when the repo tracks a glossary, and
   `smell-reviewer` in every scope, so the fix diff still gets the comment and repo-rule checks.
 
+Before you send a round, run `python3 ~/.claude/scripts/lib/worktree_snapshot.py` from `<repo>` and save the tree id it prints in `<state>` as that round's tree.
 Send every reviewer of a round in ONE message, each with `subagent_type` set to its name and no `model` unless the caller names one.
 
 ## Step 3: the reviewer prompt
@@ -343,7 +344,7 @@ Write the rows from `<state>` even for `lane=none` at the loop's end, all rows o
 Use the saved scope and base in the applicable rows below. A seeded finding gets no row and a round with no reviewer gets no run row:
 
 - Each reviewer dispatch of each round: `~/.claude/skills/review/log-review-finding kind=run 'root=<repo>' lane=<lane>
-  scope=<scope> iter=<round> gate=<reviewer> source=round diff_base=<base> n_findings=<n> result=<PASS|PASS_WITH_WARNINGS|NEEDS_CHANGES>`.
+  scope=<scope> iter=<round> gate=<reviewer> source=round diff_base=<base> read_tree=<the round's tree> n_findings=<n> result=<PASS|PASS_WITH_WARNINGS|NEEDS_CHANGES>`.
 - Each finding, on its first row (the heredoc carries the reviewer's text, title then a blank line then the body exactly as written, never a summary):
 
   ```bash

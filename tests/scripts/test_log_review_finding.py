@@ -266,6 +266,19 @@ class TestAuditRowTest(LoggerRepoCase):
         self.assertNotEqual(branch_point, self.git("rev-parse", "main"))
         self.assertEqual(run_row["diff_base"], branch_point)
 
+    def test_a_run_logged_after_the_fixes_measures_and_keeps_the_tree_the_reviewer_read(self):
+        self.make_branch_with_uncommitted_fixes()
+        self.log([*TEST_AUDIT_RUN_ARGS, "diff_base=main"])
+        (before_fix,) = row_files.local_rows(self.row_env, "review_run")
+        read_tree = self.git("rev-parse", f"{before_fix['snapshot']}^{{tree}}")
+        (self.repo / "kept.txt").write_text("fixed\nafter the review\n")
+
+        self.log([*TEST_AUDIT_RUN_ARGS, "diff_base=main", f"read_tree={read_tree}"])
+
+        after_fix = row_files.local_rows(self.row_env, "review_run")[-1]
+        self.assertEqual(after_fix["diff_loc"], before_fix["diff_loc"])
+        self.assertEqual(self.git("rev-parse", f"{after_fix['snapshot']}^{{tree}}"), read_tree)
+
     def test_diff_base_with_a_typed_diff_loc_is_refused(self):
         done = self.log([*TEST_AUDIT_RUN_ARGS, "diff_base=main", "diff_loc=40"], expected_exit=1)
 

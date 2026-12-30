@@ -10,7 +10,7 @@ If `$ARGUMENTS` starts with `review`, run **Review mode** below and skip the res
 
 ## The audit
 
-Dispatch `test-reviewer` (pinned; omit `model`) — `scope: cull` in its contract.
+Run `python3 ~/.claude/scripts/lib/worktree_snapshot.py` in the reviewed repo and keep the tree id for the run row. Then dispatch `test-reviewer` (pinned; omit `model`) — `scope: cull` in its contract.
 
 Hand it branch diff + oracle (spec + AC). Every `fix` finding → `/review`, with args that start with `findings=` and hold `lane: test-audit` after the findings. Then run the checks of the changed parts once, after the last change, unless that change came through `/review`: its loop already ran them.
 
@@ -42,7 +42,7 @@ Then log the per-finding rows with `gate=test-reviewer lane=test-audit scope=bra
 
 # ONE run row.
 ~/.claude/skills/review/log-review-finding kind=run lane=test-audit scope=branch-exit iter=<N> \
-  gate=test-reviewer n_findings=<n> diff_base=<ref> result=<PASS|PASS_WITH_WARNINGS|NEEDS_CHANGES|NOT_DISPATCHED>
+  gate=test-reviewer n_findings=<n> diff_base=<ref> read_tree=<that tree id> result=<PASS|PASS_WITH_WARNINGS|NEEDS_CHANGES|NOT_DISPATCHED>
 ```
 
 - `class=` is one that `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --help` lists, such as `test-gap` or `weak-assertion`. Do not invent values.
