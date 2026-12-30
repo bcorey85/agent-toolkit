@@ -7,8 +7,8 @@
 # Every value is sent as a JSON string; `append-jsonl-row review_metrics` types it.
 # strict=1 (never stored) makes a row the writer drops exit 3.
 # `specialists=` and `fixed_classes=` are counts by name, as a JSON object
-# (`{"code-reviewer":2}`) or as `name:count,name:count`; names are stored lowercase
-# with underscores for hyphens (`code_reviewer`). `result=` takes the spaced
+# (`{"bug-reviewer":2}`) or as `name:count,name:count`; names are stored lowercase
+# with underscores for hyphens (`bug_reviewer`). `result=` takes the spaced
 # words (PASS WITH WARNINGS, NEEDS CHANGES, NOT DISPATCHED); they are stored with
 # underscores, and `PASS (NITS ONLY)` is stored as PASS_WITH_WARNINGS, as
 # log-review-finding folds it. clean, residue and findings are stored as sent.

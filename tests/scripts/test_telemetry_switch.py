@@ -295,7 +295,7 @@ class SwitchTest(unittest.TestCase):
         return [
             str(self.review / "log-review-finding"),
             "kind=finding",
-            "gate=code-reviewer",
+            "gate=bug-reviewer",
             "class=bug",
             "disposition=fix",
             "desc=a bug",
@@ -384,9 +384,9 @@ class SwitchTest(unittest.TestCase):
         """Malformed input (no kind, no gate, a space in a value) exits nonzero with the switch on or off and writes
         nothing."""
         finding = str(self.review / "log-review-finding")
-        no_kind = [finding, "gate=code-reviewer", "class=bug", "disposition=fix"]
+        no_kind = [finding, "gate=bug-reviewer", "class=bug", "disposition=fix"]
         no_gate = [finding, "kind=finding", "class=bug", "disposition=fix"]
-        spaced_value = [finding, "kind=finding", "gate=code-reviewer", "class=bug", "disposition=fix", "repo=two words"]
+        spaced_value = [finding, "kind=finding", "gate=bug-reviewer", "class=bug", "disposition=fix", "repo=two words"]
         for state in ("on", "off"):
             self.turn(state)
             for label, args, message in (
@@ -411,13 +411,13 @@ class SwitchTest(unittest.TestCase):
     # ---- log-review-finding
 
     def finding_args(self, *extra):
-        return [str(self.review / "log-review-finding"), "kind=run", "gate=code-reviewer", "n_findings=0", *extra]
+        return [str(self.review / "log-review-finding"), "kind=run", "gate=bug-reviewer", "n_findings=0", *extra]
 
     def assert_run_row_written(self, finished, row_lines):
         """The one line is the run row for finding_args(), and stdout names the id the row carries."""
         self.assertEqual(len(row_lines), 1)
         row = json.loads(row_lines[0])
-        self.assertEqual((row["kind"], row["gate"], row["n_findings"]), ("run", "code-reviewer", 0))
+        self.assertEqual((row["kind"], row["gate"], row["n_findings"]), ("run", "bug-reviewer", 0))
         self.assertEqual(finished.stdout, f"run_id={row['run_id']}\n")
 
     def test_review_findings_are_written_to_the_env_file_when_off(self):

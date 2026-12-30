@@ -1,12 +1,13 @@
 """steering_files.py: the toolkit steering files a transcript loaded, named by its rows and agent types, and where each
-sits in the main checkout. No folder is listed or walked. Owner of that map. Standard library, `loop_transcript`,
-`one_script_change`, `run_transcripts`, `script_utils` and `steering_limit`."""
+sits in the main checkout. No folder is listed or walked. Owner of that map. Standard library, `agent_names`,
+`loop_transcript`, `one_script_change`, `run_transcripts`, `script_utils` and `steering_limit`."""
 
 import os
 import pathlib
 import re
 from typing import NamedTuple
 
+import agent_names
 import agy_transcripts
 import loop_transcript
 import one_script_change
@@ -124,7 +125,7 @@ def _installed_claude_folder():
 
 def agent_file(agent_type):
     """The path (text) of the toolkit agent file of an agent type; None when the type has no such file."""
-    name = run_transcripts.agent_name(agent_type)
+    name = agent_names.canonical_agent_name(run_transcripts.agent_name(agent_type))
     if not AGENT_NAME.fullmatch(name):
         return None
     candidate = _installed_claude_folder() / "agents" / f"{name}.md"

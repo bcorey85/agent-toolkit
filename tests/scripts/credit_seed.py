@@ -21,7 +21,7 @@ def run_row(session, date, run_id, branch, repo=REPO_NAME, **extra):
         "run_id": run_id,
         "branch": branch,
         "repo": repo,
-        "gate": "code-reviewer",
+        "gate": "bug-reviewer",
         "n_findings": 0,
         **extra,
     }

@@ -184,11 +184,11 @@ class SubagentTypeTest(unittest.TestCase):
     def test_coder_types_match_each_coder_and_its_deep_variant_only(self):
         for name in ("coder", "coder-deep", "backend-coder", "frontend-coder-deep"):
             self.assertTrue(script_utils.CODERS.match(name), name)
-        for name in ("code-reviewer", "coder-helper", "plan-coder", "Explore"):
+        for name in ("bug-reviewer", "coder-helper", "plan-coder", "Explore"):
             self.assertFalse(script_utils.CODERS.match(name), name)
 
     def test_reviewer_types_match_each_reviewer_and_its_deep_variant_only(self):
-        for name in ("code-reviewer", "perf-reviewer-deep", "reviewer"):
+        for name in ("bug-reviewer", "perf-reviewer-deep", "reviewer"):
             self.assertTrue(script_utils.REVIEWERS.match(name), name)
         for name in ("review-loop", "coder", "reviewer-notes", "Explore"):
             self.assertFalse(script_utils.REVIEWERS.match(name), name)
@@ -1034,7 +1034,7 @@ class PreloadedSkillsPromptTest(unittest.TestCase):
         home = self.claude_home("---\nname: coder\n---\n\nBody.\n", {})
 
         self.assertEqual("", script_utils.preloaded_skills_prompt("coder", home))
-        self.assertEqual("", script_utils.preloaded_skills_prompt("code-reviewer", home))
+        self.assertEqual("", script_utils.preloaded_skills_prompt("bug-reviewer", home))
         self.assertEqual([], script_utils.frontmatter_skills("---\nname: coder\n---\n\nskills:\n  - body-text\n"))
 
 

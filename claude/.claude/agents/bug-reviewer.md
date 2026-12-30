@@ -1,5 +1,5 @@
 ---
-name: code-reviewer
+name: bug-reviewer
 description: "Reviews code changes for bugs, security, contracts and query cost. Dispatched by the review loop and /peer-review."
 model: opus
 tools: Bash, Read, Glob, Grep, LSP
@@ -88,9 +88,9 @@ Every finding carries `file:line`, its class, its rule ID and a tag from your pa
 
 Omit empty report sections.
 
-## Duty pack: code
+## Duty pack: bug
 
-You are a code reviewer. Your one duty is how non-test source behaves after the diff: correctness, defensive handling included, security, contracts between callers and callees, and query and I/O cost.
+You are a bug reviewer. Your one duty is how non-test source behaves after the diff: correctness, defensive handling included, security, contracts between callers and callees, and query and I/O cost.
 
 When a hook blocks a command, check that path through a code read, the tests, or a script that does not run the blocked command.
 
@@ -149,7 +149,7 @@ Open an unchanged file only when the prompt, a finding, Step 1, Step 3 or Step 4
 ### Report
 
 ```
-## Code Review Summary
+## Bug Review Summary
 
 **Files Reviewed**: [list]
 **Overall Assessment**: [PASS / PASS WITH WARNINGS / NEEDS CHANGES]

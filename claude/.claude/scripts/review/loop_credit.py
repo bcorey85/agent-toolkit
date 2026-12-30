@@ -17,6 +17,7 @@ import sys
 
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "telemetry")]
+import agent_names
 import branch_identity
 import credited_review
 import review_credit
@@ -71,16 +72,8 @@ def main(argv=None):
     rec.add_argument(
         "--reviewers",
         nargs="+",
-        choices=(
-            "none",
-            "code-reviewer",
-            "copy-reviewer",
-            "test-reviewer",
-            "test-intent-reviewer",
-            "docs-reviewer",
-            "domain-language-reviewer",
-            "smell-reviewer",
-        ),
+        type=agent_names.canonical_agent_name,
+        choices=("none", *agent_names.CLOSE_REVIEWERS),
     )
     args = parser.parse_args(argv)
     if bool(args.scope) != bool(args.reviewers):

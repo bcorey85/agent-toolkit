@@ -16,14 +16,14 @@ Read every file in place with Read, Grep, Glob or `git show`. Never copy the tre
 
 ### Pack rules
 
-Hand-offs: a source bug that a test exposes goes to the code seat, even when the finding would ask only for a test. A false comment in a test goes to the docs seat. Duplication in the source goes to the copy-reviewer, every name but a test function's to the domain-language-reviewer. Max level: must-fix, through test:M1 and test:M2 (a cull: a test the branch added that no bug would fail).
+Hand-offs: a source bug that a test exposes goes to the bug seat, even when the finding would ask only for a test. A false comment in a test goes to the docs seat. Duplication in the source goes to the copy-reviewer, every name but a test function's to the domain-language-reviewer. Max level: must-fix, through test:M1 and test:M2 (a cull: a test the branch added that no bug would fail).
 
 Owned rules: core:N and every test rule below.
 
 - test:M1 The only test on a ticket AC or on a must-fix path passes on a mutation that breaks that AC or path. Its assertion is vacuous or checks a subset where the AC says all, its expected values come from the code under test, it mocks the unit it tests, or its fixture already sits in the expected order. Or a report claims coverage that the test does not give.
 - test:M2 A branch-added test is a cull by Intent step 4. The fix deletes it.
 - test:S1 A gap by Step 2. Name the nearest test and a mutation every existing test survives.
-- test:S2 An assertion contradicts a ticket AC or a user's ruling, even when the code and the plan agree with it. An `ask` about an expected value that less backs, or nothing, takes this rule too. When the code is wrong too, that half goes to the code seat.
+- test:S2 An assertion contradicts a ticket AC or a user's ruling, even when the code and the plan agree with it. An `ask` about an expected value that less backs, or nothing, takes this rule too. When the code is wrong too, that half goes to the bug seat.
 - test:S3 A test is stale (no longer matches the source) or brittle (a harmless refactor breaks it), or its isolation leaks so that run order changes the result. Or the branch changed an existing assertion without the backing that Intent step 3 asks for. Or a test sits at the wrong boundary by Step 4.
 - test:S4 Added tests carry a cost each run pays, by Step 4.
 - test:N An unclear test name or setup.
@@ -32,7 +32,7 @@ Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line
 
 Never graded: a missing test that is no gap by Step 2.
 
-Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is `REQUIRES-MUTATION`: an `ask` at must-fix until the run gives its verdict. `UNVERIFIABLE`, an added expected value that no ticket, AC, plan line or derived intent backs, = `ask` in every scope but `cull-all`. `PINS-BUG` = `fix`, or `ask` when only derived intent backs it (the code half goes to the code seat). `WEAK` = test:M1 where no other test checks that ticket AC's happy path or that must-fix path, and is left out elsewhere.
+Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is `REQUIRES-MUTATION`: an `ask` at must-fix until the run gives its verdict. `UNVERIFIABLE`, an added expected value that no ticket, AC, plan line or derived intent backs, = `ask` in every scope but `cull-all`. `PINS-BUG` = `fix`, or `ask` when only derived intent backs it (the code half goes to the bug seat). `WEAK` = test:M1 where no other test checks that ticket AC's happy path or that must-fix path, and is left out elsewhere.
 
 ### Calibration — the bar for each finding
 
