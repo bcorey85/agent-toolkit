@@ -10,8 +10,8 @@ kind: "fix"
 components: ["skill/close-branch", "agent/plan-verifier"]
 evidence: ["home evidence", "code read"]
 watches: []
-asked: "2026-12-30: the lead session of agent-evals asked for one change to the close, to be tried in one pair of closes before it lands"
-searched: {"by": "the session that wrote the change, with rg over the rule texts for plan-verifier, recheck, fix.diff and Manual Verification", "others": ["skills/_shared/review-loop.md stays: it does not send the plan-verifier", "skills/review/log-review-finding stays: the iter=2 row already keeps the tree right after the fixes as a commit for 90 days, so no new line does that", "the opencode copy of plan-verifier in dotfiles stays: no close runs there"]}
+asked: "2026-12-30: the lead session of agent-evals asked for one change to the close, to be tried in one pair of closes before it lands. The user approved the smaller version, without the split of the quality list, on 2026-12-30 at 15:16"
+searched: {"by": "the session that wrote the change, and again the lead session, which did not write it, with rg over the rule texts for plan-verifier, recheck, fix.diff and Manual Verification", "others": ["skills/_shared/review-loop.md stays: it does not send the plan-verifier", "skills/review/log-review-finding stays: the iter=2 row already keeps the tree right after the fixes as a commit for 90 days, so no new line does that", "the opencode copy of plan-verifier in dotfiles stays: no close runs there"]}
 unmeasured: "One whole close an app, against closes recorded on an older text, so no price is settled. Those closes also ran with a split of the quality list that is not in this change. Whether the timer sentence brings the short wait about was not seen. The rule meter did not run on the lines that went."
 ---
 
