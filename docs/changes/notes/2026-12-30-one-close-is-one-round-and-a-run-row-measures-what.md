@@ -18,11 +18,11 @@ searched: {"by": "an Explore subagent that did not write the texts", "others": [
 
 A check of v2.24.0 by a session that did not build it found these. Each was reproduced first.
 
-- **One close round was logged as two.** The close wrote its rows with `iter=1` and the smell reviewer's with the `iter=0` that `branch-prep` prints. All rows of the close now take the review loop's form.
-- **A run row measured the fixes too.** The rows are written after the edits, and the size was taken then. `log-review-finding` takes `read_tree=<tree>`: the size is measured to that tree, and the row's snapshot is that tree. `branch-prep` prints it. The close, the review loop and the test audit save the tree before they send a round, and pass it.
+- **One close round was logged as two.** The close wrote its rows with `iter=1` and the smell reviewer's with the `iter=0` that `branch-prep` prints. All rows of the close now take the review loop's form (`claude/.claude/skills/close-branch/SKILL.md`).
+- **A run row measured the fixes too.** The rows are written after the edits, and the size was taken then. `log-review-finding` takes `read_tree=<tree>`: the size is measured to that tree, and the row's snapshot is that tree. `branch-prep` prints it. The close, the review loop (`claude/.claude/skills/_shared/review-loop.md`) and the test audit (`claude/.claude/skills/test-audit/SKILL.md`) save the tree before they send a round, and pass it.
 - **`/stage` staged an import that runs code.** In an index file `import ('./register.js')`, `import /* c */ './register.js'` and `import {} from './register.js'` counted as a plain import. They now go to the person to read, `export {} from` too.
 - **Two blanks behind `<<'E';` made both gates call a command unreadable.** Any number of blanks is now read like one.
-- **`/cc` and `/review findings=` both said which finding counts as the user's.** Only the second says it now.
+- **`/cc` and `/review findings=` both said which finding counts as the user's.** Only the second says it now (`claude/.claude/skills/cc/SKILL.md`, `claude/.claude/skills/review-findings/SKILL.md`).
 
 ## Evidence
 
