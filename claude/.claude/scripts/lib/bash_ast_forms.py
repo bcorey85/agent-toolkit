@@ -23,7 +23,7 @@ HERE_STRING_AFTER_FILE = re.compile(
 )
 # The rest of the line behind the word of a quoted heredoc and a `;`. The grammar takes no `;` there, but it takes `&&`.
 LINE_AFTER_QUOTED_HEREDOC = re.compile(rb"""(?<![<\\])<<-?[ \t]*(["'])[\w-]+\1[ \t]*;[ \t][^\n]*""")
-SEMICOLON_BEFORE_COMMAND = re.compile(rb"(?<!;);[ \t](?=[^\s;&|)#])")
+SEMICOLON_BEFORE_COMMAND = re.compile(rb"(?<!;);[ \t](?=[ \t]*[^\s;&|)#])")
 # A heredoc under any other kind of node is read as written. `ends_where_the_shell_does` still checks one in a
 # substitution, where a line such as `E)` closes it too.
 PLAIN_ANCESTORS = frozenset(

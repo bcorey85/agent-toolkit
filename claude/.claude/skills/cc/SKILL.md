@@ -71,7 +71,7 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
 
 5. **Hand off the `change` entries to `/review findings=`.** Skip when the bucket is empty. Call the Skill tool with skill `review-findings` and `args` that start with `findings=`, then:
    - The `change` entries — each with `path`, `line`, `user:` and the `body`, and its `id`. When a comment names a violation id, or `catch` printed one for it, pass it as `reflect_id`. Never pass a `question` entry to `/review`.
-   - Never pass source to `/review` or let it rank work. Mark each `change` entry user-reported, except a new requirement or change of direction.
+   - Never pass source to `/review` or let it rank work.
    - Any `+fast` modifier parsed in step 1.
 
    Let it run its full pipeline. When it hands back, run `python3 ~/.claude/scripts/code/code_relay.py` in the same directory and <!-- relay-stop -->do what it prints. When the user replies to its stop, run the stop's `To go on:` line with their reply.<!-- /relay-stop -->

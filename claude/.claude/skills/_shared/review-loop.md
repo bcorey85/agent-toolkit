@@ -344,6 +344,7 @@ Use the saved scope and base in the applicable rows below. A seeded finding gets
 
 - Each reviewer dispatch of each round: `~/.claude/skills/review/log-review-finding kind=run 'root=<repo>' lane=<lane>
   scope=<scope> iter=<round> gate=<reviewer> source=round diff_base=<base> n_findings=<n> result=<PASS|PASS_WITH_WARNINGS|NEEDS_CHANGES>`.
+  When a fix pass ran after that round, add `read_tree=<the pre-pass tree of the first one>`.
 - Each finding, on its first row (the heredoc carries the reviewer's text, title then a blank line then the body exactly as written, never a summary):
 
   ```bash

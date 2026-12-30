@@ -68,6 +68,9 @@
 #       included. Refused with diff_loc, on a finding row, or for a ref git cannot
 #       resolve. The row stores diff_base as that merge-base sha. For a /review
 #       addendum run, pass the pinned base SHA used in the review.
+#     read_tree=<tree id>         with diff_base, when the tree has changed since the gate read it: the
+#       size is measured to this tree and the row's snapshot is this tree. Refused without
+#       diff_base, or for an id git cannot resolve. The key itself is not stored.
 #
 #   The branch: read from git; on a detached HEAD, lib/branch_identity.py names it. When that
 #   fails too, the row is written with failed=["branch"] and the script exits 0.
@@ -215,14 +218,25 @@ resolve_merge_base() {
   printf '%s\n' "$merge_base"
 }
 
-# Prints insertions + deletions from the merge-base sha $1 to the working tree.
-measure_diff_loc() {
-  local merge_base="$1" tree
-  tree=$(work_tree_tree) || {
+# Prints the tree the gate read: $1, or the working tree as it stands.
+resolve_read_tree() {
+  if [ -n "$1" ]; then
+    git rev-parse --verify -q "$1^{tree}" || {
+      echo "refusing to log: read_tree=$1 names no tree in $(pwd)." >&2
+      return 1
+    }
+    return 0
+  fi
+
+  work_tree_tree || {
     echo "refusing to log: cannot measure diff_loc: the working tree could not be read." >&2
     return 1
   }
+}
 
+# Prints insertions + deletions from the merge-base sha $1 to the tree $2.
+measure_diff_loc() {
+  local merge_base="$1" tree="$2"
   git diff --numstat "$merge_base" "$tree" | awk '$1 != "-" { lines += $1 + $2 } END { print lines + 0 }'
 }
 
@@ -393,6 +407,12 @@ fi
 
 # A typed diff_loc is a guess at the size of the change the gate read; diff_base has it measured.
 diff_base=$(jq -r '.diff_base // ""' <<< "$json")
+read_tree=$(jq -r '.read_tree // ""' <<< "$json")
+json=$(jq -c 'del(.read_tree)' <<< "$json")
+if [ -n "$read_tree" ] && [ -z "$diff_base" ]; then
+  echo "refusing to log: read_tree= needs diff_base=<ref>." >&2
+  exit 1
+fi
 if [ -n "$diff_base" ]; then
   [ "$kind" = run ] || { echo "refusing to log: diff_base= belongs on a kind=run row." >&2; exit 1; }
   if [ "$(jq -r 'has("diff_loc")' <<< "$json")" = true ]; then
@@ -402,8 +422,17 @@ if [ -n "$diff_base" ]; then
   if ! merge_base=$(resolve_merge_base "$diff_base"); then
     exit 1
   fi
-  if ! diff_loc=$(measure_diff_loc "$merge_base"); then
+  if ! measured_tree=$(resolve_read_tree "$read_tree"); then
     exit 1
+  fi
+  if ! diff_loc=$(measure_diff_loc "$merge_base" "$measured_tree"); then
+    exit 1
+  fi
+  if [ -n "$read_tree" ]; then
+    # The row names the tree the gate saw, not the one it is logged on.
+    read_tree=$measured_tree
+    [ "$read_tree" = "$(git rev-parse 'HEAD^{tree}')" ] && dirty=0 || dirty=1
+    json=$(jq -c --arg d "$dirty" '.dirty = $d' <<< "$json")
   fi
   json=$(jq -c --arg n "$diff_loc" --arg m "$merge_base" '.diff_base = $m | .diff_loc = $n' <<< "$json")
 fi
@@ -438,10 +467,10 @@ SNAPSHOT_REFS=refs/review-snapshots
 SNAPSHOT_KEEP_DAYS=90
 append_jsonl_row="$script_dir/../../scripts/telemetry/append-jsonl-row"
 
-# Prints a commit on HEAD of the working tree.
+# Prints a commit on HEAD of the tree the gate read.
 save_snapshot() {
   local tree
-  tree=$(work_tree_tree) || return 1
+  tree=$(resolve_read_tree "$read_tree") || return 1
 
   git commit-tree "$tree" -p "$head" -m "review snapshot $id"
 }
