@@ -51,7 +51,7 @@ For every finding, state in one clause what it makes harder: an extension point 
 
 ## Explicitly NOT your scope
 
-- Duplication, naming, layer placement, dead exports, cohesion — `smell-reviewer`.
+- Duplication — `copy-reviewer`. Naming — `domain-language-reviewer`. Layer placement, dead exports, cohesion — `smell-reviewer`.
 - Correctness, second-order effects, contract breaks — `code-reviewer`.
 - Security and query/IO cost — `code-reviewer`. Test quality — `test-reviewer`.
 

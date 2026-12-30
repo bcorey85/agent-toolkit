@@ -6,9 +6,11 @@ allowed-tools: [Agent, Bash, Read, Glob, Grep, Skill]
 
 # Refactor
 
-Two finders:
+The finders:
 
-- `smell-reviewer` — **what repeats or sits wrong** (duplication, placement, naming, dead weight, cohesion). Bound: a diff. Modes 3, 4, 6.
+- `copy-reviewer` — **what repeats** in app code. Bound: a diff, or the audited module. Modes 3, 6.
+- `domain-language-reviewer` — **what is named wrong**. Same bound and modes.
+- `smell-reviewer` — **what sits wrong** (placement, dead weight, cohesion, copies in test code). Same bound and modes.
 - `complexity-reviewer` — **what need not exist** (branching a data model collapses, forwarding layers without a job, configurability nothing configures, guards a boundary kills, values with several owners). Bound: a whole module, or with `--diff` the added lines the prompt lists. Mode 7.
 
 ## Never modify a test to make a refactor pass
@@ -41,11 +43,9 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    Unless already read this task or blinded, run `python3 ~/.claude/scripts/tools/toolkit_brief.py` alongside branch prep. Keep weekly notes to yourself. Continue on empty output or error.
 
-   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep`. It prints a `Run row:` command, the base it chose (the `branch-base` helper picks it; pass `--base REF` to override), the mechanical-sweep matches, a one-line count of the jscpd clone pairs (markdown and text pairs left out) that have a site on a changed line (work tree only; a note says when detection is skipped or fails), a one-line count of the renamed-copy pairs (same body once names, attribute names and literals are stripped) and near-match pairs (a few tokens apart) between each changed Python, TypeScript, Rust function or SQL CTE and every function/CTE in the repo (a note says when TypeScript is not read), and the finder prompt with the changed-file list: committed, uncommitted and untracked changes against the merge base (deleted, renamed, binary and untracked files marked), followed by those pairs, the shape pairs, and each added function's nearest other functions. `STOP:` when the branch diff, the uncommitted changes and the untracked files are all empty, a base with no shared history, or no base found.
+   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep`. It prints a `Run row:` command, the base it chose (`--base REF` overrides it), the mechanical-sweep matches, and the smell-reviewer's prompt with the changed-file list: committed, uncommitted and untracked changes against the merge base (deleted, renamed, binary and untracked files marked). `STOP:` when the branch diff, the uncommitted changes and the untracked files are all empty, a base with no shared history, or no base found.
 
-   b. **Finder dispatch**: ONE `smell-reviewer` (pinned; omit `model` unless `+fast`) with the prompt the script printed. Every finding must carry `file:line` (and the sibling/prior-art `file:line` for duplication).
-
-   c. Keep the finder’s `HELPER TRIAL:` line outside the work list and findings. Relay it if stopping here, even on an empty list. Otherwise save it for step 5.
+   b. **Finder dispatch**, in one message (pinned; omit `model` unless `+fast`): ONE `smell-reviewer` with the prompt the script printed, ONE `copy-reviewer` and ONE `domain-language-reviewer` with their prompt of `~/.claude/skills/_shared/review-loop.md` § Step 3. Label the last two's lists as its § Step 4 says.
 
    **Work list** = finder `fix` findings + the asks you accept + the sweep matches; name each nit in the report; present as a statement, not a question. `[design-decision]` → user, never coder list. Rule each `### Ask` finding by `~/.claude/skills/_shared/rules/who-rules.md`. Empty list → say so, **Log** as step 5 does, and stop.
 
@@ -63,23 +63,23 @@ One exception: delete a test when the only thing it tests is unused code that th
    - **Pass the test rule verbatim**: the whole body of § Never modify a test to make a refactor pass, its exception included
    - Needs redesign → report back, recommend `/eng-spec`
 
-   **After coders complete**, summarize: what, why, structural changes, each deleted test with the code it tested, concerns. Save any `HELPER TRIAL:` lines with the finder’s. On an earlier stop, relay the distinct observations once yourself.
+   **After coders complete**, summarize: what, why, structural changes, each deleted test with the code it tested, concerns.
 
    **Test audit (conditional)**: dispatch `test-reviewer` (pinned; omit `model` unless `+fast`) when the refactor could change test guarantees (moved/split/merged logic, behavior-adjacent paths, touched test files, coder uncertainty). SKIP for purely mechanical refactors with green checks. Weakened/altered tests flagged, outside the test rule's exception → test-rule violation: stop, alert the user.
 
-   **Log.** Read `~/.claude/skills/_shared/refactor-rows.md`. Run the run row the prep printed and one finding row per finder finding; `lane` from conversation or planning artifacts; targeted mode has no finder and logs nothing.
+   **Log.** Read `~/.claude/skills/_shared/refactor-rows.md`. Run the run row the prep printed once for each finder, and one finding row per finder finding; `lane` from conversation or planning artifacts; targeted mode has no finder and logs nothing.
 
-   **Auto-dispatch review**: tell the user you're auto-dispatching `/review`, then Skill-invoke `/review` with the saved `HELPER TRIAL:` lines before a separate `handoff:` block holding `tests-run:` (the test command and result from the coder report) and `flagged:` (the coder's concerns, or `none`), and, when the coder deleted a test under the test rule's exception, `prior findings:` (each deleted test, the code it tested, and the finding that proved that code unused), and `ruled asks:` with the list of **Ruled asks**, when there is one.
+   **Auto-dispatch review**: tell the user you're auto-dispatching `/review`, then Skill-invoke `/review` with a `handoff:` block holding `tests-run:` (the test command and result from the coder report) and `flagged:` (the coder's concerns, or `none`), and, when the coder deleted a test under the test rule's exception, `prior findings:` (each deleted test, the code it tested, and the finding that proved that code unused), and `ruled asks:` with the list of **Ruled asks**, when there is one.
 
 6. **Audit mode — global DRY / pattern sweep of pre-existing code. Report-only: no coders, no `/review`, no code changes.**
 
-   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py audit-prep <target-dir>`. It runs jscpd (or prints "no mechanical detection — agent prior-art search only", or the `jscpd output did not parse` note) and prints the finder prompt, with the candidate clone pairs when there are any.
+   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py audit-prep <target-dir>`. It runs jscpd (or prints "no mechanical detection — agent prior-art search only", or the `jscpd output did not parse` note) and prints each finder's prompt, with the candidate clone pairs in the copy-reviewer's when there are any.
 
-   b. **Judgment dispatch**: ONE `smell-reviewer` (omit `model` unless `+fast`) with the printed prompt.
+   b. **Judgment dispatch**: the three in one message (omit `model` unless `+fast`), each with its printed prompt. Label the lists as in step 3b.
 
    c. **Report the work list.** For each surviving finding: the sites, the proposed consolidation, and its route — an extraction in 5 files or fewer → a follow-up **targeted `/refactor`** invocation; `[design-decision]`, public-contract or more files → **`/eng-spec`**.
 
-   d. Log the run row `audit-prep` printed and one finding row per finding (`~/.claude/skills/_shared/refactor-rows.md`).
+   d. Log the run row `audit-prep` printed once for each finder, and one finding row per finding (`~/.claude/skills/_shared/refactor-rows.md`).
 
 7. **Simplify mode — what could be DELETED if this module were shaped differently.** Fixes are opt-in per finding, never wholesale.
 

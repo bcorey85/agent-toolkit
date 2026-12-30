@@ -1,11 +1,8 @@
-"""Shape clones for /refactor branch-prep: compare function bodies with names, attribute names and literals
+"""Shape clones for `refactor_flow.py helpers`: compare function bodies with names, attribute names and literals
 stripped, which jscpd's token runs miss.
 
-Two lists for the smell-reviewer:
-- candidate pairs: a function the branch changed against every function in the repo. The same normalized body is a
-  renamed copy; a body a few tokens away (`<` against `<=`, one extra guard) is a near match.
-- a catalog: for each function the branch added, the nearest other functions. The smell-reviewer judges whether
-  one already does the job or the added function is a generic operation under a domain name.
+A changed function is held against every function in the repo. The same normalized body is a renamed copy; a body a few
+tokens away (`<` against `<=`, one extra guard) is a near match.
 
 Python bodies are read with `ast`. TypeScript and TSX bodies are read from the `tree-sitter parse --xml` output of
 the grammar nvim installed; a missing CLI or grammar is a note, not a stop.
@@ -20,7 +17,6 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import changed_lines
-import python_calls
 import script_utils
 import sequence_similarity
 import shape_rust_sql
@@ -32,13 +28,9 @@ MIN_BODY_TOKENS = 16
 # A near match is within one token edit per this many tokens, and at least one edit.
 TOKENS_PER_EDIT = 20
 MAX_CALCULATION_EDITS = 4
-MAX_SHAPE_PAIRS = 30
 MAX_CATALOG_FUNCTIONS = 12
-BRANCH_CATALOG_HEADING = "Nearest other functions for each function this branch added:"
 MAX_NEIGHBOURS = 3
-NEIGHBOUR_FLOOR = 0.65
 NGRAM_SIZE = 2
-SHAPE_WIDTH = 12
 # (suffix, grammar file, tree-sitter language name)
 TYPESCRIPT_GRAMMARS = ((".tsx", "tsx", "tsx"), (".ts", "typescript", "typescript"))
 # One tree-sitter run per this many files: the XML of a whole large tree passes the 6G script memory cap.
@@ -80,26 +72,9 @@ class ShapePair(NamedTuple):
     distance: int  # 0 is a renamed copy
 
 
-class CatalogListing(NamedTuple):
-    added: FunctionShape
-    neighbours: list  # (FunctionShape, similarity), closest first
-
-
-class ShapeResult(NamedTuple):
-    pairs: list  # ShapePair
-    listings: list  # CatalogListing
-    notes: list  # strings: what was not read
-    skipped: str = ""  # why the whole pass did not run
-    uncataloged: int = 0  # added functions past MAX_CATALOG_FUNCTIONS that got no nearest-helper listing
-
-
 class FunctionsRead(NamedTuple):
     shapes: list  # FunctionShape
     notes: list  # strings: what was not read
-
-
-def skipped_result(reason):
-    return ShapeResult([], [], [], reason)
 
 
 # ------------------------------------------------------------------ Python
@@ -156,23 +131,8 @@ def python_functions(path, source_bytes):
     for node in ast.walk(tree):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
-        signature = f"{node.name}({ast.unparse(node.args)})"
-        shapes.append(
-            FunctionShape(
-                path,
-                node.name,
-                signature,
-                node.lineno,
-                node.end_lineno,
-                python_body_tokens(node),
-                frozenset(
-                    name
-                    for statement in node.body
-                    for call in ast.walk(statement)
-                    if isinstance(call, ast.Call) and (name := python_calls.called_name(call))
-                ),
-            )
-        )
+        body_tokens = python_body_tokens(node)
+        shapes.append(FunctionShape(path, node.name, node.lineno, node.end_lineno, body_tokens))
     return shapes
 
 
@@ -229,16 +189,7 @@ def ts_signature(name, element, lines):
     return f"{name}{text}"
 
 
-def ts_calls(element):
-    for call in element.iter("call_expression"):
-        callee = tree_sitter_xml.field_child(call, "function")
-        if callee is not None and callee.tag == "member_expression":
-            callee = tree_sitter_xml.field_child(callee, "property")
-        if callee is not None and callee.tag in ("identifier", "property_identifier") and callee.text:
-            yield callee.text
-
-
-def ts_functions(path, source_element, lines):
+def ts_functions(path, source_element):
     """The FunctionShape of every named function, method and arrow function in one `<source>` element."""
     shapes = []
     stack = [(child, source_element) for child in source_element]
@@ -250,14 +201,9 @@ def ts_functions(path, source_element, lines):
         name = ts_function_name(element, parent)
         if name is None:
             continue
-        signature = ts_signature(name, element, lines)
         first_line = int(element.get("srow")) + 1
         last_line = int(element.get("erow")) + 1
-        shapes.append(
-            FunctionShape(
-                path, name, signature, first_line, last_line, ts_body_tokens(element), frozenset(ts_calls(element))
-            )
-        )
+        shapes.append(FunctionShape(path, name, first_line, last_line, ts_body_tokens(element)))
     return shapes
 
 
@@ -286,8 +232,7 @@ def read_typescript(root_dir, paths, suffix, grammar, language):
             if path is None:
                 name = source.get("name")
                 return [], [tree_sitter_xml.tree_sitter_not_parsed_note(f"unexpected source name {name!r}")]
-            lines = (Path(root_dir) / path).read_bytes().split(b"\n")
-            shapes.extend(ts_functions(path, source, lines))
+            shapes.extend(ts_functions(path, source))
     return shapes, []
 
 
@@ -524,28 +469,6 @@ def find_pairs(changed_functions, functions, tests_pair=False):
     )
 
 
-def neighbour_priority(added, neighbour):
-    """Keep the shape score for display and admission. Rank stronger evidence of shared work first."""
-    other, score = neighbour
-    shared = len(added.operations & other.operations)
-    if shared < 2:
-        return score
-    # Discount tiny sets: two shared calls in a wrapper are weaker than six in a calculation.
-    return score + 2 * shared / (len(added.operations) + len(other.operations) + 6)
-
-
-def nearest_helpers(added, catalog, index):
-    """Admit neighbours by shape, then rank them by shared operations and shape."""
-    counts = sequence_similarity.ngram_counts(added.tokens, NGRAM_SIZE)
-    scored = [
-        (other, score)
-        for other, score in zip(catalog, index.scores(counts), strict=True)
-        if score >= NEIGHBOUR_FLOOR and not same_place(added, other)
-    ]
-    scored.sort(key=lambda entry: (-neighbour_priority(added, entry), function_key(entry[0])))
-    return scored[:MAX_NEIGHBOURS]
-
-
 def existing_helpers(functions, added_keys):
     """The functions an added one could have reused."""
     return [function for function in functions if is_comparable(function) and function_key(function) not in added_keys]
@@ -554,24 +477,6 @@ def existing_helpers(functions, added_keys):
 def ngram_index(functions):
     return sequence_similarity.MultisetIndex(
         sequence_similarity.ngram_counts(function.tokens, NGRAM_SIZE) for function in functions
-    )
-
-
-def catalog_listings(added_functions, functions, branch_added_keys):
-    """Rank every eligible addition against pre-existing helpers before limiting the report."""
-    if not added_functions:
-        return []
-    existing = existing_helpers(functions, branch_added_keys)
-    catalog = [function for function in existing if not source_paths.is_test_path(function.path)]
-    index = ngram_index(catalog)
-
-    listings = []
-    for added in added_functions:
-        neighbours = nearest_helpers(added, catalog, index)
-        if neighbours:
-            listings.append(CatalogListing(added, neighbours))
-    return sorted(
-        listings, key=lambda row: (-neighbour_priority(row.added, row.neighbours[0]), function_key(row.added))
     )
 
 
@@ -598,111 +503,3 @@ def read_change(diff_files, untracked, root_dir):
         if changed_lines.range_added(changed, function.path, function.first_line, function.last_line):
             added_functions.append(function)
     return ChangeRead(read.shapes, changed_functions, added_functions, read.notes, changed)
-
-
-def unlisted_result(root_dir):
-    return skipped_result(f"git could not list the files in {root_dir}")
-
-
-def result_of(change, pairs):
-    """The ShapeResult of a ChangeRead: `pairs`, and the catalog neighbours of each added function."""
-    added_keys = {function_key(function) for function in change.added}
-    listable = [
-        function
-        for function in change.added
-        if is_comparable(function) and not source_paths.is_test_path(function.path)
-    ]
-    listings = catalog_listings(listable, change.functions, added_keys)
-    uncataloged = max(0, len(listings) - MAX_CATALOG_FUNCTIONS)
-    return ShapeResult(pairs, listings[:MAX_CATALOG_FUNCTIONS], change.notes, uncataloged=uncataloged)
-
-
-def branch_shapes(diff_files, untracked, root_dir):
-    """The ShapeResult for the work tree at root_dir: pairs for each function that overlaps a changed line, and the
-    catalog neighbours of each function whose every line the branch added."""
-    change = read_change(diff_files, untracked, root_dir)
-    if change is None:
-        return unlisted_result(root_dir)
-    return result_of(change, find_pairs(change.changed, change.functions))
-
-
-# ------------------------------------------------------------------ output
-
-
-def shape_text(function):
-    words = list(function.tokens[:SHAPE_WIDTH])
-    if len(function.tokens) > SHAPE_WIDTH:
-        words.append("...")
-    return " ".join(words)
-
-
-def site_text(function):
-    return f"{function.path}:{function.first_line}-{function.last_line} {function.signature}"
-
-
-def uncataloged_text(count):
-    return (
-        f"{count} added function(s) past the first {MAX_CATALOG_FUNCTIONS} not cataloged "
-        "(ranked by best match; all eligible functions searched)"
-    )
-
-
-def shape_summary_line(result):
-    """The one summary line for the branch-prep header."""
-    if result.skipped:
-        return f"- shape clones: {result.skipped}"
-    notes = "".join(f"; {note}" for note in result.notes)
-    if result.uncataloged:
-        notes += f"; {uncataloged_text(result.uncataloged)}"
-    if not result.pairs and not result.listings:
-        return f"- no renamed-copy or near-match pair on changed functions{notes}"
-    renamed = sum(1 for pair in result.pairs if pair.distance == 0)
-    near = len(result.pairs) - renamed
-    listed = len(result.pairs[:MAX_SHAPE_PAIRS])
-    return (
-        f"- {renamed} renamed-copy and {near} near-match pair(s) on changed functions ({listed} listed), "
-        f"{len(result.listings)} added function(s) with nearest other functions, "
-        f"in the dispatch prompt below{notes}"
-    )
-
-
-def pair_section(pairs, title, kind_text):
-    lines = [title]
-    for pair in pairs:
-        lines.append(f"- {site_text(pair.changed)} ~ {site_text(pair.other)}{kind_text(pair)}")
-    return lines
-
-
-def catalog_lines(result, heading):
-    """The lines that list the nearest other functions of each added function, under `heading`; empty when there
-    are none."""
-    lines = []
-    if result.listings:
-        lines.append(heading)
-        lines.append("Ranked by shape similarity and shared operations; scores show shape similarity only.")
-    for listing in result.listings:
-        lines.append(f"- {site_text(listing.added)} shape: {shape_text(listing.added)}")
-        for neighbour, score in listing.neighbours:
-            lines.append(f"    - {site_text(neighbour)} [similarity {score:.2f}] shape: {shape_text(neighbour)}")
-    if result.uncataloged:
-        lines.append(uncataloged_text(result.uncataloged))
-    return lines
-
-
-def print_candidates(result):
-    """Print the pair lists and the catalog neighbours; nothing when there is nothing to judge."""
-    if not result.pairs and not result.listings:
-        return
-    listed = result.pairs[:MAX_SHAPE_PAIRS]
-    renamed = [pair for pair in listed if pair.distance == 0]
-    near = [pair for pair in listed if pair.distance > 0]
-    lines = ["Candidate shape clones (function bodies compared with names, attribute names and literals stripped):"]
-    lines.append("Compare boundaries, defaults and guards before reuse; matching shapes can behave differently.")
-    if renamed:
-        lines += pair_section(renamed, "Renamed copy (same normalized body):", lambda pair: "")
-    if near:
-        lines += pair_section(near, "Near match (token edits apart):", lambda pair: f" [{pair.distance} edit(s)]")
-    if len(result.pairs) > len(listed):
-        lines.append(f"{len(result.pairs) - len(listed)} more pair(s) not listed")
-    lines += catalog_lines(result, BRANCH_CATALOG_HEADING)
-    print("\n".join(lines))

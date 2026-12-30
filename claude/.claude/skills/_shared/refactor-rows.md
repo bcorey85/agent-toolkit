@@ -4,7 +4,7 @@ One plain command per row, all rows of a round in one Bash call (after `EnterWor
 
 ## Run row
 
-The `Run row:` command the prep printed plus `lane=<eng-spec|code|other> n_findings=<n> result=<PASS|PASS_WITH_WARNINGS|NEEDS_CHANGES>`. Empty-handed is `n_findings=0 result=PASS`.
+The `Run row:` command the prep printed, with `gate=` changed to the finder's name for each other finder, plus `lane=<eng-spec|code|other> n_findings=<n> result=<PASS|PASS_WITH_WARNINGS|NEEDS_CHANGES>`. Empty-handed is `n_findings=0 result=PASS`.
 
 ## Finding row
 

@@ -16,7 +16,6 @@ The caller gives you:
 - `<plan>` and `<N>` when a plan exists (`<N>` only for a phase).
 - Notes: in `phase` scope read `<run folder>/run-notes.txt` when present. This is the run notes file `/code`
   passes, not a second set of caller notes. Keep any separate caller notes.
-- Caller observations: save the caller's `HELPER TRIAL:` lines in `<state>`. Restore them on resume. Keep them local, out of `<notes>`, agent prompts, findings, verification and credit.
 - `<lane>`: the caller’s lane, else `none`.
 - `<state>`: the loop's state file the caller names; `<run folder>/review-loop.md` when the caller names none.
 - Seeded findings (/review findings=): a findings file the caller wrote, each finding with `file`, `line`, `severity` (`fix`, `ask`
@@ -80,13 +79,13 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
 - `phase` scope: no reviewer at all (go to Step 5's check).
 - Other scopes, round 1: `code-reviewer` and `docs-reviewer`; plus `test-reviewer` when any test file changed or the
   scope is `branch-exit`; plus
-  `domain-language-reviewer` when the repo tracks a glossary (`git ls-files ':(icase,glob)**/glossary.md'`); plus
+  `copy-reviewer` for copies in app code, and `domain-language-reviewer` for every name and word; plus
   `smell-reviewer`, the only one that looks for structure, comments, unasked files and breaks of repo rules on them.
   When the round has
   more than one file and 10 or more added lines, send one `code-reviewer` that runs the state lens, then the inputs
   lens (below), in sequence as two angles.
 - Other scopes, round 2: choose again on the round-2 diff: `code-reviewer` (one, no lens), `docs-reviewer`, and
-  `test-reviewer` when a test file changed, `domain-language-reviewer` when the repo tracks a glossary, and
+  `test-reviewer` when a test file changed, and
   `smell-reviewer` in every scope, so the fix diff still gets the comment and repo-rule checks.
 
 Send every reviewer of a round in ONE message, each with `subagent_type` set to its name and no `model` unless the caller names one.
@@ -96,22 +95,16 @@ Send every reviewer of a round in ONE message, each with `subagent_type` set to 
 Text that several prompts share may stand in `<run folder>/prompt-parts.md`. Read an earlier one before
 you Write it, and send no agent before this round's Write succeeded. If Write is refused, put the text in every prompt; `write_stop.py` does not take this file.
 
-Each reviewer's prompt, in this order:
+The copy-reviewer and the domain-language-reviewer get `Repo root: <repo>`, `Base: <base>` and `Ticket:` with the ticket's
+text, or with no ticket the request. The domain-language-reviewer also gets `Plan: <plan>`, with one, and the `Rulings of the
+user:` block. They get nothing else of this step.
+
+Every other reviewer's prompt, in this order:
 
 ```
 Review loop: <scope>
 Repo root: <repo>
 Inspect git diff <base> and read any untracked new files in: <the round's files, comma-joined>.
-```
-
-In the first round that sends code reviewers, give **one** reviewer the helper lookup below: the smell-reviewer if
-present, otherwise the code-reviewer. Skip it when no source files were added or edited.
-
-```
-After your independent pass, from the repo root run:
-python3 ~/.claude/skills/refactor/scripts/refactor_flow.py helpers --base <base> -- <those repo-relative files>
-Open each pair it lists. Report each real copy as a finding and edit nothing; NEXT: speaks to the builder.
-If the command fails, say why and continue.
 ```
 
 Then, for the code-reviewer only: `Churn: run git log --since=30.days --oneline -- <the round's files> and weigh the
@@ -164,7 +157,7 @@ reuses or sits next to. Read the whole enclosing function and every unchanged he
 A round with both kinds: each angle names the files of the smaller kind with that kind's text, and every other file
 with the other kind's text.
 
-End every reviewer prompt with:
+End every such prompt with:
 
 ```
 Every finding carries file:line, class and rule_id, under a Fix, Ask or Nit heading or with that tag where your report form uses tags.
@@ -178,6 +171,14 @@ python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <fix|as
 
 A report that names a missing prompt file is no review and gets no run row: send a fresh agent the same prompt once,
 with the shared text in it. That is no new round. A second such report ends the loop without credit.
+
+The lists of the copy-reviewer and the domain-language-reviewer have no labels. Make each item one finding, a `fix` at the first place it names:
+
+- a copy: `smell:S1`, class `duplication`;
+- a clash of words: `smell:S5`, class `naming`, kind `synonyms` or `two-meanings`;
+- a break of a written naming rule, the glossary or a ruling: `core:S4`, class `naming`, kind `wrong-word`, or `stale-entry` for a glossary entry that the diff makes untrue.
+
+Drop none, and never send a list back for a label. The two checks below are for the other reports.
 
 First check what each report, a PASS included, says it read. A file of the round is unread only when the reviewer did
 not read its whole diff. In round 2 a file that no fix changed is not unread when every round-1 reviewer read its diff.
@@ -372,10 +373,6 @@ In `phase` scope no credit command runs.
 
 `credit` on a clean ending is `reserved for /close-branch`; on a blocked ending, the reason the loop stopped.
 
-On either result, combine `HELPER TRIAL:` observations into one line: each distinct effect once, both sites and why,
-including disagreements and incomplete reasons. All `none` gives one `none` (no evidence). On resume omit only
-observations already shown to the user, not those still waiting for the branch close.
-
 For `addendum` only, report `coverage` on either action, separate from `credit`:
 - Use `git -C '<repo>' log --format='%H %s' '<base>..<saved HEAD>'` to name the commits in the pinned range. Show the range itself, exclusive at `<base>` and inclusive at the saved HEAD. If the log is empty, say the commit range is empty; uncommitted changes can still be in the diff. If the log fails, report the error rather than claiming a range was reviewed.
 - Call it reviewed only if a dispatched reviewer returned a complete review of that diff. Otherwise call it targeted, not reviewed. Seeded findings alone do not count as a review.
@@ -396,7 +393,6 @@ blocker: <the guard or setup text, or none>
 failed_check: <each failing check, one line each, or none>
 credit: <reserved for /close-branch, or why not>
 coverage: <addendum only: pinned range, commits or empty, review status, and earlier coverage>
-HELPER TRIAL: <combined line; omit without new reports>
 strays: <one line each: file, and the diff path; none when no pass left one>
 unread: <one line each: file and its reviewer; or none>
 read_in_part: <one line each: file and its reviewer; or none>

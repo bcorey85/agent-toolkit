@@ -14,7 +14,7 @@ When a hook blocks a command, check that path through a code read, the tests, or
 
 ### Pack rules
 
-Hand-offs: structure, naming, layout, dead weight, comment rules and bloat, and unasked files go to the smell seat; false prose, comments included, and prose rules to the docs seat; tests to the test seat. Max level: must-fix.
+Hand-offs: copies go to the copy-reviewer; names to the domain-language-reviewer; structure, layout, dead weight, comment rules and bloat, and unasked files go to the smell seat; false prose, comments included, and prose rules to the docs seat; tests to the test seat. Max level: must-fix.
 
 Owned rules: core:M1, core:M2, core:M3, core:M4, core:S2, core:S3, core:S4 (a written rule on behavior, security, contracts or cost), core:N, and the code rules below.
 

@@ -42,6 +42,7 @@ def main(argv=None):
         choices=(
             "none",
             "code-reviewer",
+            "copy-reviewer",
             "test-reviewer",
             "test-intent-reviewer",
             "docs-reviewer",
