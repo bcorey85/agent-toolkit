@@ -18,8 +18,6 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
 
 1. **Start the loop**, unless the text after `findings=` starts with `resume`. With no findings: end the run at once with one line asking for the findings, and start no loop. If `~/.claude/claude-comments.md` may hold inline comments, that line points the user at `/cc` rather than parsing that file here.
 
-   Read the code at each finding's line, clear the walk by the review loop's Step 1, then find that code's line again: the old one may count the notes.
-
    With `base=<ref>`, run `python3 ~/.claude/scripts/lib/review_credit.py explicit-base '<repo>' '<ref>'` once and use its JSON `base` and `scope`. Otherwise use `standalone` scope and the JSON `base` of `python3 ~/.claude/scripts/lib/review_credit.py review-base '<repo>'`. Stop on error before seeding or starting the loop.
 
    `<stamp>` is this run's `date -u +%Y%m%dT%H%M%SZ`; the findings and loop-end files carry it, so a second run never overwrites them. Write a fresh `<state>` whose first lines hold `<stamp>`, `<base>`, `<scope>`, the lane, the PR number the findings came with, each seeded finding's `comment_id`, and whether the args say the user reported the findings; a resume reads them from there. Write the findings to `<run folder>/seeded-findings-<stamp>.json`:
@@ -65,7 +63,7 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
 
    Offer one unlogged guard per logged escape class group in your closing line, per `~/.claude/skills/_shared/escape-ratchet.md`.
 
-3. **End the run** per `fork-runner.md` § Ending the run hands back. A STOP that waits on the user (an `ask`, a `blocker`, an unresolved `failed_check`, or `open` findings) ends with `To go on: /review findings= resume --repo <repo> <your feedback>`, except a walk `blocker`; a finished run has no `To go on:` line.
+3. **End the run** per `fork-runner.md` § Ending the run hands back. A STOP that waits on the user (an `ask`, a `blocker`, an unresolved `failed_check`, or `open` findings) ends with `To go on: /review findings= resume --repo <repo> <your feedback>`; a finished run has no `To go on:` line.
 
 4. **Resume** (the text after `findings=` starts with `resume`; the rest is the user's reply to the stop file). Read the stop file and `<state>`; `<stamp>`, `<base>`, `<scope>`, the saved addendum HEAD if present, the lane, the PR number, the `comment_id`s and the user-reported flag are the ones `<state>` holds.
    - The loop stopped on `action: ask`: go to the review loop's Step 6 with the rulings, then step 2.

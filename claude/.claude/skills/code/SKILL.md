@@ -13,8 +13,6 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 
 ## Start or go on
 
-When work resumes, even in a fresh session or after a user commit, run `clear-review-notes` separately before edits or staging. Report removals; stop on conflict. Recheck user edits. Include removal of committed notes in the next authorized change; never rewrite history.
-
 1. **Find the task.** A plan path or folder names it. With no argument, run `bash ~/.claude/scripts/tools/resolve-task-dir.sh`: exit 0 or 5 prints it; exit 3 or 4 means no run started, so say what it printed and how to name the work. With no plan file, the request is one phase: leave the plan arguments and plan steps out, and unless the thread already holds a size, estimate and say it before the first edit, as step 4 of `~/.claude/skills/pull-ticket/SKILL.md` does.
 2. **Pick the phase**: the number after the plan path, else the first `- [ ]` under `## Phase Status`. Read the plan's shared sections up to the first phase, this phase, the sections it cites, Testing Strategy, `acceptance-criteria.md` beside the plan and `03-decisions.md`; a sibling phase when you need it. If `acceptance-criteria.md` is missing for a task with behavior to prove, stop and report a plan defect; never write it yourself.
    - A Phase Status line with `— gate:` needs a release: who gave it, when, and for what. Without one, stop and name the condition.
@@ -32,14 +30,14 @@ When work resumes, even in a fresh session or after a user commit, run `clear-re
 5. **One version of each thing.** A second version is a defect even when the tests pass. Run the second-version check that `agents/coder.md` asks for before a hand-back, by its definition of a copy, now, before the phase stops. Also open every pair the helper search in `coder-core` listed, test helpers and test setup included, and change every site it names. Neither small size nor an existing pattern is a reason to keep two: name the rule that must be able to change for one and not the other. The stop names each pair left as two, with that rule. A repeat above 5 files gets one line there too, with its places and files; before the last stop it is no ask and holds no tick. Each later stop carries these lines on. The stop of the last phase before `/close-branch` asks once for all of them: move them here, or in a cleanup branch.
 6. Look at `git status --short`: no scratch files, and no path that is staged but gone from disk.
 
-**Commits.** Only stage or commit with permission. “Go” at a phase stop is that permission; a phase the user has already committed needs none, nor does the plan folder that planning commits (`~/.claude/skills/eng-spec/phases/7-handoff.md` step 18b). Remove the walk first and stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call.
+**Commits.** Only stage or commit with permission. “Go” at a phase stop is that permission; a phase the user has already committed needs none, nor does the plan folder that planning commits (`~/.claude/skills/eng-spec/phases/7-handoff.md` step 18b). Stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call.
 
 ## Phase end
 
 1. **Change note.** Only in a repo that has `.githooks/change-file-check`, run `python3 ~/.claude/scripts/code/phase_change_file.py`. On exit 1 write the change note it asks for and run it again. On exit 2 stop.
 2. **Lint and types**, on the finished tree: run the repo's own checks for what you changed, except one that an `Expected red:` line still leaves out, with the commands the repo documents, and any ban the phase sets, such as a search that must find nothing. Fix a real failure.
-3. **Tick** only with every started test result, each `agent-verified` result and no hold, unanswered ask, or failure that no `Expected red:` line covers. Change this `## Phase Status` row from `- [ ]` to `- [x]`; otherwise leave it open and say why. Any later edit except adding or removing intact walk notes reopens the phase: restore `- [ ]` and repeat phase end.
-4. **Stop.** Prepare `<run folder>/stop.md` (first block) and a one-screen reply (second block, `~/.claude/display.md`). Copy the commit subject exactly. Give each uncertainty, ask and human check its own line in both. Only unchanged earlier points needing no answer now may share a count pointing to `stop.md` in the reply. Follow `~/.claude/skills/_shared/walk.md` last, then send. One `/code` run builds one phase: start no other until the user has answered. The one exception is a lane on the toolkit or on agent-evals: it writes the same block, no walk notes, commits and goes on.
+3. **Tick** only with every started test result, each `agent-verified` result and no hold, unanswered ask, or failure that no `Expected red:` line covers. Change this `## Phase Status` row from `- [ ]` to `- [x]`; otherwise leave it open and say why. Any later edit reopens the phase: restore `- [ ]` and repeat phase end.
+4. **Stop.** Prepare `<run folder>/stop.md` (first block) and a one-screen reply (second block, `~/.claude/display.md`). Copy the commit subject exactly. Give each uncertainty, ask and human check its own line in both. Only unchanged earlier points needing no answer now may share a count pointing to `stop.md` in the reply. Follow `~/.claude/skills/_shared/walk.md` last, then send. One `/code` run builds one phase: start no other until the user has answered. The one exception is a lane on the toolkit or on agent-evals: it writes the same block with no walk stops, commits and goes on.
 
 Prepend `Waiting: yes <branch> <phase ID or hold> <low or high> <feature lines added plus deleted> <ask count>` to every `stop.md` (`?` if unknown; `no` for a lane going straight on). When this task's go or feedback restarts work, first change only that `yes` to `no`. Check each write with `waiting-stops --check '<run folder>/stop.md'`.
 ```
@@ -48,7 +46,7 @@ Task: <the task, as on the first line of run-notes.txt>
 
 New here: <up to three, a line each: a language or framework feature, a part, a rule and its home; `path:line`, what it is, why here>
 What changed: <before → after for the user, and the test or command that shows it>
-Read first: <walk count and starting point; paths without notes or none>
+Read first: <the walk's list, per `walk.md`>
 Size: <branch feature lines added plus deleted; tests separately; file count; planned or estimated range; amount remaining>
 Not yet: <regenerate `rg TODO` matches on lines added since the merge base, staged, unstaged and new files included: path:line and text. Where forbidden, reconcile this task's previous stop and carry outstanding cases here only. Say why safe and what cannot ship>
 Still uncertain: <a sentence each: every problem you found and left open, then what you could not settle or no test covers and what would settle it, then, as points of this same part marked `Not checked:`, up to three more cases of a changed rule that you did not check, likeliest to break first; or "nothing">
@@ -61,7 +59,7 @@ Next: read; say “go”. `Commit subject: <plan's Commit line or <ticket id>: P
 **New here:** <the paths, on one line>
 **Plan changed:** <only when you left it: each place in a few words, on one line>
 **Left as two:** <only when there are any: a line for each pair and its reason, and for each repeat above 5 files>
-**Read first:** <walk count and start>
+**Read first:** <the walk row, per `walk.md`>
 **Not yet:** <as in stop.md>
 **Size:** <as in stop.md>
 
