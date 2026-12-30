@@ -10,8 +10,8 @@ kind: "fix"
 components: ["skill/close-branch", "skill/peer-review", "agent/test-reviewer"]
 evidence: ["home evidence", "work log", "code read"]
 watches: []
-asked: "2026-12-30: the lead session of agent-evals asked for the wording. It passed on that the user wants only tests that pin a bug from /peer-review. Whether copies in test code go too is for the user to say"
-searched: {"by": "a session that did not write the change, with rg over the rule texts for open points, tests in /peer-review, scope: bug-pinning and nits", "others": ["scripts/lib/review_row_vocab.py stays: it enforces the limit of two nits that the core states"]}
+asked: "2026-12-30: the lead session of agent-evals asked for the wording. The user ruled at 12:22 that /peer-review reports nothing on test code but a test that pins a bug, whoever found it, and that this holds for copies in test code too. Passed on by the lead session of agent-evals"
+searched: {"by": "a session that did not write the change, with rg over the rule texts for open points, tests in /peer-review, scope: bug-pinning and nits", "others": []}
 unmeasured: "No session has run on the new texts and the rule meter did not run."
 ---
 
@@ -22,6 +22,7 @@ unmeasured: "No session has run on the new texts and the rule meter did not run.
 - `claude/.claude/skills/peer-review/SKILL.md`: the list of what the test-reviewer leaves out is gone. Its own file now says it.
 - `claude/.claude/skills/_shared/reviewer/packs/test.md`: `scope: bug-pinning` runs Intent steps 1 and 2 and reports only `PINS-BUG`. The own nit rule is gone.
 - `claude/.claude/skills/_shared/reviewer/core.md` and `claude/.claude/skills/_shared/review-loop.md`: the exception for a pack with its own nit rule is gone. No pack has one now.
+- `claude/.claude/scripts/lib/review_row_vocab.py` stays: it already enforces the limit of two nits that the core states.
 - `claude/.claude/agents/bug-reviewer.md`, `claude/.claude/agents/docs-reviewer.md`, `claude/.claude/agents/smell-reviewer.md` and `claude/.claude/agents/test-reviewer.md` are built from these.
 
 ## Evidence
