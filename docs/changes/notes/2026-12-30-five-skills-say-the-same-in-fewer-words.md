@@ -2,7 +2,7 @@
 type: "Change"
 change_type: "changed"
 title: "Five skills say the same in fewer words, and the word ceiling comes down"
-description: "Reasons, repeats and headings that give no order are out of /glossary, /list, /todos, /hillclimb and /drive. Every order, limit and exception stays. The ceiling on hand-written rule texts goes from 70,806 to 70,714 words."
+description: "Reasons, repeats and headings that give no order are out of /glossary, /list, /todos, /hillclimb and /drive. Every order, limit and exception stays. The ceiling on hand-written rule texts goes from 70,806 to 70,716 words."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-30T10:16:47-06:00"}
 seq: 5
 origin: "session-report"
@@ -21,7 +21,7 @@ searched: {"by": "the session that checked the cuts, which did not write them, w
 - `claude/.claude/skills/list/SKILL.md` and `claude/.claude/skills/todos/SKILL.md`: the sentences on what the output is for are gone. The sources, order, form and caps stay.
 - `claude/.claude/skills/hillclimb/SKILL.md`: the list of terms is gone. The skill it loads first defines them.
 - `claude/.claude/skills/drive/SKILL.md`: step 1 is shorter.
-- `tests/test_quality.py`: `MAX_RULE_TEXT_WORDS` is 70,714, 99 above the count.
+- `tests/test_quality.py`: `MAX_RULE_TEXT_WORDS` is 70,716, 101 above the count.
 
 ## Evidence
 
