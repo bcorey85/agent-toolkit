@@ -39,9 +39,13 @@ Two whole closes on the new texts, one an app, against two recorded ones. The li
 | Criteria checks after the repairs | 0.77 dollars (1.77), 2.5 minutes (13.4) | 1.50 dollars (0.90), two checks: **over the line of 0.80** |
 | Whole close | 19.13 dollars (20.60), 31.9 minutes (41) | 18.42 dollars (15.00), 33.4 minutes (19.5) |
 
-- On Actual the first fresh check found two faults that the repairs had just made. A second check followed.
-- On mealie the closing session, not the plan-verifier, ran the app with a short timer, and it had not read the timer sentence. With that run the check took 6.1 minutes.
-- Ships by its lines: nothing broke, every ticket criterion holds in the code by one reader, and one of price and minutes holds. A second reader calls six rare cases partly met; all six stood before the close.
+**One line of five is missed.** On Actual the criteria checks after the repairs cost 1.50 dollars, over the 0.80 set before. The first one found two faults that the repairs had just made, so a second one followed.
+
+**A second reader is stricter on the ticket criteria.** One reader finds every criterion met in the code. The other calls six rare cases partly met. All six stood before the close, but read that strictly this line is missed too.
+
+**The timer sentence was not at work in the run.** On mealie the closing session, not the plan-verifier, ran the app with a short timer, without having read the sentence. With that run the check took 6.1 minutes.
+
+**It ships by its lines, not as a saving.** Nothing broke, and the check on mealie ends within its 6 minutes. Two whole closes settle no price.
 
 ## Watch
 
