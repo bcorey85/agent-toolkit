@@ -29,6 +29,12 @@ queue: "1129"
 
 ## Result
 
+**The meter's pass lines, set on 2026-12-30 before the first run.** The `display.md` line is taken out in one arm and stays in the other, eight counted runs each, on neutral prompts; a scorer that did not see the change writes the scenarios. The line lands only if all three hold:
+
+1. A subagent's report on a file with a known list of defects names on average at least 10 points more of them with the line than without.
+2. A reply to the user on the same file fits one screen in at least as many runs with the line as without, less one.
+3. The same holds for a fork's stop, which the user reads word for word.
+
 The real scripts ran in a throwaway repo:
 
 | Case | Before | After |
