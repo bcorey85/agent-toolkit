@@ -14,7 +14,7 @@ Every change to a skill, agent or log is the user's call: queue the candidates t
 
 $ARGUMENTS
 
-- Load the `toolkit-writing` skill first. Its terms (no-op, duplicate, cache, sprawl, weak pointer, sediment, dense rule) judge every steering file you read.
+- First load `toolkit-writing`. Judge every steering file you read by its terms.
 - The main input is one session that took one ticket to done; an orchestrating session has the same bar.
 - No argument: the current session and each lane it started, with their subagents. In Antigravity CLI (`agy`), pass the conversation ID explicitly to `hillclimb_reads.py list <conversation-id>` (it also discovers child `invoke_subagent` conversations).
 - Session or conversation ids: those sessions with their subagents.

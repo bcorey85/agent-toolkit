@@ -4,13 +4,11 @@ description: List the changes proposed in this conversation as one numbered list
 disable-model-invocation: true
 ---
 
-# List — the proposed changes as a numbered list
-
-The user picks by number. Output is a list to choose from, not a report.
+# List
 
 ## Sources
 
-Only changes already proposed in this conversation: audit findings, review findings, diff hunks, phases. A file written in this session (a report, a diff) counts. Do no new scan, search or subagent: a change not yet proposed is not on the list.
+Include only changes already proposed in this conversation, including in session-written files: audit or review findings, diff hunks, phases. No new scans, searches or subagents.
 
 ## Order
 
@@ -28,7 +26,7 @@ Inside each tier, higher confidence first.
 ```
 
 - One line each. No sub-bullets, no evidence, no rationale.
-- Number continuously, flags included, so every item has one number.
+- Number continuously, including flags.
 - `Needs` is what it takes to ship: `direct` (a path or typo fix, edit plus change note), `meter` (a new or reworded rule, needs rule-meter runs first), `user` (the user decides).
 - Merge changes that must ship together into one item and name every location in it.
 - Name the file that holds the full text (report, diff) once, on the line after the list and before the closing line.

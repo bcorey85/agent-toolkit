@@ -18,7 +18,7 @@ Learning mode. I write each change, the user reads it in their editor, and nothi
 
 ## Instructions
 
-1. **Prerequisites first.** List what the work assumes: the `Assumes:` line, plus anything the steps need that it omits. For each one, ask the user: known, or teach first? Never assert "you already know this". Teach each unknown one before step 1, with something the user can run and see.
+1. **Prerequisites first.** List what the work assumes: the `Assumes:` line and what it omits. Ask the user "known, or teach first?" for each. Never assert "you already know this". Teach unknowns with runnable demonstrations before step 1.
 
 2. **Step list.** Break the work into ordered steps. One step is one file change of about 40 lines at most, and it introduces at most one new concept. Order the steps so each one runs or tests something: a thin path through data, API and report, not all tables first. Show the list as `N. path — what — concept`. The user approves or edits it. Write no code before approval.
 
