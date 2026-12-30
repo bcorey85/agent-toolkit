@@ -17,7 +17,6 @@ import sys
 
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / "lib"), str(SCRIPTS_DIR / "telemetry")]
-import agent_names
 import branch_identity
 import credited_review
 import review_credit
@@ -26,16 +25,6 @@ import script_utils
 
 CREDIT_RECORDED = "recorded"
 NO_WRITE_TEXT = "no credit was recorded: no default base ref, or the tree could not be fingerprinted"
-REVIEWER_ROLES = (
-    "none",
-    agent_names.BUG_REVIEWER_AGENT_TYPE,
-    "copy-reviewer",
-    "test-reviewer",
-    "test-intent-reviewer",
-    "docs-reviewer",
-    "domain-language-reviewer",
-    "smell-reviewer",
-)
 NO_RUN_TEXT = (
     "the credit is recorded, but no review run is logged for it, so a later escape cannot name the review it got past. "
     "For each reviewer that ran, log its run row, then record the credit again"
@@ -82,8 +71,16 @@ def main(argv=None):
     rec.add_argument(
         "--reviewers",
         nargs="+",
-        type=agent_names.canonical_agent_name,
-        choices=REVIEWER_ROLES,
+        choices=(
+            "none",
+            "bug-reviewer",
+            "copy-reviewer",
+            "test-reviewer",
+            "test-intent-reviewer",
+            "docs-reviewer",
+            "domain-language-reviewer",
+            "smell-reviewer",
+        ),
     )
     args = parser.parse_args(argv)
     if bool(args.scope) != bool(args.reviewers):

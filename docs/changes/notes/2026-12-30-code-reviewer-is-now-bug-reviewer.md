@@ -11,7 +11,7 @@ components: ["agent/code-reviewer", "agent/docs-reviewer", "agent/smell-reviewer
 evidence: ["user rule"]
 watches: []
 asked: "2026-12-30: the user ruled that the reviewer checks behavior only, so its name says so and no longer reads as a reviewer of everything or as Claude Code's own /code-review (agent-evals #1133)"
-proof: ["Runs of 2026-12-30 in a throwaway repo: loop_credit takes the old and the new name, the finding log refuses the same deferred row under both, and agent-cost adds the runs of both names into one row"]
+proof: ["Runs of 2026-12-30 in a throwaway repo: the finding log refuses the same deferred row under both, and agent-cost adds the runs of both names into one row"]
 unmeasured: "No review has run under the new name yet. The prompt is the same but for the name."
 searched: {"by": "a helper on Antigravity, and the session that landed it with a search of its own", "others": ["docs/agent-evals.md stays: old measurements keep the old name", "skills/_shared/reviewer/packs/bug.md stays: its rule IDs keep the prefix code, since old rows name them"]}
 queue: "1133"
@@ -20,7 +20,7 @@ queue: "1133"
 ## Change
 
 - `code-reviewer` is `bug-reviewer`: the agent, its pack, every text that sends it, the Pi settings and the tests. What it checks does not change.
-- `scripts/lib/agent_names.py` holds the one table of old names. The finding log, the review credit, the session readers and `agent-cost` read an old name through it.
+- `scripts/lib/agent_names.py` holds the one table of old names. The finding log, the session readers and `agent-cost` read an old name through it.
 - Old changes, findings and captured fixtures keep the old name, and so do the rule IDs that start with `code:`.
 - Files with changed text: `claude/.claude/agents/bug-reviewer.md`, `claude/.claude/agents/complexity-reviewer.md`, `claude/.claude/agents/docs-reviewer.md`, `claude/.claude/agents/plan-verifier.md`, `claude/.claude/agents/smell-reviewer.md`, `claude/.claude/agents/test-reviewer.md`, `claude/.claude/scripts/CLAUDE.md`, `claude/.claude/skills/_shared/review-loop.md`, `claude/.claude/skills/_shared/reviewer/packs/bug.md`, `claude/.claude/skills/_shared/reviewer/packs/docs.md`, `claude/.claude/skills/_shared/reviewer/packs/smell.md`, `claude/.claude/skills/_shared/reviewer/packs/test.md`, `claude/.claude/skills/close-branch/SKILL.md`, `claude/.claude/skills/peer-review/SKILL.md`.
 
