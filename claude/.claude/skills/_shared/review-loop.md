@@ -1,7 +1,7 @@
 # The review loop (prose)
 
 You run the review loop yourself: you dispatch the reviewers and the fix coder with the Agent tool, read their reports,
-run the checks, and decide each step. You never edit code or tests yourself, beyond Step 1's clearing of walk notes and Step 5's formatter run and put-back. Dispatch every agent
+run the checks, and decide each step. You never edit code or tests yourself, beyond Step 5's formatter run and put-back. Dispatch every agent
 per `~/.claude/skills/_shared/fork-runner.md` § Waiting on an Agent, a fresh one for every step;
 continue an earlier one only for Step 4's two retries.
 
@@ -48,11 +48,6 @@ Record what the user typed that settles a finding or asks for a change, a `/cc` 
 with `'\''` for each `'`. Put a failed record under `blocker:`. In a fork, only words marked `user:` in the args are `--by user`.
 
 ## Step 1: the diff of this round
-
-In round 1, first run `clear-review-notes` from `<repo>`: a stop's walk is no part of the diff. When it only
-says notes are still staged, go on and name those files, to stage again, under `walk:`. On any other failure, stop
-without credit and put its message under `blocker:`; the caller resolves it by `~/.claude/skills/_shared/walk.md`, and
-`To go on:` is this run's own command again, never a resume.
 
 For `addendum`, before the first diff, save `git -C '<repo>' rev-parse --verify HEAD` as the addendum HEAD in `<state>`.
 Stop on error without dispatching. Keep the pinned `<base>` and HEAD through both results and resume.
@@ -400,7 +395,6 @@ blocker: <the guard or setup text, or none>
 failed_check: <each failing check, one line each, or none>
 credit: <reserved for /close-branch, or why not>
 coverage: <addendum only: pinned range, commits or empty, review status, and earlier coverage>
-walk: <files whose notes Step 1 cleared, and those to stage again; omit when none>
 HELPER TRIAL: <combined line; omit without new reports>
 strays: <one line each: file, and the diff path; none when no pass left one>
 unread: <one line each: file and its reviewer; or none>

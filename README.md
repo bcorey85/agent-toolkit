@@ -15,7 +15,7 @@ covers that loop.
 | `claude/`  | `~/.claude/`                     | Agents, skills, hooks, rules, `settings.json` and the gate scripts        |
 | `pi/`      | `~/.pi/`                         | Pi extensions, settings and system prompt addendum                        |
 | `gemini/`  | `~/.gemini/`                     | Antigravity config, its security hook adapter and statusline              |
-| `scripts/` | `~/.local/bin/`                  | `clear-review-notes`, `waiting-stops`, `lane-status`, `agent-cost`, `agy-settings-fold` |
+| `scripts/` | `~/.local/bin/`                  | `waiting-stops`, `lane-status`, `agent-cost`, `agy-settings-fold` |
 | `tests/`   | not stowed                       | The toolkit suite and lint: `bash tests/run.sh`                           |
 | `docs/`    | not stowed                       | Change notes, script rules, and the evaluation and improvement-loop pages |
 
@@ -121,16 +121,11 @@ Each phase runs this sequence:
 3. The repo's change-file check, when it has one.
 4. It checks off the phase and reports what is not handled yet. Safe planned gaps have one `TODO:` at the decision,
    unless the repo forbids it. The change that handles the case removes the comment. None survive close.
-5. After checks it adds 3–6 temporary numbered review comments for the walk. Close does the same for the whole branch.
-   Read the diff and leave your remarks in hunk. Where comments cannot go, the walk uses hunk notes instead.
+5. After checks it posts a short walk as notes in hunk, in reading order. Close does the same for the whole branch.
+   Read the diff and leave your remarks in hunk. A stop that hunk cannot show stands in full in the stop file or the close report.
 
-At every phase stop run the human checks, then say **go**: it commits the phase and starts the next. To commit yourself, run
-`clear-review-notes` in the checkout first, then say go. To resume after `/clear`, use `/code resume <plan>`. `clear-review-notes` uses
-the worktree's Git run folder. It removes only intact recorded comments and stops on conflicts. If you already
-committed them, resuming removes them in the working tree for the next commit, not from history.
-
-Watchers can rerun on both writes; linters may flag temporary comments. Let the walk finish before saving in an
-editor. A formatter can change the notes or surrounding code; resolve any conflict and recheck real edits.
+At every phase stop run the human checks, then say **go**: it commits the phase and starts the next. You can also commit
+yourself, then say go. To resume after `/clear`, use `/code resume <plan>`.
 
 #### Which branch needs me?
 
