@@ -52,7 +52,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 4. **Targeted mode** — when the argument names specific code or a specific goal:
    - Read the referenced files; name the goal (structure, readability, perf, maintainability, pattern alignment)
    - **Ask the deletion question before the extraction question**: a different data model, moved decision, or stronger invariant making the complexity unnecessary (boundary checks, unrepresentable illegal states, one canonical owner).
-   - **Every change must earn its keep**: state what it deletes, what bug class it kills, or which smell:S4 finding (logic in the wrong module, `~/.claude/skills/_shared/reviewer/packs/smell.md`) it settles. Drop any other move that changes only the shape. Redesign (not refactor) → `/eng-spec`.
+   - **Every change must earn its keep**: state what it deletes, what bug class it kills, or which smell:S4 (`~/.claude/skills/_shared/reviewer/packs/smell.md`), smell:S5 or core:S4 finding it settles. Drop any other move that changes only the shape. Redesign (not refactor) → `/eng-spec`.
 
 5. **Dispatch the coder**:
 
@@ -77,7 +77,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    b. **Judgment dispatch**: the three in one message (omit `model` unless `+fast`), each with its printed prompt. Label the lists as in step 3b.
 
-   c. **Report the work list.** For each surviving finding: the sites, the proposed consolidation, and its route — an extraction in 5 files or fewer → a follow-up **targeted `/refactor`** invocation; `[design-decision]`, public-contract or more files → **`/eng-spec`**.
+   c. **Report the work list.** For each surviving finding: the sites, the proposed consolidation, and its route — an extraction or rename in 5 files or fewer → a follow-up **targeted `/refactor`** invocation; `[design-decision]`, public-contract or more files → **`/eng-spec`**.
 
    d. **Log** as step 5 does.
 

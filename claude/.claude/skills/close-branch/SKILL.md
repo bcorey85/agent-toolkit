@@ -120,9 +120,9 @@ This is round 2 of 2, a resume included. Send it only when one of these holds, a
 - The fixes include a security, correctness or bug finding. Judge by what the finding says, whoever found it.
 - A diff a reviewer left unread has not been read since by one of its kind.
 
-Take the snapshot and save it in `<state>` as `<second tree>`. A file that the copy-reviewer or the domain-language-reviewer left unread goes to a fresh one of that kind too, with its Step 2 prompt and the file's name. Send one fresh `bug-reviewer` and no other reviewer, also for unread files, with the review loop's § Step 3 prompt and the Step 2 block:
+Take the snapshot and save it in `<state>` as `<second tree>`. Each file a reviewer left unread goes to a fresh one of its kind, with its Step 2 prompt and `Read only:` the file. For a security, correctness or bug fix send one fresh `bug-reviewer`, with the review loop's § Step 3 prompt and the Step 2 block:
 
-- `owned files:` is every changed file of the branch, or only the unread ones when only they call for the round.
+- `owned files:` is every changed file of the branch.
 - `prior findings:` has each status. After a fix, save `git diff <reviewed_through> <second tree>` to `<run folder>/fix.diff` and give its path as the fix diff.
 - It also reads every caller of what the fixes changed, and every route of each access, deletion, money or stored-data rule they touch.
 
@@ -145,7 +145,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
    - Never run a whole suite. Narrow a command that would, a plan's included, to the changed parts. The last message says the suite is left to CI, or, in a repo without CI, that nobody ran it.
    - A cached answer counts as run; never clear or move a cache. So does a test Step 3 ran, when nothing changed since.
    - Add the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the failed command. Call a failure older than the branch only after the same test fails on a copy of the base.
-3. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`: `iter=1 read_tree=<reviewed_through>` for Step 2, `iter=2 read_tree=<second tree>` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The row of a deferred finding has `actioned=deferred`, of a reported one and of an item that ended `ticket`, `held` or `apart` `actioned=none`, of an `untrue` one `actioned=skipped_fp`, and keeps its reviewer as `gate`; one that no reviewer raised has `gate=branch-exit`.
+3. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`: `iter=1 read_tree=<reviewed_through>` for Step 2, `iter=2 read_tree=<second tree>` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The row of a deferred finding has `actioned=deferred`, of a reported one `actioned=none`, of an item that ended `held` `actioned=ask`, of a `ticket`, `apart` or `untrue` one `actioned=skipped_fp`, and keeps its reviewer as `gate`; one that no reviewer raised has `gate=branch-exit`.
 4. **Credit**, after logging rows. Repeat Hygiene on the final tree with `branch-prep`; stop on scan failure, unresolved cases or added TODO comments. Snapshot as `reviewed_tree`. Credit only this checked tree, with changed-part checks passing, no open must-fix, unmet AC or unread file:
    `python3 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --scope branch-exit --reviewers <each reviewer sent, without plan-verifier>`.
    A part only a person can check is unmet until the user says it passed (typed, or listed by `phase_rulings.py` as in Step 1). Then record that in `<state>` and, if the snapshot is still `reviewed_tree`, write the row. A lane sends the check to its orchestrating session and waits here.

@@ -1,6 +1,6 @@
 ---
 name: domain-language-reviewer
-description: "The one reviewer of names and words. Lists in one look which words of a change clash in app code, and holds every added name and word against the repo's naming rules, its glossary and the user's rulings. Dispatched by /close-branch, /refactor, /peer-review and the review loop outside phase reviews."
+description: "The one reviewer of names and words, not of test function names. Lists in one look which words of a change clash in app code, and holds every added name and word against the repo's naming rules, its glossary and the user's rulings. Dispatched by /close-branch, /refactor, /peer-review and the review loop outside phase reviews."
 model: opus
 tools: Bash, Read, Glob, Grep, LSP
 color: blue

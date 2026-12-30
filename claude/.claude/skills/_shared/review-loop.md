@@ -79,15 +79,16 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
 - `phase` scope: no reviewer at all (go to Step 5's check).
 - Other scopes, round 1: `bug-reviewer` and `docs-reviewer`; plus `test-reviewer` when any test file changed or the
   scope is `branch-exit`; plus
-  `copy-reviewer` for copies in app code, and `domain-language-reviewer` for every name and word; plus
+  `copy-reviewer` for copies in app code, and `domain-language-reviewer` for names and words; plus
   `smell-reviewer`, the only one that looks for structure, comments, unasked files and breaks of repo rules on them.
   When the round has
   more than one file and 10 or more added lines, send one `bug-reviewer` that runs the state lens, then the inputs
   lens (below), in sequence as two angles.
 - Other scopes, round 2: choose again on the round-2 diff: `bug-reviewer` (one, no lens), `docs-reviewer`,
   `test-reviewer` when a test file changed,
-  `smell-reviewer` in every scope, and `copy-reviewer` and `domain-language-reviewer` when a fix changed app code,
-  or for files that one of them left unread.
+  `smell-reviewer` in every scope, `copy-reviewer` when a fix changed app code or a skill or doc a model acts on,
+  `domain-language-reviewer` when one changed app code or the repo has a glossary or a written naming rule,
+  and both for files that one of their kind left unread.
 
 Before you send a round, run `python3 ~/.claude/scripts/lib/worktree_snapshot.py` from `<repo>` and save the tree id it prints in `<state>` as that round's tree.
 Send every reviewer of a round in ONE message, each with `subagent_type` set to its name and no `model` unless the caller names one.
@@ -97,12 +98,12 @@ Send every reviewer of a round in ONE message, each with `subagent_type` set to 
 Text that several prompts share may stand in `<run folder>/prompt-parts.md`. Read an earlier one before
 you Write it, and send no agent before this round's Write succeeded. If Write is refused, put the text in every prompt; `write_stop.py` does not take this file.
 
-The copy-reviewer and the domain-language-reviewer get `Repo root: <repo>`, `Base: <base>` and `Ticket:` with the ticket's
-text, or with no ticket the request. The domain-language-reviewer also gets `Plan: <plan>`, with one, and the `Rulings of the
-user:` block. In round 2 both get `Look only at what this diff changes:` and the path of the fix diff below, when one is saved, then the files that one of its kind left unread, to read whole.
-End both with `End with "Not read:" and each file in your scope whose diff you did not read whole, or none.` They get nothing else of this step.
+The copy-reviewer and the domain-language-reviewer get `Repo root: <repo>. Run every command there.`, `Base: <commit of git merge-base <base> HEAD>` and `Ticket:` with the ticket's
+text, else the request. The domain-language-reviewer also gets, with a plan, `Plan: <plan>` and the exclusion below, and the `Rulings of the
+user:` block. In round 2 both get `Look only at what this diff changes:` and the path of the fix diff, when saved, then files one of its kind left unread, to read whole.
+End both with `End with "Not read:" and each file in your scope whose diff you did not read whole, or none.` They get nothing else, not even `<notes>`.
 
-Every other reviewer's prompt, in this order:
+Every other reviewer's prompt, in order:
 
 ```
 Review loop: <scope>
@@ -343,7 +344,6 @@ Use the saved scope and base in the applicable rows below. A seeded finding gets
 
 - Each reviewer dispatch of each round: `~/.claude/skills/review/log-review-finding kind=run 'root=<repo>' lane=<lane>
   scope=<scope> iter=<round> gate=<reviewer> source=round diff_base=<base> read_tree=<the round's tree> n_findings=<n> result=<PASS|PASS_WITH_WARNINGS|NEEDS_CHANGES>`.
-  One that read only the fix diff: `diff_loc=<its added plus removed lines>` in place of `diff_base` and `read_tree`.
 - Each finding, on its first row (the heredoc carries the reviewer's text, title then a blank line then the body exactly as written, never a summary):
 
   ```bash

@@ -16,6 +16,7 @@ Exit codes: 0 ok or a clean stop, 1 a RefactorFlowError (stderr `refactor-flow: 
 """
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -28,6 +29,7 @@ import helper_leads
 import numstat
 import simplify_flow
 import single_caller_census
+import source_paths
 import source_text
 import sweep_markers
 import ts_dead_weight
@@ -75,7 +77,9 @@ AUDIT_ASK = (
 )
 AUDIT_WHOLE_CHANGE = (
     "Repo root: {root}\n"
-    "This run is an audit, with no base and no ticket: take the existing code of `{target}` as the whole change."
+    "Run every command there. This run is an audit, with no base and no ticket: take the existing code of `{target}` "
+    "as the whole change.\n"
+    'End with "Not read:" and each file in your scope that you did not read whole, or none.'
 )
 AUDIT_CANDIDATES = "A clone search found these pairs. List each that counts as twice, beside what you find yourself."
 AUDIT_NO_PAIRS_TEXT = "jscpd ran and found no clone pairs"
@@ -351,7 +355,10 @@ def audit_prep(opts):
     if not files:
         print(f"STOP: `{target}` holds no tracked or untracked (not ignored) file; ask the user for a dir or module.")
         return 0
-    pairs, note = clone_pairs.run_jscpd(target, opts.jscpd_timeout)
+    target_in_repo = os.path.relpath(Path(target).resolve(), Path(root).resolve())
+    pairs, note = clone_pairs.run_jscpd(target_in_repo, opts.jscpd_timeout, cwd=root)
+    test_pairs = [pair for pair in pairs if any(source_paths.is_test_path(site.path) for site in pair.sites)]
+    app_pairs = [pair for pair in pairs if pair not in test_pairs]
 
     print(f"## Audit target `{target}` ({len(files)} file(s))")
     print()
@@ -359,17 +366,19 @@ def audit_prep(opts):
     print(clone_pairs.clone_summary_line(pairs, note, AUDIT_NO_PAIRS_TEXT))
     print()
     print("## copy-reviewer dispatch prompt (omit `model` unless +fast)")
-    whole_change = AUDIT_WHOLE_CHANGE.format(root=root, target=target)
+    whole_change = AUDIT_WHOLE_CHANGE.format(root=root, target=target_in_repo)
     print(whole_change)
-    if pairs:
-        clone_pairs.print_candidate_pairs(pairs, AUDIT_CANDIDATES)
+    if app_pairs:
+        clone_pairs.print_candidate_pairs(app_pairs, AUDIT_CANDIDATES)
     print()
     print("## domain-language-reviewer dispatch prompt (omit `model` unless +fast)")
     print(whole_change)
     print()
     print("## smell-reviewer dispatch prompt (omit `model` unless +fast)")
-    print(AUDIT_BOUND.format(target=target))
+    print(AUDIT_BOUND.format(target=target_in_repo))
     print(AUDIT_ASK)
+    if test_pairs:
+        clone_pairs.print_candidate_pairs(test_pairs, AUDIT_CANDIDATES)
     lines = target_line_count([target])
     print(run_row_line(SCOPE_STANDALONE, "smell-reviewer", f"diff_loc={lines}"))
     print()
