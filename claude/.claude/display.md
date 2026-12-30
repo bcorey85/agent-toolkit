@@ -8,6 +8,7 @@ Every message to the user fits one laptop screen: at most 30 lines, blank ones i
 - Too much to fit → each part that a skill asks for gets one short line, and the full text goes in a file that the message names. Every ask, failure and uncertain point keeps one row of at most 75 characters: what goes wrong, and for whom. Why and where stand in the file.
 - Too many asks to fit → one line each with your recommendation, the costliest first.
 - Longer only when the user asks for it.
+- A subagent's report to the session that started it has no such limit.
 
 ## Asks to the User
 
