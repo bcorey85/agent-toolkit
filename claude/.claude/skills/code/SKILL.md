@@ -46,7 +46,7 @@ Task: <the task, as on the first line of run-notes.txt>
 
 New here: <up to three, a line each: a language or framework feature, a part, a rule and its home; `path:line`, what it is, why here>
 What changed: <before → after for the user, and the test or command that shows it>
-Read first: <each walk stop's `path:line` and title, in reading order; paths without a stop, or none>
+Read first: <the walk's list, per `walk.md`>
 Size: <branch feature lines added plus deleted; tests separately; file count; planned or estimated range; amount remaining>
 Not yet: <regenerate `rg TODO` matches on lines added since the merge base, staged, unstaged and new files included: path:line and text. Where forbidden, reconcile this task's previous stop and carry outstanding cases here only. Say why safe and what cannot ship>
 Still uncertain: <a sentence each: every problem you found and left open, then what you could not settle or no test covers and what would settle it, then, as points of this same part marked `Not checked:`, up to three more cases of a changed rule that you did not check, likeliest to break first; or "nothing">
@@ -59,7 +59,7 @@ Next: read; say “go”. `Commit subject: <plan's Commit line or <ticket id>: P
 **New here:** <the paths, on one line>
 **Plan changed:** <only when you left it: each place in a few words, on one line>
 **Left as two:** <only when there are any: a line for each pair and its reason, and for each repeat above 5 files>
-**Read first:** <how many notes in hunk, and where to start; how many stops only in `stop.md`>
+**Read first:** <the walk row, per `walk.md`>
 **Not yet:** <as in stop.md>
 **Size:** <as in stop.md>
 

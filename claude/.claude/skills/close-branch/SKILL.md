@@ -160,7 +160,7 @@ The parts of the report:
 **Checks:** <what passed; each that failed; each not run or left to CI>
 **Not reviewed:** <each file and fix no reviewer read, or "nothing">
 **Only a person can check:** <how many checks, named by phase or AC; the report has the steps>
-**Walk:** <how many notes in hunk, and where to start; how many stops only in the report>
+**Walk:** <the walk row, per `walk.md`>
 **Full report:** <path of `<state>`, from the repo root when it is inside>
 
 **Left in the code:**

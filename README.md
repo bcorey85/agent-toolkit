@@ -121,7 +121,7 @@ Each phase runs this sequence:
 3. The repo's change-file check, when it has one.
 4. It checks off the phase and reports what is not handled yet. Safe planned gaps have one `TODO:` at the decision,
    unless the repo forbids it. The change that handles the case removes the comment. None survive close.
-5. After checks it posts a walk of 3–6 stops as notes in hunk, in reading order. Close does the same for the whole branch.
+5. After checks it posts a short walk as notes in hunk, in reading order. Close does the same for the whole branch.
    Read the diff and leave your remarks in hunk. A stop that hunk cannot show stands in full in the stop file or the close report.
 
 At every phase stop run the human checks, then say **go**: it commits the phase and starts the next. You can also commit

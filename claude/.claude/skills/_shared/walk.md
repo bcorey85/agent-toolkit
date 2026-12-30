@@ -10,7 +10,8 @@ Post the walk last from the checkout root: at a phase after checks, diff read, t
 hunk-notes --note "text without backticks or $" path:from-to --note "text" path:from-to
 ```
 
-- A note lands only on a new-side line that hunk shows. A stop on deleted code anchors on the nearest shown line and says what was removed.
+- A stop on deleted code anchors on the nearest new-side line that hunk shows and says what was removed.
 - At a close with every change staged or committed, start the call with `--base <base>`: the plain diff is empty.
 - List each stop's `path:line` and title, then paths without a stop, in `stop.md` for a phase, in the close report for a close: a restarted hunk or the next `hunk-notes` call loses the notes.
 - Add the note text there for each `not posted:` stop, or for all when the call fails, and name that file in the reply. Don't repeat posted text.
+- The walk row of the reply says how many notes are in hunk, where to start, and how many stops stand only in that file.
