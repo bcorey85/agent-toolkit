@@ -29,7 +29,7 @@ Log the firing (non-blocking; skip if audit skipped):
   lane=test-audit \
   test_intent_ran=1 test_intent=<n findings> tests_added=<the auditor's Tests added header> culled=<n> weak=<n> \
   requires_mutation=<n> mutation_equivalent=<n of those the tester ruled EQUIVALENT> \
-  mutation_open=<n still INDETERMINATE or unrouted> \
+  mutation_open=<n still open> \
   result=<clean|findings>
 ```
 

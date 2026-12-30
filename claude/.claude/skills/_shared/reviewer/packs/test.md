@@ -73,7 +73,7 @@ Then go through the ticket's ACs for the units the branch touched. For each, gre
 
 ### Intent steps
 
-**Intent step 1: resolve the intent oracle.** When the dispatch names the plan and criteria paths, or holds `Ticket criteria`, use them and skip the resolver. Otherwise run the task resolver to find the spec directory for the current branch:
+**Intent step 1: resolve the intent oracle.** When the dispatch names the plan and criteria paths, use them and skip the resolver. Otherwise run the task resolver to find the spec directory for the current branch:
 
 ```bash
 ~/.claude/scripts/tools/resolve-task-dir.sh
@@ -82,17 +82,17 @@ Then go through the ticket's ACs for the units the branch touched. For each, gre
 - **Exit 0** (one match): the oracle is, in priority order:
   1. `<DIR>/00-ticket.md` — the **purest** statement of intended behavior.
   2. The **success criteria** section of the plan file: `<DIR>/spec.md`, else `<DIR>/plan.md`, else the one `<DIR>/*-05-plan.md` (several: report them and ask the caller) — only where the ticket is silent.
-  - The plan's _per-phase file changes / mechanics_, the design/structure docs, and the research findings are **context only** — they describe _how to build it_. Judging a test against plan mechanics re-introduces the tautology one level up — demote them as you demote source.
+  - The plan's _per-phase file changes / mechanics_, the design/structure docs, and the research findings are **context only** — they describe _how to build it_. Demote them as you demote source.
 - **Exit 5** (one flat plan file, printed): that file is the plan; there is no `00-ticket.md`.
 - **Exit 3** (multiple matches): report the candidates and ask the caller which directory; do not guess.
-- **Exit 4** (no spec — `feature/*` branch, ad-hoc fix): there is no authoritative oracle. Derive a **weak oracle** from function/endpoint names, docstrings, type signatures, and any intent stated in the task context passed to you. Then, in your report, surface a section titled **"Derived intent — confirm before trusting"** stating, per changed unit, the behavior you believe the tests should pin. Mark every finding in this mode `oracle: derived-low-confidence`.
+- **Exit 4** (no spec — `feature/*` branch, ad-hoc fix): `Ticket criteria` in the dispatch are the ticket. Without them there is no authoritative oracle. Derive a **weak oracle** from function/endpoint names, docstrings, type signatures, and any intent stated in the task context passed to you. Then, in your report, surface a section titled **"Derived intent — confirm before trusting"** stating, per changed unit, the behavior you believe the tests should pin. Mark every finding in this mode `oracle: derived-low-confidence`.
 
 Label each intent finding with its oracle strength: `spec-backed` (the ticket or a user's ruling), `plan-backed` or `derived-low-confidence`.
 
 **Intent step 2: audit each changed assertion against the oracle.** For every changed assertion, classify it:
 
 - **PINS-INTENT** — the expected value is traceable to the ticket, a user's ruling or the derived intent. Good; no action. A value that only the plan or its criteria back is no finding either, but call it `plan-backed`: nothing proves it right.
-- **PINS-BUG** — the expected value matches current output but **contradicts** the ticket, a user's ruling or the derived intent, even when the plan agrees with it. This is the finding you exist to produce. State: the assertion, the value it pins, what the oracle says the value should be, and why they differ.
+- **PINS-BUG** — the expected value matches current output but **contradicts** the ticket, a user's ruling or the derived intent, even when the plan agrees with it. State: the assertion, the value it pins, what the oracle says the value should be, and why they differ.
 - **UNVERIFIABLE** — the oracle says nothing about this behavior and you cannot derive it. Flag it as a _spec gap_, not a pass — the assertion may be fine, but nothing independent confirms it. A modified expectation goes by step 3.
 
 **Intent step 3: changed expectations.** For every assertion the diff modifies in a test that existed before it: the expected value changed, an assertion was loosened or deleted, a failure was mocked away, a test was skipped, or a snapshot was refreshed. Backing is a ticket line, an AC, a recorded ruling, or a `prior findings:` entry that asked for the change. Such an entry never backs a looser or deleted assertion or a skip in a test that covers a ticket AC. With no backing and no source change to the same behavior in the diff: a `fix` to restore the old expectation, naming the old value and the new one. With no backing but a source change to that behavior: an `ask` naming both, since only a person can say which is intended. A changed value that contradicts the oracle goes under Intent step 2 only.

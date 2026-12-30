@@ -22,7 +22,7 @@ queue: "1111"
 - The close reports an old defect in code that the branch has no part in. It no longer has to fix it, prove it harmless or stop for an ask. A defect that breaks an AC still may not end that way.
 - A file that the prompt keeps from the reviewer, such as a plan's questions, no longer counts as unread and no longer costs the credit.
 - Lines of new files that git does not track yet count toward the size of a review.
-- In a close every reviewer gets the ticket's criteria, not the code reviewer alone. With them in its prompt, the test reviewer uses them and searches for no plan folder. Both of its asks on an expected value carry a rule.
+- In a close every reviewer gets the ticket's criteria, not the code reviewer alone. With them in its prompt and no plan folder, the test reviewer takes them as the ticket. Both of its asks on an expected value carry a rule.
 - `/refactor`: the script's list holds the accepted asks, as the skill's does.
 - `/triage` gives the user the `/debug` line to type, since only the user can start it.
 - The reason why only a person can check an AC stands on its own line.
@@ -35,7 +35,7 @@ queue: "1111"
 - A test file split off for length is no unasked file. A repeat that the builder had to hold is no misplaced helper; it can still be reported as a copy.
 - A lane's last push takes only what the close has not pushed.
 - A skill's gotcha line carries no date.
-- The user can keep the plan folder at the end of a close. The close then commits and says that it is not recorded as done.
+- The user can keep the plan folder at the end of a close. The close then commits the reviewed tree, no other, and says that it is not recorded as done.
 - `/cc`: two comments of one second in one file have two ids. A deferred comment is listed until 48 hours after it was written, and the summary says when it goes.
 - `/test-audit` sends every `fix` finding on. A mutation that only another test catches leaves the cut standing.
 - A review stop names every failing check, and an answer to one reruns it.
@@ -48,7 +48,7 @@ queue: "1111"
 
 ## Evidence
 
-Three free helpers searched the texts blind for the fourth time. A judge read both places of each of 213 rows and held 38 as real: 2 of medium cost, 25 low, 11 without cost. 25 of them are repaired here. A free helper then read the change and found 21 places where it still clashed and 4 lost orders; the note lists what became of the ones that count.
+Three free helpers searched the texts blind for the fourth time. A judge read both places of each of 213 rows and held 38 as real: 2 of medium cost, 25 low, 11 without cost. 25 of them are repaired here. A free helper then read the change and found 21 places where it still clashed and 4 lost orders; the note lists what became of the ones that count. A second session read the pushed change and found two orders that lost a check (the plan for the test reviewer, the reviewed tree when the folder stays) and two small ones; all four are repaired.
 
 ## Result
 
