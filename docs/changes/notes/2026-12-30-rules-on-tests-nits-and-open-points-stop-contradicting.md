@@ -10,7 +10,7 @@ kind: "fix"
 components: ["skill/close-branch", "skill/peer-review", "agent/test-reviewer"]
 evidence: ["home evidence", "work log", "code read"]
 watches: []
-asked: "2026-12-30: the lead session of agent-evals asked for the wording. It passed on that the user wants only tests that pin a bug from /peer-review. Whether copies in test code go too is for the user to say"
+asked: "2026-12-30: the lead session of agent-evals asked for the wording. The user ruled at 12:22 that /peer-review reports nothing on test code but a test that pins a bug, whoever found it, and that this holds for copies in test code too. Passed on by the lead session of agent-evals"
 searched: {"by": "a session that did not write the change, with rg over the rule texts for open points, tests in /peer-review, scope: bug-pinning and nits", "others": ["scripts/lib/review_row_vocab.py stays: it enforces the limit of two nits that the core states"]}
 unmeasured: "No session has run on the new texts and the rule meter did not run."
 ---
