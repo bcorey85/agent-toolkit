@@ -12,6 +12,7 @@ allowed-tools:
     LSP,
     Skill,
     mcp__jira__getJiraIssue,
+    mcp__jira__getAccessibleAtlassianResources,
   ]
 ---
 
@@ -41,9 +42,9 @@ Arg is a PR number, URL, or head branch. Resolve with `gh pr view <arg> --json n
 Set `caller`: `own-branch` when the PR author's login equals `gh api user --jq .login`, else `teammate`. Log the run once:
 
 ```bash
-if "$HOME/.claude/scripts/telemetry/telemetry_enabled.sh" 2>/dev/null; then
+if ~/.claude/scripts/telemetry/telemetry_enabled.sh 2>/dev/null; then
   jq -cn --arg caller "<own-branch|teammate>" '{skill: "peer-review", caller: $caller}' \
-    | "$HOME/.claude/scripts/telemetry/append-jsonl-row" review_scope >/dev/null || true
+    | ~/.claude/scripts/telemetry/append-jsonl-row review_scope >/dev/null || true
 fi
 ```
 

@@ -12,7 +12,9 @@ allowed-tools:
     Agent,
     SendMessage,
     mcp__jira__getJiraIssue,
+    mcp__jira__getAccessibleAtlassianResources,
     mcp__claude_ai_Atlassian__getJiraIssue,
+    mcp__claude_ai_Atlassian__getAccessibleAtlassianResources,
   ]
 ---
 
@@ -61,7 +63,7 @@ or open an issue for it.
 
 ## Persistence and order
 
-The task directory is the memory. Persist each phase's output before advancing:
+The task directory is the memory. Persist each phase's output first:
 `00-ticket.md`, `01-questions.md`, `02-research.md`, `03-decisions.md`, then
 `spec.md`. Never ask for save approval or delete the artifacts at handoff.
 

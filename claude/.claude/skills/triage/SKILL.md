@@ -11,7 +11,9 @@ allowed-tools:
     Agent,
     Skill,
     mcp__jira__getJiraIssue,
+    mcp__jira__getAccessibleAtlassianResources,
     mcp__claude_ai_Atlassian__getJiraIssue,
+    mcp__claude_ai_Atlassian__getAccessibleAtlassianResources,
   ]
 ---
 

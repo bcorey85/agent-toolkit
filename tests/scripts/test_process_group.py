@@ -24,10 +24,14 @@ MARKER = "process-group-test-marker"
 class ProcessGroupTest(unittest.TestCase):
     def sleeper(self):
         process = subprocess.Popen(
-            [sys.executable, "-c", "import time; time.sleep(60)", MARKER], start_new_session=True
+            [sys.executable, "-c", "import time; print('ready', flush=True); time.sleep(60)", MARKER],
+            start_new_session=True,
+            stdout=subprocess.PIPE,
         )
         self.addCleanup(process.wait)
         self.addCleanup(process.kill)
+        self.addCleanup(process.stdout.close)
+        self.assertEqual(process.stdout.readline(), b"ready\n")
         return process
 
     def test_command_line_names_a_running_process_and_is_empty_for_a_gone_one(self):
