@@ -31,9 +31,9 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    **Ruled asks**: when the invoking message lists asks already ruled in this run, drop every finding that matches one, never undo its outcome, and pass the list to each reviewer you dispatch.
 
-2. **Determine the mode** — first match wins, reading the argument from `## Code to refactor` below:
-   - Starts with `simplify`, or names a target plus a complexity complaint ("this is too complex", "reduce the complexity in X", "why is this so convoluted") → **Simplify mode** (step 7). Bare `simplify` with no target: list top-level source dirs and ask — never the whole repo in one dispatch.
-   - Starts with `audit` → **Audit mode** (step 6). Bare `audit` with no target: list top-level source dirs and ask — never the whole repo in one dispatch.
+2. **Determine the mode** — first match wins, reading the argument from `## Code to refactor` below. Bare `simplify` or `audit` with no target: list top-level source dirs and ask — never the whole repo in one dispatch.
+   - Starts with `simplify`, or names a target plus a complexity complaint ("this is too complex", "reduce the complexity in X", "why is this so convoluted") → **Simplify mode** (step 7).
+   - Starts with `audit` → **Audit mode** (step 6).
    - Empty or generic ("cleanup", "final pass", "second pass", "the branch") → **Branch audit mode** (step 3).
    - Otherwise → **Targeted mode** (step 4).
 

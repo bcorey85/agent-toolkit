@@ -14,4 +14,10 @@ Dispatch every agent in the foreground (omit `run_in_background`): the Agent cal
 
 ## Ending the run hands back
 
+**End the run only at a STOP or at the end of the run.** From the loop's result block the stop holds:
+
+- `action: done`: `reason`, each `fixed`, `skipped`, `advisory` and `rejected` finding in one line, each `open` finding, any `blocker` and `failed_check`, and `credit`.
+- `action: ask`: each ask (id, `file:line`, title, detail), blocker and failed check. Never rule a user-handed ask yourself.
+- Either action: `coverage` and `walk` verbatim when present, unless the stop is cut, each on its own line outside credit; each `strays`, `unread` and `read_in_part` line that is not `none`; and the combined `HELPER TRIAL:` line if present, outside the findings.
+
 Write the final stop text to the skill's stop file with the Write tool. One that overflows a screen: first save it whole under `## Stop` in `<state>`, then cut it as `~/.claude/display.md` § One Screen says, naming that file. Keep whole any `!` line the skill puts in the stop, and a row for each `open` finding, each should-fix left in and each stray; shorten `fixed`, `skipped`, `advisory` and `coverage` first. Your final reply is then only the line `Stop written: <absolute path of the stop file>. Unless the skill you are running says how to read it, read that file and say it word for word.` When you wrote no stop file, the final reply is the stop text itself. A stop states what stopped and what happens next, ends with the skill's `To go on:` line when the skill's rules call for one, never ends on a question, and never calls `AskUserQuestion`.
