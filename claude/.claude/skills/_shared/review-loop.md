@@ -198,7 +198,7 @@ Recheck it:
 
 - If the corrected report is absent or missing any non-nit finding, STOP with the report and error, without credit.
 - If the corrected report is complete and only `check-labels` still fails on one or more findings, keep every finding
-  under its reported heading (`Fix`, `Ask` or `Nit`; nits by the pack's own nit rule, else at most two and none beside a `fix`), drop `level`
+  under its reported heading (`Fix`, `Ask` or `Nit`; at most two nits, none beside a `fix`), drop `level`
   and `rule_id` on each rejected finding (replacing any invalid or missing `class` with `other`), re-run `check-labels`
   once on the remaining findings if any, record the label error in `<state>`, and sort them by the list below.
 

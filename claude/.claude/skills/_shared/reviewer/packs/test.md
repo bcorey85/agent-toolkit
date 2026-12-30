@@ -32,16 +32,16 @@ Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line
 
 Never graded: a missing test that is no gap by Step 2.
 
-Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is `REQUIRES-MUTATION`: an `ask` at must-fix until the run gives its verdict. `UNVERIFIABLE`, an added expected value that no ticket, AC, plan line or derived intent backs, = `ask` in every scope but `cull-all`. `PINS-BUG` = `fix`, or `ask` when only derived intent backs it (the code half goes to the bug seat). `WEAK` = test:M1 where no other test checks that ticket AC's happy path or that must-fix path, and is left out elsewhere.
+Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is `REQUIRES-MUTATION`: an `ask` at must-fix until the run gives its verdict. `UNVERIFIABLE`, an added expected value that no ticket, AC, plan line or derived intent backs, = `ask` in every scope but `cull-all` and `bug-pinning`. `PINS-BUG` = `fix`, or `ask` when only derived intent backs it (the code half goes to the bug seat). `WEAK` = test:M1 where no other test checks that ticket AC's happy path or that must-fix path, and is left out elsewhere.
 
 ### Calibration — the bar for each finding
 
-Where Intent step 4 ran, a report with no findings is correct only when its cull ledger (Output Format) shows every added test judged. Your nit rule: every minor intent finding is filed as a `nit`, with no budget, beside `fix` findings too; other nits (naming, setup): at most two per run. A cull or a missing test is never a nit.
+Where Intent step 4 ran, a report with no findings is correct only when its cull ledger (Output Format) shows every added test judged. A cull or a missing test is never a nit.
 
 ### Dispatch scope
 
 - **`scope: cull`** (from `/test-audit` and the review loop's `branch-exit` scope, the branch diff): first the intent audit, Intent steps 1 to 4, ending in its cull ledger; then the review process below with Target Scope "branch". The audit comes first because a long coverage pass leaves too little care for the per-test verdicts.
-- **`scope: bug-pinning`**: Intent steps 1 to 3 on the changed tests only.
+- **`scope: bug-pinning`** (from `/peer-review`): Intent steps 1 and 2 on the changed tests only. Report only `PINS-BUG`, whatever else a step or the core says.
 - **`scope: cull-all`** (a list of test files): Intent step 5 only, reported in its own form.
 - Any other scope from the Target Scope list: the review process, then Intent steps 1 to 4 when the scope has a diff.
 
