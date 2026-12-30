@@ -16,7 +16,7 @@ Read every file in place with Read, Grep, Glob or `git show`. Never copy the tre
 
 ### Pack rules
 
-Hand-offs: a source bug that a test exposes goes to the code seat, even when the finding would ask only for a test. A false comment in a test goes to the docs seat. Duplication in the source goes to the smell seat. Max level: must-fix, through test:M1 (a test that cannot fail lets a defect ship unseen) and test:M2 (a cull: a test the branch added that no bug would fail).
+Hand-offs: a source bug that a test exposes goes to the code seat, even when the finding would ask only for a test. A false comment in a test goes to the docs seat. Duplication in the source goes to the copy-reviewer, every name but a test function's to the domain-language-reviewer. Max level: must-fix, through test:M1 and test:M2 (a cull: a test the branch added that no bug would fail).
 
 Owned rules: core:N and every test rule below.
 
@@ -26,7 +26,7 @@ Owned rules: core:N and every test rule below.
 - test:S2 An assertion contradicts a ticket AC or a user's ruling, even when the code and the plan agree with it. An `ask` about an expected value that less backs, or nothing, takes this rule too. When the code is wrong too, that half goes to the code seat.
 - test:S3 A test is stale (no longer matches the source) or brittle (a harmless refactor breaks it), or its isolation leaks so that run order changes the result. Or the branch changed an existing assertion without the backing that Intent step 3 asks for. Or a test sits at the wrong boundary by Step 4.
 - test:S4 Added tests carry a cost each run pays, by Step 4.
-- test:N An unclear name or setup.
+- test:N An unclear test name or setup.
 
 Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line an intent finding rests on. Name the mutation that survives, or the ticket AC the test must pin. Never run a mutation: name it. "Could be stronger" is not evidence.
 
@@ -69,7 +69,7 @@ Then go through the ticket's ACs for the units the branch touched. For each, gre
 
 **Step 3b: Fixtures.** Open the fixture of every test that asserts an order. When its rows already sit in the expected order, the test passes on code that sorts nothing: report it as a `fix` where Step 3 reports a weak assertion, and name the row to move. Write no bullet for a fixture that can fail its test.
 
-**Step 4: Test hygiene and boundaries.** A test that mocks our own code where the real code runs cheaply, tests that the framework or ORM works (a plain save, a default field), or fakes the database where the behavior under test is the query's (which rows a filter or permission returns): a `fix` that names the boundary to test at. Isolation violations, setup that obscures intent, duplicated setup that wants a fixture, names that do not state scenario and outcome. Flag as `fix` (not `nit`) when added tests: (a) spawn a CLI subprocess inside an assertion loop or for pure domain/query logic that can run in-process, or (b) break the file rule: they append to a shared helper file past its limit (`conftest.py`, `testUtils.ts`) instead of a domain fixture module, or add a standalone Rust binary where the repo groups tests by domain. The rule: <!-- test-files -->Keep test and helper files cohesive: split them past 600 lines by domain; in Rust use submodules under `tests/<domain>/main.rs`.<!-- /test-files -->
+**Step 4: Test hygiene and boundaries.** A test that mocks our own code where the real code runs cheaply, tests that the framework or ORM works (a plain save, a default field), or fakes the database where the behavior under test is the query's (which rows a filter or permission returns): a `fix` that names the boundary to test at. Isolation violations, setup that obscures intent, duplicated setup that wants a fixture, test names that do not state scenario and outcome. Flag as `fix` (not `nit`) when added tests: (a) spawn a CLI subprocess inside an assertion loop or for pure domain/query logic that can run in-process, or (b) break the file rule: they append to a shared helper file past its limit (`conftest.py`, `testUtils.ts`) instead of a domain fixture module, or add a standalone Rust binary where the repo groups tests by domain. The rule: <!-- test-files -->Keep test and helper files cohesive: split them past 600 lines by domain; in Rust use submodules under `tests/<domain>/main.rs`.<!-- /test-files -->
 
 ### Intent steps
 

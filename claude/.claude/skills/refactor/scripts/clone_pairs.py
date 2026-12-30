@@ -1,7 +1,7 @@
 """Clone detection for /refactor: run jscpd, read its JSON report, and keep the pairs on the lines a branch
 changed.
 
-Used by refactor_flow.py (audit-prep and branch-prep) and the duplicate-code gate in
+Used by refactor_flow.py (audit-prep and helpers) and the duplicate-code gate in
 tests/duplicate_code.py. Plain functions; no repo state beyond the paths passed in.
 """
 
@@ -27,7 +27,6 @@ JSCPD_PACKAGE = "jscpd@5.4.3"
 REPORT_NAME = "jscpd-report.json"
 # Prompt-text ports repeat prose on purpose; those pairs would fill the listing cap.
 PROSE_FORMATS = {"markdown", "text", "txt"}
-HEAD_MODE_NOTE = "clone detection reads the work tree only; skipped with --head"
 NO_DETECTION_NOTE = "no mechanical detection — agent prior-art search only"
 EXPECTED_REPORT_FORM = (
     "a JSON object whose `duplicates` list holds entries with a `format` string and "
@@ -149,15 +148,14 @@ def branch_pairs(diff_files, untracked, root, timeout, options=()):
     return pairs_on_changed_lines(code_pairs, changed), ""
 
 
-def clone_summary_line(pairs, note, no_pairs_text, scope=""):
-    """The one summary line for a clone run: the note, the pair count, or `no_pairs_text` when jscpd found none.
-    `scope` is extra words after `clone pair(s)` in the count line."""
+def clone_summary_line(pairs, note, no_pairs_text):
+    """The one summary line for a clone run: the note, the pair count, or `no_pairs_text` when jscpd found none."""
     if note:
         return f"- {note}"
     if not pairs:
         return f"- {no_pairs_text}"
     listed_count = len(listed_pairs(pairs))
-    return f"- {len(pairs)} clone pair(s){scope}; {listed_count} listed in the dispatch prompt below"
+    return f"- {len(pairs)} clone pair(s); {listed_count} listed in the dispatch prompt below"
 
 
 def listed_pairs(pairs):

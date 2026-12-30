@@ -112,8 +112,9 @@ Each phase runs this sequence:
 1. The main session builds the phase and writes its tests. It stays the builder for the next phases.
 2. It reads its own diff as the next maintainer, then runs the repo's own tests, lint and type
    checks for what it changed. No agent reviews a phase: `/close-branch`
-   reviews the whole branch with `code-reviewer`, `smell-reviewer` and `plan-verifier`, and with `docs-reviewer` and
-   `domain-language-reviewer` when they apply. Every reviewer agent is built from one shared core
+   reviews the whole branch with `code-reviewer`, `smell-reviewer`, `copy-reviewer` (copies in app code),
+   `domain-language-reviewer` (every name and word) and `plan-verifier`, and with `docs-reviewer` when it applies. The
+   code, docs, smell and test reviewers are each built from one shared core
    (`skills/_shared/reviewer/core.md`) and its duty pack (`skills/_shared/reviewer/packs/`) by
    `scripts/tools/build_prompts.py`. The script first fills each shared rule, `skills/_shared/rules/<name>.md`, into
    every prompt that marks it with `<!-- name -->...<!-- /name -->`. Edit the core, the pack or the shared rule and run

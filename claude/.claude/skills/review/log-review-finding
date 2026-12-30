@@ -35,6 +35,7 @@
 #     phase=<index|name>          (omit it when scope is not `phase`; a "-" or empty value is dropped)
 #     iter=<N>                    review-loop iteration this dispatch belongs to; a non-numeric value is refused
 #     gate=code-reviewer|docs-reviewer|smell-reviewer|smell-reviewer-deep
+#         |copy-reviewer|domain-language-reviewer
 #         |security-reviewer|security-reviewer-deep|perf-reviewer
 #         |perf-reviewer-deep|complexity-reviewer|complexity-reviewer-deep
 #         |test-intent-reviewer|test-reviewer|plan-verifier|drift-gate|stage
@@ -85,6 +86,8 @@
 #     level=must-fix|should-fix|nit (optional) the reviewer core's level; any other value is refused
 #     rule_id=<pack>:<rule>         (optional) the severity rule, such as core:M3 or code:S1; a value
 #       off the ladder is refused. Both are checked by lib/review_row_vocab.py.
+#     failure_class=<kind>         (optional) of a domain-language-reviewer finding: synonyms|two-meanings|bad-name
+#       |wrong-word|stale-entry, see skills/_shared/reviewer/copies-and-names.md
 #     blocker=yes|no               (optional, `fix` only) advancing with it
 #                                   in place ships the defect — set
 #                                   automatically when fix_induced=bug

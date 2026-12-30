@@ -67,7 +67,7 @@ SIGNAL_BUT_NO_PROMPT_READ = {
     "test_sweep_markers.py": "runs a skill's Python script",
     "test_toml_file.py": "lists skill Python scripts",
     "test_toolkit_self_location.py": "scans the skill folders but skips .md files",
-    "test_typescript_catalog.py": "runs a skill's Python script",
+    "test_typescript_helper_search.py": "runs a skill's Python script",
 }
 
 

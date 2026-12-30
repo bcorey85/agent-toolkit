@@ -1,4 +1,4 @@
-"""Tests for shape_clones: renamed copies, near matches and the helper catalog, on Python and TypeScript bodies."""
+"""Tests for shape_clones: renamed copies and near matches, on Python, TypeScript, Rust and SQL bodies."""
 
 import importlib.util
 import os
@@ -19,12 +19,12 @@ module_spec = importlib.util.spec_from_file_location("shape_clones", SHAPE_CLONE
 shape_clones = importlib.util.module_from_spec(module_spec)
 module_spec.loader.exec_module(shape_clones)
 sys.path.insert(0, str(SHAPE_CLONES.parent))
-import clone_pairs  # noqa: E402
 import tree_sitter_xml  # noqa: E402
 
 Untracked = namedtuple("Untracked", ["path", "added_lines"])
 DiffFile = namedtuple("DiffFile", ["path", "hunks"])
 DiffHunk = namedtuple("DiffHunk", ["added"])
+ShapesRead = namedtuple("ShapesRead", ["pairs", "notes"])
 
 
 def typescript_available():
@@ -132,12 +132,16 @@ class ShapeRepoTestCase(unittest.TestCase):
         target.write_text(text)
 
     def shapes(self, *changed_names):
-        """The ShapeResult when each named file is the branch's work: every line of it counts as added."""
+        """The ShapesRead when each named file is the branch's work: every line of it counts as added."""
         untracked = []
         for name in changed_names:
             lines = (self.root / name).read_text().splitlines()
             untracked.append(Untracked(name, list(enumerate(lines, start=1))))
-        return shape_clones.branch_shapes([], untracked, self.root)
+        return self.shapes_of([], untracked)
+
+    def shapes_of(self, diff_files, untracked):
+        change = shape_clones.read_change(diff_files, untracked, self.root)
+        return ShapesRead(shape_clones.find_pairs(change.changed, change.functions), change.notes)
 
     def pair_names(self, result):
         return [(pair.changed.name, pair.other.name, pair.distance) for pair in result.pairs]
@@ -216,24 +220,6 @@ class PythonShapeTest(ShapeRepoTestCase):
 
         self.assertEqual([], self.shapes("tests/test_b.py").pairs)
 
-    def test_an_added_domain_named_function_lists_the_generic_helper_as_its_nearest_entry(self):
-        self.write("lib/finders.py", FIND_BY_KEY_PY)
-        self.write("plan/nodes.py", DOMAIN_NAMED_PY)
-
-        result = self.shapes("plan/nodes.py")
-
-        self.assertEqual(1, len(result.listings))
-        listing = result.listings[0]
-        self.assertEqual("get_node_from_plan", listing.added.name)
-        self.assertEqual(["find_by_key"], [entry.name for entry, _score in listing.neighbours])
-        self.assertEqual("find_by_key(items, wanted)", listing.neighbours[0][0].signature)
-
-    def test_the_catalog_leaves_out_test_helpers(self):
-        self.write("tests/helpers.py", FIND_BY_KEY_PY)
-        self.write("plan/nodes.py", DOMAIN_NAMED_PY)
-
-        self.assertEqual([], self.shapes("plan/nodes.py").listings)
-
     def test_a_file_that_is_not_python_is_counted_in_a_note_and_the_rest_still_compares(self):
         self.write("broken.py", "def (:\n")
         self.write("lib/finders.py", FIND_BY_KEY_PY)
@@ -268,15 +254,15 @@ class PythonShapeTest(ShapeRepoTestCase):
 
         self.assertEqual(plain.tokens, annotated.tokens)
 
-    def test_a_function_the_branch_only_edited_pairs_but_is_not_cataloged(self):
+    def test_a_function_the_branch_only_edited_pairs_but_does_not_count_as_added(self):
         self.write("lib/finders.py", FIND_BY_KEY_PY)
         self.write("plan/nodes.py", RENAMED_COPY_PY)
         edited_line = DiffFile("plan/nodes.py", [DiffHunk([(3, RENAMED_COPY_PY.splitlines()[2])])])
 
-        result = shape_clones.branch_shapes([edited_line], [], self.root)
+        result = self.shapes_of([edited_line], [])
 
         self.assertEqual([("get_node_from_plan", "find_by_key", 0)], self.pair_names(result))
-        self.assertEqual([], result.listings)
+        self.assertEqual([], shape_clones.read_change([edited_line], [], self.root).added)
 
     def test_a_function_outside_the_changed_lines_of_its_file_is_not_a_changed_side(self):
         self.write("lib/finders.py", FIND_BY_KEY_PY)
@@ -284,7 +270,7 @@ class PythonShapeTest(ShapeRepoTestCase):
         self.write("plan/both.py", RENAMED_COPY_PY + "\n" + COUNT_UP_TO_PY)
         first_function_lines = [(number, "") for number in range(1, 8)]
 
-        result = shape_clones.branch_shapes([DiffFile("plan/both.py", [DiffHunk(first_function_lines)])], [], self.root)
+        result = self.shapes_of([DiffFile("plan/both.py", [DiffHunk(first_function_lines)])], [])
 
         self.assertEqual([("get_node_from_plan", "find_by_key", 0)], self.pair_names(result))
 
@@ -300,192 +286,25 @@ class PythonShapeTest(ShapeRepoTestCase):
 
         self.assertEqual([("get_node_from_plan", "find_by_key", 0)], self.pair_names(self.shapes("plan/nodes.py")))
 
-    def test_a_function_added_by_the_branch_is_not_listed_as_an_existing_helper_of_another(self):
-        self.write("lib/finders.py", FIND_BY_KEY_PY)
-        self.write("plan/first.py", DOMAIN_NAMED_PY)
-        self.write("plan/second.py", DOMAIN_NAMED_PY.replace("get_node_from_plan", "pick_node"))
-
-        result = self.shapes("plan/first.py", "plan/second.py")
-
-        listed = {
-            listing.added.name: [entry.name for entry, _score in listing.neighbours] for listing in result.listings
-        }
-        self.assertEqual({"get_node_from_plan": ["find_by_key"], "pick_node": ["find_by_key"]}, listed)
-
-    def test_a_function_with_only_its_def_line_changed_is_not_listed_as_added(self):
+    def test_a_function_with_only_its_def_line_changed_does_not_count_as_added(self):
         self.write("lib/finders.py", FIND_BY_KEY_PY)
         self.write("plan/nodes.py", DOMAIN_NAMED_PY)
         def_line = DOMAIN_NAMED_PY.splitlines()[0]
         edited_signature = DiffFile("plan/nodes.py", [DiffHunk([(1, def_line)])])
 
-        result = shape_clones.branch_shapes([edited_signature], [], self.root)
-
-        self.assertEqual([], result.listings)
-        self.assertEqual(0, result.uncataloged)
+        self.assertEqual([], shape_clones.read_change([edited_signature], [], self.root).added)
 
     def test_nested_and_overlapping_functions_never_pair_with_each_other(self):
         tokens = ("a",) * shape_clones.MIN_BODY_TOKENS
-        outer = shape_clones.FunctionShape("a.py", "outer", "outer()", 1, 20, tokens)
-        inner = shape_clones.FunctionShape("a.py", "inner", "inner()", 5, 10, tokens)
-        apart = shape_clones.FunctionShape("a.py", "apart", "apart()", 30, 40, tokens)
+        outer = shape_clones.FunctionShape("a.py", "outer", 1, 20, tokens)
+        inner = shape_clones.FunctionShape("a.py", "inner", 5, 10, tokens)
+        apart = shape_clones.FunctionShape("a.py", "apart", 30, 40, tokens)
 
         nested_pairs = shape_clones.find_pairs([outer], [outer, inner])
         apart_pairs = shape_clones.find_pairs([outer], [outer, inner, apart])
 
         self.assertEqual([], nested_pairs)
         self.assertEqual(["apart"], [pair.other.name for pair in apart_pairs])
-
-    def test_short_added_functions_do_not_use_up_catalog_places(self):
-        self.write("lib/finders.py", FIND_BY_KEY_PY)
-        names = []
-        for number in range(shape_clones.MAX_CATALOG_FUNCTIONS):
-            self.write(f"plan/a{number:02}.py", f"def small_{number}(x):\n    return x.y\n")
-            names.append(f"plan/a{number:02}.py")
-        self.write("plan/z.py", DOMAIN_NAMED_PY)
-
-        result = self.shapes(*names, "plan/z.py")
-
-        self.assertEqual(["get_node_from_plan"], [listing.added.name for listing in result.listings])
-        self.assertEqual(0, result.uncataloged)
-
-    def test_the_catalog_cap_counts_only_added_functions_that_can_be_listed(self):
-        self.write("lib/finders.py", FIND_BY_KEY_PY)
-        names = []
-        for number in range(shape_clones.MAX_CATALOG_FUNCTIONS):
-            self.write(f"plan/a{number:02}.py", f"def small_{number}(x):\n    return x.y\n")
-            names.append(f"plan/a{number:02}.py")
-        count = shape_clones.MAX_CATALOG_FUNCTIONS + 1
-        for number in range(count):
-            self.write(f"plan/n{number:02}.py", DOMAIN_NAMED_PY.replace("get_node_from_plan", f"get_node_{number}"))
-            names.append(f"plan/n{number:02}.py")
-
-        result = self.shapes(*names)
-
-        self.assertEqual(shape_clones.MAX_CATALOG_FUNCTIONS, len(result.listings))
-        self.assertEqual(1, result.uncataloged)
-
-    def test_an_added_test_function_gets_no_catalog_listing_and_no_place_under_the_cap(self):
-        self.write("lib/finders.py", FIND_BY_KEY_PY)
-        names = []
-        for number in range(shape_clones.MAX_CATALOG_FUNCTIONS):
-            self.write(f"tests/test_a{number:02}.py", DOMAIN_NAMED_PY.replace("get_node_from_plan", f"check_{number}"))
-            names.append(f"tests/test_a{number:02}.py")
-        self.write("plan/z.py", DOMAIN_NAMED_PY)
-
-        result = self.shapes(*names, "plan/z.py")
-
-        self.assertEqual(["get_node_from_plan"], [listing.added.name for listing in result.listings])
-        self.assertEqual(0, result.uncataloged)
-
-    def test_a_cap_of_one_neighbour_keeps_the_closest_and_orders_by_score_then_path(self):
-        self.write("lib/a_count.py", COUNT_UNDER_PY)
-        self.write("lib/b_find.py", FIND_BY_KEY_PY)
-        self.write("plan/nodes.py", DOMAIN_NAMED_PY)
-
-        with mock.patch.object(shape_clones, "NEIGHBOUR_FLOOR", 0.0):
-            both = self.shapes("plan/nodes.py").listings[0].neighbours
-            with mock.patch.object(shape_clones, "MAX_NEIGHBOURS", 1):
-                capped = self.shapes("plan/nodes.py").listings[0].neighbours
-
-        self.assertEqual(["find_by_key", "count_under"], [entry.name for entry, _score in both])
-        self.assertGreater(both[0][1], both[1][1])
-        self.assertEqual(["find_by_key"], [entry.name for entry, _score in capped])
-
-    def test_a_helper_under_the_similarity_floor_is_not_a_neighbour(self):
-        self.write("lib/counts.py", COUNT_UNDER_PY)
-        self.write("lib/finders.py", FIND_BY_KEY_PY)
-        self.write("plan/nodes.py", DOMAIN_NAMED_PY)
-
-        neighbours = self.shapes("plan/nodes.py").listings[0].neighbours
-
-        self.assertEqual(["find_by_key"], [entry.name for entry, _score in neighbours])
-        self.assertTrue(all(score >= shape_clones.NEIGHBOUR_FLOOR for _entry, score in neighbours))
-
-    def test_pairs_past_the_cap_are_counted_in_a_more_pairs_line(self):
-        self.write("lib/finders.py", FIND_BY_KEY_PY)
-        self.write("plan/n1.py", RENAMED_COPY_PY)
-        self.write("plan/n2.py", RENAMED_COPY_PY.replace("get_node_from_plan", "get_node_two"))
-
-        with mock.patch.object(shape_clones, "MAX_SHAPE_PAIRS", 1):
-            result = self.shapes("plan/n1.py", "plan/n2.py")
-            summary = shape_clones.shape_summary_line(result)
-            with mock.patch("builtins.print") as printed:
-                shape_clones.print_candidates(result)
-
-        self.assertEqual(3, len(result.pairs))
-        self.assertIn("(1 listed)", summary)
-        self.assertIn("2 more pair(s) not listed", printed.call_args.args[0])
-
-    def test_added_functions_past_the_catalog_cap_are_counted_and_said(self):
-        self.write("lib/finders.py", FIND_BY_KEY_PY)
-        count = shape_clones.MAX_CATALOG_FUNCTIONS + 1
-        for number in range(count):
-            self.write(f"plan/n{number}.py", DOMAIN_NAMED_PY.replace("get_node_from_plan", f"get_node_{number}"))
-        names = [f"plan/n{number}.py" for number in range(count)]
-
-        result = self.shapes(*names)
-        summary = shape_clones.shape_summary_line(result)
-        with mock.patch("builtins.print") as printed:
-            shape_clones.print_candidates(result)
-
-        self.assertEqual(1, result.uncataloged)
-        self.assertIn("1 added function(s) past the first 12 not cataloged", summary)
-        self.assertIn("1 added function(s) past the first 12 not cataloged", printed.call_args.args[0])
-
-    def test_the_summary_line_of_listings_only_and_a_noted_none_form(self):
-        function = shape_clones.python_functions("a.py", FIND_BY_KEY_PY.encode())[0]
-        listing = shape_clones.CatalogListing(function, [(function, 0.9)])
-        listings_only = shape_clones.ShapeResult([], [listing], [])
-        none_with_note = shape_clones.ShapeResult([], [], ["a note"])
-
-        self.assertEqual(
-            "- 0 renamed-copy and 0 near-match pair(s) on changed functions (0 listed), "
-            "1 added function(s) with nearest other functions, in the dispatch prompt below",
-            shape_clones.shape_summary_line(listings_only),
-        )
-        self.assertEqual(
-            "- no renamed-copy or near-match pair on changed functions; a note",
-            shape_clones.shape_summary_line(none_with_note),
-        )
-
-    def test_output_names_both_sites_and_both_kinds(self):
-        self.write("lib/finders.py", FIND_BY_KEY_PY)
-        self.write("lib/counts.py", COUNT_UNDER_PY)
-        self.write("plan/nodes.py", RENAMED_COPY_PY)
-        self.write("plan/tally.py", COUNT_UP_TO_PY)
-        result = self.shapes("plan/nodes.py", "plan/tally.py")
-
-        with mock.patch("builtins.print") as printed:
-            shape_clones.print_candidates(result)
-        text = printed.call_args.args[0]
-
-        self.assertIn(
-            "plan/nodes.py:1-7 get_node_from_plan(plan_nodes, node_id) ~ lib/finders.py:1-7 find_by_key(items, wanted)",
-            text,
-        )
-        self.assertIn("Near match", text)
-        self.assertIn("[1 edit(s)]", text)
-
-    def test_the_summary_line_counts_each_kind_and_the_skipped_form_names_its_reason(self):
-        self.write("lib/finders.py", FIND_BY_KEY_PY)
-        self.write("lib/counts.py", COUNT_UNDER_PY)
-        self.write("plan/nodes.py", RENAMED_COPY_PY)
-        self.write("plan/tally.py", COUNT_UP_TO_PY)
-
-        found = shape_clones.shape_summary_line(self.shapes("plan/nodes.py", "plan/tally.py"))
-        self.write("other.py", "x = 1\n")
-        none = shape_clones.shape_summary_line(self.shapes("other.py"))
-        skipped = shape_clones.shape_summary_line(shape_clones.skipped_result(clone_pairs.HEAD_MODE_NOTE))
-
-        self.assertIn("1 renamed-copy and 1 near-match pair(s) on changed functions", found)
-        self.assertEqual("- no renamed-copy or near-match pair on changed functions", none)
-        self.assertEqual(f"- shape clones: {clone_pairs.HEAD_MODE_NOTE}", skipped)
-
-    def test_nothing_to_judge_prints_nothing(self):
-        with mock.patch("builtins.print") as printed:
-            shape_clones.print_candidates(shape_clones.skipped_result("x"))
-
-        printed.assert_not_called()
 
 
 @unittest.skipUnless(typescript_available(), "tree-sitter CLI or the typescript/tsx grammar is not installed")
@@ -510,20 +329,6 @@ class TypeScriptShapeTest(ShapeRepoTestCase):
         self.write("ui/Nodes.tsx", RENAMED_COPY_TS)
 
         self.assertEqual([("getNodeFromPlan", "findByKey", 0)], self.pair_names(self.shapes("ui/Nodes.tsx")))
-
-    def test_a_domain_named_typescript_function_lists_the_generic_helper(self):
-        domain_named = RENAMED_COPY_TS.replace(
-            "  if (!planNodes) {\n    return undefined;\n  }\n",
-            "  const nodes = planNodes;\n  if (!nodes) {\n    return undefined;\n  }\n",
-        )
-        self.write("lib/find.ts", FIND_BY_KEY_TS)
-        self.write("plan/nodes.ts", domain_named)
-
-        result = self.shapes("plan/nodes.ts")
-
-        self.assertEqual(1, len(result.listings))
-        self.assertEqual("getNodeFromPlan", result.listings[0].added.name)
-        self.assertEqual("findByKey(items: Item[], wanted: string)", result.listings[0].neighbours[0][0].signature)
 
     def test_a_tracked_typescript_file_deleted_from_the_work_tree_is_no_note(self):
         self.write("gone.ts", FIND_BY_KEY_TS)
@@ -659,15 +464,6 @@ class StubbedTypeScriptTest(ShapeRepoTestCase):
         result = self.shapes_with_env(env, "plan/nodes.ts")
 
         self.assertEqual([("getNodeFromPlan", "findByKey", 1)], self.pair_names(result))
-
-    def test_a_domain_named_function_lists_the_helper_with_its_signature(self):
-        other = [*TS_PLACEHOLDER_BODY[:-1], ("keyword", "const"), *TS_PLACEHOLDER_BODY[-1:]]
-        env = self.xml_stub_env(self.two_copies_xml(other))
-
-        result = self.shapes_with_env(env, "plan/nodes.ts")
-
-        self.assertEqual(1, len(result.listings))
-        self.assertEqual("findByKey(items, wanted)", result.listings[0].neighbours[0][0].signature)
 
     def test_a_declaration_file_is_never_passed_to_tree_sitter(self):
         library = self.write_ts("lib/find.ts", "findByKey", "items, wanted", TS_PLACEHOLDER_BODY)
@@ -894,16 +690,6 @@ class RustShapeTest(ShapeRepoTestCase):
         read = shape_clones.read_functions(self.root)
         self.assertEqual(["with_raw_str"], [shape.name for shape in read.shapes])
 
-    def test_added_rust_fn_gets_nearest_helper_catalog_listing(self):
-        self.write("src/finders.rs", FIND_BY_KEY_RS)
-        self.write("src/nodes.rs", RENAMED_COPY_RS)
-
-        result = self.shapes("src/nodes.rs")
-
-        self.assertEqual(1, len(result.listings))
-        self.assertEqual("get_node_from_plan", result.listings[0].added.name)
-        self.assertEqual("find_by_key", result.listings[0].neighbours[0][0].name)
-
 
 class SqlCteShapeTest(ShapeRepoTestCase):
     def test_renamed_sql_cte_is_a_renamed_copy_pair(self):
@@ -928,15 +714,6 @@ class SqlCteShapeTest(ShapeRepoTestCase):
         read = shape_clones.read_functions(self.root)
 
         self.assertEqual(["session_totals", "extra_cte"], [shape.name for shape in read.shapes])
-
-    def test_added_sql_cte_gets_nearest_helper_catalog_listing(self):
-        self.write("views/daily.sql", DAILY_TOTALS_SQL)
-        self.write("views/sessions.sql", RENAMED_DAILY_SQL)
-
-        result = self.shapes("views/sessions.sql")
-
-        self.assertEqual(["session_totals"], [listing.added.name for listing in result.listings])
-        self.assertEqual("daily_totals", result.listings[0].neighbours[0][0].name)
 
 
 if __name__ == "__main__":

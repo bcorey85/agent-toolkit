@@ -482,12 +482,6 @@ def _rust_body_tokens(tokens, start_idx, end_idx):
         idx += 1
 
 
-def _compact_signature(source_text, name, open_paren_tok, close_paren_tok):
-    raw = source_text[open_paren_tok.start : close_paren_tok.end]
-    compact = " ".join(raw.split())
-    return f"{name}{compact}"
-
-
 def _rust_body_open(tokens, after_params_idx):
     """Scan past return type and `where` clause to the opening `{` of a `fn` body, or None for a `;` declaration."""
     brace_depth = 0
@@ -550,21 +544,12 @@ def rust_functions(path, source_text):
         if body_close is None:
             idx = body_open + 1
             continue
-        signature = _compact_signature(source_text, name, tokens[cursor], tokens[close_params])
         norm_tokens = (
             "fn",
             *_normalize_rust_params(tokens, cursor, close_params),
             *_normalized_body(_rust_body_tokens(tokens, body_open, body_close), RUST_KEYWORDS, RUST_BOOLS),
         )
-        # Keep calls, macros and qualified names separate from the normalized clone tokens.
-        operations = frozenset(
-            tokens[i].text
-            for i in range(body_open + 1, body_close)
-            if tokens[i].kind == "ident"
-            and tokens[i].text not in RUST_KEYWORDS
-            and (tokens[i + 1].text in ("(", "!") or tokens[i - 1].text == "::")
-        )
-        shapes.append(FunctionShape(path, name, signature, fn_line, tokens[body_close].line, norm_tokens, operations))
+        shapes.append(FunctionShape(path, name, fn_line, tokens[body_close].line, norm_tokens))
         idx = body_open + 1
     return shapes
 
@@ -686,7 +671,7 @@ def sql_ctes(path, source_text):
             parsed_any = True
             name, first_line, open_idx, close_idx = entry
             norm_tokens = _normalize_sql_body(tokens, open_idx, close_idx)
-            shapes.append(FunctionShape(path, name, f"CTE {name}", first_line, tokens[close_idx].line, norm_tokens))
+            shapes.append(FunctionShape(path, name, first_line, tokens[close_idx].line, norm_tokens))
             cursor = close_idx + 1
             if cursor < total and tokens[cursor].text == ",":
                 cursor += 1

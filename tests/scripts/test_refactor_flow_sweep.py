@@ -11,7 +11,7 @@ from refactor_flow_test_support import JSCPD_REAL, RefactorFlowCase, load_script
 
 
 class RefactorFlowSweepTest(RefactorFlowCase):
-    # ----------------------------------------------- branch-prep clone pairs
+    # --------------------------------------------------- helpers clone pairs
     def clone_stub(self, pairs, exit_code=0):
         """A jscpd stand-in that writes a JSON report of `pairs` (two (name, start, end) sites each) into its
         --output folder and records its argv and cwd."""
@@ -28,146 +28,43 @@ class RefactorFlowSweepTest(RefactorFlowCase):
         self.write("old_a.py", edit(body))
         self.commit_all("edit")
 
-    def test_branch_prep_lists_a_clone_pair_that_touches_a_changed_line(self):
+    def helpers_for_old_a(self, first, last):
+        """The helpers run on old_a.py, with a clone search that finds its lines `first` to `last` in old_b.py."""
+        env = self.clone_stub([(("old_a.py", first, last), ("old_b.py", first, last))])
+        return self.flow("helpers", "--base", "main", "--", "old_a.py", extra_env=env)
+
+    def test_helpers_lists_a_clone_pair_that_touches_a_changed_line(self):
         self.branch_with_old_sibling()
-        env = self.clone_stub([(("old_a.py", 4, 6), ("old_b.py", 4, 6))])
-        done = self.flow("branch-prep", extra_env=env)
+        done = self.helpers_for_old_a(4, 6)
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("- 1 clone pair(s) on changed lines; 1 listed", done.stdout)
-        prompt = done.stdout.split("dispatch prompt", 1)[1]
-        self.assertIn("Candidate clone pairs (jscpd):", prompt)
-        self.assertIn("- old_a.py [4 - 6]", prompt)
-        self.assertIn("- old_b.py [4 - 6]", prompt)
+        self.assertIn("- old_a.py:4 ~ old_b.py:4 (same block, 3 lines)", done.stdout)
         call = (self.temp_root / "jscpd_call.txt").read_text()
         self.assertIn("--min-tokens 40", call)
         self.assertEqual(call.splitlines()[1], str(self.repo.resolve()))
 
-    def test_branch_prep_drops_a_clone_pair_on_unchanged_lines(self):
+    def test_helpers_drops_a_clone_pair_on_unchanged_lines(self):
         self.branch_with_old_sibling()
-        env = self.clone_stub([(("old_a.py", 1, 3), ("old_b.py", 1, 3))])
-        done = self.flow("branch-prep", extra_env=env)
-        self.assertIn("- jscpd found no clone pair on changed lines", done.stdout)
-        self.assertNotIn("Candidate clone pairs", done.stdout)
+        done = self.helpers_for_old_a(1, 3)
+        self.assertIn("no pair found", done.stdout)
 
-    def test_branch_prep_keeps_a_pair_whose_other_site_is_a_file_the_branch_did_not_touch(self):
-        self.write("lib/shared.py", "def helper():\n    return 1\n")
-        self.commit_all("shared")
-        self.branch_with({"tool/helper.py": "def helper():\n    return 1\n"})
-        env = self.clone_stub([(("tool/helper.py", 1, 2), ("lib/shared.py", 1, 2))])
-        done = self.flow("branch-prep", extra_env=env)
-        self.assertIn("- tool/helper.py [1 - 2]", done.stdout)
-        self.assertIn("- lib/shared.py [1 - 2]", done.stdout)
-
-    def test_branch_prep_counts_every_line_of_an_untracked_file_as_changed(self):
-        self.write("lib/shared.py", "def helper():\n    return 1\n")
-        self.commit_all("shared")
-        self.git("checkout", "-q", "-b", "feature")
-        self.write("tool/new.py", "def helper():\n    return 1\n")
-        env = self.clone_stub([(("tool/new.py", 1, 2), ("lib/shared.py", 1, 2))])
-        done = self.flow("branch-prep", extra_env=env)
-        self.assertIn("- 1 clone pair(s) on changed lines", done.stdout)
-        self.assertIn("- tool/new.py [1 - 2]", done.stdout)
-
-    def test_branch_prep_survives_a_failing_detector(self):
-        self.branch_with({"a.py": "x = 1\n"})
-        env = self.clone_stub([], exit_code=3)
-        done = self.flow("branch-prep", extra_env=env)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("- no mechanical detection — agent prior-art search only", done.stdout)
-        self.assertEqual(self.last_line(done)[:5], "NEXT:")
-
-    # ----------------------------------------------- branch-prep shape clones
-    SHAPE_FIND = (
-        "def find_by_key(items, wanted):\n    if not items:\n        return None\n"
-        "    for item in items:\n        if item.id == wanted:\n            return item\n    return None\n"
-    )
-    SHAPE_COPY = (
-        "def get_node_from_plan(plan_nodes, node_id):\n    if not plan_nodes:\n        return None\n"
-        "    for node in plan_nodes:\n        if node.key == node_id:\n            return node\n"
-        "    return None\n"
-    )
-
-    def test_branch_prep_lists_a_renamed_copy_of_an_existing_function(self):
-        self.write("lib/finders.py", self.SHAPE_FIND)
-        self.commit_all("finders")
-        self.branch_with({"plan/nodes.py": self.SHAPE_COPY})
-        done = self.flow("branch-prep")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("- 1 renamed-copy and 0 near-match pair(s) on changed functions", done.stdout)
-        prompt = done.stdout.split("dispatch prompt", 1)[1]
-        self.assertIn(
-            "plan/nodes.py:1-7 get_node_from_plan(plan_nodes, node_id) ~ lib/finders.py:1-7 find_by_key(items, wanted)",
-            prompt,
-        )
-        self.assertLess(prompt.index("Candidate shape clones"), prompt.index("NEXT:"))
-
-    def test_branch_prep_with_head_skips_shape_clones_and_says_so(self):
-        self.write("lib/finders.py", self.SHAPE_FIND)
-        self.commit_all("finders")
-        self.branch_with({"plan/nodes.py": self.SHAPE_COPY})
-        done = self.flow("branch-prep", "--head", "feature")
-        self.assertIn("- shape clones: clone detection reads the work tree only; skipped with --head", done.stdout)
-        self.assertNotIn("Candidate shape clones", done.stdout)
-
-    def test_branch_prep_with_head_skips_clone_detection_and_says_so(self):
-        self.branch_with({"a.py": "x = 1\n"})
-        env = self.clone_stub([(("a.py", 1, 1), ("b.py", 1, 1))])
-        done = self.flow("branch-prep", "--head", "feature", extra_env=env)
-        self.assertIn("clone detection reads the work tree only", done.stdout)
-        self.assertFalse((self.temp_root / "jscpd_call.txt").exists())
-
-    def test_branch_prep_cuts_the_clone_list_at_the_cap(self):
-        self.write("lib/shared.py", "x = 1\n")
-        self.commit_all("shared")
-        self.branch_with({"new.py": "x = 1\n"})
-        pairs = [(("new.py", 1, 1), ("lib/shared.py", 1, 1)) for _ in range(45)]
-        done = self.flow("branch-prep", extra_env=self.clone_stub(pairs))
-        self.assertIn("45 clone pair(s) on changed lines; 40 listed", done.stdout)
-        self.assertIn("5 more pair(s) not listed", done.stdout)
-        prompt = done.stdout.split("dispatch prompt", 1)[1]
-        self.assertEqual(prompt.count("Clone found"), 40)
-
-    def test_branch_prep_says_so_when_the_jscpd_report_does_not_parse(self):
-        self.branch_with({"a.py": "x = 1\n"})
-        stub_dir = self.temp_root / "misshapen"
-        stub_dir.mkdir()
-        command = fake_jscpd.stub_command(stub_dir, [], report_text='{"duplicates": [{"format": "python"}]}')
-        done = self.flow("branch-prep", extra_env={"REFACTOR_JSCPD_CMD": command})
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("- jscpd output did not parse: ", done.stdout)
-        self.assertIn("jscpd-report.json", done.stdout)
-        self.assertNotIn("found no clone pair", done.stdout)
-
-    def test_branch_prep_drops_prose_format_pairs(self):
-        self.branch_with_old_sibling()
-        duplicates = [
-            fake_jscpd.duplicate(("old_a.py", 4, 6), ("old_b.py", 4, 6), clone_format)
-            for clone_format in ("markdown", "text", "txt")
-        ]
-        command = fake_jscpd.stub_command(self.temp_root, duplicates)
-        done = self.flow("branch-prep", extra_env={"REFACTOR_JSCPD_CMD": command})
-        self.assertIn("- jscpd found no clone pair on changed lines", done.stdout)
-
-    def test_branch_prep_counts_a_pair_whose_only_changed_line_is_the_last_or_first_line(self):
+    def test_helpers_counts_a_pair_whose_only_changed_line_is_the_last_or_first_line(self):
         self.branch_with_old_sibling(line_count=8)
         for first, last in ((3, 5), (5, 7)):
             with self.subTest(first=first, last=last):
-                env = self.clone_stub([(("old_a.py", first, last), ("old_b.py", first, last))])
-                done = self.flow("branch-prep", extra_env=env)
-                self.assertIn("- 1 clone pair(s) on changed lines", done.stdout)
+                done = self.helpers_for_old_a(first, last)
+                self.assertIn(f"- old_a.py:{first} ~ old_b.py:{first} ", done.stdout)
 
-    def test_branch_prep_reads_a_second_hunk_and_ignores_deleted_lines(self):
+    def test_helpers_reads_a_second_hunk_and_ignores_deleted_lines(self):
         self.branch_with_old_sibling(
             line_count=20, edit=lambda body: body.replace("line 2\n", "").replace("line 18", "edited 18")
         )
         cases = [
-            ("on the second hunk", (17, 19), "- 1 clone pair(s)"),
-            ("on a deletion only", (1, 1), "found no clone pair"),
+            ("on the second hunk", (17, 19), "- old_a.py:17 ~ old_b.py:17 "),
+            ("on a deletion only", (1, 1), "no pair found"),
         ]
         for label, (first, last), expected in cases:
             with self.subTest(label):
-                env = self.clone_stub([(("old_a.py", first, last), ("old_b.py", first, last))])
-                done = self.flow("branch-prep", extra_env=env)
+                done = self.helpers_for_old_a(first, last)
                 self.assertIn(expected, done.stdout)
 
     def test_branch_prep_empty_diff_stops(self):
@@ -510,12 +407,12 @@ class RefactorFlowSweepTest(RefactorFlowCase):
         command = fake_jscpd.stub_command(self.temp_root, JSCPD_REAL)
         done = self.flow("audit-prep", "src", extra_env={"REFACTOR_JSCPD_CMD": command})
         self.assertEqual(done.returncode, 0, done.stderr)
-        prompt = done.stdout.split("dispatch prompt", 1)[1]
+        prompt = done.stdout.split("copy-reviewer dispatch prompt", 1)[1].split("smell-reviewer dispatch prompt", 1)[0]
+        self.assertIn(f"Repo root: {self.repo.resolve()}", prompt)
         self.assertIn("Clone found (javascript)", prompt)
         self.assertIn("- src/a.js [1 - 48]", prompt)
         self.assertIn("- src/sub dir/b copy.js [1 - 48]", prompt)
         self.assertNotIn("jscpd output above", done.stdout)
-        self.assertIn("by smell:S1", prompt)
         self.assertEqual(self.last_line(done)[:5], "NEXT:")
 
     def test_audit_prep_detector_failure_is_a_note_not_a_stop(self):
@@ -526,7 +423,7 @@ class RefactorFlowSweepTest(RefactorFlowCase):
         done = self.flow("audit-prep", "src", extra_env={"REFACTOR_JSCPD_CMD": f"{sys.executable} {failing}"})
         self.assertEqual(done.returncode, 0)
         self.assertIn("no mechanical detection — agent prior-art search only", done.stdout)
-        self.assertNotIn("by smell:S1", done.stdout)
+        self.assertNotIn("Candidate clone pairs", done.stdout)
 
     def test_audit_prep_says_jscpd_found_no_clone_pairs(self):
         self.write("src/a.py", "x = 1\n")

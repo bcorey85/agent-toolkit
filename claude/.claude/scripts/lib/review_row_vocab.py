@@ -57,7 +57,7 @@ def _read_defined_rules(reviewer_dir):
     """Every defined rule ID, grouped by its prefix, which need not be the name of the file that defines it."""
     packs = sorted(path for path in (reviewer_dir / "packs").iterdir() if path.suffix == ".md")
     found = {}
-    for path in (reviewer_dir / "core.md", *packs):
+    for path in (reviewer_dir / "core.md", reviewer_dir / "copies-and-names.md", *packs):
         text = path.read_text(encoding="utf-8")
         for rule_id, source, _ in RULE_LINE.findall(text):
             found.setdefault(source, set()).add(rule_id)
