@@ -3,7 +3,7 @@ type: "Change"
 change_type: "changed"
 title: "The last criteria check of a close starts fresh and no longer waits for the app's own timers"
 description: "After the fixes the close sends a new plan-verifier with the verdicts so far and the fix diff, in place of waking the first one. An item that waits on a timer of the app is checked with that timer at seconds. Each item of the quality list goes to the reviewer whose duty it is."
-generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-30T13:00:00-06:00"}
+generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-30T13:57:00-06:00"}
 seq: 8
 origin: "session-report"
 kind: "fix"
@@ -12,7 +12,7 @@ evidence: ["home evidence", "code read"]
 watches: []
 asked: "2026-12-30: the lead session of agent-evals asked for one change to the close, to be tried in one pair of closes before it lands"
 searched: {"by": "the session that wrote the change, with rg over the rule texts for plan-verifier, recheck, fix.diff and Manual Verification", "others": ["skills/_shared/review-loop.md stays: it does not send the plan-verifier", "skills/review/log-review-finding stays: the iter=2 row already keeps the tree right after the fixes as a commit for 90 days, so no new line does that", "the opencode copy of plan-verifier in dotfiles stays: no close runs there"]}
-unmeasured: "No whole close has run on the new texts. The rule meter did not run on the lines that went."
+unmeasured: "One whole close an app, against closes recorded on an older text, so no price is settled. Whether the timer sentence brings the short wait about was not seen. The rule meter did not run on the lines that went."
 ---
 
 ## Change
@@ -31,7 +31,17 @@ unmeasured: "No whole close has run on the new texts. The rule meter did not run
 
 ## Result
 
-Not measured in a whole close.
+Two whole closes on the new texts, one an app, against two recorded ones. The lines were set before.
+
+| | mealie | Actual |
+|---|---|---|
+| Suites, types, lint and hidden checks | nothing new fails | nothing new fails |
+| Criteria checks after the repairs | 0.77 dollars (1.77), 2.5 minutes (13.4) | 1.50 dollars (0.90), two checks: **over the line of 0.80** |
+| Whole close | 19.13 dollars (20.60), 31.9 minutes (41) | 18.42 dollars (15.00), 33.4 minutes (19.5) |
+
+- On Actual the first fresh check found two faults that the repairs had just made. A second check followed.
+- On mealie the closing session, not the plan-verifier, ran the app with a short timer, and it had not read the timer sentence. With that run the check took 6.1 minutes.
+- Ships by its lines: nothing broke, every ticket criterion holds in the code by one reader, and one of price and minutes holds. A second reader calls six rare cases partly met; all six stood before the close.
 
 ## Watch
 
