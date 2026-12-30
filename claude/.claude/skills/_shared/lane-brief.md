@@ -1,6 +1,6 @@
 # Lane brief
 
-A lane is a worktree and branch with a brief, worked by one session at a time: you. `<orchestrating session>` is the session that brief reports to.
+Only for reporting lanes under `~/.claude/orchestration.md` § Git. If standalone, stop reading here. One session works the lane at a time. `<orchestrating session>` is the session your brief names.
 
 ## Report only to the orchestrating session
 
