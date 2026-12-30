@@ -14,6 +14,16 @@ PLAIN_HEREDOC = re.compile(
     rb"""(?P<slash>\\?)(?P<bare>\w[\w-]*))"""
     rb"""(?=[ \t\n;|&<>()]|\Z)"""
 )
+# `[ a \< b ]`, where the grammar knows no escaped operator.
+ESCAPED_COMPARISON = re.compile(rb"(?<=[ \t])\\[<>](?=[ \t])")
+# `cat > f <<< x`: the grammar takes no here-string right behind a file redirect, but it takes a `<` there. Behind a
+# `<` it reads each later word as one more file, so the text must be plain and end the command.
+HERE_STRING_AFTER_FILE = re.compile(
+    rb"""(>[ \t]*[^\s;|&<>()]+[ \t]+)<<<(?=[ \t]*(?:'[^'\n]*'|"[^"\\$`\n]*"|[\w@%+=:,./-]+)[ \t]*(?:[;&|\n]|\Z))"""
+)
+# The rest of the line behind the word of a quoted heredoc and a `;`. The grammar takes no `;` there, but it takes `&&`.
+LINE_AFTER_QUOTED_HEREDOC = re.compile(rb"""(?<![<\\])<<-?[ \t]*(["'])[\w-]+\1[ \t]*;[ \t][^\n]*""")
+SEMICOLON_BEFORE_COMMAND = re.compile(rb"(?<!;);[ \t](?=[^\s;&|)#])")
 # A heredoc under any other kind of node is read as written. `ends_where_the_shell_does` still checks one in a
 # substitution, where a line such as `E)` closes it too.
 PLAIN_ANCESTORS = frozenset(
@@ -109,6 +119,14 @@ def equals_blanked(source):
         elif not (in_brackets or in_parentheses):
             patched[match.start() : match.end()] = b"__"
     return bytes(patched)
+
+
+def refused_forms_replaced(source):
+    """`source` with three forms the grammar fails on in a form of the same meaning that it takes. Each is one word or
+    operator for another, so one that stands in quotes changes no structure."""
+    patched = ESCAPED_COMPARISON.sub(b"!=", source)
+    patched = HERE_STRING_AFTER_FILE.sub(rb"\1<  ", patched)
+    return LINE_AFTER_QUOTED_HEREDOC.sub(lambda line: SEMICOLON_BEFORE_COMMAND.sub(b"&&", line[0]), patched)
 
 
 def _heredoc_bodies(node, substituted):
@@ -246,6 +264,11 @@ def readable_source(source, root, parse):
         readable = has_error(root) or not has_error(tree)
         if readable and ends_where_the_shell_does(source, tree):
             base, root = blanked, tree
+    if has_error(root):
+        replaced = refused_forms_replaced(base)
+        tree = parse(replaced) if replaced != base else root
+        if not has_error(tree):
+            base, root = replaced, tree
     heredocs = plain_heredocs(source)
     if not any(heredoc.look_alikes for heredoc in heredocs):
         return base, root
