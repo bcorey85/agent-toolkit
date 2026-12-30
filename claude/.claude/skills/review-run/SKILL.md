@@ -5,7 +5,7 @@ user-invocable: false
 context: fork
 agent: code-fork
 model: sonnet
-allowed-tools: [Agent, Bash, Read, Write]
+allowed-tools: [Agent, Bash, Read, Write, mcp__jira__getJiraIssue, mcp__jira__getAccessibleAtlassianResources]
 ---
 
 # Review run

@@ -200,7 +200,7 @@ Recheck it:
 - If the corrected report is complete and only `check-labels` still fails on one or more findings, keep every finding
   under its reported heading (`Fix`, `Ask` or `Nit`; nits by the pack's own nit rule, else at most two and none beside a `fix`), drop `level`
   and `rule_id` on each rejected finding (replacing any invalid or missing `class` with `other`), re-run `check-labels`
-  once on the remaining findings if any, record the label error in `<state>`, and continue to Step 5.
+  once on the remaining findings if any, record the label error in `<state>`, and sort them by the list below.
 
 Keep the reviewer, `file:line` and checked labels with each finding.
 
@@ -208,7 +208,7 @@ Keep the reviewer, `file:line` and checked labels with each finding.
   what they asked for, a test too, is `skipped: <the ruling>`, row `actioned=none`. Another failure there is its own finding.
 - Drop a finding on a missing file, unless the diff deleted that file: then it goes to the definition the deletion strands,
   else to the deleted line.
-- A finding with the file, the code and nearly the title of one in `<state>` is the same: keep the first, but one that comes
+- A finding with the file, the code, the failure and nearly the title of one in `<state>` is the same: keep the first, but one that comes
   back after `fixed` is a new `fix`. Seeded findings never merge with each other; a reviewer finding merges with a
   seeded one only on the same file and line.
 - `fix` → status `fix`, except on the protected text that `~/.claude/skills/_shared/rules/who-rules.md` (Read it)
@@ -319,10 +319,11 @@ open either, end the loop: reason `no_actionable_findings`.
 
 ## Step 6: asks
 
-On a resume of `action: ask`, record the user's answers, then run Step 5's three tree commands before you act on one or change `<state>`. Go on only
+On a resume of `action: ask`, first compare the branch, or on a detached HEAD its commit, with the saved `ask_branch`; when they differ, record
+nothing and refuse as below. Else record the user's answers, then run Step 5's three tree commands before you act on one or change `<state>`. Go on only
 when `<current tree>` matches the saved `ask_tree` and, for `addendum`, `git -C '<repo>' rev-parse --verify HEAD` the saved
 HEAD. Otherwise leave the work tree and `ask_tree` untouched and end: `action: done`, reason `resume_refused`, and a
-`blocker:` line that asks for a fresh review and names the missing snapshot, the failed command, the two SHAs, or the paths of
+`blocker:` line that asks for a fresh review and names the two branches, the missing snapshot, the failed command, the two SHAs, or the paths of
 `git -C '<repo>' diff --name-only <ask_tree> <current tree>`. Keep the saved range and reviewer history.
 
 Rule each open ask, read-only, on its own merits from the ticket, the code and the diff, by
@@ -331,7 +332,7 @@ choice that **Tradeoff decisions** holds). <!-- mutation-ask -->`reject` a `REQU
 <!-- user-rulings -->(typed, or listed by `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --by user`)<!-- /user-rulings -->, after checking `ask_tree`. Leave unanswered asks held.
 In `<state>`, record each ruling and reason: an accepted ask becomes `fix`, a rejection `rejected`. Dispatch only
 those authorized repairs in Step 5, even past round 2. Verify before yielding to remaining or new asks. Keep
-unresolved check failures open without credit. Before returning `action: ask`, save Step 5's tree id as `ask_tree`;
+unresolved check failures open without credit. Before returning `action: ask`, save Step 5's tree id as `ask_tree` and the branch (detached: HEAD's id) as `ask_branch`;
 if the snapshot fails, end with the failed command under `blocker:`.
 Once all asks are resolved, end with `all_asks_rejected` if all were rejected. After a verified repair
 with nothing open, end with `no_actionable_findings`. Never clear an unrelated failure.

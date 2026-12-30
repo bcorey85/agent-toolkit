@@ -8,8 +8,8 @@
 Rulings live in `<run folder>/rulings.jsonl` (`git rev-parse --git-path code-phase`), each with its branch and the
 task it was given for: the plan file, else the ticket id, else the name on the `Task:` line of run-notes.txt. `verify`,
 and `list` with a task, show only the rows of that task (empty / exit 1). `list` without a task shows every row of the
-checked-out branch; on main, on master and on a detached HEAD only those recorded since the last commit, because work
-there ends with a commit. A malformed `rulings.jsonl` fails loudly (exit 2).
+checked-out branch; on main, on master and on a detached HEAD only those recorded at the commit that is checked out,
+because work there ends with a commit. A malformed `rulings.jsonl` fails loudly (exit 2).
 """
 
 import argparse
@@ -24,7 +24,6 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(SCRIPTS_DIR / folder) for folder in ("lib", "code")]
 import code_run_folder
 import code_run_names
-import iso_time
 import plan_format
 import script_utils
 
@@ -101,13 +100,17 @@ def _rulings_of_task(repo, task, actor):
     return [row for row in _rulings_by(repo, actor) if row.get("task") == task_key]
 
 
+def _head_commit(repo):
+    return script_utils.git_output(repo, "rev-parse", "--verify", "--quiet", "HEAD") or None
+
+
 def _rulings_of_branch(repo, actor):
     branch = script_utils.current_branch(repo) or None
     rows = [row for row in _rulings_by(repo, actor) if "branch" in row and row["branch"] == branch]
     if branch and branch not in TRUNK_BRANCHES:
         return rows
-    last_commit = int(script_utils.git_output(repo, "log", "-1", "--format=%ct") or 0)
-    return [row for row in rows if iso_time.parse_iso_timestamp(row["recorded_at"]).timestamp() >= last_commit]
+    head = _head_commit(repo)
+    return [row for row in rows if row.get("head") == head]
 
 
 def _record(repo, task, actor, scope, ruling):
@@ -119,6 +122,7 @@ def _record(repo, task, actor, scope, ruling):
         "ruling": _single_line(ruling, "--ruling"),
         "task": _task_key(repo, task) if task is not None else None,
         "branch": script_utils.current_branch(repo) or None,
+        "head": _head_commit(repo),
         "session_id": os.environ.get("CLAUDE_CODE_SESSION_ID") or None,
         "recorded_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
     }

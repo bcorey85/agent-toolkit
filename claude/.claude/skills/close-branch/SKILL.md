@@ -1,7 +1,7 @@
 ---
 name: close-branch
 description: Close a finished branch once with branch review, criteria, and cleanup. Use for "close the branch", "/close-branch", and the plan's Close pass. Route later committed corrections to addendum review.
-allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, LSP, Agent, SendMessage, AskUserQuestion, Skill]
+allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, LSP, Agent, SendMessage, AskUserQuestion, Skill, mcp__jira__getJiraIssue, mcp__jira__getAccessibleAtlassianResources]
 ---
 
 # Close branch
@@ -25,7 +25,7 @@ Run `python3 ~/.claude/scripts/lib/close_state.py status .` in the checkout. On 
 
 `<repo>` is the checkout's absolute root. `<run folder>` is `git -C '<repo>' rev-parse --path-format=absolute --git-path code-phase` (create it with `mkdir -p`). `<state>` is `<run folder>/close-review-loop.md`.
 
-**Resume.** When `$ARGUMENTS` starts with `resume`, restore the inputs from `<state>` in place of Steps 1 and 2, and record the user's answers as the review loop says. Take Step 2's snapshot: unless it equals the saved `ask_tree` and `<state>` holds `reviewed_through`, stop, name the paths of `git diff --name-only <ask_tree> <new tree>`, and ask for a fresh close. Apply only the rulings the user gave <!-- user-rulings -->(typed, or listed by `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --by user`)<!-- /user-rulings -->. Record them in `<state>` and, with a plan, in `03-decisions.md` or `## Plan Deviations`. Leave each unanswered ask held, and go on at Step 3.
+**Resume.** When `$ARGUMENTS` starts with `resume`, restore the inputs from `<state>` in place of Steps 1 and 2. On another branch than the saved `ask_branch`, stop and record nothing; else record the user's answers as the review loop says. Take Step 2's snapshot: unless it equals the saved `ask_tree` and `<state>` holds `reviewed_through`, stop, name the paths of `git diff --name-only <ask_tree> <new tree>`, and ask for a fresh close. Apply only the rulings the user gave <!-- user-rulings -->(typed, or listed by `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --by user`)<!-- /user-rulings -->. Record them in `<state>` and, with a plan, in `03-decisions.md` or `## Plan Deviations`. Leave each unanswered ask held, and go on at Step 3.
 
 **Task.** Run `python3 ~/.claude/scripts/lib/close_state.py resolve-task .`, with `--plan <plan file>` and `--task-dir <exact folder>` when supplied; a named plan's folder is its `--task-dir`.
 
@@ -94,7 +94,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 **An ask stops the close** when its answer can change behavior, a check or an AC, unless a phase stop already asked it and it is not the user's to decide. Any other ask keeps its placeholder and goes into the last message.
 
-For an ask that stops it, hold the finding and every fix that depends on the answer, and take the other fixes through Step 4. Stop before Step 5, or at once when nothing can be fixed: save the snapshot as `ask_tree` in `<state>`, list every ask with its context, what waits on it and your recommendation, and end with `To go on: /close-branch resume <your ruling>`. A lane puts the list to its orchestrating session.
+For an ask that stops it, hold the finding and every fix that depends on the answer, and take the other fixes through Step 4. Stop before Step 5, or at once when nothing can be fixed: save the snapshot as `ask_tree` and the branch (detached: HEAD's id) as `ask_branch` in `<state>`, list every ask with its context, what waits on it and your recommendation, and end with `To go on: /close-branch resume <your ruling>`. A lane puts the list to its orchestrating session.
 
 **Fix the batch.** You make the edits, by `~/.claude/skills/coder-core/SKILL.md` § Fixing a review finding and § Tests are yours. With a plan, first run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'` and follow its first line on which words bind. Take the snapshot before and after: they are `<pre-pass tree>` and `<after-pass tree>`, in place of the loop's own tree commands. Touch only what a finding asks for, its other sites included, and update every caller. An older decision record changes only as `~/.claude/skills/adr/adr-template.md` § Discipline allows. A new question goes back to **Decide before any edit**.
 

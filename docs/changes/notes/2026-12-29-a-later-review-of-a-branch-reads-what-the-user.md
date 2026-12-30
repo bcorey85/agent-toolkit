@@ -18,9 +18,9 @@ queue: "1123"
 
 ## Change
 
-- `phase_rulings.py` stores the branch of each ruling. `list` without `--task` shows every row of the checked-out branch. On `main`, on `master` and on a detached HEAD it shows only the rows since the last commit. `verify`, and `list` with a task, answer as before.
-- The review loop puts those rows in the notes of every reviewer and fixer. A finding the user already ruled on takes that ruling. A fix that would undo what the user asked for, a test too, is skipped with the ruling as its reason. A new failure at the same place is its own finding, and what the user asks for now beats an older ruling.
-- The loop records the user's answers and requests before it acts, also when a changed tree then stops the resume. `/review` and `/cc` mark the user's own words, so a session's ruling is never stored as the user's.
+- `phase_rulings.py` stores the branch of each ruling. `list` without `--task` shows every row of the checked-out branch. On `main`, on `master` and on a detached HEAD it shows only the rows recorded at the commit that is checked out. `verify`, and `list` with a task, answer as before.
+- The review loop puts those rows in the notes of every reviewer and fixer. A finding the user already ruled on takes that ruling. A fix that would undo what the user asked for, a test too, is skipped with the ruling as its reason. A new failure at the same place is its own finding, also when its title is nearly the same, and what the user asks for now beats an older ruling.
+- The loop records the user's answers and requests before it acts, also when a changed tree then stops the resume. A stop saves its branch, and a resume on another branch records nothing and asks for a fresh review. `/review` and `/cc` mark the user's own words, so a session's ruling is never stored as the user's.
 - `/close-branch` does the same.
 - `/hillclimb`, and sentences beside the changed ones, say the same in fewer words, to stay under the word limit of the rule texts.
 
@@ -34,7 +34,7 @@ Tried in throwaway repos: a row recorded with a task on one branch is listed the
 
 ## Watch
 
-A branch name that is used again shows the rulings of its first use, and a long-lived branch with another name than `main` or `master` keeps its rulings. A "leave it" said after a finished `/cc` run is not recorded.
+A branch name that is used again shows the rulings of its first use, and a long-lived branch with another name than `main` or `master` keeps its rulings. A "leave it" said after a finished `/cc` run is not recorded. A comment left for `/cc` on one branch and read on another becomes a ruling of the other branch. An answer recorded before this change has no branch, so only `list --task` shows it, and an ask that waited on it is asked again.
 
 ## Back-out
 
