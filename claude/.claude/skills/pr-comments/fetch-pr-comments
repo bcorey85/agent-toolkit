@@ -12,20 +12,24 @@
 #   - empty review bodies (approvals without comments) are dropped
 #
 # stdout: {"pr": N, "url": "...", "branch": "...", "checkout": "...", "inline": [...], "reviews": [...]}
-# checkout: the worktree on the PR's branch, "" when a named PR has none. With no argument, this one.
+# checkout: this one when its own PR is meant, else the worktree on the PR's branch. "" when there is none, and for a
+#   fork's PR, whose branch name can be that of a local branch.
 # exit 1 with a message on stderr when no PR exists for the branch.
 set -euo pipefail
 
 command -v gh >/dev/null || { echo "gh is required" >&2; exit 1; }
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
 
-pr_json=$(gh pr view ${1:+"$1"} --json number,url,headRefName 2>/dev/null) || { echo "no PR ${1:-for the current branch}" >&2; exit 1; }
+pr_json=$(gh pr view ${1:+"$1"} --json number,url,headRefName,isCrossRepository 2>/dev/null) || { echo "no PR ${1:-for the current branch}" >&2; exit 1; }
 number=$(jq -r '.number' <<< "$pr_json")
 url=$(jq -r '.url' <<< "$pr_json")
 branch=$(jq -r '.headRefName' <<< "$pr_json")
-if [ $# -eq 0 ]; then
+is_fork=$(jq -r '.isCrossRepository' <<< "$pr_json")
+current_number=$(gh pr view --json number --jq '.number' 2>/dev/null || true)
+checkout=""
+if [ -z "${1:-}" ] || [ "$current_number" = "$number" ]; then
   checkout=$(git rev-parse --show-toplevel)
-else
+elif [ "$is_fork" = false ]; then
   checkout=$(git worktree list --porcelain | awk -v ref="branch refs/heads/$branch" '
     /^worktree / { dir = substr($0, 10) }
     $0 == ref { print dir }

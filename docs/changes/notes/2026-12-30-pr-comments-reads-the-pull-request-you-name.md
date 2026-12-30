@@ -15,7 +15,7 @@ unmeasured: "The script ran on real pull requests. The skill itself has not run 
 
 ## Change
 
-- `claude/.claude/skills/pr-comments/SKILL.md`: step 1 passes the number the user named, and every later step runs in the checkout on that pull request's branch. When no checkout is on it, the skill says so and stops.
+- `claude/.claude/skills/pr-comments/SKILL.md`: step 1 passes the number the user named, and every later step runs in the checkout on that pull request's branch. When no checkout is on it, the skill says so and stops. Two sentences on what the script's output holds went, since the script's own header says it.
 - `claude/.claude/skills/pr-comments/fetch-pr-comments`: the output also names the pull request's branch and its checkout. The message for a missing pull request no longer runs the number into the text.
 
 ## Evidence
@@ -24,7 +24,7 @@ Reported from the work machine on 2026-12-29 (agent-evals #1142): the skill gave
 
 ## Result
 
-Run by hand on this repo: a named pull request with a checkout gives that checkout, one without a checkout gives an empty one, no argument gives the current checkout, and a number that does not exist ends with exit 1.
+A review by a fresh bug-reviewer found three faults, all fixed: a fork's pull request matched a local branch of the same name, a branch with another local name was no longer found, and an earlier triage of another pull request was reused. Run by hand on this repo: a named pull request with a checkout gives that checkout, one without a checkout gives an empty one, no argument gives the current checkout, and a number that does not exist ends with exit 1.
 
 ## Watch
 
