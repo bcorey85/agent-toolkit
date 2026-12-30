@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 import tree_sitter_xml
-from bash_ast_forms import readable_source
+from bash_ast_forms import ends_where_the_shell_does, misreads_words, readable_source
 from bash_ast_walk import has_error
 from bash_ast_words import SUBSTITUTION_KINDS
 
@@ -296,6 +296,8 @@ def parse_bash(command):
     grammar_bytes = source_bytes
     if _REWRITE and root is not None:
         grammar_bytes, root = readable_source(source_bytes, root, lambda patched: _parse_source(patched, source_bytes))
+    if root is not None and (misreads_words(root) or not ends_where_the_shell_does(source_bytes, root)):
+        root = _with_error_marker(root)
     if not _SPLIT_LINES:
         return root
     split = _with_lines_split(root, source_bytes, grammar_bytes)

@@ -6,7 +6,6 @@
 quotes, heredoc bodies and comments is never a call unless a shell runs it.
 """
 
-import os
 import re
 from typing import NamedTuple
 
@@ -15,15 +14,30 @@ import bash_known_values
 from bash_ast_file_writes import redirect_write_targets
 from bash_ast_nodes import _offset_converter, _walk
 from bash_ast_words import decode_ansi_c
-from launched_command import SHELL_INTERPRETERS
+from handed_words import (
+    COMMAND_OPTION_RUNNERS,
+    FIND_EXEC_ACTIONS,
+    SSH_VALUE_OPTIONS,
+    WATCH_VALUE_OPTIONS,
+    command_name,
+    env_split,
+    first_operand_index,
+    git_alias_scripts,
+    option_value,
+    prefixed_command,
+    written_scripts,
+    xargs_command,
+    xargs_reads_a_file,
+)
+from shell_words import SHELLS, is_input_operand, reads_stdin_script, runs_command_string, shell_options
 
-SHELLS = frozenset(SHELL_INTERPRETERS | {"csh", "tcsh", "fish"})
-STDIN_OPERANDS = frozenset({"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"})
 MAX_DEPTH = 4
 UNREADABLE_DEPTH = "nested-too-deep"
 UNREADABLE_SKIPPED = "call-not-read"
 UNREADABLE_VARIABLE = "variable-not-read"
 MAX_VARIANTS = 16
+# With more functions than this, each body counts as fed.
+MAX_FUNCTIONS = 40
 # The tree nodes that run or assign something; each must come back from bash_ast as a statement.
 CALL_NODE_KINDS = frozenset({"command", "declaration_command", "test_command", "unset_command", "variable_assignment"})
 DECLARATION_NAMES = frozenset({"export", "local", "declare", "typeset", "readonly"})
@@ -73,6 +87,11 @@ class Call(NamedTuple):
     handed_by: str
     kind: str
     fed_texts: tuple = ()
+    # True when text reaches the call's stdin from outside its statement: a function or substitution a pipe feeds, a
+    # script whose shell is fed, a coprocess, a command `find -exec` runs, a shell whose own stdin `exec` moved.
+    fed_from_outside: bool = False
+    # The name of the function whose body holds the call, "" outside one.
+    in_function: str = ""
 
     @property
     def args(self):
@@ -88,26 +107,40 @@ class Call(NamedTuple):
         return any(operator in ("<<", "<<-", "<<<") for operator, _target in self.redirects)
 
     @property
+    def is_fed(self):
+        """True when text the command itself writes or makes reaches the call's stdin. A plain `< file` is a file, like
+        a script file."""
+        if self.piped_in or self.fed_from_outside or self.input_texts:
+            return True
+        return any(_feeds_text(*pair) for pair in self.redirects)
+
+    @property
     def reads_stdin_redirect(self):
         return any(operator == "<" for operator, _target in self.redirects)
+
+
+def _feeds_text(operator, target):
+    if operator == "<&":
+        # `<&-` closes stdin.
+        return target != "-"
+    if operator.startswith("<<"):
+        return True
+    return operator.startswith("<") and is_input_operand(target)
 
 
 class Reading(NamedTuple):
     calls: tuple
     write_targets: tuple
     unreadable: str
+    # (name, value) as written, for each word a `for` loop gives its variable; the value is "" for a loop over "$@".
+    loop_values: tuple = ()
+
+    def values_of(self, name):
+        """Every value the command gives the variable `name`, as written."""
+        return [value for given, value in (*_assigned_values(self.calls), *self.loop_values) if given == name]
 
 
-def command_name(word):
-    """The program a command word names: its basename, lower-cased, without `.exe`. zsh runs `=name` as the path of
-    `name`."""
-    word = word.lstrip("=") or word
-    name = os.path.basename(word.rstrip("/")) or word
-    name = name.lower()
-    return name[:-4] if name.endswith(".exe") else name
-
-
-def read_calls(text):
+def read_calls(text, outer_fed=False):
     """Every call `text` runs, the target of every write redirect, and why it cannot be read ("" when it can).
 
     A word split by a backslash-newline is read both ways. Each plain value the command assigns a variable is read
@@ -117,32 +150,33 @@ def read_calls(text):
     unreadable when a variant cannot be read, when there are too many to read, or when a program's name comes from a
     variable the command gives no plain value.
 
-    Where lines were split, the grammar's own reading adds its calls too, so splitting never lets a command through."""
-    reading = _read_one_way(text)
+    Where lines were split, the grammar's own reading adds its calls too, so splitting never lets a command through.
+    `outer_fed` is True for a text whose shell gets input from the command around it."""
+    reading = _read_one_way(text, outer_fed)
     if not bash_ast.lines_were_split():
         return reading
     with bash_ast.lines_unsplit():
-        unsplit = _read_one_way(text)
+        unsplit = _read_one_way(text, outer_fed)
     calls = reading.calls + tuple(call for call in unsplit.calls if call not in reading.calls)
     targets = reading.write_targets
     targets += tuple(target for target in unsplit.write_targets if target not in targets)
-    return Reading(calls, targets, reading.unreadable or unsplit.unreadable)
+    return Reading(calls, targets, reading.unreadable or unsplit.unreadable, reading.loop_values)
 
 
-def _read_one_way(text):
+def _read_one_way(text, outer_fed):
     reader = _CallReader()
-    reader.read_text(text, depth=0, handed_by="")
+    reader.read_text(text, depth=0, handed_by="", outer_fed=outer_fed)
     joined = MIDWORD_CONTINUATION.sub("", text)
     if joined != text:
-        reader.read_text(joined, depth=0, handed_by="")
+        reader.read_text(joined, depth=0, handed_by="", outer_fed=outer_fed)
     if not reader.unreadable:
-        _add_expanded_readings(reader, text)
+        _add_expanded_readings(reader, text, outer_fed)
     if not reader.unreadable and any(_unresolved_program(call, reader.calls) for call in reader.calls):
         reader.unreadable = UNREADABLE_VARIABLE
-    return Reading(tuple(reader.calls), tuple(reader.write_targets), reader.unreadable)
+    return Reading(tuple(reader.calls), tuple(reader.write_targets), reader.unreadable, tuple(reader.loop_values))
 
 
-def _add_expanded_readings(reader, text):
+def _add_expanded_readings(reader, text, outer_fed):
     seen = {_call_key(call) for call in reader.calls}
     variants = _variable_variants(text, reader.calls)
     if len(variants) > MAX_VARIANTS:
@@ -150,7 +184,7 @@ def _add_expanded_readings(reader, text):
         return
     for variant in variants:
         extra = _CallReader()
-        extra.read_text(variant, depth=0, handed_by="")
+        extra.read_text(variant, depth=0, handed_by="", outer_fed=outer_fed)
         if extra.unreadable:
             reader.unreadable = UNREADABLE_VARIABLE
             return
@@ -237,9 +271,11 @@ class _CallReader:
     def __init__(self):
         self.calls = []
         self.write_targets = []
+        self.loop_values = []
+        self.stdin_moved = False
         self.unreadable = ""
 
-    def read_text(self, text, depth, handed_by):
+    def read_text(self, text, depth, handed_by, outer_fed):
         if depth > MAX_DEPTH:
             self.unreadable = self.unreadable or UNREADABLE_DEPTH
             return
@@ -253,12 +289,13 @@ class _CallReader:
         if unreadable:
             self.unreadable = self.unreadable or UNREADABLE_SKIPPED
             return
-        self.read_statements(parsed, depth, handed_by)
+        self.read_statements(parsed, depth, handed_by, outer_fed)
         self.write_targets.extend(redirect_write_targets(parsed.root))
+        self.loop_values.extend(_loop_values(parsed.root))
         for script in unread_scripts:
-            self.read_text(script, depth + 1, handed_by="")
+            self.read_text(script, depth + 1, handed_by="", outer_fed=outer_fed)
 
-    def read_statements(self, parsed, depth, handed_by):
+    def read_statements(self, parsed, depth, handed_by, outer_fed):
         known = {} if depth or handed_by else bash_known_values.known_values(parsed)
         calls = {}
         for statement in parsed.statements:
@@ -267,8 +304,16 @@ class _CallReader:
                 calls[statement.index] = _expanded(call, _known_at(known, statement.span.start))
         fed = _fed_statements(parsed)
         produced = _process_substitution_texts(parsed, calls)
-        for index, call in calls.items():
-            call = _with_input(call, fed.get(index), produced.get(index, ()))
+        self.stdin_moved = self.stdin_moved or any(_moves_own_stdin(call) for call in calls.values())
+        with_input = {index: _with_input(call, fed.get(index)) for index, call in calls.items()}
+        functions = _functions(parsed)
+        fed_places = _fed_places(parsed, with_input, functions, every_function=depth > 0 or outer_fed)
+        for index, call in with_input.items():
+            call = call._replace(
+                fed_texts=call.fed_texts + tuple(produced.get(index, ())),
+                fed_from_outside=outer_fed or self.stdin_moved or index in fed_places,
+                in_function=_function_around(parsed, index, functions),
+            )
             self.add(call, depth)
             output = _literal_output(call)
             following = bash_ast.next_in_pipeline(parsed, index)
@@ -282,7 +327,74 @@ class _CallReader:
         for inner in _handed_calls(call):
             self.add(inner, depth)
         for script in _shell_scripts(call):
-            self.read_text(script, depth + 1, handed_by=call.name)
+            self.read_text(script, depth + 1, call.name, outer_fed=call.is_fed or call.name == "coproc")
+
+
+def _loop_values(root):
+    for node in _walk(root):
+        if node.kind != "for_statement":
+            continue
+        name = next((child.text for child in node.children if child.field == "variable"), "")
+        values = [child.text for child in node.children if child.field == "value"]
+        yield from ((name, value) for value in values or [""])
+
+
+def _moves_own_stdin(call):
+    """True for an `exec` with redirects alone that feeds text to every command after it. A digit is the descriptor in
+    `exec 0<<<text`."""
+    words = [word for word in call.argv if not word.isdigit()]
+    return words[-1:] == ["exec"] and set(words) <= {"exec", "command", "builtin"} and call.is_fed
+
+
+def _fed_places(parsed, calls, functions, every_function):
+    """The index of each statement in a substitution whose holder is fed, or in the body of a function that a fed call
+    names. With `every_function`, a function's caller may stand outside this text, so each body counts as fed."""
+    every_function = every_function or len(functions) > MAX_FUNCTIONS
+    fed = {index for index, call in calls.items() if call.is_fed}
+    places = set()
+    statements_in = {}
+    for statement in parsed.statements:
+        for number in {entry[2] for entry in statement.compound}:
+            statements_in.setdefault(number, set()).add(statement.index)
+    while True:
+        fed_words = [word for index in fed | places if index in calls for word in calls[index].argv]
+        # `eval 'f now'` names the function inside a word.
+        words = {part for word in fed_words for part in word.split()}
+        found = set()
+        for number, compound in enumerate(parsed.compounds):
+            if compound.kind == "function_definition":
+                name, holds_input = functions.get(compound.span.start, ("", True))
+                is_fed = every_function or holds_input or name in words
+            elif compound.kind in ("command_substitution", "process_substitution") and compound.first >= 0:
+                is_fed = _owner_of(parsed, compound.span, compound.first) in fed | places
+            else:
+                continue
+            if is_fed:
+                found |= statements_in.get(number, set())
+        if found <= places:
+            return places
+        places |= found
+
+
+def _functions(parsed):
+    """{offset: (name, True when the definition holds its input)} of each function the text defines."""
+    char = _offset_converter(parsed.text)
+    functions = {}
+    for node in _walk(parsed.root):
+        if node.kind != "function_definition":
+            continue
+        holds_input = any(child.field == "redirect" and child.text.startswith("<") for child in node.children)
+        name = next((child.text for child in node.children if child.field == "name"), "")
+        functions[char(node.start)] = (name, holds_input or not name)
+    return functions
+
+
+def _function_around(parsed, index, functions):
+    """The name of the innermost function whose body holds the statement at `index`, "" outside one."""
+    for kind, _part, number in reversed(parsed.statements[index].compound):
+        if kind == "function_definition":
+            return functions.get(parsed.compounds[number].span.start, ("", True))[0]
+    return ""
 
 
 def _expanded(call, known):
@@ -454,14 +566,15 @@ def _input_redirects(node):
     redirects = []
     texts = []
     for child in node.children:
-        if child.field != "redirect":
+        if child.kind not in ("redirect", "heredoc"):
             continue
         if child.kind == "heredoc":
             texts.extend(part.text for part in child.children if part.kind == "heredoc_body")
             continue
-        destination = next((part for part in child.children if part.field == "destination"), None)
-        if destination is None:
+        if not child.children:
             continue
+        # After a compound, a here-string's word carries no field.
+        destination = next((part for part in child.children if part.field == "destination"), child.children[-1])
         operator = child.text[: len(child.text) - len(destination.text)].strip()
         target = bash_ast.unquote_word(destination)
         if operator.endswith("<<<"):
@@ -471,15 +584,14 @@ def _input_redirects(node):
     return tuple(redirects), tuple(texts)
 
 
-def _with_input(call, fed, produced):
-    """`call` with the input its group gets (`fed`) and the literal text piped or substituted into it (`produced`)."""
-    if fed is None and not produced:
+def _with_input(call, fed):
+    """`call` with the input its group gets."""
+    if fed is None:
         return call
-    redirects, texts, piped = fed or ((), (), False)
+    redirects, texts, piped = fed
     return call._replace(
         redirects=call.redirects + redirects,
         stdin_texts=call.stdin_texts + texts,
-        fed_texts=call.fed_texts + tuple(produced),
         piped_in=call.piped_in or piped,
     )
 
@@ -566,10 +678,14 @@ def _substitution_kind(parsed, statement):
 
 
 def _inner(call, argv, handed_by=None, keep_stdin=True):
-    """A call that `call` hands on: same pipes and redirects, the given argv."""
+    """A call that `call` hands on: same pipes and redirects, the given argv without assignments before it."""
+    while argv and re.match(r"[A-Za-z_]\w*=", argv[0]):
+        argv = argv[1:]
     if not argv:
         return None
-    raw = call.raw[len(call.raw) - len(argv) :] if len(call.raw) == len(call.argv) else tuple(argv)
+    is_tail = len(call.raw) == len(call.argv) and call.argv[-len(argv) :] == tuple(argv)
+    raw = call.raw[-len(argv) :] if is_tail else argv
+    gets_stdin = keep_stdin or call.name != "xargs"
     return call._replace(
         name=command_name(argv[0]),
         argv=tuple(argv),
@@ -580,241 +696,9 @@ def _inner(call, argv, handed_by=None, keep_stdin=True):
         stdin_texts=call.stdin_texts if keep_stdin else (),
         kind="command",
         fed_texts=call.fed_texts if keep_stdin else (),
+        piped_in=call.piped_in and gets_stdin,
+        fed_from_outside=call.is_fed and gets_stdin,
     )
-
-
-def split_cluster(word, value_letters):
-    """(the flag letters of short option word `word` before its first value-taking letter, that letter or "", the
-    value written after it in the same word). `-vs9` gives ("v", "s", "9") when `s` takes a value."""
-    letters = word[1:]
-    for index, letter in enumerate(letters):
-        if letter in value_letters:
-            return letters[:index], letter, letters[index + 1 :]
-    return letters, "", ""
-
-
-def short_value_letters(value_options):
-    return "".join(option[1] for option in value_options if len(option) == 2 and option[0] == "-")
-
-
-def first_operand_index(args, value_options=()):
-    """The index in `args` of the first operand: past every option and the value each option in `value_options` takes
-    (`-n 5`, `--signal TERM`, `-vs 9`; `-n5` and `--signal=TERM` carry their own). A `--` ends the options."""
-    letters = short_value_letters(value_options)
-    index = 0
-    while index < len(args):
-        word = args[index]
-        if word == "--":
-            return index + 1
-        if not word.startswith("-") or word == "-":
-            return index
-        if word in value_options:
-            index += 2
-            continue
-        if not word.startswith("--") and letters:
-            _flags, letter, value = split_cluster(word, letters)
-            if letter and not value:
-                index += 2
-                continue
-        index += 1
-    return index
-
-
-ENV_VALUE_LETTERS = "SuC"
-
-
-def _env_split(args):
-    """The command `env [options] [NAME=value...] cmd` runs, and the strings an `env -S` splits."""
-    index = 0
-    while index < len(args):
-        word = args[index]
-        following = args[index + 1 :]
-        if word in ("--unset", "--chdir"):
-            index += 2
-        elif word == "--split-string":
-            return (), (" ".join(following),)
-        elif word.startswith("--split-string="):
-            return (), (" ".join([word.split("=", 1)[1], *following]),)
-        elif word.startswith("-") and not word.startswith("--"):
-            _flags, letter, value = split_cluster(word, ENV_VALUE_LETTERS)
-            if letter == "S":
-                return (), (" ".join([value, *following] if value else following),)
-            index += 2 if letter and not value else 1
-        elif word.startswith("-") or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", word):
-            index += 1
-        else:
-            return args[index:], ()
-    return (), ()
-
-
-# Each program that runs the command written after its own options: the options that take a separate value, and how
-# many operands come before the command (timeout's duration, chrt's priority, taskset's mask, flock's file).
-PREFIX_RUNNERS = {
-    "timeout": ({"-s", "--signal", "-k", "--kill-after"}, 1),
-    "nice": ({"-n", "--adjustment"}, 0),
-    "nohup": ((), 0),
-    "time": ({"-f", "--format", "-o", "--output"}, 0),
-    "builtin": ((), 0),
-    "noglob": ((), 0),
-    "exec": ({"-a"}, 0),
-    "stdbuf": ({"-i", "-o", "-e", "--input", "--output", "--error"}, 0),
-    "setsid": ((), 0),
-    "ionice": ({"-c", "-n", "-p", "-P", "-u", "--class", "--classdata"}, 0),
-    "chrt": ({"-T", "-P", "-D"}, 1),
-    "taskset": ((), 1),
-    "doas": ({"-u", "-C"}, 0),
-    "sudo": (
-        {
-            "-u",
-            "-g",
-            "-h",
-            "-p",
-            "-r",
-            "-t",
-            "-C",
-            "-D",
-            "-R",
-            "-T",
-            "-U",
-            "--user",
-            "--group",
-            "--host",
-            "--prompt",
-            "--role",
-            "--type",
-            "--close-from",
-            "--chdir",
-            "--chroot",
-            "--command-timeout",
-            "--other-user",
-        },
-        0,
-    ),
-    "flock": ({"-w", "--timeout", "-E", "--conflict-exit-code"}, 1),
-    "systemd-run": (
-        {
-            "-p",
-            "--property",
-            "-E",
-            "--setenv",
-            "-u",
-            "--unit",
-            "--slice",
-            "-M",
-            "--machine",
-            "-H",
-            "--host",
-            "--description",
-            "--uid",
-            "--gid",
-            "--nice",
-            "--working-directory",
-            "-D",
-            "--on-active",
-            "--on-calendar",
-            "--timer-property",
-            "--path-property",
-            "--socket-property",
-        },
-        0,
-    ),
-    "unbuffer": ((), 0),
-    "caffeinate": ({"-t", "-w"}, 0),
-    # zsh precommand modifiers, and `repeat N cmd`.
-    "nocorrect": ((), 0),
-    "-": ((), 0),
-    "repeat": ((), 1),
-}
-
-# `watch -d` and `--differences` take an optional value written in the same word.
-WATCH_VALUE_OPTIONS = {"-n", "--interval", "-q", "--equexit"}
-COMMAND_OPTION_RUNNERS = frozenset({"su", "flock", "script"})
-UV_RUN_VALUE_OPTIONS = {
-    "--with",
-    "--python",
-    "-p",
-    "--project",
-    "--directory",
-    "--env-file",
-    "--group",
-    "--extra",
-    "--package",
-    "--index",
-    "--from",
-}
-# GNU xargs `-i`, `-e` and `-l` take an optional value written in the same word.
-XARGS_VALUE_OPTIONS = {
-    "-I",
-    "-n",
-    "-P",
-    "-L",
-    "-s",
-    "-d",
-    "-E",
-    "-a",
-    "--arg-file",
-    "--delimiter",
-    "--eof",
-    "--replace",
-    "--max-lines",
-    "--max-args",
-    "--max-procs",
-    "--max-chars",
-    "--process-slot-var",
-}
-FIND_EXEC_ACTIONS = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
-PARALLEL_VALUE_OPTIONS = {
-    "-j",
-    "-P",
-    "--jobs",
-    "-S",
-    "--sshlogin",
-    "--sshloginfile",
-    "--slf",
-    "-a",
-    "--arg-file",
-    "-d",
-    "--delimiter",
-    "-E",
-    "-I",
-    "-N",
-    "-n",
-    "-L",
-    "-C",
-    "--colsep",
-    "--joblog",
-    "--results",
-    "--tmpdir",
-    "--workdir",
-    "--env",
-    "--timeout",
-    "--delay",
-    "--retries",
-    "--tagstring",
-}
-SSH_VALUE_OPTIONS = {
-    "-b",
-    "-B",
-    "-c",
-    "-D",
-    "-E",
-    "-e",
-    "-F",
-    "-I",
-    "-i",
-    "-J",
-    "-L",
-    "-l",
-    "-m",
-    "-O",
-    "-o",
-    "-p",
-    "-Q",
-    "-R",
-    "-S",
-    "-W",
-    "-w",
-}
 
 
 def _handed_calls(call):
@@ -824,31 +708,10 @@ def _handed_calls(call):
     if call.name == "find":
         return _find_exec_calls(call)
     if call.name == "xargs":
-        command = call.args[first_operand_index(call.args, XARGS_VALUE_OPTIONS) :]
-        return [_inner(call, command, keep_stdin=False)] if command else []
-    command = _prefixed_command(call.name, call.args)
-    return [_inner(call, command)] if command else []
-
-
-def _prefixed_command(name, args):
-    """The command a prefix program (`timeout 5`, `env X=1`, `command`, `uv run`) runs, or () when it runs none."""
-    if name == "command":
-        start = first_operand_index(args)
-        if any(word != "--" and ("v" in word or "V" in word) for word in args[:start]):
-            return ()
-        return args[start:]
-    if name == "env":
-        command, _strings = _env_split(args)
-        return command
-    if name == "uv" and args[:1] == ("run",):
-        rest = args[1:]
-        return rest[first_operand_index(rest, UV_RUN_VALUE_OPTIONS) :]
-    if name not in PREFIX_RUNNERS:
-        return ()
-    if name in COMMAND_OPTION_RUNNERS and _option_value(args, ("-c", "--command")):
-        return ()
-    value_options, operands_before = PREFIX_RUNNERS[name]
-    return args[first_operand_index(args, value_options) + operands_before :]
+        command = xargs_command(call.args)
+        return [_inner(call, command, keep_stdin=xargs_reads_a_file(call.args))] if command else []
+    inner = _inner(call, prefixed_command(call.name, call.args))
+    return [inner] if inner else []
 
 
 def _find_exec_calls(call):
@@ -878,113 +741,28 @@ def _shell_scripts(call):
     if name in SHELLS:
         return _shell_strings(call)
     if name in COMMAND_OPTION_RUNNERS:
-        return _option_value(args, ("-c", "--command"))
+        return option_value(args, ("-c", "--command"))
     if name == "env":
-        return list(_env_split(args)[1])
+        return list(env_split(args)[1])
     if name in ("coproc", "alias", "parallel"):
-        return _written_scripts(name, args)
+        return written_scripts(name, args)
     if name == "git":
-        return _git_alias_scripts(args)
+        return git_alias_scripts(args)
     if name in ("eval", "watch"):
         rest = args[first_operand_index(args, WATCH_VALUE_OPTIONS) :] if name == "watch" else args
         return [" ".join(rest)] if rest else []
     if name == "ssh":
         remote = args[first_operand_index(args, SSH_VALUE_OPTIONS) + 1 :]
+        # ssh reads options after the host too (`ssh host -T`).
+        remote = remote[first_operand_index(remote, SSH_VALUE_OPTIONS) :]
         return [" ".join(remote)] if remote else list(call.input_texts)
     return []
 
 
-def _git_alias_scripts(args):
-    """The shell command a `git -c alias.NAME='!cmd' NAME` runs."""
-    configs = []
-    index = 0
-    while index < len(args) and args[index].startswith("-"):
-        word = args[index]
-        if word == "-c" and index + 1 < len(args):
-            configs.append(args[index + 1])
-            index += 1
-        elif word.startswith("-c"):
-            configs.append(word[2:])
-        index += 1
-    if index >= len(args):
-        return []
-    subcommand, rest = args[index], args[index + 1 :]
-    for config in configs:
-        key, _equals, value = config.partition("=")
-        if key.lower() == f"alias.{subcommand}".lower() and value.startswith("!"):
-            return [" ".join([value[1:], *rest])]
-    return []
-
-
-def _written_scripts(name, args):
-    """The command text a `coproc`, an `alias` definition or a GNU `parallel` template holds."""
-    if name == "coproc":
-        # `coproc NAME { cmd; }` names the coprocess before its command.
-        return [" ".join(args), " ".join(args[1:])] if len(args) > 1 else [" ".join(args)]
-    if name == "alias":
-        return [word.split("=", 1)[1] for word in args if "=" in word]
-    rest = args[first_operand_index(args, PARALLEL_VALUE_OPTIONS) :]
-    command = []
-    for word in rest:
-        if word.startswith(":::"):
-            break
-        command.append(word)
-    return [" ".join(command)] if command else []
-
-
-def _option_value(args, options):
-    """The value of the first of `options` in `args`: the next word, the part after `=`, or for a short option the
-    rest of its cluster (`-mc 'cmd'`, `-ccmd`)."""
-    letters = short_value_letters(options)
-    for index, word in enumerate(args):
-        following = [args[index + 1]] if index + 1 < len(args) else []
-        if word in options:
-            return following
-        for option in options:
-            if option.startswith("--") and word.startswith(option + "="):
-                return [word.split("=", 1)[1]]
-        if word.startswith("-") and not word.startswith("--") and letters:
-            _flags, letter, value = split_cluster(word, letters)
-            if letter:
-                return [value] if value else following
-    return []
-
-
-def shell_options(args):
-    """(the option clusters a shell is started with, the index of its first operand). `-o name`, `+o name`, and
-    bash's `-O name` and `+O name` take a value; `--rcfile`/`--init-file` take a path."""
-    options = []
-    index = 0
-    while index < len(args):
-        word = args[index]
-        if word == "--":
-            return options, index + 1
-        if word in ("-o", "+o", "-O", "+O", "--rcfile", "--init-file"):
-            index += 2
-            continue
-        if (word.startswith("-") or word.startswith("+")) and len(word) > 1:
-            options.append(word)
-            index += 1
-            continue
-        return options, index
-    return options, index
-
-
-def runs_command_string(args):
-    """True when a shell started with `args` runs a `-c` string."""
-    options, _start = shell_options(args)
-    return any(not word.startswith("--") and word.startswith("-") and "c" in word[1:] for word in options)
-
-
-def reads_stdin_script(args):
-    """True when a shell started with `args` reads its script from stdin: `-s`, no operand, `-`/`/dev/stdin`, or a
-    process substitution `<(...)`."""
-    options, start = shell_options(args)
-    if any(not word.startswith("--") and word.startswith("-") and "s" in word[1:] for word in options):
-        return True
-    if runs_command_string(args):
-        return False
-    return start >= len(args) or args[start] in STDIN_OPERANDS or args[start].startswith("<(")
+def names_own_command(call):
+    """True when the words of a wrapper or launcher name the command it runs, so its input is that command's."""
+    unfed = call._replace(stdin_texts=(), fed_texts=())
+    return bool(_handed_calls(unfed) or _shell_scripts(unfed))
 
 
 def _shell_strings(call):
