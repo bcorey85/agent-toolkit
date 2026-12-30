@@ -6,8 +6,6 @@ allowed-tools: [Bash, Read, Glob, Grep, Skill]
 
 # PR Comments
 
-Pull every review comment on the branch PR (inline plus top-level, any author), triage, present actionable findings.
-
 ## Modifiers
 
 - `+fix` means auto-dispatch `/review findings=` with the valid findings after triage.
@@ -53,16 +51,16 @@ Pull every review comment on the branch PR (inline plus top-level, any author), 
    | ...    | ...  | ...  | ...   | ...    |
    ```
 
-4. **Log Valid (Actionable) defects** before any fix. The writer distinguishes escapes from pre-credit findings. Do not log Already Fixed, Invalid, Low Priority or new requirements.
+4. **Log Valid (Actionable) defects** before any fix. Do not log Already Fixed, Invalid, Low Priority or new requirements.
 
-   Write the Valid defects to `<run folder>/pr-findings.json` in the format from `~/.claude/skills/review-findings/SKILL.md` step 1, each with `user_reported: true`. Use `comment_id` only for an inline comment and `review_id` only for a review body, using the entry's `id`. Locate each defect at a real file and positive line before seeding. `class`: a comment that says a comment, doc or description is false or stale about the code is `docs`, never `smell` or `other`. Then run in the PR's checkout:
+   Write the Valid items to `<run folder>/pr-findings.json` in the format from `~/.claude/skills/review-findings/SKILL.md` step 1, a defect with `user_reported: true`, a new requirement with `false`. Leave out one that fits no existing file, and name it in the report. Use `comment_id` only for an inline comment and `review_id` only for a review body, using the entry's `id`. Locate each at a real file and positive line before seeding. `class`: a comment that says a comment, doc or description is false or stale about the code is `docs`, never `smell` or `other`. Then run in the PR's checkout:
 
    ```bash
    python3 ~/.claude/scripts/review/fix_loop_end.py seed --findings <run folder>/pr-findings.json --pr-comments <run folder>/pr-comments.json
    python3 ~/.claude/scripts/telemetry/log_escape.py --findings <run folder>/pr-findings.json [--lane <eng-spec|code|other>]
    ```
 
-   On seed exit 2, fix the file and rerun. `lane` from planning artifacts; ask when ambiguous. If the user reverses a Valid rating and a live escape (not a pre-credit finding) was written, retract it in the same checkout: `python3 ~/.claude/scripts/telemetry/log_escape.py --retract --file <path> --line <n> --reason "<why reversed>"`. Escape counts skip withdrawn rows.
+   On seed exit 2, fix the file and rerun. `lane` from planning artifacts; ask when ambiguous. If the user reverses a Valid rating and a live escape (not a pre-credit finding) was written, retract it in the same checkout: `python3 ~/.claude/scripts/telemetry/log_escape.py --retract --file <path> --line <n> --reason "<why reversed>"`.
 
    **Reply to every inline Aikido comment, always, with or without `+fix`.** A review body has no thread: it gets none. An Aikido comment has author `aikido-pr-checks[bot]` (or its body carries `@AikidoSec` / `app.aikido.dev`). Every one gets exactly one reply, by its `id` from the fetch output. Write the triage replies right after this step:
 

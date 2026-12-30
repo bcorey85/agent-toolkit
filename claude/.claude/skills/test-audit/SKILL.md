@@ -6,25 +6,17 @@ allowed-tools: [Bash, Read, Glob, Grep, Agent, Skill]
 
 # Test audit — the cross-phase test check
 
-The one test question no phase answers locally: do the branch's tests, taken whole, pin intent without spam or loose oracles?
-
 If `$ARGUMENTS` starts with `review`, run **Review mode** below and skip the rest. If it starts with `cull-all`, run **Cull-all mode** below and skip the rest. Otherwise run the audit, which never deletes a test the branch did not add.
-
-Output: findings to `/review findings=`, a flywheel log row, a receipt line in its report.
 
 ## The audit
 
 Dispatch `test-reviewer` (pinned; omit `model`) — `scope: cull` in its contract.
 
-Hand it branch diff + oracle (spec + AC). Cull, WEAK and PINS-BUG `fix` findings → `/review`, with args that start with `findings=` and hold `lane: test-audit` after the findings. Then run the checks of the changed parts once, after the last change, unless that change came through `/review`: its loop already ran them.
+Hand it branch diff + oracle (spec + AC). Every `fix` finding → `/review`, with args that start with `findings=` and hold `lane: test-audit` after the findings. Then run the checks of the changed parts once, after the last change, unless that change came through `/review`: its loop already ran them.
 
 **`REQUIRES-MUTATION` → `mutation-tester`, not `/review`.** Dispatch with the named mutation (pinned; omit `model`); resolve the cull only after. Never resolve by judgement — unrouted stays open and reported open. Several → dispatch SEQUENTIALLY (global lock; concurrent runs abort).
 
-Verdicts are defined in `mutation-tester.md` — read them there, never restate. Only KILLED (test earns its place) and SURVIVED (cull stands) settle the cull. The other two misread as:
-
-- **EQUIVALENT** is not `SURVIVED`. The mutant is unobservable, so the cull question was
-  malformed and no test could ever settle it. Do **not** commission coverage to chase it.
-- **INDETERMINATE** is still open. Report it open; do not downgrade it to a pass.
+Read the verdicts in `mutation-tester.md`. Only two settle the cull: KILLED by the doubted test (it earns its place), and SURVIVED, or KILLED only by others while the doubted test ran (the cull stands). On EQUIVALENT, commission no coverage. Report INDETERMINATE, or a kill while the doubted test did not run, as open, never as a pass.
 
 Receipt line (in your report): `test audit: <n> culled, <n> weak of <N> ticket ACs checked | clean | skipped — no test files`.
 
@@ -53,7 +45,7 @@ Then log the per-finding rows with `gate=test-reviewer lane=test-audit scope=bra
   gate=test-reviewer n_findings=<n> diff_base=<ref> result=<PASS|PASS_WITH_WARNINGS|NEEDS_CHANGES|NOT_DISPATCHED>
 ```
 
-- `class=` is one that `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --help` lists, such as `test-gap` or `weak-assertion`. Do not invent values — unknown ones store as `other` and are counted in the yield header.
+- `class=` is one that `python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --help` lists, such as `test-gap` or `weak-assertion`. Do not invent values.
 - **`other` is a last resort.** Reach for `docs` when the prose is wrong about the code (stale comment, wrong quantity, contradicting doc).
 - **`result=` is the reviewer's verdict, one of the four tokens above, with underscores.** Use `PASS` clean/intent-aligned, `NEEDS_CHANGES` gaps/residue, `NOT_DISPATCHED` surface-unmatched.
 - Leave `desc=` off ask-outcome calls.

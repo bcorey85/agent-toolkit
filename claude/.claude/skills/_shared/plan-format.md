@@ -32,7 +32,7 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
   - `N/A` with the reason.
   - A `**CI-verified**:` or `Human-only:` tag for a check that runs in another place.
   - An `**Agent-run**:` tag for a check an agent runs locally that the plan check must not run (real-data timing that waits on an orchestrating session slot, a run against the live home):
-    - The orchestrating session or `/close-branch` runs it and records its output, never a `/code` phase.
+    - The orchestrating session or `/close-branch` runs it and records its output, never a `/code` phase, unless the user's own yes names it.
     - A `done` verifier row for it needs non-empty evidence.
     - An autonomous close needs an evidence text for its open box; a user close puts it in its report.
 - An `rg`/`grep`/`git grep` item:
@@ -44,7 +44,7 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
 - A phase whose change leaves a repo check failing until a later phase lands writes one line per check in its section: ``Expected red: `<command>` until Phase <id>``.
   - `<command>` is the repo's CLAUDE.md `Quality check:` command or one of its `&&` steps, copied exactly.
   - `<id>` is a later phase in Phase Status.
-  - The review's full check leaves that check out until Phase `<id>` is done.
+  - `/code` and the review leave that check out until Phase `<id>` is done.
   - The plan check refuses any other form.
 - With a tracked glossary, `spec.md` has `## Domain Language`; a word ruling is ``Word ruling by <who> at <YYYY-MM-DD>: use `<word>`[, not `<retired>`[, `<retired>`...]][ in output]``. `plan_check.py` checks both.
 - Each new unit's `## Reuse Map` line carries its search (architect-core Reuse Map); `plan_check.py` reruns it and fails a count that differs.

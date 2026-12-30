@@ -17,7 +17,7 @@ allowed-tools:
 
 # Triage — size it, then route it
 
-One issue in, one routing verdict out — a **decision aid upstream of planning** (`/eng-spec` alone designs). Never designs, writes files, or touches code.
+Never designs, writes files, or touches code.
 
 ## Step 1: Get the issue
 
@@ -30,13 +30,12 @@ First match wins:
 
 ## Step 2: Bound the surface — HARD CAP
 
-The estimate comes from knowing **which files change**, not from understanding how to change them.
-Stop the moment you can name them.
+Stop the moment you can name **which files change**.
 
 - **≤8 read-only tool calls**, or **one** `Explore` dispatch (`model: "haiku"`) when the surface is
   genuinely unknown. Not both, never a second Explore.
-- Grep entry points + nearest shipped analogue (that IS the estimate). Excerpts, not whole files.
-- Hit the cap without a clear surface → that IS the finding: confidence `low`, and the unknown
+- Grep entry points + nearest shipped analogue. Excerpts, not whole files.
+- Hit the cap without a clear surface → confidence `low`, and the unknown
   goes in the output.
 - Do not run tests, do not reproduce the bug, do not read the whole module.
 
@@ -58,16 +57,15 @@ Stop the moment you can name them.
 - **Force `/eng-spec` DEEP** for a new or changed auth or tenancy boundary: who can call, what they can do, or which data they can access. Check actual access even if the guard is reused.
 - **Size unchanged access by the table.** An AC preserving an existing guard or tenant scope adds no override. Paging an existing admin read using the established paging contract stays `/code` if otherwise S/M.
 - **Force `/eng-spec`**: unresolved design fork; money or migration in surface; untestable-as-written AC.
-- **Force `/debug`** on symptom-without-cause; this wins over every line above. An unestimated bug is unestimatable — say so.
-- **Never upgrade on size alone**: a mechanical sweep across 40 files (rename, config, codemod) is still `/code`. Volume is not design.
+- **Force `/debug`** on symptom-without-cause; this wins over every line above.
+- **Never upgrade on size alone**: a mechanical sweep across 40 files (rename, config, codemod) is still `/code`.
 - **Never downgrade on a confident-sounding ticket**: weigh the surface you found, not the prose.
 
 ### Depth — `/eng-spec` routes only, appended to the route
 
 - Pick **STANDARD** or **DEEP** by step 8 of `~/.claude/skills/eng-spec/phases/3-scope.md`. A migration,
   dependency or endpoint that the ticket itself asks for does not force DEEP.
-- Triage never emits GO-LEAN (trivial surface routes `/code`; leanness is
-  `/eng-spec` Phase 3's call).
+- Triage never emits GO-LEAN.
 
 ## Step 4: Report — explain the estimate and route
 
@@ -101,7 +99,7 @@ Offer the recommended route first, an adjacent one second, and `just the estimat
 
 - `/code`: offer and invoke a fresh task, not `resume` or a bare key. Use `/code Implement in <absolute repo root>: <resolved task details and constraints>. Acceptance criteria: <all supplied ACs>. <ticket key if any>`.
 - `/eng-spec`: pass the key or issue text and depth.
-- `/debug`: pass the key or issue text.
+- `/debug`: only the user can start it. Give the line to type: `/debug <key or issue text>`.
 
 When the routing is L/XL and **no ticket exists**, add one line offering `/create-ticket` before the
 spec.

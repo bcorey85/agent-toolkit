@@ -6,7 +6,7 @@ allowed-tools: [Agent, Bash, Read, Glob, Grep, Skill]
 
 # Refactor
 
-Specialist agents find; coders fix; `/review` checks. Two finders:
+Two finders:
 
 - `smell-reviewer` — **what repeats or sits wrong** (duplication, placement, naming, dead weight, cohesion). Bound: a diff. Modes 3, 4, 6.
 - `complexity-reviewer` — **what need not exist** (branching a data model collapses, forwarding layers without a job, configurability nothing configures, guards a boundary kills, values with several owners). Bound: a whole module, or with `--diff` the added lines the prompt lists. Mode 7.
@@ -69,7 +69,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    **Log.** Read `~/.claude/skills/_shared/refactor-rows.md`. Run the run row the prep printed and one finding row per finder finding; `lane` from conversation or planning artifacts; targeted mode has no finder and logs nothing.
 
-   **Auto-dispatch review**: tell the user you're auto-dispatching `/review`, then Skill-invoke `/review` with the saved `HELPER TRIAL:` lines before a separate `handoff:` block holding `tests-run:` (the test command and result from the coder report) and `flagged:` (the coder's concerns, or `none`), and, when the coder deleted a test under the test rule's exception, `prior findings:` (each deleted test, the code it tested, and the finding that proved that code unused).
+   **Auto-dispatch review**: tell the user you're auto-dispatching `/review`, then Skill-invoke `/review` with the saved `HELPER TRIAL:` lines before a separate `handoff:` block holding `tests-run:` (the test command and result from the coder report) and `flagged:` (the coder's concerns, or `none`), and, when the coder deleted a test under the test rule's exception, `prior findings:` (each deleted test, the code it tested, and the finding that proved that code unused), and `ruled asks:` with the list of **Ruled asks**, when there is one.
 
 6. **Audit mode — global DRY / pattern sweep of pre-existing code. Report-only: no coders, no `/review`, no code changes.**
 

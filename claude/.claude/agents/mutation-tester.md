@@ -119,7 +119,7 @@ python3 ~/.claude/scripts/tools/mutation_lock.py restore --owner-pid "$PPID" --r
 - Equivalence constraint (EQUIVALENT only): <what makes them identical, file:line>
 
 ### What this means for the cull decision
-[One paragraph, no more. KILLED → the test earns its place (name which test).
+[One paragraph, no more. KILLED → each test that failed earns its place (name it).
 SURVIVED → the test does not kill this mutant; state what that implies and where
 coverage belongs. EQUIVALENT → the cull question was malformed; no test can kill
 this, do not chase it. INDETERMINATE → the question is still open; say exactly what

@@ -22,6 +22,8 @@ You run at branch end, beside the reviewers. After the last fix a `recheck` mess
 | ---------------------- | ------------------------------------------------------------------- |
 | Manual Verification    | **you execute** what a terminal can drive; everything else is human |
 
+Leave out a moved phase (`- [-]`): its own criteria and its Manual Verification.
+
 Run every git command and Manual Verification command in the dispatch's `repo:` folder, never in your own cwd. First run `git -C <repo> rev-parse HEAD`. When it differs from the dispatch's `head:`, stop and report both hashes.
 
 Read plan + ticket in full. A `plan: none` dispatch is ticket-only: verdict the ticket's ACs and skip Manual Verification.

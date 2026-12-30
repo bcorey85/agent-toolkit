@@ -71,7 +71,7 @@ When the lane edits files under `claude/.claude/` in dotfiles:
 
 ## Final report
 
-At branch end, once the checks of `/close-branch` pass, commit and push your branch:
+At branch end, once the checks of `/close-branch` pass, commit, and push what its Step 7 has not pushed:
 `python3 ~/.claude/scripts/tools/push_branch.py <worktree>`.
 Then send `<orchestrating session>` one message: the branch, the head hash, `/close-branch` done or why not, the result of the repo's non-negotiables check, if it has one, the checks and CI run with their failures, or that nobody ran the suite, the items closed,
 the items dropped with a reason each, and every ask still open.
