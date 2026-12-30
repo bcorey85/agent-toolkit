@@ -64,7 +64,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
      End with `Not read:` (changed files whose whole diff you did not read) and `Read in part:` (other changed or high-risk files not read in full), or none.
      ```
 
-   - `smell-reviewer`: the prompt `branch-prep` printed, word for word, then: `Also judge the branch against each line of ~/.claude/skills/coder-core/quality-read.md, but not 5, Names.`
+   - `smell-reviewer`: the prompt `branch-prep` printed, word for word, then: `Also judge the branch against each line of ~/.claude/skills/coder-core/quality-read.md, but not 5, Names, and leave copies in app code to the copy-reviewer.`
    - `copy-reviewer` and `domain-language-reviewer`: the prompt of the review loop's § Step 3 for these two.
    - `test-reviewer`, when the branch changes a test file or the task has criteria: the review loop's § Step 3 prompt with its `scope: cull` lines. A test that holds a wrong value in place comes first, then a weak assertion, then a cull.
    - `docs-reviewer`, only when the branch changes an API, a config, a command or a doc: the same review-loop prompt.
@@ -85,7 +85,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 ## Step 3: triage, then one batch of fixes
 
-**Collect.** Check each report as the review loop's § Step 4 says; a file still unread goes to Step 4 here. Add to the list every finding, criteria gap, weak or weakened test, hygiene hit and finding of your own. A problem that a report mentions only in prose counts too. Grade ungraded ones by <!-- graded-by -->the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`<!-- /graded-by -->.
+**Collect.** Check each report as the review loop's § Step 4 says; a file still unread goes to Step 4 here. Add to the list every finding, criteria gap, weak or weakened test, hygiene hit and finding of your own. A problem that a report mentions only in prose counts too. Grade ungraded ones by <!-- graded-by -->the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`, or, for a copy in app code, a name or a word, by `~/.claude/skills/_shared/reviewer/copies-and-names.md`<!-- /graded-by -->.
 
 **Decide before any edit.** Give every line of the list one end:
 
@@ -120,7 +120,7 @@ This is round 2 of 2, a resume included. Send it only when one of these holds, a
 - The fixes include a security, correctness or bug finding. Judge by what the finding says, whoever found it.
 - A diff a reviewer left unread has not been read since.
 
-Take the snapshot and save it in `<state>` as `<second tree>`. Then send one fresh `code-reviewer` and no other reviewer, also for unread files, with the review loop's § Step 3 prompt and the Step 2 block:
+Take the snapshot and save it in `<state>` as `<second tree>`. A file that the copy-reviewer or the domain-language-reviewer left unread goes to a fresh one of that kind too, with its Step 2 prompt and the file's name. Send one fresh `code-reviewer` and no other reviewer, also for unread files, with the review loop's § Step 3 prompt and the Step 2 block:
 
 - `owned files:` is every changed file of the branch, or only the unread ones when only they call for the round.
 - `prior findings:` has each status. After a fix, save `git diff <reviewed_through> <second tree>` to `<run folder>/fix.diff` and give its path as the fix diff.

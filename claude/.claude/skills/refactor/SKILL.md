@@ -11,7 +11,7 @@ The finders:
 - `copy-reviewer` — **what repeats** in app code. Bound: a diff, or the audited module. Modes 3, 6.
 - `domain-language-reviewer` — **what is named wrong**. Same bound and modes.
 - `smell-reviewer` — **what sits wrong** (placement, dead weight, cohesion, copies in test code). Same bound and modes.
-- `complexity-reviewer` — **what need not exist** (branching a data model collapses, forwarding layers without a job, configurability nothing configures, guards a boundary kills, values with several owners). Bound: a whole module, or with `--diff` the added lines the prompt lists. Mode 7.
+- `complexity-reviewer` — **what need not exist**. Bound: a whole module, or with `--diff` the added lines the prompt lists. Mode 7.
 
 ## Never modify a test to make a refactor pass
 
@@ -25,7 +25,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
 ## Script
 
-`python3 ~/.claude/skills/refactor/scripts/refactor_flow.py <verb>`. Each verb prints its report and ends with a `NEXT:` line (what you still do) or a `STOP:` line (say why and stop; a repository with no commits ends in `STOP:` too). Exit 1 = a bad argument or a git failure: report it.
+`python3 ~/.claude/skills/refactor/scripts/refactor_flow.py <verb>`. Each verb prints its report and ends with a `NEXT:` line (what you still do) or a `STOP:` line (say why and stop). Exit 1 = a bad argument or a git failure: report it.
 
 ## Instructions
 
@@ -43,7 +43,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    Unless already read this task or blinded, run `python3 ~/.claude/scripts/tools/toolkit_brief.py` alongside branch prep. Keep weekly notes to yourself. Continue on empty output or error.
 
-   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep`. It prints a `Run row:` command, the base it chose (`--base REF` overrides it), the mechanical-sweep matches, and the smell-reviewer's prompt with the changed-file list: committed, uncommitted and untracked changes against the merge base. `STOP:` when the branch diff, the uncommitted changes and the untracked files are all empty, a base with no shared history, or no base found.
+   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep`. `--base REF` overrides the base it chooses.
 
    b. **Finder dispatch**, in one message (pinned; omit `model` unless `+fast`): ONE `smell-reviewer` with the prompt the script printed, ONE `copy-reviewer` and ONE `domain-language-reviewer` with their prompt of `~/.claude/skills/_shared/review-loop.md` § Step 3. Label the last two's lists as its § Step 4 says.
 
@@ -54,7 +54,7 @@ One exception: delete a test when the only thing it tests is unused code that th
    - **Ask the deletion question before the extraction question**: a different data model, moved decision, or stronger invariant making the complexity unnecessary (boundary checks, unrepresentable illegal states, one canonical owner).
    - **Every change must earn its keep**: state what it deletes, what bug class it kills, or which smell:S4 finding (logic in the wrong module, `~/.claude/skills/_shared/reviewer/packs/smell.md`) it settles. Drop any other move that changes only the shape. Redesign (not refactor) → `/eng-spec`.
 
-5. **Dispatch the coder** (branch-audit and targeted modes only — audit mode never dispatches coders):
+5. **Dispatch the coder** (never in audit mode):
 
    Here a single `coder` builds, in place of `/code`: dispatch it for the whole work list — never split it by layer.
 
@@ -73,17 +73,17 @@ One exception: delete a test when the only thing it tests is unused code that th
 
 6. **Audit mode — global DRY / pattern sweep of pre-existing code. Report-only: no coders, no `/review`, no code changes.**
 
-   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py audit-prep <target-dir>`. It runs jscpd (or prints "no mechanical detection — agent prior-art search only", or the `jscpd output did not parse` note) and prints each finder's prompt.
+   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py audit-prep <target-dir>`.
 
    b. **Judgment dispatch**: the three in one message (omit `model` unless `+fast`), each with its printed prompt. Label the lists as in step 3b.
 
    c. **Report the work list.** For each surviving finding: the sites, the proposed consolidation, and its route — an extraction in 5 files or fewer → a follow-up **targeted `/refactor`** invocation; `[design-decision]`, public-contract or more files → **`/eng-spec`**.
 
-   d. Log the run row `audit-prep` printed once for each finder, and one finding row per finding (`~/.claude/skills/_shared/refactor-rows.md`).
+   d. **Log** as step 5 does.
 
 7. **Simplify mode — what could be DELETED if this module were shaped differently.** Fixes are opt-in per finding, never wholesale.
 
-   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py simplify-prep <target...>`. It expands the target to its tracked and untracked (not ignored) files, drops test, index, style and generated files, and over 25 source files splits along module folders and runs slice 1 (it STOPs when no source file is left, or with `--diff` when no file of the target has an added line or the base shares no history with HEAD) — tell the user which slice runs and its modules (`--slice N` for the others). When the user asks to simplify only the lines a branch or PR changed, add `--diff BASE`: the prompt then lists each file of the slice that has an added line, with those lines, and bounds findings to them; use the printed prompt as is, never hand-write a bound.
+   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py simplify-prep <target...>`. Over 25 source files it runs slice 1: tell the user which slice runs and its modules (`--slice N` for the others). When the user asks to simplify only the lines a branch or PR changed, add `--diff BASE`. Use the printed prompt as is, never hand-write a bound.
 
    b. **Do NOT read the files yourself.**
 
@@ -91,7 +91,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    d. **Triage before offering**: drop oracle-failures, under-floor, and irreducible-complexity collapses. `[design-decision]` (contracts, migrations, test-assertion changes) → user, never a coder list.
 
-   e. **Present the findings that are left for the user to choose** (sites, quantified disappearance, enabling change, cost). Nothing found → say so, log the run row empty-handed, and stop. The user picks none → log the run row and every finder finding anyway (declined ones `actioned=none`, triage drops `actioned=skipped_fp`), and stop. Empty-handed means the finder returned nothing.
+   e. **Present the findings that are left for the user to choose** (sites, quantified disappearance, enabling change, cost). Nothing found → say so, log the run row empty-handed, and stop. The user picks none → log the run row and every finder finding anyway (declined ones `actioned=none`, triage drops `actioned=skipped_fp`), and stop.
 
    f. **Dispatch chosen findings** via step 5 with two changes: test audit **mandatory**; after the coder and test audit, before `/review`, run the `Growth check` command `simplify-prep` printed. On `STOP:` tell the user the files and counts and do not call the pass a collapse pass until they rule. No growth command printed (no base) → skip it.
 

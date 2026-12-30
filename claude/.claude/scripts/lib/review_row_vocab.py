@@ -44,8 +44,6 @@ REVIEWER_DIR = pathlib.Path(__file__).resolve().parents[2] / "skills" / "_shared
 RULE_GRADE = r"(M[1-9][0-9]*|S[1-9][0-9]*|N)"
 RULE_LINE = re.compile(rf"^- (([a-z]+):{RULE_GRADE}) ", re.MULTILINE)
 RULE_LEVELS = {"M": MUST_FIX, "S": SHOULD_FIX, "N": NIT}
-# The domain-language-reviewer writes no labels and has no pack: who reads its list gives a clash of words this rule.
-RULES_IN_NO_PACK = {"smell": ("smell:S5",)}
 
 
 def _rule_order(rule_id):
@@ -58,8 +56,8 @@ def _rule_order(rule_id):
 def _read_defined_rules(reviewer_dir):
     """Every defined rule ID, grouped by its prefix, which need not be the name of the file that defines it."""
     packs = sorted(path for path in (reviewer_dir / "packs").iterdir() if path.suffix == ".md")
-    found = {source: set(rule_ids) for source, rule_ids in RULES_IN_NO_PACK.items()}
-    for path in (reviewer_dir / "core.md", *packs):
+    found = {}
+    for path in (reviewer_dir / "core.md", reviewer_dir / "copies-and-names.md", *packs):
         text = path.read_text(encoding="utf-8")
         for rule_id, source, _ in RULE_LINE.findall(text):
             found.setdefault(source, set()).add(rule_id)

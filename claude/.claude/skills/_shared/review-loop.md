@@ -84,9 +84,10 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
   When the round has
   more than one file and 10 or more added lines, send one `code-reviewer` that runs the state lens, then the inputs
   lens (below), in sequence as two angles.
-- Other scopes, round 2: choose again on the round-2 diff: `code-reviewer` (one, no lens), `docs-reviewer`, and
-  `test-reviewer` when a test file changed, and
-  `smell-reviewer` in every scope, so the fix diff still gets the comment and repo-rule checks.
+- Other scopes, round 2: choose again on the round-2 diff: `code-reviewer` (one, no lens), `docs-reviewer`,
+  `test-reviewer` when a test file changed,
+  `smell-reviewer` in every scope, so the fix diff still gets the comment and repo-rule checks, and
+  `copy-reviewer` and `domain-language-reviewer` when a fix changed app code.
 
 Before you send a round, run `python3 ~/.claude/scripts/lib/worktree_snapshot.py` from `<repo>` and save the tree id it prints in `<state>` as that round's tree.
 Send every reviewer of a round in ONE message, each with `subagent_type` set to its name and no `model` unless the caller names one.
@@ -98,7 +99,8 @@ you Write it, and send no agent before this round's Write succeeded. If Write is
 
 The copy-reviewer and the domain-language-reviewer get `Repo root: <repo>`, `Base: <base>` and `Ticket:` with the ticket's
 text, or with no ticket the request. The domain-language-reviewer also gets `Plan: <plan>`, with one, and the `Rulings of the
-user:` block. They get nothing else of this step.
+user:` block. In round 2 both get `Look only at what this diff changes:` and the path of the fix diff below, when one is saved.
+End both with `End with "Not read:" and each file in your scope whose diff you did not read whole, or none.` They get nothing else of this step.
 
 Every other reviewer's prompt, in this order:
 
@@ -173,13 +175,8 @@ python3 ~/.claude/scripts/lib/review_row_vocab.py check-labels --finding <fix|as
 A report that names a missing prompt file is no review and gets no run row: send a fresh agent the same prompt once,
 with the shared text in it. That is no new round. A second such report ends the loop without credit.
 
-The lists of the copy-reviewer and the domain-language-reviewer have no labels. Make each item one finding, a `fix` at the first place it names:
-
-- a copy: `smell:S1`, class `duplication`;
-- a clash of words: `smell:S5`, class `naming`, kind `synonyms` or `two-meanings`;
-- a break of a written naming rule, the glossary or a ruling: `core:S4`, class `naming`, kind `wrong-word`, or `stale-entry` for a glossary entry that the diff makes untrue.
-
-Drop none, and never send a list back for a label. The two checks below are for the other reports.
+Label the lists of the copy-reviewer and the domain-language-reviewer by `~/.claude/skills/_shared/reviewer/copies-and-names.md`.
+Drop no item, and never send a list back for a label: `check-labels` below is for the other reports.
 
 First check what each report, a PASS included, says it read. A file of the round is unread only when the reviewer did
 not read its whole diff. In round 2 a file that no fix changed is not unread when every round-1 reviewer read its diff.
@@ -346,6 +343,7 @@ Use the saved scope and base in the applicable rows below. A seeded finding gets
 
 - Each reviewer dispatch of each round: `~/.claude/skills/review/log-review-finding kind=run 'root=<repo>' lane=<lane>
   scope=<scope> iter=<round> gate=<reviewer> source=round diff_base=<base> read_tree=<the round's tree> n_findings=<n> result=<PASS|PASS_WITH_WARNINGS|NEEDS_CHANGES>`.
+  One that read only the fix diff: `diff_loc=<its added plus removed lines>` in place of `diff_base` and `read_tree`.
 - Each finding, on its first row (the heredoc carries the reviewer's text, title then a blank line then the body exactly as written, never a summary):
 
   ```bash

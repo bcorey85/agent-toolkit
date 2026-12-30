@@ -109,7 +109,7 @@ Across reviewer boundaries, trace changed behavior from a real caller through th
 
 Verify each claim yourself in the worktree, including AC verdicts and prior threads. Read the cited lines, callers and guards. Check counts and look for a test, contract or ticket decision that settles the question. Drop refuted claims silently.
 
-Grade what holds by <!-- graded-by -->the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`<!-- /graded-by --> (`code.md` for behavior, `docs.md` for prose, `smell.md` for structure, `test.md` for tests). Then apply the comment bar before presenting anything, regardless of source or severity.
+Grade what holds by <!-- graded-by -->the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`, or, for a copy in app code, a name or a word, by `~/.claude/skills/_shared/reviewer/copies-and-names.md`<!-- /graded-by -->. Then apply the comment bar before presenting anything, regardless of source or severity.
 
 ### 5. Report the review
 
