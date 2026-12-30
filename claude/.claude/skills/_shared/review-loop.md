@@ -99,7 +99,7 @@ you Write it, and send no agent before this round's Write succeeded. If Write is
 
 The copy-reviewer and the domain-language-reviewer get `Repo root: <repo>`, `Base: <commit of git merge-base <base> HEAD>` and `Ticket:` with the ticket's
 text, else the request. The domain-language-reviewer also gets, with a plan, `Plan: <plan>` and the exclusion below, and the `Rulings of the
-user:` block. In round 2 both get `Look only at what this diff changes:` and the path of the fix diff below, when saved, then files one of its kind left unread, to read whole.
+user:` block. In round 2 both get `Look only at what this diff changes:` and the path of the fix diff, when saved, then files one of its kind left unread, to read whole.
 End both with `End with "Not read:" and each file in your scope whose diff you did not read whole, or none.` They get nothing else, not even `<notes>`.
 
 Every other reviewer's prompt, in order:

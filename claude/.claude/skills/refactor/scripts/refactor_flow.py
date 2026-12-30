@@ -29,6 +29,7 @@ import helper_leads
 import numstat
 import simplify_flow
 import single_caller_census
+import source_paths
 import source_text
 import sweep_markers
 import ts_dead_weight
@@ -352,7 +353,10 @@ def audit_prep(opts):
     if not files:
         print(f"STOP: `{target}` holds no tracked or untracked (not ignored) file; ask the user for a dir or module.")
         return 0
-    pairs, note = clone_pairs.run_jscpd(target, opts.jscpd_timeout)
+    target_in_repo = os.path.relpath(Path(target).resolve(), Path(root).resolve())
+    pairs, note = clone_pairs.run_jscpd(target_in_repo, opts.jscpd_timeout, cwd=root)
+    test_pairs = [pair for pair in pairs if any(source_paths.is_test_path(site.path) for site in pair.sites)]
+    app_pairs = [pair for pair in pairs if pair not in test_pairs]
 
     print(f"## Audit target `{target}` ({len(files)} file(s))")
     print()
@@ -360,18 +364,19 @@ def audit_prep(opts):
     print(clone_pairs.clone_summary_line(pairs, note, AUDIT_NO_PAIRS_TEXT))
     print()
     print("## copy-reviewer dispatch prompt (omit `model` unless +fast)")
-    target_in_repo = os.path.relpath(Path(target).resolve(), Path(root).resolve())
     whole_change = AUDIT_WHOLE_CHANGE.format(root=root, target=target_in_repo)
     print(whole_change)
-    if pairs:
-        clone_pairs.print_candidate_pairs(pairs, AUDIT_CANDIDATES)
+    if app_pairs:
+        clone_pairs.print_candidate_pairs(app_pairs, AUDIT_CANDIDATES)
     print()
     print("## domain-language-reviewer dispatch prompt (omit `model` unless +fast)")
     print(whole_change)
     print()
     print("## smell-reviewer dispatch prompt (omit `model` unless +fast)")
-    print(AUDIT_BOUND.format(target=target))
+    print(AUDIT_BOUND.format(target=target_in_repo))
     print(AUDIT_ASK)
+    if test_pairs:
+        clone_pairs.print_candidate_pairs(test_pairs, AUDIT_CANDIDATES)
     lines = target_line_count([target])
     print(run_row_line(SCOPE_STANDALONE, "smell-reviewer", f"diff_loc={lines}"))
     print()
