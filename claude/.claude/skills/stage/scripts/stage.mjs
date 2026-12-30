@@ -121,9 +121,9 @@ const LOCKFILE_RE = /(^|\/)(pnpm-lock\.yaml|package-lock\.json|yarn\.lock|Cargo\
 const MANIFEST_RE = /(^|\/)(package\.json|Cargo\.toml|pyproject\.toml|Gemfile)$/;
 
 // A barrel line that needs no human read: re-export, named import, blank, or comment. An import with no name
-// (`import './register'`, `import (…)`, a comment before the path) runs code, so it is none of these.
+// (`import './register'`, `import {} from`, `import (…)`, a comment before the path) runs code, so it is none of these.
 const REEXPORT_LINE_RE =
-  /^\s*(export\s+(type\s+)?(\*|\{[^}]*\})\s*(from\s+['"][^'"]+['"])?\s*;?|import\s+[^\s;'"(/][^;]*;?|\/\/.*|\/\*[^*]*(?:\*(?!\/)[^*]*)*\*\/|\/\*[^*]*(?:\*(?!\/)[^*]*)*|\*(?!\/)[^*]*(?:\*(?!\/)[^*]*)*(?:\*\/)?|\*\/|)\s*$/;
+  /^\s*(export\s+(?!\{\s*\}\s*from)(type\s+)?(\*|\{[^}]*\})\s*(from\s+['"][^'"]+['"])?\s*;?|import\s+(?!\{\s*(?:\/\*.*?\*\/\s*)?\})[^\s;'"(\/.][^;]*;?|\/\/.*|\/\*[^*]*(?:\*(?!\/)[^*]*)*\*\/|\/\*[^*]*(?:\*(?!\/)[^*]*)*|\*(?!\/)[^*]*(?:\*(?!\/)[^*]*)*(?:\*\/)?|\*\/|)\s*$/;
 
 // Tripwires on ADDED lines, any file type but prose: a markdown or text line that names
 // a suppression or a bypass flag suppresses nothing.

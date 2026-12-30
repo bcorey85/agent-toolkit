@@ -68,8 +68,8 @@
 #       included. Refused with diff_loc, on a finding row, or for a ref git cannot
 #       resolve. The row stores diff_base as that merge-base sha. For a /review
 #       addendum run, pass the pinned base SHA used in the review.
-#     read_tree=<tree id>         with diff_base, when the tree has changed since the gate read it: the
-#       size is measured to this tree and the row's snapshot is this tree. Refused without
+#     read_tree=<tree id>         with diff_base: the tree the gate read, which later edits do not change. The
+#       size is measured to it, and the first row of a run saves it as the snapshot. Refused without
 #       diff_base, or for an id git cannot resolve. The key itself is not stored.
 #
 #   The branch: read from git; on a detached HEAD, lib/branch_identity.py names it. When that
@@ -152,7 +152,7 @@
 # prints one stderr line and exits 0. The writer's stderr line is passed through, and the script
 # exits with the writer's code.
 #
-# A row of any gate but reflect logged on a dirty tree carries snapshot=<sha>: a commit on HEAD of that tree, untracked
+# A row of any gate but reflect whose tree (read_tree, else the work tree) is not HEAD's carries snapshot=<sha>: a commit on HEAD of that tree, untracked
 # files included, kept under refs/review-snapshots/<id>. A later row for the same id sends the
 # commit its first row saved. The user's index and working tree are not touched. Snapshot refs
 # older than 90 days are deleted when a new one is saved.
