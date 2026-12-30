@@ -11,7 +11,7 @@ components: ["skill/close-branch", "agent/plan-verifier"]
 evidence: ["home evidence", "code read"]
 watches: []
 asked: "2026-12-30: the lead session of agent-evals asked for one change to the close, to be tried in one pair of closes before it lands. The user approved the smaller version, without the split of the quality list, on 2026-12-30 at 15:16"
-searched: {"by": "the session that wrote the change, and again the lead session, which did not write it, with rg over the rule texts for plan-verifier, recheck, fix.diff and Manual Verification", "others": ["skills/_shared/review-loop.md stays: it does not send the plan-verifier", "skills/review/log-review-finding stays: the iter=2 row already keeps the tree right after the fixes as a commit for 90 days, so no new line does that", "the opencode copy of plan-verifier in dotfiles stays: no close runs there"]}
+searched: {"by": "the session that wrote the change, and again the lead session, which did not write it, with rg over the rule texts for plan-verifier, recheck, fix.diff and Manual Verification", "others": ["skills/_shared/review-loop.md stays: it does not send the plan-verifier"]}
 unmeasured: "One whole close an app, against closes recorded on an older text, so no price is settled. Those closes also ran with a split of the quality list that is not in this change. Whether the timer sentence brings the short wait about was not seen. The rule meter did not run on the lines that went."
 ---
 
@@ -21,6 +21,8 @@ unmeasured: "One whole close an app, against closes recorded on an older text, s
 - `claude/.claude/agents/plan-verifier.md`: on a `recheck` it reads the fix diff first and verdicts only what the prompt names, the tests the fix changed and each verdict the fix breaks.
 - `claude/.claude/agents/plan-verifier.md`: for an item that waits on a timer of the app, it starts the app from a script outside the repo with that timer at seconds. The app's own job must fire, and the real value is read in the code.
 - Repeats that went to stay under the word limit: the table under "Your scope" and the line "Not plan judgment" in `plan-verifier.md`. The opening, "Ticket ACs", "Every item" and "Write scope" say the same.
+
+Left as they are: `skills/review/log-review-finding`, whose row for the second review already keeps the tree after the fixes as a commit for 90 days, and the opencode copy of the plan-verifier in dotfiles, since no close runs there.
 
 ## Evidence
 
