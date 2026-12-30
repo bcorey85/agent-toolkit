@@ -150,7 +150,9 @@ def close_sources(repo, args):
 
 
 def adr_required(repo, plan):
-    configured = plan_format.adr_required_in_plan(plan) if plan is not None else None
+    if plan is None:
+        return False
+    configured = plan_format.adr_required_in_plan(plan)
     return local_check.local_adr_default(repo) if configured is None else configured
 
 

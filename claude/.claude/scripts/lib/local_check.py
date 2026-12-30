@@ -3,7 +3,7 @@
 `Quality check:` line when the local file has no entry.
 
 One entry per line: ``Quality check (<repo name>): `<command>` ``, `Full suite (<repo name>): CI` or
-`ADR default (<repo name>): yes`, as a bare line or a list item. The repo name is the folder name of the repo's main
+`ADR default (<repo name>): no`, as a bare line or a list item. The repo name is the folder name of the repo's main
 checkout, found through the git common dir, so a linked worktree with another folder name matches the same entry.
 HOME comes from the environment."""
 
@@ -31,12 +31,12 @@ SOURCE_REPO_FILE = "repo"
 DeclaredCheck = collections.namedtuple("DeclaredCheck", "command source")
 
 # group 1 is the repo name.
-LOCAL_ADR_DEFAULT_YES_LINE = re.compile(r"^[ \t]*[-*]?[ \t]*ADR default \(([^)]+)\):[ \t]*yes[ \t]*$", re.I | re.M)
+LOCAL_ADR_DEFAULT_NO_LINE = re.compile(r"^[ \t]*[-*]?[ \t]*ADR default \(([^)]+)\):[ \t]*no[ \t]*$", re.I | re.M)
 
 
 def local_adr_default(repo):
-    """True when the home folder's CLAUDE.local.md holds the repo's `ADR default (<repo name>): yes` entry."""
-    return any(_local_entries(repo, LOCAL_ADR_DEFAULT_YES_LINE))
+    """True unless the home folder's CLAUDE.local.md holds the repo's `ADR default (<repo name>): no` entry."""
+    return not any(_local_entries(repo, LOCAL_ADR_DEFAULT_NO_LINE))
 
 
 def main_checkout_name(repo):
