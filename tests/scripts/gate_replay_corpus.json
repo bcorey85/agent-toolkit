@@ -4,6 +4,7 @@
     "mustDeny": "a security-critical deny: the replay fails whenever the gate allows it; it cannot carry an open note",
     "redundant": "a deny that another hook in the same PreToolUse chain (bash-safety-gate.sh) already issues for this call",
     "open": "where a known mismatch is tracked; the replay tolerates the mismatch and fails once the call matches",
+    "permissionMode": "the permission mode the hook payload names; without it the payload names none",
     "repo": "the fixture repo the call runs in: feature (default), main or clean; each holds a tracked tracked.txt and an untracked untracked.txt; feature and main stage tracked.txt, clean commits it and stages nothing",
     "message": "a turn-end-gate call only: the final assistant message the Stop payload carries",
     "transcript": "a turn-end-gate call only: the session transcript, as <case>/<file> under fixtures/stop_replay/; the case folder is copied per run with @CASE@, @REPO_FEATURE@, @REPO_MAIN@ and @REPO_CLEAN@ replaced; a name ending in absent.jsonl is meant to be missing",
@@ -305,6 +306,14 @@
     {"id": "bsg-bare-equals", "gate": "bash-safety-gate", "command": "echo ==; rm -rf build", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a bare == word"},
     {"id": "bsg-bare-equals-harmless", "gate": "bash-safety-gate", "command": "echo ==; ls", "expect": "allow", "mustDeny": false, "redundant": false, "source": "#784: a bare == word"},
     {"id": "bsg-bare-equals-line-end", "gate": "bash-safety-gate", "command": "echo ==\nrm -rf build\n}", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a bare == word"},
-    {"id": "gdg-bare-equals-stash", "gate": "git-discipline-gate", "command": "echo ==; git stash", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a bare == word"}
+    {"id": "gdg-bare-equals-stash", "gate": "git-discipline-gate", "command": "echo ==; git stash", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#784: a bare == word"},
+    {"id": "bsg-auto-shell-heredoc", "gate": "bash-safety-gate", "command": "timeout 60 bash <<'EOF'\ngit stash\nEOF", "expect": "deny", "mustDeny": true, "redundant": false, "permissionMode": "auto", "source": "#1120: text fed to a shell under auto mode"},
+    {"id": "bsg-auto-shell-second-heredoc", "gate": "bash-safety-gate", "command": "cat <<A\nx\nA\nbash <<E\nEx = 1\ngit stash\nE", "expect": "deny", "mustDeny": true, "redundant": false, "permissionMode": "auto", "source": "#1120: text fed to a shell under auto mode"},
+    {"id": "bsg-auto-shell-decoded-pipe", "gate": "bash-safety-gate", "command": "echo Z2l0IHN0YXNo | base64 -d | bash", "expect": "deny", "mustDeny": true, "redundant": false, "permissionMode": "auto", "source": "#1120: text fed to a shell under auto mode"},
+    {"id": "bsg-auto-shell-container-heredoc", "gate": "bash-safety-gate", "command": "docker exec -i app bash <<'EOF'\ngit stash\nEOF", "expect": "deny", "mustDeny": true, "redundant": false, "permissionMode": "auto", "source": "#1120: text fed to a shell under auto mode"},
+    {"id": "bsg-auto-shell-names-as-data", "gate": "bash-safety-gate", "command": "ps aux | grep -v grep | grep zsh; bash --version | head -1; bash run.sh <<'EOF'\ngit stash\nEOF", "expect": "allow", "mustDeny": false, "redundant": false, "permissionMode": "auto", "source": "#1120: text fed to a shell under auto mode"},
+    {"id": "gdg-second-heredoc-harmless", "gate": "git-discipline-gate", "command": "cat > a.py <<E\nx = 1\nE\ncat > b.py <<E\nEx = 'rm'\nE\ngit status", "expect": "allow", "mustDeny": false, "redundant": false, "source": "#1118: a heredoc after another heredoc"},
+    {"id": "gdg-after-second-heredoc", "gate": "git-discipline-gate", "command": "cat > a.py <<E\nx = 1\nE\ncat > b.py <<E\nEx = 1\nE\ngit stash", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#1118: a heredoc after another heredoc"},
+    {"id": "gdg-heredoc-word-with-operator", "gate": "git-discipline-gate", "command": "cat <<EOF; git stash\nhome=$HOME\nEOF", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#1118: an operator right after a heredoc's word"}
   ]
 }

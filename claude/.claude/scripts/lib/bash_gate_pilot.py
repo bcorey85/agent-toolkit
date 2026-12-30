@@ -1,6 +1,6 @@
 """Gate pilot build 2: which of the Bash safety gate's rules log and pass under auto mode, and what stands in for them.
 
-The 12 bypass guards and 32 target rules hand over to auto mode's classifier; the 4 command rules hand over to the
+The 11 bypass guards and 32 target rules hand over to auto mode's classifier; the 4 command rules hand over to the
 `permissions.deny` entries below, so they keep blocking when an entry is missing or the command runs a command handed
 to it, which a deny entry cannot read, or when no entry matches the call as written.
 """
@@ -22,7 +22,6 @@ BYPASS_GUARD_RULES = frozenset(
         "find_exec",
         "awk_system",
         "sed_execute",
-        "here_string_shell",
     ]
 )
 COMMAND_RULES = frozenset(["git_push_main", "git_force_push", "git_no_verify", "sudo"])

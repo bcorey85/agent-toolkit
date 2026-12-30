@@ -3,9 +3,9 @@ programs and files, for searchers, awk, sed, jq and git."""
 
 import re
 
-from bash_calls import first_operand_index, split_cluster
 from bash_safety_patterns import AWKS, FLAGS, SEARCHERS, SEDS
 from git_subcommand_options import GIT_VALUE_OPTIONS
+from handed_words import first_operand_index, split_cluster
 
 SEARCH_VALUE_OPTIONS = frozenset(
     [
