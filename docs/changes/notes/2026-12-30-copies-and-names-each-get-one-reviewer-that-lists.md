@@ -12,7 +12,7 @@ evidence: ["user rule", "home evidence"]
 watches: []
 asked: "2026-12-30: the user ruled that names and words belong to the domain-language-reviewer alone and that copies get a reviewer of their own, passed on by the lead session of agent-evals #1102"
 proof: ["agent-evals #1102, both reviewers on two finished changes, two looks each: 14.0 known problems found a pair of looks, 45.0 items, 4 of 180 items in tests or docs, 2.60 dollars a pair; one reviewer for both: 16.75, 43.0, 0 of 172, 1.52 dollars"]
-unmeasured: "The glossary part of the domain-language-reviewer: neither practice change has a glossary. How a close handles the two lists. The seven changes made after the close test. The audit prompt of /refactor. The new hand-off lines."
+unmeasured: "The glossary part of the domain-language-reviewer: neither practice change has a glossary. How a close handles the two lists. The eight changes made after the close test. The audit prompt of /refactor. The new hand-off lines."
 searched: {"by": "the session that wrote the change, with git grep for the reviewer names, naming, names and smell:S5", "others": ["agents/coder.md stays: the builder still writes by the names and copies rules", "skills/coder-core/quality-read.md stays: the builder reads its own names there", "skills/glossary/SKILL.md stays: the user runs it to set or unify terms", "opencode/.config/opencode/agents/smell-reviewer.md stays: the port is skipped on purpose"]}
 queue: "1102"
 ---
@@ -25,7 +25,7 @@ queue: "1102"
 - `/close-branch`, `/refactor`, `/peer-review` and round 1 of the review loop send both. Their lists carry no rule labels: the session gives each item its label, and `/close-branch` gives each item one of six ends.
 - `/refactor` branch-prep prints no clone pairs, shapes or added functions any more, and the `HELPER TRIAL` line is gone. The scripts lose the code that only fed them. `refactor_flow.py helpers` stays.
 - No reviewer looks for copies in docs. The close's review of its own fixes has no look for copies or names, except for a file that one of the two left unread.
-- **Changed after the close test, so no run has them yet** (rulings of the lead session, 2026-12-30, on seven gaps that a check by another agent found):
+- **Changed after the close test, so no run has them yet** (rulings of the lead session, 2026-12-30, most on seven gaps that a check by another agent found):
   1. Round 2 of the review loop sends both on the fix diff when a fix changed app code, and for files that one of them left unread. So `/cc`, `/pr-comments` and `/review findings=` look for copies and names too; before, they sent neither.
   2. Both name the files that they did not read. The unread-file check covers them, and in the close such a file goes to a fresh reviewer of the same kind.
   3. One file, `claude/.claude/skills/_shared/reviewer/copies-and-names.md`, says how a copy in app code, a name or a word is graded. The review loop, `/peer-review`, seeded findings, `/escape` and the refactor rows all use it.
@@ -33,6 +33,7 @@ queue: "1102"
   5. A name fault that is no clash and breaks no written rule has the kind `bad-name`, a test file's name too.
   6. The copy-reviewer also takes a business rule of the app code that stands again in a skill or doc a model acts on. That is the only changed sentence in the two reviewers' texts.
   7. The help of `log-review-finding` lists both reviewers.
+  8. The names of test functions stay with the test-reviewer, the one exception to the rule on names. Its text says so.
 - `/refactor` and `/peer-review` lose sentences that only described what their scripts print or what other texts say, to stay under the word limit.
 - Files with changed text: `claude/.claude/skills/_shared/reviewer/copies-and-names.md`, `claude/.claude/skills/_shared/rules/graded-by.md`, `claude/.claude/skills/escape/SKILL.md`, `claude/.claude/skills/review-findings/SKILL.md`, `claude/.claude/agents/code-reviewer.md`, `claude/.claude/agents/complexity-reviewer.md`, `claude/.claude/agents/copy-reviewer.md`, `claude/.claude/agents/domain-language-reviewer.md`, `claude/.claude/agents/smell-reviewer.md`, `claude/.claude/agents/test-reviewer.md`, `claude/.claude/skills/_shared/fork-runner.md`, `claude/.claude/skills/_shared/refactor-rows.md`, `claude/.claude/skills/_shared/review-loop.md`, `claude/.claude/skills/_shared/reviewer/packs/code.md`, `claude/.claude/skills/_shared/reviewer/packs/domain-language.md`, `claude/.claude/skills/_shared/reviewer/packs/smell.md`, `claude/.claude/skills/_shared/reviewer/packs/test.md`, `claude/.claude/skills/close-branch/SKILL.md`, `claude/.claude/skills/peer-review/SKILL.md`, `claude/.claude/skills/refactor/SKILL.md`, `claude/.claude/skills/review-run/SKILL.md`, `claude/.claude/skills/review/SKILL.md`.
 
