@@ -25,7 +25,7 @@ Assist a human peer review of a PR: a colleague's, or the user's own branch befo
 
 ## Modifiers
 
-- `+deep` — dispatch `code-reviewer` with no `model`, so its frontmatter's Opus pin applies. For security-sensitive, concurrent, or architecturally complex PRs.
+- `+deep` — dispatch `bug-reviewer` with no `model`, so its frontmatter's Opus pin applies. For security-sensitive, concurrent, or architecturally complex PRs.
 - `+comment` — after the walkthrough, draft GitHub review comments and post ONLY after the user approves the exact text. Without it, nothing is posted on the PR.
 - `+ephemeral` — skip the vault save below.
 
@@ -83,7 +83,7 @@ Then proceed directly to the full review (step 4) — no stop, no prompt.
 
 Read `~/.claude/skills/peer-review/comment-bar.md` before dispatch.
 
-Dispatch `code-reviewer` (no `model` with `+deep`; otherwise `model: "sonnet"`) and, in the same message, `docs-reviewer`, `smell-reviewer`, `copy-reviewer` and `domain-language-reviewer` (no `model`). The last two get only their prompt of `~/.claude/skills/_shared/review-loop.md` § Step 3, with the ticket or else the PR description, and their lists are labelled as § Step 4 there says. Each other one gets:
+Dispatch `bug-reviewer` (no `model` with `+deep`; otherwise `model: "sonnet"`) and, in the same message, `docs-reviewer`, `smell-reviewer`, `copy-reviewer` and `domain-language-reviewer` (no `model`). The last two get only their prompt of `~/.claude/skills/_shared/review-loop.md` § Step 3, with the ticket or else the PR description, and their lists are labelled as § Step 4 there says. Each other one gets:
 
 - The worktree path as code root + exact changed-file list (never rediscover scope). >5 files → split on the largest natural boundary, parallel dispatch.
 - PR description + ticket summary/AC when found, as intent context. (AC _reconciliation_ stays in 4b.)

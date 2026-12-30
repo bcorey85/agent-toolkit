@@ -55,7 +55,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
    Write `<state>` after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding with its status (`open`, `fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`, `deferred: <reason>`, `reported`, or the end that Step 3 gives an item of the two lists), each ruling with who and when, each check result, each stray, and each unread or partly read file with its reviewer.
 3. Take the **snapshot**: `python3 ~/.claude/scripts/lib/worktree_snapshot.py` from `<repo>` prints the tree id of all work, untracked files included. Keep it as `<first tree>`. Edit nothing until every report is in.
 4. Send these in ONE message, with no `model`. Give each, the copy-reviewer and the domain-language-reviewer apart, the loop's `Rulings of the user:` block, and each but plan-verifier the `open` points of `<state>` to confirm or disprove, and `Ticket criteria:` with the ticket's criteria and comment rulings word for word. A word-for-word text goes in the prompt, or in a file by the review loop's § Step 3.
-   - `code-reviewer`: the review loop's § Step 3 prompt for `branch-exit`, both lenses as two angles, over every changed file, with the run notes, and the repo's test and scope limits. Add this block:
+   - `bug-reviewer`: the review loop's § Step 3 prompt for `branch-exit`, both lenses as two angles, over every changed file, with the run notes, and the repo's test and scope limits. Add this block:
 
      ```
      This is also the security review. For each rule of your Step 4, list every route and say whether the rule holds
@@ -120,7 +120,7 @@ This is round 2 of 2, a resume included. Send it only when one of these holds, a
 - The fixes include a security, correctness or bug finding. Judge by what the finding says, whoever found it.
 - A diff a reviewer left unread has not been read since by one of its kind.
 
-Take the snapshot and save it in `<state>` as `<second tree>`. A file that the copy-reviewer or the domain-language-reviewer left unread goes to a fresh one of that kind too, with its Step 2 prompt and the file's name. Send one fresh `code-reviewer` and no other reviewer, also for unread files, with the review loop's § Step 3 prompt and the Step 2 block:
+Take the snapshot and save it in `<state>` as `<second tree>`. A file that the copy-reviewer or the domain-language-reviewer left unread goes to a fresh one of that kind too, with its Step 2 prompt and the file's name. Send one fresh `bug-reviewer` and no other reviewer, also for unread files, with the review loop's § Step 3 prompt and the Step 2 block:
 
 - `owned files:` is every changed file of the branch, or only the unread ones when only they call for the round.
 - `prior findings:` has each status. After a fix, save `git diff <reviewed_through> <second tree>` to `<run folder>/fix.diff` and give its path as the fix diff.

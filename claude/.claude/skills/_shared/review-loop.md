@@ -77,14 +77,14 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
 - Round 1 with seeded findings: no reviewer. The seeded findings are the round's findings, each under the heading its
   `severity` names; go to Step 4.
 - `phase` scope: no reviewer at all (go to Step 5's check).
-- Other scopes, round 1: `code-reviewer` and `docs-reviewer`; plus `test-reviewer` when any test file changed or the
+- Other scopes, round 1: `bug-reviewer` and `docs-reviewer`; plus `test-reviewer` when any test file changed or the
   scope is `branch-exit`; plus
   `copy-reviewer` for copies in app code, and `domain-language-reviewer` for every name and word; plus
   `smell-reviewer`, the only one that looks for structure, comments, unasked files and breaks of repo rules on them.
   When the round has
-  more than one file and 10 or more added lines, send one `code-reviewer` that runs the state lens, then the inputs
+  more than one file and 10 or more added lines, send one `bug-reviewer` that runs the state lens, then the inputs
   lens (below), in sequence as two angles.
-- Other scopes, round 2: choose again on the round-2 diff: `code-reviewer` (one, no lens), `docs-reviewer`,
+- Other scopes, round 2: choose again on the round-2 diff: `bug-reviewer` (one, no lens), `docs-reviewer`,
   `test-reviewer` when a test file changed,
   `smell-reviewer` in every scope, and `copy-reviewer` and `domain-language-reviewer` when a fix changed app code,
   or for files that one of them left unread.
@@ -110,7 +110,7 @@ Repo root: <repo>
 Inspect git diff <base> and read any untracked new files in: <the round's files, comma-joined>.
 ```
 
-Then, for the code-reviewer only: `Churn: run git log --since=30.days --oneline -- <the round's files> and weigh the
+Then, for the bug-reviewer only: `Churn: run git log --since=30.days --oneline -- <the round's files> and weigh the
 files whose recent fix commits show they break often.`
 
 Then, in round 2: `Review scope (this round):`, `owned files:` with each file of the round, and `prior findings:` with
@@ -131,7 +131,7 @@ a test:` followed by the plan's Testing Strategy section.
 Then, for the test-reviewer in `branch-exit` scope: `scope: cull`, then the spec path and the
 `acceptance-criteria.md` path beside the plan (`none` for each that does not exist).
 
-Then, for the lens code-reviewer, both lenses as two angles, in this form:
+Then, for the lens bug-reviewer, both lenses as two angles, in this form:
 
 ```
 Run two angles over the whole diff, in order, in this context. Finish angle 1 before you start angle 2, and do not

@@ -18,7 +18,7 @@ PATH_CHARS = rf"{PATH_NAME_CHARS}."
 
 
 BACKTICKED = re.compile(r"`([^`]+)`")
-# Subagent types: the agents that change code, and the agents that review it (code-reviewer, perf-reviewer-deep, ...).
+# Subagent types: the agents that change code, and the agents that review it (bug-reviewer, perf-reviewer-deep, ...).
 CODERS = re.compile(r"^(backend-|frontend-)?coder(-deep)?$")
 REVIEWERS = re.compile(r"^([a-z]+-)*reviewer(-deep)?$")
 # A markdown file's opening `---` frontmatter block, and one `- name` line of a block list in it.

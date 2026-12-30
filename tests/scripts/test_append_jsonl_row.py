@@ -32,7 +32,7 @@ CASES = {
         REVIEW_SKILL_DIR / "log-review-finding",
         [
             "kind=finding",
-            "gate=code-reviewer",
+            "gate=bug-reviewer",
             "disposition=fix",
             "class=bug",
             "iter=1",
@@ -45,7 +45,7 @@ CASES = {
     ),
     "review_run": (
         REVIEW_SKILL_DIR / "log-review-finding",
-        ["kind=run", "gate=code-reviewer", "n_findings=2", "lane=none"],
+        ["kind=run", "gate=bug-reviewer", "n_findings=2", "lane=none"],
         "review-findings.jsonl",
         {"kind": "run", "branch": BRANCH},
     ),
@@ -367,7 +367,7 @@ class AppendJsonlRowTest(unittest.TestCase):
     def test_numbers_inside_object_values_are_typed_and_dirty_and_a_dash_stay_strings(self):
         row_text = json.dumps(
             {
-                "specialists": {"code_reviewer": "2", "name": "x"},
+                "specialists": {"bug_reviewer": "2", "name": "x"},
                 "fixed_classes": {"bug": "1"},
                 "dirty": "1",
                 "phase": "-",
@@ -376,7 +376,7 @@ class AppendJsonlRowTest(unittest.TestCase):
         done = self.run_script(APPEND_JSONL_ROW, ["review_metrics"], stdin=row_text)
         self.assertEqual(done.returncode, 0, done.stderr)
         appended_row = self.logged_rows("review-metrics.jsonl")[-1]
-        self.assertEqual(appended_row["specialists"], {"code_reviewer": 2, "name": "x"})
+        self.assertEqual(appended_row["specialists"], {"bug_reviewer": 2, "name": "x"})
         self.assertEqual(appended_row["fixed_classes"], {"bug": 1})
         self.assertEqual((appended_row["dirty"], appended_row["phase"]), ("1", "-"))
 

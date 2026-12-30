@@ -37,11 +37,7 @@
           "grep"
         ]
       },
-      "code-fork": {
-        "model": "openai-codex/gpt-6.2-sol",
-        "thinking": "medium"
-      },
-      "code-reviewer": {
+      "bug-reviewer": {
         "model": "openai-codex/gpt-6.3-astra",
         "thinking": "high",
         "tools": [
@@ -50,6 +46,10 @@
           "find",
           "grep"
         ]
+      },
+      "code-fork": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium"
       },
       "coder": {
         "model": "openai-codex/gpt-6.2-sol",

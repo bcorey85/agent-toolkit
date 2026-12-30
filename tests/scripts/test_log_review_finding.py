@@ -26,8 +26,8 @@ REVIEW_CREDIT = pathlib.Path(os.environ.get("REVIEW_CREDIT_SCRIPT") or toolkit_p
 FINDING_ROW_RULE = toolkit_paths.CLAUDE_DIR / "skills" / "_shared" / "refactor-rows.md"
 TEST_AUDIT_SKILL = toolkit_paths.CLAUDE_DIR / "skills" / "test-audit" / "SKILL.md"
 CODE_SKILL = toolkit_paths.CLAUDE_DIR / "skills" / "code" / "SKILL.md"
-RUN_ARGS = ["kind=run", "gate=code-reviewer", "n_findings=1", "lane=none"]
-FINDING_ARGS = ["kind=finding", "gate=code-reviewer", "disposition=ask", "class=bug", "lane=none", "actioned=ask"]
+RUN_ARGS = ["kind=run", "gate=bug-reviewer", "n_findings=1", "lane=none"]
+FINDING_ARGS = ["kind=finding", "gate=bug-reviewer", "disposition=ask", "class=bug", "lane=none", "actioned=ask"]
 
 
 class LoggerRepoCase(unittest.TestCase):
@@ -373,7 +373,7 @@ class TestAuditRowTest(LoggerRepoCase):
         self.assertEqual((run_row["n_findings"], run_row["diff_loc"]), (None, 40))
 
     def test_a_deferred_standalone_fix_row_with_no_source_is_refused_for_either_code_gate(self):
-        for gate in ("code-reviewer", "docs-reviewer"):
+        for gate in ("bug-reviewer", "docs-reviewer"):
             with self.subTest(gate=gate):
                 args = [
                     "kind=finding",
@@ -521,7 +521,7 @@ class FindingTextRowTest(LoggerRepoCase):
         self.assertEqual(text_row["line"], 3)
         self.assertEqual(
             (text_row["gate"], text_row["class"], text_row["level"], text_row["rule_id"]),
-            ("code-reviewer", "bug", "must-fix", "core:M3"),
+            ("bug-reviewer", "bug", "must-fix", "core:M3"),
         )
         self.assertEqual(text_row["text"], FINDING_TEXT)
         self.assertNotIn("desc", finding_row)
