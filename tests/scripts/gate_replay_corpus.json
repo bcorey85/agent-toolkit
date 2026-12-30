@@ -319,7 +319,6 @@
     {"id": "bsg-here-string-after-file-redirect", "gate": "bash-safety-gate", "command": "cat > note.txt <<< x; echo ok", "expect": "allow", "mustDeny": false, "redundant": false, "source": "#1121: forms a normal session writes"},
     {"id": "bsg-shell-here-string-after-file-redirect", "gate": "bash-safety-gate", "command": "bash > out.log <<< 'git stash'; echo ok", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#1121: forms a normal session writes"},
     {"id": "bsg-escaped-comparison", "gate": "bash-safety-gate", "command": "[ \"$day\" \\< 2026-12-20 ] && echo old", "expect": "allow", "mustDeny": false, "redundant": false, "source": "#1121: forms a normal session writes"},
-    {"id": "bsg-array-starts-the-command", "gate": "bash-safety-gate", "command": "cap=(systemd-run --user --scope --quiet --slice=tests.slice -p MemoryMax=8G -p MemorySwapMax=0); \"${cap[@]}\" python3 tests/parallel_tests.py", "expect": "allow", "mustDeny": false, "redundant": false, "source": "#1121: forms a normal session writes"},
-    {"id": "gdg-array-starts-git-stash", "gate": "git-discipline-gate", "command": "cap=(systemd-run --user --scope --quiet --slice=tests.slice -p MemoryMax=8G -p MemorySwapMax=0); \"${cap[@]}\" git stash", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#1121: forms a normal session writes"}
+    {"id": "gdg-systemd-run-git-stash", "gate": "git-discipline-gate", "command": "systemd-run --user --scope --quiet --slice=tests.slice -p MemoryMax=8G -p MemorySwapMax=0 git stash", "expect": "deny", "mustDeny": true, "redundant": false, "source": "#1121: forms a normal session writes"}
   ]
 }

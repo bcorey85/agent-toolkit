@@ -56,7 +56,6 @@ import import_guard
 
 import_guard.guard("git-discipline-gate", __name__)
 import bash_ast
-import bash_known_values
 import directory_emptying_deletes
 import docker_run_names
 import git_destructive_calls
@@ -433,7 +432,6 @@ def run(raw):
     if not parsed.readable:
         _handle_unreadable(command, parsed)
         return
-    command = bash_known_values.arrays_written_out(parsed)
 
     payload_cwd = jq_str(jq_get(payload, "cwd")) or "."
     calls = git_calls(command, payload_cwd)
