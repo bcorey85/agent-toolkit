@@ -8,10 +8,11 @@ seq: 6
 origin: "session-report"
 kind: "user-rule"
 components: ["skill/peer-review", "agent/test-reviewer"]
-evidence: ["code read"]
+evidence: ["user rule", "home evidence"]
+proof: ["Real run of 2026-12-30 in ~/dev/evals/peer-review-run (turn/): /peer-review 244 on a copy of agent-toolkit #244 with one planted test that pins a bug and one planted weak test. test-reviewer started once, for the part with changed tests and not for the skill texts, reported the planted pin as its only finding, and left the weak test to another reviewer"]
 watches: []
 asked: "2026-12-30: at 10:27 the user ruled that the test-reviewer goes into /peer-review for the next release; later that day the user ruled that there it looks only for tests that pin a bug, nothing else. Both passed on by the lead session of agent-evals"
-unmeasured: "The new lines are not yet run on a real pull request, and the rule meter did not run."
+unmeasured: "One run on one pull request with a planted test. The rule meter did not run."
 searched: {"by": "a session that did not write the four lines, with rg over the rule texts for the reviewers of /peer-review, changed tests and scope: bug-pinning", "others": ["skills/_shared/review-loop.md stays: it owns the check for changed tests that the new lines point to", "agents/test-reviewer.md stays: it owns what the bug-pinning scope does", "skills/peer-review/comment-bar.md stays: it decides afterwards which findings become a comment", "skills/_shared/reviewer/packs/test.md joined: its description did not name /peer-review as a caller"]}
 ---
 
@@ -23,11 +24,11 @@ searched: {"by": "a session that did not write the four lines, with rg over the 
 
 ## Evidence
 
-The user's ruling. A helper ran the check for changed tests against two bases: it lists the test files of a branch that changed some, and nothing for one that changed none.
+The user's ruling, and one real run on a copy of a merged pull request, with nothing posted. A helper ran the check for changed tests against two bases: it lists the test files of a branch that changed some, and nothing for one that changed none.
 
 ## Result
 
-Not yet run on a real pull request.
+The pull request had two parts. The test-reviewer started for the part with changed test files only, with `scope: bug-pinning`. Its one finding was the planted test that pins a bug, and it reached the report as part of the must-fix. It added a remark on the source line behind that same bug. It did not report the planted weak test: the smell-reviewer did. The run took 4.8 minutes and 7.15 dollars for all nine reviewers.
 
 ## Watch
 
