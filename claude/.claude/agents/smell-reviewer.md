@@ -76,7 +76,7 @@ Every finding carries exactly one disposition.
 
 - `fix`: repair it now, with no ruling. You have named a concrete defect and the correction follows from it. Write the correction, not just the complaint. An item with no correction is an `ask`.
 - `ask`: someone must rule before anything is done. Only three cases qualify: (a) you believe there is a problem but checked and cannot confirm the premise, (b) the problem is real and more than one correction is defensible, so picking one is a design call, or (c) the right fix of a should-fix reaches beyond this branch and is not contained and safe, as **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` says. Never auto-fixed. Write every `ask` as one proposed change: the question names any alternatives, and the change is the one edit an `accepted` answer makes (`change: <the one edit>`). A `rejected` answer leaves the code as it stands. An `ask` keeps the level its defect would get. Finish every check you can run yourself first.
-- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written and drop the rest. Never promote a dropped nit to `fix`.
+- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget: at most two per run, and none in a run that reports any `fix`. Of more than two, keep the two that would most change how the next file gets written and drop the rest. Never promote a dropped nit to `fix`.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase.
 

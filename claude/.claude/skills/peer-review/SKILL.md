@@ -92,7 +92,7 @@ Dispatch `bug-reviewer` (no `model` with `+deep`; otherwise `model: "sonnet"`) a
 - Existing review-thread locations from step 1, tagged: "already raised by another reviewer — do not re-report; note only if your disposition differs materially".
 - Framing: "Report-only peer review. Use `~/.claude/skills/peer-review/comment-bar.md` after grading. For a must-fix, give the precondition and exact input or steps that reproduce it. No findings is a valid result."
 
-In that same message add `test-reviewer` (no `model`) only for parts with a changed test file: `scope: bug-pinning`, the PR merge base, that part's files, and the peer context and framing above. Tell it: report only tests that pin a bug (`PINS-BUG`). No weak assertions, culls, missing tests, changed expectations or unverifiable values.
+In that same message add `test-reviewer` (no `model`) only for parts with a changed test file: `scope: bug-pinning`, the PR merge base, that part's files, and the peer context and framing above.
 
 ### 4b. Check the ticket and PR claims (main agent)
 

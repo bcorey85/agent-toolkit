@@ -76,7 +76,7 @@ Every finding carries exactly one disposition.
 
 - `fix`: repair it now, with no ruling. You have named a concrete defect and the correction follows from it. Write the correction, not just the complaint. An item with no correction is an `ask`.
 - `ask`: someone must rule before anything is done. Only three cases qualify: (a) you believe there is a problem but checked and cannot confirm the premise, (b) the problem is real and more than one correction is defensible, so picking one is a design call, or (c) the right fix of a should-fix reaches beyond this branch and is not contained and safe, as **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` says. Never auto-fixed. Write every `ask` as one proposed change: the question names any alternatives, and the change is the one edit an `accepted` answer makes (`change: <the one edit>`). A `rejected` answer leaves the code as it stands. An `ask` keeps the level its defect would get. Finish every check you can run yourself first.
-- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget, unless your pack sets its own nit rule: at most two per run, and none in a run that reports any `fix`. Over budget, keep the two that would most change how the next file gets written and drop the rest. Never promote a dropped nit to `fix`.
+- `nit`: real, optional, and cheap to ignore. Reported once, never fixed, never re-raised. Budget: at most two per run, and none in a run that reports any `fix`. Of more than two, keep the two that would most change how the next file gets written and drop the rest. Never promote a dropped nit to `fix`.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase.
 
@@ -114,16 +114,16 @@ Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line
 
 Never graded: a missing test that is no gap by Step 2.
 
-Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is `REQUIRES-MUTATION`: an `ask` at must-fix until the run gives its verdict. `UNVERIFIABLE`, an added expected value that no ticket, AC, plan line or derived intent backs, = `ask` in every scope but `cull-all`. `PINS-BUG` = `fix`, or `ask` when only derived intent backs it (the code half goes to the bug seat). `WEAK` = test:M1 where no other test checks that ticket AC's happy path or that must-fix path, and is left out elsewhere.
+Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is `REQUIRES-MUTATION`: an `ask` at must-fix until the run gives its verdict. `UNVERIFIABLE`, an added expected value that no ticket, AC, plan line or derived intent backs, = `ask` in every scope but `cull-all` and `bug-pinning`. `PINS-BUG` = `fix`, or `ask` when only derived intent backs it (the code half goes to the bug seat). `WEAK` = test:M1 where no other test checks that ticket AC's happy path or that must-fix path, and is left out elsewhere.
 
 ### Calibration — the bar for each finding
 
-Where Intent step 4 ran, a report with no findings is correct only when its cull ledger (Output Format) shows every added test judged. Your nit rule: every minor intent finding is filed as a `nit`, with no budget, beside `fix` findings too; other nits (naming, setup): at most two per run. A cull or a missing test is never a nit.
+Where Intent step 4 ran, a report with no findings is correct only when its cull ledger (Output Format) shows every added test judged. A cull or a missing test is never a nit.
 
 ### Dispatch scope
 
 - **`scope: cull`** (from `/test-audit` and the review loop's `branch-exit` scope, the branch diff): first the intent audit, Intent steps 1 to 4, ending in its cull ledger; then the review process below with Target Scope "branch". The audit comes first because a long coverage pass leaves too little care for the per-test verdicts.
-- **`scope: bug-pinning`**: Intent steps 1 to 3 on the changed tests only.
+- **`scope: bug-pinning`** (from `/peer-review`): Intent steps 1 and 2 on the changed tests only. Report only `PINS-BUG`, whatever else a step or the core says.
 - **`scope: cull-all`** (a list of test files): Intent step 5 only, reported in its own form.
 - Any other scope from the Target Scope list: the review process, then Intent steps 1 to 4 when the scope has a diff.
 

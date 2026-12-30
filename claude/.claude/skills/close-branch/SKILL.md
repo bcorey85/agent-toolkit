@@ -54,7 +54,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
    Write `<state>` after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding with its status (`open`, `fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`, `deferred: <reason>`, `reported`, or the end that Step 3 gives an item of the two lists), each ruling with who and when, each check result, each stray, and each unread or partly read file with its reviewer.
 3. Take the **snapshot**: `python3 ~/.claude/scripts/lib/worktree_snapshot.py` from `<repo>` prints the tree id of all work, untracked files included. Keep it as `<first tree>`. Edit nothing until every report is in.
-4. Send these in ONE message, with no `model`. Give each, the copy-reviewer and the domain-language-reviewer apart, the loop's `Rulings of the user:` block, and each but plan-verifier the `open` points of `<state>` to confirm or disprove, and `Ticket criteria:` with the ticket's criteria and comment rulings word for word. A word-for-word text goes in the prompt, or in a file by the review loop's § Step 3.
+4. Send these in ONE message, with no `model`. Give each, the copy-reviewer and the domain-language-reviewer apart, the loop's `Rulings of the user:` block, the `open` points of `<state>` to confirm or disprove (not plan-verifier), and `Ticket criteria:` with the ticket's criteria and comment rulings word for word. A word-for-word text goes in the prompt, or in a file by the review loop's § Step 3.
    - `bug-reviewer`: the review loop's § Step 3 prompt for `branch-exit`, both lenses as two angles, over every changed file, with the run notes, and the repo's test and scope limits. Add this block:
 
      ```
@@ -65,7 +65,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
      ```
 
    - `smell-reviewer`: the prompt `branch-prep` printed, word for word, then: `Also judge the branch against each line of ~/.claude/skills/coder-core/quality-read.md, but not 5, Names, and leave copies in app code to the copy-reviewer.`
-   - `copy-reviewer` and `domain-language-reviewer`: the prompt of the review loop's § Step 3 for these two.
+   - `copy-reviewer` and `domain-language-reviewer`: only the prompt of the review loop's § Step 3 for these two.
    - `test-reviewer`, when the branch changes a test file or the task has criteria: the review loop's § Step 3 prompt with its `scope: cull` lines. A test that holds a wrong value in place comes first, then a weak assertion, then a cull.
    - `docs-reviewer`, only when the branch changes an API, a config, a command or a doc: the same review-loop prompt.
    - `plan-verifier`, with criteria: this prompt. Never check the criteria yourself in its place. Keep its agent id and each verdict in `<state>`.
