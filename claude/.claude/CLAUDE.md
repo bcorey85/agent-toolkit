@@ -10,7 +10,7 @@ Private workflows never place demands on work repos: never require a repo to add
 
 When the user must run git or shell commands, give one `!` line that chains them all with `&&`, never a series of lines to run one by one. Before handing the user any `git apply`, `git commit`, or `git push` command, run `python3 ~/.claude/scripts/tools/git_preflight.py --repo <repo>` with the matching flags (`--patch`, `--commit`, `--push`, `--no-direct-trunk`) and fix every failure it reports first. Every push runs `python3 ~/.claude/scripts/tools/push_branch.py <repo>`: it pulls first, because another machine pushes to the same branch, then pushes.
 
-Only the main session hands the user a command. A subagent never writes a command for the user to run: it names the step it could not do, and why, in its report to its caller, and the caller runs it or hands it on. A lane session that another session started is not the main session: it sends every command for the user to that session with SendMessage and never shows one in its own pane. Before writing a lane brief, read this session's name from ListAgents and put it in the brief.
+Before starting ticket work or a worktree, read `~/.claude/orchestration.md` § Git. Only the main session hands the user a command. A subagent never writes a command for the user to run: it names the step it could not do, and why, in its report to its caller, and the caller runs it or hands it on. A reporting lane sends user commands only to its orchestrating session with SendMessage.
 
 In zsh, `path` is tied to `PATH`: never name a shell variable `path`. Assigning it (`path=…` or `for path in …`) replaces the command search path, and later commands fail with "command not found". Name the variable for what it holds, such as `log_file`.
 
