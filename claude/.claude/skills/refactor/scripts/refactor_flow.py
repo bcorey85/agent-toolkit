@@ -16,6 +16,7 @@ Exit codes: 0 ok or a clean stop, 1 a RefactorFlowError (stderr `refactor-flow: 
 """
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -359,7 +360,8 @@ def audit_prep(opts):
     print(clone_pairs.clone_summary_line(pairs, note, AUDIT_NO_PAIRS_TEXT))
     print()
     print("## copy-reviewer dispatch prompt (omit `model` unless +fast)")
-    whole_change = AUDIT_WHOLE_CHANGE.format(root=root, target=target)
+    target_in_repo = os.path.relpath(Path(target).resolve(), Path(root).resolve())
+    whole_change = AUDIT_WHOLE_CHANGE.format(root=root, target=target_in_repo)
     print(whole_change)
     if pairs:
         clone_pairs.print_candidate_pairs(pairs, AUDIT_CANDIDATES)

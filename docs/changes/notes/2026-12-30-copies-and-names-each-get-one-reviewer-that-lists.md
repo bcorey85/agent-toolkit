@@ -12,7 +12,7 @@ evidence: ["user rule", "home evidence"]
 watches: []
 asked: "2026-12-30: the user ruled that names and words belong to the domain-language-reviewer alone and that copies get a reviewer of their own, passed on by the lead session of agent-evals #1102"
 proof: ["agent-evals #1102, both reviewers on two finished changes, two looks each: 14.0 known problems found a pair of looks, 45.0 items, 4 of 180 items in tests or docs, 2.60 dollars a pair; one reviewer for both: 16.75, 43.0, 0 of 172, 1.52 dollars"]
-unmeasured: "The glossary part of the domain-language-reviewer: neither practice change has a glossary. How a close handles the two lists. The eight changes made after the close test. The audit prompt of /refactor. The new hand-off lines."
+unmeasured: "The glossary part of the domain-language-reviewer: neither practice change has a glossary. How a close handles the two lists. The twelve changes made after the close test. The audit prompt of /refactor. The new hand-off lines."
 searched: {"by": "the session that wrote the change, with git grep for the reviewer names, naming, names and smell:S5", "others": ["agents/coder.md stays: the builder still writes by the names and copies rules", "skills/coder-core/quality-read.md stays: the builder reads its own names there", "skills/glossary/SKILL.md stays: the user runs it to set or unify terms", "opencode/.config/opencode/agents/smell-reviewer.md stays: the port is skipped on purpose"]}
 queue: "1102"
 ---
@@ -34,6 +34,10 @@ queue: "1102"
   6. The copy-reviewer also takes a business rule of the app code that stands again in a skill or doc a model acts on. That is the only changed sentence in the two reviewers' texts.
   7. The help of `log-review-finding` lists both reviewers.
   8. The names of test functions stay with the test-reviewer, the one exception to the rule on names. Its text says so.
+  9. The domain-language-reviewer leaves the plan's own files out, as every other reviewer does: a plan that quotes a retired word is no finding.
+  10. The loop's text says that neither reviewer gets the notes. It said so in one place and the opposite in another.
+  11. A helper with one place that belongs in a shared module is a finding on placement, listed once, and no copy.
+  12. `/refactor audit` from a folder below the root names the right folder to both.
 - `/refactor` and `/peer-review` lose sentences that only described what their scripts print or what other texts say, to stay under the word limit.
 - Files with changed text: `claude/.claude/skills/_shared/reviewer/copies-and-names.md`, `claude/.claude/skills/_shared/rules/graded-by.md`, `claude/.claude/skills/escape/SKILL.md`, `claude/.claude/skills/review-findings/SKILL.md`, `claude/.claude/agents/code-reviewer.md`, `claude/.claude/agents/complexity-reviewer.md`, `claude/.claude/agents/copy-reviewer.md`, `claude/.claude/agents/domain-language-reviewer.md`, `claude/.claude/agents/smell-reviewer.md`, `claude/.claude/agents/test-reviewer.md`, `claude/.claude/skills/_shared/fork-runner.md`, `claude/.claude/skills/_shared/refactor-rows.md`, `claude/.claude/skills/_shared/review-loop.md`, `claude/.claude/skills/_shared/reviewer/packs/code.md`, `claude/.claude/skills/_shared/reviewer/packs/domain-language.md`, `claude/.claude/skills/_shared/reviewer/packs/smell.md`, `claude/.claude/skills/_shared/reviewer/packs/test.md`, `claude/.claude/skills/close-branch/SKILL.md`, `claude/.claude/skills/peer-review/SKILL.md`, `claude/.claude/skills/refactor/SKILL.md`, `claude/.claude/skills/review-run/SKILL.md`, `claude/.claude/skills/review/SKILL.md`.
 

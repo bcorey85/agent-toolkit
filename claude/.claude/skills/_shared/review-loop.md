@@ -98,9 +98,9 @@ Text that several prompts share may stand in `<run folder>/prompt-parts.md`. Rea
 you Write it, and send no agent before this round's Write succeeded. If Write is refused, put the text in every prompt; `write_stop.py` does not take this file.
 
 The copy-reviewer and the domain-language-reviewer get `Repo root: <repo>`, `Base: <base>` and `Ticket:` with the ticket's
-text, or with no ticket the request. The domain-language-reviewer also gets `Plan: <plan>`, with one, and the `Rulings of the
-user:` block. In round 2 both get `Look only at what this diff changes:` and the path of the fix diff below, when one is saved, then the files that one of its kind left unread, to read whole.
-End both with `End with "Not read:" and each file in your scope whose diff you did not read whole, or none.` They get nothing else of this step.
+text, or with no ticket the request. The domain-language-reviewer also gets, with a plan, `Plan: <plan>` and the exclusion below, and the `Rulings of the
+user:` block. In round 2 both get `Look only at what this diff changes:` and the path of the fix diff below, when saved, then files one of its kind left unread, to read whole.
+End both with `End with "Not read:" and each file in your scope whose diff you did not read whole, or none.` They get nothing else, not even `<notes>`.
 
 Every other reviewer's prompt, in this order:
 
