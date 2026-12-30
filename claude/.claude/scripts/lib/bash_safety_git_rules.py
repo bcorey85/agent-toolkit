@@ -5,7 +5,7 @@ import posixpath
 import re
 
 from bash_call_operands import COMMIT_VALUE_LETTERS, COMMIT_VALUE_OPTIONS, git_parts, is_git, operands
-from bash_calls import first_operand_index, split_cluster
+from handed_words import first_operand_index, split_cluster
 
 PUSH_VALUE_OPTIONS = frozenset({"-o", "--push-option", "--repo", "--receive-pack", "--exec"})
 

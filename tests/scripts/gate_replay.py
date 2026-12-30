@@ -56,7 +56,7 @@ REQUIRED_KEYS = {
     "redundant": bool,
     "source": str,
 }
-OPTIONAL_KEYS = {"repo": str, "agent": str, "open": str}
+OPTIONAL_KEYS = {"repo": str, "agent": str, "open": str, "permissionMode": str}
 STOP_REQUIRED_KEYS = {
     "id": str,
     "gate": str,
@@ -165,7 +165,7 @@ def build_fixture(root):
     """A home folder and one repo per fixture branch under root, each with a tracked and an untracked file. The clean
     repo commits its tracked file and stages nothing; the others stage it."""
     home = root / "home"
-    home.mkdir()
+    (home / ".claude").mkdir(parents=True)
 
     repos = {}
     for branch in FIXTURE_REPOS:
@@ -265,6 +265,8 @@ def run_call(gate_script, reads, call, repos, environment):
         }
         if "agent" in call:
             payload["agent_type"] = call["agent"]
+        if "permissionMode" in call:
+            payload["permission_mode"] = call["permissionMode"]
         stdin_text = json.dumps(payload)
     elif reads == "stop":
         stdin_text = json.dumps(stop_payload(call, repos))
