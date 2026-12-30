@@ -11,6 +11,7 @@ components: ["skill/close-branch", "shared/review-loop", "script/log-review-find
 evidence: ["reproduction", "fresh readers"]
 watches: []
 test: "tests/scripts/test_log_review_finding.py::TestAuditRowTest.test_a_run_logged_after_the_fixes_measures_and_keeps_the_tree_the_reviewer_read"
+asked: "2026-12-30T08:06-06:00: the user approved landing these repairs, the changes to close-branch, the review loop, refactor and git-discipline-gate included, whose newest findings are on HOLD"
 searched: {"by": "an Explore subagent that did not write the texts", "others": ["skills/close-branch/SKILL.md joined: its Step 1 said to keep the printed row that Step 5 no longer uses", "skills/_shared/review-loop.md joined: it did not say which tree a round read", "skills/review-findings/SKILL.md joined: it named only a /cc comment, so a PR comment on a /reflect finding had two answers", "skills/pr-comments/SKILL.md stays: it sets the same values for its own items", "skills/escape/SKILL.md stays: it logs only defects, another input"]}
 ---
 
