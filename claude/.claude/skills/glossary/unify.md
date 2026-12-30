@@ -1,7 +1,6 @@
 # Unify: settle one meaning per word
 
-Settle the domain language of one area with the user, then rename to it in one batch. `/glossary unify <folder or
-domain>` sets the area. With no area, use the one this session or the branch works in, and say which.
+`/glossary unify <folder or domain>` sets the area. If omitted, use and name the session's or branch's area.
 
 ## 1. Read what is already settled
 
@@ -71,8 +70,8 @@ rows it touches again, not only that name.
 
 ## 5. Record, then rename once
 
-- Write each confirmed word to the glossary in that file's own format, and each replaced one as its alias or retired
-  word. No glossary: offer `/glossary setup`, and keep the table in the report.
+- Record each confirmed word in the glossary's own format; mark each replaced word as its alias or retired.
+  Without a glossary, offer `/glossary setup` and keep the table in the report.
 - With a plan, add one line per ruling to its decision log, in the form `~/.claude/skills/_shared/plan-format.md` gives
   for a word ruling.
 - Hand every rename to `/refactor` as one batch: old name, new name, the files in scope, the frozen words, and "no

@@ -70,15 +70,12 @@ one bullet per term, each on one unwrapped line, sorted A to Z ignoring case. Ne
 1. ...
 ```
 
-- Kind: noun, verb, adjective, state or event. Give a verb its own entry only if it passes the same test as a noun.
-- Name the defining symbol and its file, as a path from the repo root, never a line number. A term defined in prose names the file and its section
-  heading. A term a whole module defines names the file alone.
-- One plain sentence that says what the thing is, read from the code, never guessed from the name. Never say how the
-  code computes it, and never copy a list of values, a number or a format the code owns. A meaning you could not
-  confirm gets `(unconfirmed)` and goes in your report.
-- `Avoid:` lists only names the repo uses for this same concept, each with its reason in brackets. Never list a name
-  you did not find, or a word that is common in the repo for other things (`step`, `result`, `log`). Never list a
-  spelling variant. Leave it out when there are none.
+- Kind: noun, verb, adjective, state or event. Apply the same entry test to verbs as nouns.
+- Cite the defining symbol and repo-relative file, never a line number. For prose cite file and section heading; for whole modules just the file.
+- Define in one plain sentence from code, not the name. Omit how it's computed and code-owned value lists, numbers and formats.
+  Mark each meaning you couldn't confirm `(unconfirmed)` and report it.
+- `Avoid:` only for names observed in the repo for this same meaning, each with its reason in brackets.
+  Exclude spelling variants and words common for other things. Omit when empty.
 - Put each term in exactly one area. A term two areas share goes in the area whose code defines it.
 - Put every drift item that has no clear winner under a closing `## Open naming questions` heading, not in an area,
   with each name's use count. Verbs that compete for one action go here too.

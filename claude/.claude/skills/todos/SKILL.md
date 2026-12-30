@@ -7,8 +7,6 @@ allowed-tools: [Bash, Read, Grep, Glob]
 
 # Todos
 
-The user is deciding and routing, not reading. Output is a queue, not a report.
-
 ## Sources
 
 The conversation, in priority order: deferred work, unstarted filed tickets, unfixed defects, session handoffs. Add `git status`/`git log --oneline -5` only when session state is stale or unclear.
@@ -17,7 +15,7 @@ Run nothing beyond those two git commands: no scans, queries or subagents. An it
 
 ## Format
 
-Group by ROUTE — what the user does with the item — not by topic or by ticket.
+Group by the user's next action, not topic or ticket.
 
 ```
 NOW
@@ -33,7 +31,7 @@ THEIRS
 Rules:
 
 - **One line each. No sub-bullets, no rationale, no evidence.**
-- **Lead with the identifier** — ticket key, or `path:line`. It is what gets routed.
+- Lead with the ticket key or `path:line`.
 - **The action is a hand-off-able verb** — executable sight unseen.
 - **`→ route`** names the lane: a skill (`/code`, `/eng-spec`, `/debug`, `/triage`),
   a person, or `drop`. Omit it only when genuinely unknown, and say so.
