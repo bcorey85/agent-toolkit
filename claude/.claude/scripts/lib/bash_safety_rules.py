@@ -21,17 +21,6 @@ from bash_call_operands import (
     subcommand_after,
     values_of_options,
 )
-from bash_calls import (
-    FIND_EXEC_ACTIONS,
-    SHELLS,
-    STDIN_OPERANDS,
-    XARGS_VALUE_OPTIONS,
-    command_name,
-    first_operand_index,
-    reads_stdin_script,
-    runs_command_string,
-    shell_options,
-)
 from bash_safety_git_rules import (
     git_config_alias,
     git_config_hooks_path,
@@ -81,6 +70,16 @@ from bash_safety_patterns import (
     SOURCE_SAFE,
     SOURCE_TREE,
     SQL_DESTRUCTIVE,
+)
+from bash_safety_shell_rules import shell_runs_its_input
+from handed_words import FIND_EXEC_ACTIONS, XARGS_INPUT, XARGS_VALUE_OPTIONS, command_name, first_operand_index
+from shell_words import (
+    SHELLS,
+    checks_syntax_only,
+    is_input_operand,
+    reads_stdin_script,
+    runs_command_string,
+    shell_options,
 )
 
 
@@ -144,7 +143,7 @@ def _interpreter_flags(call):
         after = after[1:]
     info_options = INFO_OPTIONS["python" if name.startswith("python") else name]
     version_only = any(word in info_options for word in args[:index])
-    has_operand = bool(after) and after[0] not in STDIN_OPERANDS and not after[0].startswith("<(")
+    has_operand = bool(after) and not is_input_operand(after[0])
     return False, codes, has_operand, version_only
 
 
@@ -266,18 +265,8 @@ def _is_shell(call):
     return call.name in SHELLS
 
 
-def _checks_syntax_only(call):
-    """True when the shell's last noexec option (`-n` on, `+n` off) leaves it reading without running."""
-    options, _start = shell_options(call.args)
-    noexec = False
-    for word in options:
-        if not word.startswith("--") and "n" in word[1:]:
-            noexec = word.startswith("-")
-    return noexec
-
-
 def pipe_shell(call, _reading):
-    if not _is_shell(call) or not call.piped_in or _checks_syntax_only(call):
+    if not _is_shell(call) or not call.piped_in or checks_syntax_only(call.args):
         return False
     return reads_stdin_script(call.args) or runs_command_string(call.args)
 
@@ -329,9 +318,11 @@ def anthropic_env(call, _reading):
 
 def _dumps_environment(call):
     """True for `env`, `printenv` or `set` that names no variable and runs no command: it prints every variable."""
+    # xargs may have no input to add.
+    args = [word for word in call.args if word != XARGS_INPUT]
     if call.name == "set":
-        return len(call.argv) == 1
-    return call.name in ("env", "printenv") and all(word in ("-0", "--null", "--") for word in call.args)
+        return not args
+    return call.name in ("env", "printenv") and all(word in ("-0", "--null", "--") for word in args)
 
 
 def env_dump(call, _reading):
@@ -523,12 +514,6 @@ def sed_execute(call, _reading):
         if SED_EXECUTE_COMMAND.search(script):
             return True
     return False
-
-
-def here_string_shell(call, _reading):
-    if not _is_shell(call) or not call.stdin_texts or _checks_syntax_only(call):
-        return False
-    return reads_stdin_script(call.args) and not runs_command_string(call.args)
 
 
 MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
@@ -878,10 +863,11 @@ RULES = (
         git_config_hooks_path,
     ),
     _call(
-        "here_string_shell",
+        "shell_runs_its_input",
         7,
-        "Here-strings and here-docs fed to a shell interpreter execute arbitrary code — bypasses keyword-based rules",
-        here_string_shell,
+        "A shell may not run a script from a heredoc, a here-string, a pipe or <(...): no gate reads that text. Run "
+        "the commands directly, or write the script to a file and run the file",
+        shell_runs_its_input,
     ),
 )
 

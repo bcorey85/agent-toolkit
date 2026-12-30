@@ -3,7 +3,7 @@ folders, and the programs each rule family names."""
 
 import re
 
-from bash_calls import SHELLS
+from shell_words import SHELLS
 
 FLAGS = re.IGNORECASE
 

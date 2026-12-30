@@ -17,6 +17,8 @@ GIT_CONFIG_PARAMETERS, GIT_CONFIG_GLOBAL, GIT_CONFIG_SYSTEM or GIT_CONFIG assign
 `is_linked_worktree` reads an unplaced call as a main checkout and asks git (`rev-parse`) about a placed one.
 A command that names a code runner
 (`bash -c`, eval, xargs, ssh) is read as text: every `git` word in it starts a call.
+A heredoc or a pipe into a shell is not read here: bash-safety-gate refuses it in every permission mode
+(`bash_safety_shell_rules.shell_runs_its_input`).
 """
 
 import os
