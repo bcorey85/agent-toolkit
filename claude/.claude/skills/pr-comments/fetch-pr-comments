@@ -11,16 +11,26 @@
 #     per group is kept (bots re-review on every push)
 #   - empty review bodies (approvals without comments) are dropped
 #
-# stdout: {"pr": N, "url": "...", "inline": [...], "reviews": [...]}
+# stdout: {"pr": N, "url": "...", "branch": "...", "checkout": "...", "inline": [...], "reviews": [...]}
+# checkout: the worktree on the PR's branch, "" when a named PR has none. With no argument, this one.
 # exit 1 with a message on stderr when no PR exists for the branch.
 set -euo pipefail
 
 command -v gh >/dev/null || { echo "gh is required" >&2; exit 1; }
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
 
-pr_json=$(gh pr view ${1:+"$1"} --json number,url 2>/dev/null) || { echo "no PR ${1:+numbered $1 }for ${1:+this repo}${1:-the current branch}" >&2; exit 1; }
+pr_json=$(gh pr view ${1:+"$1"} --json number,url,headRefName 2>/dev/null) || { echo "no PR ${1:-for the current branch}" >&2; exit 1; }
 number=$(jq -r '.number' <<< "$pr_json")
 url=$(jq -r '.url' <<< "$pr_json")
+branch=$(jq -r '.headRefName' <<< "$pr_json")
+if [ $# -eq 0 ]; then
+  checkout=$(git rev-parse --show-toplevel)
+else
+  checkout=$(git worktree list --porcelain | awk -v ref="branch refs/heads/$branch" '
+    /^worktree / { dir = substr($0, 10) }
+    $0 == ref { print dir }
+  ')
+fi
 repo=$(gh repo view --json nameWithOwner --jq '.nameWithOwner')
 
 inline=$(gh api "repos/$repo/pulls/$number/comments" --paginate | jq -s '
@@ -46,6 +56,8 @@ reviews=$(gh api "repos/$repo/pulls/$number/reviews" --paginate | jq -s '
 jq -n \
   --argjson pr "$number" \
   --arg url "$url" \
+  --arg branch "$branch" \
+  --arg checkout "$checkout" \
   --argjson inline "$inline" \
   --argjson reviews "$reviews" \
-  '{pr: $pr, url: $url, inline: $inline, reviews: $reviews}'
+  '{pr: $pr, url: $url, branch: $branch, checkout: $checkout, inline: $inline, reviews: $reviews}'

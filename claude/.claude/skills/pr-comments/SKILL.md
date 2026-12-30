@@ -1,6 +1,6 @@
 ---
 name: pr-comments
-description: Fetch all review comments on the current branch's PR (humans + bots), triage them, and optionally dispatch fixes. Use for "check the PR comments", "what did reviewers say", "address the review feedback on the PR".
+description: Fetch all review comments on the current branch's PR, or the one named (humans + bots), triage them, and optionally dispatch fixes. Use for "check the PR comments", "what did reviewers say", "address the review feedback on the PR".
 allowed-tools: [Bash, Read, Glob, Grep, Skill]
 ---
 
@@ -18,10 +18,12 @@ allowed-tools: [Bash, Read, Glob, Grep, Skill]
 1. **Fetch + dedup via the bundled script**:
 
    ```bash
-   bash "${CLAUDE_SKILL_DIR}/fetch-pr-comments"
+   bash "${CLAUDE_SKILL_DIR}/fetch-pr-comments" [<number of the PR the user named>]
    ```
 
-   Save its output to `<run folder>/pr-comments.json`; `<run folder>` is what `git rev-parse --path-format=absolute --git-path code-phase` prints in the PR's checkout (`mkdir -p` it). Its `inline` entries exclude replies and keep the latest comment per file, line and author. Its `reviews` entries are nonempty review bodies, sorted by submission time. A no-PR exit means tell the user and stop. Never re-fetch or re-dedup by hand.
+   Do every later step in its `checkout`. If that is empty, name the PR's `branch`, say that no checkout is on it, and stop.
+
+   Save its output to `<run folder>/pr-comments.json`; `<run folder>` is what `git rev-parse --path-format=absolute --git-path code-phase` prints there (`mkdir -p` it). Its `inline` entries exclude replies and keep the latest comment per file, line and author. Its `reviews` entries are nonempty review bodies, sorted by submission time. A no-PR exit means tell the user and stop. Never re-fetch or re-dedup by hand.
 
 2. **Triage each comment** by reading the file at the referenced path and line:
    - **Already fixed** (code moved past it)
