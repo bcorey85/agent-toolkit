@@ -2,12 +2,12 @@
 type: "Change"
 change_type: "changed"
 title: "The last criteria check of a close starts fresh and no longer waits for the app's own timers"
-description: "After the fixes the close sends a new plan-verifier with the verdicts so far and the fix diff, in place of waking the first one. An item that waits on a timer of the app is checked with that timer at seconds."
+description: "After the fixes the close sends a new plan-verifier with the verdicts so far and the fix diff, in place of waking the first one. An item that waits on a timer of the app is checked with that timer at seconds. Each item of the quality list goes to the reviewer whose duty it is."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-30T13:00:00-06:00"}
 seq: 8
 origin: "session-report"
 kind: "fix"
-components: ["skill/close-branch", "agent/plan-verifier"]
+components: ["skill/close-branch", "agent/plan-verifier", "agent/smell-reviewer", "agent/bug-reviewer", "agent/test-reviewer"]
 evidence: ["home evidence", "code read"]
 watches: []
 asked: "2026-12-30: the lead session of agent-evals asked for one change to the close, to be tried in one pair of closes before it lands"
@@ -20,11 +20,13 @@ unmeasured: "No whole close has run on the new texts. The rule meter did not run
 - `claude/.claude/skills/close-branch/SKILL.md`, Step 5: a fresh `plan-verifier` gets the Step 2 prompt, the verdicts with their evidence, the fix diff and what is open. Step 2 keeps the evidence in `<state>` in place of the agent's id.
 - `claude/.claude/agents/plan-verifier.md`: on a `recheck` it reads the fix diff first and verdicts only what the prompt names, the tests the fix changed and each verdict the fix breaks.
 - `claude/.claude/agents/plan-verifier.md`: for an item that waits on a timer of the app, it starts the app from a script outside the repo with that timer at seconds. The app's own job must fire, and the real value is read in the code.
+- `claude/.claude/skills/close-branch/SKILL.md`, Step 2: the smell-reviewer judges items 1, 3, 4 and 11 of `quality-read.md`, 11 only for what is missing. Items 2, 6, 7, 8 and 9 go to the bug-reviewer and item 10 to the test-reviewer. No item is dropped.
 - Repeats that went to stay under the word limit: the table under "Your scope" and the line "Not plan judgment" in `plan-verifier.md`. The opening, "Ticket ACs", "Every item" and "Write scope" say the same.
 
 ## Evidence
 
 - **Fresh recheck.** On four recorded closes of two apps, run again after their fixes, no verdict changed. It costs 0.40 dollars less a close as the mean, 0.19 to 0.77. One run each.
+- **The quality list.** In 11 reports of the smell-reviewer from 7 recorded closes, two findings came from the list. A session that did not write the wording found that no other reviewer asks all of items 2, 7, 8, 9 and 10, so they move and are not cut.
 - **Timer.** On one recorded branch the last check took 13.4 minutes, and reading was done after 1.6. The rest waited for a job that runs every 5 minutes. A script without a model set the timer to 3 seconds and saw the same three results from the app's own job in 80 seconds. A first script set the timer in the wrong place, and the check failed, as it should.
 
 ## Result
