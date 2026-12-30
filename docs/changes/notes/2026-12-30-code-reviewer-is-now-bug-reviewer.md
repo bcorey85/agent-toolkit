@@ -20,6 +20,7 @@ queue: "1133"
 ## Change
 
 - `code-reviewer` is `bug-reviewer`: the agent, its pack, every text that sends it, the Pi settings and the tests. What it checks does not change.
+- `pi/.pi/agent/settings.json` gives the copy-reviewer and the domain-language-reviewer the model, thinking level and tools of the bug-reviewer. The first had no entry, the second a weaker model and no file search.
 - `scripts/lib/agent_names.py` holds the one table of old names. The finding log, the review credit, the session readers and `agent-cost` read an old name through it.
 - Old changes, findings and captured fixtures keep the old name, and so do the rule IDs that start with `code:`.
 - Files with changed text: `claude/.claude/agents/bug-reviewer.md`, `claude/.claude/agents/complexity-reviewer.md`, `claude/.claude/agents/docs-reviewer.md`, `claude/.claude/agents/plan-verifier.md`, `claude/.claude/agents/smell-reviewer.md`, `claude/.claude/agents/test-reviewer.md`, `claude/.claude/scripts/CLAUDE.md`, `claude/.claude/skills/_shared/review-loop.md`, `claude/.claude/skills/_shared/reviewer/packs/bug.md`, `claude/.claude/skills/_shared/reviewer/packs/docs.md`, `claude/.claude/skills/_shared/reviewer/packs/smell.md`, `claude/.claude/skills/_shared/reviewer/packs/test.md`, `claude/.claude/skills/close-branch/SKILL.md`, `claude/.claude/skills/peer-review/SKILL.md`.
