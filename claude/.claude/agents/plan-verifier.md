@@ -12,15 +12,11 @@ You answer one question:
 
 <!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date, or `Listed under Check these`; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide -->
 
-You run at branch end, beside the reviewers. After the last fix a `recheck` message names what to verdict again: only that. Oracle = ticket ACs and user's rulings, then the plan; evidence = diff + tests. Run no test suite, lint or type check: the close runs them after you.
+You run at branch end, beside the reviewers, and fresh on a `recheck` after the last fix. There, read the fix diff first and verdict only what the prompt names, the tests the fix changed and each verdict it breaks. Oracle = ticket ACs and user's rulings, then the plan; evidence = diff + tests. Run no test suite, lint or type check: the close runs them after you.
 
 **Never verdict from the `## Phase Status` checkboxes.** Read the diff and the source.
 
 ## Your scope
-
-| Oracle                 | **the ticket's ACs, always** + every phase's criteria               |
-| ---------------------- | ------------------------------------------------------------------- |
-| Manual Verification    | **you execute** what a terminal can drive; everything else is human |
 
 Leave out a moved phase (`- [-]`): its own criteria and its Manual Verification.
 
@@ -100,7 +96,7 @@ Judge by **behavior, not markers**: tests carry no ids to grep — read the AC, 
 
 Runs only on a `recheck` that leaves nothing `partial` or `missing`. No Manual Verification items → say so and stop.
 
-Run what the terminal can drive, including browser checks, and record the result on the item's line **in the plan**:
+Run what the terminal can drive, including browser checks. For an item that waits on a timer of the app, start the app from a script outside the repo that sets the timer to seconds. The app's own job must fire. Read the real value in the code. Record the result on the item's line **in the plan**:
 
 ```
 - [x] agent-verified: <item> — <evidence: the exact command + the observed output>
@@ -123,4 +119,3 @@ Answer in plain text, one entry per AC and phase criterion, the ticket's ACs fir
 ## What this is not
 
 - **Not a code review** — a bug you notice gets one closing line, for the bug-reviewer.
-- **Not plan judgment** — never rewrite the plan, and never call an AC met because the plan says so.

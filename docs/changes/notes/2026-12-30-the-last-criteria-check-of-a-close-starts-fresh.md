@@ -1,0 +1,40 @@
+---
+type: "Change"
+change_type: "changed"
+title: "The last criteria check of a close starts fresh and no longer waits for the app's own timers"
+description: "After the fixes the close sends a new plan-verifier with the verdicts so far and the fix diff, in place of waking the first one. An item that waits on a timer of the app is checked with that timer at seconds."
+generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-30T13:00:00-06:00"}
+seq: 8
+origin: "session-report"
+kind: "fix"
+components: ["skill/close-branch", "agent/plan-verifier"]
+evidence: ["home evidence", "code read"]
+watches: []
+asked: "2026-12-30: the lead session of agent-evals asked for one change to the close, to be tried in one pair of closes before it lands"
+searched: {"by": "the session that wrote the change, with rg over the rule texts for plan-verifier, recheck, fix.diff and Manual Verification", "others": ["skills/_shared/review-loop.md stays: it does not send the plan-verifier", "skills/review/log-review-finding stays: the iter=2 row already keeps the tree right after the fixes as a commit for 90 days, so no new line does that", "the opencode copy of plan-verifier in dotfiles stays: no close runs there"]}
+unmeasured: "No whole close has run on the new texts. The rule meter did not run on the lines that went."
+---
+
+## Change
+
+- `claude/.claude/skills/close-branch/SKILL.md`, Step 5: a fresh `plan-verifier` gets the Step 2 prompt, the verdicts with their evidence, the fix diff and what is open. Step 2 keeps the evidence in `<state>` in place of the agent's id.
+- `claude/.claude/agents/plan-verifier.md`: on a `recheck` it reads the fix diff first and verdicts only what the prompt names, the tests the fix changed and each verdict the fix breaks.
+- `claude/.claude/agents/plan-verifier.md`: for an item that waits on a timer of the app, it starts the app from a script outside the repo with that timer at seconds. The app's own job must fire, and the real value is read in the code.
+- Repeats that went to stay under the word limit: the table under "Your scope" and the line "Not plan judgment" in `plan-verifier.md`. The opening, "Ticket ACs", "Every item" and "Write scope" say the same.
+
+## Evidence
+
+- **Fresh recheck.** On four recorded closes of two apps, run again after their fixes, no verdict changed. It costs 0.40 dollars less a close as the mean, 0.19 to 0.77. One run each.
+- **Timer.** On one recorded branch the last check took 13.4 minutes, and reading was done after 1.6. The rest waited for a job that runs every 5 minutes. A script without a model set the timer to 3 seconds and saw the same three results from the app's own job in 80 seconds. A first script set the timer in the wrong place, and the check failed, as it should.
+
+## Result
+
+Not measured in a whole close.
+
+## Watch
+
+Nothing.
+
+## Back-out
+
+Revert the commit.
