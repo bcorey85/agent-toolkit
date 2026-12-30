@@ -8,7 +8,7 @@ Every `/eng-spec` plan ends with ONE closing phase, numbered on from the last fe
 
 Before writing or ticking a ticket AC, read `~/.claude/skills/_shared/ac-proof.md` for the proof each AC needs. Never copy that path into the plan.
 
-Success Criteria: quality checks green; every reviewer finding fixed, shown wrong, ruled to stay, deferred by Step 3, or held for the user; the close ended with no blocker, open finding or failing check; every ticket AC covered by a test, settled from the code with the reason no test applies, passed by the word of the person who checked it, overridden with its sign-off, or listed as not checked yet by the person who must; walk and last message delivered. Autonomous close requires recorded credit. A user close reports the credit outcome without waiting.
+Success Criteria: quality checks green; every reviewer finding fixed, shown wrong, ruled to stay, deferred or reported by Step 3, or held for the user; the close ended with no blocker, open finding or failing check; every ticket AC covered by a test, settled from the code with the reason no test applies, passed by the word of the person who checked it, overridden with its sign-off, or listed as not checked yet by the person who must; walk and last message delivered. Autonomous close requires recorded credit. A user close reports the credit outcome without waiting.
 
 A scope box diffs two recorded commit ids, never a branch name (`main...HEAD` is empty once the branch merges), and fails on an empty diff: `test -n "$(git diff --name-only <base-sha>..<head-sha>)"`.
 

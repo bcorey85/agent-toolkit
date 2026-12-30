@@ -7,7 +7,7 @@ allowed-tools: [Bash, Read, Glob, Grep, Skill]
 
 # Read & Apply Claude Comments
 
-The user's comments come from two readers, Neovim and hunk. Both are explicit user-written requests (highest-priority feedback, not heuristic findings). This skill merges them into ONE queue, drives each to a terminal state, then clears handled ones through their owning reader.
+The user's comments come from two readers, Neovim and hunk. Both are explicit user-written requests.
 
 ## Modifiers
 
@@ -46,7 +46,7 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
    | **skip**     | false positive, intentional, or out of scope                        | nothing; note the reason           |
    | **defer**    | needs `/eng-spec`, or blocked on the user                           | nothing; stays queued              |
 
-   When a comment does both ("why is this a dict — should be a list"), treat it as **change** and answer the question in the same reply. When it is genuinely ambiguous, ask — do not guess, and do not silently upgrade a question into a refactor.
+   When a comment does both ("why is this a dict — should be a list"), treat it as **change** and answer the question in the same reply. When it is genuinely ambiguous, ask.
 
    - **If `+show` was passed**, stop here. Do not answer, do not hand off to `/review`, do not resolve.
 
@@ -69,14 +69,14 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
 
    Pass the id it prints as the entry's `reflect_id`. A failed `catch` never holds up the fix: name it in the summary.
 
-5. **Hand off the `change` entries to `/review findings=`.** Skip when the bucket is empty — an all-questions queue never invokes `/review`. Call the Skill tool with skill `review-findings` and `args` that start with `findings=`, then:
-   - The `change` entries — each with `path`, `line`, `body`, and its `id`. When a comment names a violation id, or `catch` printed one for it, pass it as `reflect_id`. Never pass a `question` entry to `/review`; a coder handed a question will answer it with a diff.
-   - Note these are **user-authored review comments** (explicit requests, not suggestions). Never pass source to `/review` or let it rank work. Mark each `change` entry user-reported, except a new requirement or change of direction.
+5. **Hand off the `change` entries to `/review findings=`.** Skip when the bucket is empty. Call the Skill tool with skill `review-findings` and `args` that start with `findings=`, then:
+   - The `change` entries — each with `path`, `line`, `body`, and its `id`. When a comment names a violation id, or `catch` printed one for it, pass it as `reflect_id`. Never pass a `question` entry to `/review`.
+   - Never pass source to `/review` or let it rank work. Mark each `change` entry user-reported, except a new requirement or change of direction.
    - Any `+fast` modifier parsed in step 1.
 
    Let it run its full pipeline. When it hands back, run `python3 ~/.claude/scripts/code/code_relay.py` in the same directory and <!-- relay-stop -->do what it prints. When the user replies to its stop, run the stop's `To go on:` line with their reply.<!-- /relay-stop -->
 
-5a. **Answer the `question` entries in conversation and log the concept.** Answer at the depth asked. An answer that sends the user to the docs has not handled the comment. This is the whole handling for those entries; nothing is dispatched and no file changes.
+5a. **Answer the `question` entries in conversation and log the concept.** Answer at the depth asked. An answer that sends the user to the docs has not handled the comment.
 
    For every answered `question` entry (and the question half of a hybrid `change`+question), distill the pure language or framework concept — never include work code, file paths, symbol names, or project details — and save it to the private learning log:
 
@@ -94,6 +94,6 @@ The user's comments come from two readers, Neovim and hunk. Both are explicit us
    bash "${CLAUDE_SKILL_DIR}/hunk-comments-consume" resolve "<repo-root>" <hunk-id>...
    ```
 
-   Skip a call entirely when that source has no ids. Pass the `id` of every entry that was **fixed**, **answered**, or **skipped after triage** (note skip reasons in the summary). Never pass the id of a **deferred** entry or of a `change` still open: it stays in the queue.
+   Skip a call entirely when that source has no ids. Pass the `id` of every entry that was **fixed**, **answered**, or **skipped after triage**. Never pass the id of a **deferred** entry or of a `change` still open: it stays in the queue until 48 hours after it was written.
 
-7. **Summarize** for the user: which comments were fixed, which were answered (and how many were saved to the learning log), which were skipped (with reasons, and the id of any violation left open), which were deferred and why, and the stale count (if any). State which comments were resolved.
+7. **Summarize** for the user: which comments were fixed, which were answered (and how many were saved to the learning log), which were skipped (with reasons, and the id of any violation left open), which were deferred, why, and when the queue drops them, and the stale count (if any). State which comments were resolved.

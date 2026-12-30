@@ -71,7 +71,8 @@ Read `~/.claude/skills/_shared/fork-runner.md` whole first and follow it.
    - The loop stopped on `action: ask`: go to the review loop's Step 6 with the rulings, then step 2.
    - The loop ended `action: done` and the reply gives new fix findings: start a new run at step 1 with a new `<stamp>`.
    - The reply reports a defect only for logging: copy the last loop-end JSON to a new `<stamp>` and set its `findings` to `[]`; no fix ran for this defect. Write only the new defect to its paired findings JSON and seed it in `<repo>`. Run step 2's `escape` with the new loop-end JSON, then end with the last stop.
-   - The reply reports no defect or finding: start no loop and log nothing.
+   - The loop ended `action: done` and the reply answers a `failed_check`: rerun that check and write the stop again. A failure the diff caused is a new fix finding.
+   - Any other reply that reports no defect or finding: start no loop and log nothing.
 
 ## Arguments
 

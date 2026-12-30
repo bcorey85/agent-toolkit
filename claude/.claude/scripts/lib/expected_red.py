@@ -2,7 +2,7 @@
 
 A phase section may hold `Expected red: `<command>` until Phase <id>` lines. <command> is the repo's CLAUDE.md
 `Quality check:` command or one `&&` step of it, and it fails until the named later phase lands. While that phase is
-open the review's full check runs without it; once it is done, the line has no effect. A line in any other form, a
+open `/code` and the review run without it; once it is done, the line has no effect. A line in any other form, a
 target that is not a later phase in Phase Status order, or a command that is not the Quality check or one of its
 steps fails the plan check.
 """

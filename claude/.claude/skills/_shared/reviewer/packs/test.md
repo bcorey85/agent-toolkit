@@ -23,7 +23,7 @@ Owned rules: core:N and every test rule below.
 - test:M1 The only test on a ticket AC or on a must-fix path passes on a mutation that breaks that AC or path. Its assertion is vacuous or checks a subset where the AC says all, its expected values come from the code under test, it mocks the unit it tests, or its fixture already sits in the expected order. Or a report claims coverage that the test does not give.
 - test:M2 A branch-added test is a cull by Intent step 4. The fix deletes it.
 - test:S1 A gap by Step 2. Name the nearest test and a mutation every existing test survives.
-- test:S2 An assertion contradicts a ticket AC or a user's ruling, even when the code and the plan agree with it. When the code is wrong too, that half goes to the code seat.
+- test:S2 An assertion contradicts a ticket AC or a user's ruling, even when the code and the plan agree with it. An `ask` about an expected value that less backs, or nothing, takes this rule too. When the code is wrong too, that half goes to the code seat.
 - test:S3 A test is stale (no longer matches the source) or brittle (a harmless refactor breaks it), or its isolation leaks so that run order changes the result. Or the branch changed an existing assertion without the backing that Intent step 3 asks for. Or a test sits at the wrong boundary by Step 4.
 - test:S4 Added tests carry a cost each run pays, by Step 4.
 - test:N An unclear name or setup.
@@ -32,7 +32,7 @@ Evidence: read the nearest test and cite it by `file:line`. Cite the oracle line
 
 Never graded: a missing test that is no gap by Step 2.
 
-Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is `REQUIRES-MUTATION`: an `ask` at must-fix until the run gives its verdict. `UNVERIFIABLE`, an added expected value that no ticket, AC, plan line or derived intent backs, = `ask` in every scope but `cull-all`. `PINS-BUG` = test:S2, or an `ask` when only derived intent backs it (the code half goes to the code seat). `WEAK` = test:M1 where no other test checks that ticket AC's happy path or that must-fix path, and is left out elsewhere.
+Tags: `fix` + `[blocker]` = must-fix, `fix` = should-fix, `nit` = nit. Cull verdicts: `CULL` and `CULL-MINOR` = test:M2, filed as `fix` + `[blocker]`. A cull only a mutation can decide is `REQUIRES-MUTATION`: an `ask` at must-fix until the run gives its verdict. `UNVERIFIABLE`, an added expected value that no ticket, AC, plan line or derived intent backs, = `ask` in every scope but `cull-all`. `PINS-BUG` = `fix`, or `ask` when only derived intent backs it (the code half goes to the code seat). `WEAK` = test:M1 where no other test checks that ticket AC's happy path or that must-fix path, and is left out elsewhere.
 
 ### Calibration — the bar for each finding
 
@@ -82,17 +82,17 @@ Then go through the ticket's ACs for the units the branch touched. For each, gre
 - **Exit 0** (one match): the oracle is, in priority order:
   1. `<DIR>/00-ticket.md` — the **purest** statement of intended behavior.
   2. The **success criteria** section of the plan file: `<DIR>/spec.md`, else `<DIR>/plan.md`, else the one `<DIR>/*-05-plan.md` (several: report them and ask the caller) — only where the ticket is silent.
-  - The plan's _per-phase file changes / mechanics_, the design/structure docs, and the research findings are **context only** — they describe _how to build it_. Judging a test against plan mechanics re-introduces the tautology one level up — demote them as you demote source.
+  - The plan's _per-phase file changes / mechanics_, the design/structure docs, and the research findings are **context only** — they describe _how to build it_. Demote them as you demote source.
 - **Exit 5** (one flat plan file, printed): that file is the plan; there is no `00-ticket.md`.
 - **Exit 3** (multiple matches): report the candidates and ask the caller which directory; do not guess.
-- **Exit 4** (no spec — `feature/*` branch, ad-hoc fix): there is no authoritative oracle. Derive a **weak oracle** from function/endpoint names, docstrings, type signatures, and any intent stated in the task context passed to you. Then, in your report, surface a section titled **"Derived intent — confirm before trusting"** stating, per changed unit, the behavior you believe the tests should pin. Mark every finding in this mode `oracle: derived-low-confidence`.
+- **Exit 4** (no spec — `feature/*` branch, ad-hoc fix): `Ticket criteria` in the dispatch are the ticket. Without them there is no authoritative oracle. Derive a **weak oracle** from function/endpoint names, docstrings, type signatures, and any intent stated in the task context passed to you. Then, in your report, surface a section titled **"Derived intent — confirm before trusting"** stating, per changed unit, the behavior you believe the tests should pin. Mark every finding in this mode `oracle: derived-low-confidence`.
 
 Label each intent finding with its oracle strength: `spec-backed` (the ticket or a user's ruling), `plan-backed` or `derived-low-confidence`.
 
 **Intent step 2: audit each changed assertion against the oracle.** For every changed assertion, classify it:
 
 - **PINS-INTENT** — the expected value is traceable to the ticket, a user's ruling or the derived intent. Good; no action. A value that only the plan or its criteria back is no finding either, but call it `plan-backed`: nothing proves it right.
-- **PINS-BUG** — the expected value matches current output but **contradicts** the ticket, a user's ruling or the derived intent, even when the plan agrees with it. This is the finding you exist to produce. State: the assertion, the value it pins, what the oracle says the value should be, and why they differ.
+- **PINS-BUG** — the expected value matches current output but **contradicts** the ticket, a user's ruling or the derived intent, even when the plan agrees with it. State: the assertion, the value it pins, what the oracle says the value should be, and why they differ.
 - **UNVERIFIABLE** — the oracle says nothing about this behavior and you cannot derive it. Flag it as a _spec gap_, not a pass — the assertion may be fine, but nothing independent confirms it. A modified expectation goes by step 3.
 
 **Intent step 3: changed expectations.** For every assertion the diff modifies in a test that existed before it: the expected value changed, an assertion was loosened or deleted, a failure was mocked away, a test was skipped, or a snapshot was refreshed. Backing is a ticket line, an AC, a recorded ruling, or a `prior findings:` entry that asked for the change. Such an entry never backs a looser or deleted assertion or a skip in a test that covers a ticket AC. With no backing and no source change to the same behavior in the diff: a `fix` to restore the old expectation, naming the old value and the new one. With no backing but a source change to that behavior: an `ask` naming both, since only a person can say which is intended. A changed value that contradicts the oracle goes under Intent step 2 only.
@@ -123,7 +123,7 @@ Every other scope: every finding MUST include the specific file path and line nu
 ## Test Review Report
 
 **Scope**: [what was reviewed]
-**Oracle**: [spec dir path + which artifacts | derived-low-confidence — no spec found]
+**Oracle**: [spec dir path + which artifacts | the ticket in the prompt | derived-low-confidence — no spec found]
 **Promises checked**: [N ticket ACs checked, M unpinned]
 **Tests added**: [N test cases the branch added]
 **Cull ledger** (where Intent step 4 ran): [KEEP k · CULL c · CULL-MINOR m · REQUIRES-MUTATION r; the four sum to N]

@@ -111,7 +111,7 @@
 #       skipped_fp judged a false positive
 #       deferred   real, moved to the branch-exit triage queue
 #       ask        needs a human ruling
-#       none       not yet dispositioned
+#       none       not yet dispositioned, or only reported
 #     desc="one line"             desc=- reads the text from stdin (a quoted heredoc), so quotes,
 #       backticks and semicolons in it reach the script as written; empty stdin is refused
 #     fix_induced=yes|no|bug      (optional) the finding names code a previous

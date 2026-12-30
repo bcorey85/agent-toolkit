@@ -10,7 +10,7 @@
 # Modes:
 #   list <repo-root>
 #       Print in-scope (path under repo-root), fresh (<=48h) entries as a JSON
-#       array: [{id, path, line, timestamp, body}]. The id ("<path>@@<timestamp>")
+#       array: [{id, path, line, timestamp, body}]. The id ("<path>:<line>@@<timestamp>")
 #       is the handle for resolve. Stale in-scope entries are counted on stderr.
 #       Out-of-scope entries are never printed or touched.
 #   resolve <repo-root> <id>...
@@ -100,7 +100,7 @@ ${body}---
     continue
   fi
 
-  id="${path}@@${ts}"
+  id="${header}@@${ts}"
   if [ "$mode" = "list" ]; then
     json_items="${json_items}$(jq -n --arg id "$id" --arg path "$path" --arg line "$line" \
       --arg ts "$ts" --arg body "$body" \

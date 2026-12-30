@@ -57,6 +57,7 @@ BUG_PREFIXES = ("fix/", "bugfix/", "hotfix/")
 FEATURE_PREFIXES = ("feature/",)
 RENAME_SUBJECT = re.compile(r"^Branch: renamed refs/heads/(.+) to refs/heads/(.+)$")
 JIRA_TYPE_LINE = re.compile(r"^(?:[-*]\s+)?(?:\*\*)?issue ?type(?:\*\*)?:?\s*(\w+)", re.IGNORECASE)
+# A finding that the close only reported is still in the code, so its `none` counts as open.
 OPEN_ACTIONED = ("none", "ask")
 OPEN_DISPOSITIONS = ("fix", "ask")
 

@@ -53,7 +53,8 @@ Write `<task-dir>/acceptance-criteria.md`:
 
 ## Manual only
 
-- **AC7** — <AC only a person can check, and why>
+- **AC7** — <AC only a person can check>
+  <why only a person can>
 ```
 
 Before placing a ticket AC, read `~/.claude/skills/_shared/ac-proof.md` for the proof it needs. One only a person can check goes under `## Manual only`, the rest in the top section, non-ticket additions under `## Damage-path additions` (omit when none). Number ids flat across sections, `AC1` to `ACn`, each used once: never `AC1a`. A ticket AC line holds only the ticket's words; a manual-only reason, or `No test applies: <reason>`, goes on the next indented line.

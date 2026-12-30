@@ -54,9 +54,9 @@ Stop on error without dispatching. Keep the pinned `<base>` and HEAD through bot
 
 Run `git -C <repo> diff --stat <base>`, `git -C <repo> diff --numstat <base>` and `git -C <repo> status --short -uall`.
 The round's files are every changed tracked file plus every untracked file. Added lines are the sum of the numstat
-first column over every file. A file is new when it is untracked or added. An empty diff ends the loop: reason
+first column, plus every line of an untracked file. A file is new when it is untracked or added. An empty diff ends the loop: reason
 `empty_diff`, except in round 1 with seeded findings. Choose reviewers and lenses from these counts and the file names
-only; do not read the diff body or a changed file to make that choice, since every reviewer reads them.
+only; do not read the diff body or a changed file to make that choice.
 
 Each round run `python3 ~/.claude/scripts/lib/source_paths.py '<repo>' --base '<base>'`. Its JSON array lists
 the changed test files for Step 2 in every scope except `phase`, where Step 2 sends no reviewer. Only `[]` means no
@@ -185,7 +185,7 @@ not read its whole diff. In round 2 a file that no fix changed is not unread whe
 Send that reviewer the unread file names once, to read those diffs and return the full report. A
 file still unread goes to a fresh reviewer of that kind when a round 2 runs. One left at the end goes under `unread` in the
 result, without credit. A file whose diff was read, but not the rest, goes under `read_in_part`: never ask for the rest,
-and it starts no round and does not block credit. A file outside the round, or one the reviewer leaves to another seat's duty,
+and it starts no round and does not block credit. A file outside the round, one the prompt excludes, or one the reviewer leaves to another seat's duty,
 does not count.
 
 Before sorting, check each reviewer report with findings separately (one call per dispatch). Run exactly
@@ -205,8 +205,8 @@ Recheck it:
 
 Keep the reviewer, `file:line` and checked labels with each finding.
 
-- A finding on a file that does not exist in the repo is dropped, unless the diff deleted that file and the finding
-  names a definition elsewhere that the deletion strands: then put it at that definition.
+- A finding on a file that does not exist in the repo is dropped, unless the diff deleted that file: then put it at the
+  definition that the deletion strands, or with none at the deleted line.
 - The same file, the same code and nearly the same title as a finding already in `<state>` is one finding: keep the first, unless the
   earlier one was `fixed` and comes back (the fix did not hold): then it is a new `fix`. Seeded findings never merge
   with each other; a reviewer finding merges with a seeded one only on the same file and line.
@@ -293,7 +293,7 @@ Then verify, in this order:
    put every file of the pass back from `<pre-pass tree>`, drop only the `strays` entries this pass added (those with this round's `round<r>-strays.diff`), and end the loop: reason `fix_removed_guard`. When the diff at the loop's start added lines
    and the passes together removed half or more of them, end the loop: reason `fix_gutted_change`.
 4. **Checks, once, after the last fix.** When no further fix pass is coming, run the tests, lint and type checks of
-   the parts the diff changes, with the commands the repo documents (CLAUDE.md, README, package scripts, CI
+   the parts the diff changes, except one that an `Expected red:` line still leaves out, with the commands the repo documents (CLAUDE.md, README, package scripts, CI
    workflow). Never run a whole suite: the repo's CI runs it. A command answered from a cache counts as run. A failure
    the diff caused goes to one coder (in a close the main session fixes it), with the Step 5 packet, the same scope,
    criteria, notes and approval rules, and the output; then rerun only what failed. Call one
@@ -393,7 +393,7 @@ advisory: <one line each>
 rejected: <one line each, with its level and the reason; the caller's final report names each should-fix left in>
 open: <unresolved fixes and, on action done, outstanding asks with id, file:line, title and detail>
 blocker: <the guard or setup text, or none>
-failed_check: <the last failing check line, or none>
+failed_check: <each failing check, one line each, or none>
 credit: <reserved for /close-branch, or why not>
 coverage: <addendum only: pinned range, commits or empty, review status, and earlier coverage>
 walk: <files whose notes Step 1 cleared, and those to stage again; omit when none>
