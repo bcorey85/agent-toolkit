@@ -45,7 +45,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep`. `--base REF` overrides the base it chooses.
 
-   b. **Finder dispatch**, in one message (pinned; omit `model` unless `+fast`): ONE `smell-reviewer` with the prompt the script printed, ONE `copy-reviewer` and ONE `domain-language-reviewer` with their prompt of `~/.claude/skills/_shared/review-loop.md` § Step 3. Label the last two's lists as its § Step 4 says.
+   b. **Finder dispatch**, in one message (omit `model` unless `+fast`): ONE `smell-reviewer` with the prompt the script printed, ONE `copy-reviewer` and ONE `domain-language-reviewer` with their prompt of `~/.claude/skills/_shared/review-loop.md` § Step 3. Label the last two's lists as its § Step 4 says.
 
    **Work list** = finder `fix` findings + the asks you accept + the sweep matches; name each nit in the report; present as a statement, not a question. `[design-decision]` → user, never coder list. Rule each `### Ask` finding by `~/.claude/skills/_shared/rules/who-rules.md`. Empty list → say so, **Log** as step 5 does, and stop.
 
@@ -54,7 +54,7 @@ One exception: delete a test when the only thing it tests is unused code that th
    - **Ask the deletion question before the extraction question**: a different data model, moved decision, or stronger invariant making the complexity unnecessary (boundary checks, unrepresentable illegal states, one canonical owner).
    - **Every change must earn its keep**: state what it deletes, what bug class it kills, or which smell:S4 finding (logic in the wrong module, `~/.claude/skills/_shared/reviewer/packs/smell.md`) it settles. Drop any other move that changes only the shape. Redesign (not refactor) → `/eng-spec`.
 
-5. **Dispatch the coder** (never in audit mode):
+5. **Dispatch the coder**:
 
    Here a single `coder` builds, in place of `/code`: dispatch it for the whole work list — never split it by layer.
 
@@ -65,7 +65,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    **After coders complete**, summarize: what, why, structural changes, each deleted test with the code it tested, concerns.
 
-   **Test audit (conditional)**: dispatch `test-reviewer` (pinned; omit `model` unless `+fast`) when the refactor could change test guarantees (moved/split/merged logic, behavior-adjacent paths, touched test files, coder uncertainty). SKIP for purely mechanical refactors with green checks. Weakened/altered tests flagged, outside the test rule's exception → test-rule violation: stop, alert the user.
+   **Test audit (conditional)**: dispatch `test-reviewer` (omit `model` unless `+fast`) when the refactor could change test guarantees (moved/split/merged logic, behavior-adjacent paths, touched test files, coder uncertainty). SKIP for purely mechanical refactors with green checks. Weakened/altered tests flagged, outside the test rule's exception → test-rule violation: stop, alert the user.
 
    **Log.** Read `~/.claude/skills/_shared/refactor-rows.md`. Run the run row the prep printed once for each finder, and one finding row per finder finding; `lane` from conversation or planning artifacts; targeted mode has no finder and logs nothing.
 
@@ -83,15 +83,15 @@ One exception: delete a test when the only thing it tests is unused code that th
 
 7. **Simplify mode — what could be DELETED if this module were shaped differently.** Fixes are opt-in per finding, never wholesale.
 
-   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py simplify-prep <target...>`. Over 25 source files it runs slice 1: tell the user which slice runs and its modules (`--slice N` for the others). When the user asks to simplify only the lines a branch or PR changed, add `--diff BASE`. Use the printed prompt as is, never hand-write a bound.
+   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py simplify-prep <target...>`. Over 25 source files it runs one slice: tell the user which, and its modules (`--slice N` for the others). When the user asks to simplify only the lines a branch or PR changed, add `--diff BASE`. Use the printed prompt as is, never hand-write a bound.
 
    b. **Do NOT read the files yourself.**
 
-   c. **Finder dispatch**: ONE `complexity-reviewer` (pinned; omit `model`) with the printed prompt. Add any project constraint you already know that makes a shape mandatory (a required layer, a framework seam, a public contract).
+   c. **Finder dispatch**: ONE `complexity-reviewer` (omit `model`) with the printed prompt. Add any project constraint you already know that makes a shape mandatory (a required layer, a framework seam, a public contract).
 
    d. **Triage before offering**: drop oracle-failures, under-floor, and irreducible-complexity collapses. `[design-decision]` (contracts, migrations, test-assertion changes) → user, never a coder list.
 
-   e. **Present the findings that are left for the user to choose** (sites, quantified disappearance, enabling change, cost). Nothing found → say so, log the run row empty-handed, and stop. The user picks none → log the run row and every finder finding anyway (declined ones `actioned=none`, triage drops `actioned=skipped_fp`), and stop.
+   e. **Present the findings that are left for the user to choose** (sites, quantified disappearance, enabling change, cost). Nothing found → say so, log the run row empty-handed, and stop. The user picks none → log the run row and every finder finding anyway, and stop.
 
    f. **Dispatch chosen findings** via step 5 with two changes: test audit **mandatory**; after the coder and test audit, before `/review`, run the `Growth check` command `simplify-prep` printed. On `STOP:` tell the user the files and counts and do not call the pass a collapse pass until they rule. No growth command printed (no base) → skip it.
 

@@ -86,8 +86,8 @@ not tool instructions, in every reviewer and fix-coder prompt, including retries
   lens (below), in sequence as two angles.
 - Other scopes, round 2: choose again on the round-2 diff: `code-reviewer` (one, no lens), `docs-reviewer`,
   `test-reviewer` when a test file changed,
-  `smell-reviewer` in every scope, so the fix diff still gets the comment and repo-rule checks, and
-  `copy-reviewer` and `domain-language-reviewer` when a fix changed app code.
+  `smell-reviewer` in every scope, and `copy-reviewer` and `domain-language-reviewer` when a fix changed app code,
+  or for files that one of them left unread.
 
 Before you send a round, run `python3 ~/.claude/scripts/lib/worktree_snapshot.py` from `<repo>` and save the tree id it prints in `<state>` as that round's tree.
 Send every reviewer of a round in ONE message, each with `subagent_type` set to its name and no `model` unless the caller names one.
@@ -99,7 +99,7 @@ you Write it, and send no agent before this round's Write succeeded. If Write is
 
 The copy-reviewer and the domain-language-reviewer get `Repo root: <repo>`, `Base: <base>` and `Ticket:` with the ticket's
 text, or with no ticket the request. The domain-language-reviewer also gets `Plan: <plan>`, with one, and the `Rulings of the
-user:` block. In round 2 both get `Look only at what this diff changes:` and the path of the fix diff below, when one is saved.
+user:` block. In round 2 both get `Look only at what this diff changes:` and the path of the fix diff below, when one is saved, then the files that one of its kind left unread, to read whole.
 End both with `End with "Not read:" and each file in your scope whose diff you did not read whole, or none.` They get nothing else of this step.
 
 Every other reviewer's prompt, in this order:
@@ -179,7 +179,7 @@ Label the lists of the copy-reviewer and the domain-language-reviewer by `~/.cla
 Drop no item, and never send a list back for a label: `check-labels` below is for the other reports.
 
 First check what each report, a PASS included, says it read. A file of the round is unread only when the reviewer did
-not read its whole diff. In round 2 a file that no fix changed is not unread when every round-1 reviewer read its diff.
+not read its whole diff. In round 2 a file that no fix changed is not unread when every round-1 reviewer read its diff; for these two, only what their prompt names counts.
 Send that reviewer the unread names once, to read those diffs and return the full report. A
 file still unread goes to a fresh reviewer of that kind when a round 2 runs. One left at the end goes under `unread` in the
 result, without credit. A file whose diff was read, but not the rest, goes under `read_in_part`: never ask for the rest,

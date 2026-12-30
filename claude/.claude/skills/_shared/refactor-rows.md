@@ -11,7 +11,7 @@ The `Run row:` command the prep printed, with `gate=` changed to the finder's na
 One per finder finding. The heredoc is the only addition to the plain command: it carries the finder's text, the finding's title, a blank line, then the body exactly as written, never a summary:
 
 ```bash
-~/.claude/skills/review/log-review-finding kind=finding lane=<lane> scope=<the run row's scope> iter=0 gate=<the run row's gate> disposition=<fix|ask|nit> class=<…> 'file=<path>' line=<n, 0 when none> actioned=<fixed|skipped_fp|deferred|ask|none> [level=<must-fix|should-fix|nit>] [rule_id=<pack>:<rule>] desc=- <<'DESC'
+~/.claude/skills/review/log-review-finding kind=finding lane=<lane> scope=<the run row's scope> iter=0 gate=<the run row's gate> disposition=<fix|ask|nit> class=<…> 'file=<path>' line=<n, 0 when none> actioned=<fixed|skipped_fp|deferred|ask|none> [level=<must-fix|should-fix|nit>] [rule_id=<pack>:<rule>] [failure_class=<kind>] desc=- <<'DESC'
 <finding title>
 
 <finding body>

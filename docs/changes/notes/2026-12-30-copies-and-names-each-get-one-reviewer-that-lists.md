@@ -26,7 +26,7 @@ queue: "1102"
 - `/refactor` branch-prep prints no clone pairs, shapes or added functions any more, and the `HELPER TRIAL` line is gone. The scripts lose the code that only fed them. `refactor_flow.py helpers` stays.
 - No reviewer looks for copies in docs. The close's review of its own fixes has no look for copies or names, except for a file that one of the two left unread.
 - **Changed after the close test, so no run has them yet** (rulings of the lead session, 2026-12-30, on seven gaps that a check by another agent found):
-  1. Round 2 of the review loop sends both on the fix diff when a fix changed app code. So `/cc`, `/pr-comments` and `/review findings=` look for copies and names too; before, they sent neither.
+  1. Round 2 of the review loop sends both on the fix diff when a fix changed app code, and for files that one of them left unread. So `/cc`, `/pr-comments` and `/review findings=` look for copies and names too; before, they sent neither.
   2. Both name the files that they did not read. The unread-file check covers them, and in the close such a file goes to a fresh reviewer of the same kind.
   3. One file, `claude/.claude/skills/_shared/reviewer/copies-and-names.md`, says how a copy in app code, a name or a word is graded. The review loop, `/peer-review`, seeded findings, `/escape` and the refactor rows all use it.
   4. In the close, the smell-reviewer leaves copies in app code out of the quality checklist too.

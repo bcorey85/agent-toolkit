@@ -93,7 +93,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 - **An open point, or a problem that breaks an AC**, whoever found it, you included, ends as `fix`, as `rejected` with the code or test that shows it harmless, as `skipped` by a ruling of the user, or as an `ask` that says what goes wrong for a user and names any AC it breaks. Never deferred, "as before the branch", a known limit or a side note; what only CI can show is an `ask` that names the job. A defect that breaks no AC and that **Tradeoff decisions** leaves alone ends as `reported`, neither fix nor ask.
 - **Deferred:** nits. File no ticket unasked. A missing test is a finding only for the happy path of a ticket AC, or with no ticket of the request: drop any other.
 
-**The list of the copy-reviewer and the domain-language-reviewer.** Give each item a number in `<state>`. Drop none, and never send the list back for a label. Every item gets one end:
+**The list of the copy-reviewer and the domain-language-reviewer.** Give each item a number in `<state>`. Every item gets one end:
 
 - `fix`: the whole item, at every place it names and every other place that does the same.
 - `ticket`: only when a sentence of the ticket or a ruling of the user fixes the word or the shape. Quote it, and fix the rest of the item. A plan is never such a sentence.
@@ -118,7 +118,7 @@ For an ask that stops it, hold the finding and every fix that depends on the ans
 This is round 2 of 2, a resume included. Send it only when one of these holds, and record which in `<state>`, or that it was skipped:
 
 - The fixes include a security, correctness or bug finding. Judge by what the finding says, whoever found it.
-- A diff a reviewer left unread has not been read since.
+- A diff a reviewer left unread has not been read since by one of its kind.
 
 Take the snapshot and save it in `<state>` as `<second tree>`. A file that the copy-reviewer or the domain-language-reviewer left unread goes to a fresh one of that kind too, with its Step 2 prompt and the file's name. Send one fresh `code-reviewer` and no other reviewer, also for unread files, with the review loop's § Step 3 prompt and the Step 2 block:
 
