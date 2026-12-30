@@ -8,7 +8,7 @@ seq: 1
 origin: "session-report"
 kind: "fix"
 components: ["script/bash-safety-gate", "script/git-discipline-gate"]
-evidence: ["replay"]
+evidence: ["replay", "fresh readers"]
 watches: []
 test: "tests/scripts/test_gate_replay.py::GateReplayTest.test_working_tree_meets_every_corpus_label"
 queue: "1121"
@@ -18,9 +18,9 @@ queue: "1121"
 
 Four forms that sessions write every day were refused as unreadable. Both command gates now read them, and judge what they read:
 
-- **An array that starts a command**: `cap=(systemd-run --user --scope …); "${cap[@]}" python3 tests/run.py`. When the command assigns the array once, in plain words, its words take the place of `"${cap[@]}"` (`arrays_written_out` in `lib/bash_known_values.py`). An array that is added to, read, set by index, assigned in a loop or used before its assignment stays refused, and so does every array in a command that names `IFS`.
+- **An array that starts a command**: `cap=(systemd-run --user --scope …); "${cap[@]}" python3 tests/run.py`. When the command assigns the array once, in plain words, its words take the place of `"${cap[@]}"` (`arrays_written_out` in `lib/bash_known_values.py`). Only the quoted use is read. An array that is added to, set by index, assigned in a loop or used before its assignment stays refused. So does every array in a command that defines a function or runs a program outside `PROGRAMS_THAT_SET_NOTHING`: many shell builtins can change the array under a name the text does not show.
 - **A `;` behind the word of a quoted heredoc**: `verify-log --rows - <<'JSON'; echo "exit $?"`.
-- **A here-string behind a file redirect**: `cat > note.txt <<< x; echo ok`.
+- **A here-string behind a file redirect**: `cat > note.txt <<< x; echo ok`, when the text is plain or quoted and ends the command.
 - **An escaped comparison**: `[ "$day" \< 2026-12-20 ]`.
 
 The last three are forms the bash grammar fails on. `lib/bash_ast_forms.py` shows the grammar a form of the same length and meaning, only when it failed on the command as written.
@@ -39,15 +39,17 @@ The list in #1121 was held against 926,672 different logged commands. Of its for
 
 | | Auto mode | Other modes |
 |---|---|---|
-| Newly passed, all unreadable before | 181 | 171 |
+| Newly passed, all unreadable before | 155 | 147 |
 | Newly refused | 0 | 0 |
 
-`git stash` was then planted in each of the 181, in 484 places: at the start, at the end, behind the form and behind the array. 481 were refused. In the other three the array starts a program that takes `git stash` as plain words, so no stash runs.
+`git stash` was then planted in each of the 155, in 412 places: at the start, at the end, behind the form and behind the array. All 412 were refused.
+
+A fresh reader tried three times to get a denied command through. The first two reads found four ways: words behind the text of a here-string, an array changed under a disguised name, an operator inside that text, and an unquoted array split by `IFS`. Each is closed. The third read found none, also not in 12,000 generated commands.
 
 ## Watch
 
 - `cat <<EOF; ls` with a bare closing word is still refused as unreadable. Quote the word, or put `ls` on its own line.
-- An array whose words hold a variable (`(env CACHE=$S/cache)`) or a quote is still refused at the start of a command.
+- An array whose words hold a variable (`(env CACHE=$S/cache)`) or a quote is still refused at the start of a command. So is one beside `export`, `read`, `printf`, `source` or `set`.
 
 ## Back-out
 

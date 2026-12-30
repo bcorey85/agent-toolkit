@@ -5,6 +5,7 @@ import re
 
 import bash_ast
 from bash_ast_nodes import _offset_converter
+from command_words import word_set
 
 # Commands that can bind or unbind a variable by a name the text does not spell out (`unset $'\x44'`, `printf -vD`).
 NAME_BINDERS = frozenset(
@@ -14,18 +15,30 @@ NAME_BINDERS = frozenset(
 MKTEMP = re.compile(r"^\$\(\s*mktemp(\s+-[dqu]+)*\s*\)$")
 
 
-# `${NAME[@]}` as a whole word, and what an array may hold to be written out in its place.
-ARRAY_USE = re.compile(r'(?P<quote>"?)\$\{(?P<name>[A-Za-z_]\w*)\[@\]\}(?P=quote)')
+# `"${NAME[@]}"` as a whole word, and what an array may hold to be written out in its place. Without the quotes, IFS can
+# split a word of it.
+ARRAY_USE = re.compile(r'"\$\{(?P<name>[A-Za-z_]\w*)\[@\]\}"')
 PLAIN_ARRAY = re.compile(r"\(\s*[\w@%+=:,./-]+(?:\s+[\w@%+=:,./-]+)*\s*\)")
+# Programs that cannot change a variable of the shell. Many builtins can, by a name the text does not show
+# (`export ca''p=git`, `printf -v "$n" git`), so an array is certain only in a command that runs these alone.
+PROGRAMS_THAT_SET_NOTHING = word_set(
+    "[ [[ : awk bash bun cargo cat cd chmod cp curl cut date df diff docker du echo env exit false find free gh git go "
+    "grep head hcom jq ls make mkdir mktemp mv nice node npm npx pnpm ps pwd python3 pytest rg rm ruff sed sh sleep "
+    "sort stat systemd-run tail tee test timeout touch tr true uniq uv wc xargs"
+)
 
 
 def arrays_written_out(parsed):
     """The command text with each word `"${NAME[@]}"` as the words of that array, for each array whose value is
     certain there: `cap=(timeout 5); "${cap[@]}" ls` runs `timeout 5 ls`. A gate that reads the text sees the command
-    the array starts. The text itself when there is none, or when it names IFS, which can split a word."""
-    if "[@]}" not in parsed.text or "IFS" in parsed.text or not parsed.readable:
+    the array starts. The text itself when there is none."""
+    if "[@]}" not in parsed.text or not parsed.readable:
         return parsed.text
     arrays = _certain_values(parsed, _plain_arrays)
+    if not all(_sets_nothing(value.split()[0]) for value, _start, _end in arrays.values()):
+        return parsed.text
+    if not _only_runs_programs_that_set_nothing(parsed, arrays):
+        return parsed.text
     source = bash_ast.encode_source(parsed.text)
     char = _offset_converter(parsed.text)
     pieces = []
@@ -40,6 +53,22 @@ def arrays_written_out(parsed):
     if not pieces:
         return parsed.text
     return b"".join([*pieces, source[cursor:]]).decode("utf-8", errors="replace")
+
+
+def _only_runs_programs_that_set_nothing(parsed, arrays):
+    if ":=" in parsed.text or any(compound.kind == "function_definition" for compound in parsed.compounds):
+        return False
+    for statement in parsed.statements:
+        use = ARRAY_USE.fullmatch(statement.raw_words[0]) if statement.words else None
+        if use and use["name"] in arrays:
+            continue
+        if statement.words and not _sets_nothing(statement.words[0]):
+            return False
+    return True
+
+
+def _sets_nothing(program):
+    return program in PROGRAMS_THAT_SET_NOTHING or re.fullmatch(r"[\w@.~-]*/[\w@./-]+", program) is not None
 
 
 def _plain_arrays(statement):
