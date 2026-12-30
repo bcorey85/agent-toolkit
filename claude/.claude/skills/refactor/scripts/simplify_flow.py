@@ -16,7 +16,6 @@ import diff_ranges
 import moved_lines
 import numstat
 import simplify_slices
-import worktree_snapshot
 from flow_common import (
     NoBaseError,
     NoSharedHistoryError,
@@ -28,6 +27,7 @@ from flow_common import (
     ref_exists,
     require_repo,
     run_row_line,
+    snapshot_tree,
     target_files,
     target_line_count,
     work_tree_merge_base,
@@ -81,14 +81,6 @@ def read_span_base(requested):
             ) from error
     ref, source = pick_base(None)
     return SpanBase(ref, source, work_tree_merge_base(ref))
-
-
-def snapshot_tree(root):
-    """The git tree id of the work tree, untracked files included."""
-    try:
-        return worktree_snapshot.work_tree_tree(root)
-    except worktree_snapshot.WorkTreeTreeError as error:
-        raise RefactorFlowError(f"cannot snapshot the work tree: {error}") from error
 
 
 def tree_stat(root, merge_base, tree):
@@ -321,7 +313,8 @@ def simplify_report(opts, files_by_target, root, span_base, base_note, ranges):
     if ranges:
         bound = SIMPLIFY_DIFF_BOUND.format(base=span_base.ref, merge_base=span_base.merge_base)
     print_complexity_prompt(chosen.files, bound, ranges)
-    print(run_row_line(SCOPE_STANDALONE, "complexity-reviewer", target_line_count(chosen.files)))
+    lines = target_line_count(chosen.files)
+    print(run_row_line(SCOPE_STANDALONE, "complexity-reviewer", f"diff_loc={lines}"))
     print()
     print(
         next_line(

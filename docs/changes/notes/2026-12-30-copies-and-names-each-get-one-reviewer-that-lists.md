@@ -25,6 +25,7 @@ queue: "1102"
 - `/close-branch`, `/refactor`, `/peer-review` and round 1 of the review loop send both. Their lists carry no rule labels: the session gives each item its label, and `/close-branch` gives each item one of six ends.
 - `/refactor` branch-prep prints no clone pairs, shapes or added functions any more, and the `HELPER TRIAL` line is gone. The scripts lose the code that only fed them. `refactor_flow.py helpers` stays.
 - No reviewer looks for copies in docs. Round 2 of the review loop has no look for copies or names.
+- Files with changed text: `claude/.claude/agents/code-reviewer.md`, `claude/.claude/agents/complexity-reviewer.md`, `claude/.claude/agents/copy-reviewer.md`, `claude/.claude/agents/domain-language-reviewer.md`, `claude/.claude/agents/smell-reviewer.md`, `claude/.claude/agents/test-reviewer.md`, `claude/.claude/skills/_shared/fork-runner.md`, `claude/.claude/skills/_shared/refactor-rows.md`, `claude/.claude/skills/_shared/review-loop.md`, `claude/.claude/skills/_shared/reviewer/packs/code.md`, `claude/.claude/skills/_shared/reviewer/packs/domain-language.md`, `claude/.claude/skills/_shared/reviewer/packs/smell.md`, `claude/.claude/skills/_shared/reviewer/packs/test.md`, `claude/.claude/skills/close-branch/SKILL.md`, `claude/.claude/skills/peer-review/SKILL.md`, `claude/.claude/skills/refactor/SKILL.md`, `claude/.claude/skills/review-run/SKILL.md`, `claude/.claude/skills/review/SKILL.md`.
 
 ## Evidence
 
@@ -33,6 +34,8 @@ User rule: names and words have one reviewer.
 ## Result
 
 The pair missed the line set before the run: 14.0 known problems a look on average, line 15. One reviewer with both questions found 16.75. Nearly the whole loss is on one of the two changes, where the pair found 7 and 7 and the one reviewer 13 and 12; copies and names both fell there. The split stays by the user's rule. The full test suite passes.
+
+Both sides of the close test had two lines that this change does not ship: one that lifts the screen limit for a subagent's report, one that calls a fork's stop a message to the user. A meter found no effect of them (agent-evals #1129), and both reviewers' own texts say that their list has no limit.
 
 ## Watch
 

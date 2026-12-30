@@ -10,8 +10,8 @@
 Every verb prints its report and ends with one `NEXT:` line naming what the model still does, or a `STOP:` line with
 the reason. Each prep verb prints a `Run row:` line: the run-row writer command with the review base or measured
 size. `simplify-prep` also prints the growth command that `simplify-growth` answers after the fixes.
-Read-only, except that `simplify-prep` (with a base) and `simplify-growth` write git objects (blobs and trees) for a
-snapshot of the work tree to the object store, and nothing else.
+Read-only, except that `branch-prep` (with no --head), `simplify-prep` (with a base) and `simplify-growth` write git
+objects (blobs and trees) for a snapshot of the work tree to the object store, and nothing else.
 Exit codes: 0 ok or a clean stop, 1 a RefactorFlowError (stderr `refactor-flow: <message>`), 2 an argparse error.
 """
 
@@ -45,6 +45,7 @@ from flow_common import (
     ref_exists,
     require_repo,
     run_row_line,
+    snapshot_tree,
     target_files,
     target_line_count,
     work_tree_merge_base,
@@ -267,16 +268,27 @@ def _print_branch_report(span, base, base_source, opts_head, root):
         print(single_caller_census.CENSUS_HEADING)
         print("The census reads only the work tree; it was not run for --head.")
         lines = sum(int(count) for count in re.findall(r"(\d+) (?:insertion|deletion)", span.shortstat))
-        print(run_row_line(SCOPE_BRANCH_EXIT, "smell-reviewer", lines))
+        print(run_row_line(SCOPE_BRANCH_EXIT, "smell-reviewer", f"diff_loc={lines}"))
     else:
         census_lines = single_caller_census.census_report_lines(root, span.diff_ref)
         print("\n".join(census_lines))
         ts_lines = ts_dead_weight.ts_dead_weight_lines(root, span.diff_ref)
         if ts_lines:
             print("\n".join(ts_lines))
-        print(run_row_line(SCOPE_BRANCH_EXIT, "smell-reviewer", diff_base=span.diff_ref))
+        size = _work_tree_row_size(root, span.diff_ref)
+        print(run_row_line(SCOPE_BRANCH_EXIT, "smell-reviewer", size))
     print()
     print(_branch_next())
+
+
+def _work_tree_row_size(root, diff_ref):
+    """The row's base, and the tree as it stands before any fix. A tree git cannot save leaves only the base."""
+    try:
+        tree = snapshot_tree(root)
+    except RefactorFlowError as error:
+        print(f"The run row below names no read_tree: {error}")
+        return f"diff_base={diff_ref}"
+    return f"diff_base={diff_ref} read_tree={tree}"
 
 
 def _branch_next():
@@ -358,7 +370,8 @@ def audit_prep(opts):
     print("## smell-reviewer dispatch prompt (omit `model` unless +fast)")
     print(AUDIT_BOUND.format(target=target))
     print(AUDIT_ASK)
-    print(run_row_line(SCOPE_STANDALONE, "smell-reviewer", target_line_count([target])))
+    lines = target_line_count([target])
+    print(run_row_line(SCOPE_STANDALONE, "smell-reviewer", f"diff_loc={lines}"))
     print()
     print(
         next_line(

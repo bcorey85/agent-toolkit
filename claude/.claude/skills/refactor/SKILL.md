@@ -43,7 +43,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    Unless already read this task or blinded, run `python3 ~/.claude/scripts/tools/toolkit_brief.py` alongside branch prep. Keep weekly notes to yourself. Continue on empty output or error.
 
-   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep`. It prints a `Run row:` command, the base it chose (`--base REF` overrides it), the mechanical-sweep matches, and the smell-reviewer's prompt with the changed-file list: committed, uncommitted and untracked changes against the merge base (deleted, renamed, binary and untracked files marked). `STOP:` when the branch diff, the uncommitted changes and the untracked files are all empty, a base with no shared history, or no base found.
+   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep`. It prints a `Run row:` command, the base it chose (`--base REF` overrides it), the mechanical-sweep matches, and the smell-reviewer's prompt with the changed-file list: committed, uncommitted and untracked changes against the merge base. `STOP:` when the branch diff, the uncommitted changes and the untracked files are all empty, a base with no shared history, or no base found.
 
    b. **Finder dispatch**, in one message (pinned; omit `model` unless `+fast`): ONE `smell-reviewer` with the prompt the script printed, ONE `copy-reviewer` and ONE `domain-language-reviewer` with their prompt of `~/.claude/skills/_shared/review-loop.md` § Step 3. Label the last two's lists as its § Step 4 says.
 
@@ -73,7 +73,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
 6. **Audit mode — global DRY / pattern sweep of pre-existing code. Report-only: no coders, no `/review`, no code changes.**
 
-   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py audit-prep <target-dir>`. It runs jscpd (or prints "no mechanical detection — agent prior-art search only", or the `jscpd output did not parse` note) and prints each finder's prompt, with the candidate clone pairs in the copy-reviewer's when there are any.
+   a. Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py audit-prep <target-dir>`. It runs jscpd (or prints "no mechanical detection — agent prior-art search only", or the `jscpd output did not parse` note) and prints each finder's prompt.
 
    b. **Judgment dispatch**: the three in one message (omit `model` unless `+fast`), each with its printed prompt. Label the lists as in step 3b.
 

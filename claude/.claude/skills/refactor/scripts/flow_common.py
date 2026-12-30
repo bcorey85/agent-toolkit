@@ -1,5 +1,6 @@
 """What the refactor flow's modes share: RefactorFlowError and the base-error types, git calls, the base and merge
-base, the target file listing, the line count of what a finder reads and the `Run row:` line each prep verb prints.
+base, a snapshot of the work tree, the target file listing, the line count of what a finder reads and the `Run row:`
+line each prep verb prints.
 `refactor_flow` and `simplify_flow` import from here, so neither imports the other."""
 
 import functools
@@ -10,6 +11,7 @@ from pathlib import Path
 import script_utils
 import source_text
 import untracked_listing
+import worktree_snapshot
 
 CLAUDE = Path(os.environ.get("REFACTOR_CLAUDE_DIR", Path(__file__).resolve().parents[3]))
 BRANCH_BASE = os.environ.get("BRANCH_BASE_SCRIPT") or str(CLAUDE / "scripts" / "tools" / "branch-base")
@@ -90,13 +92,20 @@ def work_tree_merge_base(base):
     return done.stdout.strip()
 
 
+def snapshot_tree(root):
+    """The git tree id of the work tree, untracked files included."""
+    try:
+        return worktree_snapshot.work_tree_tree(root)
+    except worktree_snapshot.WorkTreeTreeError as error:
+        raise RefactorFlowError(f"cannot snapshot the work tree: {error}") from error
+
+
 def next_line(text):
     return f"NEXT: {text}"
 
 
-def run_row_line(scope, gate, diff_loc=None, *, diff_base=None):
-    """Only a work-tree review can have the writer measure its diff against a base."""
-    size = f"diff_base={diff_base}" if diff_base else f"diff_loc={diff_loc}"
+def run_row_line(scope, gate, size):
+    """`size` is `diff_loc=<lines>`, or `diff_base=<sha> read_tree=<tree>` for the writer to measure."""
     return f"Run row: {RUN_ROW_WRITER} kind=run scope={scope} iter=0 gate={gate} {size}"
 
 
