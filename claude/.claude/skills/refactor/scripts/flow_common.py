@@ -94,9 +94,10 @@ def next_line(text):
     return f"NEXT: {text}"
 
 
-def run_row_line(scope, gate, diff_loc):
-    """The `Run row:` line of a prep verb: the writer command with the measured size of what the finder reads."""
-    return f"Run row: {RUN_ROW_WRITER} kind=run scope={scope} iter=0 gate={gate} diff_loc={diff_loc}"
+def run_row_line(scope, gate, diff_loc=None, *, diff_base=None):
+    """Only a work-tree review can have the writer measure its diff against a base."""
+    size = f"diff_base={diff_base}" if diff_base else f"diff_loc={diff_loc}"
+    return f"Run row: {RUN_ROW_WRITER} kind=run scope={scope} iter=0 gate={gate} {size}"
 
 
 def ls_files(targets, *flags):

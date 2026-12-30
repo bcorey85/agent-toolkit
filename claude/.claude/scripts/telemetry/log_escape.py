@@ -235,7 +235,7 @@ class EscapeWriter:
         return credit
 
     def bucket_miss(self, item, branch, credit, failed):
-        if "credit_at" not in credit:
+        if "credit_at" not in credit or not credit.get("run_id"):
             failed.append("miss_reason")
             return None
 

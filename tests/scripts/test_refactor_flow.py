@@ -4,9 +4,8 @@ import os
 import subprocess
 import unittest
 
+import row_files
 from refactor_flow_test_support import (
-    GIT_ENV,
-    LOG_REVIEW_FINDING,
     SCRIPT,
     RefactorFlowCase,
     load_script_module,
@@ -39,14 +38,6 @@ class RefactorFlowTest(RefactorFlowCase):
 
     def test_every_prep_run_row_is_accepted_by_the_writer(self):
         self.branch_with({"mod/a.py": "x = 1\n"})
-        env = {
-            **os.environ,
-            **GIT_ENV,
-            "HOME": str(self.home),
-            "CLAUDE_TOOLKIT_TELEMETRY": "1",
-            "REVIEW_ESCAPES_FILE": str(self.escapes),
-            **self.row_env,
-        }
         cases = (
             (("branch-prep",), "branch-exit", "smell-reviewer"),
             (("audit-prep", "mod", "--jscpd-timeout", "1"), "standalone", "smell-reviewer"),
@@ -59,17 +50,13 @@ class RefactorFlowTest(RefactorFlowCase):
                 row_pairs = row.split()[3:]
                 self.assertIn(f"scope={scope}", row_pairs)
                 self.assertIn(f"gate={gate}", row_pairs)
-                command = [
-                    "bash",
-                    str(LOG_REVIEW_FINDING),
-                    "--check",
-                    *row_pairs,
-                    "lane=code",
-                    "n_findings=0",
-                    "result=PASS",
-                ]
-                checked = subprocess.run(command, cwd=self.repo, env=env, capture_output=True, text=True)
-                self.assertEqual(checked.returncode, 0, checked.stderr)
+                self.run_writer(row, "--check")
+
+    def test_branch_prep_records_the_review_base_for_escape_attribution(self):
+        self.branch_with({"a.py": "x = 1\n"})
+        self.run_writer(self.run_row(self.flow("branch-prep")))
+        (row,) = row_files.file_rows(self.row_env, "REVIEW_FINDINGS_FILE")
+        self.assertEqual(row.get("diff_base"), self.git("merge-base", "main", "HEAD").strip())
 
     def test_the_log_and_handoff_verbs_are_gone(self):
         for verb in ("log", "handoff"):
