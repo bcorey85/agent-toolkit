@@ -150,18 +150,17 @@ Backend files:
 - state lens: `Own callers, state and failure paths: state transitions across retries, partial writes, or
   cancellation; stale async or cached results; error handling and resource cleanup. Trace each changed handler or
   function through every caller and failure path it can be entered from.`
-- inputs lens: `Own inputs, data and contracts: edge inputs (empty, zero, huge, malformed, duplicate); data-shape,
-  schema and boundary assumptions; contracts with unchanged code the change reuses or sits next to. Read the whole
-  enclosing function and every unchanged helper the change calls.`
+- inputs lens: `Own inputs, data and contracts: data-shape, schema and boundary assumptions; <shared end>`
 
 UI files (markup, components, stylesheets, scripts under a UI folder):
 
 - state lens: `Own state and lifecycle: UI state while an action is pending, after close or cancel, and on re-open;
   stale async results arriving late; cache invalidation after writes. Trace each changed handler through every state it
   can be entered from.`
-- inputs lens: `Own inputs and surfaces: edge inputs (empty, zero, huge, malformed, duplicate); layout, CSS and
-  accessibility of every changed element; contracts with unchanged code the change reuses or sits next to. Read the
-  whole enclosing function and every unchanged helper the change calls.`
+- inputs lens: `Own inputs and surfaces: layout, CSS and accessibility of every changed element; <shared end>`
+
+`<shared end>`: `edge inputs (empty, zero, huge, malformed, duplicate); contracts with unchanged code the change
+reuses or sits next to. Read the whole enclosing function and every unchanged helper the change calls.`
 
 A round with both kinds: each angle names the files of the smaller kind with that kind's text, and every other file
 with the other kind's text.
@@ -251,7 +250,7 @@ Acceptance criteria: <plan folder>/acceptance-criteria.md      (when it exists)
 <Applicable dependency approvals and sources not already in the notes, if any>
 Before editing, Read only **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` (from that heading to **Plan impacts**).
 
-Fix only the findings listed below, each at every site with the same defect. Do not refactor, rename, restructure, abstract or improve anything the fix does not need: a focused 5-line fix is the right output, not a 50-line cleanup PR. When the right fix reaches beyond this branch, **Tradeoff decisions** says whether to do it or ask. Leaving one version of what the fix adds or changes, per the check for second versions in your agent instructions, is part of the fix.
+Fix only the findings listed below, other sites as `coder-core` says. Do not refactor, rename, restructure, abstract or improve anything the fix does not need. When the right fix reaches beyond this branch, **Tradeoff decisions** says whether to do it or ask. Leaving one version of what the fix adds or changes, per the check for second versions in your agent instructions, is part of the fix.
 
 When a fix changes a signature, a return type or a behavior that callers rely on, update every caller and consumer in the same pass.
 
@@ -263,7 +262,7 @@ Two texts are never yours to reword, even when a search for old wording finds th
 ...
 
 For each finding you skip, write one line in your report in the form `SKIPPED <n>: <reason>`, where n is the finding's number. For a hold, use `OPEN QUESTIONS` to name each affected finding and decision; it is not a skip.
-For a test request skipped under coder-core's scope rule, cite the limiting criterion or repo rule and the count if capped.
+For a test request skipped under coder-core's scope rule, cite the limiting AC, repo rule or cap, and the count if capped.
 
 Run only tests for the files you changed. The loop runs the checks after the last fix.
 
@@ -303,9 +302,9 @@ Then verify, in this order:
    that the whole suite was not run.
    After each fix pass check the final files against each affected `Ticket criteria` item in `<state>`.
    Include any `Branch test cap` from the notes in this check, even when it came only from the brief.
-   For an absence criterion, search its full scope, including tests and new files in scope. Record the criterion
-   and file:line or search result in `<state>`. Report a contradiction or unverified criterion under `blocker:`,
-   without credit: reason `ticket_check_failed`. If the criterion depends on a held decision, carry that
+   For an absence AC, search its full scope, including tests and new files in scope. Record the AC
+   and file:line or search result in `<state>`. Report a contradiction or unverified AC under `blocker:`,
+   without credit: reason `ticket_check_failed`. If the AC depends on a held decision, carry that
    line to Step 6 with that ask; otherwise end the loop.
 5. **Round.** Mark applied fixes `fixed` and reported skips `skipped: <reason>` in `<state>`. Leave other fixes open.
    Go to Step 6 for held decisions or after a Step 6 fix pass. Otherwise, when the pass changed
@@ -329,8 +328,8 @@ Name the failed command or the two SHAs in it. Keep the saved range and reviewer
 
 Rule each open ask, read-only, on its own merits from the ticket, the code and the diff, by
 `~/.claude/skills/_shared/rules/who-rules.md` (Read it): `accept` (fix it), `reject` (the claim is wrong), or `user` (also a
-choice that **Tradeoff decisions** holds). Preserve required approvals; a resume applies only the user's own rulings on user asks
-(typed, or listed by `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --task '<plan, else ticket id, else the Task: name in run-notes.txt>' --by user`), after checking `ask_tree`. Leave unanswered asks held.
+choice that **Tradeoff decisions** holds). <!-- mutation-ask -->`reject` a `REQUIRES-MUTATION` ask and keep the test, unless a `mutation-tester` run settles it<!-- /mutation-ask -->. Preserve required approvals; a resume applies only the user's own rulings on user asks
+<!-- user-rulings -->(typed, or listed by `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --task '<plan, else ticket id, else the Task: name in run-notes.txt>' --by user`)<!-- /user-rulings -->, after checking `ask_tree`. Leave unanswered asks held.
 In `<state>`, record each ruling and reason: an accepted ask becomes `fix`, a rejection `rejected`. Dispatch only
 those authorized repairs in Step 5, even past round 2. Verify before yielding to remaining or new asks. Keep
 unresolved check failures open without credit. Before returning `action: ask`, save Step 5's tree id as `ask_tree`;

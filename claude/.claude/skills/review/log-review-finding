@@ -94,7 +94,7 @@
 #       anyone else's and the gate's recall is uncomputable.
 #       docs = the prose is wrong about the code: a stale or misleading comment,
 #       a rationale that cites the wrong quantity, a doc contradicting the
-#       behaviour it describes, comment volume against the file's own cap. The
+#       behaviour it describes. The
 #       code may be correct — that is what separates it from `bug`.
 #       other = last resort, and it is read as one. A run whose findings are
 #       mostly `other` has told the analysis nothing about what the gate catches.

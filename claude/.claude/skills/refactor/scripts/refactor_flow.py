@@ -234,10 +234,10 @@ def read_branch_span(base, opts_head, root):
     return BranchSpan(diff_ref, files, diff_text, shortstat, untracked)
 
 
-def committed_diff_loc(base, head):
-    """The committed branch diff size, not the uncommitted or untracked work the finder also reads."""
-    stat = diff_output(f"{base}...{head}", "--shortstat")
-    return sum(int(count) for count in re.findall(r"(\d+) (?:insertion|deletion)", stat))
+def span_diff_loc(span):
+    """The size of the diff the finder reads, the lines of untracked files included."""
+    tracked_lines = sum(int(count) for count in re.findall(r"(\d+) (?:insertion|deletion)", span.shortstat))
+    return tracked_lines + sum(len(entry.added_lines) for entry in span.untracked)
 
 
 def branch_prep(opts):
@@ -314,7 +314,7 @@ def _print_branch_report(span, base, base_source, opts_head, root, jscpd_timeout
         ts_lines = ts_dead_weight.ts_dead_weight_lines(root, span.diff_ref)
         if ts_lines:
             print("\n".join(ts_lines))
-    print(run_row_line(SCOPE_BRANCH_EXIT, "smell-reviewer", committed_diff_loc(base, opts_head or "HEAD")))
+    print(run_row_line(SCOPE_BRANCH_EXIT, "smell-reviewer", span_diff_loc(span)))
     print()
     print(_branch_next())
 
@@ -322,7 +322,7 @@ def _print_branch_report(span, base, base_source, opts_head, root, jscpd_timeout
 def _branch_next():
     return next_line(
         "in /close-branch, go on with its Step 2 and leave out the rest of this line. In /refactor, "
-        "dispatch ONE smell-reviewer with the prompt above; make the work list = findings + sweep "
+        "dispatch ONE smell-reviewer with the prompt above; make the work list = `fix` findings + sweep "
         "matches (`[design-decision]` goes to the user; rule each `### Ask` finding by who-rules.md); "
         "then dispatch the coder, run the step-5 test audit when the refactor could change test "
         "guarantees, log the run row above and the finding rows (refactor-rows.md), and hand off to "

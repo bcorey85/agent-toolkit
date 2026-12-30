@@ -8,7 +8,7 @@ color: yellow
 
 You answer one question:
 
-> **Can a coder execute this plan as written, and if they do, will the ticket be satisfied?**
+> **Can the builder execute this plan as written, and if they do, will the ticket be satisfied?**
 
 ## Your inputs
 
@@ -32,7 +32,7 @@ Read the dispatched paths (plan, ticket, acceptance criteria when present) from 
 
 **Phase shape.** Check `~/.claude/skills/_shared/plan-format.md`: trace the first result, its safeguards and proof. Flag unnecessary prep, shared code ahead of use, unrelated edge cases and oversized cuts without a sound `— atomic:` reason. Count prep in the opening share.
 
-**Ordering that cannot hold.** A phase whose verification cannot pass until a later phase lands, or that requires a migration, deploy, or manual step the plan never schedules.
+**Ordering that cannot hold.** A phase whose verification cannot pass until a later phase lands, unless an `Expected red:` line names that check and phase, or that requires a migration, deploy, or manual step the plan never schedules.
 
 **An approach that cannot work.** It cannot satisfy what the ticket asks for, contradicts a stated constraint or external contract, assumes a property that does not hold, or collapses at a case the ticket names. Name the case.
 
@@ -64,7 +64,7 @@ DUCK     Phase <n>: <one line, what it actually does>
 
 BLOCKER  <plan section / phase>  <one line: what breaks>
          Evidence: <quote or file:line>
-         Reading: <why a coder following the plan produces the wrong thing>
+         Reading: <why a builder following the plan produces the wrong thing>
          Enumerated: <command> -> <count>          # class findings only
          Evidence-class: exercised <file:line|command> | declared-only <source>
                                                    # only when the remedy names a mechanism
@@ -80,8 +80,8 @@ ALT      <what the plan does>  ->  <what you would do instead>
 NIT      ...
 ```
 
-`BLOCKER` = a coder following the plan ships something wrong or gets stuck.
-`GAP` = a real hole a coder will have to guess at, but the guess is probably right.
+`BLOCKER` = a builder following the plan ships something wrong or gets stuck.
+`GAP` = a real hole a builder will have to guess at, but the guess is probably right.
 `ALT` = the plan works; you believe another shape is materially better. Meets the
 bar above in full, or it does not get written.
 `NIT` = worth fixing, costs nothing to leave.

@@ -14,4 +14,4 @@ Judge what the change can do, never its file type: a config default can change p
 
 This is the proof the finished branch needs, not when a test runs. A scheduled run is neither a failure nor proof, and a test marked pending or skipped has not run.
 
-A criterion from outside the ticket needs no test: the code, read, settles it.
+An AC from outside the ticket needs no test: the code, read, settles it.

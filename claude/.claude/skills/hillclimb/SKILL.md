@@ -42,7 +42,7 @@ Then list each other moment that went wrong. Put the defects in the work first: 
 - a reviewer pass that missed a judgment-call mistake
 - a fact the agent could not reach (a log, a service, a machine)
 
-Each moment carries its transcript file, row and the quote from the moments file. A cost repeated over many turns is one moment that lists every turn. Drop any candidate you cannot tie to a moment.
+Each moment carries its transcript file, row and the quote from the moments file. A cost repeated over many turns is one moment that lists every turn. Drop any candidate you cannot tie to a moment; a finding from the environment cites its file and line instead.
 
 ## Read the environment
 
@@ -97,7 +97,7 @@ A candidate clears the bar when one of these holds (skip the rest):
 - The moment lost work, wrote a wrong record or let a defect through unseen.
 - The fix is a few lines, the moment stops or misleads a normal run, and it is seen twice or fires on every run.
 
-Queue at most 7, in the order of the log below. Count the rest under `Skipped` as `over the limit <n>`.
+Queue at most 7, collapse items apart, in the order of the log below. Count the rest under `Skipped` as `over the limit <n>`.
 
 When a candidate's `same idea` match is still open:
 
@@ -139,9 +139,7 @@ With no `collapse` moment, the section is the line `Collapse: none touched`. For
 
 The log:
 
-- `Queued`: each candidate you queued. The list holds the waste first, then the rest, and each part is ordered by the `tokens` total of the price line, largest first; a line marked `unpriced` goes last in its part. In the rest, work defects come before the others. Every kind (waste, work defects, the rest) that has a candidate you queue is in the list. Each line: title, its row in the table above, the moment (file, row and quote), its price line, then the issue number it printed. An environment finding has no moment: its price line is `unpriced: no moment`.
+- `Queued`: each candidate you queued. The list holds the waste first, then the rest, and each part is ordered by the `tokens` total of the price line, largest first; a line marked `unpriced` goes last in its part. In the rest, work defects come before the others. Each line: title, its row in the table above, the moment (file, row and quote), its price line, then the issue number it printed. An environment finding has no moment: its price line is `unpriced: no moment`.
 - `Raised`: each open issue you raised or recorded a sighting on, with its issue number. Leave the list out when you raised none.
 - `Skipped`: one line with a count for each reason, `fleet-only` among them, such as `fleet-only 3, one repo 1, one-time slip 2, open match 1`. After the counts: one line for each skipped defect in the work (file, row, quote and skip reason); then one line for each of the three costliest skipped waste moments (moment, skip reason, open match issue number if any, and price line; price only these three). Every other skipped moment stays a count.
 - `Project repo`: fixes that land only in the project repo. Each line: title, the moment (file, row and quote), the file it would change. These are never queued.
-
-Findings from reading the environment cite the file and line in place of a moment.

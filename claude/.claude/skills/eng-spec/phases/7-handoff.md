@@ -46,9 +46,11 @@
     - End on `Reply by number, or say yes to all.` A yes to all never covers a line that needs
       its own yes: mark it as Q7 is marked, and name it beside the yes to all. Offer none when each line needs its own.
 
+    Before you send it, add `Listed under Check these on <date>` to the block and the spec line of each choice and word in **Check these**, topics apart; in a word ruling, after `<who>`.
+
     No open ⚠ → ask nothing; continue to 18a and send the message at handoff.
 
-    A lane sends this to its `report-to` session (`_shared/lane-brief.md`). That session rules a
+    A lane sends this to its orchestrating session (`_shared/lane-brief.md`). That session rules a
     ticket line only where that section lets it, and passes the rest and the lines to check on to the user.
 
     On the reply, log who ruled and when, tick each line it answers, and update the spec.
@@ -93,8 +95,7 @@
 
     Hand off after a skip. Failed add or commit → report output and stop without handoff.
 
-    Give the saved spec path, each approved `ticket → plan` change, unsent parts of step 18 and
-    **Not reviewed:** each remaining post-review repair and what it fixes.
+    Give the saved spec path, each approved `ticket → plan` change and the unsent parts of step 18.
 
     End with:
 

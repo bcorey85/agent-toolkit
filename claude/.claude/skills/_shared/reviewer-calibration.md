@@ -1,6 +1,6 @@
 # Reviewer Calibration
 
-`complexity-reviewer` adopts all four sections below. The reviewers built by `build_prompts.py` never read this file: their own shorter rules are in `reviewer/core.md`. **Load-bearing headings**: the four `##` headings below are referenced BY NAME from that agent. Renaming one requires updating it.
+`complexity-reviewer` adopts all four sections below. **Load-bearing headings**: the four `##` headings below are referenced BY NAME from that agent. Renaming one requires updating it.
 
 ## Calibration Anchor
 

@@ -18,6 +18,6 @@ One per finder finding. The heredoc is the only addition to the plain command: i
 DESC
 ```
 
-Add `level` and `rule_id` only when you graded the finding by the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`; otherwise omit both.
+Add `level` and `rule_id` only when you graded the finding by <!-- graded-by -->the Severity section of `~/.claude/skills/_shared/reviewer/core.md` and the Pack rules of the matching file in `~/.claude/skills/_shared/reviewer/packs/`<!-- /graded-by -->; otherwise omit both.
 
 `class` is the one the finding carries; always `complexity` in simplify mode.

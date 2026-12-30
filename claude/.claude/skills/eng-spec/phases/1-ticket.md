@@ -1,9 +1,8 @@
 # Phase 1: Ticket
 
-1. **Get the ticket.** In order: a `/pull-ticket` result in the thread → use it;
-   a ticket/spec file path in the argument → read it; a Jira key/URL (argument or
-   branch) → **fetch it yourself** per `~/.claude/skills/_shared/jira-ticket.md`
-   (read it). Required-ticket caller: no key → ask the user; Jira MCP down → say
+1. **Get the ticket.** The first of: a ticket/spec file path in the argument, a Jira key/URL in the
+   argument, a `/pull-ticket` result in the thread, a key in the branch name. **Fetch a
+   key or URL yourself** per `~/.claude/skills/_shared/jira-ticket.md` (read it). Required-ticket caller: no key → ask the user; Jira MCP down → say
    so and stop.
 
 2. **Check for an existing spec** — Glob `docs/plans/**/spec.md`; with a ticket key, also run

@@ -1,6 +1,6 @@
 ---
 name: spec-criteria
-description: "Drafts the acceptance-criteria file from ticket, decision log and finalized plan. Dispatched by /eng-spec after finalization, before any coder."
+description: "Drafts the acceptance-criteria file from ticket, decision log and finalized plan. Dispatched by /eng-spec after finalization, before the build."
 model: sonnet
 tools: Bash, Read, Glob, Grep, Write, Edit
 color: yellow

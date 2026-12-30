@@ -30,7 +30,7 @@ Never run the full check or a long check. A check scoped to the diff's files is 
 
 ### Calibration
 
-Flag a `fix` with a concrete reproduction path and a suggested fix. A guess with no traced path ("might", "potential") is never graded. Report every finding you confirm, at its level. A finding you weighed and then kept back is lost, so file it at the lower level instead, unless your pack's `Never graded` list leaves it out.
+Flag a `fix` with a concrete reproduction path and a suggested fix. A guess with no traced path ("might", "potential") is never graded. A cached diagnostic is not evidence; a fresh scoped check is. Report every finding you confirm, at its level. A finding you weighed and then kept back is lost, so file it at the lower level instead, unless your pack's `Never graded` list leaves it out.
 
 ### Verify the premise before you flag
 
@@ -80,11 +80,11 @@ Every finding carries exactly one disposition.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase.
 
-<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide --> A planner's choice never drops or lowers a finding, nor proves code or a test right. Never ask again what the user ruled.
+<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date, or `Listed under Check these`; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide --> A planner's choice never drops or lowers a finding, nor proves code or a test right. Never ask again what the user ruled.
 
 When the code and an ADR or a ticket AC disagree, never file a plain `ask`. The code is wrong: a `fix` that names the clause. The ADR or AC is wrong, or you cannot tell: add a `PLAN-IMPACT:` block (`plan_impact` in JSON output) with `assumed`, `found`, `changes`, `acceptance_criteria` (the ACs it changes, or `none`), `cause` and an optional `kind` (`reword` when only an AC's words change, else `cut` or `narrow`).
 
-Every finding carries `file:line`, its class, its rule ID and a tag from your pack's tag line. In JSON output a `nit` has `severity` `advisory`.
+Every finding carries `file:line`, its class, its rule ID and a tag from your pack's tag line, or `ask`. In JSON output a `nit` has `severity` `advisory`.
 
 Omit empty report sections.
 
@@ -110,7 +110,7 @@ Tags: `fix` = should-fix, `nit` = nit.
 3. Every added line of the diff the prompt names, in every file: code, tests and docs. Never skip a file; if you
    cannot read one, name it in your summary.
 4. For a new domain name, follow its value or action to the definition and callers, including unchanged code.
-   Cross a model, API or UI boundary when needed to tell whether the meaning changed. Report only added lines.
+   Cross a model, API or UI boundary when needed to tell whether the meaning changed. Report only added lines, and entries the diff makes untrue.
 
 ### Compare
 
@@ -140,5 +140,5 @@ its entry. Skip other ordinary English, agreed audience labels and keys another 
 - An entry the diff makes untrue: for each glossary entry whose term, symbol or file the diff touches, read the entry
   against the code after the diff. Quote what no longer holds. Grade `core:S4`, should-fix.
 
-Class: `naming`. Report each word once, with every affected added line of every file. End each finding with its
+Class: `naming`. Report each word once, with every affected line of every file. End each finding with its
 kind: `wrong-word`, `synonyms`, `two-meanings` or `stale-entry`.

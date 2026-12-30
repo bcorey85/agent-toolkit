@@ -16,11 +16,11 @@ These rules cover whether prose is true after the diff. Give every finding class
 
 Owned rules: core:S1 (a false, stale or contradicting prose claim, a `fix`), core:S4 (a written rule on prose), and core:N.
 
-Evidence: the claim's `file:line` and the `file:line` of the code or doc it contradicts. A cached diagnostic is not evidence; a fresh scoped check is.
+Evidence: the claim's `file:line` and the `file:line` of the code or doc it contradicts.
 
 Never graded: prose the diff did not add and whose subject the diff did not change.
 
-Tags: `fix` = should-fix, `nit` = nit. `ask` keeps the level of the defect it asks about.
+Tags: `fix` = should-fix, `nit` = nit.
 
 ### Check
 

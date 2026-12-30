@@ -40,7 +40,7 @@ Reach for the deletions that need the whole module held at once: a data-model ch
 
 For every finding, state in one clause what it makes harder: an extension point that goes away, a call site that must change, a migration, a widened blast radius. A finding whose cost you cannot name does not ship.
 
-**The tests are the contract.** If a simplification can only work by changing what a test asserts, it is a behavior change. Flag it `[design-decision]` and let a human decide.
+**The tests are the contract.** If a collapse can only work by changing what a test asserts, it is a behavior change. Flag it `[design-decision]` and let a human decide.
 
 ## Not findings
 
@@ -63,7 +63,7 @@ Prefix every finding with `[collapse]`. Anything that moves a public contract, r
 
 ## Process
 
-1. Read the whole bound — every file. Then read the project CLAUDE.md for conventions that make a shape mandatory (a required layer, an enforced pattern); those exempt findings.
+1. Read the whole bound — every file. Then read <!-- repo-rule-docs -->the repo's CLAUDE.md and AGENTS.md (at the root and in each folder on the path to a file in scope), or its conventions doc, and every doc they name for rules<!-- /repo-rule-docs --> for conventions that make a shape mandatory (a required layer, an enforced pattern); those exempt findings.
 2. **Map before judging**: list the module's types/states, its layers from entry point to data, and its branch points.
 3. **Variance check** — for every candidate under scope items 2 and 3, run LSP find-references (fall back to `rg`) to count implementations and call sites, and report the count in the finding. No reference count, no indirection or configurability verdict.
 4. Confirm each finding against the oracle and the magnitude floor. Drop what fails.

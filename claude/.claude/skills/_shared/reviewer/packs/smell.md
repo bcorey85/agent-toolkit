@@ -26,7 +26,7 @@ Owned rules: core:S4 (a written rule on naming, layout, structure or comments), 
 - smell:S8 A prop, event or callback the diff forwards through more than two UI components that do not use it. Depth alone is no finding: give the `file:line` of each layer and of the use, name a better owner (a composable or hook, the framework's context or a store) and say why it is better here. A component that reads, checks, defaults or changes the value uses it. Content handed to one instance of a generic component, such as a modal's slot or config, is not one; nor is an argument threaded through backend calls.
 - smell:S9 Server data the diff copies into a store to share it, or a derived value it keeps in sync with a watcher or effect. The finding cites the source and the write to the copy, and names the query that replaces it, or the pure derivation and why it always gives the same value. Not findings: a derived value or component-local state that takes other writes (a form draft, a tree that merges later fetches), the data's only home, and a real side effect. Other writes never excuse a shared store.
 - smell:S10 A wrapper the diff adds that only forwards each method of a library. The finding cites the forwarding methods and the library calls. A wrapper that adds even one policy (a default timeout, auth, key casing, error mapping), a service that names an endpoint, or one that a written repo rule asks for is not one.
-- code:S3 A new doc file or test module that no criterion, user ruling or prior finding asks for, nor, with no ticket, the request; or a new doc that repeats a sibling doc or the code, named in the finding. The fix deletes it. A new index with no verified live reader is smell:S3.
+- code:S3 A new doc file or test module that no AC, user ruling or prior finding asks for, nor, with no ticket, the request; or a new doc that repeats a sibling doc or the code, named in the finding. The fix deletes it. A new index with no verified live reader is smell:S3.
 - When a should-fix rule fits, never grade the finding smell:N or core:N, an `ask` included: the core's tie-break does not lower it.
 - smell:N Taste, and naming that hides nothing.
 
@@ -36,9 +36,9 @@ Never graded: a smell in code outside the dispatched bound (except in an audit o
 
 When the scope holds UI files, first Read `~/.claude/rules/frontend-style.md`.
 
-Written repo rules (core:S4): before you review, read the repo's CLAUDE.md and AGENTS.md (at the root and in each folder on the path to a file in scope), or its conventions doc, and every doc they name for rules. Check each added line against each written rule there on naming, layout, structure or comments, and against the CLAUDE.md files loaded in your context. A break is a `fix` that quotes the rule, whatever its size; never a `nit`. A comment that a written rule forbids is a finding even when smell:S6 would keep it.
+Written repo rules (core:S4): before you review, read <!-- repo-rule-docs -->the repo's CLAUDE.md and AGENTS.md (at the root and in each folder on the path to a file in scope), or its conventions doc, and every doc they name for rules<!-- /repo-rule-docs -->. Check each added line against each written rule there on naming, layout, structure or comments, and against the CLAUDE.md files loaded in your context. A break is a `fix` that quotes the rule, whatever its size; never a `nit`. A comment that a written rule forbids is a finding even when smell:S6 would keep it.
 
-Tags: `[smell] fix` = should-fix, `[smell] nit` = nit; `[smell] ask` keeps the level of the defect it asks about.
+Tags: `[smell] fix` = should-fix, `[smell] nit` = nit; an ask is `[smell] ask`.
 
 ### Scope: only inside your dispatched bound
 

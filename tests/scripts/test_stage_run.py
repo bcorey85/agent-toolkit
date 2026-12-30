@@ -184,6 +184,18 @@ class StageRunTest(unittest.TestCase):
         self.assertEqual((logged["suppressed"], logged["queue"]), (1, 1))
         self.assertEqual([row["path"] for row in self.jump_rows(result.stdout)], ["src/service.ts"])
 
+    def test_index_file_that_loses_code_is_read(self):
+        self.write("src/index.ts", "export * from './a';\nexport const LIMIT = 5;\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "add index")
+        self.add_barrel()
+
+        result = self.run_stage("--run")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.staged_paths(), [])
+        self.assertIn("src/index.ts", [row["path"] for row in self.jump_rows(result.stdout)])
+
     def test_renamed_file(self):
         self.write("src/old.ts", "export const value = 1;\nexport const other = 2;\nexport const third = 3;\n")
         self.git("add", ".")

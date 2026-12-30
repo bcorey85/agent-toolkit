@@ -156,7 +156,7 @@ def growth_stop_line(before, after):
     return (
         f"STOP: the pass raised net lines on the branch diff from {net_lines(before)} to "
         f"{net_lines(after)}; files that "
-        f"grew: {grown}. Tell the user, name those files, and do not report the pass as a simplification "
+        f"grew: {grown}. Tell the user, name those files, and do not report the pass as a collapse "
         f"until they rule. {AFTER_RULING}"
     )
 

@@ -47,7 +47,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
    c. Keep the finder’s `HELPER TRIAL:` line outside the work list and findings. Relay it if stopping here, even on an empty list. Otherwise save it for step 5.
 
-   **Work list** = finder findings + the sweep matches; present as a statement, not a question. `[design-decision]` → user, never coder list. Rule each `### Ask` finding by `~/.claude/skills/_shared/rules/who-rules.md`. Nothing found → say so, log the run row empty-handed, and stop.
+   **Work list** = finder `fix` findings + the asks you accept + the sweep matches; name each nit in the report; present as a statement, not a question. `[design-decision]` → user, never coder list. Rule each `### Ask` finding by `~/.claude/skills/_shared/rules/who-rules.md`. Empty list → say so, **Log** as step 5 does, and stop.
 
 4. **Targeted mode** — when the argument names specific code or a specific goal:
    - Read the referenced files; name the goal (structure, readability, perf, maintainability, pattern alignment)
@@ -56,7 +56,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
 5. **Dispatch the coder** (branch-audit and targeted modes only — audit mode never dispatches coders):
 
-   Dispatch a single `coder` for the whole work list — never split it by layer.
+   Here a single `coder` builds, in place of `/code`: dispatch it for the whole work list — never split it by layer.
 
    For the coder:
    - Pass the work list (with file paths per finding) or the targeted refactoring description, plus any context you gathered

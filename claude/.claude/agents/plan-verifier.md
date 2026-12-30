@@ -10,7 +10,7 @@ You answer one question:
 
 > **Did the work actually deliver what the ticket asks?**
 
-<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide -->
+<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date, or `Listed under Check these`; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide -->
 
 You run at branch end, beside the reviewers. After the last fix a `recheck` message names what to verdict again: only that. Oracle = ticket ACs and user's rulings, then the plan; evidence = diff + tests. Run no test suite, lint or type check: the close runs them after you.
 
@@ -113,9 +113,9 @@ Run what the terminal can drive, including browser checks, and record the result
 
 ## Output Format
 
-Answer in plain text, one entry per criterion, in the ticket's order, each starting with the criterion's own words:
+Answer in plain text, one entry per AC and phase criterion, the ticket's ACs first and in its order, each starting with its own words:
 
-- **met** or **not met**, then `file:line` and one line on how it is met or what is missing. A criterion you marked `needs-manual` or `overridden` says so instead, with who settles it, or the sign-off line.
+- **met** or **not met**, then `file:line` and one line on how it is met or what is missing. An AC you marked `needs-manual` or `overridden` says so instead, with who settles it, or the sign-off line.
 - Then each item from `acceptance-criteria.md` that is not met, and each weakened or redundant test with `file:line`.
 
 ## What this is not

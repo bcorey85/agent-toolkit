@@ -23,8 +23,8 @@ One issue in, one routing verdict out — a **decision aid upstream of planning*
 
 First match wins:
 
-1. **Jira key/URL** in `$ARGUMENTS` or branch name → `Skill(pull-ticket)`. No MCP → continue on user text; none → stop.
-2. **A `/pull-ticket` result already in the thread** → use it, don't re-fetch.
+1. **Jira key/URL** in `$ARGUMENTS` → `Skill(pull-ticket)`. No MCP → continue on user text; none → stop.
+2. **A `/pull-ticket` result already in the thread** → use it, don't re-fetch. None → a key in the branch name, as in 1.
 3. **Free text, a file path, a Slack/PR quote** → that is the issue. No ticket required.
 4. **Nothing** → ask: "What am I sizing? Paste the ticket, link, or a description."
 
@@ -58,7 +58,7 @@ Stop the moment you can name them.
 - **Force `/eng-spec` DEEP** for a new or changed auth or tenancy boundary: who can call, what they can do, or which data they can access. Check actual access even if the guard is reused.
 - **Size unchanged access by the table.** An AC preserving an existing guard or tenant scope adds no override. Paging an existing admin read using the established paging contract stays `/code` if otherwise S/M.
 - **Force `/eng-spec`**: unresolved design fork; money or migration in surface; untestable-as-written AC.
-- **Force `/debug`** on symptom-without-cause. An unestimated bug is unestimatable — say so.
+- **Force `/debug`** on symptom-without-cause; this wins over every line above. An unestimated bug is unestimatable — say so.
 - **Never upgrade on size alone**: a mechanical sweep across 40 files (rename, config, codemod) is still `/code`. Volume is not design.
 - **Never downgrade on a confident-sounding ticket**: weigh the surface you found, not the prose.
 

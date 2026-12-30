@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Designs backend, frontend, or fullstack features (data models, API contracts, components, state, styling) as plans for the coder. Dispatched by /eng-spec phase 4.
+description: Designs backend, frontend, or fullstack features (data models, API contracts, components, state, styling) as plans for the builder. Dispatched by /eng-spec phase 4.
 model: opus
 tools: Bash, Read, Write, Edit, Glob, Grep, LSP
 color: blue
@@ -64,7 +64,7 @@ Put the Reuse Map immediately before `## Implementation Plan`. Cut phases by `~/
 ```markdown
 ## Reuse Map
 
-<existing helpers/services/components/patterns/styles/hooks/utils the coder must use, with file paths; each new unit on its own search line; an empty map means you searched and found nothing, say so. (rules: architect-core Reuse Map)>
+<existing helpers/services/components/patterns/styles/hooks/utils the builder must use, with file paths; each new unit on its own search line; an empty map means you searched and found nothing, say so. (rules: architect-core Reuse Map)>
 
 ## Edge Cases & Error Scenarios
 

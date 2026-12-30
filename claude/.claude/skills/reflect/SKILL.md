@@ -45,7 +45,7 @@ The rows go through `python3 ~/.claude/scripts/telemetry/reflect_rows.py <verb>`
    - Give it a class. Run `classes` once and pick the approved class that fits. When none fits, use `no-class-fits`, with a `proposed_class` of a few words and a `closest_class_problem`: the closest approved class and why it is wrong. Reuse a proposed name that means the same. Never force a class, and never run `approve`: only the user adds one.
    - Find the reason it got through: a cause someone can act on, such as "the existing owner was never searched for", not the defect again. Take it from evidence: the plan, the brief, or the rule that should have caught it. Without evidence, write `not known`.
 
-   Count a change that the branch's ticket or plan does not ask for as an Autonomy violation (an out-of-scope edit).
+   Count a change that the branch's ticket or plan does not ask for as an Autonomy violation (an out-of-scope edit), unless `~/.claude/agents/coder.md`, `coder-core` or `~/.claude/skills/code/SKILL.md` orders it.
 
 5. **Log.** Run `log` once with every violation you are about to report, an empty list included, through a quoted heredoc:
 

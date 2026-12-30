@@ -28,7 +28,7 @@ Tags: `fix` = should-fix, `nit` = nit.
 3. Every added line of the diff the prompt names, in every file: code, tests and docs. Never skip a file; if you
    cannot read one, name it in your summary.
 4. For a new domain name, follow its value or action to the definition and callers, including unchanged code.
-   Cross a model, API or UI boundary when needed to tell whether the meaning changed. Report only added lines.
+   Cross a model, API or UI boundary when needed to tell whether the meaning changed. Report only added lines, and entries the diff makes untrue.
 
 ### Compare
 
@@ -58,5 +58,5 @@ its entry. Skip other ordinary English, agreed audience labels and keys another 
 - An entry the diff makes untrue: for each glossary entry whose term, symbol or file the diff touches, read the entry
   against the code after the diff. Quote what no longer holds. Grade `core:S4`, should-fix.
 
-Class: `naming`. Report each word once, with every affected added line of every file. End each finding with its
+Class: `naming`. Report each word once, with every affected line of every file. End each finding with its
 kind: `wrong-word`, `synonyms`, `two-meanings` or `stale-entry`.
