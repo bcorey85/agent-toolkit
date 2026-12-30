@@ -26,7 +26,7 @@ unmeasured: "No whole close has run on the new texts. The rule meter did not run
 ## Evidence
 
 - **Fresh recheck.** On four recorded closes of two apps, run again after their fixes, no verdict changed. It costs 0.40 dollars less a close as the mean, 0.19 to 0.77. One run each.
-- **The quality list.** In 11 reports of the smell-reviewer from 7 recorded closes, two findings came from the list. A session that did not write the wording found that no other reviewer asks all of items 2, 7, 8, 9 and 10, so they move and are not cut.
+- **The quality list.** In 11 reports of the smell-reviewer from 7 recorded closes, two findings came from the list. A session that did not write the wording found that no other reviewer asks all of items 2, 7, 8, 9 and 10, so they move and are not cut. With the five new items the bug-reviewer still found 24 of 24 planted faults on four trees, at the same price. The faults were easy, one run a tree.
 - **Timer.** On one recorded branch the last check took 13.4 minutes, and reading was done after 1.6. The rest waited for a job that runs every 5 minutes. A script without a model set the timer to 3 seconds and saw the same three results from the app's own job in 80 seconds. A first script set the timer in the wrong place, and the check failed, as it should.
 
 ## Result
