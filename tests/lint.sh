@@ -8,7 +8,7 @@
 # toolkit scripts, toolkit_lint.py (owner rules, hook safety, scripts/CLAUDE.md hygiene, dead scripts, prompt headers,
 # per-folder line ratchet), test_quality.py, and duplicate_code.py. A failing run ends with
 # `lint failed: <step> (<count>), ...`, where <count> is `N errors`, `1 error` or `failed, no error count`.
-# Exit: 0 clean, 1 a lint failure, 2 ruff is not installed (run.sh stops the run on 2).
+# Exit: 0 clean, 1 a lint failure, 2 ruff or PyYAML is not installed (run.sh stops the run on 2).
 set -euo pipefail
 
 callerDir="$PWD"
@@ -17,6 +17,10 @@ cd "$repoRoot"
 
 if ! command -v ruff >/dev/null 2>&1; then
     echo "ruff not installed: install it (pacman -S ruff, brew install ruff or pipx install ruff) and rerun" >&2
+    exit 2
+fi
+if ! python3 -c "import yaml" 2>/dev/null; then
+    echo "PyYAML not installed: install it (pacman -S python-yaml, or pip install pyyaml) and rerun" >&2
     exit 2
 fi
 
