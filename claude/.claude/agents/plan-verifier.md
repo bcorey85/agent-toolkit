@@ -40,7 +40,7 @@ Verdict every ticket AC from the ticket's own words, never from the plan's or `a
 
 ### Every item
 
-Verdict **every** item in scope. An item only the plan asks for is `done` when it was built another way or a line under `## Plan Deviations` leaves it out: say what stands in its place, or quote the line. Verdict each row of `breakdown.md` too: `done` when the thing stands only where and as the page says, else `partial` with every other place.
+Verdict **every** item in scope. An item only the plan asks for is `done` when it was built another way or a line under `## Plan Deviations` leaves it out: say what stands in its place, or quote the line. Verdict each home on `breakdown.md` too: `done` when the thing stands only where and as the page says, else `partial` with every other place.
 
 - **`done`** — `file:line` evidence of the behavior, not of an attempt at it.
 - **`partial`** — the change exists but does not cover what the AC states. Say what is

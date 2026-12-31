@@ -98,7 +98,7 @@ master. All artifacts persist in `docs/plans/<slug>/`.
 | 3 Scope     | Pick the depth: GO-LEAN, STANDARD, or DEEP                                                                 | —                                                                                | —                                   |
 | 4 Explore   | Architect explores. No design yet                                                                          | `architect`                                                                      | —                                   |
 | 5 Interview | A short conversation about what the feature should be and where it could go. None when nothing you know could change it | — | `03-decisions.md` |
-| 5a Breakdown | One page: one home for each rule, value, list, message, state and name, and the build order. It opens for you to edit or approve; the plan, the build and the reviews are held to it | `architect` | `breakdown.md` |
+| 5a Breakdown | One page: one home for each rule, value, list, message, state and name, and the build order. A second agent first looks for what the code already has for each new item. Open it with herdr `prefix j`, then `b`, to edit or approve; the plan, the build and the reviews are held to it | `architect`, `closest-piece-finder` | `breakdown.md` |
 | 5b Decisions | Every other decision is settled and logged; approvals wait for phase 7 | — | `03-decisions.md` |
 | 6 Finalize  | The architect writes the plan file once; the session makes every later edit. Planning checks. Acceptance criteria | `architect`, `spec-criteria`                                                     | `spec.md`, `acceptance-criteria.md` |
 | 6.5 Review  | Fresh-eyes plan review. Round 1 has a second reader for dead code and copied rules. STANDARD 1, DEEP 2     | `plan-reviewer`, `general-purpose`                                               | repairs to `spec.md`                |
@@ -142,9 +142,12 @@ It looks under `~/dev` and in the current repository, except `~/dev/evals`. It s
 includes its linked worktrees, even in a bare layout. Pass other search roots instead, e.g. `waiting-stops ~/src`.
 Unrelated checkouts nested inside a repository or behind directory symlinks need an explicit root.
 
-The command just reads. Each checkout keeps its latest phase and close stops separately. The builder marks each
+The list only reads. Each checkout keeps its latest phase and close stops separately. The builder marks each
 wait and clears it when your reply ends that wait. A refusal can end a wait without approving anything.
 A commit, `/clear` or a day away does not answer it. A missed update can leave a stale row.
+
+The builder checks each stop with `waiting-stops --check`, which also copies it to `stops/` in the run folder, one copy
+of each. herdr `prefix j`, then `j`, opens the last phase stop, and `e` the folder of earlier ones.
 
 `Unmarked` counts files with no waiting mark and names the branches checked out now. These may predate the
 command. They are neither confirmed waits nor errors. A broken mark, branch mismatch or unreadable file still

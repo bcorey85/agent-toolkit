@@ -3,9 +3,11 @@
 12e. **Send the `architect` one `SendMessage`:** write `<task dir>/breakdown.md` per architect-core § Breakdown page,
     from `03-decisions.md` (path only; its `## Intent` binds the page).
 
-12f. **Open it:** `python3 ~/.claude/scripts/tools/open_page.py <task dir>/breakdown.md`; a reporting lane adds its
-    orchestrating session's name. Say that it is open, or give the path it prints. End the turn; after "you decide" go
-    on: Phase 7 lists the page. The user's answer comes to your own pane, a lane's too.
+12f. **Search before it opens.** Send the list that comes back, alone, to a fresh `closest-piece-finder`, and its answer
+    to the architect, who finishes the page.
 
-12g. **On the reply,** change what the user says and every line that this touches, and name those lines. It breaks
-    a ticket line → say how, and let them rule. Then write `Ruled by the user on <date>, every row` under the title.
+12g. **Say that the page is ready:** its path, and that herdr `prefix j`, then `b`, opens it. End the turn; after "you
+    decide" go on: Phase 7 lists the page. An answer in your own pane counts.
+
+12h. **On the reply,** change what the user says and every line that this touches, and name those lines. It breaks
+    a ticket line → say how, and let them rule. Then write `status: ruled by the user on <date>, every line`.

@@ -7,18 +7,19 @@ generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-31T12:43:25-06:0
 seq: 1
 origin: "user"
 kind: "user-rule"
-components: ["skill/eng-spec", "skill/architect-core", "agent/architect", "skill/code", "agent/phase-look-reviewer", "agent/plan-reviewer", "agent/plan-verifier", "skill/close-branch", "shared/review-loop", "shared/plan-format", "script/phase-look", "script/open-page"]
+components: ["skill/eng-spec", "skill/architect-core", "agent/architect", "skill/code", "agent/phase-look-reviewer", "agent/plan-reviewer", "agent/plan-verifier", "skill/close-branch", "shared/review-loop", "shared/plan-format", "script/phase-look", "agent/closest-piece-finder", "script/plan-check"]
 evidence: ["user rule", "fresh readers", "procedure run"]
 watches: []
-asked: "2026-12-31: build the page for use on the user's own app, what needs one home first in the order, the page opens by itself, a reader after each phase, no test that compares two sides"
-unmeasured: "Whether fewer copies and second names are left at the end. The first ticket the user plans with it is the first reading. The look after a phase and the opening of the page have run against stand-ins only, never in a real session."
+asked: "2026-12-31: build the page for use on the user's own app, what needs one home first in the order, a reader after each phase, no test that compares two sides. Later that day, on samples: headlines with short labelled lines and no table, a head, a search for what the code already has before the page is shown, references by headline, and no page that opens by itself"
+unmeasured: "Whether fewer copies and second names are left at the end. The first ticket the user plans with it is the first reading. The look has run once in a real session, on a saved phase, and a session that mends by its last text has not run."
 searched: {"by": "a search agent and a second Claude session, neither of which wrote the texts", "others": ["skills/eng-spec/SKILL.md joined: a change to the page the user ruled on is theirs, and the end message compares the page too", "skills/_shared/plan-format.md joined: a step of the page is never cut again for its size", "skills/_shared/review-loop.md joined: the coder that mends findings gets the page", "skills/close-branch/SKILL.md joined: a row can be held, and the rows are checked without criteria too", "skills/code/SKILL.md joined: a ruling during the build changes the page", "skills/eng-spec/phases/6b-review.md joined: both plan readers get the page, when there is one", "skills/adr/SKILL.md joined: the page is a source of the decision record", "skills/_shared/lane-brief.md stays: a lane asks nothing in its own pane, but the answer to the page comes there, as 5a-breakdown.md says", "agents/coder.md stays: its search for second versions holds without a page and for a coder that mends findings", "skills/coder-core/SKILL.md stays: follows the code against a plan, and the page is a ruling", "agents/smell-reviewer.md stays: copies in test code are its job at the close, since the look after a phase reads app code alone"]}
 queue: "1151"
 ---
 
 ## Change
 
-- **The page.** `eng-spec/phases/5a-breakdown.md`, new, runs after the talk. The architect writes `breakdown.md` by `architect-core` § Breakdown page: when it is done, one home each, the order, and up to three choices with the reason against each. `scripts/tools/open_page.py` opens it in herdr's annotate view; comments or an approval come back as the next message.
+- **The page.** `eng-spec/phases/5a-breakdown.md`, new, runs after the talk. The architect writes `breakdown.md` by `architect-core` § Breakdown page: a head, the result, what to fix first, one home for each new thing, the build steps, and the calls that are the user's. Each thing is a headline with short labelled lines under it; the build steps name what they use by headline. The session says that the page is ready and which key opens it: nothing opens by itself, since that would clash with sessions side by side.
+- **The search before it is shown.** A fresh `closest-piece-finder` gets each new item by what it does, without name or home, and answers with the closest code. The architect opens each piece: it does the job, so it is used, or `closest` says what it lacks. In the plan such a unit's Reuse Map line names the headline in place of a search of its own, and `plan_check.py` fails it when the page has no `closest` line there.
 - **What it holds.** Every rule, fixed value, list, message and state that the ticket adds or touches, one line of code too, and every new name that another file will use. Where one home is not possible, the row says what stands in the way.
 - **The order** starts with what needs one home. Older code on the page is work of the ticket, whatever its size: the limit of five files holds only for what the page does not order.
 - **After each phase** `code/page-look.md` lays out the phase's app code (`scripts/code/phase_look.py`) for a fresh `phase-look-reviewer`. What stands twice is mended in the same session. What the builder holds to be wrong, or what would change a shown text or stored value that the ticket leaves alone, goes to the user in one line, unmended, and holds no tick. What the page lacks goes on the page and into the stop.
@@ -36,7 +37,11 @@ The look comes from a trial of 2026-12-30: with a reader after each of two phase
 
 ## Result
 
-One page written from these texts by a fresh session, on a real ticket: 45 lines, 12 rows, 8 steps, 0.49 dollars and 1.1 minutes after a brief of 1.65 dollars and 2.5 minutes. The look cost about 1.59 dollars and 2 minutes a phase in the trial, in a somewhat longer form.
+One session on a real ticket wrote the page from these texts: 7 fixes, 8 new items, 5 build steps, 6 calls, no table. Price: 0.55 dollars and 1.8 minutes for the draft, 0.62 and 1.1 for the search, 0.20 and 0.6 to finish it.
+
+The search, on that ticket, had to find three older pieces that readers had found by hand. Sonnet found all three at medium (0.87 dollars) and at low effort (0.50); Haiku missed one (0.11). In the run above the search dropped one new item, named closer pieces for four and added two calls. A run before it put the answer in a file that the architect could not open, so the agent now has to give all of it in its reply.
+
+The look, on a saved phase of another app: 7 places that stood twice or away from their home, 5 mended, 1 left for the user, 1 above the limit of five files; none joined wrongly. The reader alone took 0.63 dollars and 1.6 minutes, the session 2.57 and 4.8. It put 39 rows on the page, one for each text; now things with the same home share a row.
 
 ## Watch
 

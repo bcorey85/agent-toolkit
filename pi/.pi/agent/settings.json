@@ -51,6 +51,16 @@
         "model": "openai-codex/gpt-6.2-sol",
         "thinking": "medium"
       },
+      "closest-piece-finder": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "low",
+        "tools": [
+          "bash",
+          "read",
+          "find",
+          "grep"
+        ]
+      },
       "coder": {
         "model": "openai-codex/gpt-6.2-sol",
         "thinking": "medium",

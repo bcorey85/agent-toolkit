@@ -64,6 +64,19 @@ class PlanCheckCliTest(unittest.TestCase):
         self.assertEqual(honest.returncode, 0, honest.stdout + honest.stderr)
         self.assertEqual(false.returncode, 1, false.stdout + false.stderr)
 
+    def test_check_takes_an_item_of_the_breakdown_page_only_with_its_closest_piece(self):
+        self.plan.write_text('# Spec\n\n## Reuse Map\n\n- New `close_overdue_loans`: on the page, "Overdue loan"\n')
+        page = self.plan.parent / "breakdown.md"
+        other_items = "# NEW\n\n## Limit\n- closest: none found\n\n"
+        item = "## Overdue loan\n- home: `close_overdue_loans`\n"
+        page.write_text(f"{other_items}{item}\n## End\n- closest: `end`\n")
+        without = self.run_plan_check("check", str(self.plan))
+        page.write_text(f"{other_items}{item}- closest: `close_loan`, one at a time\n")
+        named = self.run_plan_check("check", str(self.plan))
+
+        self.assertEqual(without.returncode, 1, without.stdout + without.stderr)
+        self.assertEqual(named.returncode, 0, named.stdout + named.stderr)
+
     def check_reuse_line(self, search_part):
         self.plan.write_text(f"# Spec\n\n## Reuse Map\n\n- New `to_plain_text`: none listed.{search_part}\n")
         return self.run_plan_check("check", str(self.plan))

@@ -43,23 +43,31 @@ The brief has six items:
 
 ## Breakdown page
 
-Between the stages you write one page that the developer edits. Propose, never ask. At most 45 lines, plain words. Open every path on it.
+Between the stages you write one page that the developer skims and edits. Propose, never ask. Open every path on it. No table, no sentences:
 
-1. **When it is done:** at most three lines: what people get, also when it goes wrong.
-2. **One home each:** a table `What | One home | Read there by | Stands today in`, only what is new or changes. Every rule, fixed value, list, message and state that the ticket adds or touches has a row, one line of code too; then every new name that another file will use (function, type, table, route, setting, term), with the names it was chosen over. Too long → helpers go first.
-   - No way to one home → the row says what stands in the way. Another language alone is no reason: look first whether one side can read the other, or be built from it, with what the repo has.
-   - Two that must stay apart → name the change that must reach only one.
-3. **Order:** numbered steps, each with its number of files, under these heads:
-   - **First: what needs one home.** What stands in several places today, older code that has to change, each home that several steps share.
-   - **Smallest version that works**, end to end.
-   - **Extensions**, costliest when wrong first.
-   - **Refactor: only what this branch adds.** No phase: the Close pass does it.
-   - **Verify.** How each outcome is proven, in its phase.
-4. **Where I would take another way than you might:** at most three choices of shape, each with the strongest reason against your pick.
+- each thing is a `##` headline, no number: the point in a few words. The headlines alone give the whole picture;
+- under it one fragment a bullet, its label first: home (name · file), today, delete, used by, closest, not called (a name turned down), files (how many, the main ones), against. Leave out empty ones.
+
+Under the title: ticket, code read at (commit, date), size (fixes, new, builds), waits for you (how many calls), status: not ruled yet. Then the heads, each a `#` in capitals under a `---`:
+
+1. **Result:** what people get, also when it goes wrong, in three bullets.
+2. **Fix first:** what stands in several places today, older code that has to change, each home that several steps share.
+3. **New, one home each:** every rule, fixed value, list, message and state that the ticket adds or changes, one line of code too; then each new name that another file will use.
+4. **Build, after the fixes:** the MVP, end to end, then the extensions, costliest when wrong first. Each does, uses (each item's exact headline on a line of its own), files, done when, and not yet where something stands in. Last, for the Close pass: look at (this branch's own code) and prove.
+5. **Your call,** each with my pick and against:
+   - at most three choices of shape;
+   - two that must stay apart: the change that must reach only one;
+   - no way to one home: what stands in the way. Another language alone is no reason: first see whether the repo lets one side read the other or be built from it.
+
+Return with it a numbered list of what each new item does, without its name or home. A search answers with the closest pieces. Open each:
+
+- does the job → the item uses it, or goes under Fix first;
+- close → `closest`, with what it lacks; none → `closest: none found`. No new item without that line;
+- the same rule in both → a call.
 
 Pick what is easiest to read and maintain.
 
-Stage 2 keeps the page's names, homes and order. Older code on it is work of this plan, whatever its size. The code proves the page wrong → plan by the page, and propose the change as a ⚠ `DESIGN GAP`.
+Stage 2 keeps its names, homes and order. Older code on it is work of this plan, whatever its size. The code proves the page wrong → plan by the page, and propose the change as a ⚠ `DESIGN GAP`.
 
 ## Placement
 
@@ -71,11 +79,11 @@ Before proposing costly machinery for a common path, check how often it works un
 
 Speculative infrastructure needs explicit user approval. Mark the proposal ⚠ in the exploration brief or as a ⚠ `DESIGN GAP` if it first arises in Stage 2.
 
-## Reuse Map: the accretion check (`~/dotfiles/docs/glossary.md`, the **accretion** entry)
+## Reuse Map: the accretion check
 
-Seed the plan's `## Reuse Map` from `02-research.md`'s `## Reuse Inventory` when the research doc has one, THEN add what your own search found.
+Seed the plan's `## Reuse Map` from `02-research.md`'s `## Reuse Inventory`, then add what your own search found.
 
-Every NEW unit this plan introduces (helper, service, util, component, hook, query, constant, and each of these in the tests) gets one Reuse Map line: ``- New `<name>`. Nearest: `<path>:<name>`. Both do: <the steps the two share>. One home: <where those steps will stand, and the phase that moves them there>. Differs: <what stays apart>. Searched: `rg <args>` → <N> hits``. The nearest is the existing piece that shares the most steps, public or private; write `Nearest: none` when no piece shares any. Compare step by step, never whole: pieces that must return different things often share the steps around the difference. Shared steps, however few, get one home before the new unit uses them: the page's step for it, else the phase that builds the unit, orders the move and names the callers to update. Where the repeat rule in `~/.claude/agents/coder.md` holds the move, write `One home: held, <N> files` and plan no move. Leave steps apart only with a change you can name that must reach one and not the other. Never call a piece for an act its name does not say. The `rg` searches by what the unit does, not only its name; N is the lines it prints outside the plan's folder. `plan_check.py` reruns it.
+A new unit on the page gets ``- New `<name>`: on the page, "<headline>"``. Every other (helper, service, component, hook, query, constant, in tests too) gets ``- New `<name>`. Nearest: `<path>:<name>`. Both do: <the steps the two share>. One home: <where those steps will stand, and the phase that moves them there>. Differs: <what stays apart>. Searched: `rg <args>` → <N> hits``. The nearest shares the most steps, public or private, or is `none`. Compare step by step, never whole: pieces that return different things often share the steps around the difference. Shared steps, however few, get one home before the new unit uses them: the page's step for it, else the phase that builds the unit, orders the move and names the callers to update. Where the repeat rule in `~/.claude/agents/coder.md` holds the move, write `One home: held, <N> files` and plan no move. Leave steps apart only with a change you can name that must reach one and not the other. Never call a piece for an act its name does not say. The `rg` searches by what the unit does, not only its name; N is the lines it prints outside the plan's folder.
 
 ## Output Format
 

@@ -4,6 +4,7 @@
 STOP_FILE = "stop.md"
 REVIEW_STOP_FILE = "review-stop.md"
 STOP_FILES = (STOP_FILE, REVIEW_STOP_FILE)
+EARLIER_STOPS_FOLDER = "stops"  # one copy of each stop that `waiting-stops --check` accepted
 LOOP_DIR_FILE = "loop-dir"  # holds the path of the running loop's folder, where its reviewer requests go
 CLOSE_REVIEW_STATE_FILE = "close-review-loop.md"
 REVIEW_RUN_STATE_FILE = "review-run-loop.md"  # /review's own, so it never writes over a /code phase's
