@@ -63,7 +63,7 @@
     ~/.claude/scripts/telemetry/log-spec-run \
       slug=<task dir basename> ticket=<ID|none> verdict=finalized \
       phases=<count> criteria=<count> decisions=<count> \
-      research_q=<count> gaps=<count> falsified=<count> \
+      gaps=<count> falsified=<count> \
       plan_review_findings=<count> plan_review_rounds=<count> \
       plan_review_alts=<raised> plan_review_alts_taken=<accepted>
     ```

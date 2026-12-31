@@ -2,10 +2,11 @@
 """PreToolUse hook on Write|Edit|MultiEdit|NotebookEdit: hard word budget on the eng-spec planning tree.
 
 Two ceilings. RESIDENT is SKILL.md plus the single largest file in phases/ (what is in context during a run and has
-to survive compaction). TOTAL is every guarded file at once (eng-spec, its spec-* agents, the _shared files it
-consumes). eng-spec's templates/ and scripts/ folders are left out: an edit there is not gated and their words are
-not counted. An edit that grows past a ceiling is blocked; growth only by displacement. Ceiling changes need the
-user's explicit sign-off: never raise one to make an edit fit. CLAUDE_SKIP_HOOKS skips the gate. Any error allows.
+to survive compaction). TOTAL is every guarded file at once (eng-spec, its spec-* agents, doubles-finder, the
+_shared files it consumes). eng-spec's templates/ and scripts/ folders are left out: an edit there is not gated and
+their words are not counted. An edit that grows past a ceiling is blocked; growth only by displacement. Ceiling
+changes need the user's explicit sign-off: never raise one to make an edit fit. CLAUDE_SKIP_HOOKS skips the gate. Any
+error allows.
 """
 
 import json
@@ -19,9 +20,8 @@ RESIDENT_CEILING = 1500
 TOTAL_CEILING = 8700
 
 AGENT_FILES = (
-    "spec-questions.md",
-    "spec-leak-check.md",
     "spec-research.md",
+    "doubles-finder.md",
     "spec-criteria.md",
 )
 SHARED_FILES = ("plan-format.md", "closing-phases.md")
@@ -194,8 +194,8 @@ def check(raw):
             f"this edit grows the planning tree to ~{new_total} words (ceiling {TOTAL_CEILING}, "
             f"currently {total}). The "
             f"planning system grows only by displacement — delete words elsewhere in the guarded set (eng-spec, "
-            f"spec-* agents, its _shared files) in the same change, or ask the user to raise TOTAL_CEILING in "
-            f"spec_budget_gate.py. Never raise it yourself.",
+            f"spec-* agents, doubles-finder, its _shared files) in the same change, or ask the user to raise "
+            f"TOTAL_CEILING in spec_budget_gate.py. Never raise it yourself.",
         )
 
 

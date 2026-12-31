@@ -69,7 +69,7 @@ class SpecBudgetGateTest(unittest.TestCase):
         self.assert_allowed(self.write(str(self.base / "skills/eng-spec/templates/t.md"), words(20000)))
 
     def test_path_without_skills_or_agents_directory_passes(self):
-        self.assert_allowed(self.write("/tmp/x/spec-questions.md".replace("/tmp/x", "/nonexistent"), words(20000)))
+        self.assert_allowed(self.write("/tmp/x/spec-research.md".replace("/tmp/x", "/nonexistent"), words(20000)))
 
     def test_other_tools_pass(self):
         path = self.put("skills/eng-spec/SKILL.md", words(10))
@@ -147,15 +147,14 @@ class SpecBudgetGateTest(unittest.TestCase):
             reason,
             "[spec-budget-gate] this edit grows the planning tree to ~8701 words (ceiling 8700, "
             "currently 8650). The planning system grows only by displacement — delete words elsewhere "
-            "in the guarded set (eng-spec, spec-* agents, its _shared files) in the same change, or "
+            "in the guarded set (eng-spec, spec-* agents, doubles-finder, its _shared files) in the same change, or "
             "ask the user to raise TOTAL_CEILING in spec_budget_gate.py. Never raise it yourself.",
         )
 
     def test_total_covers_every_guarded_agent_and_shared_file(self):
         names = [
-            "agents/spec-questions.md",
-            "agents/spec-leak-check.md",
             "agents/spec-research.md",
+            "agents/doubles-finder.md",
             "agents/spec-criteria.md",
             "skills/_shared/plan-format.md",
             "skills/_shared/closing-phases.md",
@@ -163,9 +162,9 @@ class SpecBudgetGateTest(unittest.TestCase):
         for name in names:
             self.put(name, words(1000))
         path = self.put("skills/eng-spec/SKILL.md", words(100))
-        reason = self.denial(self.write(str(self.base / "agents/spec-questions.md"), words(3601)))
+        reason = self.denial(self.write(str(self.base / "agents/spec-research.md"), words(4601)))
         self.assertIn("~8701 words", reason)
-        self.assertIn("currently 6100", reason)
+        self.assertIn("currently 5100", reason)
         self.assert_allowed(self.write(path, words(100)))
 
     def test_deleted_design_decision_file_is_not_guarded(self):

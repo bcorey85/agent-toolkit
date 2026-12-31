@@ -1,6 +1,6 @@
 ---
 name: eng-spec
-description: Spec a feature — goal-blind research, architect exploration, a short conversation about what the feature should be, a page of names, homes and build order that you edit, then a design, your decisions at the end. Saves the spec, runs planning checks and fresh-eyes review, then hands off to /code in a cleared conversation. Never implements.
+description: Spec a feature — research of the code, architect exploration, a short conversation about what the feature should be, a page of names, homes and build order that you edit, then a design, your decisions at the end. Saves the spec, runs planning checks and fresh-eyes review, then hands off to /code in a cleared conversation. Never implements.
 allowed-tools:
   [
     Bash,
@@ -63,10 +63,9 @@ or open an issue for it.
 ## Persistence and order
 
 Persist each phase's output first:
-`00-ticket.md`, `01-questions.md`, `02-research.md`, `03-decisions.md`,
-`breakdown.md`, then `spec.md`. Never ask for save approval or delete the artifacts at handoff.
+`00-ticket.md`, `02-research.md`, `03-decisions.md`, `breakdown.md`, then `spec.md`. Never ask for save approval or delete the artifacts at handoff.
 
-Never let the architect absorb the goal-blind research step.
+Never let the architect absorb the research step.
 
 ## Arguments
 

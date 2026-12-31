@@ -5,7 +5,7 @@ import unittest
 
 import toolkit_paths
 
-SPEC_AGENTS_THAT_WRITE = ["spec-questions", "spec-research", "spec-criteria"]
+SPEC_AGENTS_THAT_WRITE = ["spec-research", "spec-criteria"]
 
 
 def agent_tools(agent_name):

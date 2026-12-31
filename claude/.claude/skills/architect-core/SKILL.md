@@ -43,19 +43,20 @@ The brief has six items:
 
 ## Breakdown page
 
-Between the stages you write one page for the developer to edit. Propose, never ask. Open every path on it. No table, no sentences:
+Between the stages you write one page for the developer to edit. Propose, never ask. Open every path on it. No table, no sentence but a headline:
 
-- each thing is a `##` headline, no number: the point in a few words. The headlines alone give the whole picture;
+- each thing is a `##` headline, no number: the decision, never its topic (`A loan lasts 14 days, holidays included`, not `Loan period`); under Fix first, what changes. The headlines alone can be judged;
 - under it one fragment a bullet, its label first: home (name · file), today, delete, used by, closest, not called (a name turned down), files (how many, the main ones), against. Leave out empty ones.
 
-Under the title: ticket, code read at (commit, date), size (fixes, new, builds), waits for you (how many calls), status: not ruled yet. Then the heads, each a `#` in capitals under a `---`:
+Under the title, these lines alone: ticket, size (fixes, new, builds), waits for you (how many calls), changes today (what people who use the app now will notice), database (new tables and columns, or none), packages (new ones, or none), riskiest (the build step costliest when wrong), status: not ruled yet. Then the heads, each a `#` in capitals under a `---`:
 
 1. **Result:** what people get, also when it goes wrong, in three bullets.
-2. **Fix first:** what stands in several places today, older code that has to change, each home that several steps share.
+2. **Fix first:** what stands in several places today, older code that has to change, each home that several steps share. Start from `# Stands twice` in `02-research.md`: each line goes here, or is named here as staying, with why.
 3. **New, one home each:** every rule, fixed value, list, message and state that the ticket adds or changes, one line of code too; then each new name that another file will use.
 4. **Build, after the fixes:** the MVP, end to end, then the extensions, costliest when wrong first. Each does, uses (each item's exact headline on a line of its own), files, done when, and not yet where something stands in. Last, for the Close pass: look at (this branch's own code) and prove.
-5. **Your call,** each with my pick and against:
-   - at most three choices of shape;
+5. **Your call,** each with my pick and against; nothing to decide is no call:
+   - first what only the user can rule: a ticket line read otherwise, a new dependency, new glossary words;
+   - then at most three choices of shape;
    - two that must stay apart: the change that must reach only one;
    - no way to one home: what stands in the way. Another language alone is no reason: first see whether the repo lets one side read the other or be built from it.
 

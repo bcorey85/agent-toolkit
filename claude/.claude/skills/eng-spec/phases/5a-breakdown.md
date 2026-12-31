@@ -6,8 +6,8 @@
 12f. **Search before you say it is ready.** Send the list that comes back, alone, to a fresh `closest-piece-finder`, and its answer
     to the architect, who finishes the page.
 
-12g. **Say that the page is ready:** its path, and that herdr `prefix j`, then `b`, opens it. End the turn; after "you
-    decide" go on: Phase 7 lists the page. An answer in your own pane counts.
+12g. **Say only: the page is ready,** its path, herdr `prefix j`, `b` opens it. No ask, pick or side effect. End the
+    turn; after "you decide" go on: Phase 7 lists the page. An answer here counts.
 
 12h. **On the reply,** change what the user says and every line that this touches, and name those lines. It breaks
     a ticket line → say how, and let them rule. Then write `status: ruled by the user on <date>, every line`.

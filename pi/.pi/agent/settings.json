@@ -61,6 +61,16 @@
           "grep"
         ]
       },
+      "doubles-finder": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium",
+        "tools": [
+          "bash",
+          "read",
+          "find",
+          "grep"
+        ]
+      },
       "coder": {
         "model": "openai-codex/gpt-6.2-sol",
         "thinking": "medium",
@@ -175,24 +185,6 @@
           "read",
           "find",
           "grep",
-          "write",
-          "edit"
-        ]
-      },
-      "spec-leak-check": {
-        "model": "openai-codex/gpt-6.2-sol",
-        "thinking": "medium",
-        "tools": [
-          "read"
-        ]
-      },
-      "spec-questions": {
-        "model": "openai-codex/gpt-6.2-sol",
-        "thinking": "medium",
-        "tools": [
-          "bash",
-          "read",
-          "find",
           "write",
           "edit"
         ]

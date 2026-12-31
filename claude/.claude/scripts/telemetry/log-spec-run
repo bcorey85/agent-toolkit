@@ -24,7 +24,6 @@
 #       acceptance-criteria.md ids when that file exists. The per-AC
 #       denominator; count them, do not estimate.
 #     decisions=<n>                   entries in the decision log
-#     research_q=<n>                  questions the goal-blind research answered
 #     gaps=<n>                        DESIGN GAP items raised and resolved during
 #       planning — defects the lane caught itself, the numerator's other side
 #     falsified=<n>                   factual claims the finalization sweep found

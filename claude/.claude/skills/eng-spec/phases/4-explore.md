@@ -4,8 +4,7 @@
    fullstack), the ticket, and **`02-research.md`**:
 
    > Stage 1: return the exploration brief your architect-core Two-Stage Dispatches
-   > section defines, no plan. The research was done without sight of the ticket.
-   > Only the ticket's behavior binds, with the names outsiders use and the outside
+   > section defines, no plan. Only the ticket's behavior binds, with the names outsiders use and the outside
    > services it asks for. A line that dictates a file, internal name, table, library
    > or design becomes a decision point: `<line> → <behavior behind it>`. Take names
    > from the glossary and the code.
