@@ -17,6 +17,10 @@
     - **Who sees fees:** the reader and the staff, nobody else
     - **Holidays:** count as loan days
 
+    **5 more choices, 2 problems left alone:** fees, reminders, old loans: `prefix j`, then `d`
+
+    **One follow-up ticket text is ready,** same file: 6 lines
+
     **Not reviewed:** my last 2 fixes
 
     Reply "yes" or "no". Everything else: `prefix j`, then `s`.
@@ -33,6 +37,9 @@
       - A line that needs its own yes says so. A yes to all never covers it: name it beside the yes to all.
     - **Decided for you:** at most four `show` lines, the costliest when wrong, plus every one on access or personal data, those
       first. An unruled `breakdown.md` is one line, else only what left it.
+      Its glossary words, unruled, count among the four.
+    - **More choices:** every other `show` line and each problem you left alone, by topic. The follow-up ticket of Phase 5a gets
+      its own line.
     - **Not reviewed:** each repair after the last review round that changed behavior.
     - **The end:** how to reply, and the key; outside herdr the spec's path.
 

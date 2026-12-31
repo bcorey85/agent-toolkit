@@ -45,10 +45,10 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 A headline says what is so; a bullet starts with 2 to 6 bold words that say the thing itself. No empty head.
 
 - **Failures, holds and open problems stand first,** in file and reply, never under a softer head.
-- **An ask is only what the user alone can decide:** an AC, a change to `breakdown.md`, access, money, stored data, a dependency, protected text, a step that cannot be undone. A log text, a wording or a repeat of a ruling goes under DECIDED FOR YOU.
+- **An ask is only what the user alone can decide:** an AC, a change to `breakdown.md`, a row of the look you left, access, money, stored data, a dependency, protected text, a step that cannot be undone. A log text, a wording or a repeat of a ruling goes under DECIDED FOR YOU.
 
 ````
-# Phase <N> is done: <what the user has now>, or: is not done: <why>
+# Phase <N> is done: <what the user has now>, or: Phase <N> is not done: <why>
 
 - **Needs you:** <asks and checks, or nothing>
 - **Tests:** <green or not>
@@ -67,7 +67,7 @@ A headline says what is so; a bullet starts with 2 to 6 bold words that say the 
 
 # BUILT AS YOU SIGNED
 ## <each signed rule and critical piece: what it does now>
-<about 10 lines of pseudo code; only moved: one `yaml` list, file: name  # comment>
+<about 10 lines of pseudo code, the block marked with its language; only moved: one `yaml` list, file: name  # comment>
 
 # NOT ON YOUR PAGE
 <each thing the look added, each departure from the plan, why>
@@ -89,7 +89,7 @@ A headline says what is so; a bullet starts with 2 to 6 bold words that say the 
 
 After a /clear: `/code resume <absolute plan path>`
 Waiting: yes <branch> <phase ID or hold> <low or high> <feature lines added plus deleted> <ask count>
-Task: <first line of run-notes.txt>
+<the `Task:` line of run-notes.txt>
 ````
 
 In `Waiting:`, `?` is unknown, `no` a lane going straight on; an untagged phase is high. When go or feedback restarts work, first change only that `yes` to `no`. Check each write with `waiting-stops --check '<run folder>/stop.md'`. Write refused in a bare-layout worktree → pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
@@ -104,11 +104,11 @@ In `Waiting:`, `?` is unknown, `no` a lane going straight on; an untagged phase 
 **`go`** commits it and starts <next phase and gate, or /close-branch>, <what they will see>. More: `prefix j`, then `j` (outside herdr: <path of stop.md>)
 ```
 
-A hold, failed check or missing gate takes the same forms and says what is left. Every `stop.md` repeats the unsettled points of this task's last one.
+A hold, a failed check or a missing gate → the phase is not done. The reply opens with `**Phase <N> is not done: <why>**`, gives what is left and each ask a line, and ends with `To go on: /code resume <absolute plan path> <feedback>`, never with `go`. Every `stop.md` repeats the unsettled points of this task's last one.
 
 **Size.** Count from the default branch's merge base, new files included, without tests, docs, config and generated files. Forecast the rest as its estimates times built over planned so far, when above 1. Will it pass the top of the forecast (2,000 lines without one), or does the first result hold more than half of it unplanned → ask once what can ship now; later growth is a line, no new ask. Never cut a ticket line yourself.
 
-**The user's reply.** "Go" commits the phase per § Commits and starts the next at § Start or go on. A commit of the user's alone starts nothing. Feedback on the phase that just stopped is more work on it, as an edit after the tick. When feedback decides something, record it before you act: `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<their decision>'`. Record as `user` only what the user typed.
+**The user's reply.** "Go" commits a done phase per § Commits and starts the next at § Start or go on. A commit of the user's alone starts nothing. Feedback on the phase that just stopped is more work on it, as an edit after the tick. When feedback decides something, record it before you act: `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<their decision>'`. Record as `user` only what the user typed.
 
 **Heavy context.** When the session has compacted, or you start reading again what you read before, finish the phase and name /clear and the `/code resume` line.
 

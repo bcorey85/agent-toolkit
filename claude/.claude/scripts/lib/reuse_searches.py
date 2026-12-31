@@ -27,6 +27,7 @@ import sys
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent)]
 import script_utils
 from launched_command import resolved_command_words
+from plan_criteria import heading_level
 from plan_file_names import BREAKDOWN_FILE_NAME, BREAKDOWN_NOTES_FILE_NAME
 from rg_options import FILE_OPTIONS, PROGRAM_OPTIONS, REGEXP_OPTIONS, parse_rg_arguments
 
@@ -126,13 +127,15 @@ def headings_of(line):
 
 
 def section_indexes(lines, fenced, heading):
-    """The indexes of the lines under `heading` up to the next `#` or `##` outside a code block; None without it."""
+    """The indexes of the lines under `heading` up to the next one of its level or above; None without it."""
     headings = [index for index, line in enumerate(lines) if index not in fenced and PAGE_HEADING.match(line)]
     wanted = heading.lower()
     start = next((index for index in headings if wanted in headings_of(lines[index])), None)
     if start is None:
         return None
-    end = next((index for index in headings if index > start), len(lines))
+    level = heading_level(lines[start])
+    later_headings = [index for index in headings if index > start and heading_level(lines[index]) <= level]
+    end = later_headings[0] if later_headings else len(lines)
     return range(start + 1, end)
 
 

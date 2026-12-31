@@ -81,7 +81,7 @@ class PlanCheckCliTest(unittest.TestCase):
         added = "loans/overdue.py: close_overdue_loans  # when a loan was due\n"
         moved = "loans/dates.py: due_date  # when to bring it back · was inside two views\n"
         page = self.plan.parent / "breakdown.md"
-        tree = f"```yaml\n{added}{moved}```\n"
+        tree = f"```yaml\n{moved}```\n\n## The nightly run\n\n```yaml\n{added}```\n"
         page.write_text(f"# WHERE EVERYTHING LIVES\n\n{tree}\n# DETAILS\n\nlate_fee comes later\n")
         notes = page.with_name("breakdown-notes.md")
 

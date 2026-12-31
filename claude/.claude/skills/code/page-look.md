@@ -6,7 +6,7 @@
    `agents/coder.md`. A line of the plan, small size and an older pattern are no reason to leave one. Change no text
    shown in any language, stored value or returned value that the ticket did not ask to change.
    - The repeat rule holds it → its line in the stop.
-   - It would change one of those, or you hold it to be wrong → leave it, and say under DECIDED FOR YOU what it found and why you leave it.
+   - It would change one of those, the code leaves what was signed, or you hold the row to be wrong → leave it, and ask under YOUR CALL and in the reply: what it found, why you left it. This ask holds no tick.
 3. **Add each B row to the page,** a line of its tree (file, name) under `# NEW SINCE YOUR PAGE`; what decides a
    result, as code there too. On the user's go, write
    `Ruled by the user on <date>` there.

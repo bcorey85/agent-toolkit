@@ -21,7 +21,8 @@ queue: "1152"
 
 - **The question comes first,** in the title, with every real option under it. Several open questions are numbered and get one reply.
 - **Decided for you** takes the place of Check these: at most four lines, the costliest when wrong, plus every choice on access or personal data.
-- **Out of the message, into the files:** the read-back (`## Summary`), what a choice costs if wrong, why, and the problems found and left alone (`03-decisions.md`). The line that named the topics of the rest is gone.
+- **Out of the message, into the files:** the read-back (`## Summary`), what a choice costs if wrong, why, and the problems found and left alone (`03-decisions.md`).
+- **More choices:** one line with the number of the other choices and of the problems left alone, their topics and the key. A glossary word that the page did not rule counts among the four. A follow-up ticket text gets its own line.
 - **Always in the message:** access, personal data, a changed promise, an outside account or secret key, and each line that needs its own yes.
 - **The mark in the files** stays `Listed under Check these on <date>`.
 
@@ -33,7 +34,7 @@ The user, 2026-12-31, on a real message at the end of planning.
 
 ## Result
 
-Not run: no plan has been handed off from these words. The phase's text went from 956 to 884 words.
+Not run: no plan has been handed off from these words. The phase's text went from 957 to 942 words.
 
 ## Watch
 
