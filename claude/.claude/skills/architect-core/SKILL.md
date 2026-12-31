@@ -43,7 +43,7 @@ The brief has six items:
 
 ## Breakdown page
 
-Between the stages you write one page that the developer skims and edits. Propose, never ask. Open every path on it. No table, no sentences:
+Between the stages you write one page for the developer to edit. Propose, never ask. Open every path on it. No table, no sentences:
 
 - each thing is a `##` headline, no number: the point in a few words. The headlines alone give the whole picture;
 - under it one fragment a bullet, its label first: home (name · file), today, delete, used by, closest, not called (a name turned down), files (how many, the main ones), against. Leave out empty ones.
@@ -61,7 +61,8 @@ Under the title: ticket, code read at (commit, date), size (fixes, new, builds),
 
 Return with it a numbered list of what each new item does, without its name or home. A search answers with the closest pieces. Open each:
 
-- does the job → the item uses it, or goes under Fix first;
+- does the job → the item uses it;
+- one thing, a mere value or word too, stands in several places today → each goes under Fix first, no exception;
 - close → `closest`, with what it lacks; none → `closest: none found`. No new item without that line;
 - the same rule in both → a call.
 

@@ -33,14 +33,14 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
    - A pair left as two and a repeat above 5 files stand in this and every later stop, with no ask and no held tick. The last stop before `/close-branch` asks once for all: move them here, or in a cleanup branch.
 6. Look at `git status --short`: no scratch files, and no path that is staged but gone from disk.
 
-**Commits.** Only stage or commit with permission. “Go” at a phase stop is that permission; a phase the user has already committed needs none, nor does the plan folder that planning commits (`~/.claude/skills/eng-spec/phases/7-handoff.md` step 18b). Stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call.
+**Commits.** Only stage or commit with permission. “Go” at a phase stop is that permission; a phase the user has already committed needs none, nor does the plan folder that planning commits. Stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call.
 
 ## Phase end
 
 1. **Change note.** Only in a repo that has `.githooks/change-file-check`, run `python3 ~/.claude/scripts/code/phase_change_file.py`. On exit 1 write the change note it asks for and run it again. On exit 2 stop.
 2. **Lint and types**, on the finished tree: run the repo's own checks for what you changed, except one that an `Expected red:` line still leaves out, with the commands the repo documents, and any ban the phase sets, such as a search that must find nothing. Fix a real failure.
 3. **Tick** only with every started test result, each `agent-verified` result and no hold, unanswered ask, or failure that neither an `Expected red:` line nor the rule on older failures covers. Change this `## Phase Status` row from `- [ ]` to `- [x]`; otherwise leave it open and say why. Any later edit reopens the phase: restore `- [ ]` and repeat phase end.
-4. **Stop.** Follow `~/.claude/skills/_shared/walk.md`, write `<run folder>/stop.md` (first block: short headlines, labelled fragments, no table, no empty head), then send the second block alone. No ask, failure or human check stands only in the file. One `/code` run builds one phase: start no other until the user has answered. Only a lane on the toolkit or on agent-evals writes the block with no walk stops, commits and goes on.
+4. **Stop.** Follow `~/.claude/skills/_shared/walk.md`, write `<run folder>/stop.md` (first block: short headlines, labelled fragments, no table, no empty head), then send the second block alone. One `/code` run builds one phase: start no other until the user has answered. Only a lane on the toolkit or on agent-evals writes the block with no walk stops, commits and goes on.
 
 Prepend `Waiting: yes <branch> <phase ID or hold> <low or high> <feature lines added plus deleted> <ask count>` to every `stop.md` (`?` if unknown; `no` for a lane going straight on). When this task's go or feedback restarts work, first change only that `yes` to `no`. Check each write with `waiting-stops --check '<run folder>/stop.md'`.
 ```
@@ -84,7 +84,7 @@ Task: <the task, as on the first line of run-notes.txt>
 
 ```
 **Phase <N> complete, risk <tag>.** <what the user gets, in one sentence>
-- <a line for each ask with your pick, failure, AC change and check only a person can do; one for all that is new on the page>
+- <a line for each ask with your pick, failure, problem left open, case that cannot ship, AC change and check only a person can do; one for all that is new on the page>
 
 **Next:** say “go”. `Commit subject: <plan's Commit line, exact, or <ticket id>: Phase <N>: <title>>`. Then <phase and gate, or /close-branch>.
 **Full text:** `prefix j`, then `j` (outside herdr: <path of stop.md>)
@@ -92,7 +92,7 @@ Task: <the task, as on the first line of run-notes.txt>
 
 An earlier stop (a hold, a failed check, a missing gate) takes the same form, says what is done, left and failed, and ends with `To go on: /code resume <absolute plan path> <your feedback>`. Every `stop.md` repeats the unsettled points of the one it replaces, when that is from the same task. If a write to the run folder is refused in a bare-layout worktree, pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
 
-**Size.** Count from the default branch's merge base, including uncommitted and new files. Exclude tests, docs, config and generated files from feature size. When the first commit, the first two or the first result hold more than half of the forecast and the plan did not say so, tell the user at the stop and propose another cut of what is left. Forecast what is left as its estimates times built over planned so far, when that is above 1. When the branch will pass the top of the forecast (2,000 lines without one), ask once what can ship now and what follows. After the user goes on, the size line carries the number; ask again only when the forecast grows by another fifth. Never cut a ticket line yourself.
+**Size.** Count from the default branch's merge base, including uncommitted and new files. Exclude tests, docs, config and generated files from feature size. When the first commit, the first two or the first result hold more than half of the forecast and the plan did not say so, propose at the stop another cut of what is left. Forecast what is left as its estimates times built over planned so far, when that is above 1. When the branch will pass the top of the forecast (2,000 lines without one), ask once what can ship now and what follows. After the user goes on, ask again only when the forecast grows by another fifth. Never cut a ticket line yourself.
 
 **The user's reply.** "Go" commits the phase per § Commits and starts the next at § Start or go on. A commit of the user's alone starts nothing. Feedback on the phase that just stopped is more work on it, as an edit after the tick. When feedback decides something, record it before you act: `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<their decision>'`. Record as `user` only what the user typed.
 

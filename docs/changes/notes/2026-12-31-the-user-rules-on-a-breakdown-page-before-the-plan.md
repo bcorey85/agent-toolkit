@@ -41,6 +41,8 @@ One session on a real ticket wrote the page from these texts: 7 fixes, 8 new ite
 
 The search, on that ticket, had to find three older pieces that readers had found by hand. Sonnet found all three at medium (0.87 dollars) and at low effort (0.50); Haiku missed one (0.11). In the run above the search dropped one new item, named closer pieces for four and added two calls. A run before it put the answer in a file that the architect could not open, so the agent now has to give all of it in its reply.
 
+One value that the code has twice, once as a status and once as a reason shown to a person, was named by the search but not put under Fix first as a double. A rule was added that whatever stands in several places goes there. With it, worded in three ways, in four finishes of that page, other fixes grew to cover more places; this one stayed two things each time.
+
 The look, on a saved phase of another app: 7 places that stood twice or away from their home, 5 mended, 1 left for the user, 1 above the limit of five files; none joined wrongly. The reader alone took 0.63 dollars and 1.6 minutes, the session 2.57 and 4.8. It put 39 rows on the page, one for each text; now things with the same home share a row.
 
 ## Watch

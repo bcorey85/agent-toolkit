@@ -28,7 +28,7 @@ The user, 2026-12-31: every stop was written twice.
 
 ## Result
 
-The stop of a saved phase, written again by its own session: reply 220 words, 267 before; file 990 words, 1,034 before. `code/SKILL.md` has 2992 words, 3,230 before.
+The stop of a saved phase, written again by its own session: reply 220 words, 267 before; file 990 words, 1,034 before. `code/SKILL.md` has 2,975 words, 3,230 before.
 
 ## Watch
 
