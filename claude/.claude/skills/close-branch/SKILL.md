@@ -102,7 +102,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 - `apart`: two texts on the screen, or two limits. Name the change to one that must not reach the other.
 - `untrue`: the code does not do what the item says. Cite the line.
 
-Join two texts only when a change to one must change the other. That they read alike today is no reason.
+Before two texts on the screen become one, look for a change to one that must not reach the other. There is one → `apart`.
 After a change of a name, search the whole repo for the old word, tests, docs and stored fields too. Change each use with that meaning, and list each one left with its reason.
 
 **An ask stops the close** when its answer can change behavior, a check or an AC, unless a phase stop already asked it and it is not the user's to decide. Any other ask keeps its placeholder and goes into the last message.

@@ -80,7 +80,7 @@ one bullet per term, each on one unwrapped line, sorted A to Z ignoring case. Ne
 - Put every drift item that has no clear winner under a closing `## Open naming questions` heading, not in an area,
   with each name's use count. Verbs that compete for one action go here too.
 
-Then leave a breadcrumb, only when this run created the glossary: append these lines to the repo's root `CLAUDE.md`:
+Then leave a breadcrumb, only when this run created the glossary: on the user's yes, append these lines to the repo's root `CLAUDE.md`:
 
 ```
 ## Domain language
