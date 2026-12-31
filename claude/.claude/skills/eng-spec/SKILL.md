@@ -1,6 +1,6 @@
 ---
 name: eng-spec
-description: Spec a feature — goal-blind research, architect exploration, a short conversation about what the feature should be, a page of names, homes and build order that you edit, then a design, your decisions at the end. Always saves the spec to disk, runs planning checks and fresh-eyes review, then hands off to /code in a cleared conversation. Never implements.
+description: Spec a feature — goal-blind research, architect exploration, a short conversation about what the feature should be, a page of names, homes and build order that you edit, then a design, your decisions at the end. Saves the spec, runs planning checks and fresh-eyes review, then hands off to /code in a cleared conversation. Never implements.
 allowed-tools:
   [
     Bash,
@@ -27,7 +27,7 @@ Read each phase file on entry, and again after compaction.
 `~/.claude/skills/eng-spec/phases/<n>-<name>.md`: 1-ticket · 2-research ·
 3-scope · 4-explore · 5-interview · 5a-breakdown · 5b-decisions · 6-finalize · 6b-review · 7-handoff
 
-Omit `model` on every dispatch: frontmatter pins it.
+Omit `model` on every dispatch.
 
 ## Who rules
 
@@ -39,6 +39,7 @@ them ⚠:
 
 - added work that the ticket does without, such as another ticket's fix; never its own table or endpoint;
 - an act only the user can do, such as opening an account;
+- a change to the page they ruled on;
 - each with its own yes: a ticket line cut or changed that `~/.claude/CLAUDE.md` § Ticket Acceptance Criteria
   leaves to the user; a **Scope warning** (Phase 5); a dependency change; existing data deleted or rewritten;
   something posted outside the repo; money spent; the build's runs against an outside account or with a secret key.

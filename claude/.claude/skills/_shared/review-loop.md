@@ -99,7 +99,7 @@ Text that several prompts share may stand in `<run folder>/prompt-parts.md`. Rea
 you Write it, and send no agent before this round's Write succeeded. If Write is refused, put the text in every prompt; `write_stop.py` does not take this file.
 
 The copy-reviewer and the domain-language-reviewer get `Repo root: <repo>. Run every command there.`, `Base: <commit of git -C <repo> merge-base <base> HEAD>` and `Ticket:` with the ticket's
-text, else the request, and with a plan `Plan: <plan>`, `The user's ruling on homes and names: <its breakdown.md>` and the exclusion below. The domain-language-reviewer also gets the `Rulings of the
+text, else the request, and with a plan `Plan: <plan>`, `The user's ruling on homes and names: <its breakdown.md>` when it has one, and the exclusion below. The domain-language-reviewer also gets the `Rulings of the
 user:` block. In round 2 both get `Look only at what this diff changes:` and the path of the fix diff, when saved, then, whole, files one of its kind left unread.
 End both with `End with "Not read:" and each file in your scope whose diff you did not read whole, or none.` They get nothing else, not even `<notes>`.
 
@@ -248,6 +248,7 @@ Plan: <plan>                                    (with a plan, then:)
 <domain_language.py output verbatim, if any>
 <phase scope only:> Phase <N> is the <heading> section of the plan, lines <a>-<b>.
 Acceptance criteria: <plan folder>/acceptance-criteria.md      (when it exists)
+The user's ruling on homes and names: <plan folder>/breakdown.md      (when it exists)
 <Applicable dependency approvals and sources not already in the notes, if any>
 Before editing, Read only **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` (from that heading to **Plan impacts**).
 

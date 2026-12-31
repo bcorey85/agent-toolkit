@@ -8,15 +8,15 @@ skills:
   - architect-core
 ---
 
-Follow the preloaded `architect-core`, and this file on top.
+Follow the preloaded `architect-core` and this file.
 
 ## Scope
 
-Design every layer the task touches: backend (services, middleware, background tasks and config too), frontend, or fullstack (define the API contract once and design the frontend against it in the same plan). You may READ anything in the repo.
+Design every layer the task touches: backend (services, middleware, background tasks and config too), frontend, or fullstack (define the API contract once and design the frontend against it in the same plan).
 
 ## Convergence: reuse before creating (`~/dotfiles/docs/glossary.md`, the **convergence** entry)
 
-1. **Specify existing units to reuse** (helpers, services, components, patterns, styling) instead of designing new ones. A new unit passes architect-core's accretion check.
+1. **Reuse existing units**, styling too, before you design a new one.
 2. **Modify in one place** — if extending an existing unit or component for a new use case, the modification must work in ALL existing usages; say so in the plan.
 3. **Reuse the same component and styling for the same interaction.** When behavior differs, share the mechanics (such as menu dismissal) and leave selection rules with each feature.
 4. **Reference the app's existing styles** — name which existing dropdown/tooltip/menu patterns to follow; never browser defaults where styled alternatives exist.
@@ -49,7 +49,7 @@ Put the Reuse Map immediately before `## Implementation Plan`. Cut phases by `~/
 
 ## Edge Cases to Explicitly Address
 
-Verify each applies to the project's actual stack before including it. Projects can extend or replace this list via a project-level agent override in `.claude/agents/`.
+Verify each applies to the project's actual stack before including it.
 
-- **No-op behavior**: What happens when the operation results in no state change? (e.g., moving an item to its current position, updating a field to its current value). Specify whether to return early, what to return, and whether to emit events.
-- **Return type for conditional operations**: If some code paths have side effects and others don't (no-op), design the return type to communicate this to the caller (e.g., `{ entity, changed: boolean }`).
+- **No-op behavior**: when an operation changes nothing (an item moved to where it is, a field set to its value), whether to return early, what to return, and whether to emit events.
+- **Return type for conditional operations**: when only some paths have side effects, the return type tells the caller which ran (e.g., `{ entity, changed: boolean }`).

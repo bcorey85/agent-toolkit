@@ -34,7 +34,7 @@ TEMPLATE_PATH = script_utils.toolkit_script("ADR_TEMPLATE", "skills/adr/adr-temp
 GH_COMMAND = os.environ.get("ADR_GH") or "gh"
 
 TICKET_KEY_PATTERN = re.compile(rf"^({plan_format.TICKET_KEY})(?:-(.+))?$")
-SOURCE_FILES = ("spec.md", "03-decisions.md", "02-research.md")
+SOURCE_FILES = ("spec.md", "03-decisions.md", "breakdown.md", "02-research.md")
 DEFAULT_BRANCHES = ("main", "master")
 
 SECTION_CAPS = {"Problem": 8, "Decision": 8, "Alternatives rejected": 12, "Assumptions": 6, "Watch out for": 10}

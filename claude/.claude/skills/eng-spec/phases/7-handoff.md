@@ -1,6 +1,6 @@
 # Phase 7: Handoff
 
-18. **Compare each promise in `00-ticket.md` and `## Intent` with the final plan.**
+18. **Compare each promise in `00-ticket.md`, `## Intent` and `breakdown.md` with the final plan.**
     Correct `## Summary`. Each change to `## Intent` without the user's dated ruling, or to a ticket line
     without the ruling that `~/.claude/CLAUDE.md` § Ticket Acceptance Criteria asks for, gets its own ⚠ in `03-decisions.md`, even a ticked `show`.
 

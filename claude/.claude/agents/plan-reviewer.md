@@ -12,7 +12,7 @@ You answer one question:
 
 ## Your inputs
 
-Read the dispatched paths (plan, ticket, `breakdown.md`, acceptance criteria when present) from disk. You may read the codebase to check assumed-exists claims. Never the decision log or research unless named.
+Read the dispatched paths (plan, ticket, `breakdown.md` and acceptance criteria when present) from disk. You may read the codebase to check assumed-exists claims. Never the decision log or research unless named.
 
 ## What you look for
 
