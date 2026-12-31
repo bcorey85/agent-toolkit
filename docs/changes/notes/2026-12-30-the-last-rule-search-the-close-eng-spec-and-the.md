@@ -10,7 +10,7 @@ kind: "fix"
 components: ["skill/close-branch", "skill/eng-spec", "skill/code", "skill/glossary", "skill/escape", "skill/refactor", "shared/lane-brief", "agent/domain-language-reviewer", "agent/test-reviewer", "agent/smell-reviewer", "agent/coder", "skill/stage"]
 evidence: ["code read", "judgment"]
 watches: []
-asked: "2026-12-29: the user asked that each toolkit rule gets one written home. 2026-12-30: the lead session of agent-evals ruled which rows go in and that they land only after the user has seen the wording and said yes"
+asked: "2026-12-30: the user said yes to merging these wording changes, after being shown what each kind of change does, with every wording in the PR; passed on by the lead session of agent-evals. On 2026-12-29 the user had asked that each toolkit rule gets one written home"
 unmeasured: "No wording was tried in a run and the rule meter did not run. The change claims no effect on copies or names. Each new order is a ruling, not a result."
 searched: {"by": "two blind readers of the whole text and a judge that wrote none of it; then the session that wrote the change, with rg over the rule texts for each new wording", "others": ["skills/_shared/review-loop.md stays: it says that the repo's CI runs the whole suite, which is not so in a repo without CI, but the order is the same", "agents/copy-reviewer.md stays: its definition of a copy is the one that was measured", "skills/_shared/jira-ticket.md stays: it asks only where a key is looked for", "the opencode agents in dotfiles stay: they hold none of the changed sentences"]}
 queue: "1111"
