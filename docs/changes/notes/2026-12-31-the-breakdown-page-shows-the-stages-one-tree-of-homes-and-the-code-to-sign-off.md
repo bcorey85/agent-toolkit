@@ -10,9 +10,9 @@ kind: "user-rule"
 components: ["skill/eng-spec", "skill/architect-core", "skill/code", "agent/phase-look-reviewer", "agent/plan-verifier", "script/phase-look", "script/plan-check"]
 evidence: ["user rule", "procedure run"]
 watches: []
-proof: ["one run on a real ticket with a saved draft, 2026-12-31: a session read the section again and wrote the page and its notes new, in 2.1 minutes for 0.64 dollars; every section stands in its order, and each of the 67 lines of the doubles list is placed"]
+proof: ["one run on a real ticket with a saved draft, 2026-12-31: a session read the section again and wrote the page and its notes new, in 2.1 minutes for 0.64 dollars; every section stands in its order, and each of the 67 lines of the doubles list is placed", "one run on a second real ticket by a fresh session, 2026-12-31: from the ticket, the research and these words to a finished page in 6.4 minutes for 3.06 dollars, the search for closest pieces apart; the page has 1,466 words and every section in its order"]
 asked: "2026-12-31: on the first real page the session said that the page is ready and then put three asks and a side effect in the chat, though the asks stood on the page already. Later that day: headlines that say the decision, a head without the commit and with what changes today, database, packages and the riskiest step, and no call that decides nothing. Then, over three whole samples: why and what first, stages early and their details last, a map of where everything lives, and pseudo code for the critical pieces to sign off. Then, marked on the third sample: the bold start of a line says the point itself, and the run is the first code. And only what lies on this ticket's path is fixed with it; the rest is listed and queued"
-unmeasured: "Whether a second ticket gives the same. The session had written the page twice before in earlier forms, so it knew the code. Whether the finished code keeps to the page."
+unmeasured: "Whether the finished code keeps to the page: no plan and no build was made from either."
 searched: {"by": "rg over eng-spec, architect-core and lane-brief for the page, its message, its labels and who reads it", "others": ["skills/_shared/lane-brief.md stays: the answer to the page still comes in the lane's own pane", "skills/eng-spec/SKILL.md stays: it says what only the user rules on, and the page is where they do", "skills/code/page-look.md joined: what a phase adds goes on the page as a line of its tree", "agents/plan-reviewer.md stays: it reads names, homes and order, which the page still has"]}
 queue: "1152"
 ---
@@ -40,7 +40,14 @@ The user, 2026-12-31, on the first page of a real ticket and on a whole sample i
 
 ## Result
 
-One run on a real ticket, by a session that had drafted the page before. It wrote the page (336 lines) and the notes (153 lines) new in 2.1 minutes for 0.64 dollars.
+**The second ticket, a fresh session, the words as they are now.** Page 1,466 words, 279 lines; notes 2,007 words. 3.71 dollars in all, 0.61 of it for the search.
+
+- **Held:** the length, the order, bold starts everywhere, `was in 5 places` with the list in the notes, look-alikes that stay as one line with their count, real problems first at the end, six code pieces of 4 to 10 lines with the whole run first.
+- **Checked against the code:** eight claims, all true, one of them a count where the research was one short.
+- **Off:** two names of the tree of 27 have no entry in the notes. One of the 41 lines of the doubles list is named nowhere: its copy goes away with the change. Two found problems have no place, on the page or in the notes. A few comments in the code run to ten words.
+- **Found by the run:** the session put names that go together under one heading in the notes, and `plan_check.py` refused them. It now reads each name of such a heading.
+
+**The first ticket.** One run on a real ticket, by a session that had drafted the page before. It wrote the page (336 lines) and the notes (153 lines) new in 2.1 minutes for 0.64 dollars.
 
 - **Held:** the order, the headlines, the bold starts without pick or against, eight code pieces of 4 to 12 lines with the whole run first, and the calls.
 - **Doubles:** about 37 names were to be moved on the page before the path rule, 23 with it. The other lines of the list stand at the end, each with its place or why it stays.

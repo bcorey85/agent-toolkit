@@ -91,6 +91,7 @@ class PlanCheckCliTest(unittest.TestCase):
             return self.run_plan_check("check", str(self.plan)).returncode
 
         self.assertEqual(check("close_overdue_loans", "close_overdue_loans"), 0)
+        self.assertEqual(check("close_overdue_loans", "`OverdueLoan`, `close_overdue_loans` (nightly)"), 0)
         self.assertEqual(check("close_overdue_loans", "due_date"), 1)
         self.assertEqual(check("due_date", "close_overdue_loans"), 0)
         self.assertEqual(check("late_fee", "late_fee"), 1)

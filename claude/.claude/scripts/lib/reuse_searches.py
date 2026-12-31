@@ -9,8 +9,9 @@ or, for a unit that the breakdown page beside the plan has,
     - New `<name>`: on the page
 
 which has to stand in the page's tree under `# WHERE EVERYTHING LIVES`. Its tree line ends in `was <old place>`, or
-the page's notes name its closest piece under `## <name>`. A page from before the tree is named by headline, with
-`, "<headline>"` at the end of the line, and has the closest piece, or the code it moves, as a bullet under it.
+the page's notes name its closest piece under `## <name>`, a heading that several names may share. A page from before
+the tree is named by headline, with `, "<headline>"` at the end of the line, and has the closest piece, or the code it
+moves, as a bullet under it.
 
 N is the number of lines the search prints. The check reruns the search from the repo root, with the plan's folder
 left out (only the plan file when it sits at the repo root), and fails a line whose count differs, whose search is not
@@ -116,11 +117,19 @@ def search_hits(words, repo_dir, plan_rel):
     return len([line for line in finished.stdout.splitlines() if line.strip()])
 
 
+def headings_of(line):
+    """The headings a heading line stands for: itself, and one for each name of `## a, b (tests)`."""
+    whole = line.replace("`", "").strip().lower()
+    marks, _, names = whole.partition(" ")
+    listed = names.partition(" (")[0].split(",")
+    return {whole, *(f"{marks} {name.strip()}" for name in listed)}
+
+
 def section_indexes(lines, fenced, heading):
     """The indexes of the lines under `heading` up to the next `#` or `##` outside a code block; None without it."""
     headings = [index for index, line in enumerate(lines) if index not in fenced and PAGE_HEADING.match(line)]
     wanted = heading.lower()
-    start = next((index for index in headings if lines[index].replace("`", "").strip().lower() == wanted), None)
+    start = next((index for index in headings if wanted in headings_of(lines[index])), None)
     if start is None:
         return None
     end = next((index for index in headings if index > start), len(lines))
