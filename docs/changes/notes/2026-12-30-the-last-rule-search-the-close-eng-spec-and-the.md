@@ -2,12 +2,12 @@
 type: "Change"
 change_type: "changed"
 title: "The conflicts that the last rule search found are settled in the text"
-description: "A blind search found 21 places where two rule texts disagree. Eight of them are settled here by a few words each. No wording was tried in a run."
+description: "A blind search found 21 places where two rule texts disagree. Thirteen of them are settled here by a few words each. No wording was tried in a run."
 generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-30T23:30:00-06:00"}
 seq: 9
 origin: "session-report"
 kind: "fix"
-components: ["skill/close-branch", "skill/eng-spec", "skill/code", "skill/glossary", "skill/escape", "skill/refactor", "shared/lane-brief"]
+components: ["skill/close-branch", "skill/eng-spec", "skill/code", "skill/glossary", "skill/escape", "skill/refactor", "shared/lane-brief", "agent/domain-language-reviewer", "agent/test-reviewer", "agent/smell-reviewer", "agent/coder", "skill/stage"]
 evidence: ["code read", "judgment"]
 watches: []
 asked: "2026-12-29: the user asked that each toolkit rule gets one written home. 2026-12-30: the lead session of agent-evals ruled which rows go in and that they land only after the user has seen the wording and said yes"
@@ -26,6 +26,13 @@ queue: "1111"
 - `claude/.claude/skills/glossary/SKILL.md`: `/glossary setup` asks before it writes the repo's `CLAUDE.md`.
 - `claude/.claude/skills/escape/SKILL.md`: `cc` also stands for a pasted defect, as the seed script writes it.
 - `claude/.claude/skills/refactor/SKILL.md`: the list of ruled asks goes only to reviewers that take notes.
+
+**Texts of reviewers and the one-screen rule**
+- `claude/.claude/agents/domain-language-reviewer.md`: its first list takes the names of test files. The description says that it looks for fixed words in the names of test functions.
+- `claude/.claude/skills/_shared/reviewer/packs/test.md`: the reason "only a person can say which is intended" is gone. The session may rule such an ask.
+- `claude/.claude/skills/_shared/rules/copies.md`: two numbers that only a comment ties together are no copy. The user ruled so on 29 December; until now it stood only in the copy-reviewer.
+- `claude/.claude/skills/stage/SKILL.md`: a report longer than one screen is saved whole and printed as `display.md` says. A repeat in the description is gone.
+- `claude/.claude/agents/coder.md`, `claude/.claude/agents/smell-reviewer.md`, `claude/.claude/agents/test-reviewer.md` and `claude/.claude/skills/_shared/reviewer/packs/smell.md` are filled or built from these.
 
 ## Left as they are
 
