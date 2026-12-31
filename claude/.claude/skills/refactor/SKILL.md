@@ -31,7 +31,7 @@ One exception: delete a test when the only thing it tests is unused code that th
 
 1. **Check for modifiers**: `+fast` → `model: "haiku"`. Strip modifiers from subagent prompts.
 
-   **Ruled asks**: when the invoking message lists asks already ruled in this run, drop every finding that matches one, never undo its outcome, and pass the list to each reviewer you dispatch.
+   **Ruled asks**: when the invoking message lists asks already ruled in this run, drop every finding that matches one, never undo its outcome, and pass the list to each reviewer that takes notes.
 
 2. **Determine the mode** — first match wins, reading the argument from `## Code to refactor` below. Bare `simplify` or `audit` with no target: list top-level source dirs and ask — never the whole repo in one dispatch.
    - Starts with `simplify`, or names a target plus a complexity complaint ("this is too complex", "reduce the complexity in X", "why is this so convoluted") → **Simplify mode** (step 7).

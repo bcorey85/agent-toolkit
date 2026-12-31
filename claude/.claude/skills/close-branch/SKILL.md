@@ -68,7 +68,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
    - `copy-reviewer` and `domain-language-reviewer`: only the prompt of the review loop's § Step 3 for these two.
    - `test-reviewer`, when the branch changes a test file or the task has criteria: the review loop's § Step 3 prompt with its `scope: cull` lines. A test that holds a wrong value in place comes first, then a weak assertion, then a cull.
    - `docs-reviewer`, only when the branch changes an API, a config, a command or a doc: the same review-loop prompt.
-   - `plan-verifier`, with criteria: this prompt. Never check the criteria yourself in its place. Keep its agent id and each verdict in `<state>`.
+   - `plan-verifier`, with criteria: this prompt. Never check the criteria yourself in its place. Keep each verdict and its evidence in `<state>`.
 
      ```
      repo: <repo>
@@ -102,7 +102,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 - `apart`: two texts on the screen, or two limits. Name the change to one that must not reach the other.
 - `untrue`: the code does not do what the item says. Cite the line.
 
-Join two texts only when a change to one must change the other. That they read alike today is no reason.
+Before two texts on the screen become one, look for a change to one that must not reach the other. There is one → `apart`.
 After a change of a name, search the whole repo for the old word, tests, docs and stored fields too. Change each use with that meaning, and list each one left with its reason.
 
 **An ask stops the close** when its answer can change behavior, a check or an AC, unless a phase stop already asked it and it is not the user's to decide. Any other ask keeps its placeholder and goes into the last message.
@@ -123,7 +123,7 @@ This is round 2 of 2, a resume included. Send it only when one of these holds, a
 Take the snapshot and save it in `<state>` as `<second tree>`. Each file a reviewer left unread goes to a fresh one of its kind, with its Step 2 prompt and `Read only:` the file. For a security, correctness or bug fix send one fresh `bug-reviewer`, with the review loop's § Step 3 prompt and the Step 2 block:
 
 - `owned files:` is every changed file of the branch.
-- `prior findings:` has each status. After a fix, save `git diff <reviewed_through> <second tree>` to `<run folder>/fix.diff` and give its path as the fix diff.
+- `prior findings:` has each status. After a fix, give the fix diff: `git diff <reviewed_through> <second tree>`, saved to `<run folder>/fix.diff`.
 - It also reads every caller of what the fixes changed, and every route of each access, deletion, money or stored-data rule they touch.
 
 Cost and time never narrow this read: when a limit is close, stop and tell the user what is unread.
@@ -134,13 +134,13 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 
 ## Step 5: criteria, then the checks
 
-1. **Criteria.** With criteria, continue the same `plan-verifier` with SendMessage. If unreachable, send a new one the Step 2 prompt plus this message:
+1. **Criteria.** With criteria, send a fresh `plan-verifier` the Step 2 prompt, the verdicts with their evidence, the path of a fix diff up to the tree now, and:
    - `recheck` and the head;
    - each AC not yet met, and each whose code or tests changed since its answer;
    - every item not fixed or disproved, asked and ruled ones too, with each AC it breaks (not met without the sign-off it needs);
-   - the tests the fixes changed, and the plan's Manual Verification items.
+   - the plan's Manual Verification items.
 
-   Ask once more for one its answer skips. Fix what is not met by Step 3, and through Step 4 when round 2 has not run. Then have it recheck that and the Manual Verification items.
+   Ask once more for one its answer skips. Fix what is not met by Step 3, and through Step 4 when round 2 has not run. Then send another for that and the Manual Verification items.
 2. **Checks, once, last.** Run the tests, lint and type checks of the parts that `git diff --name-only <base>` and `git ls-files --others --exclude-standard` show, with the commands the repo documents (CLAUDE.md, README, package scripts, CI workflow), and each plan Automated Verification command those do not cover, a moved phase's (`- [-]`) apart.
    - Never run a whole suite. Narrow a command that would, a plan's included, to the changed parts. The last message says the suite is left to CI, or, in a repo without CI, that nobody ran it.
    - A cached answer counts as run; never clear or move a cache. So does a test Step 3 ran, when nothing changed since.

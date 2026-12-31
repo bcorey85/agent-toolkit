@@ -9,7 +9,7 @@
     - The saved spec path, then a **read-back** in the owner's words (≤6 lines; no files, phases or code
       terms): first what it is for and each `Read as:` of `## Intent`, then inputs, outputs, rules and effects on
       existing data.
-    - **Check these; starting the build accepts them:** at most four `show` lines, one line each: the
+    - **Check these; starting the build accepts them:** at most four `show` lines, plus every other on access, one line each: the
       choice, and what it costs if wrong. Access and personal data come first, then the costliest. Glossary words share one line. One more line names the topics of the rest, in
       `03-decisions.md`.
       Include an inseparable oversized opening even if no other `show`: one acceptance line with size, share and reason, not a question.

@@ -1,6 +1,6 @@
 ---
 name: stage
-description: Mechanically stage the invariant-verifiable slice of a working-tree diff and tier the rest into an ordered reading queue. A deterministic classifier (no model verdicts) auto-stages only the SAFE tier — mechanical changes with a checkable invariant (re-export barrels) — and orders everything else by blast radius. Use when the user says "stage", "/stage", "what should I read", or is facing a large agent-written diff. Sizing triage (`/triage`) belongs to the triage skill. Nothing semantic is ever auto-staged; there is no reviewer pass here.
+description: Mechanically stage the invariant-verifiable slice of a working-tree diff and tier the rest into an ordered reading queue. A deterministic classifier (no model verdicts) auto-stages only the SAFE tier — mechanical changes with a checkable invariant (re-export barrels) — and orders everything else by blast radius. Use when the user says "stage", "/stage", "what should I read", or is facing a large agent-written diff. Sizing triage (`/triage`) belongs to the triage skill.
 ---
 
 # Stage
@@ -35,7 +35,7 @@ Read `~/.claude/skills/_shared/nvim-jump.md`, then make one `hunk-notes` call fo
 
 ### Phase 3: Report
 
-Print the `## Stage` report from the script as is, however long, leading the reply. Add one line per disagreement with a tier. If M is small, say so plainly. Do not recompute N, M or the log row.
+Lead the reply with the `## Stage` report from the script. Past one screen, save it whole in `<git-dir>/stage-report.md` and print it as `display.md` says. Add one line per disagreement with a tier. If M is small, say so plainly. Do not recompute N, M or the log row.
 
 ### Phase 4: Calibration hook
 

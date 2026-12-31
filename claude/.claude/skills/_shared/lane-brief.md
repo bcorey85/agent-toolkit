@@ -57,7 +57,7 @@ When the lane edits files under `claude/.claude/` in dotfiles:
 - Write your run logs, research log and exit status, and checks list under that absolute path when first created.
   Use fresh names for each run. Report a path or write failure; do not use the task folder as a fallback.
 - Before a heavy run, check `free -g`. Under 8 GB available, wait and tell `<orchestrating session>`.
-- Never run the whole suite, even when the plan orders it: the repo's CI runs it.
+- Where the repo's CI runs the whole suite, never run it, even when the plan orders it.
 
 ## Suites on GitHub (only when the first line of `/etc/claude-toolkit/suites-on-github` is `on`)
 
