@@ -8,10 +8,10 @@ seq: 2
 origin: "session-report"
 kind: "user-rule"
 components: []
-evidence: ["user rule", "judgment"]
+evidence: ["user rule", "rule meter"]
 watches: []
 asked: "2026-12-30: the user approved both sentences after reading them"
-unmeasured: "No session has run on the new sentences and the rule meter did not run."
+unmeasured: "The new word in the ticket rule has no run: it changes no behavior."
 searched: {"by": "a search agent that did not write the texts", "others": ["skills/code/SKILL.md stays: the same ruling, plus the line in which it is logged", "agents/spec-criteria.md stays: points at the rule in CLAUDE.md", "skills/eng-spec/SKILL.md stays: points at the rule in CLAUDE.md", "skills/_shared/lane-brief.md stays: only the form in which a ruling is logged", "skills/_shared/review-loop.md stays: the same form, for its own rows", "skills/_shared/refactor-rows.md stays: points at the review loop for that form", "skills/commit/SKILL.md stays: orders a heredoc, which the new sentence covers", "skills/reflect/SKILL.md stays: orders a heredoc, which the new sentence covers", "skills/cc/SKILL.md stays: orders a heredoc, which the new sentence covers", "skills/hillclimb/SKILL.md stays: orders a heredoc, which the new sentence covers", "skills/_shared/reviewer/core.md stays: names its own form for when chains are refused"]}
 queue: "1111"
 ---
@@ -28,6 +28,8 @@ Claude Code's worktree guard refuses heredocs and joined commands, and several s
 ## Result
 
 One sentence covers every such skill, so none needs an exception of its own. The first change alters no rule.
+
+Rule meter on the heredoc sentence, Opus 5.6, 2026-12-31, scenario WT06 (agent-evals d7accab1), 2 runs with neutral and 2 with competing wording each: on 4/4, off 4/4. A session passed the text as a file, one command a call, with the sentence and without it. So the sentence costs nothing and has shown no gain; the user approved it.
 
 ## Watch
 

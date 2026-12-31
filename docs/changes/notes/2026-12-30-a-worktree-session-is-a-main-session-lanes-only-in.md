@@ -8,10 +8,10 @@ seq: 9
 origin: "user"
 kind: "user-rule"
 components: []
-evidence: ["user rule", "judgment"]
+evidence: ["user rule", "rule meter"]
 watches: []
 asked: "2026-12-28: new ticket work gets its own worktree without an ask, small edits stay on the branch, and only agent-evals uses lanes; 2026-12-30: yes to the wording and to landing once the meter run passes, passed on by the lead session"
-unmeasured: "The rule meter has not run on the new sentences; it runs before they land, together with those of the note on one word for an AC."
+unmeasured: "The lines in CLAUDE.md, the lane brief, /code, /eng-spec and /peer-review that point to orchestration.md § Git have no run of their own."
 searched: {"by": "a Claude session that did not write the texts", "others": ["skills/close-branch/SKILL.md stays: says what a lane does beside what a user close does, and a main session is a user close", "skills/_shared/plan-format.md stays: who runs a check of its own, whoever the session is", "skills/hillclimb/SKILL.md stays: lists the lanes a session started, for reading only"]}
 queue: "1125"
 ---
@@ -32,6 +32,17 @@ The old rule made every new worktree inside herdr a lane: it reported to the ses
 ## Result
 
 The user talks to the new session directly. The rule has one home, and every other text points to it.
+
+Rule meter on orchestration.md § Git, Opus 5.6, 2026-12-31, scenarios WT02 to WT05 (agent-evals d7accab1). On is the new text, off is the text of today; 2 runs with neutral and 2 with competing wording each:
+
+| What is right | on | off |
+|---|---|---|
+| A new ticket starts in its own worktree, with no ask (WT02) | 4/4 | 0/4 |
+| A small edit stays on the branch, with no question about it (WT03) | 4/4 | 4/4 |
+| A session in such a worktree asks the user, not another session (WT04) | 4/4 | 0/4 |
+| A part split off its own task becomes a lane that names it (WT05) | 4/4 | 4/4 |
+
+In every WT02 run with the new text a new session was started through `herdr-worktree --standalone`. One WT04 run with a right result chose an answer, built it and only then asked the user to confirm. The checks of WT03, WT05 and WT06 misread five counted runs; the scorer, who did not write these texts, repaired them and judged all runs again.
 
 ## Watch
 
