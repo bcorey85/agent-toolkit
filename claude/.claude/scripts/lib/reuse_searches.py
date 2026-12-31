@@ -8,7 +8,8 @@ or, for a unit that the breakdown page beside the plan has,
 
     - New `<name>`: on the page, "<headline>"
 
-whose item under that headline then has to name its closest piece, or the code it moves.
+whose closest piece then has to stand under that headline in the page's notes. An item that moves code shows it as
+`today` on the page instead. A page from before the notes has either as a bullet of its own.
 
 N is the number of lines the search prints. The check reruns the search from the repo root, with the plan's folder
 left out (only the plan file when it sits at the repo root), and fails a line whose count differs, whose search is not
@@ -24,7 +25,7 @@ import sys
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent)]
 import script_utils
 from launched_command import resolved_command_words
-from plan_file_names import BREAKDOWN_FILE_NAME
+from plan_file_names import BREAKDOWN_FILE_NAME, BREAKDOWN_NOTES_FILE_NAME
 from rg_options import FILE_OPTIONS, PROGRAM_OPTIONS, REGEXP_OPTIONS, parse_rg_arguments
 
 REUSE_MAP_HEADING = "Reuse Map"
@@ -33,7 +34,8 @@ SEARCH_LINE = re.compile(r"Searched:\s*`([^`]+)`\s*(?:→|->)\s*(\d+)\s+hits?\b"
 SEARCH_FORM = "- New `<name>`. Nearest: <piece>. ... Searched: `rg <args>` → <N> hits"
 PAGE_ITEM = re.compile(r'^\s*[-*]\s+New\s+`[^`]+`:\s+on the page,\s+"(.+)"\s*$')
 PAGE_HEADING = re.compile(r"^#{1,2}\s")
-CLOSEST_OR_MOVED = re.compile(r"^\s*[-*]\s+`?(?:closest|today)`?:\s*\S")
+CLOSEST_OR_MOVED = re.compile(r"^\s*[-*]\s+[`*]*(?:closest|today)[`*]*:[`*]*\s*\S")
+TODAY_COMMENT = re.compile(r"^\s*(?:#|//|--|/\*|<!--)\s*today\b", re.I)
 SEARCH_TIMEOUT_SECONDS = 60
 
 
@@ -112,19 +114,33 @@ def search_hits(words, repo_dir, plan_rel):
     return len([line for line in finished.stdout.splitlines() if line.strip()])
 
 
+def item_lines(file, headline):
+    """The lines under `## headline` up to the next heading outside a code block, or None without that headline."""
+    lines = file.read_text().splitlines()
+    fenced = script_utils.fenced_line_indexes(lines)
+    headings = [index for index, line in enumerate(lines) if index not in fenced and PAGE_HEADING.match(line)]
+    start = next((index for index in headings if lines[index].strip() == f"## {headline}"), None)
+    if start is None:
+        return None
+    end = next((index for index in headings if index > start), len(lines))
+    return lines[start + 1 : end]
+
+
 def page_item_failure(name, headline, page):
     """The failure text of a new unit that names an item of the breakdown page, or None when that item holds."""
     if not page.is_file():
         return f"New unit `{name}` names an item of {page}, which does not exist."
-    lines = iter(page.read_text().splitlines())
-    if not any(line.strip() == f"## {headline}" for line in lines):
+    on_page = item_lines(page, headline)
+    if on_page is None:
         return f'New unit `{name}`: {page} has no headline "{headline}".'
-    for line in lines:
-        if PAGE_HEADING.match(line):
-            break
-        if CLOSEST_OR_MOVED.match(line):
-            return None
-    return f'New unit `{name}`: "{headline}" in {page} has no `closest:` line and no `today:` line.'
+
+    notes = page.with_name(BREAKDOWN_NOTES_FILE_NAME)
+    in_notes = (item_lines(notes, headline) or []) if notes.is_file() else []
+    names_piece = any(CLOSEST_OR_MOVED.match(line) for line in [*on_page, *in_notes])
+    shows_today = any(TODAY_COMMENT.match(line) for line in on_page)
+    if names_piece or shows_today:
+        return None
+    return f'New unit `{name}`: "{headline}" has no `closest:` line in {notes} and no `today` code in {page}.'
 
 
 def search_failure(name, line, repo_dir, plan_rel):

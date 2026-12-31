@@ -7,10 +7,11 @@ Usage: phase_look.py lay PLAN_FOLDER
 Run it from the repo that is being built, before the phase is committed: the phase is what the work tree changes
 against HEAD, untracked files included.
 
-lay writes `phase-look/` in the git folder and prints its path. It holds a copy of PLAN_FOLDER's breakdown.md and
-`repo`, a repo of its own with two commits: `main` is HEAD with the phase's tests, docs, migrations and generated files
-already in it, `phase` is the whole work tree. So `git diff main...phase` shows app code alone. With no app code changed
-it prints `nothing to look at`, which the phase's stop has to say, and writes nothing.
+lay writes `phase-look/` in the git folder and prints its path. It holds a copy of PLAN_FOLDER's breakdown.md,
+of its breakdown-notes.md when there is one, and `repo`, a repo of its own with two commits: `main` is HEAD with the
+phase's tests, docs, migrations and generated files already in it, `phase` is the whole work tree. So
+`git diff main...phase` shows app code alone. With no app code changed it prints `nothing to look at`, which the phase's
+stop has to say, and writes nothing.
 
 done removes the folder. Exit 1 with a message on stderr when a step cannot go on, exit 2 on wrong arguments."""
 
@@ -22,7 +23,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
 import script_utils
 import source_paths
 import worktree_snapshot
-from plan_file_names import BREAKDOWN_FILE_NAME
+from plan_file_names import BREAKDOWN_FILE_NAME, BREAKDOWN_NOTES_FILE_NAME
 
 LOOK_FOLDER = "phase-look"
 
@@ -93,6 +94,9 @@ def lay(repo, plan_folder):
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     shutil.copy(page, folder / page.name)
+    notes = plan_folder / BREAKDOWN_NOTES_FILE_NAME
+    if notes.is_file():
+        shutil.copy(notes, folder / notes.name)
     look_repo = new_look_repo(repo, folder)
 
     git_answer(look_repo, "read-tree", base)

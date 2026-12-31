@@ -73,9 +73,22 @@ class PlanCheckCliTest(unittest.TestCase):
         without = self.run_plan_check("check", str(self.plan))
         page.write_text(f"{other_items}{item}- closest: `close_loan`, one at a time\n")
         named = self.run_plan_check("check", str(self.plan))
+        code = "```python\n# loans.py\nclose_overdue_loans(now)\n```\n"
+        page.write_text(f"## Overdue loan\n\n{code}\n## Limit\n\n```python\n# today: loans.py\n```\n")
+        notes = page.with_name("breakdown-notes.md")
+        notes.write_text("## Limit\n- closest: none found\n")
+        not_in_notes = self.run_plan_check("check", str(self.plan))
+        notes.write_text("## Overdue loan\n- **closest:** `close_loan`, one at a time\n")
+        in_notes = self.run_plan_check("check", str(self.plan))
+        notes.unlink()
+        page.write_text("## Overdue loan\n\n```python\n# loans.py\n# today: a loop in two views\n```\n")
+        moved = self.run_plan_check("check", str(self.plan))
 
         self.assertEqual(without.returncode, 1, without.stdout + without.stderr)
         self.assertEqual(named.returncode, 0, named.stdout + named.stderr)
+        self.assertEqual(not_in_notes.returncode, 1, not_in_notes.stdout + not_in_notes.stderr)
+        self.assertEqual(in_notes.returncode, 0, in_notes.stdout + in_notes.stderr)
+        self.assertEqual(moved.returncode, 0, moved.stdout + moved.stderr)
 
     def check_reuse_line(self, search_part):
         self.plan.write_text(f"# Spec\n\n## Reuse Map\n\n- New `to_plain_text`: none listed.{search_part}\n")
