@@ -18,6 +18,8 @@ queue: "1151"
 
 `skills/hillclimb/SKILL.md` and `reader-brief.md` say the same in fewer words. Descriptions of what a script prints and second statements of a rule are gone.
 
+Files: `claude/.claude/skills/hillclimb/SKILL.md`, `claude/.claude/skills/hillclimb/reader-brief.md`.
+
 ## Evidence
 
 The limit of all rule texts was full, and the breakdown page needed the room.

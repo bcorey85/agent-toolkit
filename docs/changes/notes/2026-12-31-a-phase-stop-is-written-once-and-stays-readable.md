@@ -10,6 +10,7 @@ kind: "user-rule"
 components: ["skill/code", "shared/walk", "skill/close-branch", "script/waiting-stops"]
 evidence: ["user rule", "procedure run"]
 watches: []
+proof: ["a session wrote stop.md and the reply of a saved phase from this text, 2026-12-31: reply 220 words, file 990"]
 asked: "2026-12-31: a stop is written once, no ask or failure stands only in the file, earlier stops stay readable, and code/SKILL.md loses words by it"
 unmeasured: "Whether the user reads a stop faster. The reply has been written once from this text, on a saved phase."
 searched: {"by": "rg over the skills, agents, scripts, tests and README for the labels of the old stop and for stop.md", "others": ["skills/close-branch/SKILL.md joined: it reads Still uncertain and Not yet as heads, no longer as labels", "skills/_shared/walk.md joined: only a close's message has a walk row", "skills/code/page-look.md joined: a row left alone is an ask"]}
@@ -21,6 +22,8 @@ queue: "1151"
 - **`stop.md`** is the full text: heads, short headlines, labelled fragments, no table.
 - **The reply** has the phase and its risk, the result in one sentence, one line for each ask, failure and human check, the next step with the commit subject, and the key that opens the full text. New here, Plan changed, Left as two, Read first, Not yet, Size and Still uncertain stand in the file alone.
 - **`waiting-stops --check`** copies a stop that it accepts to `<run folder>/stops/<date and time>-<phase>.md`. The same text a second time, or with only its mark turned to `no`, adds nothing. Nothing deletes the folder before the worktree goes.
+
+Files: `claude/.claude/skills/_shared/walk.md`, `claude/.claude/skills/code/SKILL.md`.
 
 ## Evidence
 
