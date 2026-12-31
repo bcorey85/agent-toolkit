@@ -8,7 +8,7 @@ or, for a unit that the breakdown page beside the plan has,
 
     - New `<name>`: on the page
 
-which has to stand in the page's tree under `# WHERE EVERYTHING LIVES`. Its tree line ends in `# was <old place>`, or
+which has to stand in the page's tree under `# WHERE EVERYTHING LIVES`. Its tree line ends in `was <old place>`, or
 the page's notes name its closest piece under `## <name>`. A page from before the tree is named by headline, with
 `, "<headline>"` at the end of the line, and has the closest piece, or the code it moves, as a bullet under it.
 
@@ -35,9 +35,9 @@ SEARCH_LINE = re.compile(r"Searched:\s*`([^`]+)`\s*(?:→|->)\s*(\d+)\s+hits?\b"
 SEARCH_FORM = "- New `<name>`. Nearest: <piece>. ... Searched: `rg <args>` → <N> hits"
 PAGE_ITEM = re.compile(r'^\s*[-*]\s+New\s+`[^`]+`:\s+on the page(?:,\s+"(.+)")?\.?\s*$')
 PAGE_HEADING = re.compile(r"^#{1,2}\s")
-CLOSEST_OR_MOVED = re.compile(r"^\s*[-*]\s+[`*]*(?:closest|today)[`*]*:[`*]*\s*\S")
+CLOSEST_OR_MOVED = re.compile(r"^\s*[-*]\s(?:.*·)?\s*[`*]*(?:closest|today)[`*]*:[`*]*\s*\S")
 TREE_HEADING = "# WHERE EVERYTHING LIVES"
-WAS_ELSEWHERE = re.compile(r"#\s*was\s")
+WAS_ELSEWHERE = re.compile(r"[#·]\s*was\s")
 SEARCH_TIMEOUT_SECONDS = 60
 
 
@@ -154,7 +154,7 @@ def tree_item_failure(name, page):
     notes = page.with_name(BREAKDOWN_NOTES_FILE_NAME)
     if any(CLOSEST_OR_MOVED.match(line) for line in item_lines(notes, f"## {name}")):
         return None
-    return f"New unit `{name}`: no `closest:` line under `## {name}` in {notes}, and no `# was` in the page's tree."
+    return f"New unit `{name}`: no `closest:` under `## {name}` in {notes}, and no `was <old place>` in the page's tree."
 
 
 def headline_item_failure(name, headline, page):

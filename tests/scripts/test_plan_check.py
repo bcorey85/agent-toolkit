@@ -79,14 +79,14 @@ class PlanCheckCliTest(unittest.TestCase):
 
     def test_check_takes_a_name_of_the_pages_tree_only_with_its_old_place_or_its_closest_piece(self):
         added = "loans/overdue.py: close_overdue_loans  # when a loan was due\n"
-        moved = "loans/dates.py: due_date  # was inside two views\n"
+        moved = "loans/dates.py: due_date  # when to bring it back · was inside two views\n"
         page = self.plan.parent / "breakdown.md"
         tree = f"```yaml\n{added}{moved}```\n"
         page.write_text(f"# WHERE EVERYTHING LIVES\n\n{tree}\n# DETAILS\n\nlate_fee comes later\n")
         notes = page.with_name("breakdown-notes.md")
 
         def check(name, noted):
-            notes.write_text(f"## {noted}\n- **closest:** `close_loan`, one at a time\n")
+            notes.write_text(f"## {noted}\n- [A1] · closest: `close_loan`, one at a time\n")
             self.plan.write_text(f"# Spec\n\n## Reuse Map\n\n- New `{name}`: on the page\n")
             return self.run_plan_check("check", str(self.plan)).returncode
 
