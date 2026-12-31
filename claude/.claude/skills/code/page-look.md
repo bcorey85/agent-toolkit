@@ -7,6 +7,7 @@
    shown in any language, stored value or returned value that the ticket did not ask to change.
    - The repeat rule holds it → its line in the stop.
    - It would change one of those, or you hold it to be wrong → leave it, and say in one line what it found and why you leave it: an ask that holds no tick.
-3. **Add each B row to the page** in its form, a `##` headline under `# NEW SINCE YOUR PAGE`. On the user's go, write
+3. **Add each B row to the page,** a line of its tree (file, name) under `# NEW SINCE YOUR PAGE`; what decides a
+   result, as code there too. On the user's go, write
    `Ruled by the user on <date>` there.
 4. Rerun the checks that the mending touches, then run `phase_look.py done`.

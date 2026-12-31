@@ -43,37 +43,32 @@ The brief has six items:
 
 ## Breakdown page
 
-Between the stages you write one page for the developer to edit. Propose, never ask. Open every path on it. Each thing has:
+Between the stages you write one page for the developer to edit and sign off. Propose, never ask. Open every path on it. A bullet starts with a bold label. A `##` headline says the decision, true once built (`A loan lasts 14 days, holidays included`), never the topic.
 
-- a `##` headline, no number: the decision, true once built (`A loan lasts 14 days, holidays included`), never the topic. The headlines alone can be judged;
-- one or two plain sentences on why, only where the code does not show it;
-- about 10 lines of code at most, half pseudo code allowed, each piece's path as its first comment line. Fix first: `today`, then `after`. New: the call, or the rule;
-- a bullet only for what they might object to: watch, misses, stays apart.
+Under the title, these lines alone: ticket, result, size (fixes, new, builds), waits for you (how many calls), changes today (what people using the app will notice), database and packages (each: what is new, or none), riskiest (the build step costliest when wrong), status: not ruled yet. Then, each a `#` in capitals under a `---`:
 
-Name and home stand here alone. `breakdown-notes.md` beside it, for agents, adds under the same headlines, word for word: closest, used by, not called (a name turned down), files (how many, the main ones).
-
-Under the title, these lines alone: ticket, size (fixes, new, builds), waits for you (how many calls), changes today (what people using the app will notice), database and packages (each: what is new, or none), riskiest (the build step costliest when wrong), status: not ruled yet. Then the heads, each a `#` in capitals under a `---`:
-
-1. **Result:** what people get, also when it goes wrong, with a short example of what they will see.
-2. **Fix first:** what stands in several places today, older code that has to change, each home that several steps share. Start from `# Stands twice` in `02-research.md`: each line goes here, or is named here as staying, with why.
-3. **New,** a head for each subject (`NEW: WHO MAY BORROW`): every rule, fixed value, list, message and state that the ticket adds or changes, one line of code too; then each new name that another file will use.
-4. **Build, after the fixes:** the MVP, end to end, then the extensions, costliest when wrong first. Bullets alone: does, done when, not yet. Last, for the Close pass: look at (this branch's own code) and prove.
-5. **Your call,** each with my pick and against; nothing to decide is no call:
-   - first what only the user can rule: a ticket line read otherwise, a new dependency, new glossary words;
+1. **The stages,** one line each: first share what exists, then the MVP, end to end, then the extensions, costliest when wrong first.
+2. **Your call,** each with pick and against; nothing to decide is no call:
+   - first what only the user can rule: a ticket line read otherwise, a new dependency, new glossary words with their meaning;
    - at most three choices of shape;
    - two that must stay apart: the change that must reach only one;
    - no way to one home: what stands in the way. Another language alone is no reason: first see whether the repo lets one side read the other or be built from it.
+3. **Where everything lives:** one tree in a code block: each new or moved name, its file, and `was` with its old place. Moved ones first. Every rule, fixed value, list, message and state that the ticket adds or changes has one home here, one line of code too, and so has each name that another file will use. Go through `# Stands twice` in `02-research.md`: each line gets its one home here, or stays, named with why under Details.
+4. **Code to sign off:** about 10 lines, half pseudo code, for each critical piece: a rule that decides a result, stored data and who may change it, the main flow, a sum people rely on, access, money. Unsure → it gets code. A plain move, a wrapper or a screen part gets none. Bullets only for what they might object to: watch, misses, stays apart.
+5. **Details, stage by stage:** what the code above does not show, done when, not yet. Last, for the Close pass: look at (this branch's own code) and prove.
+
+`breakdown-notes.md` beside it, for agents, has a `##` for each name in the tree: closest, used by, not called (a name turned down), files (how many, the main ones), and all detail that you leave off the page.
 
 Return with it a numbered list of what each new item does, without its name or home. A search answers with the closest pieces. Open each:
 
 - does the job → the item uses it;
-- one thing, a mere value or word too, stands in several places today → each goes under Fix first, no exception;
+- one thing, a mere value or word too, stands in several places today → one home in the tree, no exception;
 - close → `closest` in the notes, with what it lacks; none → `closest: none found`. No new item without that line;
 - the same rule in both → a call.
 
 Pick what is easiest to read and maintain.
 
-Stage 2 keeps its names, homes and order. Older code on it is work of this plan, whatever its size. The code proves the page wrong → plan by the page, and propose the change as a ⚠ `DESIGN GAP`.
+Stage 2 keeps its names, homes, order and signed-off code: each rule, number, stored field and outcome in it. Older code on it is work of this plan, whatever its size. The code proves the page wrong → plan by the page, and propose the change as a ⚠ `DESIGN GAP`.
 
 ## Placement
 
@@ -89,7 +84,7 @@ Speculative infrastructure needs explicit user approval. Mark the proposal ⚠ i
 
 Seed the plan's `## Reuse Map` from `02-research.md`'s `## Reuse Inventory`, then add what your own search found.
 
-A new unit on the page gets ``- New `<name>`: on the page, "<headline>"``. Every other (helper, service, component, hook, query, constant, in tests too) gets ``- New `<name>`. Nearest: `<path>:<name>`. Both do: <the steps the two share>. One home: <where those steps will stand, and the phase that moves them there>. Differs: <what stays apart>. Searched: `rg <args>` → <N> hits``. The nearest shares the most steps, public or private, or is `none`. Compare step by step, never whole: pieces that return different things often share the steps around the difference. Shared steps, however few, get one home before the new unit uses them: the page's step for it, else the phase that builds the unit, orders the move and names the callers to update. Where the repeat rule in `~/.claude/agents/coder.md` holds the move, write `One home: held, <N> files` and plan no move. Leave steps apart only with a change you can name that must reach one and not the other. Never call a piece for an act its name does not say. The `rg` searches by what the unit does, not only its name; N is the lines it prints outside the plan's folder.
+A new unit on the page gets ``- New `<name>`: on the page``. Every other (helper, service, component, hook, query, constant, in tests too) gets ``- New `<name>`. Nearest: `<path>:<name>`. Both do: <the steps the two share>. One home: <where those steps will stand, and the phase that moves them there>. Differs: <what stays apart>. Searched: `rg <args>` → <N> hits``. The nearest shares the most steps, public or private, or is `none`. Compare step by step, never whole: pieces that return different things often share the steps around the difference. Shared steps, however few, get one home before the new unit uses them: the page's step for it, else the phase that builds the unit, orders the move and names the callers to update. Where the repeat rule in `~/.claude/agents/coder.md` holds the move, write `One home: held, <N> files` and plan no move. Leave steps apart only with a change you can name that must reach one and not the other. Never call a piece for an act its name does not say. The `rg` searches by what the unit does, not only its name; N is the lines it prints outside the plan's folder.
 
 ## Output Format
 
