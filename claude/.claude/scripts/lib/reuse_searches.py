@@ -8,8 +8,8 @@ or, for a unit that the breakdown page beside the plan has,
 
     - New `<name>`: on the page
 
-which has to stand in the page's tree under `# WHERE EVERYTHING LIVES`. Its tree line says where it `was`, or the page's
-notes name its closest piece under `## <name>`. A page from before the tree is named by headline, with
+which has to stand in the page's tree under `# WHERE EVERYTHING LIVES`. Its tree line ends in `# was <old place>`, or
+the page's notes name its closest piece under `## <name>`. A page from before the tree is named by headline, with
 `, "<headline>"` at the end of the line, and has the closest piece, or the code it moves, as a bullet under it.
 
 N is the number of lines the search prints. The check reruns the search from the repo root, with the plan's folder
@@ -37,7 +37,7 @@ PAGE_ITEM = re.compile(r'^\s*[-*]\s+New\s+`[^`]+`:\s+on the page(?:,\s+"(.+)")?\
 PAGE_HEADING = re.compile(r"^#{1,2}\s")
 CLOSEST_OR_MOVED = re.compile(r"^\s*[-*]\s+[`*]*(?:closest|today)[`*]*:[`*]*\s*\S")
 TREE_HEADING = "# WHERE EVERYTHING LIVES"
-WAS_ELSEWHERE = re.compile(r"\swas\s")
+WAS_ELSEWHERE = re.compile(r"#\s*was\s")
 SEARCH_TIMEOUT_SECONDS = 60
 
 
@@ -140,7 +140,8 @@ def tree_line_of(name, page):
     """The line of the page's tree that has `name`, or None."""
     short_name = re.escape(name.rpartition(".")[2])
     has_name = re.compile(rf"(?<!\w){short_name}(?!\w)")
-    return next((line for line in item_lines(page, TREE_HEADING) if has_name.search(line)), None)
+    tree = item_lines(page, TREE_HEADING)
+    return next((line for line in tree if has_name.search(line.partition("#")[0])), None)
 
 
 def tree_item_failure(name, page):
@@ -153,7 +154,7 @@ def tree_item_failure(name, page):
     notes = page.with_name(BREAKDOWN_NOTES_FILE_NAME)
     if any(CLOSEST_OR_MOVED.match(line) for line in item_lines(notes, f"## {name}")):
         return None
-    return f"New unit `{name}`: no `closest:` line under `## {name}` in {notes}, and no `was` in the page's tree."
+    return f"New unit `{name}`: no `closest:` line under `## {name}` in {notes}, and no `# was` in the page's tree."
 
 
 def headline_item_failure(name, headline, page):

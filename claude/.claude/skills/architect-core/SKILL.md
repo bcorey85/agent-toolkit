@@ -43,21 +43,23 @@ The brief has six items:
 
 ## Breakdown page
 
-Between the stages you write one page for the developer to edit and sign off. Propose, never ask. Open every path on it. A bullet starts with a bold label. A `##` headline says the decision, true once built (`A loan lasts 14 days, holidays included`), never the topic.
+Between the stages you write one page for the developer to edit and sign off. Propose, never ask. Open every path on it.
+
+**The left edge carries the point.** A `##` headline says the decision, true once built (`A loan lasts 14 days, holidays included`), never the topic. A bullet starts with 2 to 6 bold words that say the thing itself (`A lost book stays on loan`); the right side only adds detail. Never `pick`, `against`, `watch` or another label that says nothing alone; a true one stays (ticket, database, done when, a glossary word). A code block names its language, never `text`.
 
 Under the title, these lines alone: ticket, size (fixes, new, builds), waits for you (how many calls), changes today (what people using the app will notice), database and packages (each: what is new, or none), riskiest (the build step costliest when wrong), status: not ruled yet. Then, each a `#` in capitals under a `---`:
 
-1. **Why, and what:** today, after, why this way, not built, and in a code block a short example of what people will see. The ticket gives no reason → label it `my reading`, never the ticket's.
+1. **Why, and what:** what is wrong today, what comes, why this way, not built; as `yaml`, a short example of what people will see. The ticket gives no reason → a bullet says that the why is your guess.
 2. **The stages,** one line each: first share what exists, then the MVP, end to end, then the extensions, costliest when wrong first.
-3. **Your call,** each with pick and against; nothing to decide is no call:
-   - first what only the user can rule: a ticket line read otherwise, a new dependency, new glossary words with their meaning;
+3. **Your call,** each headline your pick, its bullets what it brings and what it costs; nothing to decide is no call:
+   - first what only the user can rule: a ticket line read otherwise, a new dependency;
    - at most three choices of shape;
    - two that must stay apart: the change that must reach only one;
-   - no way to one home: what stands in the way. Another language alone is no reason: first see whether the repo lets one side read the other or be built from it.
-4. **How it runs when it is done:** in a code block, each call path from the command or click to the result, by the names in the tree.
-5. **Where everything lives:** one tree in a code block: each new or moved name, its file, and `was` with its old place. Moved ones first. Every rule, fixed value, list, message and state that the ticket adds or changes has one home here, one line of code too, and so has each name that another file will use. Go through `# Stands twice` in `02-research.md`: each line gets its one home here, or stays, named with why under Details.
-6. **Code to sign off:** about 10 lines, half pseudo code, for each critical piece: a rule that decides a result, stored data and who may change it, the main flow, a sum people rely on, access, money. Unsure → it gets code. A plain move, a wrapper or a screen part gets none. Bullets only for what they might object to: watch, misses, stays apart.
-7. **Details, stage by stage:** what the code above does not show, done when, not yet. Last, for the Close pass: look at (this branch's own code) and prove.
+   - no way to one home: what stands in the way. Another language alone is no reason: first see whether the repo lets one side read the other or be built from it;
+   - last, one headline for all new glossary words, each with its meaning.
+4. **Where everything lives:** a tree of each new or moved name, in `yaml` blocks of about ten lines: moved, added to today's folders, new. A line is `<file>: <name>  # <what it is for>`, a moved one `# was <old place>`. Every rule, fixed value, list, message and state that the ticket adds or changes has one home here, one line of code too, and so has each name that another file will use. Go through `# Stands twice` in `02-research.md`: each line gets its one home here, or stays, named with why under Details.
+5. **Code to sign off:** about 10 lines, half pseudo code, for each critical piece. First the whole run, from the command or click to the result, by the names in the tree, with `...` and a comment for small helpers. Then each rule that decides a result, stored data and who may change it, a sum people rely on, access, money. Unsure → it gets code. A plain move, a wrapper or a screen part gets none. Bullets only for what they might object to.
+6. **Details, stage by stage:** what the code above does not show, done when, not yet. Last, for the Close pass: look at (this branch's own code) and prove.
 
 `breakdown-notes.md` beside it, for agents, has a `##` for each name in the tree: closest, used by, not called (a name turned down), files (how many, the main ones), and all detail that you leave off the page.
 

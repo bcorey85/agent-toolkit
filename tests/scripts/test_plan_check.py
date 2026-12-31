@@ -78,9 +78,11 @@ class PlanCheckCliTest(unittest.TestCase):
         self.assertEqual(named.returncode, 0, named.stdout + named.stderr)
 
     def test_check_takes_a_name_of_the_pages_tree_only_with_its_old_place_or_its_closest_piece(self):
-        tree = "loans/overdue.py  close_overdue_loans\nloans/dates.py  due_date  was inside two views\n"
+        added = "loans/overdue.py: close_overdue_loans  # when a loan was due\n"
+        moved = "loans/dates.py: due_date  # was inside two views\n"
         page = self.plan.parent / "breakdown.md"
-        page.write_text(f"# WHERE EVERYTHING LIVES\n\n```text\n{tree}```\n\n# DETAILS\n\nlate_fee comes later\n")
+        tree = f"```yaml\n{added}{moved}```\n"
+        page.write_text(f"# WHERE EVERYTHING LIVES\n\n{tree}\n# DETAILS\n\nlate_fee comes later\n")
         notes = page.with_name("breakdown-notes.md")
 
         def check(name, noted):
