@@ -10,7 +10,7 @@ kind: "user-rule"
 components: ["skill/eng-spec", "skill/architect-core"]
 evidence: ["user rule"]
 watches: []
-proof: ["none run: the next breakdown page is the first reading"]
+proof: []
 asked: "2026-12-31: on the first real page the session said that the page is ready and then put three asks and a side effect in the chat, though the asks stood on the page already. Later that day: headlines that say the decision, a head without the commit and with what changes today, database, packages and the riskiest step, and no call that decides nothing"
 unmeasured: "Whether a session keeps to it. No page has been written from these words."
 searched: {"by": "rg over eng-spec, architect-core and lane-brief for the page, its message and Your call", "others": ["skills/_shared/lane-brief.md stays: the answer to the page still comes in the lane's own pane", "skills/eng-spec/SKILL.md stays: it says what only the user rules on, and the page is where they do"]}
@@ -33,7 +33,7 @@ The user, 2026-12-31, on the first page of a real ticket.
 
 ## Result
 
-Not run.
+Not run: no page has been written from these words.
 
 ## Watch
 
