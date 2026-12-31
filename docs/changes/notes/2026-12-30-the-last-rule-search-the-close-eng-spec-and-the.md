@@ -12,7 +12,7 @@ evidence: ["code read", "judgment"]
 watches: []
 asked: "2026-12-30: the user said yes to merging these wording changes, after being shown what each kind of change does, with every wording in the PR; passed on by the lead session of agent-evals. On 2026-12-29 the user had asked that each toolkit rule gets one written home"
 unmeasured: "No wording was tried in a run and the rule meter did not run. The change claims no effect on copies or names. Each new order is a ruling, not a result."
-searched: {"by": "two blind readers of the whole text and a judge that wrote none of it; then the session that wrote the change, with rg over the rule texts for each new wording", "others": ["skills/_shared/review-loop.md stays: it says that the repo's CI runs the whole suite, which is not so in a repo without CI, but the order is the same", "agents/copy-reviewer.md stays: its definition of a copy is the one that was measured", "skills/_shared/jira-ticket.md stays: it asks only where a key is looked for", "the opencode agents in dotfiles stay: they hold none of the changed sentences"]}
+searched: {"by": "two blind readers of the whole text and a judge that wrote none of it; then the session that wrote the change, with rg over the rule texts for each new wording", "others": ["skills/_shared/review-loop.md stays: it says that the repo's CI runs the whole suite, which is not so in a repo without CI, but the order is the same", "agents/copy-reviewer.md stays: its definition of a copy is the one that was measured", "skills/_shared/jira-ticket.md stays: it asks only where a key is looked for"]}
 queue: "1111"
 ---
 
@@ -34,7 +34,7 @@ queue: "1111"
 - `claude/.claude/skills/stage/SKILL.md`: a report longer than one screen is saved whole and printed as `display.md` says. A repeat in the description is gone.
 - `claude/.claude/agents/coder.md`, `claude/.claude/agents/smell-reviewer.md`, `claude/.claude/agents/test-reviewer.md` and `claude/.claude/skills/_shared/reviewer/packs/smell.md` are filled or built from these.
 
-## Left as they are
+**Left as they are**
 
 - **What counts as a second word** (`rules/names.md` and the domain-language-reviewer): the builder's rule is stricter for local names. No finding follows and nothing is undone.
 - **UI rules on props and derived values** (`rules/frontend-style.md` and the smell pack): the builder follows the stricter text and gets no finding.
@@ -46,6 +46,7 @@ queue: "1111"
 
 ## Evidence
 
+- The opencode agents in dotfiles hold none of the changed sentences.
 - Two readers searched the texts at ce14f9b52, each alone. A judge held 21 of 55 rows as real, 4 of them in normal use with a wrong action.
 - The old line of the close on screen texts came from a trial close. It had given a webhook's stored failure text the key of another screen's "Connection failed". The new line still orders the look that would have shown this.
 - The readers shared 6 of the 21 rows. More conflicts are likely left.
