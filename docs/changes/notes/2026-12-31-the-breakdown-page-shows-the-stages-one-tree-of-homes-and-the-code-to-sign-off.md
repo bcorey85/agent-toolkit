@@ -11,7 +11,7 @@ components: ["skill/eng-spec", "skill/architect-core", "skill/code", "agent/phas
 evidence: ["user rule"]
 watches: []
 proof: []
-asked: "2026-12-31: on the first real page the session said that the page is ready and then put three asks and a side effect in the chat, though the asks stood on the page already. Later that day: headlines that say the decision, a head without the commit and with what changes today, database, packages and the riskiest step, and no call that decides nothing. Then, over three whole samples: stages early and their details last, a map of where everything lives, and pseudo code for the critical pieces to sign off"
+asked: "2026-12-31: on the first real page the session said that the page is ready and then put three asks and a side effect in the chat, though the asks stood on the page already. Later that day: headlines that say the decision, a head without the commit and with what changes today, database, packages and the riskiest step, and no call that decides nothing. Then, over three whole samples: why and what first, stages early and their details last, how it runs, a map of where everything lives, and pseudo code for the critical pieces to sign off"
 unmeasured: "Whether a session keeps to it. No page has been written from these words."
 searched: {"by": "rg over eng-spec, architect-core and lane-brief for the page, its message, its labels and who reads it", "others": ["skills/_shared/lane-brief.md stays: the answer to the page still comes in the lane's own pane", "skills/eng-spec/SKILL.md stays: it says what only the user rules on, and the page is where they do", "skills/code/page-look.md joined: what a phase adds goes on the page as a line of its tree", "agents/plan-reviewer.md stays: it reads names, homes and order, which the page still has"]}
 queue: "1152"
@@ -19,12 +19,14 @@ queue: "1152"
 
 ## Change
 
-- **The order of the page:** a fixed head, the stages in one line each, the user's calls, one tree of where everything lives, the code to sign off, then the details stage by stage. Before, it was fixes, new things, build steps, calls.
+- **The order of the page:** a fixed head, why and what, the stages in one line each, the user's calls, how it runs when it is done, one tree of where everything lives, the code to sign off, then the details stage by stage. Before, it was fixes, new things, build steps, calls.
+- **Why, and what** says what is so today, what will be, why this way and what is not built, with a short example of what people will see. A reason that the ticket does not give is marked as the session's own reading.
+- **How it runs** follows each call path from the command or click to the result, by the names in the tree.
 - **The tree** alone carries names and homes: every new or moved name, its file, and `was` with its old place.
 - **Code to sign off:** about 10 lines, half pseudo code, for each critical piece: a rule that decides a result, stored data and who may change it, the main flow, a sum people rely on, access, money. Moves, wrappers and screen parts get none; in doubt a piece gets code.
 - **What it binds:** a signed-off rule, number, stored field or outcome binds like a ruling, and a change to it goes to the user at the next stop. How a body is written stays free. `code/SKILL.md`, `phase-look-reviewer.md` and `plan-verifier.md` say so.
 - **`breakdown-notes.md`**, new, beside the page, one entry a name: closest, used by, not called, files, and the detail left off the page. `plan_check.py` takes a new unit by its name in the tree, with its old place there or its closest piece in the notes; `phase_look.py` hands both files to the reader. A page in the form of v2.27.0 still passes.
-- **The head** is a fixed set: ticket, result, size, waits for you, changes today, database and packages, riskiest, status. The commit is gone: `02-research.md` has it. A side effect that people would notice stands under changes today alone.
+- **The head** is a fixed set: ticket, size, waits for you, changes today, database and packages, riskiest, status. The commit is gone: `02-research.md` has it. A side effect that people would notice stands under changes today alone.
 - **Your call:** first what only the user can rule, new glossary words with their meaning, then the choices of shape. With nothing to decide there is no call.
 - **`5a-breakdown.md` 12g:** the message says that the page is ready, where it is and which key opens it. Nothing else.
 
