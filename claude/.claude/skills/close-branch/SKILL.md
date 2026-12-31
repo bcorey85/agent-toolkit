@@ -102,6 +102,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 - `apart`: two texts on the screen, or two limits. Name the change to one that must not reach the other.
 - `untrue`: the code does not do what the item says. Cite the line.
 
+A second version of a row of `breakdown.md` ends as `fix` or `ask`, never as `apart` or `untrue`. What that page keeps apart ends as `ticket`.
 Before two texts on the screen become one, look for a change to one that must not reach the other. There is one → `apart`.
 After a change of a name, search the whole repo for the old word, tests, docs and stored fields too. Change each use with that meaning, and list each one left with its reason.
 
@@ -170,6 +171,7 @@ The parts of the report:
 ```
 **<Ready to commit, or not finished and why>.** <criteria met, of all; credit recorded, or why not; a missing `stop.md`>
 **Findings:** <how many fixed, shown wrong and deferred; the fixes a user notices most>
+**Page:** <rows of `breakdown.md`; how many still have one home; each other one, and why>
 **Checks:** <what passed; each that failed; each not run or left to CI>
 **Not reviewed:** <each file and fix no reviewer read, or "nothing">
 **Only a person can check:** <how many checks, named by phase or AC; the report has the steps>

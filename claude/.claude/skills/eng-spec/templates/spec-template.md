@@ -1,10 +1,6 @@
 # Spec template
 
-The spec has two layers in ONE file: a judgment layer (what a human reads before
-the build) and an implementation layer (what `/code` executes, in the shared plan
-format so its phase gates work).
-
-**`## Phase Status` is hoisted to the top, above both layers** — the one deviation
+**`## Phase Status` is hoisted to the top** — the one deviation
 from `plan-format.md`, which otherwise applies in full.
 
 Everything below the fence is the file to write.
@@ -27,8 +23,6 @@ One paragraph on what this accomplishes and what it is for. Then, from the decis
 
 ## Phase Status
 
-<!-- Hoisted from below so the first screen answers "where are the agents?". `/code` ticks it — source of truth for "which phase is next". Do not move it back down. -->
-
 - [ ] Phase 1: [first working result; estimated feature lines] (risk: low|high)
 - [ ] Phase 2: [related cases; estimated feature lines] (risk: low|high)
 - [ ] Phase N: Close pass (copy the row in plan-format.md)
@@ -37,13 +31,9 @@ One paragraph on what this accomplishes and what it is for. Then, from the decis
 
 <!-- One line per block in 03-decisions.md's ## Resolved: `N. [Topic] — [Choice]`, `(user <date>)` when the user ruled it, plus `Trade-off: …` only where it changes code. Reasoning and alternatives stay in the decision log's four-field blocks. -->
 
-## Approaches Considered and Not Taken
-
-<!-- The architect's counter-primed approaches, one line each (approach + ruling-out failure mode). Whole-feature approaches, not within-decision options. If fewer than three, say how many. -->
-
 ## Domain Language
 
-<!-- Skip without a tracked glossary. Read it in its own format. One row per touched domain concept; no concepts: `None: <reason>`. Check the definition and a caller where they exist. Fill Use from the ruling or glossary, otherwise from existing code. Keep output labels and fixed keys in their own columns. Leave Retired blank unless ruled out. -->
+<!-- Skip without a tracked glossary. Read it in its own format. One row per touched domain concept; no concepts: `None: <reason>`. Check the definition and a caller where they exist. Fill Use from `breakdown.md`, a ruling or the glossary, otherwise from existing code. Keep output labels and fixed keys in their own columns. Leave Retired blank unless ruled out. -->
 
 | Concept | Use | Retired | Output word | Contract-bound keys |
 | ------- | --- | ------- | ----------- | ------------------- |
@@ -60,8 +50,7 @@ Self-sufficient: probe-verified facts an implementation step needs go here with 
 
 ## Approach
 
-- Breakdown by area — area framing lives in THIS section only; the Implementation
-  Plan below slices vertically, never by area
+- The design by area, here only: the Implementation Plan slices vertically
 - Specific patterns to follow
 - API contract (fullstack: fixed here, frontend designs against it)
 

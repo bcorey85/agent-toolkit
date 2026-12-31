@@ -15,7 +15,7 @@ from typing import NamedTuple
 import finding_paths
 import python_calls
 import script_utils
-from source_paths import is_test_path
+from source_paths import is_migration_path, is_test_path
 
 MODELS_PATH = re.compile(r"(^|/)models(\.py$|/)")
 GENERIC_TOKENS = ("ContentType", "content_type", "model_type", "GenericForeignKey", "get_for_model")
@@ -139,8 +139,8 @@ class PythonIndex:
         if listing is None:
             raise script_utils.GitCallError(f"`git ls-files` failed in {self.root}")
         for path in listing.split("\0"):
-            folders, _, name = path.rpartition("/")
-            if not path or "migrations" in folders.split("/") or name == "conftest.py" or is_test_path(path):
+            name = path.rpartition("/")[2]
+            if not path or is_migration_path(path) or name == "conftest.py" or is_test_path(path):
                 continue
             self._read(path)
         self.by_name = {}

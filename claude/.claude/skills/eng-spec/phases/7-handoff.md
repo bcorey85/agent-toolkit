@@ -10,9 +10,8 @@
       terms): first what it is for and each `Read as:` of `## Intent`, then inputs, outputs, rules and effects on
       existing data.
     - **Check these; starting the build accepts them:** at most four `show` lines, plus every other on access, one line each: the
-      choice, and what it costs if wrong. Access and personal data come first, then the costliest. Glossary words share one line. One more line names the topics of the rest, in
+      choice, and what it costs if wrong. Access and personal data come first, then the costliest. An unruled `breakdown.md` is one line, else only what left it. One more line names the topics of the rest, in
       `03-decisions.md`.
-      Include an inseparable oversized opening even if no other `show`: one acceptance line with size, share and reason, not a question.
     - **Left out:** each problem you found and leave alone, one short line each.
     - **Not reviewed:** each repair after the last review round that changed behavior, and what happens now.
     - Every open ⚠ line, a scope warning first. More than one → one line each: the question, your rec and what it
@@ -46,7 +45,7 @@
     - End on `Reply by number, or say yes to all.` A yes to all never covers a line that needs
       its own yes: mark it as Q7 is marked, and name it beside the yes to all. Offer none when each line needs its own.
 
-    Before you send it, add `Listed under Check these on <date>` to the block and the spec line of each choice and word in **Check these**, topics apart; in a word ruling, after `<who>`.
+    Before you send it, add `Listed under Check these on <date>` to the block and the spec line of each choice and word in **Check these**, or under the page's title, topics apart; in a word ruling, after `<who>`.
 
     No open ⚠ → ask nothing; continue to 18a and send the message at handoff.
 

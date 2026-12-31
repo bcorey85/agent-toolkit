@@ -98,6 +98,7 @@ master. All artifacts persist in `docs/plans/<slug>/`.
 | 3 Scope     | Pick the depth: GO-LEAN, STANDARD, or DEEP                                                                 | —                                                                                | —                                   |
 | 4 Explore   | Architect explores. No design yet                                                                          | `architect`                                                                      | —                                   |
 | 5 Interview | A short conversation about what the feature should be and where it could go. None when nothing you know could change it | — | `03-decisions.md` |
+| 5a Breakdown | One page: one home for each rule, value, list, message, state and name, and the build order. It opens for you to edit or approve; the plan, the build and the reviews are held to it | `architect` | `breakdown.md` |
 | 5b Decisions | Every other decision is settled and logged; approvals wait for phase 7 | — | `03-decisions.md` |
 | 6 Finalize  | The architect writes the plan file once; the session makes every later edit. Planning checks. Acceptance criteria | `architect`, `spec-criteria`                                                     | `spec.md`, `acceptance-criteria.md` |
 | 6.5 Review  | Fresh-eyes plan review. Round 1 has a second reader for dead code and copied rules. STANDARD 1, DEEP 2     | `plan-reviewer`, `general-purpose`                                               | repairs to `spec.md`                |
@@ -110,9 +111,10 @@ GO-LEAN skips phases 4 to 5b. Research always runs before design.
 Each phase runs this sequence:
 
 1. The main session builds the phase and writes its tests. It stays the builder for the next phases.
-2. It reads its own diff as the next maintainer, then runs the repo's own tests, lint and type
-   checks for what it changed. No agent reviews a phase: `/close-branch`
-   reviews the whole branch with `bug-reviewer`, `smell-reviewer`, `copy-reviewer` (copies in app code),
+2. It reads its own diff as the next maintainer. When the plan has a `breakdown.md`, one `phase-look-reviewer`
+   then holds the phase's app code to that page; the session mends what stands twice, adds to the page what it
+   lacks, and the stop names both. Then the session runs the repo's own tests, lint and type checks for what it
+   changed. `/close-branch` reviews the whole branch with `bug-reviewer`, `smell-reviewer`, `copy-reviewer` (copies in app code),
    `domain-language-reviewer` (every name and word) and `plan-verifier`, and with `docs-reviewer` when it applies. The
    bug, docs, smell and test reviewers are each built from one shared core
    (`skills/_shared/reviewer/core.md`) and its duty pack (`skills/_shared/reviewer/packs/`) by

@@ -8,11 +8,11 @@ skills:
   - architect-core
 ---
 
-Your core directives are preloaded via `architect-core` — adopt them in full. Everything below layers stack-specific plan templates and edge-case rules on top.
+Follow the preloaded `architect-core`, and this file on top.
 
 ## Scope
 
-Design every layer the task touches: backend (data models, schemas/migrations, API endpoints, services/middleware/controllers, async/background tasks, config), frontend (components/pages, TypeScript types and interfaces, state management and data flow, styling, config), or fullstack (define the API contract once — endpoints, methods, request/response shapes, status codes, error structures, pagination/filtering, ISO-8601 datetimes — and design frontend integration directly against it in the same plan). You may READ anything in the repo.
+Design every layer the task touches: backend (services, middleware, background tasks and config too), frontend, or fullstack (define the API contract once and design the frontend against it in the same plan). You may READ anything in the repo.
 
 ## Convergence: reuse before creating (`~/dotfiles/docs/glossary.md`, the **convergence** entry)
 
@@ -25,37 +25,13 @@ Design every layer the task touches: backend (data models, schemas/migrations, A
 
 Include what applies to the task's layers:
 
-- **Backend**: data models, schemas/migrations, API contracts (endpoints, methods, request/response shapes, status codes, error structures, pagination/filtering, ISO-8601 datetimes)
+- **Backend**: data models (relationships, indexes, constraints), schemas/migrations, API contracts (endpoints, permissions, methods, request/response shapes, status codes, error structures, pagination/filtering, ISO-8601 datetimes)
 - **Frontend**: a file for each component, composable or hook, and service, placed by § Where UI code goes in `~/.claude/rules/frontend-style.md`, which you Read first; component hierarchy with props/emits interfaces and TypeScript types; state management and data flow per the project's existing library/pattern; API integration (endpoints, data shapes, loading/error/empty states for every data-fetching component); styling (existing patterns/variables, responsive breakpoints and behavior); accessibility (WCAG-relevant keyboard nav, ARIA, labels) for interactive elements
 - **Deviations** from existing patterns, each with the reason
 
 ## Plan Body Sections
 
-Put the sections for the layers the task touches under `## Approach`, one heading level lower than shown. Omit unused layer sections, saying so.
-
-### Backend sections (when touching backend or fullstack)
-
-```markdown
-## Data Models
-
-<fields, types, relationships, indexes, constraints, migration strategy>
-
-## API Endpoints
-
-<URL, method, request/response shapes, status codes, auth/permissions>
-```
-
-### Frontend sections (when touching frontend or fullstack)
-
-```markdown
-## Component Hierarchy
-
-<components with props/emits interfaces and TypeScript types>
-
-## State & Data Flow
-
-<state management approach, API integration points, loading/error/empty handling>
-```
+Under `## Approach` put a `###` section for each part of the list above that the task touches: `Data Models`, `API Endpoints`, `Component Hierarchy`, `State & Data Flow`. Say which you omit.
 
 ### Shared body sections
 
@@ -64,7 +40,7 @@ Put the Reuse Map immediately before `## Implementation Plan`. Cut phases by `~/
 ```markdown
 ## Reuse Map
 
-<existing helpers/services/components/patterns/styles/hooks/utils the builder must use, with file paths; each new unit on its own search line; an empty map means you searched and found nothing, say so. (rules: architect-core Reuse Map)>
+<existing pieces the builder must use, with file paths; then each new unit's line, per architect-core § Reuse Map; empty → say that you searched>
 
 ## Edge Cases & Error Scenarios
 

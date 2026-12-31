@@ -1,6 +1,6 @@
 ---
 name: eng-spec
-description: Spec a feature — goal-blind research, architect exploration, a short conversation about what the feature should be, then a design whose decisions are recorded as they land, those that are yours asked at the end. Always saves the spec to disk, runs planning checks and fresh-eyes review, then hands off to /code in a cleared conversation. Never implements.
+description: Spec a feature — goal-blind research, architect exploration, a short conversation about what the feature should be, a page of names, homes and build order that you edit, then a design, your decisions at the end. Always saves the spec to disk, runs planning checks and fresh-eyes review, then hands off to /code in a cleared conversation. Never implements.
 allowed-tools:
   [
     Bash,
@@ -22,18 +22,17 @@ allowed-tools:
 
 ## Phase dispatch
 
-Read each phase file on entry, not ahead. After compaction, re-read the current
-phase.
+Read each phase file on entry, and again after compaction.
 
 `~/.claude/skills/eng-spec/phases/<n>-<name>.md`: 1-ticket · 2-research ·
-3-scope · 4-explore · 5-interview · 5b-decisions · 6-finalize · 6b-review · 7-handoff
+3-scope · 4-explore · 5-interview · 5a-breakdown · 5b-decisions · 6-finalize · 6b-review · 7-handoff
 
 Omit `model` on every dispatch: frontmatter pins it.
 
 ## Who rules
 
-**The user says what the feature should be**, before the design, in the Phase 5 conversation. An answer binds like a
-ticket line.
+**The user says what the feature should be** in Phase 5's conversation, and rules on names, homes and build order
+on the Phase 5a page. Both bind like ticket lines.
 
 **The user rules on these**, in Phase 7 or by a Phase 5 answer that names the point; a bare "go" is no ruling. Mark
 them ⚠:
@@ -48,24 +47,23 @@ them ⚠:
 except those needing their own: tick each on your recommendation, mark it `show`, log the words and date.
 
 **You rule on these where Phase 5 left them open, and show them.** Mark their queue line `show`; Phase 7
-lists them, no reply needed:
+lists them:
 
 - who may see or do something, edge cases included;
 - personal data or credentials sent out, kept for good, or alive after their removal;
 - a choice that goes against an accepted decision record;
-- a new or changed glossary word;
-- a name stored for good;
+- a glossary word or stored name that the page lacks;
 - product behavior that the ticket leaves open.
 
 Everything else is yours: log it and go on. Plan each ⚠ line on your recommendation, but act on none before the
-user rules. Ask only in Phase 5's talk or Phase 7, never in a progress message. Never ask about work you leave out
+user rules. Ask only in Phases 5, 5a and 7, never in a progress message. Never ask about work you leave out
 or open an issue for it.
 
 ## Persistence and order
 
-The task directory is the memory. Persist each phase's output first:
-`00-ticket.md`, `01-questions.md`, `02-research.md`, `03-decisions.md`, then
-`spec.md`. Never ask for save approval or delete the artifacts at handoff.
+Persist each phase's output first:
+`00-ticket.md`, `01-questions.md`, `02-research.md`, `03-decisions.md`,
+`breakdown.md`, then `spec.md`. Never ask for save approval or delete the artifacts at handoff.
 
 Never let the architect absorb the goal-blind research step.
 

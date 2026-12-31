@@ -10,9 +10,8 @@ specific ruling and source under **Reasoning**.
 ## Settle the queue
 
 13. **Settle each line per Who rules in `SKILL.md`, and write it down before the next.**
-    The conversation gave you the bigger picture so that you can answer the small questions yourself. A line that
-    `## Intent` answers follows the answer; tick one it makes moot, and name the answer. For any other, do the reading
-    it needs and choose what serves `## Intent` best. Then `Edit` `03-decisions.md`: append the full four-field block
+    Tick a line that `## Intent` or `breakdown.md` answers or makes moot, and name the answer: no block. For any
+    other, do the reading it needs and choose what serves `## Intent` best. Then `Edit` `03-decisions.md`: append the full four-field block
     under `## Resolved`, tick its queue line, bump `Status:`. A ⚠ line gets its
     block too, on your recommendation, but no tick and no bump until the user rules.
 

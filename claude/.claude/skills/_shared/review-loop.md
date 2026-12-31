@@ -99,7 +99,7 @@ Text that several prompts share may stand in `<run folder>/prompt-parts.md`. Rea
 you Write it, and send no agent before this round's Write succeeded. If Write is refused, put the text in every prompt; `write_stop.py` does not take this file.
 
 The copy-reviewer and the domain-language-reviewer get `Repo root: <repo>. Run every command there.`, `Base: <commit of git -C <repo> merge-base <base> HEAD>` and `Ticket:` with the ticket's
-text, else the request, and with a plan `Plan: <plan>` and the exclusion below. The domain-language-reviewer also gets the `Rulings of the
+text, else the request, and with a plan `Plan: <plan>`, `The user's ruling on homes and names: <its breakdown.md>` and the exclusion below. The domain-language-reviewer also gets the `Rulings of the
 user:` block. In round 2 both get `Look only at what this diff changes:` and the path of the fix diff, when saved, then, whole, files one of its kind left unread.
 End both with `End with "Not read:" and each file in your scope whose diff you did not read whole, or none.` They get nothing else, not even `<notes>`.
 
@@ -122,7 +122,7 @@ When the diff against `<base>` was empty before the fix, write `Round-one fix di
 in place of that line and the diff, and save no `round1-fix.diff`.
 
 Then, with a plan: `plan: <plan>`. Then `Exclude the plan from review. Only for a plan under docs/plans/<task>/,
-exclude that task folder too. Of its files, open only the plan, acceptance-criteria.md, 00-ticket.md and 03-decisions.md.`
+exclude that task folder too. Of its files, open only the plan, breakdown.md, acceptance-criteria.md, 00-ticket.md and 03-decisions.md.`
 
 Then `<notes>`.
 

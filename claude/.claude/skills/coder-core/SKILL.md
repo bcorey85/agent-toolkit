@@ -5,7 +5,7 @@ description: Core directives for coder subagents. Preloaded into coder; not for 
 
 # Coder Core Directives
 
-<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date, or `Listed under Check these`; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide -->
+<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan, `breakdown.md` and `03-decisions.md` a ruling names the user and the date, or `Listed under Check these`; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide -->
 
 Before dependent edits, apply **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md`.
 

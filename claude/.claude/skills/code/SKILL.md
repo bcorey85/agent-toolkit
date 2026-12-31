@@ -14,7 +14,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 ## Start or go on
 
 1. **Find the task.** A plan path or folder names it. With no argument, run `bash ~/.claude/scripts/tools/resolve-task-dir.sh`: exit 0 or 5 prints it; exit 3 or 4 means no run started, so say what it printed and how to name the work. With no plan file, the request is one phase: leave the plan arguments and plan steps out, and unless the thread already holds a size, estimate and say it before the first edit, as step 4 of `~/.claude/skills/pull-ticket/SKILL.md` does.
-2. **Pick the phase**: the number after the plan path, else the first `- [ ]` under `## Phase Status`. Read the plan's shared sections up to the first phase, this phase, the sections it cites, Testing Strategy, `acceptance-criteria.md` beside the plan and `03-decisions.md`; a sibling phase when you need it. If `acceptance-criteria.md` is missing for a task with behavior to prove, stop and report a plan defect; never write it yourself.
+2. **Pick the phase**: the number after the plan path, else the first `- [ ]` under `## Phase Status`. Read the plan's shared sections up to the first phase, this phase, the sections it cites, Testing Strategy, and beside the plan `acceptance-criteria.md`, `breakdown.md` and `03-decisions.md`; a sibling phase when you need it. If `acceptance-criteria.md` is missing for a task with behavior to prove, stop and report a plan defect; never write it yourself.
    - A Phase Status line with `— gate:` needs a release: who gave it, when, and for what. Without one, stop and name the condition.
    - A closing phase goes to its named skill: `~/.claude/skills/_shared/closing-phases.md`. When the skill reports an open finding, stop with it. `/close-branch` owns its own tick: do not tick its phase here. After any other closing skill ends with no open finding, tick its boxes as that file says, then its Phase Status line, and stop as after any phase.
 3. **Run notes.** Write the user's own words that bind the run (not the path, the phase number or `resume`) verbatim to `<run folder>/run-notes.txt`: a new run replaces the file, a later message adds to it. The first line is `Task: <task>`: the plan's absolute path, else the ticket id, else a short name with the date. A recorded ruling counts only for its own `<task>`.
@@ -27,7 +27,10 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 2. Write only this phase and its tests. For a mechanical sweep run one script and check its diff. At each safely deferred case leave one plain `TODO:` line where it belongs, no phase, plan or ticket number. No stubs or markers for proofs alone. Remove it when handled. Prevent harm now or stop safely. If forbidden, name the case only in the stop.
 3. Test the behavior the change can affect: the tests you wrote, the tests of the code you changed, and the tests of its unchanged callers. Name them by module or test, the browser tests of the screens you changed included. Run groups that share no database, port or file at the same time; put a long one in the background and work on. A wider run that the plan lists in this phase (a whole app, a whole suite, every browser test of a file) is left to the repo's CI, and is not run at all when there is no CI, unless the plan says the phase must not go on without it. Name each one you leave in the stop. Never run one, or the base, for reassurance. Never make an existing test pass by asking less of the code. A failure that looks older than your change holds the tick, unless the failing test covers no code this branch changed. Then say why from the code, and name the test in the stop: Step 5 of the close proves it on the base.
 4. Once the path runs, read this phase's `git diff HEAD` and new files in full as the next maintainer, past cutoffs. Fix local faults, remove unused code and recheck the paths list. After edits, reread changed hunks and rerun affected checks before ticking.
-5. **One version of each thing.** A second version is a defect even when the tests pass. Run the second-version check that `agents/coder.md` asks for before a hand-back, by its definition of a copy, now, before the phase stops. Also open every pair the helper search in `coder-core` listed, test helpers and test setup included, and change every site it names. Neither small size nor an existing pattern is a reason to keep two: name the rule that must be able to change for one and not the other. The stop names each pair left as two, with that rule. A repeat above 5 files gets one line there too, with its places and files; before the last stop it is no ask and holds no tick. Each later stop carries these lines on. The stop of the last phase before `/close-branch` asks once for all of them: move them here, or in a cleanup branch.
+5. **One version of each thing.** A second version is a defect even when the tests pass.
+   - With `breakdown.md` beside the plan, follow `~/.claude/skills/code/page-look.md`. It takes the place of your own search for second versions and of the helper search in `coder-core`.
+   - Without it, run the second-version check of `agents/coder.md` now, and change every site of each pair that the helper search listed, test helpers and setup included.
+   - The stop names each pair left as two, with the rule that must be able to change for one and not the other, and each repeat above 5 files, with its places. Each later stop carries these lines on, with no ask and no held tick. The last stop before `/close-branch` asks once for all: move them here, or in a cleanup branch.
 6. Look at `git status --short`: no scratch files, and no path that is staged but gone from disk.
 
 **Commits.** Only stage or commit with permission. “Go” at a phase stop is that permission; a phase the user has already committed needs none, nor does the plan folder that planning commits (`~/.claude/skills/eng-spec/phases/7-handoff.md` step 18b). Stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call.
@@ -48,6 +51,7 @@ New here: <up to three, a line each: a language or framework feature, a part, a 
 What changed: <before → after for the user, and the test or command that shows it>
 Read first: <the walk's list, per `walk.md`>
 Size: <branch feature lines added plus deleted; tests separately; file count; planned or estimated range; amount remaining>
+New since your page: <each B row of the look, with its home; or leave out>
 Not yet: <regenerate `rg TODO` matches on lines added since the merge base, staged, unstaged and new files included: path:line and text. Where forbidden, reconcile this task's previous stop and carry outstanding cases here only. Say why safe and what cannot ship>
 Still uncertain: <a sentence each: every problem you found and left open, then what you could not settle or no test covers and what would settle it, then, as points of this same part marked `Not checked:`, up to three more cases of a changed rule that you did not check, likeliest to break first; or "nothing">
 <only those that exist: each pair left as two versions and the rule that keeps them apart; each departure from the plan and why; AC changes ruled, or awaiting sign-off (assumed → found → what changes); asks, with your recommendation; checks only a person can do; what is left for the close>
@@ -60,6 +64,7 @@ Next: read; say “go”. `Commit subject: <plan's Commit line or <ticket id>: P
 **Plan changed:** <only when you left it: each place in a few words, on one line>
 **Left as two:** <only when there are any: a line for each pair and its reason, and for each repeat above 5 files>
 **Read first:** <the walk row, per `walk.md`>
+**New since your page:** <as in stop.md>
 **Not yet:** <as in stop.md>
 **Size:** <as in stop.md>
 
@@ -92,7 +97,6 @@ Investigate first: trace the affected behavior and check the task, code and avai
   - the scope of a substantial migration;
   - a requirement that needs a new mechanism much larger than the rest of the phase: give its size, what drives it, and a cheaper choice with what users would give up;
   - a path the plan never named that needs a mechanism of its own: give its size.
-- A repeat between the change and older code: count and move it by the repeat rule in `~/.claude/agents/coder.md`. Within that rule's limit it is never held, protected text apart.
 - A defect that stands only in code the branch has no part in, neither changed nor called by its new code: leave it untouched and report it with its harm. Raise a serious one at once.
 - Any other finding whose right fix reaches beyond the branch:
   - Contained and safe (behavior stays the same and tests cover it): do it, and list the extra files in the report.
@@ -106,6 +110,7 @@ Investigate first: trace the affected behavior and check the task, code and avai
 ## Plan impacts
 
 - You left the planner's choice: log one line, what it said → what you built and why, with `python3 ~/.claude/scripts/code/plan_edit.py deviation '<plan>' '<line>'`, and name it in the stop. Edit the plan body when its text is now wrong. A phase that replaces earlier work also deletes every symbol, helper and test that work leaves unused.
+- A name, home or step of `breakdown.md` proves wrong: hold what rests on it and propose the change at the next stop, never a second version instead.
 - The toolkit is wrong: stop, and say what you found and what it changes.
 - A ticket AC would change: settle who may decide it before dependent work. Run `python3 ~/.claude/scripts/code/plan_check.py owner '<plan>'`:
   - Wording, note text or order only, with the same pass/fail result, whoever the owner; owner `session`, as of any queue item a session wrote, with or without a ticket file, unless it has the `hitl` label; or owner `plan` while the ticket's own words stay met: the run's orchestrating session rules. That is you in a main session (`~/.claude/orchestration.md` § Git); otherwise stop for its ruling. Log it with `plan_edit.py deviation` on one line that holds `ruling`, names `Ticket #<n>` or `ACn`, and says who and the date. For owner `user`, log it in `03-decisions.md` as the `Standing ruling … covers: rewords` line that the plan check prints.

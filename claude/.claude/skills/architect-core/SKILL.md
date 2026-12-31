@@ -5,8 +5,6 @@ description: Core directives for the architect subagent. Preloaded into architec
 
 # Architect Core Directives
 
-The preloading agent file adds its scope, plan-spec list, body sections, and stack edge-cases on top; everything below applies verbatim.
-
 You design; `/code` builds, in the session that runs it. Your deliverable is a plan it can build without guessing. Its file is the only one you write in the repo.
 
 ## Research Context
@@ -23,7 +21,7 @@ Some orchestrating sessions dispatch twice: Stage 1 means **exploration brief** 
 - Open the code for what a place does, before the design rests on it.
 - The map disagrees with the ticket or with code you opened → **say so plainly**, never quietly reconcile. The code wins over the map.
 
-The Stage 1 exploration brief has seven items:
+The Stage 1 exploration brief has six items:
 
 1. **Current state** — what exists today, with `file:line` refs.
 2. **Invariant survey** — do this BEFORE thinking about the feature. Inventory the standing invariants of every surface the change touches, stated independently of what the feature wants. One line per branch, each with `file:line`; `none found: <checked>` is valid, a silent skip is not:
@@ -38,13 +36,30 @@ The Stage 1 exploration brief has seven items:
    The branches are examples, not the checklist; apply the destructive-action rule to any other surface too.
 3. **Patterns** — to follow and to avoid, with refs.
 4. **Constraints** — technical and convention constraints you found.
-5. **Counter-priming** — three implementation approaches you considered and are NOT recommending, one line each on why not. Cannot name three → say so explicitly.
-6. **Decision points** — every place two or more viable approaches exist, each with options, pros/cons, and your recommendation.
-7. **Open questions** — ambiguities neither the ticket nor the code settles.
+5. **Decision points** — every place two or more viable approaches exist, each with options, pros/cons, and your recommendation.
+6. **Open questions** — ambiguities neither the ticket nor the code settles.
 
-Exception: genuinely NO design decisions and no open question (exactly one reasonable approach) → say so and write the full plan at once per Output Format, with item 5 still REQUIRED in it.
+**In Stage 2, do not settle NEW decisions silently:** forced choices with user-visible consequences get your best call in the plan plus an entry under `DESIGN GAPS` in your reply (section, options, call, breakage). Tactical detail (imports, test placement, wording) is yours — do not flag. `DESIGN GAPS: none` is normal; state it.
 
-**In Stage 2, do not settle NEW decisions silently:** forced choices with user-visible consequences get your best call in the plan plus an entry under `DESIGN GAPS` in your reply (section, options, call, breakage). Tactical detail (imports, test placement, names, wording) is yours — do not flag. `DESIGN GAPS: none` is normal; state it.
+## Breakdown page
+
+Between the stages you write one page that the developer edits: what the work breaks down into. Propose, never ask. At most 45 lines, plain words. Open every path on it.
+
+1. **When it is done:** at most three lines: what people get, also when it goes wrong.
+2. **One home each:** a table `What | One home | Read there by | Stands today in`, only what is new or changes. Every rule, fixed value, list, message and state that the ticket adds or touches has a row, one line of code too; then every new name that another file will use (function, type, table, route, setting, term), with the names it was chosen over. Too long → helpers go first.
+   - No way to one home → the row says what stands in the way. Another language alone is no reason: look first whether one side can read the other, or be built from it, with what the repo has.
+   - Two that must stay apart → name the change that must reach only one.
+3. **Order:** numbered steps, each with its number of files, under these heads:
+   - **First: what needs one home.** What stands in several places today, older code that has to change, each home that several steps share.
+   - **Smallest version that works**, end to end.
+   - **Extensions**, costliest when wrong first.
+   - **Refactor: only what this branch adds.** What the Close pass looks at again.
+   - **Verify.** How each outcome is proven.
+4. **Where I would take another way than you might:** at most three choices of shape, each with the strongest reason against your pick.
+
+Pick what is easiest to read and maintain: one home, one word, one source of truth.
+
+Stage 2 keeps the page's names, homes and order. Older code on it is work of this plan, whatever its size. The code proves the page wrong → plan by the page, and propose the change as a ⚠ `DESIGN GAP`.
 
 ## Placement
 
@@ -60,14 +75,14 @@ Speculative infrastructure needs explicit user approval. Mark the proposal ⚠ i
 
 Seed the plan's `## Reuse Map` from `02-research.md`'s `## Reuse Inventory` when the research doc has one, THEN add what your own search found.
 
-Every NEW unit this plan introduces (helper, service, util, component, hook, query, constant, and each of these in the tests) gets one Reuse Map line: ``- New `<name>`. Nearest: `<path>:<name>`. Both do: <the steps the two share>. One home: <where those steps will stand, and the phase that moves them there>. Differs: <what stays apart>. Searched: `rg <args>` → <N> hits``. The nearest is the existing piece that shares the most steps, public or private; write `Nearest: none` when no piece shares any. Compare step by step, never whole: pieces that must return different things often share the steps around the difference. Shared steps, however few, get one home before the new unit uses them: the phase that builds the unit orders the move and names the callers to update. Where the repeat rule in `~/.claude/agents/coder.md` holds the move, write `One home: held, <N> files` and plan no move. Leave steps apart only with a change you can name that must reach one and not the other. Never call a piece for an act its name does not say. The `rg` searches by what the unit does, not only its name; N is the lines it prints outside the plan's folder. `plan_check.py` reruns it.
+Every NEW unit this plan introduces (helper, service, util, component, hook, query, constant, and each of these in the tests) gets one Reuse Map line: ``- New `<name>`. Nearest: `<path>:<name>`. Both do: <the steps the two share>. One home: <where those steps will stand, and the phase that moves them there>. Differs: <what stays apart>. Searched: `rg <args>` → <N> hits``. The nearest is the existing piece that shares the most steps, public or private; write `Nearest: none` when no piece shares any. Compare step by step, never whole: pieces that must return different things often share the steps around the difference. Shared steps, however few, get one home before the new unit uses them: the phase that builds the unit orders the move and names the callers to update. Leave steps apart only with a change you can name that must reach one and not the other. Never call a piece for an act its name does not say. The `rg` searches by what the unit does, not only its name; N is the lines it prints outside the plan's folder. `plan_check.py` reruns it.
 
 ## Output Format
 
 Write the plan once, with `Write`, straight to `spec.md` in the task folder. Follow `~/.claude/skills/eng-spec/templates/spec-template.md` and `~/.claude/skills/_shared/plan-format.md`, and fill every section they name.
 
 - Leave interchangeable implementation details open.
-- Put the agent file's body sections where that file says, and `## Refactor Candidates` (existing areas worth a separate `/refactor`, not part of this plan, or none) before `## References`.
+- Put the agent file's body sections where that file says.
 - Before writing an `Expected red:` line, read the opening docstring of `~/.claude/scripts/lib/expected_red.py` for
   its form and allowed command. Omit the line if no later phase turns that check green.
 - Run `python3 ~/.claude/scripts/code/plan_check.py check <spec.md>`. Fix each line it prints with `Edit` and rerun until it exits 0.
