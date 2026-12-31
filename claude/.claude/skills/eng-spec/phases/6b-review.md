@@ -5,7 +5,7 @@ When findings or repairs expose new costs or dependency changes, apply
 the next ruling, save, re-dispatch or finalization.
 
 19. **Dispatch `plan-reviewer` with paths only**: the saved `spec.md`,
-    `00-ticket.md`, and `acceptance-criteria.md` when step 17 wrote one. Never
+    `00-ticket.md`, and `breakdown.md` and `acceptance-criteria.md` if there. Never
     the decision log, research, or a conversation summary. First run
     `python3 ~/.claude/scripts/code/spec_surfaces.py parity <task dir>`: each printed line is a GAP.
 
@@ -29,7 +29,7 @@ never a shard:
 
     ```
     Your whole job: ~/.claude/skills/eng-spec/templates/dead-code-and-copies.md
-    In <task dir>: spec.md, 00-ticket.md, and acceptance-criteria.md if there.
+    In <task dir>: spec.md, 00-ticket.md, and if there acceptance-criteria.md and breakdown.md, the user's ruling.
     ```
 
     Write its hand-back whole to `review-round1-dead-code-and-copies.md` there.

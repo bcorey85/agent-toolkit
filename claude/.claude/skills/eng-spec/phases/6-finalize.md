@@ -1,8 +1,8 @@
 # Phase 6: Architect finalization and acceptance criteria
 
 15. **Send the `architect` one `SendMessage`:** Stage 2, write `<task dir>/spec.md` per your Output Format, from
-    `03-decisions.md` (path only; its `## Intent` binds the plan like the ticket).
-    Only on failure, re-dispatch fresh with the verbatim brief, `02-research.md` and `03-decisions.md`.
+    `03-decisions.md` and `breakdown.md` (paths only; `## Intent` and the page bind the plan like the ticket).
+    Only on failure, re-dispatch fresh with the verbatim brief, `02-research.md` and both.
 
     **From then on the file is yours.** Make every later change yourself with `Edit`; never send the architect a
     ruling, a gap or a repair. Read the code or run the probe a change rests on first, then change every phase, count
@@ -19,8 +19,6 @@
       plan alone (command, output or test)? Resolve underspecification
       as a `DESIGN GAP`. For behavioral checks ask: would a real regression
       fail and an equivalent rewrite pass? Replace misleading checks.
-    - `## Approaches Considered and Not Taken`: only the architect's rejected
-      approaches and failure modes. Include their count if under three; never pad.
     - `## Decisions`: one line per resolved block (number, Choice, `user <date>` if theirs, code-affecting
       Trade-off). Explain an empty list. Keep research and decision log beside the spec.
     - State facts once. Put edge cases in their owning phase, user-only facts

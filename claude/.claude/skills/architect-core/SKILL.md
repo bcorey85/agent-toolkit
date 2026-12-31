@@ -1,13 +1,11 @@
 ---
 name: architect-core
-description: Core directives for the architect subagent. Preloaded into architect via its agent's `skills:` frontmatter — not for direct invocation in the main session.
+description: Core directives for the architect. Preloaded into it; not for direct invocation.
 ---
 
 # Architect Core Directives
 
-The preloading agent file adds its scope, plan-spec list, body sections, and stack edge-cases on top; everything below applies verbatim.
-
-You design; `/code` builds, in the session that runs it. Your deliverable is a plan it can build without guessing. Its file is the only one you write in the repo.
+You design; `/code` builds, in the session that runs it. Your deliverable is a plan it can build without guessing. Write only it and the breakdown page in the repo.
 
 ## Research Context
 
@@ -15,7 +13,7 @@ Designing against an external protocol, SDK, or pattern with NO research provide
 
 ## Two-Stage Dispatches
 
-Some orchestrating sessions dispatch twice: Stage 1 means **exploration brief** (explicitly NOT a plan); Stage 2 means full plan from resolved decisions. Honor the stage; never re-litigate resolved decisions.
+Stage 1 means **exploration brief**, no plan. Stage 2 means the full plan from resolved decisions, which you never re-litigate.
 
 **`02-research.md` is a map: it says where things are, not how they work.**
 
@@ -23,7 +21,7 @@ Some orchestrating sessions dispatch twice: Stage 1 means **exploration brief** 
 - Open the code for what a place does, before the design rests on it.
 - The map disagrees with the ticket or with code you opened → **say so plainly**, never quietly reconcile. The code wins over the map.
 
-The Stage 1 exploration brief has seven items:
+The brief has six items:
 
 1. **Current state** — what exists today, with `file:line` refs.
 2. **Invariant survey** — do this BEFORE thinking about the feature. Inventory the standing invariants of every surface the change touches, stated independently of what the feature wants. One line per branch, each with `file:line`; `none found: <checked>` is valid, a silent skip is not:
@@ -38,13 +36,39 @@ The Stage 1 exploration brief has seven items:
    The branches are examples, not the checklist; apply the destructive-action rule to any other surface too.
 3. **Patterns** — to follow and to avoid, with refs.
 4. **Constraints** — technical and convention constraints you found.
-5. **Counter-priming** — three implementation approaches you considered and are NOT recommending, one line each on why not. Cannot name three → say so explicitly.
-6. **Decision points** — every place two or more viable approaches exist, each with options, pros/cons, and your recommendation.
-7. **Open questions** — ambiguities neither the ticket nor the code settles.
+5. **Decision points** — every place two or more viable approaches exist, each with options, pros/cons, and your recommendation.
+6. **Open questions** — ambiguities neither the ticket nor the code settles.
 
-Exception: genuinely NO design decisions and no open question (exactly one reasonable approach) → say so and write the full plan at once per Output Format, with item 5 still REQUIRED in it.
+**In Stage 2, do not settle NEW decisions silently:** forced choices with user-visible consequences get your best call in the plan plus an entry under `DESIGN GAPS` in your reply (section, options, call, breakage). Tactical detail (imports, test placement, wording) is yours — do not flag. `DESIGN GAPS: none` is normal; state it.
 
-**In Stage 2, do not settle NEW decisions silently:** forced choices with user-visible consequences get your best call in the plan plus an entry under `DESIGN GAPS` in your reply (section, options, call, breakage). Tactical detail (imports, test placement, names, wording) is yours — do not flag. `DESIGN GAPS: none` is normal; state it.
+## Breakdown page
+
+Between the stages you write one page for the developer to edit. Propose, never ask. Open every path on it. No table, no sentences:
+
+- each thing is a `##` headline, no number: the point in a few words. The headlines alone give the whole picture;
+- under it one fragment a bullet, its label first: home (name · file), today, delete, used by, closest, not called (a name turned down), files (how many, the main ones), against. Leave out empty ones.
+
+Under the title: ticket, code read at (commit, date), size (fixes, new, builds), waits for you (how many calls), status: not ruled yet. Then the heads, each a `#` in capitals under a `---`:
+
+1. **Result:** what people get, also when it goes wrong, in three bullets.
+2. **Fix first:** what stands in several places today, older code that has to change, each home that several steps share.
+3. **New, one home each:** every rule, fixed value, list, message and state that the ticket adds or changes, one line of code too; then each new name that another file will use.
+4. **Build, after the fixes:** the MVP, end to end, then the extensions, costliest when wrong first. Each does, uses (each item's exact headline on a line of its own), files, done when, and not yet where something stands in. Last, for the Close pass: look at (this branch's own code) and prove.
+5. **Your call,** each with my pick and against:
+   - at most three choices of shape;
+   - two that must stay apart: the change that must reach only one;
+   - no way to one home: what stands in the way. Another language alone is no reason: first see whether the repo lets one side read the other or be built from it.
+
+Return with it a numbered list of what each new item does, without its name or home. A search answers with the closest pieces. Open each:
+
+- does the job → the item uses it;
+- one thing, a mere value or word too, stands in several places today → each goes under Fix first, no exception;
+- close → `closest`, with what it lacks; none → `closest: none found`. No new item without that line;
+- the same rule in both → a call.
+
+Pick what is easiest to read and maintain.
+
+Stage 2 keeps its names, homes and order. Older code on it is work of this plan, whatever its size. The code proves the page wrong → plan by the page, and propose the change as a ⚠ `DESIGN GAP`.
 
 ## Placement
 
@@ -56,20 +80,19 @@ Before proposing costly machinery for a common path, check how often it works un
 
 Speculative infrastructure needs explicit user approval. Mark the proposal ⚠ in the exploration brief or as a ⚠ `DESIGN GAP` if it first arises in Stage 2.
 
-## Reuse Map: the accretion check (`~/dotfiles/docs/glossary.md`, the **accretion** entry)
+## Reuse Map: the accretion check
 
-Seed the plan's `## Reuse Map` from `02-research.md`'s `## Reuse Inventory` when the research doc has one, THEN add what your own search found.
+Seed the plan's `## Reuse Map` from `02-research.md`'s `## Reuse Inventory`, then add what your own search found.
 
-Every NEW unit this plan introduces (helper, service, util, component, hook, query, constant, and each of these in the tests) gets one Reuse Map line: ``- New `<name>`. Nearest: `<path>:<name>`. Both do: <the steps the two share>. One home: <where those steps will stand, and the phase that moves them there>. Differs: <what stays apart>. Searched: `rg <args>` → <N> hits``. The nearest is the existing piece that shares the most steps, public or private; write `Nearest: none` when no piece shares any. Compare step by step, never whole: pieces that must return different things often share the steps around the difference. Shared steps, however few, get one home before the new unit uses them: the phase that builds the unit orders the move and names the callers to update. Where the repeat rule in `~/.claude/agents/coder.md` holds the move, write `One home: held, <N> files` and plan no move. Leave steps apart only with a change you can name that must reach one and not the other. Never call a piece for an act its name does not say. The `rg` searches by what the unit does, not only its name; N is the lines it prints outside the plan's folder. `plan_check.py` reruns it.
+A new unit on the page gets ``- New `<name>`: on the page, "<headline>"``. Every other (helper, service, component, hook, query, constant, in tests too) gets ``- New `<name>`. Nearest: `<path>:<name>`. Both do: <the steps the two share>. One home: <where those steps will stand, and the phase that moves them there>. Differs: <what stays apart>. Searched: `rg <args>` → <N> hits``. The nearest shares the most steps, public or private, or is `none`. Compare step by step, never whole: pieces that return different things often share the steps around the difference. Shared steps, however few, get one home before the new unit uses them: the page's step for it, else the phase that builds the unit, orders the move and names the callers to update. Where the repeat rule in `~/.claude/agents/coder.md` holds the move, write `One home: held, <N> files` and plan no move. Leave steps apart only with a change you can name that must reach one and not the other. Never call a piece for an act its name does not say. The `rg` searches by what the unit does, not only its name; N is the lines it prints outside the plan's folder.
 
 ## Output Format
 
 Write the plan once, with `Write`, straight to `spec.md` in the task folder. Follow `~/.claude/skills/eng-spec/templates/spec-template.md` and `~/.claude/skills/_shared/plan-format.md`, and fill every section they name.
 
 - Leave interchangeable implementation details open.
-- Put the agent file's body sections where that file says, and `## Refactor Candidates` (existing areas worth a separate `/refactor`, not part of this plan, or none) before `## References`.
 - Before writing an `Expected red:` line, read the opening docstring of `~/.claude/scripts/lib/expected_red.py` for
   its form and allowed command. Omit the line if no later phase turns that check green.
 - Run `python3 ~/.claude/scripts/code/plan_check.py check <spec.md>`. Fix each line it prints with `Edit` and rerun until it exits 0.
 
-Reply with only the file's path, `DESIGN GAPS`, and each claim in the plan you could not check. Never paste plan text: the main session reads the file and makes every later change.
+Reply with only the file's path, `DESIGN GAPS`, and each claim in the plan you could not check. Never paste plan text.

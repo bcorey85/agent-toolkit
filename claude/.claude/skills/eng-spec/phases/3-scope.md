@@ -21,11 +21,6 @@
    Upgrade mid-run: queue >5 decisions, a changed access boundary, or a migration, index, table, endpoint or
    dependency the ticket did not imply → DEEP, say so.
 
-   A well-written ticket, or one with an approach, still must meet every GO-LEAN condition.
-
    Go-lean: draft the plan from existing patterns, then enter Phase 6 at
    step 16. Use STANDARD's checks and rounds. With no rulings, `## Decisions` reads
-   `None — pure configuration; see Constraints.` and
-   `## Approaches Considered and Not Taken` reads `N/A — go-lean path (no architect ran)`.
-
-   Any real design decision invalidates GO-LEAN: dispatch the architect.
+   `None — pure configuration; see Constraints.`

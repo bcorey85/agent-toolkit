@@ -22,9 +22,8 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
 - A rule is tested at one layer. Each other entry point that applies it gets at most one wiring test.
 - Plan one working commit per review: trigger → result → proof. First only the happy path or simplest ticket AC. Prove the actual effect then (for a write, inspect saved contents, not just the reply). Prevent wrong writes, sends, deletions and disclosures now or block safely. Show what waits, why safe and any rollout limit.
 - Group later cases by decision and consequence, costliest when wrong first. Combine tiny variants; split by state or caller, never layer. Later proofs may show distinct outcomes, never substitute for the first proof. No parallel builds before the first result.
-- Bring shared pieces with first use. Only a rollout, parallel lane or public promise needing them earlier warrants a prerequisite: prove compatibility, then actual use.
-- If existing code blocks the first loop, first reshape one rule with current callers. Prove unchanged outcomes and failures. No future helpers.
-- Once the files are listed, estimate feature additions plus deletions per file from the real length of a like file, never backwards from a limit. Status rows add them up; a branch stays under 2,000. Aim for ~200 per sitting, prep included through loop one. Tests separately; fit both in one read. Recut past ~10 substantive files or half the branch in commit one, the first two or through the first result. Trim to one caller and outcome, never safeguards. If inseparable, append `— atomic: <size and why>`. Never pad.
+- The phases keep the order of `breakdown.md`: older code and homes known to be needed come before the first result, each proven to leave today's outcomes and failures unchanged. Bring any other shared piece with its first use.
+- Once the files are listed, estimate feature additions plus deletions per file from the real length of a like file, never backwards from a limit. Status rows add them up; a branch stays under 2,000. Aim for ~200 per sitting, prep included through loop one. Tests separately; fit both in one read. Recut, but never a step of that page, past ~10 substantive files or half the branch in commit one, the first two or through the first result. Trim to one caller and outcome, never safeguards. If inseparable, append `— atomic: <size and why>`. Never pad.
 - Verify infrastructure-only steps fully in Automated Verification; state `Manual Verification: N/A (infra-only)`.
 - Success Criteria give observable assertions and real project commands.
 - Each Automated Verification item takes one of four shapes:
@@ -47,7 +46,7 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
   - `/code` and the review leave that check out until Phase `<id>` is done.
   - The plan check refuses any other form.
 - With a tracked glossary, `spec.md` has `## Domain Language`; a word ruling is ``Word ruling by <who> at <YYYY-MM-DD>: use `<word>`[, not `<retired>`[, `<retired>`...]][ in output]``. `plan_check.py` checks both.
-- Each new unit's `## Reuse Map` line carries its search (architect-core Reuse Map); `plan_check.py` reruns it and fails a count that differs.
+- Each new unit's `## Reuse Map` line has the form of architect-core § Reuse Map; `plan_check.py` checks it.
 - Name every file a phase changes in a `**File**:` or `**Files**:` entry of its own section.
 - Manual Verification items are DRIVEABLE scenarios — exact command, request,
   or interaction plus expected result. Items only a human can judge (visual

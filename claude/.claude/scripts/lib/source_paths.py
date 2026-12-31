@@ -123,6 +123,11 @@ def is_migration_metadata(lowered_path):
     return name == "_journal.json" or name.endswith("_snapshot.json")
 
 
+def is_migration_path(path):
+    """Whether the file sits in a `migrations` folder."""
+    return "migrations" in path.split("/")[:-1]
+
+
 def is_uncounted_path(path):
     lowered = path.lower()
     name = lowered.rsplit("/", 1)[-1]

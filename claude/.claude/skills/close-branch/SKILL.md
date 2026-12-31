@@ -41,7 +41,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 **Base.** Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep` at root, adding `--base <ref>` for `base=<ref>`. Keep `<base>`, prompt and sweep. Ignore the `Run row:` line and `NEXT:`.
 
-**Hygiene.** Seed Step 2 with `branch-prep`'s added TODOs in code and docs (actual gaps, not examples), plus this task's outstanding `Not yet:` cases. Implement and verify, or get scope approval and show the separate ticket before removing the comment. Check changed docs on `<base>...HEAD` for `pending.*(gate|phase|run)|TBD|TODO|FIXME`, whole files, old lines too; list new `*<ticket-id>*` scripts under `scripts/` or `bin/`.
+**Hygiene.** Seed Step 2 with `branch-prep`'s added TODOs in code and docs (actual gaps, not examples), plus this task's outstanding Not yet cases. Implement and verify, or get scope approval and show the separate ticket before removing the comment. Check changed docs on `<base>...HEAD` for `pending.*(gate|phase|run)|TBD|TODO|FIXME`, whole files, old lines too; list new `*<ticket-id>*` scripts under `scripts/` or `bin/`.
 
 **Landing.** When the repo's CLAUDE.md or the lane brief says `merge_gate.py` lands this branch, run `python3 ~/.claude/scripts/tools/lane_check.py .` here, and again before Step 6 if the branch changed since. A `settled` failure is an ask: never write its `asked` line without a ruling. Any other `FAIL` except `excluded` is a blocking finding for Step 3; one still failing before Step 6 stays open and stops cleanup.
 
@@ -49,7 +49,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 1. Run `python3 ~/.claude/scripts/lib/close_state.py preflight . --base <base>`. Stop on refusal.
 2. Run `python3 ~/.claude/scripts/code/write_stop.py --start close-review-loop.md --repo '<repo>'`. Start the findings list in `<state>` with these, status `open`:
-   - from `<run folder>/stop.md`, when it is of this task: each point under `Still uncertain:` (without that heading, every limit, untested part or open point), each unanswered ask and each check only a person can do;
+   - from `<run folder>/stop.md`, when it is of this task: each point under Still uncertain (without that heading, every limit, untested part or open point), each unanswered ask and each check only a person can do;
    - from a list of this task that was just moved: each line still `open` or `fix`, and each `ask` without a ruling.
 
    Write `<state>` after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding with its status (`open`, `fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`, `deferred: <reason>`, `reported`, or the end that Step 3 gives an item of the two lists), each ruling with who and when, each check result, each stray, and each unread or partly read file with its reviewer.
@@ -68,7 +68,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
    - `copy-reviewer` and `domain-language-reviewer`: only the prompt of the review loop's § Step 3 for these two.
    - `test-reviewer`, when the branch changes a test file or the task has criteria: the review loop's § Step 3 prompt with its `scope: cull` lines. A test that holds a wrong value in place comes first, then a weak assertion, then a cull.
    - `docs-reviewer`, only when the branch changes an API, a config, a command or a doc: the same review-loop prompt.
-   - `plan-verifier`, with criteria: this prompt. Never check the criteria yourself in its place. Keep each verdict and its evidence in `<state>`.
+   - `plan-verifier`, with criteria or a `breakdown.md`: this prompt. Never check the criteria yourself in its place. Keep each verdict and its evidence in `<state>`.
 
      ```
      repo: <repo>
@@ -79,6 +79,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
      decision log: <task dir>/03-decisions.md (when present; read for sign-offs)
      diff scope: base <base>; `git diff <base>` covers committed and uncommitted changes
      criteria file: <acceptance-criteria.md, when present>
+     page: <breakdown.md, when present>
      ```
 5. While they run, read the diff yourself for a behavior change, a dropped case or a cross-file break. Run nothing that rewrites files.
 6. With every report in, take the snapshot again. When it is not `<first tree>`, name the files of `git diff --name-only <first tree> <new tree>` and stop. Save it in `<state>` as `reviewed_through`.
@@ -102,6 +103,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 - `apart`: two texts on the screen, or two limits. Name the change to one that must not reach the other.
 - `untrue`: the code does not do what the item says. Cite the line.
 
+A second version of a home on `breakdown.md` ends only as `fix`, `held` or `ask`, unless the user has ruled on it since. What that page keeps apart ends as `ticket`.
 Before two texts on the screen become one, look for a change to one that must not reach the other. There is one → `apart`.
 After a change of a name, search the whole repo for the old word, tests, docs and stored fields too. Change each use with that meaning, and list each one left with its reason.
 
@@ -134,9 +136,9 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 
 ## Step 5: criteria, then the checks
 
-1. **Criteria.** With criteria, send a fresh `plan-verifier` the Step 2 prompt, the verdicts with their evidence, the path of a fix diff up to the tree now, and:
+1. **Criteria.** With criteria or a page, send a fresh `plan-verifier` the Step 2 prompt, the verdicts with their evidence, the path of a fix diff up to the tree now, and:
    - `recheck` and the head;
-   - each AC not yet met, and each whose code or tests changed since its answer;
+   - each AC and page home not yet met, and each whose code or tests changed since its answer;
    - every item not fixed or disproved, asked and ruled ones too, with each AC it breaks (not met without the sign-off it needs);
    - the plan's Manual Verification items.
 
@@ -170,6 +172,7 @@ The parts of the report:
 ```
 **<Ready to commit, or not finished and why>.** <criteria met, of all; credit recorded, or why not; a missing `stop.md`>
 **Findings:** <how many fixed, shown wrong and deferred; the fixes a user notices most>
+**Page:** <homes on `breakdown.md`, how many hold, and why each other one does not>
 **Checks:** <what passed; each that failed; each not run or left to CI>
 **Not reviewed:** <each file and fix no reviewer read, or "nothing">
 **Only a person can check:** <how many checks, named by phase or AC; the report has the steps>

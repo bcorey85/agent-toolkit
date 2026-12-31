@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""List phase and close stops waiting for a person, oldest first. A commit or a clock cannot tell us who replied."""
+"""List phase and close stops waiting for a person, oldest first. A commit or a clock cannot tell us who replied.
+
+--check validates one stop and keeps a copy of it in `stops/` beside it, so a later stop does not end its text."""
 
 import argparse
 import os
@@ -17,7 +19,7 @@ import script_core
 import script_utils
 from git_calls import REPO_ENVIRONMENT_NAMES
 from plan_sections import PHASE_ID, PHASE_RISK
-from stop_file_names import CLOSE_REVIEW_STOP_FILE, RUN_NOTES_FILE, STOP_FILE
+from stop_file_names import CLOSE_REVIEW_STOP_FILE, EARLIER_STOPS_FOLDER, RUN_NOTES_FILE, STOP_FILE
 
 HEADER = re.compile(rf"Waiting: (yes|no) (\S+) ({PHASE_ID}|close|hold|\?) ({PHASE_RISK}|\?) ([0-9]+|\?) ([0-9]+|\?)")
 # A misplaced or damaged mark isn't an old stop. Only a full HEADER can say the wait ended.
@@ -197,12 +199,29 @@ def show(stops, unmarked, errors):
         print(f"Unmarked: {len(unmarked)} (current branches: {display(', '.join(sorted(set(unmarked))))})")
 
 
+def text_below_mark(path):
+    return path.read_text(encoding="utf-8").partition("\n")[2]
+
+
+def keep_copy(stop):
+    """Save an accepted stop under its time and phase. A reply turns only its mark to `no`: no new copy."""
+    folder = stop.path.with_name(EARLIER_STOPS_FOLDER)
+    folder.mkdir(exist_ok=True)
+    text = text_below_mark(stop.path)
+    if any(text_below_mark(kept) == text for kept in folder.glob("*.md")):
+        return
+    written = time.strftime("%Y-%m-%d-%H%M%S", time.localtime(stop.written))
+    label = re.sub(r"[^a-z0-9]+", "-", stop.label.lower()).strip("-") or "unknown"
+    script_core.write_text_atomically(folder / f"{written}-{label}.md", stop.path.read_text(encoding="utf-8"))
+
+
 def check_stop(path):
     try:
         stop = read_stop(path.absolute())
         if not stop:
             raise ValueError("missing stop file")
         check_worktree(stop)
+        keep_copy(stop)
     except (ValueError, OSError, RuntimeError) as error:
         print(display(f"{path}: {error}"), file=sys.stderr)
         return 1

@@ -3,7 +3,7 @@
 import re
 
 PLAN_FILE_PATTERN = re.compile(
-    r"^(?:00-ticket|01-questions|01-leak-check|02-research|03-decisions|04-exploration|05-plan-review-r[0-9]+"
+    r"^(?:00-ticket|01-questions|01-leak-check|02-research|03-decisions|04-exploration|breakdown|05-plan-review-r[0-9]+"
     r"|plan-review-round[0-9]+|plan|spec|acceptance-criteria|(?:(?:spec|plan)-)?review-shard-[A-Za-z]+"
     r"|[0-9]+-(?:backend|frontend)-plan|review-round[0-9]+-shard-[A-Za-z]+)\.md$"
 )

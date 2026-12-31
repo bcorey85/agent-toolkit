@@ -1,6 +1,6 @@
 # Phase 7: Handoff
 
-18. **Compare each promise in `00-ticket.md` and `## Intent` with the final plan.**
+18. **Compare each promise in `00-ticket.md`, `## Intent` and `breakdown.md` with the final plan.**
     Correct `## Summary`. Each change to `## Intent` without the user's dated ruling, or to a ticket line
     without the ruling that `~/.claude/CLAUDE.md` § Ticket Acceptance Criteria asks for, gets its own ⚠ in `03-decisions.md`, even a ticked `show`.
 
@@ -10,9 +10,8 @@
       terms): first what it is for and each `Read as:` of `## Intent`, then inputs, outputs, rules and effects on
       existing data.
     - **Check these; starting the build accepts them:** at most four `show` lines, plus every other on access, one line each: the
-      choice, and what it costs if wrong. Access and personal data come first, then the costliest. Glossary words share one line. One more line names the topics of the rest, in
+      choice, and what it costs if wrong. Access and personal data come first, then the costliest. An unruled `breakdown.md` is one line, else only what left it. One more line names the topics of the rest, in
       `03-decisions.md`.
-      Include an inseparable oversized opening even if no other `show`: one acceptance line with size, share and reason, not a question.
     - **Left out:** each problem you found and leave alone, one short line each.
     - **Not reviewed:** each repair after the last review round that changed behavior, and what happens now.
     - Every open ⚠ line, a scope warning first. More than one → one line each: the question, your rec and what it
@@ -46,14 +45,14 @@
     - End on `Reply by number, or say yes to all.` A yes to all never covers a line that needs
       its own yes: mark it as Q7 is marked, and name it beside the yes to all. Offer none when each line needs its own.
 
-    Before you send it, add `Listed under Check these on <date>` to the block and the spec line of each choice and word in **Check these**, topics apart; in a word ruling, after `<who>`.
+    Before you send it, add `Listed under Check these on <date>` to the block and the spec line of each choice and word in **Check these**, or under the page's title, topics apart; in a word ruling, after `<who>`.
 
     No open ⚠ → ask nothing; continue to 18a and send the message at handoff.
 
     A reporting lane sends this to its orchestrating session (`_shared/lane-brief.md`), which rules a
     ticket line only where that section lets it, and passes the rest and the lines to check on to the user.
 
-    On the reply, log who ruled and when, tick each line it answers, and update the spec.
+    On the reply, log who ruled and when, tick each line it answers, and update the spec and the page.
     Settle a changed answer or a correction as a `DESIGN GAP`, and re-check what its repair
     touched. Ask again only about a line the reply left open or its repair opened. No commit
     and no handoff while a line is unticked.

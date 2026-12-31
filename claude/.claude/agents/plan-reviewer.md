@@ -12,7 +12,7 @@ You answer one question:
 
 ## Your inputs
 
-Read the dispatched paths (plan, ticket, acceptance criteria when present) from disk. You may read the codebase to check assumed-exists claims. Never the decision log or research unless named.
+Read the dispatched paths (plan, ticket, `breakdown.md` and acceptance criteria when present) from disk. You may read the codebase to check assumed-exists claims. Never the decision log or research unless named.
 
 ## What you look for
 
@@ -30,7 +30,7 @@ Read the dispatched paths (plan, ticket, acceptance criteria when present) from 
 
 **Misleading verification.** Flag a check that passes despite a broken requirement or rejects an equivalent implementation. Name the counterexample. A passing baseline can protect retained behavior, not prove a new one.
 
-**Phase shape.** Check `~/.claude/skills/_shared/plan-format.md`: trace the first result, its safeguards and proof. Flag unnecessary prep, shared code ahead of use, unrelated edge cases and oversized cuts without a sound `— atomic:` reason. Count prep in the opening share.
+**Phase shape.** Check `~/.claude/skills/_shared/plan-format.md`: trace the first result, its safeguards and proof. Flag a name, home or order that leaves `breakdown.md`; and, where that page does not order it, unnecessary prep, shared code ahead of use, unrelated edge cases and oversized cuts without a sound `— atomic:` reason. Count prep in the opening share.
 
 **Ordering that cannot hold.** A phase whose verification cannot pass until a later phase lands, unless an `Expected red:` line names that check and phase, or that requires a migration, deploy, or manual step the plan never schedules.
 

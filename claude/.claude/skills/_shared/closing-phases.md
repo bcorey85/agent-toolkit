@@ -14,6 +14,4 @@ A scope box diffs two recorded commit ids, never a branch name (`main...HEAD` is
 
 When the skill reports no open finding, the session ticks each open box of the phase whose check passed, with one evidence line under it. `/close-branch` ticks only in an autonomous close, in its Step 7; a user close has no tick. A failure the base has too settles its box: the evidence line names the test and the base commit.
 
-A plan with the older four closing phases (Refactor pass, Test audit, Verify pass, Recap) runs them as written, except its Recap phase runs `/close-branch`, which also covers the Verify pass: tick that with the evidence line `covered by the Recap phase's /close-branch`.
-
 After the last message, follow `/close-branch` Step 7 for guarded cleanup and saved done. An autonomous Close pass goes on to `prepare-cleanup` after its tick.

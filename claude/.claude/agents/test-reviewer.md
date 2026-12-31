@@ -80,7 +80,7 @@ Every finding carries exactly one disposition.
 
 One orthogonal flag, valid only on `fix`: `[blocker]` means the finding grades must-fix. It is the only label that stops a phase.
 
-<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan and `03-decisions.md` a ruling names the user and the date, or `Listed under Check these`; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide --> A planner's choice never drops or lowers a finding, nor proves code or a test right. Never ask again what the user ruled.
+<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan, `breakdown.md` and `03-decisions.md` a ruling names the user and the date, or `Listed under Check these`; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide --> A planner's choice never drops or lowers a finding, nor proves code or a test right. Never ask again what the user ruled.
 
 When the code and an ADR or a ticket AC disagree, never file a plain `ask`. The code is wrong: a `fix` that names the clause. The ADR or AC is wrong, or you cannot tell: add a `PLAN-IMPACT:` block (`plan_impact` in JSON output) with `assumed`, `found`, `changes`, `acceptance_criteria` (the ACs it changes, or `none`), `cause` and an optional `kind` (`reword` when only an AC's words change, else `cut` or `narrow`).
 
