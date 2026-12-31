@@ -79,6 +79,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
      decision log: <task dir>/03-decisions.md (when present; read for sign-offs)
      diff scope: base <base>; `git diff <base>` covers committed and uncommitted changes
      criteria file: <acceptance-criteria.md, when present>
+     page: <breakdown.md, when present>
      ```
 5. While they run, read the diff yourself for a behavior change, a dropped case or a cross-file break. Run nothing that rewrites files.
 6. With every report in, take the snapshot again. When it is not `<first tree>`, name the files of `git diff --name-only <first tree> <new tree>` and stop. Save it in `<state>` as `reviewed_through`.
@@ -102,7 +103,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 - `apart`: two texts on the screen, or two limits. Name the change to one that must not reach the other.
 - `untrue`: the code does not do what the item says. Cite the line.
 
-A second version of a row of `breakdown.md` ends as `fix`, `held` or `ask`, never as `apart` or `untrue`. What that page keeps apart ends as `ticket`.
+A second version of a row of `breakdown.md` ends only as `fix`, `held` or `ask`, unless the user has ruled on it since. What that page keeps apart ends as `ticket`.
 Before two texts on the screen become one, look for a change to one that must not reach the other. There is one → `apart`.
 After a change of a name, search the whole repo for the old word, tests, docs and stored fields too. Change each use with that meaning, and list each one left with its reason.
 
@@ -135,9 +136,9 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 
 ## Step 5: criteria, then the checks
 
-1. **Criteria.** With criteria, send a fresh `plan-verifier` the Step 2 prompt, the verdicts with their evidence, the path of a fix diff up to the tree now, and:
+1. **Criteria.** With criteria or a page, send a fresh `plan-verifier` the Step 2 prompt, the verdicts with their evidence, the path of a fix diff up to the tree now, and:
    - `recheck` and the head;
-   - each AC not yet met, and each whose code or tests changed since its answer;
+   - each AC and page row not yet met, and each whose code or tests changed since its answer;
    - every item not fixed or disproved, asked and ruled ones too, with each AC it breaks (not met without the sign-off it needs);
    - the plan's Manual Verification items.
 
@@ -163,7 +164,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 The parts of the report:
 
 - **Findings:** each line of the list in `<state>`, with what happened to it: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, reported, still open, or an ask. Then each effect on a user that stays, also when its AC counts as met. Say if `stop.md` was missing or of another task.
-- **Criteria:** each as plan-verifier last answered it, each row of `breakdown.md` too, with why one has no single home. What only a person can check stays open: say how to check it, and start no work on it after the commit. An overridden one names who signed and when; where only the user could sign and did not, write `not the user's sign-off: the AC stands`.
+- **Criteria:** each as plan-verifier last answered it, each row of `breakdown.md` too. What only a person can check stays open: say how to check it, and start no work on it after the commit. An overridden one names who signed and when; where only the user could sign and did not, write `not the user's sign-off: the AC stands`.
 - **Checks:** each command and its result, and whether credit was recorded, or why not. Then each case never seen on the real outside service, and what stood in for it.
 - **Not reviewed:** each file unread or read in part, by which reviewer, and the fixes no reviewer read; or none.
 - **Files:** what cleanup deletes (the plan folder, and each of `extra_files` by name; or none), each file `write_stop.py` moved, and the `excluded` files of `lane_check.py`.
@@ -171,7 +172,7 @@ The parts of the report:
 ```
 **<Ready to commit, or not finished and why>.** <criteria met, of all; credit recorded, or why not; a missing `stop.md`>
 **Findings:** <how many fixed, shown wrong and deferred; the fixes a user notices most>
-**Page:** <rows of `breakdown.md`, how many have one home, and each other one>
+**Page:** <rows of `breakdown.md`, how many have one home, and why each other one has not>
 **Checks:** <what passed; each that failed; each not run or left to CI>
 **Not reviewed:** <each file and fix no reviewer read, or "nothing">
 **Only a person can check:** <how many checks, named by phase or AC; the report has the steps>

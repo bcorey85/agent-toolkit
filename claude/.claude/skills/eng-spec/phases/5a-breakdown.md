@@ -8,4 +8,4 @@
     on: Phase 7 lists the page. The user's answer comes to your own pane, a lane's too.
 
 12g. **On the reply,** change what the user says and every line that this touches, and name those lines. It breaks
-    a ticket line → say how, and let them rule. Then write `Ruled by the user on <date>` under the title.
+    a ticket line → say how, and let them rule. Then write `Ruled by the user on <date>, every row` under the title.

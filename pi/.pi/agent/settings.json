@@ -116,6 +116,16 @@
           "grep"
         ]
       },
+      "phase-look-reviewer": {
+        "model": "openai-codex/gpt-6.3-astra",
+        "thinking": "high",
+        "tools": [
+          "bash",
+          "read",
+          "find",
+          "grep"
+        ]
+      },
       "plan-reviewer": {
         "model": "openai-codex/gpt-6.3-astra",
         "thinking": "high",

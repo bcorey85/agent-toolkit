@@ -53,11 +53,11 @@ Between the stages you write one page that the developer edits. Propose, never a
    - **First: what needs one home.** What stands in several places today, older code that has to change, each home that several steps share.
    - **Smallest version that works**, end to end.
    - **Extensions**, costliest when wrong first.
-   - **Refactor: only what this branch adds.** What the Close pass looks at again.
-   - **Verify.** How each outcome is proven.
+   - **Refactor: only what this branch adds.** No phase: the Close pass does it.
+   - **Verify.** How each outcome is proven, in its phase.
 4. **Where I would take another way than you might:** at most three choices of shape, each with the strongest reason against your pick.
 
-Pick what is easiest to read and maintain: one home, one word, one source of truth.
+Pick what is easiest to read and maintain.
 
 Stage 2 keeps the page's names, homes and order. Older code on it is work of this plan, whatever its size. The code proves the page wrong → plan by the page, and propose the change as a ⚠ `DESIGN GAP`.
 

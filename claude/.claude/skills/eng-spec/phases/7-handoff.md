@@ -52,7 +52,7 @@
     A reporting lane sends this to its orchestrating session (`_shared/lane-brief.md`), which rules a
     ticket line only where that section lets it, and passes the rest and the lines to check on to the user.
 
-    On the reply, log who ruled and when, tick each line it answers, and update the spec.
+    On the reply, log who ruled and when, tick each line it answers, and update the spec and the page.
     Settle a changed answer or a correction as a `DESIGN GAP`, and re-check what its repair
     touched. Ask again only about a line the reply left open or its repair opened. No commit
     and no handoff while a line is unticked.

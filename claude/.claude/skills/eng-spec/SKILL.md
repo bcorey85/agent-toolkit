@@ -39,7 +39,7 @@ them ⚠:
 
 - added work that the ticket does without, such as another ticket's fix; never its own table or endpoint;
 - an act only the user can do, such as opening an account;
-- a change to the page they ruled on;
+- a change to the page they ruled on: plan by the page until then;
 - each with its own yes: a ticket line cut or changed that `~/.claude/CLAUDE.md` § Ticket Acceptance Criteria
   leaves to the user; a **Scope warning** (Phase 5); a dependency change; existing data deleted or rewritten;
   something posted outside the repo; money spent; the build's runs against an outside account or with a secret key.
@@ -57,7 +57,7 @@ lists them:
 - product behavior that the ticket leaves open.
 
 Everything else is yours: log it and go on. Plan each ⚠ line on your recommendation, but act on none before the
-user rules. Ask only in Phases 5, 5a and 7, never in a progress message. Never ask about work you leave out
+user rules. Ask only in Phases 5, 5a and 7. Never ask about work you leave out
 or open an issue for it.
 
 ## Persistence and order

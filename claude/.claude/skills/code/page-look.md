@@ -6,7 +6,7 @@
    `agents/coder.md`. A line of the plan, small size and an older pattern are no reason to leave one. Change no shown
    text, stored value or returned value that the ticket did not ask to change.
    - The repeat rule holds it → its line in the stop.
-   - You hold it to be wrong → leave it, and give the row and what shows it wrong in one line under **For you:**.
+   - It would change one of those, or you hold it to be wrong → leave it, and give the row and why in one line under **For you:**. It holds no tick.
 3. **Add each B row to the page** with its one home, under `## New since your page`. On the user's go, write
    `Ruled by the user on <date>` there.
 4. Rerun the checks that the mending touches, then run `phase_look.py done`.

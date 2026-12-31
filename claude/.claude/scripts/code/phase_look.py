@@ -10,7 +10,7 @@ against HEAD, untracked files included.
 lay writes `phase-look/` in the git folder and prints its path. It holds a copy of PLAN_FOLDER's breakdown.md and
 `repo`, a repo of its own with two commits: `main` is HEAD with the phase's tests, docs, migrations and generated files
 already in it, `phase` is the whole work tree. So `git diff main...phase` shows app code alone. With no app code changed
-it prints `nothing to look at` and writes nothing.
+it prints `nothing to look at`, which the phase's stop has to say, and writes nothing.
 
 done removes the folder. Exit 1 with a message on stderr when a step cannot go on, exit 2 on wrong arguments."""
 
@@ -86,7 +86,7 @@ def lay(repo, plan_folder):
     work = worktree_snapshot.work_tree_tree(repo)
     changed = changed_paths(repo, base, work)
     if not any(is_app_code(path) for path in changed):
-        print("nothing to look at: the work tree changes no app code against HEAD")
+        print("nothing to look at: no app code differs from HEAD. Say in the stop: no look at this phase")
         return
 
     folder = look_folder(repo)
