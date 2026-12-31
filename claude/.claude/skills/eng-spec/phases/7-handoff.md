@@ -50,7 +50,7 @@
 
     No open ⚠ → ask nothing; continue to 18a and send the message at handoff.
 
-    A lane sends this to its orchestrating session (`_shared/lane-brief.md`). That session rules a
+    A reporting lane sends this to its orchestrating session (`_shared/lane-brief.md`), which rules a
     ticket line only where that section lets it, and passes the rest and the lines to check on to the user.
 
     On the reply, log who ruled and when, tick each line it answers, and update the spec.
