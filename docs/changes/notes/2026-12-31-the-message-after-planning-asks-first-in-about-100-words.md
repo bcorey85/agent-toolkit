@@ -7,13 +7,13 @@ generated: {"by": "claude-code/claude-opus-5-6", "at": "2026-12-31T17:05:00-06:0
 seq: 7
 origin: "user"
 kind: "user-rule"
-components: ["skill/eng-spec", "skill/code"]
+components: ["skill/eng-spec"]
 evidence: ["user rule"]
 watches: []
 proof: []
 asked: "2026-12-31: the message at the end of planning is too long to take in after a day of parallel tickets; the question first, then what was decided, one line each"
 unmeasured: "Whether a session keeps to about 100 words. No plan has been handed off from these words."
-searched: {"by": "rg over the toolkit for Check these, read-back, step 18 and Not reviewed", "others": ["skills/_shared/rules/who-rules.md joined: it names the list by its new heading", "skills/_shared/rules/plan-is-a-guide.md stays: the mark in the plan's files keeps its words, so plans written before still count"]}
+searched: {"by": "rg over the toolkit for Check these, read-back, step 18 and Not reviewed", "others": ["skills/_shared/rules/who-rules.md and plan-is-a-guide.md stay: they go by the mark in the plan's files, which keeps its words, so plans written before still count"]}
 queue: "1152"
 ---
 
@@ -25,7 +25,7 @@ queue: "1152"
 - **Always in the message:** access, personal data, a changed promise, an outside account or secret key, and each line that needs its own yes.
 - **The mark in the files** stays `Listed under Check these on <date>`.
 
-Files: `claude/.claude/skills/eng-spec/phases/7-handoff.md`, `claude/.claude/skills/_shared/rules/who-rules.md`, `claude/.claude/skills/code/SKILL.md`.
+Files: `claude/.claude/skills/eng-spec/phases/7-handoff.md`.
 
 ## Evidence
 

@@ -154,7 +154,7 @@ def tree_item_failure(name, page):
     notes = page.with_name(BREAKDOWN_NOTES_FILE_NAME)
     if any(CLOSEST_OR_MOVED.match(line) for line in item_lines(notes, f"## {name}")):
         return None
-    return f"New unit `{name}`: no `closest:` under `## {name}` in {notes}, and no `was <old place>` in the page's tree."
+    return f"New unit `{name}`: no `closest:` under `## {name}` in {notes}, and no `was <place>` in the page's tree."
 
 
 def headline_item_failure(name, headline, page):
