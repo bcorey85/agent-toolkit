@@ -10,5 +10,6 @@
     turn; after "you decide" go on: Phase 7 lists the page. An answer here counts.
 
 12h. **On the reply,** change what the user says and every line that this touches, in `breakdown-notes.md` too, and name those
-    lines. It breaks
-    a ticket line → say how, and let them rule. Then write `status: ruled by the user on <date>, every line`.
+    lines. It breaks a ticket line → say how, and let them rule. File the lines of `Also found` that they did not pull in,
+    without those that stay as they are, as one ticket where this one came from. Then write
+    `status: ruled by the user on <date>, every line`.

@@ -53,13 +53,15 @@ Under the title, these lines alone: ticket, size (fixes, new, builds), waits for
 2. **The stages,** one line each: first share what exists, then the MVP, end to end, then the extensions, costliest when wrong first.
 3. **Your call,** each headline your pick, its bullets what it brings and what it costs; nothing to decide is no call:
    - first what only the user can rule: a ticket line read otherwise, a new dependency;
+   - a move of older code that needs a migration;
    - at most three choices of shape;
    - two that must stay apart: the change that must reach only one;
    - no way to one home: what stands in the way. Another language alone is no reason: first see whether the repo lets one side read the other or be built from it;
    - last, one headline for all new glossary words, each with its meaning.
-4. **Where everything lives:** a tree of each new or moved name, in `yaml` blocks of about ten lines: moved, added to today's folders, new. A line is `<file>: <name>  # <what it is for>`, a moved one `# was <old place>`. Every rule, fixed value, list, message and state that the ticket adds or changes has one home here, one line of code too, and so has each name that another file will use. Go through `# Stands twice` in `02-research.md`: each line gets its one home here, or stays, named with why under Details.
+4. **Where everything lives:** a tree of each new or moved name, in `yaml` blocks of about ten lines: moved, added to today's folders, new. A line is `<file>: <name>  # <what it is for>`, a moved one `# was <old place>`. Every rule, fixed value, list, message and state that the ticket adds or changes has one home here, one line of code too, and so has each name that another file will use. Go through `# Stands twice` in `02-research.md`: a line in code that this ticket changes, relies on or would copy again gets its one home here. Every other line goes under 7.
 5. **Code to sign off:** about 10 lines, half pseudo code, for each critical piece. First the whole run, from the command or click to the result, by the names in the tree, with `...` and a comment for small helpers. Then each rule that decides a result, stored data and who may change it, a sum people rely on, access, money. Unsure → it gets code. A plain move, a wrapper or a screen part gets none. Bullets only for what they might object to.
 6. **Details, stage by stage:** what the code above does not show, done when, not yet. Last, for the Close pass: look at (this branch's own code) and prove.
+7. **Also found, not on this ticket's path:** every other line of `# Stands twice`, one short line each, none left out; one that should stay as it is says why. First line: say which to pull in, the rest goes in one ticket.
 
 `breakdown-notes.md` beside it, for agents, has a `##` for each name in the tree: closest, used by, not called (a name turned down), files (how many, the main ones), and all detail that you leave off the page.
 
@@ -72,7 +74,7 @@ Return with it a numbered list of what each new item does, without its name or h
 
 Pick what is easiest to read and maintain.
 
-Stage 2 keeps its names, homes, order and signed-off code: each rule, number, stored field and outcome in it. Older code on it is work of this plan, whatever its size. The code proves the page wrong → plan by the page, and propose the change as a ⚠ `DESIGN GAP`.
+Stage 2 keeps its names, homes, order and signed-off code: each rule, number, stored field and outcome in it. Older code in its tree is work of this plan, whatever its size. The code proves the page wrong → plan by the page, and propose the change as a ⚠ `DESIGN GAP`.
 
 ## Placement
 
