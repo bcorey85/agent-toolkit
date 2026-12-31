@@ -43,36 +43,33 @@ The brief has six items:
 
 ## Breakdown page
 
-Between the stages you write one page for the developer to edit and sign off. Propose, never ask. Open every path on it.
+Between the stages you write one page, at most 1,500 words, for the developer to edit and sign off. Propose, never ask. Open every path.
 
-**The left edge carries the point.** A `##` headline says the decision, true once built (`A loan lasts 14 days, holidays included`), never the topic. A bullet starts with 2 to 6 bold words that say the thing itself (`A lost book stays on loan`); the right side only adds detail. Never `pick`, `against`, `watch` or another label that says nothing alone; a true one stays (ticket, database, done when, a glossary word). A code block names its language, never `text`.
+**The left edge carries the point.** A `##` headline says the decision, true once built (`A loan lasts 14 days, holidays included`). Every bullet starts with 2 to 6 bold words that say the thing itself (`A lost book stays on loan`); details go right. No label that says nothing alone (`pick`, `against`, `watch`). Code blocks name a language, never `text`.
 
-Under the title, these bullets alone: ticket, size (fixes, new, builds), waits for you (how many calls), changes today (what people using the app will notice), database and packages (each: what is new, or none), riskiest (the build step costliest when wrong), status: not ruled yet. Then, each a `#` in capitals under a `---`:
+Under the title: ticket, size (fixes, new, builds), waits for you, changes today (what people will notice), database, packages, riskiest (the stage costliest when wrong), status: not ruled yet. Then, each a `#` in capitals under a `---`:
 
-1. **Why, and what:** what is wrong today, what comes, why this way, not built; as `yaml`, a short example of what people will see. The ticket gives no reason → a bullet says that the why is your guess.
-2. **The stages,** one line each: first share what exists, then the MVP, end to end, then the extensions, costliest when wrong first.
-3. **Your call,** each headline your pick, its bullets what it brings and what it costs; nothing to decide is no call:
-   - first what only the user can rule: a ticket line read otherwise, a new dependency;
-   - a move of older code that needs a migration;
+1. **Why, and what:** wrong today, what comes, not built; a short `yaml` example of what people will see. The ticket gives no reason → say that the why is your guess.
+2. **The stages,** one line each: share what exists, the MVP end to end, extensions, costliest when wrong first. A changed result is named.
+3. **Your call,** each headline your pick, its bullets what it brings and costs; nothing to decide is no call:
+   - a ticket line read otherwise, a new dependency, a move of older code that needs a migration;
    - at most three choices of shape;
    - two that must stay apart: the change that must reach only one;
-   - no way to one home: what stands in the way. Another language alone is no reason: first see whether the repo lets one side read the other or be built from it;
-   - last, one headline for all new glossary words, each with its meaning.
-4. **Where everything lives:** a tree of each new or moved name, in `yaml` blocks of about ten lines: moved, added to today's folders, new. A line is `<file>: <name>  # <what it is for>`, a moved one ends in `· was <old place>`; each name once. Every rule, fixed value, list, message and state that the ticket adds or changes has one home here, one line of code too, and so has each name that another file will use. Go through `# Stands twice` in `02-research.md`: a line in code that this ticket changes, relies on or would copy again gets its one home here. Every other line goes under 7.
-5. **Code to sign off:** about 10 lines, half pseudo code, for each critical piece. First the whole run, from the command or click to the result, by the names in the tree, with `...` and a comment for small helpers. Then each rule that decides a result, stored data and who may change it, a sum people rely on, access, money. Unsure → it gets code. A plain move, a wrapper or a screen part gets none. Bullets only for what they might object to.
-6. **Details, stage by stage:** what the code above does not show, done when, not yet. Last, for the Close pass: look at (this branch's own code) and prove.
-7. **Also found, not on this ticket's path:** every other line of `# Stands twice`, one short line each, none left out; one that should stay as it is says why. First line: say which to pull in, the rest goes in one ticket.
+   - no way to one home: what stands in the way; another language is no reason while one side can read the other or be built from it;
+   - last, all new glossary words with their meaning.
+4. **Where everything lives:** each new or moved name once, in `yaml` blocks of about ten lines, moved ones first: `<file>: <name>  # <what it is for> · was <old place>`, or `was in 5 places`. One home here, even for one line of code: every rule, fixed value, list, message and state that the ticket adds or changes, every name that another file will use, and each line of `# Stands twice` in `02-research.md` whose code this ticket changes, relies on or would copy again.
+5. **Code to sign off:** about 10 lines each, half pseudo code, comments of about six words. First the whole run, from the command or click to the result. Then each rule that decides a result, stored data and who may change it, a sum people rely on, access, money. Unsure → it gets code; a plain move, a wrapper or a screen part gets none. Bullets only for what they might object to.
+6. **Details, stage by stage:** what the code does not show, done when, not yet; the Close pass: look at (this branch's own code), prove.
+7. **Also found, not on this ticket's path.** On top: say which to pull in, the rest goes in one ticket. One short line each: real problems seen on the way, then the rest of `# Stands twice`. Those that should stay get one line: their count and the notes file.
 
-`breakdown-notes.md` beside it, for agents, has a `##` for each name in the tree: closest, used by, not called (a name turned down), files (how many, the main ones), and all detail that you leave off the page.
+`breakdown-notes.md`, for agents, has a `##` for each name in the tree: closest, used by, not called (a name turned down), was, files, and all detail left off the page. `## Stays as it is`: each look-alike and why.
 
 Return with it a numbered list of what each new item does, without its name or home. A search answers with the closest pieces. Open each:
 
 - does the job → the item uses it;
-- one thing, a mere value or word too, stands in several places today → one home in the tree, no exception;
+- one thing, a mere value too, stands in several places → one home in the tree;
 - close → `closest` in the notes, with what it lacks; none → `closest: none found`. No new item without that line;
 - the same rule in both → a call.
-
-Pick what is easiest to read and maintain.
 
 Stage 2 keeps its names, homes, order and signed-off code: each rule, number, stored field and outcome in it. Older code in its tree is work of this plan, whatever its size. The code proves the page wrong → plan by the page, and propose the change as a ⚠ `DESIGN GAP`.
 

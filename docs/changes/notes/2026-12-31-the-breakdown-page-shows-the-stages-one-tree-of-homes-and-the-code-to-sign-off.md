@@ -22,9 +22,10 @@ queue: "1152"
 - **The order of the page:** a fixed head, why and what, the stages in one line each, the user's calls, one tree of where everything lives, the code to sign off, then the details stage by stage. Before, it was fixes, new things, build steps, calls.
 - **Why, and what** says what is so today, what will be, why this way and what is not built, with a short example of what people will see. A reason that the ticket does not give is marked as the session's own reading.
 - **The left edge carries the point:** a bullet starts with 2 to 6 bold words that say the thing itself. Pick, against, watch, misses and stays apart are gone, since they say nothing until both sides are read. True labels stay: ticket, database, done when, glossary words.
-- **The tree** alone carries names and homes: every new or moved name, its file, a short comment, and `# was` with its old place, in `yaml` blocks of about ten lines. No `text` blocks: they show in one color.
+- **The tree** alone carries names and homes: every new or moved name, its file, a short comment, and `# was` with its old place, in `yaml` blocks of about ten lines. More than one old place gives a count there, and the list goes to the notes. No `text` blocks: they show in one color.
 - **Code to sign off:** about 10 lines, half pseudo code, for each critical piece. The whole run comes first, from the command or click to the result. Then a rule that decides a result, stored data and who may change it, a sum people rely on, access, money. Moves, wrappers and screen parts get none; in doubt a piece gets code.
-- **What stands twice:** only what this ticket changes, relies on or would copy again gets its one home on the page. Every other line that the research found stands at the end in one list, one line each, and goes in one ticket unless the user pulls it in. A move of older code that needs a migration is a call of its own.
+- **Length:** at most 1,500 words. Comments in the code have about six words.
+- **What stands twice:** only what this ticket changes, relies on or would copy again gets its one home on the page. Every other line stands at the end in one list, real problems seen on the way first, and goes in one ticket unless the user pulls it in. Look-alikes that should stay get one line with their count; each with its reason is in the notes. A move of older code that needs a migration is a call of its own.
 - **What it binds:** a signed-off rule, number, stored field or outcome binds like a ruling, and a change to it goes to the user at the next stop. How a body is written stays free. `code/SKILL.md`, `phase-look-reviewer.md` and `plan-verifier.md` say so.
 - **`breakdown-notes.md`**, new, beside the page, one entry a name: closest, used by, not called, files, and the detail left off the page. `plan_check.py` takes a new unit by its name in the tree, with its old place there or its closest piece in the notes; `phase_look.py` hands both files to the reader. A page in the form of v2.27.0 still passes.
 - **The head** is a fixed set: ticket, size, waits for you, changes today, database and packages, riskiest, status. The commit is gone: `02-research.md` has it. A side effect that people would notice stands under changes today alone.
@@ -43,7 +44,7 @@ One run on a real ticket, by a session that had drafted the page before. It wrot
 
 - **Held:** the order, the headlines, the bold starts without pick or against, eight code pieces of 4 to 12 lines with the whole run first, and the calls.
 - **Doubles:** about 37 names were to be moved on the page before the path rule, 23 with it. The other lines of the list stand at the end, each with its place or why it stays.
-- **Off:** the lines of the head and `done when` were not bold. Three names stood in the tree twice. A text saying `each name once` was added afterwards and not run again.
+- **Off:** the lines of the head and `done when` were not bold. Three names stood in the tree twice. It was long: 2,582 words, 28 lines of them on look-alikes that stay. Two real problems stood only in the notes. The text was mended for each of these afterwards.
 - **Found by the run:** `plan_check.py` took a closest piece only at the start of a line, and a name's old place only right after `#`. The session puts both after a `·`. It now reads them there.
 
 ## Watch

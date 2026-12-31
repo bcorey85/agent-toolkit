@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """List phase and close stops waiting for a person, oldest first. A commit or a clock cannot tell us who replied.
 
+A stop ends on its `Waiting:` line and then its `Task:` line; an older one has the mark on line 1.
+
 --check validates one stop and keeps a copy of it in `stops/` beside it, so a later stop does not end its text."""
 
 import argparse
@@ -65,7 +67,15 @@ def stop_label(name, phase):
         return "Close" if phase == "close" else "Close hold"
     if name == STOP_FILE and phase != "close":
         return phase if phase in ("hold", "?") else f"Phase {phase}"
-    raise ValueError("line 1: wrong stop for this file")
+    raise ValueError("Waiting: line: wrong stop for this file")
+
+
+def mark_places(lines):
+    """Where the mark may stand: on line 1, or right above the `Task:` line that ends the stop."""
+    filled = [i for i, line in enumerate(lines) if line.strip()]
+    if len(filled) > 1 and lines[filled[-1]].startswith("Task:"):
+        return (0, filled[-2])
+    return (0,)
 
 
 def read_stop(path):
@@ -77,14 +87,15 @@ def read_stop(path):
     written, lines = record
     marks = [i for i, line in enumerate(lines) if MARK.match(line)]
     if not marks:
-        raise MissingMarkError("line 1: missing Waiting: header")
-    match = HEADER.fullmatch(lines[0])
-    if marks != [0] or not match or not lines[0].isprintable():
-        raise ValueError("expected one valid Waiting: header on line 1")
+        raise MissingMarkError("missing Waiting: line")
+    mark = marks[0]
+    match = HEADER.fullmatch(lines[mark])
+    if len(marks) > 1 or mark not in mark_places(lines) or not match or not lines[mark].isprintable():
+        raise ValueError("expected one valid Waiting: line, on line 1 or right above a last Task: line")
     tasks = [line for line in lines if line.startswith("Task:")]
     if len(tasks) != 1 or not tasks[0].removeprefix("Task:").strip():
         raise ValueError("expected one Task: line")
-    if not any(line.strip() and line != tasks[0] for line in lines[1:]):
+    if not any(line.strip() and line not in (lines[mark], tasks[0]) for line in lines):
         raise ValueError("missing stop body")
     waiting, branch, phase, risk, size, asks = match.groups()
     return Stop(written, waiting == "yes", tasks[0], branch, stop_label(path.name, phase), risk, size, asks, path)
@@ -199,16 +210,16 @@ def show(stops, unmarked, errors):
         print(f"Unmarked: {len(unmarked)} (current branches: {display(', '.join(sorted(set(unmarked))))})")
 
 
-def text_below_mark(path):
-    return path.read_text(encoding="utf-8").partition("\n")[2]
+def text_without_mark(path):
+    return [line for line in path.read_text(encoding="utf-8").splitlines() if not HEADER.fullmatch(line)]
 
 
 def keep_copy(stop):
     """Save an accepted stop under its time and phase. A reply turns only its mark to `no`: no new copy."""
     folder = stop.path.with_name(EARLIER_STOPS_FOLDER)
     folder.mkdir(exist_ok=True)
-    text = text_below_mark(stop.path)
-    if any(text_below_mark(kept) == text for kept in folder.glob("*.md")):
+    text = text_without_mark(stop.path)
+    if any(text_without_mark(kept) == text for kept in folder.glob("*.md")):
         return
     written = time.strftime("%Y-%m-%d-%H%M%S", time.localtime(stop.written))
     label = re.sub(r"[^a-z0-9]+", "-", stop.label.lower()).strip("-") or "unknown"
