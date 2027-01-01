@@ -42,7 +42,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 3. **Tick** only with every started test result, each `agent-verified` result and no hold, unanswered ask, or failure that neither an `Expected red:` line nor the rule on older failures covers. Change this `## Phase Status` row from `- [ ]` to `- [x]`; otherwise leave it open and say why. Any later edit reopens the phase: restore `- [ ]` and repeat phase end.
 4. **Stop.** Follow `~/.claude/skills/_shared/walk.md`, write under `# Untested` at the end of `run-notes.txt` each open problem (cause, paths) and each case not proven (safe or cannot ship, what settles it). Then write `<run folder>/stop.md` in the first form and send the second alone. Start no other phase until the user has answered. Only a lane on the toolkit or on agent-evals writes the file without HOW IT WORKS NOW, commits and goes on.
 
-**The page has about 400 words, never more than 600, lessons apart.** No empty section, and nothing on how you found something out.
+**The page has about 400 words, never more than 600, lessons apart.** No empty section, nothing on how you found it.
 
 - **A headline says what is so.** A bullet starts with 2 to 6 bold words that say the thing itself, never a label (`Open,`, `Check,`).
 - **A detail has about 12 words.** A few words go right; a point that needs more gets a nested list. Number only asks and steps.
@@ -113,7 +113,7 @@ After a /clear: `/code resume <absolute plan path>`
 **Recall answer:** <the answer>
 ````
 
-**No path outside a code block** but that command's: none opens while the page is up. No word on green tests. Hook blocks and tool trouble go to `run-notes.txt`.
+**No path outside code** but that command's: none opens from the page. No word on green tests. Tool trouble goes to `run-notes.txt`.
 
 **Lessons.** `python3 ~/.claude/scripts/tools/learning_log.py recall` prints a due question and what was taught. Save each new idea with its `add --topic --question --answer`, without work code or names. A page written again keeps its lessons. `forgot` → `grade <id> 1`.
 
