@@ -9,7 +9,7 @@ Everything below the fence is the file to write.
 # Title
 
 > Jira: JIRAPROJECT-TICKETNUMBER (if applicable)
-> Research: ./02-research.md (goal-blind, produced before design began)
+> Research: ./02-research.md (produced before design began)
 > Decisions: ./03-decisions.md (the decision log)
 > Date: YYYY-MM-DD
 > Size: <low>–<high> lines of feature code added plus deleted, without tests, docs, config or generated files

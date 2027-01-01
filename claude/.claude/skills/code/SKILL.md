@@ -1,6 +1,6 @@
 ---
 name: code
-description: Build a task or an approved plan in this session, one phase at a time, with a stop for the user's review after each phase. Use for "implement/build/add X" when the task is well-defined or a plan file exists; features needing design decisions go to /eng-spec first. When the user replies to a stop, go on in this same session, or run the stop's `To go on:` line after a /clear.
+description: Build a task or an approved plan in this session, one phase at a time, with a stop for the user's review after each phase. Use for "implement/build/add X" when the task is well-defined or a plan file exists; features needing design decisions go to /eng-spec first. When the user replies to a stop, go on in this same session, or run the stop's last command after a /clear.
 ---
 
 # Code
@@ -14,93 +14,121 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 ## Start or go on
 
 1. **Find the task.** A plan path or folder names it. With no argument, run `bash ~/.claude/scripts/tools/resolve-task-dir.sh`: exit 0 or 5 prints it; exit 3 or 4 means no run started, so say what it printed and how to name the work. With no plan file, the request is one phase: leave the plan arguments and plan steps out, and unless the thread already holds a size, estimate and say it before the first edit, as step 4 of `~/.claude/skills/pull-ticket/SKILL.md` does.
-2. **Pick the phase**: the number after the plan path, else the first `- [ ]` under `## Phase Status`. Read the plan's shared sections up to the first phase, this phase, the sections it cites, Testing Strategy, and beside the plan `acceptance-criteria.md`, `breakdown.md` and `03-decisions.md`; a sibling phase when you need it. If `acceptance-criteria.md` is missing for a task with behavior to prove, stop and report a plan defect; never write it yourself.
+2. **Pick the phase**: the number after the plan path, else the first `- [ ]` under `## Phase Status`. Read the plan's shared sections up to the first phase, this phase, the sections it cites, Testing Strategy, and beside the plan `acceptance-criteria.md`, `breakdown.md`, `breakdown-notes.md` and `03-decisions.md`; a sibling phase when you need it. A rule, number, stored field or outcome in the page's code binds like a ruling; how you write the body is free. If `acceptance-criteria.md` is missing for a task with behavior to prove, stop and report a plan defect; never write it yourself.
    - A Phase Status line with `— gate:` needs a release: who gave it, when, and for what. Without one, stop and name the condition.
    - A closing phase goes to its named skill: `~/.claude/skills/_shared/closing-phases.md`. When the skill reports an open finding, stop with it. `/close-branch` owns its own tick: do not tick its phase here.
-3. **Run notes.** Write the user's own words that bind the run (not the path, the phase number or `resume`) verbatim to `<run folder>/run-notes.txt`: a new run replaces the file, a later message adds to it. The first line is `Task: <task>`: the plan's absolute path, else the ticket id, else a short name with the date. A recorded ruling counts only for its own `<task>`.
-4. **After a /clear or in a new session**, first read `<run folder>/stop.md`, `run-notes.txt`, Phase Status, `git status --short` and `git diff HEAD`. The code and those files are the state. A `stop.md` or `run-notes.txt` whose `Task:` line names another task is not: take nothing from it. When `stop.md` has no such line, its plan path or commit subject tells the task. Held work, unanswered asks and failed checks stay open until the user or a check settles them.
+3. **Run notes.** Write the user's own words that bind the run (not the path, the phase number or `resume`) verbatim to `<run folder>/run-notes.txt`: a new run replaces the file but for the same task's `# Untested`, a later message adds to it. The first line is `Task: <task>`: the plan's absolute path, else the ticket id, else a short name with the date. A recorded ruling counts only for its own `<task>`.
+4. **After a /clear or in a new session**, first read `<run folder>/stop.md`, `run-notes.txt`, Phase Status, `git status --short` and `git diff HEAD`. The code and those files are the state. A `stop.md` or `run-notes.txt` whose `Task:` line names another task is not: take nothing from it. Held work, unanswered asks and failed checks stay open until the user or a check settles them.
 5. **Word rulings.** With a plan, once per session and again after a new word ruling, run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'` and follow its first line on which words bind. Stop on an error. Log a new word ruling from the user with `plan_edit.py deviation` in the form `~/.claude/skills/_shared/plan-format.md` gives.
 
 ## Build the phase
 
 1. Find the owners and list the paths that `agents/coder.md` asks for. Check the plan against the code it names. Settle **Tradeoff decisions** and **Plan impacts** before you build on them.
 2. Write only this phase and its tests. For a mechanical sweep run one script and check its diff. At each safely deferred case leave one plain `TODO:` line where it belongs, no phase, plan or ticket number. No stubs or markers for proofs alone. Remove it when handled. Prevent harm now or stop safely. If forbidden, name the case only in the stop.
-3. Test the behavior the change can affect: the tests you wrote, the tests of the code you changed, and the tests of its unchanged callers. Name them by module or test, the browser tests of the screens you changed included. Run groups that share no database, port or file at the same time; put a long one in the background and work on. A wider run that the plan lists in this phase (a whole app, a whole suite, every browser test of a file) is left to the repo's CI, and is not run at all when there is no CI, unless the plan says the phase must not go on without it. Name each one you leave in the stop. Never run one, or the base, for reassurance. Never make an existing test pass by asking less of the code. A failure that looks older than your change holds the tick, unless the failing test covers no code this branch changed. Then say why from the code, and name the test in the stop: Step 5 of the close proves it on the base.
+3. Test the behavior the change can affect: the tests you wrote, the tests of the code you changed, and the tests of its unchanged callers. Name them by module or test, the browser tests of the screens you changed included. Run groups that share no database, port or file at the same time; put a long one in the background and work on. A wider run that the plan lists in this phase (a whole app, a whole suite, every browser test of a file) is left to the repo's CI, and is not run at all when there is no CI, unless the plan says the phase must not go on without it. Never run one, or the base, for reassurance. Never make an existing test pass by asking less of the code. A failure that looks older than your change holds the tick, unless the failing test covers no code this branch changed. Then say why from the code, and name the test in the stop: Step 5 of the close proves it on the base.
 4. Once the path runs, read this phase's `git diff HEAD` and new files in full as the next maintainer, past cutoffs. Fix local faults, remove unused code and recheck the paths list. After edits, reread changed hunks and rerun affected checks before ticking.
 5. **One version of each thing.**
    - With `breakdown.md` beside the plan, follow `~/.claude/skills/code/page-look.md`. It replaces the helper search in `coder-core`.
    - Without it, run the second-version check of `agents/coder.md` now, and change every site of each pair that the helper search listed, test helpers and setup included.
-   - A pair left as two and a repeat above 5 files stand in this and every later stop, with no ask and no held tick. The last stop before `/close-branch` asks once for all: move them here, or in a cleanup branch.
+   - A pair left as two and a repeat above 5 files stand in every later stop, no ask. The last stop before `/close-branch` asks once for all: move them here, or in a cleanup branch.
 6. Look at `git status --short`: no scratch files, and no path that is staged but gone from disk.
 
-**Commits.** Only stage or commit with permission. “Go” at a phase stop is that permission; a phase the user has already committed needs none, nor does the plan folder that planning commits. Stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call.
+**Commits.** Only stage or commit with permission. “Go” at a phase stop is that permission; a phase the user has already committed needs none, nor does the plan folder that planning commits. Stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call, with the plan's Commit line as the subject, else `<ticket id>: Phase <N>: <title>`.
 
 ## Phase end
 
 1. **Change note.** Only in a repo that has `.githooks/change-file-check`, run `python3 ~/.claude/scripts/code/phase_change_file.py`. On exit 1 write the change note it asks for and run it again. On exit 2 stop.
 2. **Lint and types**, on the finished tree: run the repo's own checks for what you changed, except one that an `Expected red:` line still leaves out, with the commands the repo documents, and any ban the phase sets, such as a search that must find nothing. Fix a real failure.
 3. **Tick** only with every started test result, each `agent-verified` result and no hold, unanswered ask, or failure that neither an `Expected red:` line nor the rule on older failures covers. Change this `## Phase Status` row from `- [ ]` to `- [x]`; otherwise leave it open and say why. Any later edit reopens the phase: restore `- [ ]` and repeat phase end.
-4. **Stop.** Follow `~/.claude/skills/_shared/walk.md`, write `<run folder>/stop.md` (first block: short headlines, labelled fragments, no table, no empty head), then send the second block alone. One `/code` run builds one phase: start no other until the user has answered. Only a lane on the toolkit or on agent-evals writes the block with no walk stops, commits and goes on.
+4. **Stop.** Follow `~/.claude/skills/_shared/walk.md`, write under `# Untested` at the end of `run-notes.txt` each open problem (cause, paths) and each case not proven (safe or cannot ship, what settles it). Then write `<run folder>/stop.md` in the first form and send the second alone. Start no other phase until the user has answered. Only a lane on the toolkit or on agent-evals writes the file with no walk stops, commits and goes on.
 
-Prepend `Waiting: yes <branch> <phase ID or hold> <low or high> <feature lines added plus deleted> <ask count>` to every `stop.md` (`?` if unknown; `no` for a lane going straight on). When this task's go or feedback restarts work, first change only that `yes` to `no`. Check each write with `waiting-stops --check '<run folder>/stop.md'`.
+**The page has about 400 words, never more than 600.** No empty head, and nothing on how you found something out.
+
+- **A headline says what is so.** A bullet starts with 2 to 6 bold words that say the thing itself, never a label (`Open,`, `Check,`).
+- **A detail has about 12 words.** A few words go right; a point that needs more gets a nested list. Number only asks.
+- **Failures, holds and open problems stand first,** in file and reply, never under a softer head. Before the tick fix each problem your change causes whose fix is known and small: only what you cannot fix, may not decide or did not get to is an open problem.
+- **An ask is only what the user alone can decide:** an AC, a change to `breakdown.md`, a row of the look you left, access, money, stored data, a dependency, protected text, a step that cannot be undone. A log text, a wording or a repeat of a ruling goes under DECIDED FOR YOU.
+
+````
+# Phase <N> is done: <what the user has now>, or: Phase <N> is not done: <why>
+
+- **Needs you:** <asks and checks, or nothing>
+- **Tests:** <green or not>
+- **Size:** <feature lines>
+- **Look here first:** `<path:line>`
+
+---
+
+# OPEN PROBLEMS
+- **<what a person will notice, not the mechanism>**
+  - <when it happens>
+  - <seen, or only read in the code>
+  - next: <why it is not fixed yet, what comes>
+
+# YOUR CALL
+## <your pick>
+- **<what it brings, then what it costs>:** <detail>
+<AC change: assumed → found → what changes. Check only a person can do, older phases' too, one line: do → expect>
+
+# BUILT AS YOU SIGNED
+## <a signed rule or critical piece: what it does now; at most three, those that decide a result>
+<a code block in the phase's language, never `text`, about 10 lines that look like the real code: `path:line` as first comment, its own signature, real names and calls, small helpers as `...`, short comments behind the code>
+<only moved: one `yaml` list, file: name  # comment>
+
+# NOT ON YOUR PAGE
+<each thing the look added, each departure from the plan, why>
+
+# DECIDED FOR YOU
+<your choices; pairs left as two, repeats above 5 files; growth past the ruled size>
+
+# NOT PROVEN YET
+<every case, a short line each under what settles it: each `rg TODO` match on a line added since the merge base; the last `# Untested`; what no test covers; runs left to CI; up to three more cases of a changed rule>
+- **Do not ship before <CI is green>**
+  - <case>
+- **Try it by hand once**
+- **Rare, only read in the code**
+- **Not checked here**
+
+# <LANGUAGE> IN THIS PHASE
+<up to three features used here: what each does, in plain words, and where>
+
+# NOT IN HUNK
+<each note not posted>
+
+# HOOK BLOCKS AND TOOL TROUBLE
+<each block and what you did instead; each fault of the toolkit or a generator>
+
+After a /clear: `/code resume <absolute plan path>`
+Waiting: yes <branch> <phase ID or hold> <low or high> <feature lines added plus deleted> <ask count>
+<the `Task:` line of run-notes.txt>
+````
+
+In `Waiting:`, `?` is unknown, `no` a lane going straight on; an untagged phase is high. When go or feedback restarts work, first change only that `yes` to `no`. Check each write with `waiting-stops --check '<run folder>/stop.md'`. Write refused in a bare-layout worktree → pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
+
 ```
-Task: <the task, as on the first line of run-notes.txt>
+**Phase <N> is done. <Nothing needs you, or what does.>**
 
-# Phase <N>: <what the user gets>
-- risk: <the phase's tag; high when untagged>
-- before / after: <for the user>
-- shown by: <test or command>
-- size: <feature lines, tests, files; planned range; left>
+- <a line each: open problem, ask with your pick, AC change, case that cannot ship>
+- <one line for all checks only a person can do>
+- **<what the user has now>:** <tests>
+- <one line for all not on their page, one for all not proven>
 
-# For you
-## <each ask, AC change, and check only a person can do>
-- <ask: now, effect, my pick and why, against · AC: assumed, found, changes, signed or not · check: do, expect>
-
-# Read first
-<the walk's list, per `walk.md`>
-
-# New here
-## <up to three: a language or framework feature, a part, a rule and its home>
-- <`path:line`, why here>
-
-# New since your page
-<each thing that the look added: headline, home>
-
-# Changed from the plan
-<each departure: headline, why>
-
-# Left as two
-<each pair, each repeat above 5 files: headline, places, the rule that must be able to change for one alone>
-
-# Not yet
-<each `rg TODO` match on a line added since the merge base, uncommitted and new files included, and each case of the last stop that still has no comment: path:line, text, why safe, what cannot ship>
-
-# Still uncertain
-<each problem left open; then what you could not settle or no test covers, and what would settle it; then, marked `not checked`, up to three more cases of a changed rule, likeliest to break first; or "nothing">
-
-# Next
-<what is left for the close; then the reply's Next line, and after a /clear: `/code resume <absolute plan path>`>
+**`go`** commits it and starts <next phase and gate, or /close-branch>, <what they will see>. More: `prefix j`, then `j` (outside herdr: <path of stop.md>)
 ```
 
-```
-**Phase <N> complete, risk <tag>.** <what the user gets, in one sentence>
-- <a line for each ask with your pick, failure, problem left open, case that cannot ship, AC change and check only a person can do; one for all that is new on the page>
+The reply has about 100 words in at most seven bullets. Too many → join open problems, never asks.
 
-**Next:** say “go”. `Commit subject: <plan's Commit line, exact, or <ticket id>: Phase <N>: <title>>`. Then <phase and gate, or /close-branch>.
-**Full text:** `prefix j`, then `j` (outside herdr: <path of stop.md>)
-```
+A hold, a failed check or a missing gate → the phase is not done. The reply opens with `**Phase <N> is not done: <why>**`, gives what is left and each ask a line, and ends with `To go on: /code resume <absolute plan path> <feedback>`, never with `go`. Every `stop.md` repeats the unsettled points of this task's last one.
 
-An earlier stop (a hold, a failed check, a missing gate) takes the same form, says what is done, left and failed, and ends with `To go on: /code resume <absolute plan path> <your feedback>`. Every `stop.md` repeats the unsettled points of the one it replaces, when that is from the same task. If a write to the run folder is refused in a bare-layout worktree, pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
+**Size.** Count from the default branch's merge base, new files included, without tests, docs, config and generated files. Forecast the rest as its estimates times built over planned so far, when above 1. Will it pass the top of the forecast (2,000 lines without one), or does the first result hold more than half of it unplanned → ask once what can ship now; later growth is a line, no new ask. Never cut a ticket line yourself.
 
-**Size.** Count from the default branch's merge base, including uncommitted and new files. Exclude tests, docs, config and generated files from feature size. When the first commit, the first two or the first result hold more than half of the forecast and the plan did not say so, propose at the stop another cut of what is left. Forecast what is left as its estimates times built over planned so far, when that is above 1. When the branch will pass the top of the forecast (2,000 lines without one), ask once what can ship now and what follows. After the user goes on, ask again only when the forecast grows by another fifth. Never cut a ticket line yourself.
+**The user's reply.** "Go" commits a done phase per § Commits and starts the next at § Start or go on. A commit of the user's alone starts nothing. Feedback on the phase that just stopped is more work on it, as an edit after the tick. When feedback decides something, record it before you act: `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<their decision>'`. Record as `user` only what the user typed.
 
-**The user's reply.** "Go" commits the phase per § Commits and starts the next at § Start or go on. A commit of the user's alone starts nothing. Feedback on the phase that just stopped is more work on it, as an edit after the tick. When feedback decides something, record it before you act: `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<their decision>'`. Record as `user` only what the user typed.
-
-**Heavy context.** When the session has compacted, or you start reading again what you read before, finish the phase and name /clear as the next step.
+**Heavy context.** When the session has compacted, or you start reading again what you read before, finish the phase and name /clear and the `/code resume` line.
 
 ## Tradeoff decisions
 
-**Who decides.** <!-- who-rules -->The user decides: a change to a ticket AC, except where **Ticket Acceptance Criteria** in `~/.claude/CLAUDE.md` lets the session rule; who may see, change or delete something, where no AC says it; a dependency; protected text (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `settings.json`, a glossary entry's words; the orchestrating session rules on `claude/.claude/scripts/CLAUDE.md`); and a choice that is costly to undo. What a plan's handoff listed under **Check these** is ruled, its line of glossary words too: the user accepted it by starting the build. A choice named there only by topic is the planner's: keep it unless the code shows it wrong. The session settles every other choice, open product behavior too, and shows it. A correct finding is never rejected: fix it, ask when its fix is the user's to decide, or only report it where **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` leaves the code alone. The plan, cost, size, timing and the age of the code are no reason to leave it. A user's answer that another session relays is pending until `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --task '<task>' --by user` shows it: the session that heard the user records it there.<!-- /who-rules -->
+**Who decides.** <!-- who-rules -->The user decides: a change to a ticket AC, except where **Ticket Acceptance Criteria** in `~/.claude/CLAUDE.md` lets the session rule; who may see, change or delete something, where no AC says it; a dependency; protected text (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `settings.json`, a glossary entry's words; the orchestrating session rules on `claude/.claude/scripts/CLAUDE.md`); and a choice that is costly to undo. What a plan's handoff listed under **Decided for you, say so if one is wrong** (in its files `Listed under Check these`) is ruled, its line of glossary words too: the user accepted it by starting the build. A choice named there only by topic is the planner's: keep it unless the code shows it wrong. The session settles every other choice, open product behavior too, and shows it. A correct finding is never rejected: fix it, ask when its fix is the user's to decide, or only report it where **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` leaves the code alone. The plan, cost, size, timing and the age of the code are no reason to leave it. A user's answer that another session relays is pending until `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --task '<task>' --by user` shows it: the session that heard the user records it there.<!-- /who-rules -->
 
 Investigate first: trace the affected behavior and check the task, code and available rulings.
 
@@ -121,8 +149,8 @@ Investigate first: trace the affected behavior and check the task, code and avai
 
 ## Plan impacts
 
-- You left the planner's choice: log one line, what it said → what you built and why, with `python3 ~/.claude/scripts/code/plan_edit.py deviation '<plan>' '<line>'`, and name it in the stop. Edit the plan body when its text is now wrong. A phase that replaces earlier work also deletes every symbol, helper and test that work leaves unused.
-- A name, home or step of `breakdown.md` proves wrong: hold what rests on it and propose the change at the next stop, never a second version instead. Ruled → change the page.
+- You left the planner's choice: log one line, what it said → what you built and why, with `python3 ~/.claude/scripts/code/plan_edit.py deviation '<plan>' '<line>'`. Edit the plan body when its text is now wrong. A phase that replaces earlier work also deletes every symbol, helper and test that work leaves unused.
+- A name, home, step or signed-off rule, number, stored field or outcome of `breakdown.md` proves wrong: hold what rests on it and propose the change at the next stop, never a second version instead. Ruled → change the page.
 - The toolkit is wrong: stop, and say what you found and what it changes.
 - A ticket AC would change: settle who may decide it before dependent work. Run `python3 ~/.claude/scripts/code/plan_check.py owner '<plan>'`:
   - Wording, note text or order only, with the same pass/fail result, whoever the owner; owner `session`, as of any queue item a session wrote, with or without a ticket file, unless it has the `hitl` label; or owner `plan` while the ticket's own words stay met: the run's orchestrating session rules. That is you in a main session (`~/.claude/orchestration.md` § Git); otherwise stop for its ruling. Log it with `plan_edit.py deviation` on one line that holds `ruling`, names `Ticket #<n>` or `ACn`, and says who and the date. For owner `user`, log it in `03-decisions.md` as the `Standing ruling … covers: rewords` line that the plan check prints.

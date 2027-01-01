@@ -1,26 +1,10 @@
-# Phase 2: Goal-blind research (before any design thinking)
+# Phase 2: Research (before any design thinking)
 
-5. **Run the goal-blind research script** with the path to
-   `00-ticket.md` and the task directory:
+5. **Send `spec-research` and `doubles-finder` side by side**, each with the path of `<task dir>/00-ticket.md` and
+   nothing else: no ticket text, no prior work, no idea of yours. The first writes `02-research.md`. Put the reply of
+   the second at its end, word for word, under `# Stands twice`. Do no design until both are in.
 
-   ```bash
-   python3 ~/.claude/skills/eng-spec/scripts/goal_blind_research.py \
-     --ticket <task-dir>/00-ticket.md --task-dir <task-dir>
-   ```
-
-   When Phase 1 read the ticket from a file inside the repo, also pass
-   `--source-ticket <repo-relative-path>` so research searches skip it. The script runs
-   `spec-questions → spec-leak-check → spec-research` and prints the paths (`01-questions.md`,
-   leak check verdict, `02-research.md`). Run it once in the background; read its output at the exit notice.
-
-   **Pass the ticket by path, never inline**, and don't hand-edit `01-questions.md`.
-
-   Exits non-zero with `UNRESOLVED` → a question is entangled with the goal.
-   Re-run once. A second `UNRESOLVED` → stop and report it.
-
-   **The user cancels while research runs** → stop the script, then delete only
-   `<task-dir>/01-questions.md` with a plain `rm <path>` (no flags), and tell the user the
-   directory is left for them to remove.
+   **The user cancels while they run** → stop both and tell them that the directory is left for them to remove.
 
 6. **Read `02-research.md`.** Log each surprise against the ticket (a wrong
    count, a missing piece, something already built) in `03-decisions.md`: create

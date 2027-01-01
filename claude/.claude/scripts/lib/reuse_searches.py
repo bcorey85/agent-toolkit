@@ -6,9 +6,12 @@ A new unit's line in a plan's `## Reuse Map` reads
 
 or, for a unit that the breakdown page beside the plan has,
 
-    - New `<name>`: on the page, "<headline>"
+    - New `<name>`: on the page
 
-whose item under that headline then has to name its closest piece, or the code it moves.
+which has to stand in the page's tree under `# WHERE EVERYTHING LIVES`. Its tree line ends in `was <old place>`, or
+the page's notes name its closest piece under `## <name>`, a heading that several names may share. A page from before
+the tree is named by headline, with `, "<headline>"` at the end of the line, and has the closest piece, or the code it
+moves, as a bullet under it.
 
 N is the number of lines the search prints. The check reruns the search from the repo root, with the plan's folder
 left out (only the plan file when it sits at the repo root), and fails a line whose count differs, whose search is not
@@ -24,16 +27,19 @@ import sys
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent)]
 import script_utils
 from launched_command import resolved_command_words
-from plan_file_names import BREAKDOWN_FILE_NAME
+from plan_criteria import heading_level
+from plan_file_names import BREAKDOWN_FILE_NAME, BREAKDOWN_NOTES_FILE_NAME
 from rg_options import FILE_OPTIONS, PROGRAM_OPTIONS, REGEXP_OPTIONS, parse_rg_arguments
 
 REUSE_MAP_HEADING = "Reuse Map"
 NEW_UNIT_LINE = re.compile(r"^\s*[-*]\s+New\s+`([^`]+)`")
 SEARCH_LINE = re.compile(r"Searched:\s*`([^`]+)`\s*(?:→|->)\s*(\d+)\s+hits?\b")
 SEARCH_FORM = "- New `<name>`. Nearest: <piece>. ... Searched: `rg <args>` → <N> hits"
-PAGE_ITEM = re.compile(r'^\s*[-*]\s+New\s+`[^`]+`:\s+on the page,\s+"(.+)"\s*$')
+PAGE_ITEM = re.compile(r'^\s*[-*]\s+New\s+`[^`]+`:\s+on the page(?:,\s+"(.+)")?\.?\s*$')
 PAGE_HEADING = re.compile(r"^#{1,2}\s")
-CLOSEST_OR_MOVED = re.compile(r"^\s*[-*]\s+`?(?:closest|today)`?:\s*\S")
+CLOSEST_OR_MOVED = re.compile(r"^\s*[-*]\s(?:.*·)?\s*[`*]*(?:closest|today)[`*]*:[`*]*\s*\S")
+TREE_HEADING = "# WHERE EVERYTHING LIVES"
+WAS_ELSEWHERE = re.compile(r"[#·]\s*was\s")
 SEARCH_TIMEOUT_SECONDS = 60
 
 
@@ -112,19 +118,74 @@ def search_hits(words, repo_dir, plan_rel):
     return len([line for line in finished.stdout.splitlines() if line.strip()])
 
 
+def headings_of(line):
+    """The headings a heading line stands for: itself, and one for each name of `## a, b (tests)`."""
+    whole = line.replace("`", "").strip().lower()
+    marks, _, names = whole.partition(" ")
+    listed = names.partition(" (")[0].split(",")
+    return {whole, *(f"{marks} {name.strip()}" for name in listed)}
+
+
+def section_indexes(lines, fenced, heading):
+    """The indexes of the lines under `heading` up to the next one of its level or above; None without it."""
+    headings = [index for index, line in enumerate(lines) if index not in fenced and PAGE_HEADING.match(line)]
+    wanted = heading.lower()
+    start = next((index for index in headings if wanted in headings_of(lines[index])), None)
+    if start is None:
+        return None
+    level = heading_level(lines[start])
+    later_headings = [index for index in headings if index > start and heading_level(lines[index]) <= level]
+    end = later_headings[0] if later_headings else len(lines)
+    return range(start + 1, end)
+
+
+def item_lines(file, heading):
+    """The lines under `heading` in a page or its notes; none without the file or the heading."""
+    if not file.is_file():
+        return []
+    lines = file.read_text().splitlines()
+    found = section_indexes(lines, script_utils.fenced_line_indexes(lines), heading)
+    return [lines[index] for index in found or []]
+
+
+def tree_line_of(name, page):
+    """The line of the page's tree that has `name`, or None."""
+    short_name = re.escape(name.rpartition(".")[2])
+    has_name = re.compile(rf"(?<!\w){short_name}(?!\w)")
+    tree = item_lines(page, TREE_HEADING)
+    return next((line for line in tree if has_name.search(line.partition("#")[0])), None)
+
+
+def tree_item_failure(name, page):
+    """The failure text of a new unit that the plan takes from the page's tree, or None when it holds."""
+    tree_line = tree_line_of(name, page)
+    if tree_line is None:
+        return f"New unit `{name}` is not in the tree under `{TREE_HEADING}` of {page}."
+    if WAS_ELSEWHERE.search(tree_line):
+        return None
+    notes = page.with_name(BREAKDOWN_NOTES_FILE_NAME)
+    if any(CLOSEST_OR_MOVED.match(line) for line in item_lines(notes, f"## {name}")):
+        return None
+    return f"New unit `{name}`: no `closest:` under `## {name}` in {notes}, and no `was <place>` in the page's tree."
+
+
+def headline_item_failure(name, headline, page):
+    """The failure text of a new unit named by a headline of a page from before the tree, or None when it holds."""
+    on_page = item_lines(page, f"## {headline.replace('`', '')}")
+    if not on_page:
+        return f'New unit `{name}`: {page} has nothing under a headline "{headline}".'
+    if any(CLOSEST_OR_MOVED.match(line) for line in on_page):
+        return None
+    return f'New unit `{name}`: "{headline}" in {page} has no `closest:` line and no `today:` line.'
+
+
 def page_item_failure(name, headline, page):
-    """The failure text of a new unit that names an item of the breakdown page, or None when that item holds."""
+    """The failure text of a new unit that the plan takes from the breakdown page, or None when that item holds."""
     if not page.is_file():
         return f"New unit `{name}` names an item of {page}, which does not exist."
-    lines = iter(page.read_text().splitlines())
-    if not any(line.strip() == f"## {headline}" for line in lines):
-        return f'New unit `{name}`: {page} has no headline "{headline}".'
-    for line in lines:
-        if PAGE_HEADING.match(line):
-            break
-        if CLOSEST_OR_MOVED.match(line):
-            return None
-    return f'New unit `{name}`: "{headline}" in {page} has no `closest:` line and no `today:` line.'
+    if headline is None:
+        return tree_item_failure(name, page)
+    return headline_item_failure(name, headline, page)
 
 
 def search_failure(name, line, repo_dir, plan_rel):

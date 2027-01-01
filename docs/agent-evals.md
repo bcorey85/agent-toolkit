@@ -177,11 +177,6 @@ To add a change, in the same session as the toolkit edit, write and rebuild the 
 
 `build_changes.py new --help` shows the note shape; `build_changes.py --check` verifies the bundle.
 
-### Load-bearing — do not "improve" these
-
-1. **`/eng-spec`'s goal-blind research order.** Facts land before a goal can
-   shape which facts get looked for.
-
 ---
 
 ## What this does NOT measure

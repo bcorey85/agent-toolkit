@@ -54,7 +54,6 @@ PROMPT_READER_SIGNAL = re.compile(
 SIGNAL_BUT_NO_PROMPT_READ = {
     "test_clone_pairs.py": "runs a skill's Python script",
     "test_fix_loop_end.py": "runs log_escape.py; reads no prompt markdown",
-    "test_goal_blind_research.py": "runs a skill's Python script",
     "test_append_jsonl_row.py": "runs a skill's script",
     "test_log_review_metrics.py": "runs a review skill's script",
     "test_merge_gate.py": "checks fixture Markdown, not skill or agent Markdown from the real tree",

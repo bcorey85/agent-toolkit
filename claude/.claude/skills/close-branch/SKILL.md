@@ -41,7 +41,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 **Base.** Run `python3 ~/.claude/skills/refactor/scripts/refactor_flow.py branch-prep` at root, adding `--base <ref>` for `base=<ref>`. Keep `<base>`, prompt and sweep. Ignore the `Run row:` line and `NEXT:`.
 
-**Hygiene.** Seed Step 2 with `branch-prep`'s added TODOs in code and docs (actual gaps, not examples), plus this task's outstanding Not yet cases. Implement and verify, or get scope approval and show the separate ticket before removing the comment. Check changed docs on `<base>...HEAD` for `pending.*(gate|phase|run)|TBD|TODO|FIXME`, whole files, old lines too; list new `*<ticket-id>*` scripts under `scripts/` or `bin/`.
+**Hygiene.** Seed Step 2 with `branch-prep`'s added TODOs in code and docs (actual gaps, not examples), plus this task's cases under NOT PROVEN YET and `# Untested` (`run-notes.txt`). Implement and verify, or get scope approval and show the separate ticket before removing the comment. Check changed docs on `<base>...HEAD` for `pending.*(gate|phase|run)|TBD|TODO|FIXME`, whole files, old lines too; list new `*<ticket-id>*` scripts under `scripts/` or `bin/`.
 
 **Landing.** When the repo's CLAUDE.md or the lane brief says `merge_gate.py` lands this branch, run `python3 ~/.claude/scripts/tools/lane_check.py .` here, and again before Step 6 if the branch changed since. A `settled` failure is an ask: never write its `asked` line without a ruling. Any other `FAIL` except `excluded` is a blocking finding for Step 3; one still failing before Step 6 stays open and stops cleanup.
 
@@ -49,7 +49,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 1. Run `python3 ~/.claude/scripts/lib/close_state.py preflight . --base <base>`. Stop on refusal.
 2. Run `python3 ~/.claude/scripts/code/write_stop.py --start close-review-loop.md --repo '<repo>'`. Start the findings list in `<state>` with these, status `open`:
-   - from `<run folder>/stop.md`, when it is of this task: each point under Still uncertain (without that heading, every limit, untested part or open point), each unanswered ask and each check only a person can do;
+   - from `<run folder>/stop.md`, when it is of this task: each point under OPEN PROBLEMS and NOT PROVEN YET (without those headings, every limit, untested part or open point), each case under `# Untested` in `run-notes.txt`, each unanswered ask and each check only a person can do;
    - from a list of this task that was just moved: each line still `open` or `fix`, and each `ask` without a ruling.
 
    Write `<state>` after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding with its status (`open`, `fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`, `deferred: <reason>`, `reported`, or the end that Step 3 gives an item of the two lists), each ruling with who and when, each check result, each stray, and each unread or partly read file with its reviewer.
