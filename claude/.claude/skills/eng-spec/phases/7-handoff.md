@@ -5,7 +5,7 @@
     without the ruling that `~/.claude/CLAUDE.md` § Ticket Acceptance Criteria asks for, gets its own ⚠ in `03-decisions.md`, even a ticked `show`.
 
     **One short message,** about 100 words with one question. The user comes from other tickets: each line is clear without the
-    plan, and its bold start says the point. In order, omitting empty parts:
+    plan, and its bold start says the point. A few words of detail go right; more goes one level down as a nested list. In order, omitting empty parts:
 
     ```
     **The plan is ready. One question: does a lost book end the loan?**

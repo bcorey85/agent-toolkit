@@ -226,12 +226,21 @@ def keep_copy(stop):
     script_core.write_text_atomically(folder / f"{written}-{label}.md", stop.path.read_text(encoding="utf-8"))
 
 
+def check_code_blocks(path):
+    """Each code block of a new stop names its language; a stop with its mark on line 1 is from before that rule."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    failures = [] if HEADER.fullmatch(lines[0]) else script_utils.plain_fence_failures(lines)
+    if failures:
+        raise ValueError("; ".join(failures))
+
+
 def check_stop(path):
     try:
         stop = read_stop(path.absolute())
         if not stop:
             raise ValueError("missing stop file")
         check_worktree(stop)
+        check_code_blocks(stop.path)
         keep_copy(stop)
     except (ValueError, OSError, RuntimeError) as error:
         print(display(f"{path}: {error}"), file=sys.stderr)

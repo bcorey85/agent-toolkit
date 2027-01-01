@@ -150,6 +150,16 @@ def _fenced_blocks(lines):
     return blocks
 
 
+def plain_fence_failures(lines):
+    """One text for each fenced block that names no language, or `text`: a viewer shows it without colors."""
+    openers = [(block[0], lines[block[0]].strip().lstrip("`~").strip().lower()) for block in _fenced_blocks(lines)]
+    return [
+        f"line {index + 1}: the code block names no language (`text` is none), so it shows without colors"
+        for index, language in openers
+        if language in ("", "text")
+    ]
+
+
 def _fence_opener(line):
     """The fence text that opens a fenced block on this line, or None."""
     match = FENCE_OPEN.match(line)

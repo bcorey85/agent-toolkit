@@ -9,6 +9,7 @@ plan_check.py check [--final] <plan>   print each way the plan (a plan file, or 
                                        `## Domain Language` section fails, and so does a word ruling line (decision
                                        log or Plan Deviations) that does not parse (lib/domain_language.py). A
                                        `manage.py test` item with no label, run outside the manage.py folder, fails.
+plan_check.py page <breakdown.md>      print each code block of the page that names no language; exit 1 when any
 plan_check.py owner <plan>             print who owns the criteria of the ticket beside the plan (a plan file or a
                                        plan folder) as JSON (owner, ticket, source, rule, lane_reports_to); with no
                                        ticket beside it,
@@ -38,7 +39,9 @@ import standing_rulings
 import whole_suite_steps
 from plan_verification import verification_format_failure
 
-USAGE = "usage: plan_check.py check [--final] <plan>\n       plan_check.py owner <plan>"
+USAGE = """usage: plan_check.py check [--final] <plan>
+       plan_check.py page <breakdown.md>
+       plan_check.py owner <plan>"""
 
 
 def expected_red_failure(plan_lines, plan_name, quality_check):
@@ -200,12 +203,29 @@ def print_owner(path_args):
     print(json.dumps(owner))
 
 
+def check_page(path_args):
+    if len(path_args) != 1:
+        sys.exit(USAGE)
+    try:
+        lines = pathlib.Path(path_args[0]).read_text().splitlines()
+    except OSError as error:
+        print(f"{path_args[0]}: {error.strerror}")
+        sys.exit(1)
+    failures = script_utils.plain_fence_failures(lines)
+    for failure in failures:
+        print(f"{path_args[0]}: {failure}")
+    sys.exit(1 if failures else 0)
+
+
 def main(args):
     if script_utils.help_requested(args):
         return print(USAGE)
 
     if args[0] == "owner":
         return print_owner(args[1:])
+
+    if args[0] == "page":
+        return check_page(args[1:])
 
     final = args[1:2] == ["--final"] and args[0:1] == ["check"]
     path_args = args[2:] if final else args[1:]

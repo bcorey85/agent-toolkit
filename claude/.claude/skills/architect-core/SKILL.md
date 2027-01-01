@@ -45,7 +45,7 @@ The brief has six items:
 
 Between the stages you write one page, at most 1,500 words, for the developer to edit and sign off. Propose, never ask. Open every path.
 
-**The left edge carries the point.** A `##` headline says the decision, true once built (`A loan lasts 14 days, holidays included`). Every bullet starts with 2 to 6 bold words that say the thing itself (`A lost book stays on loan`); details go right. No label that says nothing alone (`pick`, `against`, `watch`). Code blocks name a language, never `text`.
+**The left edge carries the point.** A `##` headline says the decision, true once built (`A loan lasts 14 days, holidays included`). Every bullet starts with 2 to 6 bold words that say the thing itself (`A lost book stays on loan`); a few words of detail go right, more goes one level down as a nested list. Number only the stages. No label that says nothing alone (`pick`, `against`, `watch`). Code blocks name a language, never `text`.
 
 Under the title: ticket, size (fixes, new, builds), waits for you, changes today (what people will notice), database, packages, riskiest (the stage costliest when wrong), status: not ruled yet. Then, each a `#` in capitals under a `---`:
 
@@ -58,7 +58,7 @@ Under the title: ticket, size (fixes, new, builds), waits for you, changes today
    - no way to one home: what stands in the way; another language is no reason while one side can read the other or be built from it;
    - last, all new glossary words with their meaning.
 4. **Where everything lives:** each new or moved name once, in `yaml` blocks of about ten lines, moved ones first: `<file>: <name>  # <what it is for> · was <old place>`, or `was in 5 places`. One home here, even for one line of code: every rule, fixed value, list, message and state that the ticket adds or changes, every name that another file will use, and each line of `# Stands twice` in `02-research.md` whose code this ticket changes, relies on or would copy again.
-5. **Code to sign off:** about 10 lines each, half pseudo code, comments of about six words. First the whole run, from the command or click to the result. Then each rule that decides a result, stored data and who may change it, a sum people rely on, access, money. Unsure → it gets code; a plain move, a wrapper or a screen part gets none. Bullets only for what they might object to.
+5. **Code to sign off:** about 10 lines each that look like the real code: the path as first comment, the own signature, real names and calls, small helpers as `...`, comments of about six words behind the code. First the whole run, from the command or click to the result. Then each rule that decides a result, stored data and who may change it, a sum people rely on, access, money. Unsure → it gets code; a plain move, a wrapper or a screen part gets none. Bullets only for what they might object to.
 6. **Details, stage by stage:** what the code does not show, done when, not yet; the Close pass: look at (this branch's own code), prove.
 7. **Also found, not on this ticket's path.** On top: say which to pull in; the rest is kept as one ticket text. One short line each: real problems seen on the way, then the rest of `# Stands twice`. Those that should stay get one line: their count and the notes file.
 

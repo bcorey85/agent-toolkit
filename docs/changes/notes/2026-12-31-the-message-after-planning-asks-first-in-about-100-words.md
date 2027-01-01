@@ -24,6 +24,7 @@ queue: "1152"
 - **Out of the message, into the files:** the read-back (`## Summary`), what a choice costs if wrong, why, and the problems found and left alone (`03-decisions.md`).
 - **More choices:** one line with the number of the other choices and of the problems left alone, their topics and the key. A glossary word that the page did not rule counts among the four. A follow-up ticket text gets its own line.
 - **Always in the message:** access, personal data, a changed promise, an outside account or secret key, and each line that needs its own yes.
+- **A detail** that needs more than a few words goes one level down.
 - **The mark in the files** stays `Listed under Check these on <date>`.
 
 Files: `claude/.claude/skills/eng-spec/phases/7-handoff.md`, `claude/.claude/skills/_shared/rules/who-rules.md`, `claude/.claude/skills/code/SKILL.md`.

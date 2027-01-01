@@ -97,6 +97,7 @@ from script_text import (
     last_per_name,
     literal_leading_assignments,
     piped_stdin_text,
+    plain_fence_failures,
     positive_int,
     repo_name_from_url,
     rounded_percent,

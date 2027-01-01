@@ -17,7 +17,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 2. **Pick the phase**: the number after the plan path, else the first `- [ ]` under `## Phase Status`. Read the plan's shared sections up to the first phase, this phase, the sections it cites, Testing Strategy, and beside the plan `acceptance-criteria.md`, `breakdown.md`, `breakdown-notes.md` and `03-decisions.md`; a sibling phase when you need it. A rule, number, stored field or outcome in the page's code binds like a ruling; how you write the body is free. If `acceptance-criteria.md` is missing for a task with behavior to prove, stop and report a plan defect; never write it yourself.
    - A Phase Status line with `— gate:` needs a release: who gave it, when, and for what. Without one, stop and name the condition.
    - A closing phase goes to its named skill: `~/.claude/skills/_shared/closing-phases.md`. When the skill reports an open finding, stop with it. `/close-branch` owns its own tick: do not tick its phase here.
-3. **Run notes.** Write the user's own words that bind the run (not the path, the phase number or `resume`) verbatim to `<run folder>/run-notes.txt`: a new run replaces the file, a later message adds to it. The first line is `Task: <task>`: the plan's absolute path, else the ticket id, else a short name with the date. A recorded ruling counts only for its own `<task>`.
+3. **Run notes.** Write the user's own words that bind the run (not the path, the phase number or `resume`) verbatim to `<run folder>/run-notes.txt`: a new run replaces the file but for the same task's `# Untested`, a later message adds to it. The first line is `Task: <task>`: the plan's absolute path, else the ticket id, else a short name with the date. A recorded ruling counts only for its own `<task>`.
 4. **After a /clear or in a new session**, first read `<run folder>/stop.md`, `run-notes.txt`, Phase Status, `git status --short` and `git diff HEAD`. The code and those files are the state. A `stop.md` or `run-notes.txt` whose `Task:` line names another task is not: take nothing from it. Held work, unanswered asks and failed checks stay open until the user or a check settles them.
 5. **Word rulings.** With a plan, once per session and again after a new word ruling, run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'` and follow its first line on which words bind. Stop on an error. Log a new word ruling from the user with `plan_edit.py deviation` in the form `~/.claude/skills/_shared/plan-format.md` gives.
 
@@ -40,11 +40,13 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 1. **Change note.** Only in a repo that has `.githooks/change-file-check`, run `python3 ~/.claude/scripts/code/phase_change_file.py`. On exit 1 write the change note it asks for and run it again. On exit 2 stop.
 2. **Lint and types**, on the finished tree: run the repo's own checks for what you changed, except one that an `Expected red:` line still leaves out, with the commands the repo documents, and any ban the phase sets, such as a search that must find nothing. Fix a real failure.
 3. **Tick** only with every started test result, each `agent-verified` result and no hold, unanswered ask, or failure that neither an `Expected red:` line nor the rule on older failures covers. Change this `## Phase Status` row from `- [ ]` to `- [x]`; otherwise leave it open and say why. Any later edit reopens the phase: restore `- [ ]` and repeat phase end.
-4. **Stop.** Follow `~/.claude/skills/_shared/walk.md`, write `<run folder>/stop.md` in the first form, then send the second alone. Start no other phase until the user has answered. Only a lane on the toolkit or on agent-evals writes the file with no walk stops, commits and goes on.
+4. **Stop.** Follow `~/.claude/skills/_shared/walk.md`, write under `# Untested` at the end of `run-notes.txt` each open problem (cause, paths) and each case not proven (safe or cannot ship, what settles it). Then write `<run folder>/stop.md` in the first form and send the second alone. Start no other phase until the user has answered. Only a lane on the toolkit or on agent-evals writes the file with no walk stops, commits and goes on.
 
-A headline says what is so; a bullet starts with 2 to 6 bold words that say the thing itself. No empty head.
+**The page has about 400 words, never more than 600.** No empty head, and nothing on how you found something out.
 
-- **Failures, holds and open problems stand first,** in file and reply, never under a softer head.
+- **A headline says what is so.** A bullet starts with 2 to 6 bold words that say the thing itself, never a label (`Open,`, `Check,`).
+- **A detail has about 12 words.** A few words go right; a point that needs more gets a nested list. Number only asks.
+- **Failures, holds and open problems stand first,** in file and reply, never under a softer head. Before the tick fix each problem your change causes whose fix is known and small: only what you cannot fix, may not decide or did not get to is an open problem.
 - **An ask is only what the user alone can decide:** an AC, a change to `breakdown.md`, a row of the look you left, access, money, stored data, a dependency, protected text, a step that cannot be undone. A log text, a wording or a repeat of a ruling goes under DECIDED FOR YOU.
 
 ````
@@ -58,16 +60,20 @@ A headline says what is so; a bullet starts with 2 to 6 bold words that say the 
 ---
 
 # OPEN PROBLEMS
-<what goes wrong, for whom, what settles it>
+- **<what a person will notice, not the mechanism>**
+  - <when it happens>
+  - <seen, or only read in the code>
+  - next: <why it is not fixed yet, what comes>
 
 # YOUR CALL
 ## <your pick>
 - **<what it brings, then what it costs>:** <detail>
-<AC change: assumed → found → what changes. Check only a person can do: do, expect>
+<AC change: assumed → found → what changes. Check only a person can do, older phases' too, one line: do → expect>
 
 # BUILT AS YOU SIGNED
-## <each signed rule and critical piece: what it does now>
-<about 10 lines of pseudo code, the block marked with its language; only moved: one `yaml` list, file: name  # comment>
+## <a signed rule or critical piece: what it does now; at most three, those that decide a result>
+<a code block in the phase's language, never `text`, about 10 lines that look like the real code: `path:line` as first comment, its own signature, real names and calls, small helpers as `...`, short comments behind the code>
+<only moved: one `yaml` list, file: name  # comment>
 
 # NOT ON YOUR PAGE
 <each thing the look added, each departure from the plan, why>
@@ -76,7 +82,12 @@ A headline says what is so; a bullet starts with 2 to 6 bold words that say the 
 <your choices; pairs left as two, repeats above 5 files; growth past the ruled size>
 
 # NOT PROVEN YET
-<each `rg TODO` match on a line added since the merge base and case of the last stop without a comment: why safe, what cannot ship; what no test covers; runs left to CI; up to three more cases of a changed rule>
+<every case, a short line each under what settles it: each `rg TODO` match on a line added since the merge base; the last `# Untested`; what no test covers; runs left to CI; up to three more cases of a changed rule>
+- **Do not ship before <CI is green>**
+  - <case>
+- **Try it by hand once**
+- **Rare, only read in the code**
+- **Not checked here**
 
 # <LANGUAGE> IN THIS PHASE
 <up to three features used here: what each does, in plain words, and where>
@@ -84,8 +95,8 @@ A headline says what is so; a bullet starts with 2 to 6 bold words that say the 
 # NOT IN HUNK
 <each note not posted>
 
-# HOOK BLOCKS
-<each, and what you did instead>
+# HOOK BLOCKS AND TOOL TROUBLE
+<each block and what you did instead; each fault of the toolkit or a generator>
 
 After a /clear: `/code resume <absolute plan path>`
 Waiting: yes <branch> <phase ID or hold> <low or high> <feature lines added plus deleted> <ask count>
@@ -97,12 +108,15 @@ In `Waiting:`, `?` is unknown, `no` a lane going straight on; an untagged phase 
 ```
 **Phase <N> is done. <Nothing needs you, or what does.>**
 
-- <a line each: open problem, ask with your pick, AC change, check only a person can do, case that cannot ship>
+- <a line each: open problem, ask with your pick, AC change, case that cannot ship>
+- <one line for all checks only a person can do>
 - **<what the user has now>:** <tests>
 - <one line for all not on their page, one for all not proven>
 
 **`go`** commits it and starts <next phase and gate, or /close-branch>, <what they will see>. More: `prefix j`, then `j` (outside herdr: <path of stop.md>)
 ```
+
+The reply has about 100 words in at most seven bullets. Too many → join open problems, never asks.
 
 A hold, a failed check or a missing gate → the phase is not done. The reply opens with `**Phase <N> is not done: <why>**`, gives what is left and each ask a line, and ends with `To go on: /code resume <absolute plan path> <feedback>`, never with `go`. Every `stop.md` repeats the unsettled points of this task's last one.
 
