@@ -105,7 +105,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 ## <area>: <the idea as a question>
 <two or three sentences, then its code from here>
 ## Recall: first asked <date>
-<the question> Forgot it? Say `forgot`.
+<the question> Say `forgot` to see it again tomorrow.
 
 ---
 
