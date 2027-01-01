@@ -259,12 +259,13 @@ def repo_root_for_plan(plan):
 
 
 def adr_required_in_plan(plan):
-    """Read the optional `ADR: yes|no` metadata before the plan's first section."""
+    """Read the optional `- **ADR:** yes|no` line of the plan's head, or the older `> ADR: yes|no`."""
     choice = None
     for number, line in enumerate(read_utf8(plan).splitlines(), 1):
         if line.startswith("## "):
             break
-        key, separator, value = line.removeprefix("> ").strip().partition(":")
+        words = line.removeprefix("> ").removeprefix("- ").replace("**", "")
+        key, separator, value = words.strip().partition(":")
         if key != "ADR" or not separator:
             continue
         value = value.strip()

@@ -61,14 +61,10 @@ The implementation-plan artifact contract. Producer `/eng-spec`; consumers `/cod
 
 ## Template
 
-Header links: whichever upstream artifacts exist. Do not invent links.
-
 ```markdown
 # [Feature Name] Implementation Plan
 
-**Ticket**: [path or key]
-**Date**: YYYY-MM-DD
-[optional upstream artifact links]
+[the head, per `~/.claude/skills/_shared/page-head.md`]
 
 ## Phase Status
 

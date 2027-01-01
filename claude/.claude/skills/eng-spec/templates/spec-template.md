@@ -8,12 +8,8 @@ Everything below the fence is the file to write.
 ```markdown
 # Title
 
-> Jira: JIRAPROJECT-TICKETNUMBER (if applicable)
-> Research: ./02-research.md (produced before design began)
-> Decisions: ./03-decisions.md (the decision log)
-> Date: YYYY-MM-DD
-> Size: <low>–<high> lines of feature code added plus deleted, without tests, docs, config or generated files
-> ADR: yes|no
+<the head, per `~/.claude/skills/_shared/page-head.md`; Size is <low>–<high> feature lines, without tests, docs, config or generated files>
+- **ADR:** yes|no
 
 <!-- Source precedence: the user's rulings in the decision log win; on anything else concrete, THIS file wins over the log (which records why, not what). A disagreement between them is a spec bug — report it. -->
 

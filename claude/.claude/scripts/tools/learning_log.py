@@ -20,6 +20,10 @@ import script_utils
 DEFAULT_EASE = 2.5
 MIN_EASE = 1.3
 VALID_RATINGS = (1, 2, 3, 4)
+REMEMBERED = 3
+TAUGHT_SHOWN = 60
+# A page asks a card this often, on about day 1, 2, 8 and 23; `quiz` goes on with it.
+PAGE_RECALLS = 4
 
 
 def log_path():
@@ -190,6 +194,24 @@ def cmd_due(args):
     return 0
 
 
+def cmd_recall(args):
+    """Take the card that waits longest and count it as remembered, so no other page asks it too."""
+    as_of = today_date(args.today)
+    path = log_path()
+    entries = read_entries(path)
+    due = [card for card in due_entries(entries, as_of) if int((card.get("srs") or {}).get("reps", 0)) < PAGE_RECALLS]
+    if due:
+        card = due[0]
+        print(f"id={card['id']} first asked {card['date']}\nQ: {card['question']}\nA: {card['answer']}")
+        _grade_entry(path, entries, card["id"], REMEMBERED, as_of)
+    else:
+        print("recall: none")
+    print("Already taught:")
+    for entry in entries[-TAUGHT_SHOWN:]:
+        print(f"- {entry.get('topic')}: {entry['question']} ({entry['id']})")
+    return 0
+
+
 def _grade_entry(path, entries, entry_id, rating, as_of):
     for entry in entries:
         if entry.get("id") == entry_id:
@@ -276,6 +298,10 @@ def _learning_log_parser():
     p_due.add_argument("--limit", type=int, default=None)
     p_due.add_argument("--today", type=parse_iso_date, default=None)
     p_due.set_defaults(func=cmd_due)
+
+    p_recall = sub.add_parser("recall", help="take one due card for a page, and list what was taught already")
+    p_recall.add_argument("--today", type=parse_iso_date, default=None)
+    p_recall.set_defaults(func=cmd_recall)
 
     p_grade = sub.add_parser("grade", help="apply a spaced-repetition rating (1-4) to a card by id")
     p_grade.add_argument("id")

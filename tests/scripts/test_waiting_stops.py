@@ -1,4 +1,4 @@
-"""Runs `waiting_stops.py --check` on a phase stop, as /code does at each stop, and reads the copies it keeps."""
+"""Runs `waiting_stops.py --check` on a phase stop that holds its own mark, and reads the copies it keeps."""
 
 import pathlib
 import subprocess

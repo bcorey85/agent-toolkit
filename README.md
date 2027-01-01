@@ -125,7 +125,7 @@ Each phase runs this sequence:
 4. It checks off the phase and reports what is not handled yet. Safe planned gaps have one `TODO:` at the decision,
    unless the repo forbids it. The change that handles the case removes the comment. None survive close.
 5. After checks it posts a short walk as notes in hunk, in reading order. Close does the same for the whole branch.
-   Read the diff and leave your remarks in hunk. A stop that hunk cannot show stands in full in the stop file or the close report.
+   Read the diff and leave your remarks in hunk. A stop that hunk cannot show stands in full on the stop page or the close page.
 
 At every phase stop run the human checks, then say **go**: it commits the phase and starts the next. You can also commit
 yourself, then say go. To resume after `/clear`, use `/code resume <plan>`.
@@ -133,7 +133,7 @@ yourself, then say go. To resume after `/clear`, use `/code resume <plan>`.
 #### Which branch needs me?
 
 Run `waiting-stops` between reviews. It lists the oldest wait first, with the checkout to open in hunk.
-For `Close hold`, read the question in the session. For `Close`, read the close report before approving the
+For `Close hold`, read the question in the session. For `Close`, read the close page before approving the
 commit and the listed cleanup. If the list changes, the builder asks again.
 `AGE` is time since the stop file was written. `CODE±` counts feature lines added and deleted across the branch;
 `ASKS` counts questions for you, not checks or uncertainties. `?` means unknown. Read the full stop before deciding.
@@ -142,14 +142,15 @@ It looks under `~/dev` and in the current repository, except `~/dev/evals`. It s
 includes its linked worktrees, even in a bare layout. Pass other search roots instead, e.g. `waiting-stops ~/src`.
 Unrelated checkouts nested inside a repository or behind directory symlinks need an explicit root.
 
-The list only reads. Each checkout keeps its latest phase and close stops separately. The builder marks each
-wait and clears it when your reply ends that wait. A refusal can end a wait without approving anything.
+The list only reads. Each checkout keeps its latest phase and close stops separately. Your reply ends a
+wait: the builder then runs `waiting-stops --answered`. A refusal can end a wait without approving anything.
 A commit, `/clear` or a day away does not answer it. A missed update can leave a stale row.
 
-The builder checks each stop with `waiting-stops --check`, which also copies it to `stops/` in the run folder, one copy
-of each. herdr `prefix j`, then `j`, opens the last phase stop, and `e` the folder of earlier ones.
+The builder lists each stop with `waiting-stops --wait`, which checks the page, keeps its facts in a `.json` file beside
+it and copies it to `stops/` in the run folder. herdr `prefix j`, then `j`, opens the last stop or close page, and `e` the folder of
+earlier ones. The questions under Worth learning come from your own log: `learning_log.py quiz` asks each one that is due.
 
-`Unmarked` counts files with no waiting mark and names the branches checked out now. These may predate the
+`Unmarked` counts stops that were never listed and names the branches checked out now. These may predate the
 command. They are neither confirmed waits nor errors. A broken mark, branch mismatch or unreadable file still
 appears separately and returns exit 1.
 

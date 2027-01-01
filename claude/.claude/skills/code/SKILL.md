@@ -18,7 +18,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
    - A Phase Status line with `— gate:` needs a release: who gave it, when, and for what. Without one, stop and name the condition.
    - A closing phase goes to its named skill: `~/.claude/skills/_shared/closing-phases.md`. When the skill reports an open finding, stop with it. `/close-branch` owns its own tick: do not tick its phase here.
 3. **Run notes.** Write the user's own words that bind the run (not the path, the phase number or `resume`) verbatim to `<run folder>/run-notes.txt`: a new run replaces the file but for the same task's `# Untested`, a later message adds to it. The first line is `Task: <task>`: the plan's absolute path, else the ticket id, else a short name with the date. A recorded ruling counts only for its own `<task>`.
-4. **After a /clear or in a new session**, first read `<run folder>/stop.md`, `run-notes.txt`, Phase Status, `git status --short` and `git diff HEAD`. The code and those files are the state. A `stop.md` or `run-notes.txt` whose `Task:` line names another task is not: take nothing from it. Held work, unanswered asks and failed checks stay open until the user or a check settles them.
+4. **After a /clear or in a new session**, first read `<run folder>/stop.md`, `run-notes.txt`, Phase Status, `git status --short` and `git diff HEAD`. The code and those files are the state. A `run-notes.txt` whose `Task:` line, or a `stop.md` whose `stop.json` (an old page: its `Task:` line), names another task is not: take nothing from it. Held work, unanswered asks and failed checks stay open until the user or a check settles them.
 5. **Word rulings.** With a plan, once per session and again after a new word ruling, run `python3 ~/.claude/scripts/lib/domain_language.py '<plan>'` and follow its first line on which words bind. Stop on an error. Log a new word ruling from the user with `plan_edit.py deviation` in the form `~/.claude/skills/_shared/plan-format.md` gives.
 
 ## Build the phase
@@ -40,24 +40,31 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 1. **Change note.** Only in a repo that has `.githooks/change-file-check`, run `python3 ~/.claude/scripts/code/phase_change_file.py`. On exit 1 write the change note it asks for and run it again. On exit 2 stop.
 2. **Lint and types**, on the finished tree: run the repo's own checks for what you changed, except one that an `Expected red:` line still leaves out, with the commands the repo documents, and any ban the phase sets, such as a search that must find nothing. Fix a real failure.
 3. **Tick** only with every started test result, each `agent-verified` result and no hold, unanswered ask, or failure that neither an `Expected red:` line nor the rule on older failures covers. Change this `## Phase Status` row from `- [ ]` to `- [x]`; otherwise leave it open and say why. Any later edit reopens the phase: restore `- [ ]` and repeat phase end.
-4. **Stop.** Follow `~/.claude/skills/_shared/walk.md`, write under `# Untested` at the end of `run-notes.txt` each open problem (cause, paths) and each case not proven (safe or cannot ship, what settles it). Then write `<run folder>/stop.md` in the first form and send the second alone. Start no other phase until the user has answered. Only a lane on the toolkit or on agent-evals writes the file with no walk stops, commits and goes on.
+4. **Stop.** Follow `~/.claude/skills/_shared/walk.md`, write under `# Untested` at the end of `run-notes.txt` each open problem (cause, paths) and each case not proven (safe or cannot ship, what settles it). Then write `<run folder>/stop.md` in the first form and send the second alone. Start no other phase until the user has answered. Only a lane on the toolkit or on agent-evals writes the file without HOW IT WORKS NOW, commits and goes on.
 
-**The page has about 400 words, never more than 600.** No empty head, and nothing on how you found something out.
+**The page has about 400 words, never more than 600, lessons apart.** No empty section, and nothing on how you found something out.
 
 - **A headline says what is so.** A bullet starts with 2 to 6 bold words that say the thing itself, never a label (`Open,`, `Check,`).
-- **A detail has about 12 words.** A few words go right; a point that needs more gets a nested list. Number only asks.
-- **Failures, holds and open problems stand first,** in file and reply, never under a softer head. Before the tick fix each problem your change causes whose fix is known and small: only what you cannot fix, may not decide or did not get to is an open problem.
+- **A detail has about 12 words.** A few words go right; a point that needs more gets a nested list. Number only asks and steps.
+- **Failures, holds and open problems** never stand under a softer head, and lead the reply. Before the tick fix each problem your change causes whose fix is known and small: only what you cannot fix, may not decide or did not get to is an open problem.
 - **An ask is only what the user alone can decide:** an AC, a change to `breakdown.md`, a row of the look you left, access, money, stored data, a dependency, protected text, a step that cannot be undone. A log text, a wording or a repeat of a ruling goes under DECIDED FOR YOU.
 
 ````
-# Phase <N> is done: <what the user has now>, or: Phase <N> is not done: <why>
+# <what the user has now>, or: Phase <N> is not done: <why>
 
-- **Needs you:** <asks and checks, or nothing>
-- **Tests:** <green or not>
-- **Size:** <feature lines>
-- **Look here first:** `<path:line>`
+<the head, per `~/.claude/skills/_shared/page-head.md`>
 
 ---
+
+# HOW IT WORKS NOW
+<the walk's stops, numbered in hunk's order: `prefix d`>
+1. **<what happens>:** <what the code does then, in plain words>
+
+**Not in hunk:**
+<each stop not posted, in full>
+
+# RESULTS
+<only when the phase measured or compared something: **<what the numbers say>**, then one table of the rows that decide it, and what they do not show>
 
 # OPEN PROBLEMS
 - **<what a person will notice, not the mechanism>**
@@ -68,18 +75,22 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 # YOUR CALL
 ## <your pick>
 - **<what it brings, then what it costs>:** <detail>
-<AC change: assumed → found → what changes. Check only a person can do, older phases' too, one line: do → expect>
+<AC change: assumed → found → what changes>
+## Checks by hand
+- **<what is checked>**, older phases' too
+  - <do>
+  - expect: <result>
 
-# BUILT AS YOU SIGNED
-## <a signed rule or critical piece: what it does now; at most three, those that decide a result>
-<a code block in the phase's language, never `text`, about 10 lines that look like the real code: `path:line` as first comment, its own signature, real names and calls, small helpers as `...`, short comments behind the code>
-<only moved: one `yaml` list, file: name  # comment>
+# DECIDED FOR YOU
+<your choices; pairs left as two, repeats above 5 files>
 
 # NOT ON YOUR PAGE
 <each thing the look added, each departure from the plan, why>
 
-# DECIDED FOR YOU
-<your choices; pairs left as two, repeats above 5 files; growth past the ruled size>
+# BUILT AS YOU SIGNED
+## <a signed rule or critical piece: what it does now; at most three, those that decide a result>
+<a code block, never `text`, about 10 lines that look like the real code: its path as first comment, own signature, real names and calls, helpers as `...`, short comments behind the code>
+<only moved: one `yaml` list, file: name  # comment>
 
 # NOT PROVEN YET
 <every case, a short line each under what settles it: each `rg TODO` match on a line added since the merge base; the last `# Untested`; what no test covers; runs left to CI; up to three more cases of a changed rule>
@@ -89,28 +100,31 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 - **Rare, only read in the code**
 - **Not checked here**
 
-# <LANGUAGE> IN THIS PHASE
-<up to three features used here: what each does, in plain words, and where>
+# WORTH LEARNING
+<at most two ideas behind this phase that help in another project: backend, SQL, devops or agents, no plain syntax, none taught already>
+## <area>: <the idea as a question>
+<two or three sentences, then its code from here>
+## Recall: first asked <date>
+<the question> Forgot it? Say `forgot`.
 
-# NOT IN HUNK
-<each note not posted>
-
-# HOOK BLOCKS AND TOOL TROUBLE
-<each block and what you did instead; each fault of the toolkit or a generator>
+---
 
 After a /clear: `/code resume <absolute plan path>`
-Waiting: yes <branch> <phase ID or hold> <low or high> <feature lines added plus deleted> <ask count>
-<the `Task:` line of run-notes.txt>
+**Recall answer:** <the answer>
 ````
 
-In `Waiting:`, `?` is unknown, `no` a lane going straight on; an untagged phase is high. When go or feedback restarts work, first change only that `yes` to `no`. Check each write with `waiting-stops --check '<run folder>/stop.md'`. Write refused in a bare-layout worktree → pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
+**No path outside a code block** but that command's: none opens while the page is up. No word on green tests. Hook blocks and tool trouble go to `run-notes.txt`.
+
+**Lessons.** `python3 ~/.claude/scripts/tools/learning_log.py recall` prints a due question and what was taught. Save each new idea with its `add --topic --question --answer`, without work code or names. A page written again keeps its lessons. `forgot` → `grade <id> 1`.
+
+Each page written: `waiting-stops --wait '<run folder>/stop.md' <phase ID or hold> <low or high> <the whole branch's count per **Size**> <ask count>`, `?` for unknown; an untagged phase is high. When go or feedback restarts work, first run `waiting-stops --answered '<run folder>/stop.md'`; a lane going straight on runs both. Write refused in a bare-layout worktree → pipe the text into `python3 ~/.claude/scripts/code/write_stop.py stop.md`.
 
 ```
 **Phase <N> is done. <Nothing needs you, or what does.>**
 
 - <a line each: open problem, ask with your pick, AC change, case that cannot ship>
 - <one line for all checks only a person can do>
-- **<what the user has now>:** <tests>
+- **<what the user has now>**
 - <one line for all not on their page, one for all not proven>
 
 **`go`** commits it and starts <next phase and gate, or /close-branch>, <what they will see>. More: `prefix j`, then `j` (outside herdr: <path of stop.md>)
@@ -120,7 +134,7 @@ The reply has about 100 words in at most seven bullets. Too many → join open p
 
 A hold, a failed check or a missing gate → the phase is not done. The reply opens with `**Phase <N> is not done: <why>**`, gives what is left and each ask a line, and ends with `To go on: /code resume <absolute plan path> <feedback>`, never with `go`. Every `stop.md` repeats the unsettled points of this task's last one.
 
-**Size.** Count from the default branch's merge base, new files included, without tests, docs, config and generated files. Forecast the rest as its estimates times built over planned so far, when above 1. Will it pass the top of the forecast (2,000 lines without one), or does the first result hold more than half of it unplanned → ask once what can ship now; later growth is a line, no new ask. Never cut a ticket line yourself.
+**Size.** Count from the default branch's merge base, new files included, without tests, docs, config and generated files. Forecast the rest as its estimates times built over planned so far, when above 1. Will it pass the top of the forecast (2,000 lines without one), or does the first result hold more than half of it unplanned → ask once what can ship now; later growth is the head's Size line, no new ask. Never cut a ticket line yourself.
 
 **The user's reply.** "Go" commits a done phase per § Commits and starts the next at § Start or go on. A commit of the user's alone starts nothing. Feedback on the phase that just stopped is more work on it, as an edit after the tick. When feedback decides something, record it before you act: `python3 ~/.claude/scripts/code/phase_rulings.py record '<repo>' --task '<task>' --by user --scope '<what>' --ruling '<their decision>'`. Record as `user` only what the user typed.
 
