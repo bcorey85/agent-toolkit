@@ -10,6 +10,7 @@ kind: "user-rule"
 components: ["skill/code", "skill/close-branch"]
 evidence: ["user rule"]
 watches: []
+proof: ["one run on a saved phase of a real ticket, 2027-01-01, with the stop page rule as it stood then, hook blocks and tool trouble go to run-notes.txt: the one point that the old page had under that head moved to the run notes, and page and reply left it out. It was tool trouble; no hook block came up in that run"]
 asked: "2027-01-01: hook blocks go off the stop page; later that day the exact sentence in CLAUDE.md was approved"
 unmeasured: "The rule loads every turn, but the meter cannot play a whole phase with a hook block up to its stop, so no on and off runs were made."
 searched: {"by": "a fresh agent read CLAUDE.md, display.md, orchestration.md, agents, skills, scripts and the gate messages for where a block is reported", "others": ["skills/code/SKILL.md joined: its own words on hook blocks go, CLAUDE.md is the one home", "skills/_shared/reviewer/core.md stays: a reviewer puts a step that a block left undone on its first line, which is about unread code, not about listing blocks", "skills/_shared/lane-brief.md stays: a lane follows the same rule in CLAUDE.md"]}
@@ -26,7 +27,7 @@ The user's ruling, 2027-01-01.
 
 ## Result
 
-None measured.
+One saved phase, run before this change with the same order in the stop page rule: its tool trouble moved from the page to the run notes. No run had a hook block in it, and none was made with the sentence in CLAUDE.md.
 
 ## Watch
 
