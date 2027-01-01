@@ -103,7 +103,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 # WORTH LEARNING
 <at most two ideas behind this phase that help in another project: backend, SQL, devops or agents, no plain syntax, none taught already>
 ## <area>: <the idea as a question>
-<two or three sentences, then its code from here>
+<two sentences, then its code>
 ## Recall: first asked <date>
 <the question> Say `forgot` to see it again tomorrow.
 
