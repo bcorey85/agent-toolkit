@@ -24,7 +24,7 @@ tests' helpers. Change a file only with Edit or Write: never `sed -i`, `perl -pi
 
 ## Document format
 
-A map of at most 800 words. Frontmatter: `date`, `git_commit`, `topic`. Then `# Research: <topic>` and three sections,
+A map of at most 800 words. `# Research: <topic>`, `- **Where:** <ticket id and what it is about>, research`, `- **Status:** read at <commit>, <date>`, then three sections,
 one line an item, every path in full from the repo root:
 
 - `## Places`: under each part of the ticket, the places it touches, in the order the work runs, tests last:

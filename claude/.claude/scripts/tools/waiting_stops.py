@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """List phase and close stops waiting for a person, oldest first. A commit or a clock cannot tell us who replied.
 
-A stop ends on its `Waiting:` line and then its `Task:` line; an older one has the mark on line 1.
+A stop page holds only what a person reads. Its facts for this list stand in a .json file beside it, which --wait
+writes: it checks the page and keeps a copy of it in `stops/`, so a later stop does not end its text. --answered
+ends the wait. A page written again counts only after a new --wait.
 
---check validates one stop and keeps a copy of it in `stops/` beside it, so a later stop does not end its text."""
+A stop from before has its facts in the page, in a `Waiting:` and a `Task:` line; --check validates one of those."""
 
 import argparse
+import json
 import os
 import re
 import stat
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
@@ -23,7 +26,9 @@ from git_calls import REPO_ENVIRONMENT_NAMES
 from plan_sections import PHASE_ID, PHASE_RISK
 from stop_file_names import CLOSE_REVIEW_STOP_FILE, EARLIER_STOPS_FOLDER, RUN_NOTES_FILE, STOP_FILE
 
-HEADER = re.compile(rf"Waiting: (yes|no) (\S+) ({PHASE_ID}|close|hold|\?) ({PHASE_RISK}|\?) ([0-9]+|\?) ([0-9]+|\?)")
+# The stop, its risk, changed lines and asks: --wait's words after the page, and the end of an older stop's mark.
+FACTS = rf"({PHASE_ID}|close|hold|\?) ({PHASE_RISK}|\?) ([0-9]+|\?) ([0-9]+|\?)"
+HEADER = re.compile(rf"Waiting: (yes|no) (\S+) {FACTS}")
 # A misplaced or damaged mark isn't an old stop. Only a full HEADER can say the wait ended.
 MARK = re.compile(r"^[\W_]*waiting(?:[\s*_]*[:=]|[\W_]+(?:yes|no)\b|\s*$)", re.I)
 
@@ -67,7 +72,7 @@ def stop_label(name, phase):
         return "Close" if phase == "close" else "Close hold"
     if name == STOP_FILE and phase != "close":
         return phase if phase in ("hold", "?") else f"Phase {phase}"
-    raise ValueError("Waiting: line: wrong stop for this file")
+    raise ValueError(f"{phase} is no stop of {name}")
 
 
 def mark_places(lines):
@@ -78,7 +83,12 @@ def mark_places(lines):
     return (0,)
 
 
+def wait_facts_file(stop_path):
+    return stop_path.with_suffix(".json")
+
+
 def read_stop(path):
+    """The stop from the facts file beside the page, or from the page itself when that still holds its mark."""
     if path.parent.is_symlink():
         raise ValueError("run folder is a symlink")
     record = read_file(path)
@@ -87,7 +97,7 @@ def read_stop(path):
     written, lines = record
     marks = [i for i, line in enumerate(lines) if MARK.match(line)]
     if not marks:
-        raise MissingMarkError("missing Waiting: line")
+        return stop_from_facts(path, written)
     mark = marks[0]
     match = HEADER.fullmatch(lines[mark])
     if len(marks) > 1 or mark not in mark_places(lines) or not match or not lines[mark].isprintable():
@@ -99,6 +109,69 @@ def read_stop(path):
         raise ValueError("missing stop body")
     waiting, branch, phase, risk, size, asks = match.groups()
     return Stop(written, waiting == "yes", tasks[0], branch, stop_label(path.name, phase), risk, size, asks, path)
+
+
+def stop_from_facts(path, written):
+    facts = wait_facts_file(path)
+    if not facts.is_file():
+        raise MissingMarkError("no facts beside the stop")
+    if facts.stat().st_mtime < written:
+        raise ValueError("the page was written again after its last --wait")
+    try:
+        row = json.loads(facts.read_text(encoding="utf-8"))
+        return Stop(written, row["waiting"], row["task"], row["branch"], row["label"], *row["counts"], path)
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError(f"{facts.name}: not the facts of a stop") from error
+
+
+def write_facts(stop):
+    counts = [stop.risk, stop.size, stop.asks]
+    row = {"waiting": stop.waiting, "task": stop.task, "branch": stop.branch, "label": stop.label, "counts": counts}
+    script_core.write_text_atomically(wait_facts_file(stop.path), json.dumps(row) + "\n")
+
+
+def task_of_run(run_folder):
+    notes = read_file(run_folder / RUN_NOTES_FILE)
+    if not notes or not notes[1][0].startswith("Task:"):
+        raise ValueError(f"{RUN_NOTES_FILE}:1: no Task: line; write it, or give --task")
+    return notes[1][0]
+
+
+def begin_wait(path, facts, task):
+    """Check a page that was just written and put it on the list of waits."""
+    record = read_file(path)
+    if record is None:
+        raise ValueError("missing stop file")
+    written, lines = record
+    if any(HEADER.fullmatch(line) for line in lines):
+        raise ValueError("take the Waiting: and Task: lines out of the page; --wait keeps them beside it")
+    match = re.fullmatch(FACTS, " ".join(facts))
+    if not match:
+        raise ValueError("--wait takes: <page> <phase ID, close or hold> <low or high> <lines> <asks>; ? is unknown")
+    phase, *counts = match.groups()
+
+    checkout = script_utils.checkout_for_git_dir(path.parent.parent)
+    branch = script_utils.current_branch(checkout, timeout=5) if checkout else None
+    if not branch:
+        raise ValueError("no branch is checked out here")
+    task_line = f"Task: {task}" if task else task_of_run(path.parent)
+    stop = Stop(written, True, task_line, branch, stop_label(path.name, phase), *counts, path)
+    check_worktree(stop)
+    check_code_blocks(path)
+    write_facts(stop)
+    keep_copy(stop)
+    return stop
+
+
+def end_wait(path):
+    stop = read_stop(path)
+    if not stop:
+        raise ValueError("missing stop file")
+    if not wait_facts_file(path).is_file():
+        raise ValueError("a stop from before: change the yes in its Waiting: line to no")
+    answered = replace(stop, waiting=False)
+    write_facts(answered)
+    return answered
 
 
 def check_worktree(stop):
@@ -235,13 +308,18 @@ def check_code_blocks(path):
 
 
 def check_stop(path):
+    stop = read_stop(path)
+    if not stop:
+        raise ValueError("missing stop file")
+    check_worktree(stop)
+    check_code_blocks(stop.path)
+    keep_copy(stop)
+    return stop
+
+
+def run_on_one_stop(path, action):
     try:
-        stop = read_stop(path.absolute())
-        if not stop:
-            raise ValueError("missing stop file")
-        check_worktree(stop)
-        check_code_blocks(stop.path)
-        keep_copy(stop)
+        stop = action(path.absolute())
     except (ValueError, OSError, RuntimeError) as error:
         print(display(f"{path}: {error}"), file=sys.stderr)
         return 1
@@ -252,14 +330,24 @@ def check_stop(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("roots", nargs="*", type=Path, help="search here instead of ~/dev (except evals) and this repo")
-    parser.add_argument("--check", type=Path, metavar="STOP", help="validate one stop in its run folder")
+    one_stop = parser.add_mutually_exclusive_group()
+    wait_words = ("STOP", "PHASE", "RISK", "LINES", "ASKS")
+    one_stop.add_argument("--wait", nargs=5, metavar=wait_words, help="check a page just written and list its wait")
+    one_stop.add_argument("--answered", type=Path, metavar="STOP", help="the user's reply ended this wait")
+    one_stop.add_argument("--check", type=Path, metavar="STOP", help="validate a stop that holds its own mark")
+    parser.add_argument("--task", help="with --wait: the task, when the run notes do not name it")
     args = parser.parse_args()
     if any(os.environ.get(name) for name in REPO_ENVIRONMENT_NAMES):
         parser.error("unset Git directory overrides before searching across repositories")
+    if args.roots and (args.wait or args.answered or args.check):
+        parser.error("give search roots or one stop, not both")
+    if args.wait:
+        page, *facts = args.wait
+        return run_on_one_stop(Path(page), lambda path: begin_wait(path, facts, args.task))
+    if args.answered:
+        return run_on_one_stop(args.answered, end_wait)
     if args.check:
-        if args.roots:
-            parser.error("give search roots or --check, not both")
-        return check_stop(args.check)
+        return run_on_one_stop(args.check, check_stop)
     stops, unmarked, errors = collect(args.roots)
     show(stops, unmarked, errors)
     return int(bool(errors))

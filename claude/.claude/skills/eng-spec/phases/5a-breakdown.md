@@ -13,4 +13,4 @@
 12h. **On the reply,** change what the user says and every line that this touches, in `breakdown-notes.md` too, and name those
     lines. It breaks a ticket line → say how, and let them rule. Write the lines of `Also found` that they did not pull in,
     without those that stay as they are, as one ready ticket text under `## Follow-up ticket` in `03-decisions.md`. Post it
-    nowhere. Then write `status: ruled by the user on <date>, every line`.
+    nowhere. Then set the head to `- **Status:** ruled by the user on <date>, every line`.

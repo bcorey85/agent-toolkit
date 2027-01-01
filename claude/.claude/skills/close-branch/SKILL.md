@@ -8,7 +8,7 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, LSP, Agent, SendMessage, As
 
 You lead. Reviewers never edit; don't edit during review or prime them beyond the open points.
 
-At each wait write `<run folder>/close-review-stop.md` with `Waiting: yes` per `~/.claude/skills/code/SKILL.md` § Phase end (`close` for commit and cleanup approval, otherwise `hold`), `Task: <this task>` and the question. On any reply ending the wait, even refusal, change only `yes` to `no`. Check every write with `waiting-stops --check '<run folder>/close-review-stop.md'`.
+At each wait write `<run folder>/close-review-stop.md`: the page of Step 6 at the last one, its head and the question at any other. Then run `waiting-stops --wait '<run folder>/close-review-stop.md' <close for commit and cleanup approval, else hold> '?' <feature lines> <ask count> --task '<this task>'`. On any reply ending it, even refusal, run `waiting-stops --answered` on it.
 "The review loop" below means the parts of `~/.claude/skills/_shared/review-loop.md` that this prints. Run it before Step 2, on a resume and after a compaction. Read the whole file only when a named part is missing:
 
 ```bash
@@ -49,7 +49,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 
 1. Run `python3 ~/.claude/scripts/lib/close_state.py preflight . --base <base>`. Stop on refusal.
 2. Run `python3 ~/.claude/scripts/code/write_stop.py --start close-review-loop.md --repo '<repo>'`. Start the findings list in `<state>` with these, status `open`:
-   - from `<run folder>/stop.md`, when it is of this task: each point under OPEN PROBLEMS and NOT PROVEN YET (without those headings, every limit, untested part or open point), each case under `# Untested` in `run-notes.txt`, each unanswered ask and each check only a person can do;
+   - from `<run folder>/stop.md`, when `stop.json`, or an old page, names this task: each point under OPEN PROBLEMS and NOT PROVEN YET (without those headings, every limit, untested part or open point), each case under `# Untested` in `run-notes.txt`, each unanswered ask and each check only a person can do;
    - from a list of this task that was just moved: each line still `open` or `fix`, and each `ask` without a ruling.
 
    Write `<state>` after every step: `<base>`, plan, task folder, criteria, the reviewers sent, each finding with its status (`open`, `fix`, `ask`, `advisory`, `fixed`, `skipped: <reason>`, `rejected: <reason>`, `deferred: <reason>`, `reported`, or the end that Step 3 gives an item of the two lists), each ruling with who and when, each check result, each stray, and each unread or partly read file with its reviewer.
@@ -144,7 +144,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 
    Ask once more for one its answer skips. Fix what is not met by Step 3, and through Step 4 when round 2 has not run. Then send another for that and the Manual Verification items.
 2. **Checks, once, last.** Run the tests, lint and type checks of the parts that `git diff --name-only <base>` and `git ls-files --others --exclude-standard` show, with the commands the repo documents (CLAUDE.md, README, package scripts, CI workflow), and each plan Automated Verification command those do not cover, a moved phase's (`- [-]`) apart.
-   - Never run a whole suite. Narrow a command that would, a plan's included, to the changed parts. The last message says the suite is left to CI, or, in a repo without CI, that nobody ran it.
+   - Never run a whole suite. Narrow a command that would, a plan's included, to the changed parts. The page says the suite is left to CI, or, in a repo without CI, that nobody ran it.
    - A cached answer counts as run; never clear or move a cache. So does a test Step 3 ran, when nothing changed since.
    - Add the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the failed command. Call a failure older than the branch only after the same test fails on a copy of the base.
 3. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`: `iter=1 read_tree=<reviewed_through>` for Step 2, `iter=2 read_tree=<second tree>` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The row of a deferred finding has `actioned=deferred`, of a reported one `actioned=none`, of an item that ended `held` `actioned=ask`, of a `ticket`, `apart` or `untrue` one `actioned=skipped_fp`, and keeps its reviewer as `gate`; one that no reviewer raised has `gate=branch-exit`.
@@ -154,35 +154,32 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 
 ## Step 6: walk and last message
 
-**Walk the change** per `~/.claude/skills/_shared/walk.md`. Save the full parts below in `<state>` under `## Close report`. Send the final block on one screen (`~/.claude/display.md`), one row per label, ≤75 characters per row. For `Left in the code:`:
+**Walk the change** per `~/.claude/skills/_shared/walk.md`. Save these parts in `<state>` under `## Close report`; the user gets the page and a short message:
 
-- One row each: what goes wrong, and for whom. Why and where stand in the report.
-- Failed checks, criteria not met and the subjects of the asks come first, then the rest by harm.
-- Never leave one out or join two. With more than 12, give one row to a group, with its number.
-- A case that only a fake or the docs of an outside service showed, never the real service, gets a row: the case, and what goes wrong if the service acts otherwise. Several may share one row with their number and the service's name.
-
-The parts of the report:
-
-- **Findings:** each line of the list in `<state>`, with what happened to it: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, reported, still open, or an ask. Then each effect on a user that stays, also when its AC counts as met. Say if `stop.md` was missing or of another task.
-- **Criteria:** each as plan-verifier last answered it. What only a person can check stays open: say how to check it, and start no work on it after the commit. An overridden one names who signed and when; where only the user could sign and did not, write `not the user's sign-off: the AC stands`.
-- **Checks:** each command and its result, and whether credit was recorded, or why not. Then each case never seen on the real outside service, and what stood in for it.
+- **Findings:** each line of the list in `<state>`, with what happened to it: fixed, shown wrong and by what, ruled to stay (a should-fix with its reason), deferred, reported, still open, or an ask.
+- **Criteria:** each as plan-verifier last answered it. What only a person can check stays open: start no work on it after the commit. An overridden one names who signed and when; where only the user could sign and did not, write `not the user's sign-off: the AC stands`.
+- **Walk:** each stop's title and `path:line`.
+- **Checks:** each command and its result, and whether credit was recorded, or why not.
 - **Not reviewed:** each file unread or read in part, by which reviewer, and the fixes no reviewer read; or none.
 - **Files:** what cleanup deletes (the plan folder, and each of `extra_files` by name; or none), each file `write_stop.py` moved, and the `excluded` files of `lane_check.py`.
 
+**The page** is that of `~/.claude/skills/code/SKILL.md` § Phase end, for the whole branch, without lessons and `/code resume`:
+
+- **Title:** ready to commit, or not finished and why.
+- **After go** is the commit, and every file that cleanup deletes, by name.
+- **OPEN PROBLEMS** has a point each for what stays in the code: what goes wrong, and for whom. Failed checks and criteria not met first, then by harm: every finding open, deferred, reported or ruled to stay, every effect on a user that stays, its AC met or not. Never leave one out or join two; above 12, one point a group, with its number.
+- **YOUR CALL** ends with the yes to Step 7.
+- **BUILT AS YOU SIGNED** names each home of `breakdown.md` that does not hold.
+- **NOT PROVEN YET** also holds the suite left to CI or never run, what no reviewer read, and each case that only a fake or the docs of an outside service showed: the case, and what goes wrong if the service acts otherwise.
+
 ```
-**<Ready to commit, or not finished and why>.** <criteria met, of all; credit recorded, or why not; a missing `stop.md`>
-**Findings:** <how many fixed, shown wrong and deferred; the fixes a user notices most>
-**Page:** <homes on `breakdown.md`, how many hold, and why each other one does not>
-**Checks:** <what passed; each that failed; each not run or left to CI>
-**Not reviewed:** <each file and fix no reviewer read, or "nothing">
-**Only a person can check:** <how many checks, named by phase or AC; the report has the steps>
-**Walk:** <the walk row, per `walk.md`>
-**Full report:** <path of `<state>`, from the repo root when it is inside>
+**<Ready to commit, or not finished and why>.** <criteria met, of all; credit, when not recorded; a `stop.md` missing or of another task>
 
-**Left in the code:**
-- <a row each: every finding open, deferred, reported or ruled to stay, every AC not met, every effect on a user that stays, every case never seen on the real service; or "nothing">
+- <a line each: failed check, criterion not met, ask with your pick>
+- <a line each of what stays in the code; too many → the worst, and how many more>
+- <one line for all checks by hand, one for all not proven>
 
-<the asks, marked per `~/.claude/display.md`, one row each: what to decide → your recommendation; the reasons stand in the report; the last is the yes to Step 7: the commit, and every file cleanup deletes>
+**`go`** commits it and deletes <files>. More: `prefix j`, then `j` (outside herdr: <path of the page>)
 ```
 
 ## Step 7: commit and guarded cleanup
@@ -202,7 +199,7 @@ When it returns an `extra_files` name the last message did not list, stop, a lan
 
 Never delete by hand after a refusal. Run `python3 ~/.claude/scripts/lib/close_state.py done .`, with `--adr <committed ADR path>` for `adr: yes`. Report done only from its `action: done` and committed boundary.
 
-**Branch diff in hunk.** After the final commit, cleanup included, once `git status` is clean, make one `hunk-notes --base <base>` call with the walk's stops at their committed lines. After a commit by hand, make it on your next turn that finds the tree clean. A failed call, as with no hunk session, never blocks the close.
+**Branch diff in hunk.** After the final commit, cleanup included, once `git status` is clean, make one `hunk-notes --base <base>` call with the stops of `## Close report` at their committed lines. After a commit by hand, make it on your next turn that finds the tree clean. A failed call, as with no hunk session, never blocks the close.
 
 ## Arguments
 

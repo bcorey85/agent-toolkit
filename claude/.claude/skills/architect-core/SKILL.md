@@ -47,7 +47,7 @@ Between the stages you write one page, at most 1,500 words, for the developer to
 
 **The left edge carries the point.** A `##` headline says the decision, true once built (`A loan lasts 14 days, holidays included`). Every bullet starts with 2 to 6 bold words that say the thing itself (`A lost book stays on loan`); a few words of detail go right, more goes one level down as a nested list. Number only the stages. No label that says nothing alone (`pick`, `against`, `watch`). Code blocks name a language, never `text`.
 
-Under the title: ticket, size (fixes, new, builds), waits for you, changes today (what people will notice), database, packages, riskiest (the stage costliest when wrong), status: not ruled yet. Then, each a `#` in capitals under a `---`:
+On top the head, per `~/.claude/skills/_shared/page-head.md`, then **Changes today** (what people will notice) and **New** (packages, tables). Then, each a `#` in capitals under a `---`:
 
 1. **Why, and what:** wrong today, what comes, not built; a short `yaml` example of what people will see. The ticket gives no reason → say that the why is your guess.
 2. **The stages,** one line each: share what exists, the MVP end to end, extensions, costliest when wrong first. A changed result is named.

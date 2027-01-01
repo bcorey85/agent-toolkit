@@ -8,8 +8,8 @@ A conversation about what the feature should be: never a list of questions, neve
     ```markdown
     # Design Decisions — <slug>
 
-    > Research: ./02-research.md
-    > Status: 0/N resolved
+    - **Where:** <ticket>, decisions
+    - **Status:** 0/N resolved
 
     ## Intent
 

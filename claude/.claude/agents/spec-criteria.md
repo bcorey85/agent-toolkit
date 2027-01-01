@@ -42,8 +42,8 @@ Write `<task-dir>/acceptance-criteria.md`:
 ```markdown
 # Acceptance Criteria — <slug>
 
-> Written before implementation. The Close pass reconciles these
-> against the test suite.
+- **Where:** <ticket id and what it is about>, acceptance criteria
+- **Status:** written before the build
 
 - **AC1** — <one sentence: observable behavior from the ticket, in the user's words>
 
