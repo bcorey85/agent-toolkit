@@ -33,7 +33,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
    - A pair left as two and a repeat above 5 files stand in every later stop, no ask. The last stop before `/close-branch` asks once for all: move them here, or in a cleanup branch.
 6. Look at `git status --short`: no scratch files, and no path that is staged but gone from disk.
 
-**Commits.** Only stage or commit with permission. “Go” at a phase stop is that permission; a phase the user has already committed needs none, nor does the plan folder that planning commits. Stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call, with the plan's Commit line as the subject, else `<ticket id>: Phase <N>: <title>`.
+**Commits.** “Go” at a phase stop commits the phase, unless the user already did. Push nothing. Stage only the reviewed change. Compare the whole staged diff with it: on anything else, the user's own staged work included, stop and leave their staging as it is. Then commit in a separate call, with the plan's Commit line as the subject, else `<ticket id>: Phase <N>: <title>`.
 
 ## Phase end
 

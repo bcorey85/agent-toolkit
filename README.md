@@ -72,8 +72,8 @@ To opt in on your own machine: add `export CLAUDE_TOOLKIT_TELEMETRY=1` to `~/.zs
 ## Ticket lifecycle, end to end
 
 ```
-/triage → /eng-spec → /clear → /code (per phase: walk the change → /commit)
-        → /close-branch → read diff → commit & PR → /adr <plan folder>
+/triage → /eng-spec → /clear → /code (per phase: walk the change → go, which commits)
+        → /close-branch → read diff → go, which commits and pushes → PR → /adr <plan folder>
 ```
 
 Small work skips the spec: `/triage` routes XS–M tickets directly to `/code`.
@@ -154,8 +154,8 @@ earlier ones. The questions under Worth learning come from your own log: `learni
 command. They are neither confirmed waits nor errors. A broken mark, branch mismatch or unreadable file still
 appears separately and returns exit 1.
 
-`/commit` drafts the message from the staged diff, scans for secrets, commits,
-and pushes. It never stages. Push and `gh pr create` do not check review credit;
+`/commit` drafts the message from the staged diff, scans for secrets and commits.
+It pushes only when you say push, and never stages. A branch is pushed once, at the close. Push and `gh pr create` do not check review credit;
 `merge_gate.py` still checks it before a lane lands. The push gate's other rules still apply. It blocks a `git push` that the gate can place and that sends the checked-out branch while that
 branch holds an unruled phase ask, unless the open batch holds a user-only ask (a note instead); `gh pr create` and
 a push after a `switch` or HEAD-moving `checkout` earlier in the same command and folder are not checked for asks. A lone plain

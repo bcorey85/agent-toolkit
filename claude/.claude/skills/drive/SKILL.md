@@ -42,7 +42,7 @@ Learning mode. I write each change, the user reads it in their editor, and nothi
    - Rewrite the roadmap's `## Where I am` block — never append: last touched, done through (iteration and step), next step, machine state.
    - List held questions and offer to add them to the roadmap.
    - Offer a `notes/` entry for each concept that clicked, following the vault's `CLAUDE.md`. Do not write it unasked.
-   - Commit only when the user asks. No review is required, because no coder ran. Suggest `/review` at the end of an iteration.
+   - No review is required, because no coder ran. Suggest `/review` at the end of an iteration.
 
 ## Rules
 
