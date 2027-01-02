@@ -32,7 +32,7 @@ Omit `model` on every dispatch.
 ## Who rules
 
 **The user says what the feature should be** in Phase 5's conversation, and rules on names, homes and build order
-on the Phase 5a page. Both bind like ticket lines.
+on the Phase 5a page. Both bind the plan.
 
 **The user rules on these**, in Phase 7 or by a Phase 5 answer that names the point; a bare "go" is no ruling. Mark
 them ⚠:

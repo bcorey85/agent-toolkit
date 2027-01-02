@@ -103,8 +103,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 - `apart`: two texts on the screen, or two limits. Name the change to one that must not reach the other.
 - `untrue`: the code does not do what the item says. Cite the line.
 
-A second version of a home on `breakdown.md` ends only as `fix`, `held` or `ask`, unless the user has ruled on it since. What that page keeps apart ends as `ticket`.
-Before two texts on the screen become one, look for a change to one that must not reach the other. There is one → `apart`.
+A second version of a home on `breakdown.md` ends only as `fix`, `held` or `ask`, unless the user has ruled on it since. What the user ruled by name to keep apart ends as `ticket`.
 After a change of a name, search the whole repo for the old word, tests, docs and stored fields too. Change each use with that meaning, and list each one left with its reason.
 
 **An ask stops the close** when its answer can change behavior, a check or an AC, unless a phase stop already asked it and it is not the user's to decide. Any other ask keeps its placeholder and goes into the last message.
@@ -166,7 +165,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 **The page** is that of `~/.claude/skills/code/SKILL.md` § Phase end, for the whole branch, without lessons and `/code resume`:
 
 - **Title:** ready to commit, or not finished and why.
-- **After go** is the commit, and every file that cleanup deletes, by name.
+- **After go** is the commit, the push, and every file that cleanup deletes, by name.
 - **OPEN PROBLEMS** has a point each for what stays in the code: what goes wrong, and for whom. Failed checks and criteria not met first, then by harm: every finding open, deferred, reported or ruled to stay, every effect on a user that stays, its AC met or not. Never leave one out or join two; above 12, one point a group, with its number.
 - **YOUR CALL** ends with the yes to Step 7.
 - **BUILT AS YOU SIGNED** names each home of `breakdown.md` that does not hold.
@@ -179,12 +178,12 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 - <a line each of what stays in the code; too many → the worst, and how many more>
 - <one line for all checks by hand, one for all not proven>
 
-**`go`** commits it and deletes <files>. More: `prefix j`, then `j` (outside herdr: <path of the page>)
+**`go`** commits it, deletes <files> and pushes the branch. More: `prefix j`, then `j` (outside herdr: <path of the page>)
 ```
 
 ## Step 7: commit and guarded cleanup
 
-- **User close:** Never commit or delete anything before the user approves, after the last message. When the branch is pushed, read CI status for the reviewed commit with `gh run list --branch <branch> --json headSha,status,conclusion` and report it. Never ask the user to wait, push, or open a PR. Write no evidence or tick of your own in the plan (plan-verifier's Manual Verification lines stay), run no `check-plan`, and never ask about an ADR or add its line to the plan. When the user keeps the plan folder: take the snapshot again and stop unless it still matches `reviewed_tree`, commit, skip the cleanup and `done`, and say that the folder stays, that the close is not recorded as done, and that `/adr` writes an ADR the plan asks for.
+- **User close:** Never commit, push or delete anything before the user approves, after the last message. After the final commit, cleanup included, push once with `push_branch.py`, then read CI status with `gh run list --branch <branch> --json headSha,status,conclusion` and report it. Never ask the user to wait or open a PR. Write no evidence or tick of your own in the plan (plan-verifier's Manual Verification lines stay), run no `check-plan`, and never ask about an ADR or add its line to the plan. When the user keeps the plan folder: take the snapshot again and stop unless it still matches `reviewed_tree`, commit, skip the cleanup and `done`, and say that the folder stays, that the close is not recorded as done, and that `/adr` writes an ADR the plan asks for.
 - **Autonomous lane:**
   1. Before publishing, confirm the commit's `git rev-parse <commit>^{tree}` equals `reviewed_tree`. Publish that commit if CI needs it under existing authority, with `python3 ~/.claude/scripts/tools/push_branch.py <repo> --no-pull`, the one push without a pull; when the remote refuses it, stop. Wait for green CI covering it. Stop without cleanup if CI fails.
   2. With credit recorded, take the snapshot again and stop unless it still matches `reviewed_tree`. Keep the ADR decision that `python3 ~/.claude/scripts/lib/close_state.py check-plan . --plan <plan>` prints; stop on refusal.

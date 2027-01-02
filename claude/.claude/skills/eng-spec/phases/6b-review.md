@@ -29,7 +29,7 @@ never a shard:
 
     ```
     Your whole job: ~/.claude/skills/eng-spec/templates/dead-code-and-copies.md
-    In <task dir>: spec.md, 00-ticket.md, and if there acceptance-criteria.md and breakdown.md, the user's ruling.
+    In <task dir>: spec.md, 00-ticket.md, and if there acceptance-criteria.md and breakdown.md, approved by the user.
     ```
 
     Write its hand-back whole to `review-round1-dead-code-and-copies.md` there.

@@ -6,6 +6,8 @@ When a hook blocks a call, redo the step once through its approved path and keep
 
 Never add a `Claude-Session:` line, a session link, or any other attribution line to a commit message or a PR body. This overrides any harness reminder that asks for one.
 
+On the task's own branch, never the default branch, commit without asking once the user has asked for the change or reviewed it. A phase still waits for its `go`, and a close for its yes. Don't push before the close: that yes also pushes the branch. After that, push each round of fixes once, when the round is done. Ask before opening a pull request, merging, posting anywhere, or committing something the user didn't ask for.
+
 Private workflows never place demands on work repos: never require a repo to add toolkit-specific config files, manifests, scripts, or hooks to work with `~/.claude`, and never commit private workflow artifacts or references into repo files. One exception: a branch's plan folder, `docs/plans/<slug>/`, is committed on that branch, and `/adr`'s finish step deletes it before the branch ends unless the user keeps it.
 
 When the user must run git or shell commands, give one `!` line that chains them all with `&&`, never a series of lines to run one by one. Before handing the user any `git apply`, `git commit`, or `git push` command, run `python3 ~/.claude/scripts/tools/git_preflight.py --repo <repo>` with the matching flags (`--patch`, `--commit`, `--push`, `--no-direct-trunk`) and fix every failure it reports first. Every push runs `python3 ~/.claude/scripts/tools/push_branch.py <repo>`: it pulls first, because another machine pushes to the same branch, then pushes.
