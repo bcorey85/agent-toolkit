@@ -164,7 +164,7 @@ Investigate first: trace the affected behavior and check the task, code and avai
 ## Plan impacts
 
 - You left the planner's choice: log one line, what it said → what you built and why, with `python3 ~/.claude/scripts/code/plan_edit.py deviation '<plan>' '<line>'`. Edit the plan body when its text is now wrong. A phase that replaces earlier work also deletes every symbol, helper and test that work leaves unused.
-- A name, home, step or signed-off rule, number, stored field or outcome of `breakdown.md` proves wrong: hold what rests on it and propose the change at the next stop, never a second version instead. Ruled → change the page.
+- A home, step or signed-off rule, number, stored field or outcome of `breakdown.md` proves wrong: hold what rests on it and propose the change at the next stop, never a second version instead. Ruled → change the page.
 - The toolkit is wrong: stop, and say what you found and what it changes.
 - A ticket AC would change: settle who may decide it before dependent work. Run `python3 ~/.claude/scripts/code/plan_check.py owner '<plan>'`:
   - Wording, note text or order only, with the same pass/fail result, whoever the owner; owner `session`, as of any queue item a session wrote, with or without a ticket file, unless it has the `hitl` label; or owner `plan` while the ticket's own words stay met: the run's orchestrating session rules. That is you in a main session (`~/.claude/orchestration.md` § Git); otherwise stop for its ruling. Log it with `plan_edit.py deviation` on one line that holds `ruling`, names `Ticket #<n>` or `ACn`, and says who and the date. For owner `user`, log it in `03-decisions.md` as the `Standing ruling … covers: rewords` line that the plan check prints.
