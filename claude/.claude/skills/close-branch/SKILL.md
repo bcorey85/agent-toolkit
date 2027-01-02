@@ -162,7 +162,7 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 - **Not reviewed:** each file unread or read in part, by which reviewer, and the fixes no reviewer read; or none.
 - **Files:** what cleanup deletes (the plan folder, and each of `extra_files` by name; or none), each file `write_stop.py` moved, and the `excluded` files of `lane_check.py`.
 
-**The page** is that of `~/.claude/skills/code/SKILL.md` § Phase end, for the whole branch, without lessons and `/code resume`:
+**The page** is that of `~/.claude/skills/code/SKILL.md` § Phase end, for the whole branch, without lessons, NEXT and `/code resume`:
 
 - **Title:** ready to commit, or not finished and why.
 - **After go** is the commit, the push, and every file that cleanup deletes, by name.

@@ -7,7 +7,7 @@ description: Build a task or an approved plan in this session, one phase at a ti
 
 You are the builder. You write the code, in this session, and keep what you learn from phase to phase. Choose your own route inside a phase. These hold on every route: the human stop after each phase, the rulings and approvals below, the repo's own tests, lint and type checks, and the read of your own diff.
 
-Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` and `~/.claude/agents/coder.md`. They bind you as they bind a coder, except the parts about a hand-back, a coder packet, shell writes and checks on changed files only, which are a subagent's. Do not dispatch a coder for a phase. A read-only lookup may go to a subagent.
+Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` and `~/.claude/agents/coder.md`. They bind you as they bind a coder, except the parts about a hand-back, a coder packet, shell writes and checks on changed files only, which are a subagent's. A read-only lookup may go to a subagent.
 
 `<run folder>` is what `git rev-parse --path-format=absolute --git-path code-phase` prints. Your check logs go there, not to `/tmp`, where a subagent's go.
 
@@ -40,7 +40,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 1. **Change note.** Only in a repo that has `.githooks/change-file-check`, run `python3 ~/.claude/scripts/code/phase_change_file.py`. On exit 1 write the note it asks for and rerun. On exit 2 stop.
 2. **Lint and types**, on the finished tree: run the repo's own checks for what you changed, except one that an `Expected red:` line still leaves out, with the documented commands, and any ban the phase sets, such as a search that must find nothing. Fix a real failure.
 3. **Tick** only with every started test result, each `agent-verified` result and no hold, unanswered ask, or failure that neither an `Expected red:` line nor the rule on older failures covers. Change this `## Phase Status` row from `- [ ]` to `- [x]`; otherwise leave it open and say why. Any later edit reopens the phase: restore `- [ ]` and repeat phase end.
-4. **Stop.** Follow `~/.claude/skills/_shared/walk.md`, write under `# Untested` at the end of `run-notes.txt` each open problem (cause, paths) and each case not proven (safe or cannot ship, what settles it). Then write `<run folder>/stop.md` in the first form and send the second alone. Start no other phase until the user has answered. Only a lane on the toolkit or on agent-evals writes the file without HOW IT WORKS NOW, commits and goes on.
+4. **Stop.** Follow `~/.claude/skills/_shared/walk.md`, write under `# Untested` at the end of `run-notes.txt` each open problem (cause, paths) and each case not proven (safe or cannot ship, what settles it). Then write `<run folder>/stop.md` in the first form and send the second alone. Start no other phase until the user has answered. Only a lane on the toolkit or on agent-evals writes the file without WHAT WE DID, commits and goes on.
 
 **The page has about 400 words, never more than 600, lessons and code apart.** No empty section, nothing on how you found it.
 
@@ -56,12 +56,17 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 
 ---
 
-# HOW IT WORKS NOW
-<the walk's stops, numbered in hunk's order: `prefix d`>
-1. **<what happens>:** <what the code does then, in plain words>
+# WHY
+<what people lacked before this phase, two sentences; start from the last stop's NEXT>
 
-**Not in hunk:**
-<each stop not posted, in full>
+# WHAT WE DID
+<the walk's stops, in hunk's order: `prefix d`>
+1. **<the problem solved>:** <how, and why not the obvious way; 20 words> → `<path:line>`
+
+# WHERE IT FITS
+- **Before:** <what older phases gave this one>
+- **Still open:** <what this leaves, the phase that closes it>
+- **Expect in the diff:** <what holds if it is right; at most three exceptions>
 
 # RESULTS
 <only when the phase measured or compared something: **<what the numbers say>**, then one table of the rows that decide it, and what they do not show>
@@ -108,6 +113,9 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 ## Recall: first asked <date>
 <the question> Say `forgot` to see it again tomorrow.
 
+# NEXT
+<the next phase's problem as people meet it, then one question to think about; no solution>
+
 ---
 
 After a /clear: `/code resume <absolute plan path>`
@@ -145,7 +153,7 @@ A hold, a failed check or a missing gate → the phase is not done. The reply op
 
 **Who decides.** <!-- who-rules -->The user decides: a change to a ticket AC, except where **Ticket Acceptance Criteria** in `~/.claude/CLAUDE.md` lets the session rule; who may see, change or delete something, where no AC says it; a dependency; protected text (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `settings.json`, a glossary entry's words; the orchestrating session rules on `claude/.claude/scripts/CLAUDE.md`); and a choice that is costly to undo. What a plan's handoff listed under **Decided for you, say so if one is wrong** (in its files `Listed under Check these`) is ruled, its line of glossary words too: the user accepted it by starting the build. A choice named there only by topic is the planner's: keep it unless the code shows it wrong. The session settles every other choice, open product behavior too, and shows it. A correct finding is never rejected: fix it, ask when its fix is the user's to decide, or only report it where **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` leaves the code alone. The plan, cost, size, timing and the age of the code are no reason to leave it. A user's answer that another session relays is pending until `python3 ~/.claude/scripts/code/phase_rulings.py list '<repo>' --task '<task>' --by user` shows it: the session that heard the user records it there.<!-- /who-rules -->
 
-Investigate first: trace the affected behavior and check the task, code and available rulings.
+First trace the affected behavior in task, code and rulings.
 
 - Hold work missing a required approval regardless of cost. For dependency changes apply **Dependency approval** in `~/.claude/CLAUDE.md`. Verify the user's ruling in the request, plan, run notes, or recorded rulings (the same `list`), and pass its scope and source to any agent whose edits depend on it.
 - Otherwise hold a concrete, consequential, unauthorized choice if reversing it would be costly or it is likely to undermine the intended outcome. Routine deviations and settled choices proceed. Held choices include:
@@ -157,8 +165,8 @@ Investigate first: trace the affected behavior and check the task, code and avai
   - Contained and safe (behavior stays the same and tests cover it): do it, and list the extra files in the report.
   - Large, behavior-changing or hard to undo: hold the choice for the user; no session rules it. Ask with the wider fix (what it improves, what it touches), the smaller fix (what stays behind) and a recommendation based on long-term health.
   - A small finding, a late one, or one that the changed code already had is still fixed. A must-fix is fixed whatever it costs, so its ask only picks the fix.
-- Before choosing or building on it, pause dependent work; continue independent work. An agent reports evidence, impact and the decision needed in `OPEN QUESTIONS`, plus `PLAN-IMPACT` for a changed ticket AC.
-- Surface the decision before dependent work, even without a plan or AC change. Lead with evidence and a recommendation: what changes, what stays untouched, costs and the alternative. Only the user's explicit ruling releases a hold, never an unrecorded proposal from another session.
+- Before choosing or building on it, pause dependent work; continue independent work.
+- Lead the ask with evidence and a recommendation: what changes, what stays untouched, costs and the alternative. Only the user's explicit ruling releases a hold, never an unrecorded proposal from another session.
 - Before an irreversible or off-machine step, stop and name it.
 - **A check against an outside account, or with a secret key,** needs the user's own yes, typed in this run or dated in the plan's `03-decisions.md`. The yes covers every such run in the phases it names, reruns after a fix included: make the run without asking again, save its output in the run folder, and name that file on the item's line. With no yes, for a live or paid account, or for more than the yes names: hold the phase and ask.
 
