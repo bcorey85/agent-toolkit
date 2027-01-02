@@ -74,7 +74,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 
 # YOUR CALL
 ## <your pick>
-<code or a name: A and B, per the head's file>
+<code or a name: A and B, per page-head.md; else:>
 - **<what it brings, then what it costs>:** <detail>
 <AC change: assumed → found → what changes>
 ## Checks by hand
