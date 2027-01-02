@@ -51,7 +51,7 @@ On top the head, per `~/.claude/skills/_shared/page-head.md`, then **Changes tod
 
 1. **Why, and what:** wrong today, what comes, not built; a short `yaml` example of what people will see. The ticket gives no reason → say that the why is your guess.
 2. **The stages,** one line each: share what exists, the MVP end to end, extensions, costliest when wrong first. A changed result is named.
-3. **Your call,** each headline your pick, its bullets what it brings and costs; nothing to decide is no call:
+3. **Your call,** each headline your pick, then what it brings and costs; nothing to decide is no call:
    - a ticket line read otherwise, a new dependency, a move of older code that needs a migration;
    - at most three choices of shape;
    - two that must stay apart: the change that must reach only one;
