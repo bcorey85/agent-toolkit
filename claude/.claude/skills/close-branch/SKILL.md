@@ -91,7 +91,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 **Decide before any edit.** Give every line of the list one end:
 
 - **Who decides.** Read `~/.claude/skills/_shared/rules/who-rules.md`. A finding that the user already ruled on ends as the review loop's § Step 4 says. What the user decides is an `ask`; so is an AC left broken, an AC that the plan changed without the sign-off it needs, and whatever **Tradeoff decisions** in `~/.claude/skills/code/SKILL.md` holds. The rest is yours: `fix`, or `rejected` when the code shows the claim wrong; <!-- mutation-ask -->`reject` a `REQUIRES-MUTATION` ask and keep the test, unless a `mutation-tester` run settles it<!-- /mutation-ask -->.
-- **An open point, or a problem that breaks an AC**, whoever found it, you included, ends as `fix`, as `rejected` with the code or test that shows it harmless, as `skipped` by a ruling of the user, or as an `ask` that says what goes wrong for a user and names any AC it breaks. Never deferred, "as before the branch", a known limit or a side note; what only CI can show is an `ask` that names the job. A defect that breaks no AC and that **Tradeoff decisions** leaves alone ends as `reported`, neither fix nor ask.
+- **An open point, or a problem that breaks an AC**, whoever found it, you included, ends as `fix`, as `rejected` with the code or test that shows it harmless, as `skipped` by a ruling of the user, or as an `ask` that says what goes wrong for a user and names any AC it breaks. Never deferred, "as before the branch", a known limit or a side note; what only CI can show is an `ask` that names the job. A defect that breaks no AC and that **Tradeoff decisions** leaves alone ends as `reported`.
 - **Deferred:** nits. File no ticket unasked. A missing test is a finding only for the happy path of a ticket AC, or with no ticket of the request: drop any other.
 
 **The list of the copy-reviewer and the domain-language-reviewer.** Give each item a number in `<state>`. Every item gets one end:
@@ -105,7 +105,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 - `older`: the branch added or changed none of its places. It stays; the page gives the count.
 
 A second version of a home on `breakdown.md` ends only as `fix`, `held` or `ask`, unless the user has ruled on it since. What the user ruled by name to keep apart ends as `ticket`.
-After a change of a name, search the whole repo for the old word, tests, docs and stored fields too. Change each use with that meaning, and list each one left with its reason.
+After a change of a name, search the whole repo for the old word, tests, docs and stored fields too. Change each use with that meaning; list each one left with its reason.
 
 **An ask stops the close** when its answer can change behavior, a check or an AC, unless a phase stop already asked it and it is not the user's to decide. Any other ask keeps its placeholder and goes into the last message.
 
@@ -146,8 +146,8 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 2. **Checks, once, last.** Run the tests, lint and type checks of the parts that `git diff --name-only <base>` and `git ls-files --others --exclude-standard` show, with the commands the repo documents (CLAUDE.md, README, package scripts, CI workflow), and each plan Automated Verification command those do not cover, a moved phase's (`- [-]`) apart.
    - Never run a whole suite. Narrow a command that would, a plan's included, to the changed parts. The page says the suite is left to CI, or, in a repo without CI, that nobody ran it.
    - A cached answer counts as run; never clear or move a cache. So does a test Step 3 ran, when nothing changed since.
-   - Add the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the failed command. Call a failure older than the branch only after the same test fails on a copy of the base.
-3. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`: `iter=1 read_tree=<reviewed_through>` for Step 2, `iter=2 read_tree=<second tree>` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The row of a deferred finding has `actioned=deferred`, of a reported one `actioned=none`, of an item that ended `held` `actioned=ask`, of a `ticket`, `apart` or `untrue` one `actioned=skipped_fp`, and keeps its reviewer as `gate`; one that no reviewer raised has `gate=branch-exit`.
+   - Add the output to `<run folder>/close-check.log`. Fix a failure the branch caused and rerun only the failed command. Call a failure older than the branch only after the test fails on a copy of the base.
+3. **Rows.** Write the review loop's § Rows with `lane=verify scope=branch-exit`: `iter=1 read_tree=<reviewed_through>` for Step 2, `iter=2 read_tree=<second tree>` for Step 4. Each gap plan-verifier found gets a finding row with `gate=plan-verifier`. The row of a deferred finding has `actioned=deferred`, of a reported or `older` one `actioned=none`, of an item that ended `held` `actioned=ask`, of a `ticket`, `apart` or `untrue` one `actioned=skipped_fp`, and keeps its reviewer as `gate`; one that no reviewer raised has `gate=branch-exit`.
 4. **Credit**, after logging rows. Repeat Hygiene on the final tree with `branch-prep`; stop on scan failure, unresolved cases or added TODO comments. Snapshot as `reviewed_tree`. Credit only this checked tree, with changed-part checks passing, no open must-fix, unmet AC or unread file:
    `python3 ~/.claude/scripts/review/loop_credit.py record '<repo>' --base <base> --scope branch-exit --reviewers <each reviewer sent, without plan-verifier>`.
    A part only a person can check is unmet until the user says it passed (typed, or listed by `phase_rulings.py` as in Step 1). Then record that in `<state>` and, if the snapshot is still `reviewed_tree`, write the row. A lane sends the check to its orchestrating session and waits here.
@@ -167,10 +167,10 @@ Before Step 5, reread every report and `<state>`: a problem that is still `open`
 
 - **Title:** ready to commit, or not finished and why.
 - **After go** is the commit, the push, and every file that cleanup deletes, by name.
-- **OPEN PROBLEMS** has a point each for what stays in the code: what goes wrong, and for whom. Failed checks and criteria not met first, then by harm: every finding open, deferred, reported or ruled to stay, every effect on a user that stays, its AC met or not. Never leave one out or join two; above 12, one point a group, with its number.
+- **OPEN PROBLEMS** has a point each for what stays in the code: what goes wrong, and for whom. Failed checks and criteria not met first, then by harm: every finding open, deferred, reported or ruled to stay, every effect on a user that stays, its AC met or not. Never leave one out or join two; `older` ones as one count; above 12, one point a group, with its number.
 - **YOUR CALL** ends with the yes to Step 7.
 - **BUILT AS YOU SIGNED** names each home of `breakdown.md` that does not hold.
-- **NOT PROVEN YET** also holds the suite left to CI or never run, what no reviewer read, and each case that only a fake or the docs of an outside service showed: the case, and what goes wrong if the service acts otherwise.
+- **NOT PROVEN YET** also holds the suite left to CI or never run, what no reviewer read, and each case that only a fake or the docs of an outside service showed, and what goes wrong if the service acts otherwise.
 
 ```
 **<Ready to commit, or not finished and why>.** <criteria met, of all; credit, when not recorded; a `stop.md` missing or of another task>
