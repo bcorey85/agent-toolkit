@@ -12,4 +12,4 @@ hunk-notes --note "text without backticks or $" path:from-to --note "text" path:
 
 - A stop on deleted code anchors on the nearest new-side line that hunk shows and says what was removed.
 - At a close with every change staged or committed, start the call with `--base <base>`: the plain diff is empty.
-- Each stop's title is its step under HOW IT WORKS NOW on the page, in the same order. The text of each `not posted:` stop, or of all when the call fails, stands there under **Not in hunk**.
+- Each stop's title is its step under WHAT WE DID on the page, in the same order.
