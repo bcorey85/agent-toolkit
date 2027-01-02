@@ -103,8 +103,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 - `apart`: two texts on the screen, or two limits. Name the change to one that must not reach the other.
 - `untrue`: the code does not do what the item says. Cite the line.
 
-A second version of a home on `breakdown.md` ends only as `fix`, `held` or `ask`, unless the user has ruled on it since. What that page keeps apart ends as `ticket`.
-Before two texts on the screen become one, look for a change to one that must not reach the other. There is one → `apart`.
+A second version of a home on `breakdown.md` ends only as `fix`, `held` or `ask`, unless the user has ruled on it since. What the user ruled by name to keep apart ends as `ticket`.
 After a change of a name, search the whole repo for the old word, tests, docs and stored fields too. Change each use with that meaning, and list each one left with its reason.
 
 **An ask stops the close** when its answer can change behavior, a check or an AC, unless a phase stop already asked it and it is not the user's to decide. Any other ask keeps its placeholder and goes into the last message.

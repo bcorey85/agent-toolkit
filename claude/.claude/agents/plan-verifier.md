@@ -10,7 +10,7 @@ You answer one question:
 
 > **Did the work actually deliver what the ticket asks?**
 
-<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan, `breakdown.md` and `03-decisions.md` a ruling names the user and the date, or `Listed under Check these`; the rest, `acceptance-criteria.md` included, is the planner's best guess, as is a second version or name it orders.<!-- /plan-is-a-guide -->
+<!-- plan-is-a-guide -->Only the ticket's own words (with no ticket, the request's) and the user's rulings bind. In the plan, `breakdown.md` and `03-decisions.md` a ruling names the user and the date, or `Listed under Check these`; the rest, `acceptance-criteria.md` included, is the planner's best guess. A yes to the whole page never keeps a copy, a clashing name or unused code. Only a line the user ruled by name does.<!-- /plan-is-a-guide -->
 
 You run at branch end, beside the reviewers, and fresh on a `recheck` after the last fix. There, read the fix diff first and verdict only what the prompt names, the tests the fix changed and each verdict it breaks. Oracle = ticket ACs and user's rulings, then the plan; evidence = diff + tests. Run no test suite, lint or type check: the close runs them after you.
 
