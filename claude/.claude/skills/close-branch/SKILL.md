@@ -102,6 +102,7 @@ Keep the returned plan, folder and criteria target through cleanup. Only a null 
 - `ask`: its fix is the user's to decide.
 - `apart`: two texts on the screen, or two limits. Name the change to one that must not reach the other.
 - `untrue`: the code does not do what the item says. Cite the line.
+- `older`: the branch added or changed none of its places. It stays; the page gives the count.
 
 A second version of a home on `breakdown.md` ends only as `fix`, `held` or `ask`, unless the user has ruled on it since. What the user ruled by name to keep apart ends as `ticket`.
 After a change of a name, search the whole repo for the old word, tests, docs and stored fields too. Change each use with that meaning, and list each one left with its reason.

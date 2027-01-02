@@ -69,7 +69,18 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 - **Expect in the diff:** <what holds if it is right; at most three exceptions>
 
 # RESULTS
-<only when the phase measured or compared something: **<what the numbers say>**, then one table of the rows that decide it, and what they do not show>
+<only when something was measured: **<what the numbers say>**, one table of the rows that decide it, what they do not show>
+
+# BUILT AS YOU SIGNED
+## <a signed rule or critical piece: what it does now; at most three, those that decide a result>
+<a code block, never `text`, about 10 lines like the real code: its path as first comment, own signature, real names and calls, helpers as `...`, short comments behind the code>
+<only moved: one `yaml` list, file: name  # comment>
+
+# NOT ON YOUR PAGE
+<each thing the look added, each departure from the plan, why>
+
+# DECIDED FOR YOU
+<your choices; pairs left as two, repeats above 5 files>
 
 # OPEN PROBLEMS
 - **<what a person will notice, not the mechanism>**
@@ -77,29 +88,8 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
   - <seen, or only read in the code>
   - next: <why it is not fixed yet, what comes>
 
-# YOUR CALL
-## <your pick>
-<code or a name: A and B, per page-head.md; else:>
-- **<what it brings, then what it costs>:** <detail>
-<AC change: assumed → found → what changes>
-## Checks by hand
-- **<what is checked>**, older phases' too
-  - <do>
-  - expect: <result>
-
-# DECIDED FOR YOU
-<your choices; pairs left as two, repeats above 5 files>
-
-# NOT ON YOUR PAGE
-<each thing the look added, each departure from the plan, why>
-
-# BUILT AS YOU SIGNED
-## <a signed rule or critical piece: what it does now; at most three, those that decide a result>
-<a code block, never `text`, about 10 lines that look like the real code: its path as first comment, own signature, real names and calls, helpers as `...`, short comments behind the code>
-<only moved: one `yaml` list, file: name  # comment>
-
 # NOT PROVEN YET
-<every case, a short line each under what settles it: each `rg TODO` match on a line added since the merge base; the last `# Untested`; what no test covers; runs left to CI; up to three more cases of a changed rule>
+<every case, a short line each under what settles it: each `rg TODO` match on an added line; the last `# Untested`; what no test covers; runs left to CI; up to three more cases of a changed rule>
 - **Do not ship before <CI is green>**
   - <case>
 - **Try it by hand once**
@@ -107,7 +97,7 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 - **Not checked here**
 
 # WORTH LEARNING
-<at most two ideas behind this phase that help in another project: backend, SQL, devops or agents, no plain syntax, none taught already>
+<at most two ideas behind this phase that help elsewhere: backend, SQL, devops or agents, no plain syntax, none taught already>
 ## <area>: <the idea as a question>
 <two sentences, then its code>
 ## Recall: first asked <date>
@@ -116,13 +106,23 @@ Before the first edit of a session, Read `~/.claude/skills/coder-core/SKILL.md` 
 # NEXT
 <the next phase's problem as people meet it, then one question to think about; no solution>
 
+# YOUR CALL
+## Checks by hand
+- **<what is checked>**, older phases' too
+  - <do>
+  - expect: <result>
+## <your pick>
+<code or a name: A and B, per page-head.md; else:>
+- **<what it brings, then what it costs>:** <detail>
+<AC change: assumed → found → what changes>
+
 ---
 
 After a /clear: `/code resume <absolute plan path>`
 **Recall answer:** <the answer>
 ````
 
-**No path outside code** but that command's: none opens from the page. No word on green tests. Tool trouble goes to `run-notes.txt`.
+**No path outside code** but that command's. No word on green tests. Tool trouble goes to `run-notes.txt`.
 
 **Lessons.** `python3 ~/.claude/scripts/tools/learning_log.py recall` prints a due question and what was taught. Save each new idea with its `add --topic --question --answer`, without work code or names. A page written again keeps its lessons. `forgot` → `grade <id> 1`.
 
