@@ -18,7 +18,7 @@ queue: "1158"
 
 ## Change
 
-`claude/.claude/skills/_shared/rules/plan-is-a-guide.md` is the one home; the script fills it into the reviewers, `claude/.claude/skills/coder-core/SKILL.md` and `claude/.claude/agents/plan-verifier.md`. What had said otherwise follows it: `claude/.claude/skills/close-branch/SKILL.md`, `claude/.claude/agents/phase-look-reviewer.md`, `claude/.claude/skills/code/page-look.md`, `claude/.claude/skills/code/SKILL.md`, `claude/.claude/skills/eng-spec/SKILL.md`, `claude/.claude/skills/eng-spec/phases/5a-breakdown.md`, `claude/.claude/skills/eng-spec/phases/6b-review.md`, `claude/.claude/skills/_shared/review-loop.md`, `claude/.claude/skills/_shared/page-head.md`, `claude/.claude/skills/adr/SKILL.md`.
+`claude/.claude/skills/_shared/rules/plan-is-a-guide.md` is the one home; the script fills it into `claude/.claude/skills/_shared/reviewer/core.md`, `claude/.claude/agents/bug-reviewer.md`, `claude/.claude/agents/docs-reviewer.md`, `claude/.claude/agents/smell-reviewer.md`, `claude/.claude/agents/test-reviewer.md`, `claude/.claude/skills/coder-core/SKILL.md` and `claude/.claude/agents/plan-verifier.md`. What had said otherwise follows it: `claude/.claude/skills/close-branch/SKILL.md`, `claude/.claude/agents/phase-look-reviewer.md`, `claude/.claude/skills/code/page-look.md`, `claude/.claude/skills/code/SKILL.md`, `claude/.claude/skills/eng-spec/SKILL.md`, `claude/.claude/skills/eng-spec/phases/5a-breakdown.md`, `claude/.claude/skills/eng-spec/phases/6b-review.md`, `claude/.claude/skills/_shared/review-loop.md`, `claude/.claude/skills/_shared/page-head.md`, `claude/.claude/skills/adr/SKILL.md`.
 
 ## Evidence
 
@@ -26,7 +26,7 @@ On the first ticket built from a page, the close's reviewers had named 14 of the
 
 ## Result
 
-In the replay those six all end as fix. 76 of the 85 items do, against about 36 in the real close. How much of that comes from the rule and how much from a session that had not written the code is not known, and no fix was made or tried.
+In the replay those six all end as fix. 76 of the 85 items do, against about 36 in the real close. How much of that comes from the rule and how much from a session that had not written the code is not known, and no fix was made or tried. Of the reviewers only smell-reviewer was run again; bug, docs and test reviewers got the same sentence without a run.
 
 ## Watch
 
