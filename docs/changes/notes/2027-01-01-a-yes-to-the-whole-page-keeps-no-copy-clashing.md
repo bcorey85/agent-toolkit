@@ -26,7 +26,7 @@ On the first ticket built from a page, the close's reviewers had named 14 of the
 
 ## Result
 
-In the replay those six all end as fix. 76 of the 85 items do, against about 36 in the real close. How much of that comes from the rule and how much from a session that had not written the code is not known, and no fix was made or tried. Of the reviewers only smell-reviewer was run again; bug, docs and test reviewers got the same sentence without a run.
+In the replay those six all end as fix. 76 of the 85 items do, against about 36 in the real close. How much of that comes from the rule and how much from a session that had not written the code is not known, and no fix was made or tried in the replay. At least one of the 76 would fail: the real close had tried that merge, a test that guards imports went red, and it was put back. Of the reviewers only smell-reviewer was run again; bug, docs and test reviewers got the same sentence without a run.
 
 ## Watch
 
