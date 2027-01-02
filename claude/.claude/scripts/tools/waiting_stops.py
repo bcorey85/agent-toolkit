@@ -95,9 +95,11 @@ def read_stop(path):
     if record is None:
         return None
     written, lines = record
+    if wait_facts_file(path).is_file():
+        return stop_from_facts(path, written)
     marks = [i for i, line in enumerate(lines) if MARK.match(line)]
     if not marks:
-        return stop_from_facts(path, written)
+        raise MissingMarkError("no facts beside the stop")
     mark = marks[0]
     match = HEADER.fullmatch(lines[mark])
     if len(marks) > 1 or mark not in mark_places(lines) or not match or not lines[mark].isprintable():
@@ -113,8 +115,6 @@ def read_stop(path):
 
 def stop_from_facts(path, written):
     facts = wait_facts_file(path)
-    if not facts.is_file():
-        raise MissingMarkError("no facts beside the stop")
     if facts.stat().st_mtime < written:
         raise ValueError("the page was written again after its last --wait")
     try:
